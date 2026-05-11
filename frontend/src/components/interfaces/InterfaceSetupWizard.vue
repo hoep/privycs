@@ -388,7 +388,7 @@
                       <label for="mtu" class="block text-sm font-medium text-text">
                         MTU (Maximum Transmission Unit)
                       </label>
-                      <div class="mt-1">
+                      <div class="mt-1" @focusout="wizardErrors.mtu = validateMTU(wizardData.mtu)">
                         <NumberInput
                           id="mtu"
                           v-model="wizardData.mtu"
@@ -398,8 +398,11 @@
                           placeholder="1420"
                         />
                       </div>
-                      <p class="mt-1 text-xs text-text-secondary">
+                      <p v-if="!wizardErrors.mtu" class="mt-1 text-xs text-text-secondary">
                         Recommended: 1420 bytes (range: 1280-9000)
+                      </p>
+                      <p v-else class="mt-1 text-xs text-warning-600 dark:text-warning-400">
+                        {{ wizardErrors.mtu }}
                       </p>
                     </div>
 
@@ -827,7 +830,8 @@ const steps = computed(() => {
   return baseSteps
 })
 
-// Initialize validation composable FIRST
+// Initialize validation composable FIRST. The current-agent accessor is
+// a function (wizardData is defined below — function evaluates lazily).
 const existingInterfacesRef = computed(() => props.existingInterfaces)
 const {
   errors,
@@ -836,8 +840,10 @@ const {
   validateInterfaceName,
   validateListenPort,
   validateIPv4Address,
-  validateIPv6Address
-} = useInterfaceValidation(existingInterfacesRef)
+  validateIPv6Address,
+  validateMTU,
+  validateDNS
+} = useInterfaceValidation(existingInterfacesRef, () => wizardData.value?.agentId || null)
 
 // Computed: Suggested port (reactive to interface changes)
 const suggestedPort = computed(() => suggestAvailablePort() || 51820)
@@ -882,7 +888,9 @@ const wizardErrors = ref({
   interfaceName: '',
   listenPort: '',
   ipv4Address: '',
-  ipv6Address: ''
+  ipv6Address: '',
+  mtu: '',
+  dns: ''
 })
 
 const roles = [

@@ -1,11 +1,129 @@
 import { ref, computed } from 'vue'
 
 /**
+ * Convert IPv4 dotted-quad to 32-bit integer.
+ * Returns null on invalid input.
+ */
+function ipv4ToInt(ip) {
+  const parts = String(ip).split('.')
+  if (parts.length !== 4) return null
+  let result = 0
+  for (const p of parts) {
+    const n = parseInt(p, 10)
+    if (Number.isNaN(n) || n < 0 || n > 255) return null
+    result = (result * 256) + n
+  }
+  return result
+}
+
+/**
+ * Parse an IPv4 CIDR string into a {start, end} range (inclusive).
+ * Works on 32-bit unsigned numbers. Returns null on invalid input.
+ */
+function parseIPv4CIDR(cidr) {
+  if (!cidr) return null
+  const m = String(cidr).match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\/(\d{1,2})$/)
+  if (!m) return null
+  const ip = ipv4ToInt(m[1])
+  const prefix = parseInt(m[2], 10)
+  if (ip === null || prefix < 0 || prefix > 32) return null
+  // Mask via BigInt-safe arithmetic (32 bits fits in Number).
+  const hostBits = 32 - prefix
+  const size = hostBits === 32 ? 0x100000000 : (1 << hostBits)
+  const network = Math.floor(ip / size) * size
+  const broadcast = network + size - 1
+  return { start: network, end: broadcast, family: 4 }
+}
+
+/**
+ * Parse an IPv6 CIDR string into a {start, end} BigInt range (inclusive).
+ * Returns null on invalid input. Supports compressed (::) notation.
+ */
+function parseIPv6CIDR(cidr) {
+  if (!cidr) return null
+  const m = String(cidr).match(/^([0-9a-fA-F:]+)\/(\d{1,3})$/)
+  if (!m) return null
+  const addr = m[1]
+  const prefix = parseInt(m[2], 10)
+  if (prefix < 0 || prefix > 128) return null
+  if (!addr.includes(':')) return null
+
+  // Expand :: into the appropriate number of zero groups.
+  let groups
+  if (addr.includes('::')) {
+    const [head, tail] = addr.split('::')
+    const headParts = head ? head.split(':') : []
+    const tailParts = tail ? tail.split(':') : []
+    const missing = 8 - headParts.length - tailParts.length
+    if (missing < 0) return null
+    groups = [...headParts, ...Array(missing).fill('0'), ...tailParts]
+  } else {
+    groups = addr.split(':')
+  }
+  if (groups.length !== 8) return null
+
+  let ip = 0n
+  for (const g of groups) {
+    if (g === '') return null
+    const n = parseInt(g, 16)
+    if (Number.isNaN(n) || n < 0 || n > 0xffff) return null
+    ip = (ip << 16n) | BigInt(n)
+  }
+
+  const hostBits = BigInt(128 - prefix)
+  const size = 1n << hostBits
+  const network = (ip / size) * size
+  const broadcast = network + size - 1n
+  return { start: network, end: broadcast, family: 6 }
+}
+
+/**
+ * Test whether two CIDR ranges overlap. Returns true if any address is
+ * contained in BOTH ranges. Works for IPv4 and IPv6 (separately — mixed
+ * families never overlap). Invalid input returns false (conservative).
+ *
+ * Examples:
+ *   cidrOverlap('10.0.0.1/24', '10.0.0.254/24') === true
+ *   cidrOverlap('10.0.0.0/24', '10.0.1.0/24')   === false
+ *   cidrOverlap('10.0.0.0/16', '10.0.5.0/24')   === true
+ */
+export function cidrOverlap(a, b) {
+  if (!a || !b) return false
+  // Strip whitespace and accept bare IP (treat as /32 or /128).
+  const norm = (s) => {
+    const v = String(s).trim()
+    if (!v) return ''
+    if (v.includes('/')) return v
+    return v.includes(':') ? `${v}/128` : `${v}/32`
+  }
+  const aStr = norm(a)
+  const bStr = norm(b)
+  if (!aStr || !bStr) return false
+
+  const aIs6 = aStr.includes(':')
+  const bIs6 = bStr.includes(':')
+  if (aIs6 !== bIs6) return false // Mixed families never overlap.
+
+  const ra = aIs6 ? parseIPv6CIDR(aStr) : parseIPv4CIDR(aStr)
+  const rb = bIs6 ? parseIPv6CIDR(bStr) : parseIPv4CIDR(bStr)
+  if (!ra || !rb) return false
+
+  // BigInt comparison works for both; coerce Number ranges to BigInt for
+  // mixed-type uniformity.
+  const aStart = typeof ra.start === 'bigint' ? ra.start : BigInt(ra.start)
+  const aEnd = typeof ra.end === 'bigint' ? ra.end : BigInt(ra.end)
+  const bStart = typeof rb.start === 'bigint' ? rb.start : BigInt(rb.start)
+  const bEnd = typeof rb.end === 'bigint' ? rb.end : BigInt(rb.end)
+
+  return aStart <= bEnd && bStart <= aEnd
+}
+
+/**
  * Interface Validation Composable
  * Provides comprehensive validation for WireGuard interface configuration
  * including port conflict detection, IP address validation, and name uniqueness checks
  */
-export function useInterfaceValidation(existingInterfaces = ref([])) {
+export function useInterfaceValidation(existingInterfaces = ref([]), currentAgentId = null) {
   const errors = ref({
     interfaceName: '',
     listenPort: '',
@@ -24,10 +142,20 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
   })
 
   /**
-   * Get list of already used interface names
+   * Get list of already used interface names — scoped to the current
+   * agent when an agent context is available. Interface names are unique
+   * per-agent (each agent has its own Linux network namespace), so names
+   * on other agents do not conflict.
    */
   const usedNames = computed(() => {
-    return existingInterfaces.value.map(iface => iface.interface_name)
+    const agentRef = typeof currentAgentId === 'function'
+      ? currentAgentId()
+      : (currentAgentId && typeof currentAgentId === 'object' && 'value' in currentAgentId)
+        ? currentAgentId.value
+        : currentAgentId
+    return existingInterfaces.value
+      .filter(iface => !agentRef || iface.agent_id === agentRef)
+      .map(iface => iface.interface_name)
   })
 
   /**
@@ -70,9 +198,11 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
    * Validate interface name
    * @param {string} name - Interface name to validate
    * @param {string} originalName - Original name when editing (to allow unchanged name)
+   * @param {string} agentId - Optional agent ID (scopes uniqueness check). If omitted,
+   *                           falls back to the composable's currentAgentId.
    * @returns {string} Error message or empty string if valid
    */
-  const validateInterfaceName = (name, originalName = null) => {
+  const validateInterfaceName = (name, originalName = null, agentId = null) => {
     if (!name || !name.trim()) {
       return 'Interface name is required'
     }
@@ -87,8 +217,23 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
       return 'Interface name must be 15 characters or less'
     }
 
+    // Determine the agent scope. Explicit param wins, otherwise fall back to
+    // the composable's currentAgentId.
+    const scopeAgent = agentId
+      || (typeof currentAgentId === 'function'
+            ? currentAgentId()
+            : (currentAgentId && typeof currentAgentId === 'object' && 'value' in currentAgentId)
+              ? currentAgentId.value
+              : currentAgentId)
+
+    const scopedNames = scopeAgent
+      ? existingInterfaces.value
+          .filter(iface => iface.agent_id === scopeAgent)
+          .map(iface => iface.interface_name)
+      : usedNames.value
+
     // Check if name is already used (unless it's the original name when editing)
-    if (name !== originalName && usedNames.value.includes(name)) {
+    if (name !== originalName && scopedNames.includes(name)) {
       return `Interface name "${name}" is already in use`
     }
 
@@ -168,16 +313,36 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
       return 'CIDR notation must be between /8 and /32'
     }
 
-    // Check for address conflicts (same IP, potentially different CIDR)
+    // Check for address conflicts using CIDR overlap (not naive IP equality).
+    // Conflict only matters within the same agent — distinct agents have
+    // separate network namespaces and may legitimately reuse the same
+    // private subnet. Pull CIDR candidates from all known protocol fields
+    // so the check works against a merged cross-protocol interface list
+    // (WG `address[]`, OpenVPN `server_network`, IPSec `virtual_ip_pool`).
     if (address !== originalAddress) {
-      const conflictingInterface = usedAddresses.value.find(usedAddr => {
-        if (!usedAddr.includes('.')) return false // Skip IPv6
-        const [usedIp] = usedAddr.split('/')
-        return usedIp === ip
+      const scopeAgent = typeof currentAgentId === 'function'
+        ? currentAgentId()
+        : (currentAgentId && typeof currentAgentId === 'object' && 'value' in currentAgentId)
+          ? currentAgentId.value
+          : currentAgentId
+
+      const scopedInterfaces = existingInterfaces.value
+        .filter(iface => !scopeAgent || iface.agent_id === scopeAgent)
+
+      const candidates = []
+      for (const iface of scopedInterfaces) {
+        if (Array.isArray(iface.address)) candidates.push(...iface.address)
+        if (iface.server_network) candidates.push(iface.server_network)
+        if (iface.virtual_ip_pool) candidates.push(iface.virtual_ip_pool)
+      }
+
+      const conflictingAddr = candidates.find(usedAddr => {
+        if (!usedAddr || !usedAddr.includes('.')) return false // Skip IPv6 here
+        return cidrOverlap(address, usedAddr)
       })
 
-      if (conflictingInterface) {
-        return `IP address ${ip} is already assigned to another interface`
+      if (conflictingAddr) {
+        return `IP range ${address} overlaps with existing interface (${conflictingAddr})`
       }
     }
 
@@ -271,7 +436,7 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
    */
   const validateAll = (formData, originalData = {}) => {
     errors.value = {
-      interfaceName: validateInterfaceName(formData.interfaceName, originalData.interfaceName),
+      interfaceName: validateInterfaceName(formData.interfaceName, originalData.interfaceName, formData.agentId),
       listenPort: validateListenPort(formData.listenPort, originalData.listenPort, originalData.interfaceName, formData.agentId),
       address: validateIPv4Address(formData.address, originalData.address),
       dns: validateDNS(formData.dns)
@@ -307,6 +472,7 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
     validateDNS,
     validateMTU,
     validateAll,
-    clearErrors
+    clearErrors,
+    cidrOverlap
   }
 }

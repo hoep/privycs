@@ -173,8 +173,11 @@
                             min="1"
                             max="65535"
                             placeholder="500"
+                            @blur="checkPortConflict"
                             class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                            :class="{'ring-2 ring-error-500': portError}"
                           />
+                          <p v-if="portError" class="mt-1 text-xs text-error-500">{{ portError }}</p>
                         </div>
                         <div>
                           <label class="block text-sm font-medium text-text mb-1.5">Virtual IP Pool (IPv4)</label>
@@ -182,8 +185,11 @@
                             v-model="formData.virtual_ip_pool"
                             type="text"
                             placeholder="10.100.125.0/24"
+                            @blur="checkNetworkConflict"
                             class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm font-mono"
+                            :class="{'ring-2 ring-error-500': networkError}"
                           />
+                          <p v-if="networkError" class="mt-1 text-xs text-error-500">{{ networkError }}</p>
                         </div>
                         <div>
                           <label class="block text-sm font-medium text-text mb-1.5">Virtual IP Pool (IPv6)</label>
@@ -191,6 +197,7 @@
                             v-model="formData.virtual_ip_pool_ipv6"
                             type="text"
                             placeholder="fd0a:647e::/112"
+                            @blur="checkNetworkConflict"
                             class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm font-mono"
                           />
                           <p class="mt-1 text-xs text-text-tertiary">IPv6 pool for dual-stack (optional)</p>
@@ -364,6 +371,7 @@
 
               <!-- Footer -->
               <div class="px-6 py-4 border-t border-border flex-shrink-0 bg-surface-secondary/30">
+                <p v-if="submitError" class="mb-2 text-sm text-error-500">{{ submitError }}</p>
                 <div class="flex items-center justify-between">
                   <!-- Left side: Cancel or Back -->
                   <div>
@@ -448,6 +456,7 @@ import {
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import { updateIPSecInterface } from '@/services/ipsecApi'
 import { useToast } from '@/composables/useToast'
+import { cidrOverlap } from '@/composables/useInterfaceValidation.js'
 
 const props = defineProps({
   open: {
@@ -457,6 +466,13 @@ const props = defineProps({
   interfaceData: {
     type: Object,
     default: null
+  },
+  // Cross-protocol existing interfaces (WG + OpenVPN + IPSec). Used for
+  // port and CIDR overlap detection — backend rejects with 409/400 but
+  // we surface the conflict inline before submit.
+  existingInterfaces: {
+    type: Array,
+    default: () => []
   }
 })
 
@@ -466,6 +482,54 @@ const toast = useToast()
 const saving = ref(false)
 const savingStatus = ref('')
 const activeTab = ref('identity')
+
+// Inline submit error (from backend or pre-submit validation).
+const submitError = ref('')
+const portError = ref('')
+const networkError = ref('')
+
+// Cross-protocol port conflict check (excluding self, same agent only).
+const checkPortConflict = () => {
+  portError.value = ''
+  const port = parseInt(formData.listen_port)
+  if (!port || port < 1) return
+  const agentId = props.interfaceData?.agent_id
+  const selfId = props.interfaceData?.id
+  const conflict = props.existingInterfaces.find(i =>
+    i.listen_port === port &&
+    i.id !== selfId &&
+    (!agentId || i.agent_id === agentId)
+  )
+  if (conflict) {
+    portError.value = `Port ${port} is already in use by "${conflict.interface_name}" (${conflict.protocol || 'unknown'}) on the same agent.`
+  }
+}
+
+// Cross-protocol CIDR overlap check (virtual_ip_pool + address).
+const checkNetworkConflict = () => {
+  networkError.value = ''
+  const checkSubnets = [formData.virtual_ip_pool, formData.virtual_ip_pool_ipv6, formData.address].filter(Boolean)
+  if (checkSubnets.length === 0) return
+  const agentId = props.interfaceData?.agent_id
+  const selfId = props.interfaceData?.id
+  for (const iface of props.existingInterfaces) {
+    if (iface.id === selfId) continue
+    if (agentId && iface.agent_id !== agentId) continue
+    const candidates = []
+    if (Array.isArray(iface.address)) candidates.push(...iface.address)
+    if (iface.server_network) candidates.push(iface.server_network)
+    if (iface.virtual_ip_pool) candidates.push(iface.virtual_ip_pool)
+    if (iface.virtual_ip_pool_ipv6) candidates.push(iface.virtual_ip_pool_ipv6)
+    for (const ours of checkSubnets) {
+      for (const c of candidates) {
+        if (c && cidrOverlap(ours, c)) {
+          networkError.value = `Network ${ours} overlaps with "${iface.interface_name}" (${iface.protocol || 'unknown'}) using ${c}.`
+          return
+        }
+      }
+    }
+  }
+}
 
 // Tab definitions
 const tabs = [
@@ -533,6 +597,10 @@ const requiresRemoteId = computed(() => {
 
 // Watch for interface data changes to populate form
 watch(() => props.interfaceData, (data) => {
+  // Clear stale inline errors whenever the edited interface swaps.
+  submitError.value = ''
+  portError.value = ''
+  networkError.value = ''
   if (data) {
     formData.address = data.address || ''
     // remote_addrs comes as array from API, convert to string for editing
@@ -592,19 +660,30 @@ function getAuthDisplayName(method) {
 }
 
 async function handleSubmit() {
+  submitError.value = ''
   if (!props.interfaceData?.id) {
-    toast.error('No interface selected')
+    submitError.value = 'No interface selected'
     return
   }
 
   if (!formData.local_id) {
-    toast.error('Local Identity is required')
+    submitError.value = 'Local Identity is required'
     activeTab.value = 'identity'
     return
   }
 
   if (requiresRemoteId.value && !formData.remote_id) {
-    toast.error('Remote Identity is required for this interface type')
+    submitError.value = 'Remote Identity is required for this interface type'
+    activeTab.value = 'identity'
+    return
+  }
+
+  // Pre-submit cross-protocol port/CIDR overlap checks. Backend will
+  // reject these too, but inline surfacing is cleaner UX.
+  checkPortConflict()
+  checkNetworkConflict()
+  if (portError.value || networkError.value) {
+    submitError.value = 'Please resolve the conflicts above before saving.'
     activeTab.value = 'identity'
     return
   }
@@ -662,7 +741,9 @@ async function handleSubmit() {
     emit('close')
   } catch (error) {
     console.error('Failed to update interface:', error)
-    toast.error(`Update failed: ${error.message}`)
+    // Inline error rather than only a toast — backend 400/409 messages
+    // are actionable and the user needs them next to the form.
+    submitError.value = error?.message || 'Failed to save changes. Please check server logs.'
   } finally {
     saving.value = false
     savingStatus.value = ''

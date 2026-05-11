@@ -424,6 +424,28 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	// Cross-protocol port collision check. WG and OpenVPN can both bind a
+	// UDP port on the same agent — second one fails at bind() and the
+	// orphan DB row sticks around. validatePortAvailable scans all three
+	// protocol tables for this agent and returns a clear 409 message.
+	if req.ListenPort > 0 {
+		if err := g.validatePortAvailable(r.Context(), req.AgentID, "wireguard", 0, req.ListenPort); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+
+	// overlay_clients role MUST link to a provider interface. Without the
+	// link the interface comes up as plain WG with no upstream routing;
+	// the goroutine that runs AutoCreateShieldProviderLink at the bottom
+	// of this handler also short-circuits on nil. Reject up front so the
+	// operator knows what's missing rather than ending up with an orphan.
+	if req.InterfaceRole == "overlay_clients" && req.OverlayProviderInterfaceID == nil {
+		respondWithError(w, http.StatusBadRequest,
+			"overlay_clients interfaces require overlay_provider_interface_id — select a provider interface in the wizard's overlay configuration", nil)
+		return
+	}
+
 	// Set defaults
 	if req.MTU == 0 {
 		req.MTU = 1420

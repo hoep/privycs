@@ -219,16 +219,17 @@
 
                       <div>
                         <label class="block text-sm font-medium text-text">
-                          Provider Interface
+                          Provider Interface <span class="text-error-500">*</span>
                         </label>
                         <ThemedSelect
                           v-model="formData.overlay_provider_interface_id"
                           :options="overlayProviderInterfaceOptions"
                           class="mt-1"
                         />
-                        <p class="mt-1 text-xs text-text-secondary">
+                        <p v-if="!overlayProviderError" class="mt-1 text-xs text-text-secondary">
                           Link to any overlay_providers interface
                         </p>
+                        <p v-else class="mt-1 text-xs text-error-500">{{ overlayProviderError }}</p>
                       </div>
 
                       <div>
@@ -788,15 +789,30 @@ const serverNetworkIPv6Error = ref('')
 const networkInfo = ref(null)
 const networkInfoIPv6 = ref(null)
 
-// Computed values
+// Computed values — scoped by the currently-selected agent so collisions
+// are evaluated only against interfaces on the same network namespace.
 const usedPorts = computed(() => {
+  const agentId = formData.value.agent_id
   return props.existingInterfaces
+    .filter(iface => !agentId || iface.agent_id === agentId)
     .map(iface => iface.listen_port)
     .filter(port => port && port > 0)
 })
 
 const usedNames = computed(() => {
-  return props.existingInterfaces.map(iface => iface.interface_name)
+  const agentId = formData.value.agent_id
+  return props.existingInterfaces
+    .filter(iface => !agentId || iface.agent_id === agentId)
+    .map(iface => iface.interface_name)
+})
+
+// Overlay-clients role MUST link to a provider interface.
+const overlayProviderError = computed(() => {
+  if (formData.value.interface_role !== 'overlay_clients') return ''
+  if (!formData.value.overlay_provider_interface_id) {
+    return 'Overlay clients must link to a provider interface.'
+  }
+  return ''
 })
 
 const isFormValid = computed(() => {
@@ -804,6 +820,8 @@ const isFormValid = computed(() => {
                            formData.value.interface_name &&
                            formData.value.interface_role &&
                            formData.value.interface_mode
+
+  if (overlayProviderError.value) return false
 
   const isClientMode = formData.value.interface_mode === 'client'
 
@@ -934,9 +952,16 @@ const checkPortConflict = () => {
     portConflictWarning.value = ''
     return
   }
-  const conflictingInterface = props.existingInterfaces.find(iface => iface.listen_port === port)
+  // Scope by selected agent — same-port-on-different-agent is fine
+  // (separate Linux network namespaces). Cross-protocol entries are
+  // included via the merged existingInterfaces array.
+  const agentId = formData.value.agent_id
+  const conflictingInterface = props.existingInterfaces
+    .filter(iface => !agentId || iface.agent_id === agentId)
+    .find(iface => iface.listen_port === port)
   if (conflictingInterface) {
-    portConflictWarning.value = `Port ${port} is already in use by "${conflictingInterface.interface_name}". Suggested: ${suggestAvailablePort()}`
+    const proto = conflictingInterface.protocol ? ` (${conflictingInterface.protocol})` : ''
+    portConflictWarning.value = `Port ${port} is already in use by "${conflictingInterface.interface_name}"${proto}. Suggested: ${suggestAvailablePort()}`
   } else {
     portConflictWarning.value = ''
   }

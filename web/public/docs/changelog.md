@@ -4,7 +4,66 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.15 (2026-05-11) -- Current Release
+## v0.8.4.16 (2026-05-11) -- Current Release
+
+### Interface dialog sanity-check sweep + GitHub Actions hardening
+
+Closes the audit findings from the interface create/edit dialog review:
+4 Critical backend gaps, 5 High client-side gaps, 6 Medium UX
+inconsistencies, 3 Low polish items. Also fixes the release workflow
+to survive force-pushes of the same tag.
+
+#### Critical backend gap-fills
+
+  * **WG `HandleCreateInterface` and `HandleUpdateInterface`** now call
+    `validatePortAvailable` for the listen port — previously accepted
+    a port already bound by an OpenVPN/IPSec interface on the same
+    agent, second interface failed at bind() and left an orphan row.
+    Update also re-runs `ValidateRoleModeCombination` with peer
+    endpoints loaded from DB.
+  * **OpenVPN `HandleCreateOpenVPNInterface`** mirrors the update
+    handler's full validation block: subnet overlap (v4 + v6),
+    local-interface overlap, listen_port and management_port checks.
+  * **IPSec `HandleCreateIPSecInterface`** validates IPv6 VIP-pool
+    overlap; create payload gained `virtual_ip_pool_ipv6` and overlay-
+    link fields for parity with WG/OpenVPN.
+
+#### `overlay_clients` requires a provider link
+
+All three protocol create handlers (and WG update) reject
+`interface_role=overlay_clients` with no `overlay_provider_interface_id`
+at the API boundary. Previously a silently-created interface had no
+upstream routing.
+
+#### Frontend cross-protocol awareness
+
+  * `UnifiedAddInterfaceModal` + `UnifiedInterfacesView` build a merged
+    interface list and pass it to every sub-modal so port/CIDR
+    collisions are caught against any protocol on the same agent.
+  * `OpenVPNEditModal` + `IPSecEditModal` run client-side port + CIDR
+    conflict checks; backend 400/409 errors are surfaced inline.
+  * `useInterfaceValidation` gained a real `cidrOverlap()` helper for
+    IPv4 + IPv6; replaces the previous naive IP-literal equality.
+  * `usedNames` filtered by `agent_id` — same interface name on a
+    different agent is no longer a false-positive conflict.
+  * OpenVPN wizard/expert/alt-route port-collision checks scope by
+    `agent_id` before comparing ports.
+  * WG wizard MTU validation parity with Expert mode.
+  * Protocol-switch in unified modal resets sub-modal state.
+  * IPSec wizard defaults `remote_ts='dynamic'` for roadwarrior
+    (was the catch-all-trap-rejected `0.0.0.0/0`).
+
+#### GitHub Actions release workflow
+
+  * `Prepare SemVer-compatible temporary tag` step uses `git tag -f`
+    so a re-run after a force-push survives.
+  * `Cleanup temporary tag` step also deletes the temp tag from remote;
+    cleaned up two stale temp tags (`v0.8.4+9`, `v0.8.4+15`) pointing
+    at pre-force-push SHAs.
+
+---
+
+## v0.8.4.15 (2026-05-11)
 
 ### AmneziaWG end-to-end + WebSocket dispatch overhaul + UI surface cleanup
 

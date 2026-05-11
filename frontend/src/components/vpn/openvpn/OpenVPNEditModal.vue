@@ -96,18 +96,21 @@
                       max="65535"
                       required
                       placeholder="1194"
+                      @blur="checkPortConflict"
                       class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 pr-10"
+                      :class="{'ring-2 ring-error-500': portError}"
                     />
                     <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
-                      <button type="button" @click="formData.listen_port = Math.min(65535, (formData.listen_port || 1194) + 1)" class="flex-1 px-2 hover:bg-surface-tertiary rounded-tr-lg">
+                      <button type="button" @click="formData.listen_port = Math.min(65535, (formData.listen_port || 1194) + 1); checkPortConflict()" class="flex-1 px-2 hover:bg-surface-tertiary rounded-tr-lg">
                         <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
                       </button>
-                      <button type="button" @click="formData.listen_port = Math.max(1, (formData.listen_port || 1194) - 1)" class="flex-1 px-2 hover:bg-surface-tertiary rounded-br-lg border-t border-border">
+                      <button type="button" @click="formData.listen_port = Math.max(1, (formData.listen_port || 1194) - 1); checkPortConflict()" class="flex-1 px-2 hover:bg-surface-tertiary rounded-br-lg border-t border-border">
                         <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
                       </button>
                     </div>
                   </div>
-                  <p class="mt-1 text-xs text-text-secondary">Port 1-65535</p>
+                  <p v-if="!portError" class="mt-1 text-xs text-text-secondary">Port 1-65535</p>
+                  <p v-else class="mt-1 text-xs text-error-500">{{ portError }}</p>
                 </div>
 
                 <!-- Server Networks -->
@@ -121,9 +124,12 @@
                       type="text"
                       required
                       placeholder="10.8.0.254/24"
+                      @blur="checkNetworkConflict"
                       class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono"
+                      :class="{'ring-2 ring-error-500': networkError}"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">IPv4 interface IP with CIDR</p>
+                    <p v-if="!networkError" class="mt-1 text-xs text-text-secondary">IPv4 interface IP with CIDR</p>
+                    <p v-else class="mt-1 text-xs text-error-500">{{ networkError }}</p>
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-2">
@@ -410,6 +416,9 @@
                   </div>
                 </div>
 
+                <!-- Inline submit error (from backend or pre-submit checks) -->
+                <p v-if="submitError" class="text-sm text-error-500 mt-2">{{ submitError }}</p>
+
                 <!-- Actions -->
                 <div class="flex justify-end space-x-3 pt-4 border-t border-border">
                   <button
@@ -421,7 +430,7 @@
                   </button>
                   <button
                     type="submit"
-                    :disabled="saving"
+                    :disabled="saving || !!portError || !!networkError"
                     class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-500 disabled:opacity-50"
                   >
                     {{ saving ? 'Saving...' : 'Save Changes' }}
@@ -441,6 +450,7 @@ import { ref, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import { XMarkIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { cidrOverlap } from '@/composables/useInterfaceValidation.js'
 
 const props = defineProps({
   open: {
@@ -450,12 +460,63 @@ const props = defineProps({
   interfaceData: {
     type: Object,
     default: null
+  },
+  // Cross-protocol existing interfaces (WG + OpenVPN + IPSec). Used for
+  // port and CIDR overlap detection — backend rejects with 409/400 but
+  // we surface the conflict inline before submit for a better UX.
+  existingInterfaces: {
+    type: Array,
+    default: () => []
   }
 })
 
 const emit = defineEmits(['close', 'updated'])
 
 const saving = ref(false)
+// Inline submit errors (from backend or pre-submit validation).
+const submitError = ref('')
+const portError = ref('')
+const networkError = ref('')
+
+// Cross-protocol port conflict check (excluding self).
+const checkPortConflict = () => {
+  portError.value = ''
+  const port = parseInt(formData.value.listen_port)
+  if (!port || port < 1) return
+  const agentId = props.interfaceData?.agent_id
+  const selfId = props.interfaceData?.id
+  const conflict = props.existingInterfaces.find(i =>
+    i.listen_port === port &&
+    i.id !== selfId &&
+    (!agentId || i.agent_id === agentId)
+  )
+  if (conflict) {
+    portError.value = `Port ${port} is already in use by "${conflict.interface_name}" (${conflict.protocol || 'unknown'}) on the same agent.`
+  }
+}
+
+// Cross-protocol CIDR overlap check (excluding self).
+const checkNetworkConflict = () => {
+  networkError.value = ''
+  const subnet = formData.value.subnet
+  if (!subnet) return
+  const agentId = props.interfaceData?.agent_id
+  const selfId = props.interfaceData?.id
+  for (const iface of props.existingInterfaces) {
+    if (iface.id === selfId) continue
+    if (agentId && iface.agent_id !== agentId) continue
+    const candidates = []
+    if (Array.isArray(iface.address)) candidates.push(...iface.address)
+    if (iface.server_network) candidates.push(iface.server_network)
+    if (iface.virtual_ip_pool) candidates.push(iface.virtual_ip_pool)
+    for (const c of candidates) {
+      if (c && cidrOverlap(subnet, c)) {
+        networkError.value = `Network ${subnet} overlaps with "${iface.interface_name}" (${iface.protocol || 'unknown'}) using ${c}.`
+        return
+      }
+    }
+  }
+}
 const formData = ref({
   protocol: 'udp',
   listen_port: 1194,
@@ -532,6 +593,10 @@ const isValidIPv6CIDR = (s) => {
 // the edited interface or loads data asynchronously after the modal opened.
 // Matches the IPSec modal pattern.
 watch(() => props.interfaceData, (iface) => {
+  // Clear stale inline errors whenever the edited interface swaps.
+  submitError.value = ''
+  portError.value = ''
+  networkError.value = ''
   if (!iface) return
 
   formData.value = {
@@ -558,6 +623,17 @@ watch(() => props.interfaceData, (iface) => {
 
 const handleSubmit = async () => {
   if (!props.interfaceData?.id) return
+
+  // Pre-submit cross-protocol conflict checks. Backend will reject too
+  // (409 for port, 400 for CIDR overlap), but surfacing inline avoids the
+  // generic save-failure toast and lets the user fix the form in place.
+  submitError.value = ''
+  checkPortConflict()
+  checkNetworkConflict()
+  if (portError.value || networkError.value) {
+    submitError.value = 'Please resolve the conflicts above before saving.'
+    return
+  }
 
   saving.value = true
   try {
@@ -591,6 +667,7 @@ const handleSubmit = async () => {
     emit('close')
   } catch (err) {
     console.error('Failed to update OpenVPN interface:', err)
+    submitError.value = err?.message || 'Failed to save changes. Please check the server logs.'
   } finally {
     saving.value = false
   }

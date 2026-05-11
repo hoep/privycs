@@ -162,7 +162,7 @@
                     <!-- Provider Interface Selection -->
                     <div>
                       <label class="block text-sm font-medium text-text">
-                        Provider Interface
+                        Provider Interface <span class="text-error-500">*</span>
                       </label>
                       <div class="mt-1">
                         <ThemedSelect
@@ -171,9 +171,10 @@
                           placeholder="Select provider interface..."
                         />
                       </div>
-                      <p class="mt-1 text-xs text-text-secondary">
+                      <p v-if="!overlayProviderError" class="mt-1 text-xs text-text-secondary">
                         Link to any overlay_providers interface (WireGuard or OpenVPN)
                       </p>
+                      <p v-else class="mt-1 text-xs text-error-500">{{ overlayProviderError }}</p>
                     </div>
 
                     <!-- Routing Policy Selection -->
@@ -667,24 +668,43 @@ const serverNetworkIPv6Error = ref('')
 const networkInfo = ref(null)
 const networkInfoIPv6 = ref(null)
 
-// Computed values
+// Computed values — scoped by the currently-selected agent so collisions
+// are evaluated only against interfaces on the same network namespace.
 const usedPorts = computed(() => {
+  const agentId = formData.value.agent_id
   return props.existingInterfaces
+    .filter(iface => !agentId || iface.agent_id === agentId)
     .map(iface => iface.listen_port)
     .filter(port => port && port > 0)
 })
 
 const usedNames = computed(() => {
-  return props.existingInterfaces.map(iface => iface.interface_name)
+  const agentId = formData.value.agent_id
+  return props.existingInterfaces
+    .filter(iface => !agentId || iface.agent_id === agentId)
+    .map(iface => iface.interface_name)
 })
 
 const isClientMode = computed(() => {
   return formData.value.interface_mode === 'client'
 })
 
+// Overlay-clients role MUST link to a provider interface. Used both as
+// an inline error and as a step-progression gate.
+const overlayProviderError = computed(() => {
+  if (formData.value.interface_role !== 'overlay_clients') return ''
+  if (!formData.value.overlay_provider_interface_id) {
+    return 'Overlay clients must link to a provider interface.'
+  }
+  return ''
+})
+
 const canProceed = computed(() => {
   if (currentStep.value === 0) {
-    return formData.value.interface_role && formData.value.interface_mode
+    if (!formData.value.interface_role || !formData.value.interface_mode) return false
+    // overlay_clients role can't advance without a provider link.
+    if (overlayProviderError.value) return false
+    return true
   }
   if (currentStep.value === 1) {
     if (isClientMode.value) {
@@ -826,10 +846,18 @@ const checkPortConflict = () => {
     portConflictWarning.value = ''
     return
   }
-  const conflictingInterface = props.existingInterfaces.find(iface => iface.listen_port === port)
+  // Scope conflict check by selected agent — distinct agents have
+  // separate network stacks so port reuse is allowed across agents.
+  // Cross-protocol entries are included (props.existingInterfaces is the
+  // merged WG+OpenVPN+IPSec list when invoked through UnifiedAddInterfaceModal).
+  const agentId = formData.value.agent_id
+  const conflictingInterface = props.existingInterfaces
+    .filter(iface => !agentId || iface.agent_id === agentId)
+    .find(iface => iface.listen_port === port)
   if (conflictingInterface) {
     const suggestedPort = suggestAvailablePort()
-    portConflictWarning.value = `Port ${port} is already in use by "${conflictingInterface.interface_name}". Suggested: ${suggestedPort}`
+    const proto = conflictingInterface.protocol ? ` (${conflictingInterface.protocol})` : ''
+    portConflictWarning.value = `Port ${port} is already in use by "${conflictingInterface.interface_name}"${proto}. Suggested: ${suggestedPort}`
   } else {
     portConflictWarning.value = ''
   }

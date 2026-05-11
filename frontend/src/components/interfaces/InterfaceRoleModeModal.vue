@@ -252,16 +252,17 @@
                     <!-- Provider Interface Selection -->
                     <div>
                       <label for="overlay-provider-interface" class="block text-sm font-medium text-text">
-                        Provider Interface
+                        Provider Interface <span class="text-error-500">*</span>
                       </label>
                       <ThemedSelect
                         v-model="formData.overlayProviderInterfaceId"
                         :options="overlayProviderInterfaceOptions"
                         class="mt-1"
                       />
-                      <p class="mt-1 text-xs text-text-secondary">
+                      <p v-if="!overlayProviderError" class="mt-1 text-xs text-text-secondary">
                         Link to any overlay_providers interface (WireGuard or OpenVPN)
                       </p>
+                      <p v-else class="mt-1 text-xs text-error-500">{{ overlayProviderError }}</p>
                     </div>
 
                     <!-- Routing Policy Selection -->
@@ -842,7 +843,9 @@ const props = defineProps({
   }
 })
 
-// Initialize validation composable
+// Initialize validation composable. Pass a function accessor for the
+// agent id so name/CIDR uniqueness is scoped to the selected agent
+// (formData is defined below — function call resolves lazily).
 const existingInterfacesRef = computed(() => props.existingInterfaces)
 const {
   errors,
@@ -856,7 +859,7 @@ const {
   validateMTU,
   validateAll,
   clearErrors
-} = useInterfaceValidation(existingInterfacesRef)
+} = useInterfaceValidation(existingInterfacesRef, () => formData.value?.agentId || null)
 
 const emit = defineEmits(['close', 'submit'])
 
@@ -1211,6 +1214,16 @@ const closeModal = () => {
   emit('close')
 }
 
+// Overlay-clients role MUST link to a provider interface. Surfaced both
+// as an inline error and as a submit-disable predicate.
+const overlayProviderError = computed(() => {
+  if (formData.value.role !== 'overlay_clients') return ''
+  if (!formData.value.overlayProviderInterfaceId) {
+    return 'Overlay clients must link to a provider interface.'
+  }
+  return ''
+})
+
 // Computed property for form validity (used to disable submit button)
 const isFormValid = computed(() => {
   return formData.value.agentId &&
@@ -1218,7 +1231,8 @@ const isFormValid = computed(() => {
          formData.value.address &&
          !errors.value.interfaceName &&
          !errors.value.listenPort &&
-         !errors.value.address
+         !errors.value.address &&
+         !overlayProviderError.value
 })
 
 // Variant-switch warning state. Shown when an operator toggles
@@ -1248,6 +1262,12 @@ const handleSubmit = () => {
 
   // Check if agent is selected
   if (!formData.value.agentId) {
+    return
+  }
+
+  // overlay_clients role requires a provider interface link — block
+  // submit even if user bypasses the disabled-button (e.g., keyboard).
+  if (overlayProviderError.value) {
     return
   }
 

@@ -204,11 +204,36 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 			return
 		}
 	}
+	// Same checks for the IPv6 VIP pool. Previously the create handler only
+	// validated the v4 pool — the update handler validated both, so the
+	// gap only affected new IPSec interfaces.
+	if req.VirtualIPPoolIPv6 != nil && *req.VirtualIPPoolIPv6 != "" {
+		if err := g.validateSubnetAvailable(r.Context(), req.AgentID, "ipsec", 0, *req.VirtualIPPoolIPv6); err != nil {
+			logIPSecValidationFailure("create", req.AgentID, req.InterfaceName, err)
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+		if err := validateSubnetNotLocal(*req.VirtualIPPoolIPv6); err != nil {
+			logIPSecValidationFailure("create", req.AgentID, req.InterfaceName, err)
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
 
 	// Validate IPSec-specific dual-port availability (IKE + NAT-T 4500).
 	if err := g.validateIPSecPortAvailable(r.Context(), req.AgentID, 0, req.ListenPort); err != nil {
 		logIPSecValidationFailure("create", req.AgentID, req.InterfaceName, err)
 		respondWithError(w, http.StatusConflict, err.Error(), nil)
+		return
+	}
+
+	// overlay_clients role MUST link to a provider interface (parity with
+	// WG and OpenVPN). Without the link the routing layer has nothing to
+	// hand traffic off to; we'd end up with an interface that exists but
+	// silently drops shielded-client traffic.
+	if req.InterfaceRole == "overlay_clients" && req.OverlayProviderInterfaceID == nil {
+		respondWithError(w, http.StatusBadRequest,
+			"overlay_clients interfaces require overlay_provider_interface_id", nil)
 		return
 	}
 

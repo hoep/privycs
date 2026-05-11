@@ -320,15 +320,23 @@ type CreateIPSecInterfaceRequest struct {
 	InterfaceMode string `json:"interface_mode,omitempty"` // Auto-set to ikev1/ikev2 based on IKEVersion if empty
 
 	// Network Configuration
-	ListenPort    int      `json:"listen_port" validate:"omitempty,min=1,max=65535"`
-	LocalID       *string  `json:"local_id,omitempty"`
-	RemoteID      *string  `json:"remote_id,omitempty"`
-	LocalAddrs    []string `json:"local_addrs,omitempty"`
-	RemoteAddrs   []string `json:"remote_addrs,omitempty"`
-	Address       *string  `json:"address,omitempty" validate:"omitempty,cidr"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
-	VirtualIPPool *string  `json:"virtual_ip_pool,omitempty"`
-	PushDNS       []string `json:"push_dns,omitempty"`
-	PushRoutes    []string `json:"push_routes,omitempty"`
+	ListenPort        int      `json:"listen_port" validate:"omitempty,min=1,max=65535"`
+	LocalID           *string  `json:"local_id,omitempty"`
+	RemoteID          *string  `json:"remote_id,omitempty"`
+	LocalAddrs        []string `json:"local_addrs,omitempty"`
+	RemoteAddrs       []string `json:"remote_addrs,omitempty"`
+	Address           *string  `json:"address,omitempty" validate:"omitempty,cidr"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
+	VirtualIPPool     *string  `json:"virtual_ip_pool,omitempty"`
+	VirtualIPPoolIPv6 *string  `json:"virtual_ip_pool_ipv6,omitempty"`
+	PushDNS           []string `json:"push_dns,omitempty"`
+	PushRoutes        []string `json:"push_routes,omitempty"`
+
+	// Overlay client linkage. When InterfaceRole=overlay_clients, this MUST
+	// point at an existing overlay_providers interface on the same agent —
+	// the create handler now rejects nil to surface the missing link early.
+	OverlayProviderInterfaceID *int    `json:"overlay_provider_interface_id,omitempty"`
+	OverlayProviderVPNType     string  `json:"overlay_provider_vpn_type,omitempty"`
+	OverlayRoutingPolicy       *string `json:"overlay_routing_policy,omitempty"`
 
 	// IKE Configuration
 	IKEVersion   int      `json:"ike_version" validate:"omitempty,oneof=1 2"`

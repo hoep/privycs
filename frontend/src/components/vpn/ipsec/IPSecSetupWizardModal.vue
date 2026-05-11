@@ -144,7 +144,11 @@
                       </div>
                     </div>
 
-                    <div v-else class="space-y-2">
+                    <p v-if="formData.interface_type === 'overlay_clients' && !formData.overlay_provider_interface_id && overlayProviderInterfaces.length > 0"
+                       class="text-xs text-error-500 mb-2">
+                      Overlay clients must link to a provider interface.
+                    </p>
+                    <div v-if="overlayProviderInterfaces.length > 0" class="space-y-2">
                       <div
                         v-for="provider in overlayProviderInterfaces"
                         :key="`${provider.vpn_type}-${provider.id}`"
@@ -836,8 +840,13 @@ const formData = ref({
   address: '', // Server VPN address in CIDR (e.g., 10.100.125.254/24)
   local_addrs: '',
   remote_addrs: '',
+  // For roadwarrior interfaces (the wizard's default), remote_ts='0.0.0.0/0'
+  // combined with start_action='trap' installs a catch-all kernel xfrm policy
+  // that drops all matching traffic until a client connects. Backend
+  // validateIPSecSanity rejects this combination — defaulting to 'dynamic'
+  // lets strongSwan pick the right value per-connection at IKE_AUTH time.
   local_ts: '0.0.0.0/0',
-  remote_ts: '0.0.0.0/0',
+  remote_ts: 'dynamic',
   encap: false,
   auth_method: 'psk',
   local_id: '',

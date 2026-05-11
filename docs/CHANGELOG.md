@@ -4,7 +4,90 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.15 (2026-05-11) -- Current Release
+## v0.8.4.16 (2026-05-11) -- Current Release
+
+### Interface dialog sanity-check sweep + GitHub Actions hardening
+
+Closes the audit findings from the interface create/edit dialog review:
+4 Critical backend gaps, 5 High client-side gaps, 6 Medium UX
+inconsistencies, 3 Low polish items. Also fixes the release workflow
+to survive force-pushes of the same tag.
+
+#### Critical backend gap-fills
+
+  * **WG `HandleCreateInterface` now calls `validatePortAvailable`.** Previous code
+    accepted a listen_port already bound by an OpenVPN or IPSec
+    interface on the same agent; the second interface failed at agent-
+    side bind() and left an orphan DB row.
+  * **WG `HandleUpdateInterface` now validates listen_port on change
+    AND re-runs `ValidateRoleModeCombination`** with `hasEndpoints`
+    loaded from `wireguard_peers`. A previously-valid interface could
+    be edited into an invalid role/mode combo because the update path
+    skipped the validator entirely.
+  * **OpenVPN `HandleCreateOpenVPNInterface`** now mirrors the update
+    handler's full validation block: `validateSubnetAvailable` for
+    both v4 and v6 server_network, `validateSubnetNotLocal` for both,
+    `validatePortAvailable` for listen_port AND management_port.
+  * **IPSec `HandleCreateIPSecInterface` now validates IPv6 VIP-pool
+    overlap.** `CreateIPSecInterfaceRequest` gained `virtual_ip_pool_ipv6`
+    and overlay-link fields (`overlay_provider_interface_id`,
+    `overlay_provider_vpn_type`, `overlay_routing_policy`) to enable
+    parity with the WG/OpenVPN create payloads.
+
+#### `overlay_clients` requires a provider link
+
+All three protocol create handlers (and WG update) now reject
+`interface_role=overlay_clients` with `overlay_provider_interface_id=null`
+at the API boundary. Previously the interface was silently created
+without an upstream link, and operators had to discover the missing
+routing themselves.
+
+#### Frontend cross-protocol awareness
+
+  * `UnifiedAddInterfaceModal` and `UnifiedInterfacesView` build a
+    merged `allInterfaces` list (WG + OpenVPN + IPSec) and pass it as
+    `existing-interfaces` to every sub-modal. Sub-modals can now warn
+    on a port or CIDR collision against any protocol on the same
+    agent, instead of only same-protocol.
+  * `OpenVPNEditModal` + `IPSecEditModal` accept `existing-interfaces`
+    and run client-side port + CIDR conflict checks with self-exclude.
+    Backend 400/409 errors are surfaced inline next to the offending
+    field, not as a generic toast.
+  * `useInterfaceValidation` gained an exported `cidrOverlap()` helper
+    (parses IPv4 + IPv6, masks both sides to network address, returns
+    true if any address is in both). Replaces the previous naive IP-
+    literal equality check that missed e.g. `10.0.0.1/24` vs
+    `10.0.0.254/24` (same subnet, different host bits).
+  * `usedNames` in the same composable is now filtered by `agent_id`
+    — Linux netdev names are per-host, so the same interface name on a
+    different agent is a valid (not a conflict) state.
+  * OpenVPN wizard / expert / `AddOpenVPNInterface` port-collision
+    checks now filter `agent_id` before comparing `listen_port`.
+    Previously a port bound by an OpenVPN interface on a DIFFERENT
+    agent showed up as a false-positive conflict.
+  * WG wizard adds MTU validation parity with Expert mode.
+  * `UnifiedAddInterfaceModal` resets sub-modal selection on protocol
+    switch to avoid stale state leaking across dialogs.
+  * `IPSecSetupWizardModal` defaults `remote_ts='dynamic'` for
+    roadwarrior interfaces (was `0.0.0.0/0`, which `validateIPSecSanity`
+    rejects as a catch-all-trap pattern that drops all matching
+    traffic).
+
+#### GitHub Actions release workflow
+
+  * `Prepare SemVer-compatible temporary tag` step now uses `git tag -f`
+    so a re-run after a force-push of the original release tag does
+    not fail on "tag already exists".
+  * `Cleanup temporary tag` step now also deletes the temp tag from
+    the remote (`git push --delete origin`). GoReleaser pushes the
+    release-associated tag to GitHub; without remote cleanup the temp
+    tag lingered, causing the next run of the same version to fail at
+    the prepare step. Also cleaned up two stale temp tags
+    (`v0.8.4+9`, `v0.8.4+15`) that pointed at pre-force-push SHAs.
+
+---
+
+## v0.8.4.15 (2026-05-11)
 
 ### AmneziaWG end-to-end + WebSocket dispatch overhaul + UI surface cleanup
 

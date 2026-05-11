@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
@@ -14,6 +13,8 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleUpdateInterface updates interface configuration via agent command
@@ -79,15 +80,32 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	// Skip Role+Mode validation on update — the validation checks for peers
-	// with endpoints (hybrid mode), but updates don't include peers in the
-	// request body. The existing peers are preserved from DB.
-	// Role+Mode validation is enforced on Create only.
+	// Role+Mode validation. Previously skipped on update because the
+	// validator wants hasEndpoints, which the update payload doesn't
+	// carry. We load the actual peer-endpoint state from DB so a user
+	// can't edit a working interface into an invalid role/mode combo.
+	idInt, _ := strconv.Atoi(interfaceID)
+	if req.InterfaceRole != "" && req.InterfaceMode != "" {
+		var peerEndpointCount int
+		_ = g.dbManager.GetDB().QueryRowContext(r.Context(),
+			`SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND endpoint IS NOT NULL AND endpoint != ''`,
+			idInt).Scan(&peerEndpointCount)
+		role := entities.InterfaceRole(req.InterfaceRole)
+		mode := entities.InterfaceMode(req.InterfaceMode)
+		listenPortForCheck := req.ListenPort
+		if listenPortForCheck == 0 {
+			listenPortForCheck = existingListenPort
+		}
+		if err := entities.ValidateRoleModeCombination(role, mode, listenPortForCheck, peerEndpointCount > 0); err != nil {
+			respondWithError(w, http.StatusBadRequest,
+				fmt.Sprintf("invalid Role×Mode combination: %s", err.Error()), nil)
+			return
+		}
+	}
 
 	// Cross-protocol subnet overlap + local-interface overlap check when
 	// the address changed. Self-exclusion uses interfaceID so keeping the
 	// current address on an interface does not conflict with itself.
-	idInt, _ := strconv.Atoi(interfaceID)
 	newAddrListForValidation := strings.Join(req.Address, ",")
 	if newAddrListForValidation != existingAddress {
 		for _, addr := range req.Address {
@@ -99,6 +117,33 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 				respondWithError(w, http.StatusConflict, err.Error(), nil)
 				return
 			}
+		}
+	}
+
+	// Cross-protocol port collision check on edit. Only fires when the
+	// port actually changed — keeping the current port is allowed via
+	// the self-exclude (idInt) inside validatePortAvailable.
+	if req.ListenPort > 0 && req.ListenPort != existingListenPort {
+		if err := g.validatePortAvailable(r.Context(), agentID, "wireguard", idInt, req.ListenPort); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+
+	// overlay_clients role on update: same as create. If the new role is
+	// overlay_clients but no provider link is supplied AND no existing one
+	// is in DB, reject — otherwise the COALESCE in the UPDATE keeps the
+	// old value, but role-flipping to overlay_clients without ever
+	// providing a link should not be allowed silently.
+	if req.InterfaceRole == "overlay_clients" && req.OverlayProviderInterfaceID == nil {
+		var existingOverlayProviderID sql.NullInt64
+		_ = g.dbManager.GetDB().QueryRowContext(r.Context(),
+			`SELECT overlay_provider_interface_id FROM wireguard_interfaces WHERE id = $1`,
+			idInt).Scan(&existingOverlayProviderID)
+		if !existingOverlayProviderID.Valid {
+			respondWithError(w, http.StatusBadRequest,
+				"overlay_clients interfaces require overlay_provider_interface_id", nil)
+			return
 		}
 	}
 

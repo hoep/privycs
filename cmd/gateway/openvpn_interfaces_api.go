@@ -185,6 +185,54 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		}
 	}
 
+	// Cross-protocol subnet overlap + local-interface overlap checks.
+	// Previously only the UPDATE handler ran these — CREATE accepted any
+	// server_network value and only failed at agent-side bring-up, leaving
+	// an orphan DB row. Mirror the UPDATE validation block here.
+	if req.ServerNetwork != "" {
+		if err := g.validateSubnetAvailable(r.Context(), req.AgentID, "openvpn", 0, req.ServerNetwork); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+		if err := validateSubnetNotLocal(req.ServerNetwork); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+	if req.ServerNetworkIPv6 != "" {
+		if err := g.validateSubnetAvailable(r.Context(), req.AgentID, "openvpn", 0, req.ServerNetworkIPv6); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+		if err := validateSubnetNotLocal(req.ServerNetworkIPv6); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+
+	// Cross-protocol port collision check on listen_port AND management_port.
+	if req.ListenPort > 0 {
+		if err := g.validatePortAvailable(r.Context(), req.AgentID, "openvpn", 0, req.ListenPort); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+	if req.ManagementPort != nil && *req.ManagementPort > 0 {
+		if err := g.validatePortAvailable(r.Context(), req.AgentID, "openvpn", 0, *req.ManagementPort); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+
+	// overlay_clients requires a provider link. Without it the interface
+	// comes up with no upstream routing and the operator has no signal that
+	// anything is wrong — fail fast here.
+	if req.InterfaceRole == "overlay_clients" && req.OverlayProviderInterfaceID == nil {
+		respondWithError(w, http.StatusBadRequest,
+			"overlay_clients interfaces require overlay_provider_interface_id", nil)
+		return
+	}
+
 	// Set defaults
 	if req.Protocol == "" {
 		req.Protocol = "udp"

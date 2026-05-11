@@ -206,7 +206,7 @@
     :open="showSubModal"
     :agents="wireguardAgentIds"
     :agent-details="agents"
-    :existing-interfaces="wireguardInterfaces"
+    :existing-interfaces="allInterfaces"
     @close="handleSubModalClose"
     @complete="handleWireGuardWizardComplete"
   />
@@ -217,7 +217,7 @@
     :open="showSubModal"
     :agents="wireguardAgentIds"
     :agent-details="agents"
-    :existing-interfaces="wireguardInterfaces"
+    :existing-interfaces="allInterfaces"
     :initial-data="{}"
     @close="handleSubModalClose"
     @submit="handleWireGuardExpertComplete"
@@ -228,7 +228,7 @@
     v-if="selectedProtocol === 'openvpn' && selectedMode === 'wizard'"
     :open="showSubModal"
     :agents="agents"
-    :existing-interfaces="openvpnInterfaces"
+    :existing-interfaces="allInterfaces"
     @close="handleSubModalClose"
     @complete="handleOpenVPNComplete"
   />
@@ -238,7 +238,7 @@
     v-if="selectedProtocol === 'openvpn' && selectedMode === 'expert'"
     :open="showSubModal"
     :agents="agents"
-    :existing-interfaces="openvpnInterfaces"
+    :existing-interfaces="allInterfaces"
     @close="handleSubModalClose"
     @complete="handleOpenVPNComplete"
   />
@@ -248,7 +248,7 @@
     v-if="selectedProtocol === 'ipsec' && selectedMode === 'wizard'"
     :open="showSubModal"
     :agents="agents"
-    :existing-interfaces="ipsecInterfaces"
+    :existing-interfaces="allInterfaces"
     @close="handleSubModalClose"
     @complete="handleIPSecComplete"
   />
@@ -258,7 +258,7 @@
     v-if="selectedProtocol === 'ipsec' && selectedMode === 'expert'"
     :open="showSubModal"
     :agents="agents"
-    :existing-interfaces="ipsecInterfaces"
+    :existing-interfaces="allInterfaces"
     @close="handleSubModalClose"
     @complete="handleIPSecComplete"
   />
@@ -323,6 +323,15 @@ const emit = defineEmits(['close', 'complete'])
 const wireguardAgentIds = computed(() => {
   return props.agents.map(agent => agent.id || agent.name || agent)
 })
+
+// Merge all interfaces across protocols so sub-modals can detect
+// cross-protocol port and CIDR conflicts. Each entry is tagged with its
+// protocol for downstream display logic.
+const allInterfaces = computed(() => [
+  ...props.wireguardInterfaces.map(i => ({ ...i, protocol: 'wireguard' })),
+  ...props.openvpnInterfaces.map(i => ({ ...i, protocol: 'openvpn' })),
+  ...props.ipsecInterfaces.map(i => ({ ...i, protocol: 'ipsec' }))
+])
 
 // State
 const currentStep = ref('protocol') // 'protocol' | 'mode'
@@ -428,6 +437,17 @@ const handleIPSecComplete = (data) => {
 watch(() => props.open, (newVal) => {
   if (newVal) {
     resetState()
+  }
+})
+
+// Reset transient mode/sub-modal state when the user switches protocols
+// mid-flow (e.g., picked WireGuard, came back, picked OpenVPN). Keeps the
+// currently-selected protocol but drops any stale wizard/expert pick so
+// the next step always starts from a clean Mode selection.
+watch(selectedProtocol, (newProtocol, oldProtocol) => {
+  if (oldProtocol && newProtocol !== oldProtocol) {
+    selectedMode.value = null
+    showSubModal.value = false
   }
 })
 </script>

@@ -613,7 +613,12 @@ const checkPortConflict = () => {
     return
   }
 
-  const conflictingInterface = existingInterfaces.value.find(iface => iface.listen_port === port)
+  // Scope by selected agent — ports on different agents do not
+  // conflict (separate network namespaces).
+  const agentId = formData.value.agent_id
+  const conflictingInterface = existingInterfaces.value
+    .filter(iface => !agentId || iface.agent_id === agentId)
+    .find(iface => iface.listen_port === port)
   if (conflictingInterface) {
     const suggestedPort = suggestAvailablePort()
     portConflictWarning.value = `Port ${port} is already in use by "${conflictingInterface.interface_name}". Suggested: ${suggestedPort}`

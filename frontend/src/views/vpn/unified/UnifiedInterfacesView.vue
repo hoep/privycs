@@ -864,7 +864,7 @@
     <InterfaceRoleModeModal
       :open="showWireGuardEditModal"
       :agents="agents.map(a => a.agent_id || a.id || a)"
-      :existing-interfaces="wireguardInterfaces"
+      :existing-interfaces="allInterfaces"
       :initial-data="wireGuardEditData"
       @close="showWireGuardEditModal = false; wireGuardEditData = {}"
       @submit="handleWireGuardEditSubmit"
@@ -874,6 +874,7 @@
     <OpenVPNEditModal
       :open="showOpenVPNEditModal"
       :interface-data="editingInterface"
+      :existing-interfaces="allInterfaces"
       @close="showOpenVPNEditModal = false; editingInterface = null"
       @updated="fetchInterfaces"
     />
@@ -882,6 +883,7 @@
     <IPSecEditModal
       :open="showIPSecEditModal"
       :interface-data="editingInterface"
+      :existing-interfaces="allInterfaces"
       @close="showIPSecEditModal = false; editingInterface = null"
       @saved="fetchInterfaces"
     />
@@ -1053,6 +1055,14 @@ const showOpenVPNEditModal = ref(false)
 const wireguardInterfaces = ref([])
 const openvpnInterfaces = ref([])
 const ipsecInterfaces = ref([])
+
+// Merged interface list used by edit modals so they can detect
+// cross-protocol port/CIDR conflicts (same agent, different protocols).
+const allInterfaces = computed(() => [
+  ...wireguardInterfaces.value.map(i => ({ ...i, protocol: 'wireguard' })),
+  ...openvpnInterfaces.value.map(i => ({ ...i, protocol: 'openvpn' })),
+  ...ipsecInterfaces.value.map(i => ({ ...i, protocol: 'ipsec' }))
+])
 
 // IPSec Edit Modal state
 const showIPSecEditModal = ref(false)

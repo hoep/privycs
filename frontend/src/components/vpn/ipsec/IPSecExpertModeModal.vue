@@ -155,7 +155,11 @@
                       </div>
                     </div>
 
-                    <div v-else class="space-y-2 max-h-40 overflow-y-auto">
+                    <p v-if="formData.interface_type === 'overlay_clients' && !formData.overlay_provider_interface_id && overlayProviderInterfaces.length > 0 && !loadingOverlayProviders"
+                       class="text-xs text-error-500 mb-2">
+                      Overlay clients must link to a provider interface.
+                    </p>
+                    <div v-if="overlayProviderInterfaces.length > 0 && !loadingOverlayProviders" class="space-y-2 max-h-40 overflow-y-auto">
                       <div
                         v-for="provider in overlayProviderInterfaces"
                         :key="`${provider.vpn_type}-${provider.id}`"

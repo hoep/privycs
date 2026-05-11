@@ -73,8 +73,13 @@ jobs:
             echo "4-component version detected"
             echo "Creating temporary SemVer-compatible tag: ${SEMVER_TAG}"
 
-            # Create temporary lightweight tag for GoReleaser
-            git tag ${SEMVER_TAG}
+            # Create temporary lightweight tag for GoReleaser. Use -f so a
+            # re-run (e.g. after a force-push of the original tag) succeeds
+            # even if a stale local clone or a prior workflow pushed the same
+            # temp tag to remote. The Cleanup step removes it from remote at
+            # the end of the job; -f covers the failure-mode where cleanup
+            # didn't fire (job killed, runner crashed) and the tag lingered.
+            git tag -f ${SEMVER_TAG}
 
             echo "SEMVER_TAG=${SEMVER_TAG}" >> $GITHUB_ENV
             echo "ORIGINAL_TAG=${ORIGINAL_TAG}" >> $GITHUB_ENV
@@ -99,8 +104,16 @@ jobs:
         if: always()
         run: |
           if [ "${SEMVER_TAG}" != "${ORIGINAL_TAG}" ]; then
-            echo "Removing temporary tag: ${SEMVER_TAG}"
+            echo "Removing temporary tag locally: ${SEMVER_TAG}"
             git tag -d ${SEMVER_TAG} || true
+            # Also remove from remote — GoReleaser pushes a release that
+            # implicitly creates the tag on GitHub; without this delete the
+            # next run of the same version (e.g. after a force-push or rerun)
+            # would find the temp tag still on remote and fail at the next
+            # checkout. Tolerate failure (404, etc.) since we only care that
+            # it's gone, not why.
+            echo "Removing temporary tag from remote: ${SEMVER_TAG}"
+            git push --delete origin ${SEMVER_TAG} || true
           fi
 
       - name: Cleanup Actions caches to stay within storage limits

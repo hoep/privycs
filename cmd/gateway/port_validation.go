@@ -54,6 +54,13 @@ func (g *Gateway) validatePortAvailable(ctx context.Context, agentID, protocol s
 
 // findNextFreeListenPort finds the next available port starting from startPort
 // by checking all three protocol tables on the agent.
+//
+// The empty protocol arg is intentional: this helper just wants "any free
+// port across all tables", with no self-exclusion needed (we're picking a
+// brand-new port, not editing an existing interface). If validatePortAvailable
+// ever grows protocol-specific behaviour that requires self-exclusion, this
+// callsite would need to either pass the right protocol or accept that
+// per-protocol exclusion is skipped here.
 func (g *Gateway) findNextFreeListenPort(ctx context.Context, agentID string, startPort int) int {
 	for port := startPort; port < startPort+100; port++ {
 		if err := g.validatePortAvailable(ctx, agentID, "", 0, port); err == nil {
