@@ -38,6 +38,11 @@ type MyConfigEntry struct {
 	VPNIP         string `json:"vpn_ip"`
 	Status        string `json:"status"` // "active", "revoked", "disconnected"
 	LastHandshake string `json:"last_handshake,omitempty"`
+	// AmneziaWG flag — true when this is a WG peer whose parent interface
+	// runs awg-quick. Lets the user-facing config-list UI swap the
+	// WireGuard badge for an AmneziaWG one without needing to fetch the
+	// full peer-config blob for each row.
+	ObfuscationEnabled bool `json:"obfuscation_enabled"`
 }
 
 // registerMyConfigsRoutes registers the user self-service config endpoints
@@ -70,7 +75,8 @@ func (g *Gateway) handleListMyConfigs(w http.ResponseWriter, r *http.Request) {
 	wgRows, err := db.QueryContext(ctx, `
 		SELECT wp.id, COALESCE(wp.peer_name, ''), wi.interface_name, wi.agent_id,
 		       COALESCE(split_part(split_part(wp.allowed_ips, ',', 1), '/', 1), ''),
-		       COALESCE(wp.last_handshake::text, '')
+		       COALESCE(wp.last_handshake::text, ''),
+		       COALESCE(wi.obfuscation_enabled, false)
 		FROM wireguard_peers wp
 		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 		WHERE wp.user_id = $1
@@ -87,7 +93,7 @@ func (g *Gateway) handleListMyConfigs(w http.ResponseWriter, r *http.Request) {
 			var c MyConfigEntry
 			c.Protocol = "wireguard"
 			c.Status = "active"
-			if err := wgRows.Scan(&c.ID, &c.PeerName, &c.InterfaceName, &c.AgentID, &c.VPNIP, &c.LastHandshake); err != nil {
+			if err := wgRows.Scan(&c.ID, &c.PeerName, &c.InterfaceName, &c.AgentID, &c.VPNIP, &c.LastHandshake, &c.ObfuscationEnabled); err != nil {
 				continue
 			}
 			configs = append(configs, c)

@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.18 (2026-05-11) -- Current Release
+## v0.8.4.19 (2026-05-11) -- Current Release
+
+### Connect-surface AmneziaWG completion (`/my-configs` list)
+
+Final close-out for the Privycs-Connect endpoint AWG mapping. The
+`/api/v1/connect/my-configs` LIST endpoint gained a per-entry
+`obfuscation_enabled` flag so user-facing self-service views can show
+an AmneziaWG badge per config without needing to fetch the full peer
+config blob.
+
+The download path (`/my-configs/{id}`) was already AWG-aware via the
+v0.8.4.18 fix because it delegates to the shared
+`handleGetPeerClientConfig`. This patch closes the listing flag gap.
+
+All connect-surface endpoints (enroll v1/v2, enroll/qr,
+config/{protocol}, my-configs list and download) now return AWG-
+correct data when the parent interface runs awg-quick.
+
+---
+
+## v0.8.4.18 (2026-05-11)
 
 ### AmneziaWG peer/connection-side completion
 

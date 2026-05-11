@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.18 (2026-05-11) -- Current Release
+## v0.8.4.19 (2026-05-11) -- Current Release
+
+### Connect-surface AmneziaWG completion (`/my-configs` list)
+
+Final close-out item for the connect-surface AWG mapping. The
+`/api/v1/connect/my-configs/{id}` download endpoint was already
+AmneziaWG-aware via the v0.8.4.18 fix (it delegates to
+`handleGetPeerClientConfig`). The LIST endpoint (`GET /my-configs`)
+gained a per-entry `obfuscation_enabled` flag so a self-service user
+view can swap the WireGuard badge for an AmneziaWG one in the list,
+matching the admin-side `UnifiedInterfacesView` pattern.
+
+  * `MyConfigEntry` struct gained `ObfuscationEnabled bool` (JSON
+    field `obfuscation_enabled`).
+  * WireGuard query SELECT joins `wi.obfuscation_enabled` via the
+    same `wireguard_peers JOIN wireguard_interfaces` path already in
+    the function.
+  * Scan extended; OpenVPN and IPSec rows leave the field as Go's
+    zero value (false) — neither protocol has an AmneziaWG analog.
+
+This closes the audit of the connect surface: all endpoints (enroll
+v1, enroll v2, enroll/qr, config/{protocol}, my-configs list,
+my-configs/{id} download) now return AWG-correct data when the
+parent interface runs awg-quick.
+
+---
+
+## v0.8.4.18 (2026-05-11)
 
 ### AmneziaWG peer/connection-side completion
 
