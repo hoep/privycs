@@ -272,14 +272,18 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 	for _, agentID := range agentIDs {
 		agent := agentMap[agentID]
 
-		// Load DNS servers from agent_configurations table
+		// Load DNS servers + AmneziaWG capability from agent_configurations table.
+		// awg_capable feeds the frontend's interface-create wizard which
+		// disables the "DPI Bypass Mode (AmneziaWG)" toggle for agents whose
+		// host has no AmneziaWG kernel module loaded.
 		var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
+		var awgCapable sql.NullBool
 		err := db.QueryRowContext(context.Background(), `
-			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary
+			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary, awg_capable
 			FROM agent_configurations
 			WHERE agent_id = $1`,
 			agentID,
-		).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary)
+		).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable)
 
 		// Build DNS servers string (comma-separated)
 		dnsServers := ""
@@ -290,6 +294,12 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 					dnsServers += ", " + dnsIPv4Secondary.String
 				}
 			}
+		}
+
+		// awg_capable defaults to false if the row is missing or column is NULL
+		awgCapableVal := false
+		if err == nil && awgCapable.Valid {
+			awgCapableVal = awgCapable.Bool
 		}
 
 		// Determine connection status
@@ -312,6 +322,7 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 			"build_number":    agent.BuildNumber,
 			"status":          status,
 			"dns_servers":     dnsServers,
+			"awg_capable":     awgCapableVal,
 		})
 	}
 	// Returning connected agents

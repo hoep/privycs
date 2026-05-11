@@ -4,7 +4,59 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.8 (2026-05-11) -- Current Release
+## v0.8.4.9 (2026-05-11) -- Current Release
+
+### Fix: `/api/v1/agents` now exposes `awg_capable` so the capability-gating UI works
+
+Closes a follow-up regression from v0.8.4.8. The capability-gating UI
+shipped in v0.8.4.8 reads `agent.awg_capable` from the agents list to
+disable the "DPI Bypass Mode (AmneziaWG)" toggle for hosts without the
+kernel module. The flag was already being collected by the agent
+(v0.8.4.5) and persisted to `agent_configurations.awg_capable` in the
+database (v0.8.4.0). But the `GET /api/v1/agents` endpoint, which
+feeds the frontend's agent picker, was never updated to include the
+column in its SELECT statement or JSON response. Result: every agent
+appeared with `awg_capable=undefined` on the frontend, which the
+strict comparison `=== true` evaluated to false, which greyed out the
+toggle for every host — including hosts where AmneziaWG was correctly
+installed and the database knew it.
+
+Fix: `cmd/gateway/agent_manager.go::GetConnectedAgents` now selects
+`awg_capable` from `agent_configurations` alongside the DNS columns,
+scans it into a `sql.NullBool` (false on row-missing or NULL), and
+emits it as `awg_capable` in the JSON response.
+
+Verification via live API after the fix on the production server:
+
+```json
+[
+  { "id": "agent-privycs-edge2",   "awg_capable": false },
+  { "id": "agent-wireguard-branch",  "awg_capable": false },
+  { "id": "agent-privycs-dev",          "awg_capable": true  }
+]
+```
+
+The two non-capable agents had not run `install_amneziawg.sh` and
+correctly report false; the third had the AmneziaWG kernel module
+loaded and correctly reports true. The frontend toggle now respects
+the per-agent flag as designed in v0.8.4.8.
+
+#### Why this slipped past v0.8.4.8 release verification
+
+The v0.8.4.8 release verified the frontend code (compile clean, theme
+tokens clean, build succeeded), the gateway code (compile clean,
+INSERT paths updated), and the Makefile targets. It did not exercise
+the end-to-end happy path in a browser — opening the wizard, selecting
+the AmneziaWG-capable agent, observing toggle state. A 10-second
+manual browser smoke test would have caught the broken edge. Lesson
+recorded: post-UI-feature releases need a browser-side happy-path
+verification, not just isolated unit + compile checks.
+
+File: `cmd/gateway/agent_manager.go`.
+
+---
+
+## v0.8.4.8 (2026-05-11)
 
 ### AmneziaWG closeout: capability gating UI, variant-switch warning, insert-path persistence, DKMS CI
 

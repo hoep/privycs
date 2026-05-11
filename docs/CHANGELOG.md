@@ -4,7 +4,29 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.8 (2026-05-11) -- Current Release
+## v0.8.4.9 (2026-05-11) -- Current Release
+
+### Fix: `/api/v1/agents` now exposes `awg_capable`
+
+Follow-up regression from v0.8.4.8. The capability-gating UI shipped
+in v0.8.4.8 reads `agent.awg_capable` from the agents list to disable
+the AmneziaWG toggle on hosts without the kernel module. The flag was
+already in the database (agent collects it via lsmod + which awg,
+gateway persists it in `agent_configurations.awg_capable`), but the
+`GET /api/v1/agents` endpoint never propagated it into the JSON
+response. Frontend read undefined, strict `=== true` returned false,
+toggle greyed out for every host — including hosts that actually had
+AWG installed.
+
+Fix: `GetConnectedAgents` now selects `awg_capable` alongside the
+DNS columns and emits it in the response. Verified live against
+production: capable host returns true, non-capable hosts return false.
+
+File: `cmd/gateway/agent_manager.go`.
+
+---
+
+## v0.8.4.8 (2026-05-11)
 
 ### AmneziaWG closeout: capability gating UI, variant-switch warning, insert-path persistence, DKMS CI
 
