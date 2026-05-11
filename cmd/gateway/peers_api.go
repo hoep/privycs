@@ -304,7 +304,8 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 			p.expires_at,
 			COALESCE(i.interface_role, 'server') as interface_role,
 			COALESCE(p.dns_only, false) as dns_only,
-			COALESCE(i.address, '') as interface_address
+			COALESCE(i.address, '') as interface_address,
+			p.obfuscation_overrides
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN LATERAL (
@@ -335,6 +336,10 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 		expiresAt                                                    sql.NullTime
 		dnsOnly                                                      bool
 		interfaceAddress                                             string
+		// AWG: per-peer Jc/Jmin/Jmax override JSONB column. Stored raw so
+		// the response payload matches what the edit modal expects (an
+		// object with optional jc/jmin/jmax keys or null).
+		obfuscationOverridesRaw []byte
 	)
 	if err := row.Scan(
 		&id, &peerName, &publicKey, &allowedIPsRaw, &endpoint,
@@ -344,7 +349,7 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 		&interfaceID, &interfaceName, &agentID, &interfaceStatus,
 		&isConnected, &lastHandshakeTime, &transferRx, &transferTx,
 		&latencyMs, &healthStatus, &expiresAt, &interfaceRole, &dnsOnly,
-		&interfaceAddress,
+		&interfaceAddress, &obfuscationOverridesRaw,
 	); err != nil {
 		if err == sql.ErrNoRows {
 			respondWithError(w, http.StatusNotFound, "Peer not found", nil)
@@ -392,10 +397,22 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 		"transfer_rx":         transferRx, "transfer_tx": transferTx,
 		"latency_ms": latencyMs, "health_status": healthStatus,
 		"interface_role": interfaceRole, "expires_at": nil,
-		"dns_only": dnsOnly,
+		"dns_only":              dnsOnly,
+		"obfuscation_overrides": nil,
 	}
 	if expiresAt.Valid {
 		peer["expires_at"] = expiresAt.Time
+	}
+	// Decode the raw JSONB into a generic object so the response shape
+	// matches the WireGuardPeerEditModal's expectation (object with jc/jmin/jmax
+	// or null). Null / empty / malformed values surface as null so the edit
+	// modal treats the peer as "inheriting interface defaults" — same as the
+	// pre-AWG default behaviour, no UI regression.
+	if len(obfuscationOverridesRaw) > 0 && string(obfuscationOverridesRaw) != "null" {
+		var overrides interface{}
+		if uErr := json.Unmarshal(obfuscationOverridesRaw, &overrides); uErr == nil {
+			peer["obfuscation_overrides"] = overrides
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -441,6 +458,14 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt           *time.Time `json:"expires_at"`   // null = permanent, ISO8601 = TTL
 		ClearExpiry         bool       `json:"clear_expiry"` // true = remove expiry (make permanent)
 		DNSOnly             *bool      `json:"dns_only"`     // true = exit used only for DNS routing, excluded from overlay routing
+		// AmneziaWG per-peer override of Jc/Jmin/Jmax. Pointer-to-RawMessage
+		// so we can distinguish:
+		//   - field absent in JSON -> ObfuscationOverrides == nil (don't touch DB column)
+		//   - field present as null -> *ObfuscationOverrides is JSON null (clear DB column to NULL)
+		//   - field present as object -> persist as JSONB
+		// The actual shape (only Jc/Jmin/Jmax keys) is validated at config-emit
+		// time by entities.AWGPeerObfuscationOverrides.UnmarshalJSON.
+		ObfuscationOverrides *json.RawMessage `json:"obfuscation_overrides,omitempty"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
@@ -668,6 +693,58 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 			logger.Info("Failed to update dns_only for peer %d: %v", peerID, err)
 		} else {
 			logger.Info("Updated peer %d dns_only=%v", peerID, *updateData.DNSOnly)
+		}
+	}
+
+	// Update AmneziaWG per-peer obfuscation override (Jc/Jmin/Jmax) if the
+	// field was present in the request payload. We use a separate query so
+	// existing UPDATE logic and parameter layouts remain untouched.
+	//
+	//   - field absent  -> ObfuscationOverrides == nil   -> skip (leave DB row alone)
+	//   - explicit null -> raw bytes == "null"           -> set column to SQL NULL (clear override)
+	//   - object        -> persist raw JSON as JSONB     -> peer overrides interface defaults
+	//
+	// Final-stage validation (only Jc/Jmin/Jmax keys allowed per AWG spec)
+	// happens at config-emit time via
+	// entities.AWGPeerObfuscationOverrides.UnmarshalJSON, so storing the raw
+	// bytes here is safe — bad shapes will be ignored downstream rather than
+	// corrupting the .conf.
+	if updateData.ObfuscationOverrides != nil {
+		raw := []byte(*updateData.ObfuscationOverrides)
+		trimmed := strings.TrimSpace(string(raw))
+		isClear := trimmed == "null" || trimmed == "" || trimmed == "{}"
+		if isClear {
+			_, err := db.ExecContext(r.Context(), `UPDATE wireguard_peers SET obfuscation_overrides = NULL, updated_at = NOW() WHERE id = $1`, peerID)
+			if err != nil {
+				logger.Info("Failed to clear obfuscation_overrides for peer %d: %v", peerID, err)
+			} else {
+				logger.Info("Cleared obfuscation_overrides for peer %d (peer now inherits interface defaults)", peerID)
+			}
+		} else {
+			// Reject setting overrides on a peer whose parent interface
+			// is vanilla WG. Frontend already gates the override section
+			// behind the parent's obfuscation_enabled flag; this is the
+			// API-level belt to that braces. Clearing (null/empty/"{}")
+			// is always allowed because it's a no-op for vanilla-WG
+			// peers and a useful cleanup for legacy rows.
+			var parentObfEnabled bool
+			_ = db.QueryRowContext(r.Context(),
+				`SELECT COALESCE(i.obfuscation_enabled, false)
+				 FROM wireguard_interfaces i
+				 JOIN wireguard_peers p ON p.interface_id = i.id
+				 WHERE p.id = $1`, peerID).Scan(&parentObfEnabled)
+			if !parentObfEnabled {
+				respondWithError(w, http.StatusBadRequest,
+					"obfuscation_overrides may only be set when the parent interface has obfuscation_enabled=true", nil)
+				return
+			}
+			_, err := db.ExecContext(r.Context(), `UPDATE wireguard_peers SET obfuscation_overrides = $1::jsonb, updated_at = NOW() WHERE id = $2`,
+				string(raw), peerID)
+			if err != nil {
+				logger.Info("Failed to update obfuscation_overrides for peer %d: %v", peerID, err)
+			} else {
+				logger.Info("Updated peer %d obfuscation_overrides=%s", peerID, string(raw))
+			}
 		}
 	}
 

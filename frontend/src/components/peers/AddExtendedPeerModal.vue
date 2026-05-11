@@ -559,6 +559,16 @@
                     v-model="formData.excluded_networks"
                   />
 
+                  <!-- AmneziaWG per-peer Jc/Jmin/Jmax override (only for
+                       AWG-enabled parent interface). Mirrors the section in
+                       AddSimplePeerModal — collapsed by default so the form
+                       stays identical to pre-AWG for the common case. -->
+                  <PeerObfuscationOverrideSection
+                    v-if="selectedInterfaceObfuscation && selectedInterfaceObfuscation.obfuscation_enabled"
+                    v-model="formData.obfuscation_overrides"
+                    :parent-defaults="selectedInterfaceObfuscation.obfuscation_config || {}"
+                  />
+
                   <!-- Error Message -->
                   <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                     <div class="flex">
@@ -621,6 +631,7 @@ import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModa
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import PeerObfuscationOverrideSection from '@/components/peers/PeerObfuscationOverrideSection.vue'
 import { apiRequest } from '@/config/api.js'
 import { addPeerBypassNetwork, addPeerExcludedNetwork } from '@/services/overlayClientRoutingApi.js'
 import { listPeerTemplates } from '@/services/peerTemplatesApi.js'
@@ -692,6 +703,11 @@ const formData = ref({
   provider_city: '',
   overlay_autostart: true,
   provider_private_key: '',
+  // AmneziaWG per-peer override of Jc/Jmin/Jmax. Only rendered when
+  // the parent interface has obfuscation_enabled=true. null means the
+  // peer inherits the interface defaults; the server stores SQL NULL
+  // in wireguard_peers.obfuscation_overrides for that state.
+  obfuscation_overrides: null,
 })
 
 const saving = ref(false)
@@ -743,6 +759,20 @@ const isRoutingInterface = computed(() => {
   if (!formData.value.interface_id) return false
   const iface = props.interfaces.find(i => i.id === parseInt(formData.value.interface_id))
   return iface?.interface_role === 'routing'
+})
+
+// Resolve the selected interface's obfuscation state so the per-peer
+// override section can render conditionally and use the parent values
+// as placeholder hints. Returns null if no interface is selected or
+// the interface doesn't have AWG enabled.
+const selectedInterfaceObfuscation = computed(() => {
+  if (!formData.value.interface_id) return null
+  const iface = props.interfaces.find(i => i.id === parseInt(formData.value.interface_id))
+  if (!iface || !iface.obfuscation_enabled) return null
+  return {
+    obfuscation_enabled: true,
+    obfuscation_config: iface.obfuscation_config || {},
+  }
 })
 
 const isFormValid = computed(() => {
@@ -882,6 +912,7 @@ const resetForm = () => {
     provider_city: '',
     overlay_autostart: true,
     provider_private_key: '',
+    obfuscation_overrides: null,
   }
   generatedPrivateKey.value = ''
   formError.value = ''
@@ -1131,6 +1162,15 @@ const savePeer = async () => {
       if (formData.value.provider_private_key) {
         peerData.private_key = formData.value.provider_private_key
       }
+    }
+
+    // AmneziaWG per-peer override of Jc/Jmin/Jmax. Only sent when the
+    // operator filled at least one override field; null is omitted so
+    // the gateway stores SQL NULL and the peer inherits the interface
+    // defaults. Server-side UnmarshalJSON rejects any non-Jc/Jmin/Jmax
+    // key, so the shape here is guaranteed safe.
+    if (formData.value.obfuscation_overrides) {
+      peerData.obfuscation_overrides = formData.value.obfuscation_overrides
     }
 
     // apiRequest returns parsed JSON directly (not a Response object) and

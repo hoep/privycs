@@ -4,7 +4,91 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.17 (2026-05-11) -- Current Release
+## v0.8.4.18 (2026-05-11) -- Current Release
+
+### AmneziaWG peer/connection-side completion
+
+Closes the peer-side gap that v0.8.4.15-17 left open: the .conf the
+user downloads from the admin UI (and the QR code that embeds it) AND
+the mobile self-enrollment endpoint now BOTH carry the full AmneziaWG
+Jc/Jmin/Jmax/S1-4/H1-4 lines when the parent interface runs awg-quick.
+Before this release the toggle persisted in DB and the server-side
+generator rendered the AWG block at agent-side bring-up — but the
+client-side .conf went out as plain WireGuard, so a peer scanning the
+QR on a stock AmneziaWG mobile app would connect without DPI bypass.
+
+#### Peer config download (`/api/v1/peers/{id}/client-config`)
+
+  * SELECT extended with `p.obfuscation_overrides`, `i.obfuscation_enabled`,
+    `i.obfuscation_config`. Merges per-peer override (Jc/Jmin/Jmax only,
+    H/S/I stay tunnel-wide per AWG spec) on top of interface defaults.
+  * New response field `obfuscation_config_lines` — pre-rendered
+    `Jc = 7\nJmin = 16\n...` block ready for the frontend to splice
+    into the [Interface] section verbatim.
+  * Frontend `ClientConfigDownloadModal.vue` appends the block to the
+    generated .conf when `obfuscation_enabled=true` on the response.
+  * Frontend ID-card next to the QR-code section shows an "AmneziaWG"
+    badge when the parent is obfuscated, plus an inline hint that
+    only AmneziaWG-compatible apps can read the config.
+
+#### QR-code generation tuned for AWG
+
+AWG configs roughly double the .conf size (~250 → ~600 chars) from
+the extra Jc/Jmin/Jmax/S/H lines. The QR generator now:
+
+  * Bumps error-correction-level L → M when payload >400 chars or
+    when `obfuscation_enabled=true`. Higher error correction tolerates
+    minor camera mis-reads at the higher module density.
+  * Bumps render width 220px → 280px so each module has enough
+    physical area to be readable from typical phone scan distances.
+  * Visible canvas container grows from h-64 to h-80 when the parent
+    is obfuscated.
+
+#### Per-peer override gating (API + UI)
+
+Frontend already gated the override section behind the parent's
+`obfuscation_enabled` via `v-if`. This release adds the API-level
+matching guard:
+
+  * `POST .../peers` rejects 400 if request carries
+    `obfuscation_overrides` AND parent interface has
+    `obfuscation_enabled=false`.
+  * `PUT/PATCH /api/v1/peers/{id}` enforces the same. Clearing
+    (null / empty object) is always allowed because it's a no-op for
+    vanilla-WG peers and cleans up legacy rows that pre-date the gate.
+
+#### Connect-enrollment paths now AWG-aware
+
+The mobile self-enrollment endpoints emit the AWG block alongside the
+peer config:
+
+  * `cmd/gateway/connect_enrollment_v2_api.go` — both `HandleConnectEnrollV2`
+    and `getConnectWireGuardConfig` call a new helper
+    `resolveAWGObfuscationLines(ctx, interfaceID, peerID)` that fetches
+    interface defaults + peer override and returns merged rendered
+    lines. Safe on any error (returns "" so the .conf stays valid
+    vanilla WG).
+  * `cmd/gateway/connect_enrollment_api.go` (v1) wires the same helper.
+  * `ConnectInterfaceConfig` struct gained `Obfuscation` field (JSON
+    `omitempty`) so older clients ignore it transparently.
+
+#### Peer edit modal + extended/template create modals
+
+  * `AddExtendedPeerModal.vue` + `AddFromTemplatePeerModal.vue` gained
+    the `PeerObfuscationOverrideSection` component — same gating
+    pattern as `AddSimplePeerModal.vue`. Rendering is `v-if`-gated by
+    the selected parent interface's `obfuscation_enabled` flag, so
+    vanilla-WG interfaces don't expose the option.
+  * `WireGuardPeerEditModal.vue` (already had the section) verified to
+    pre-fill `formData.obfuscation_overrides` from the peer's DB value
+    via `props.peer.obfuscation_overrides` and to send the value in
+    the PUT body.
+  * `cmd/gateway/peers_api.go::HandleGetPeer` extended to return
+    `p.obfuscation_overrides` so the edit modal pre-fills correctly.
+
+---
+
+## v0.8.4.17 (2026-05-11)
 
 ### Agent-side local-subnet reservation (audit M-5 close-out)
 

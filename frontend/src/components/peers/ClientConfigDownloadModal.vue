@@ -224,12 +224,33 @@
 
                   <!-- QR Code for Mobile -->
                   <div v-if="selectedPlatform === 'android' || selectedPlatform === 'ios'">
-                    <h4 class="text-sm font-medium text-text mb-2">
+                    <h4 class="text-sm font-medium text-text mb-2 flex items-center gap-2">
                       QR Code (Mobile Import)
+                      <span
+                        v-if="configData?.obfuscation_enabled"
+                        class="inline-flex items-center gap-1 rounded-md bg-warning-50 dark:bg-warning-900/30 px-1.5 py-0.5 text-[10px] font-semibold text-warning-800 dark:text-warning-300 ring-1 ring-inset ring-warning-200 dark:ring-warning-800"
+                      >
+                        <AmneziaWGIcon size-class="h-3 w-3" />
+                        AmneziaWG
+                      </span>
                     </h4>
-                    <div class="bg-surface rounded-lg p-4 flex items-center justify-center h-64">
+                    <!-- AWG configs roughly double the conf length (Jc/Jmin/
+                         Jmax/S1-4/H1-4 lines), so the QR jumps to a denser
+                         version. We bump the visible box from 16rem to 20rem
+                         when obfuscation is on so the modules stay at a
+                         scannable density. -->
+                    <div :class="[
+                      'bg-surface rounded-lg p-4 flex items-center justify-center',
+                      configData?.obfuscation_enabled ? 'h-80' : 'h-64'
+                    ]">
                       <canvas ref="qrCanvas" class="max-w-full max-h-full"></canvas>
                     </div>
+                    <p v-if="configData?.obfuscation_enabled" class="mt-2 text-xs text-text-secondary">
+                      Scan with the AmneziaVPN / AmneziaWG mobile app — the
+                      vanilla WireGuard app cannot read the obfuscation
+                      fields and will fall back to plain WG, which won't
+                      connect to this interface.
+                    </p>
                   </div>
 
                   <!-- Platform Instructions for Desktop -->
@@ -481,9 +502,26 @@ watch([selectedPlatform, configData], async ([platform, data]) => {
 
     if (qrCanvas.value) {
       try {
-        await QRCode.toCanvas(qrCanvas.value, configContent.value, {
-          width: 220,
+        // AmneziaWG configs add ~16 Jc/Jmin/Jmax/S/H lines that roughly
+        // double the conf size from ~250-300 chars (vanilla WG) to
+        // ~500-650 chars. QR error-correction-level "M" keeps the
+        // module-density manageable for camera scanning at these
+        // sizes; "H" would push us into 41×41-version-density which
+        // mobile cameras struggle with under bad light. "L" is the
+        // qrcode-lib default and stays our floor; we only step up to
+        // "M" for AWG configs where the payload is large enough that
+        // a single missed module hurts more.
+        //
+        // Width also bumps from 220px (vanilla) to 280px for AWG so
+        // there's enough physical area per module on a typical phone
+        // scan distance of 20-30cm.
+        const isAWG = !!(configData.value?.obfuscation_enabled)
+        const cfg = configContent.value
+        const isLong = cfg.length > 400
+        await QRCode.toCanvas(qrCanvas.value, cfg, {
+          width: isAWG || isLong ? 280 : 220,
           margin: 2,
+          errorCorrectionLevel: isAWG || isLong ? 'M' : 'L',
           color: {
             dark: '#000000',
             light: '#FFFFFF'
@@ -524,6 +562,16 @@ const configContent = computed(() => {
 
   if (config.mtu > 0) {
     content += `MTU = ${config.mtu}\n`
+  }
+
+  // AmneziaWG obfuscation block — pre-rendered server-side from the
+  // merged interface defaults + per-peer Jc/Jmin/Jmax override. Each
+  // line is `Jc = 7\n` / `Jmin = 16\n` / etc. Empty string when the
+  // parent interface runs vanilla wg-quick (ObfuscationEnabled=false on
+  // the API response), so the [Interface] block stays byte-identical
+  // to pre-AWG output.
+  if (config.obfuscation_enabled && config.obfuscation_config_lines) {
+    content += config.obfuscation_config_lines
   }
 
   // For Linux split-tunnel configs with public IP ranges: add endpoint route

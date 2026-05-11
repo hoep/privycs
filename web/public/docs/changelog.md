@@ -4,7 +4,37 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.17 (2026-05-11) -- Current Release
+## v0.8.4.18 (2026-05-11) -- Current Release
+
+### AmneziaWG peer/connection-side completion
+
+Closes the peer-side gap that v0.8.4.15-17 left open. The `.conf` the
+user downloads from the admin UI (and the QR code that embeds it) AND
+the mobile self-enrollment endpoint now BOTH carry the full
+AmneziaWG Jc/Jmin/Jmax/S1-4/H1-4 lines when the parent interface runs
+awg-quick.
+
+  * Peer config download merges per-peer Jc/Jmin/Jmax override on top
+    of interface defaults; new `obfuscation_config_lines` response
+    field is pre-rendered and spliced into the .conf by the frontend.
+  * QR generator bumps error-correction L→M + width 220→280px for AWG
+    configs so the denser module pattern stays scannable.
+  * Per-peer override API gating: POST/PUT/PATCH reject 400 if
+    `obfuscation_overrides` is set on a peer whose parent is vanilla
+    WG. Frontend already gated via v-if; the backend rejects matches
+    the UI behaviour for non-UI clients (curl, mobile, scripts).
+  * Connect-enrollment v1 + v2 endpoints carry the AWG block — mobile
+    self-enrollment produces an AWG-aware .conf without going through
+    the admin-side download flow.
+  * `AddExtendedPeerModal` + `AddFromTemplatePeerModal` gained the
+    `PeerObfuscationOverrideSection` component (v-if-gated by parent
+    `obfuscation_enabled`); `AddSimplePeerModal` already had it.
+  * `HandleGetPeer` returns `obfuscation_overrides` so the edit modal
+    pre-fills correctly.
+
+---
+
+## v0.8.4.17 (2026-05-11)
 
 ### Agent-side local-subnet reservation (audit M-5 close-out)
 

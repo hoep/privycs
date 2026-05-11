@@ -119,15 +119,30 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	// Get interface details to find agent_id
 	db := g.dbManager.GetDB()
 	var agentID, interfaceName string
+	var interfaceObfuscationEnabled bool
 	err = db.QueryRowContext(ctx, `
-		SELECT agent_id, interface_name
+		SELECT agent_id, interface_name, COALESCE(obfuscation_enabled, false)
 		FROM wireguard_interfaces
 		WHERE id = $1
-	`, interfaceID).Scan(&agentID, &interfaceName)
+	`, interfaceID).Scan(&agentID, &interfaceName, &interfaceObfuscationEnabled)
 
 	if err != nil {
 		logger.Error("Failed to get interface: %v", err)
 		respondWithError(w, http.StatusNotFound, `{"success":false,"error":"interface not found"}`, nil)
+		return
+	}
+
+	// Reject per-peer AWG override on a vanilla-WG parent. The Jc/Jmin/
+	// Jmax override only makes sense when the interface itself runs
+	// awg-quick — storing it against a vanilla-WG peer would silently
+	// inflate the peer's .conf with fields the client cannot use, and
+	// confuses downstream tooling that expects "obfuscation overrides
+	// imply obfuscated interface". Frontend already gates the section
+	// behind `obfuscation_enabled` of the parent; this is the API-level
+	// belt to that braces.
+	if !interfaceObfuscationEnabled && req.ObfuscationOverrides != nil && !req.ObfuscationOverrides.IsEmpty() {
+		respondWithError(w, http.StatusBadRequest,
+			`{"success":false,"error":"obfuscation_overrides may only be set when the parent interface has obfuscation_enabled=true"}`, nil)
 		return
 	}
 

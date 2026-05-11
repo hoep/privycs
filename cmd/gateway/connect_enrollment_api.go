@@ -330,6 +330,11 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// 13. Build NAT traversal info
 	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)
 
+	// AmneziaWG: resolve merged Jc/Jmin/Jmax/S/H/I lines (per-peer override
+	// on top of interface defaults). Empty for vanilla-WG interfaces so the
+	// generated .conf stays byte-identical to pre-AWG output.
+	awgLines := g.resolveAWGObfuscationLines(ctx, token.InterfaceID, peerID)
+
 	// 14. Build response
 	resp := ConnectEnrollmentResponse{
 		Success: true,
@@ -337,9 +342,10 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 		AgentID: agentID,
 		Config: ConnectWireGuardConfig{
 			Interface: ConnectInterfaceConfig{
-				PrivateKey: privateKey,
-				Address:    strings.Split(nextIP, "/")[0] + "/32",
-				DNS:        dns,
+				PrivateKey:  privateKey,
+				Address:     strings.Split(nextIP, "/")[0] + "/32",
+				DNS:         dns,
+				Obfuscation: awgLines,
 			},
 			Peer: ConnectPeerConfig{
 				PublicKey:           serverPublicKey,

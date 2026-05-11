@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 	qrcode "github.com/skip2/go-qrcode"
 )
@@ -195,11 +196,17 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 
 	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)
 
+	// AmneziaWG: resolve merged Jc/Jmin/Jmax/S/H/I lines (per-peer override
+	// on top of interface defaults). Empty string for vanilla WG interfaces,
+	// so the client's generated .conf stays byte-identical to pre-AWG.
+	awgLines := g.resolveAWGObfuscationLines(ctx, token.InterfaceID, peerID)
+
 	wgConfig := &ConnectWireGuardConfig{
 		Interface: ConnectInterfaceConfig{
-			PrivateKey: privateKey,
-			Address:    strings.Split(nextIP, "/")[0] + "/32",
-			DNS:        dns,
+			PrivateKey:  privateKey,
+			Address:     strings.Split(nextIP, "/")[0] + "/32",
+			DNS:         dns,
+			Obfuscation: awgLines,
 		},
 		Peer: ConnectPeerConfig{
 			PublicKey:           serverPublicKey,
@@ -720,11 +727,17 @@ func (g *Gateway) getConnectWireGuardConfig(ctx context.Context, peerID int, age
 		clientAllowedIPs = serverNetworks
 	}
 
+	// AmneziaWG: merge interface defaults + per-peer override and pre-render
+	// the [Interface] lines so the client appends them verbatim. Empty when
+	// the parent interface is vanilla WG.
+	awgLines := g.resolveAWGObfuscationLines(ctx, interfaceID, peerID)
+
 	return &ConnectWireGuardConfig{
 		Interface: ConnectInterfaceConfig{
-			PrivateKey: privateKey,
-			Address:    strings.Split(allowedIPs, "/")[0] + "/32",
-			DNS:        dns,
+			PrivateKey:  privateKey,
+			Address:     strings.Split(allowedIPs, "/")[0] + "/32",
+			DNS:         dns,
+			Obfuscation: awgLines,
 		},
 		Peer: ConnectPeerConfig{
 			PublicKey:           serverPubKey,
@@ -827,4 +840,59 @@ func containsProtocol(protocols []string, protocol string) bool {
 		}
 	}
 	return false
+}
+
+// resolveAWGObfuscationLines fetches the parent interface's AWG defaults
+// plus the per-peer Jc/Jmin/Jmax override (if any), merges them, and
+// returns the rendered [Interface] lines that should be appended to the
+// .conf. Empty string when the interface is vanilla WireGuard or when no
+// override + no defaults are configured — callers should always be safe
+// to embed the result without conditional logic.
+//
+// peerID may be 0 to render with interface defaults only (e.g. before the
+// peer row exists during enrollment); pass the actual peer ID afterwards
+// to pick up overrides. Returns "" on any DB / parse failure so a config
+// rendering path never fails just because AWG metadata is missing.
+func (g *Gateway) resolveAWGObfuscationLines(ctx context.Context, interfaceID, peerID int) string {
+	if g.dbManager == nil {
+		return ""
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return ""
+	}
+
+	var enabled bool
+	var ifaceObfJSON []byte
+	err := db.QueryRowContext(ctx, `
+		SELECT COALESCE(obfuscation_enabled, false), obfuscation_config
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, interfaceID).Scan(&enabled, &ifaceObfJSON)
+	if err != nil || !enabled || len(ifaceObfJSON) == 0 {
+		return ""
+	}
+
+	var ifaceObf entities.AWGObfuscationConfig
+	if uErr := json.Unmarshal(ifaceObfJSON, &ifaceObf); uErr != nil {
+		logger.Warning("resolveAWGObfuscationLines: bad interface obfuscation_config for interface %d: %v", interfaceID, uErr)
+		return ""
+	}
+
+	var overrides *entities.AWGPeerObfuscationOverrides
+	if peerID > 0 {
+		var peerObfJSON []byte
+		oErr := db.QueryRowContext(ctx, `
+			SELECT obfuscation_overrides FROM wireguard_peers WHERE id = $1
+		`, peerID).Scan(&peerObfJSON)
+		if oErr == nil && len(peerObfJSON) > 0 && string(peerObfJSON) != "null" {
+			var po entities.AWGPeerObfuscationOverrides
+			if pErr := json.Unmarshal(peerObfJSON, &po); pErr == nil && !po.IsEmpty() {
+				overrides = &po
+			}
+		}
+	}
+
+	merged := entities.MergeAWGObfuscation(ifaceObf, overrides)
+	return merged.RenderInterfaceFields()
 }

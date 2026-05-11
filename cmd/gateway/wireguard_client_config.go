@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -57,6 +58,15 @@ type ClientConfigData struct {
 	// Prevents routing loop when split-tunnel AllowedIPs cover the endpoint IP.
 	// Safe to include always - a /32 host route for the endpoint never hurts.
 	EndpointRouteIP string `json:"endpoint_route_ip,omitempty"`
+
+	// AmneziaWG obfuscation. ObfuscationEnabled signals the parent interface
+	// runs awg-quick; ObfuscationConfigLines is the pre-rendered `Jc = 7`,
+	// `Jmin = 16`, ... block that must be appended to the [Interface] section
+	// for AWG clients (Jc/Jmin/Jmax already merged from per-peer override on
+	// top of interface defaults). Empty when the parent is vanilla-WG so the
+	// frontend's configContent stays byte-identical to pre-AWG output.
+	ObfuscationEnabled     bool   `json:"obfuscation_enabled"`
+	ObfuscationConfigLines string `json:"obfuscation_config_lines,omitempty"`
 }
 
 // handleGetPeerClientConfig returns complete client configuration data
@@ -69,7 +79,12 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 
 	db := g.dbManager.GetDB()
 
-	// Query peer with interface details AND agent endpoint configuration
+	// Query peer with interface details AND agent endpoint configuration.
+	// AmneziaWG fields (obfuscation_enabled, obfuscation_config,
+	// obfuscation_overrides) come along so the .conf the client downloads
+	// includes the Jc/Jmin/Jmax/S/H lines when the parent interface is
+	// running awg-quick. Without these the downloaded conf is vanilla WG
+	// even on AWG interfaces — peer connects without DPI bypass.
 	query := `
 		SELECT
 			p.id,
@@ -83,6 +98,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			p.server_networks,
 			p.preshared_key_encrypted,
 			p.persistent_keepalive,
+			p.obfuscation_overrides,
 			i.id as interface_id,
 			i.interface_name,
 			i.address as interface_address,
@@ -91,6 +107,8 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			i.dns,
 			i.agent_id,
 			i.interface_role,
+			COALESCE(i.obfuscation_enabled, false),
+			i.obfuscation_config,
 			ac.public_fqdn,
 			ac.public_ipv4,
 			ac.public_ipv6,
@@ -123,6 +141,11 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	var dnsIPv4Secondary *string
 	var dnsIPv6Primary *string
 	var dnsIPv6Secondary *string
+	// AWG: peer per-peer overrides JSONB + interface defaults JSONB. Both
+	// can be nil for vanilla-WG interfaces; the merge helper below
+	// short-circuits to "no AWG block" in that case.
+	var peerObfuscationOverridesJSON []byte
+	var interfaceObfuscationConfigJSON []byte
 
 	err := db.QueryRowContext(ctx, query, peerIDStr).Scan(
 		&config.PeerID,
@@ -136,6 +159,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		&serverNetworks,
 		&presharedKeyEncrypted,
 		&config.PersistentKeepalive,
+		&peerObfuscationOverridesJSON,
 		&config.InterfaceID,
 		&config.InterfaceName,
 		&interfaceAddress,
@@ -144,6 +168,8 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		&dns,
 		&agentID,
 		&interfaceRole,
+		&config.ObfuscationEnabled,
+		&interfaceObfuscationConfigJSON,
 		&publicFQDN,
 		&publicIPv4,
 		&publicIPv6,
@@ -378,6 +404,28 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	} else if dns != nil && *dns != "" {
 		// Fallback to interface DNS if no agent DNS configured
 		config.DNS = *dns
+	}
+
+	// AmneziaWG: when the parent interface runs awg-quick, merge the
+	// per-peer override (Jc/Jmin/Jmax) on top of the interface defaults
+	// and pre-render the conf lines so the frontend can splice them
+	// straight into the [Interface] section. Empty when ObfuscationEnabled
+	// is false — the .conf stays byte-identical to vanilla WG.
+	if config.ObfuscationEnabled && len(interfaceObfuscationConfigJSON) > 0 {
+		var ifaceObf entities.AWGObfuscationConfig
+		if uErr := json.Unmarshal(interfaceObfuscationConfigJSON, &ifaceObf); uErr == nil {
+			var peerOverrides *entities.AWGPeerObfuscationOverrides
+			if len(peerObfuscationOverridesJSON) > 0 && string(peerObfuscationOverridesJSON) != "null" {
+				var po entities.AWGPeerObfuscationOverrides
+				if oErr := json.Unmarshal(peerObfuscationOverridesJSON, &po); oErr == nil && !po.IsEmpty() {
+					peerOverrides = &po
+				}
+			}
+			merged := entities.MergeAWGObfuscation(ifaceObf, peerOverrides)
+			config.ObfuscationConfigLines = merged.RenderInterfaceFields()
+		} else {
+			logger.Warning("Failed to unmarshal interface obfuscation_config for peer %s: %v", peerIDStr, uErr)
+		}
 	}
 
 	// Build NAT traversal info if STUN/TURN is configured

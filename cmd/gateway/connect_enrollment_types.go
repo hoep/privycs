@@ -53,6 +53,13 @@ type ConnectInterfaceConfig struct {
 	PrivateKey string `json:"private_key"`
 	Address    string `json:"address"`
 	DNS        string `json:"dns"`
+	// Obfuscation carries the pre-rendered AmneziaWG Jc/Jmin/Jmax/S/H/I
+	// lines that the client must append to the [Interface] section when
+	// the parent interface runs awg-quick. Empty for vanilla WireGuard
+	// interfaces so the client's generated .conf stays byte-identical
+	// to pre-AWG output. Per-peer Jc/Jmin/Jmax overrides (if any) are
+	// merged on top of interface defaults before rendering.
+	Obfuscation string `json:"obfuscation,omitempty"`
 }
 
 // ConnectPeerConfig is the [Peer] section

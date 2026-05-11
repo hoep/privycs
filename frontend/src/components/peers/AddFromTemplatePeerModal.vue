@@ -150,6 +150,16 @@
                   </div>
                 </div>
 
+                <!-- AmneziaWG per-peer Jc/Jmin/Jmax override (only when the
+                     selected interface has obfuscation enabled). Templates
+                     can target AWG interfaces, so the override surfaces
+                     here too. -->
+                <PeerObfuscationOverrideSection
+                  v-if="selectedInterfaceObfuscation && selectedInterfaceObfuscation.obfuscation_enabled"
+                  v-model="formData.obfuscation_overrides"
+                  :parent-defaults="selectedInterfaceObfuscation.obfuscation_config || {}"
+                />
+
                 <!-- Summary of template settings -->
                 <div class="rounded-lg bg-surface-secondary p-4 space-y-2">
                   <h4 class="text-sm font-medium text-text">Template Configuration</h4>
@@ -332,6 +342,7 @@ import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import { listPeerTemplates } from '@/services/peerTemplatesApi'
 import { addPeerBypassNetwork, addPeerExcludedNetwork } from '@/services/overlayClientRoutingApi.js'
+import PeerObfuscationOverrideSection from '@/components/peers/PeerObfuscationOverrideSection.vue'
 
 const props = defineProps({
   open: {
@@ -363,6 +374,10 @@ const formData = ref({
   provider_country_code: '',
   provider_city: '',
   overlay_autostart: true,
+  // AmneziaWG per-peer override of Jc/Jmin/Jmax. Only rendered when
+  // the selected interface has obfuscation_enabled=true. null means
+  // inherit the interface defaults.
+  obfuscation_overrides: null,
 })
 
 // Check if selected interface is overlay_providers
@@ -370,6 +385,20 @@ const isOverlayProviderInterface = computed(() => {
   if (!formData.value.interface_id) return false
   const iface = props.interfaces.find(i => i.id === formData.value.interface_id)
   return iface?.interface_role === 'overlay_providers'
+})
+
+// Resolve the selected interface's obfuscation state so the per-peer
+// override section can render conditionally and use the parent values
+// as placeholder hints. Returns null if no interface is selected or
+// the interface doesn't have AWG enabled.
+const selectedInterfaceObfuscation = computed(() => {
+  if (!formData.value.interface_id) return null
+  const iface = props.interfaces.find(i => i.id === formData.value.interface_id)
+  if (!iface || !iface.obfuscation_enabled) return null
+  return {
+    obfuscation_enabled: true,
+    obfuscation_config: iface.obfuscation_config || {},
+  }
 })
 
 // VPN provider config upload state
@@ -514,6 +543,13 @@ const createPeer = async () => {
       }
     }
 
+    // AmneziaWG per-peer override of Jc/Jmin/Jmax. Only sent when the
+    // operator set at least one override field; null is omitted so the
+    // gateway stores SQL NULL and the peer inherits interface defaults.
+    if (formData.value.obfuscation_overrides) {
+      peerData.obfuscation_overrides = formData.value.obfuscation_overrides
+    }
+
     const response = await apiRequest(
       `/api/v1/interfaces/${formData.value.interface_id}/peers`,
       {
@@ -578,6 +614,7 @@ const resetForm = () => {
     preshared_key: '',
     wg_interface_ip: '',
     wg_interface_ipv6: '',
+    obfuscation_overrides: null,
   }
 }
 
