@@ -82,6 +82,112 @@ echo "tun" | sudo tee -a /etc/modules-load.d/privycs.conf
 sudo lsmod | grep -E "wireguard|xfrm|nf_nat|nf_conntrack|veth|tun"
 ```
 
+### Step 2b: AmneziaWG Kernel Module (Optional — DPI-Bypass Obfuscation)
+
+Privycs ships full AmneziaWG support since v0.8.4.0. AmneziaWG is a
+WireGuard fork that adds transport-layer obfuscation (junk packets,
+dynamic magic headers, padding) so VPN traffic is not recognisable to
+Deep-Packet-Inspection filters used in censored networks (Russia,
+Iran, China). The cryptography (Curve25519, ChaCha20-Poly1305) is
+identical to vanilla WireGuard.
+
+The AmneziaWG **kernel module** must be installed on the **Proxmox
+host** alongside the vanilla wireguard module. LXC containers share
+the host kernel, so an in-container install is not enough. Vanilla
+WireGuard continues to work for interfaces with `obfuscation_enabled
+= false` (the default).
+
+#### Quick install (recommended)
+
+Privycs provides a distro-aware installer script that handles the
+modern apt-keyring setup for Debian 12+ / Proxmox 9 (Trixie),
+installs `linux-headers-$(uname -r)` or `proxmox-headers-$(uname -r)`,
+builds the AmneziaWG DKMS module against the running kernel, and
+installs the `amneziawg-tools` userspace.
+
+```bash
+# On the Proxmox HOST
+curl -O https://www.privycs.com/install_amneziawg.sh
+chmod +x install_amneziawg.sh
+sudo ./install_amneziawg.sh
+
+# Verify
+sudo lsmod | grep amneziawg
+sudo dkms status | grep amneziawg
+which awg awg-quick
+```
+
+Exit codes: `0` success, `1` missing kernel headers, `2` DKMS build
+failure, `3` LXC detected without AWG-capable host kernel.
+
+#### Manual install (Debian 12 / Proxmox 9 / Trixie)
+
+If you prefer to do this by hand:
+
+```bash
+# 1. Install build dependencies and Proxmox kernel headers
+sudo apt-get update
+sudo apt-get install -y build-essential dwarves dkms
+sudo apt-get install -y "proxmox-headers-$(uname -r)"
+
+# 2. Add the AmneziaWG package repository with a modern apt keyring
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu/pool/main/a/amneziawg-keyring/amneziawg-keyring_1.0_all.deb \
+    -o /tmp/amneziawg-keyring.deb
+sudo dpkg -i /tmp/amneziawg-keyring.deb
+rm /tmp/amneziawg-keyring.deb
+
+echo "deb [signed-by=/etc/apt/keyrings/amneziawg-archive-keyring.gpg] https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu jammy main" \
+    | sudo tee /etc/apt/sources.list.d/amneziawg.list
+
+# 3. Install kernel module (DKMS) and userspace tools
+sudo apt-get update
+sudo apt-get install -y amneziawg-dkms amneziawg-tools
+
+# 4. Auto-load on boot
+echo amneziawg | sudo tee /etc/modules-load.d/amneziawg.conf
+
+# 5. Verify
+sudo modprobe amneziawg
+sudo lsmod | grep amneziawg
+```
+
+#### Verifying inside the LXC container
+
+The Privycs agent auto-detects AWG capability via `lsmod | grep
+amneziawg` + `which awg awg-quick` and reports `awg_capable=true` to
+the gateway on every WebSocket reauth. After the host install:
+
+```bash
+# Inside the Privycs LXC
+sudo lsmod | grep amneziawg     # Must show "amneziawg" loaded
+which awg awg-quick             # Both binaries must resolve
+
+# Check what the agent reports
+sudo grep awg_capable /home/privycs/projects/privycs/logs/agent.log | tail -3
+```
+
+The Privycs admin UI greys out the "DPI Bypass Mode (AmneziaWG)"
+toggle for any agent that reports `awg_capable=false`. Once the host
+module is loaded, the agent picks up the change on the next reauth
+(typically within one minute) without an agent restart.
+
+#### What if a kernel upgrade breaks the DKMS build?
+
+After a Proxmox kernel upgrade the AmneziaWG DKMS module needs to
+rebuild against the new kernel. Modern dkms-aware kernel hooks usually
+trigger this automatically. If `lsmod | grep amneziawg` returns
+nothing after the upgrade:
+
+```bash
+# Force rebuild against current kernel
+sudo dkms install -m amneziawg/$(dkms status -m amneziawg | head -1 | awk '{print $2}' | sed 's/,$//') -k "$(uname -r)"
+sudo modprobe amneziawg
+
+# Or simply re-run the install script
+sudo ./install_amneziawg.sh
+```
+
 ### Step 3: Enable Kernel Logging (dmesg) in LXC
 
 By default, LXC containers cannot access `dmesg` (kernel ring buffer). Privycs uses dmesg for WireGuard kernel-level connection detection (handshake events, peer connect/disconnect). Without it, the WireGuard Kernel Monitor collector won't work.

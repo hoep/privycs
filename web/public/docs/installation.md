@@ -61,6 +61,119 @@ The remote filesystem packages (`cifs-utils`, `nfs-common`, `sshfs`) are require
 
 On Debian/Ubuntu, `apt-get` is used. On RHEL-family systems, `dnf` is used with EPEL enabled.
 
+### Step 3b: AmneziaWG Kernel Module (Optional — DPI-Bypass Obfuscation)
+
+Privycs supports AmneziaWG since v0.8.4.0. AmneziaWG is a WireGuard
+fork that adds transport-layer obfuscation (junk packets, dynamic
+magic headers, padding) so the VPN handshake is not recognisable to
+Deep-Packet-Inspection filters used in censored networks
+(Russia, Iran, China). Cryptography is identical to vanilla
+WireGuard — only the framing is randomised.
+
+**Optional**. Vanilla WireGuard interfaces continue to work without
+AmneziaWG installed. The AWG kernel module is needed only on hosts
+that actually run AmneziaWG-variant interfaces
+(`obfuscation_enabled = true`). The agent auto-detects the module
+on every reauth and reports its capability to the gateway; the admin
+UI greys out the AWG toggle for hosts that report
+`awg_capable = false`.
+
+#### Quick install (recommended)
+
+Privycs provides a distro-aware installer script that handles the
+modern apt-keyring setup, installs kernel headers, builds the
+AmneziaWG DKMS module against the running kernel, and installs
+the `amneziawg-tools` userspace:
+
+```bash
+curl -O https://www.privycs.com/install_amneziawg.sh
+chmod +x install_amneziawg.sh
+sudo ./install_amneziawg.sh
+
+# Verify
+sudo lsmod | grep amneziawg
+sudo dkms status | grep amneziawg
+which awg awg-quick
+```
+
+The installer auto-detects distro family:
+
+| Distro | Headers package | Repo source |
+|---|---|---|
+| Ubuntu / Debian (incl. Proxmox VE 9 / Trixie) | `linux-headers-$(uname -r)` or `proxmox-headers-$(uname -r)` | `ppa:amnezia/ppa` (modern apt-keyring, jammy pocket) |
+| Fedora / RHEL / Rocky / AlmaLinux | `kernel-devel` | COPR `amneziavpn/amneziawg` |
+
+Exit codes: `0` success, `1` missing kernel headers,
+`2` DKMS build failure, `3` LXC detected without AWG-capable host
+kernel — in which case the script tells you to install on the host
+first.
+
+#### Manual install (Debian / Ubuntu / Proxmox 9 — kernel headers known to be present)
+
+```bash
+# Build dependencies
+sudo apt-get update
+sudo apt-get install -y build-essential dwarves dkms
+
+# AmneziaWG keyring + repo (modern signed-by style; no apt-key)
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL \
+    https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu/pool/main/a/amneziawg-keyring/amneziawg-keyring_1.0_all.deb \
+    -o /tmp/amneziawg-keyring.deb
+sudo dpkg -i /tmp/amneziawg-keyring.deb
+rm /tmp/amneziawg-keyring.deb
+
+echo "deb [signed-by=/etc/apt/keyrings/amneziawg-archive-keyring.gpg] https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu jammy main" \
+    | sudo tee /etc/apt/sources.list.d/amneziawg.list
+
+# Install kernel module + tools
+sudo apt-get update
+sudo apt-get install -y amneziawg-dkms amneziawg-tools
+
+# Auto-load on boot
+echo amneziawg | sudo tee /etc/modules-load.d/amneziawg.conf
+sudo modprobe amneziawg
+sudo lsmod | grep amneziawg
+```
+
+#### Manual install (Fedora / RHEL)
+
+```bash
+sudo dnf install -y dnf-plugins-core
+sudo dnf copr enable amneziavpn/amneziawg -y
+sudo dnf install -y amneziawg-dkms amneziawg-tools kernel-devel-$(uname -r)
+echo amneziawg | sudo tee /etc/modules-load.d/amneziawg.conf
+sudo modprobe amneziawg
+```
+
+#### LXC and container note
+
+LXC containers share the host kernel. Inside an LXC the AWG kernel
+module cannot be loaded — it must be installed on the **host**. The
+LXC install needs only the userspace `amneziawg-tools` package. The
+Privycs `install_amneziawg.sh` script detects this via
+`systemd-detect-virt` and only installs the userspace half when run
+inside a container. See the
+[Proxmox Deployment Guide](proxmox-guide.md#step-2b-amneziawg-kernel-module-optional----dpi-bypass-obfuscation)
+for the full Proxmox flow.
+
+#### After install — what the agent does
+
+The agent's capability detector (`cmd/agent/amneziawg_capability.go`)
+runs on every WebSocket reauth and:
+
+1. Checks `lsmod | grep amneziawg`.
+2. Checks `exec.LookPath("awg")` and `exec.LookPath("awg-quick")`.
+3. Reports `awg_capable=true|false` in the auth payload.
+4. The gateway upserts the value into
+   `agent_configurations.awg_capable`.
+
+The Privycs admin UI uses that flag to enable or grey out the
+"DPI Bypass Mode (AmneziaWG)" toggle on the interface-create wizard
+and the expert-mode interface modal. Toggling the host capability
+on or off (install / uninstall the module) takes effect within one
+minute without restarting the Privycs agent.
+
 ### Step 4: Create the privycs User
 
 A dedicated `privycs` system user is created with:

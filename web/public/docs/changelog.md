@@ -4,7 +4,45 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.5 (2026-05-11) -- Current Release
+## v0.8.4.6 (2026-05-11) -- Current Release
+
+### Documentation: AmneziaWG kernel module install for Proxmox + Linux
+
+Adds installation instructions for the AmneziaWG kernel module to
+both the Linux installation guide and the Proxmox deployment guide.
+The AmneziaWG kernel module is optional and only needed on hosts
+that run AmneziaWG-variant interfaces (`obfuscation_enabled = true`).
+Vanilla WireGuard interfaces continue to work without it.
+
+Coverage:
+
+  * **Installation Guide** (`docs/installation`) — new Step 3b
+    "AmneziaWG Kernel Module (Optional — DPI-Bypass Obfuscation)"
+    after the regular system-dependencies step. Distro matrix
+    (Debian/Ubuntu + Proxmox VE 9 / Trixie, Fedora/RHEL/Rocky/Alma),
+    quick-install via `install_amneziawg.sh` plus manual flow for
+    both repo families, LXC/container note, post-install agent
+    capability flow.
+  * **Proxmox Guide** (`docs/proxmox-guide`) — new Step 2b
+    "AmneziaWG Kernel Module" between "Enable Required Kernel
+    Modules on Host" and "Enable Kernel Logging (dmesg) in LXC".
+    Covers DKMS install against running Proxmox kernel, LXC
+    in-container verification, and post-kernel-upgrade rebuild
+    procedure.
+
+The `install_amneziawg.sh` installer script is now publicly served
+at `https://www.privycs.com/install_amneziawg.sh` (no auth required,
+distinct from the auth-protected `/downloads/` location used by the
+main `install.sh`). Both doc sections point to this URL for the
+quick-install path.
+
+Files: `web/public/docs/installation.md`,
+`web/public/docs/proxmox-guide.md`,
+`/var/www/privycs/install_amneziawg.sh` (deployed).
+
+---
+
+## v0.8.4.5 (2026-05-11)
 
 ### AmneziaWG peers fully integrated into agent statistics + monitoring
 

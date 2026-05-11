@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.5 (2026-05-11) -- Current Release
+## v0.8.4.6 (2026-05-11) -- Current Release
+
+### Documentation: AmneziaWG kernel module install for Proxmox + Linux
+
+Adds installation instructions for the AmneziaWG kernel module to
+the Linux installation guide (Step 3b) and the Proxmox deployment
+guide (Step 2b). Covers Debian/Ubuntu (+ Proxmox VE 9 / Trixie) via
+`ppa:amnezia/ppa` with modern apt-keyring, Fedora/RHEL via COPR
+`amneziavpn/amneziawg`. Includes LXC-in-container guidance (kernel
+module on host, userspace tools in container), agent capability
+detection flow, and post-kernel-upgrade DKMS rebuild procedure.
+
+The `install_amneziawg.sh` installer script is now publicly served
+at `https://www.privycs.com/install_amneziawg.sh` (no auth required).
+
+Files: `web/public/docs/installation.md`,
+`web/public/docs/proxmox-guide.md`.
+
+---
+
+## v0.8.4.5 (2026-05-11)
 
 ### AmneziaWG peers fully integrated into agent statistics + monitoring
 
