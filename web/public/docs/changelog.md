@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.2 (2026-05-11) -- Current Release
+## v0.8.4.4 (2026-05-11) -- Current Release
+
+### Revert v0.8.4.3 fq_codel qdisc
+
+Reverts the fq_codel root qdisc change shipped in v0.8.4.3 after
+measured production regression on real-world workloads:
+
+  * Desktop client Speedtest.net to nearest exit:
+      Download 444 → 431 Mbit/s (-3%)
+      Upload   440 → 387 Mbit/s (-12%)
+  * Mobile clients consistently 10-20% lower than v0.8.4.2 baseline.
+
+Root cause likely: fq_codel's per-flow fair scheduling treats ACK
+return-path and bulk data-path as separate flows and fair-shares
+bandwidth between them, which throttles the data flow under typical
+asymmetric web workloads. In multi-flow contention with bufferbloat
+the trade-off favors fq_codel, but the default `noqueue` on veth pairs
+is the better choice for this nested-tunnel topology in normal
+operation.
+
+Reverts back to the `noqueue` default on all overlay veth pairs and
+shielded-client interfaces, matching v0.8.4.2 behavior exactly. The
+qdisc_tuning.go file is removed; createVethPairByID no longer
+manipulates qdiscs; handleDomainRoutingSync no longer triggers the
+one-shot fq_codel pass. Live qdisc state on existing veths was reset
+to `noqueue` before the revert deploy via `tc qdisc del dev <iface>
+root`, so the regression was undone without waiting for an agent
+restart.
+
+The v0.8.4.3 tag remains on GitHub for history (released and quickly
+reverted is a real signal). Production rolls forward to v0.8.4.4 with
+v0.8.4.2's confirmed performance baseline.
+
+Files: `cmd/agent/qdisc_tuning.go` (removed),
+`cmd/agent/websocket_agent_overlay_namespace.go` (reverted),
+`cmd/agent/websocket_agent_domain_routing.go` (reverted).
+
+---
+
+## v0.8.4.2 (2026-05-11)
 
 ### Restore shielded-client throughput: O(1) domain-routing via ipset+fwmark
 
