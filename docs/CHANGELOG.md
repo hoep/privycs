@@ -4,7 +4,54 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.30 (2026-05-12) -- Current Release
+## v0.8.4.31 (2026-05-12) -- Current Release
+
+### Interface PUT robustness + AWG autostart variant + DNS reply routing
+
+Bugfix release closing a cluster of bugs uncovered while re-deploying
+an AmneziaWG overlay-client interface. Same root cause (partial PUTs
+collapsing untouched fields to Go-zero values) was producing several
+distinct symptoms.
+
+**Partial PUT no longer wipes interface state.**
+`interfaces_handlers_crud.go` now overlays the request with the live
+DB row before the config generator runs. PrivateKey was already
+handled; ListenPort/MTU/Address/DNS/InterfaceRole/Mode now follow
+the same pattern. Eliminates symptoms: ephemeral ListenPort,
+missing PrivateKey, legacy PostUp fallback (no table-100 route, no
+accept_local, generic 0.0.0.0/0 MASQUERADE), empty Address column.
+
+**Agent table-100 safety net for AWG.**
+`ensureVPNSubnetRoutesInTable100()` now runs after every successful
+`awg-quick`/`wg-quick up`. Idempotent backup for when PostUp lines
+miss. Without this, dnsmasq replies leave on the wrong interface
+(asymmetric routing), looks exactly like "DNS unreachable" inside
+the tunnel.
+
+**Autostart variant selection (5 paths).**
+`set_interface_autostart` always picked `wg-quick@` for AWG
+interfaces. Three gateway paths now resolve and pass
+`obfuscation_enabled`. Agent-side `StartAutostartInterfaces` and
+`IsSystemdEnabled` probe both variants.
+
+**Peer-create no longer self-loops endpoint.**
+For non-VPN-provider peers, `insertPeerToDB` forces endpoint = "".
+Server-side `[Peer]` blocks waiting for incoming handshake should
+have no Endpoint; the kernel auto-learns it.
+
+**Stuck pending_deletion force-delete.**
+Operator-retried `DELETE /api/v1/peers/{id}` on a row where phase-2
+agent ack was lost now short-circuits to a hard delete.
+
+**Peer-add IP suggestion: actionable warnings.**
+`AddSimplePeerModal` / `AddExtendedPeerModal` no longer return
+silently when the parent interface has no Address — emit
+`console.warn` instead.
+
+
+---
+
+## v0.8.4.30 (2026-05-12)
 
 ### AmneziaWG profiles + install hardening + dialog/chart fixes + IPv6 test page
 

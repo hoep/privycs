@@ -701,18 +701,21 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 		return fmt.Errorf("target agent %s not connected", agentID)
 	}
 
-	// Read interface config from DB (including PostUp/PostDown for NAT/routing)
+	// Read interface config from DB (including PostUp/PostDown for NAT/routing).
+	// obfuscation_enabled drives the systemd unit choice (awg-quick@ vs wg-quick@)
+	// when we later enable autostart for the migrated interface.
 	var name, address, privateKeyEncrypted, publicKey, dns string
 	var postUp, postDown, preDown sql.NullString
 	var port, mtu int
-	var autostart bool
+	var autostart, obfuscationEnabled bool
 	err := db.QueryRowContext(ctx, `
 		SELECT interface_name, COALESCE(address, ''), COALESCE(private_key_encrypted, ''),
 			public_key, COALESCE(dns, ''), COALESCE(listen_port, 51820), COALESCE(mtu, 1420),
-			COALESCE(autostart, false), post_up, post_down, pre_down
+			COALESCE(autostart, false), COALESCE(obfuscation_enabled, false),
+			post_up, post_down, pre_down
 		FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(
 		&name, &address, &privateKeyEncrypted, &publicKey, &dns, &port, &mtu, &autostart,
-		&postUp, &postDown, &preDown)
+		&obfuscationEnabled, &postUp, &postDown, &preDown)
 	if err != nil {
 		return fmt.Errorf("failed to read interface config: %w", err)
 	}
@@ -904,9 +907,14 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 		// "already exists" because the interface is already running.
 
 		if autostart {
+			// Use the agent's expected key names (interface_name, autostart)
+			// and pass obfuscation_enabled so the agent picks awg-quick@ for
+			// AWG interfaces. The previous "interface"/"enabled" keys were
+			// silently no-ops on the agent side.
 			ms.gateway.SendCommandAndWait(agentID, "set_interface_autostart", map[string]interface{}{
-				"interface": name,
-				"enabled":   true,
+				"interface_name":      name,
+				"autostart":           true,
+				"obfuscation_enabled": obfuscationEnabled,
 			}, 10*time.Second)
 		}
 

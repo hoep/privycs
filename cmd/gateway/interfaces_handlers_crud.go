@@ -83,6 +83,42 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	// Merge missing scalar/slice fields from DB into req so partial PUTs do not
+	// collapse to Go-zero values when the config generator runs. Without this,
+	// an obfuscation-only PUT would re-render the conf with:
+	//   ListenPort = 0           → kernel falls back to ephemeral
+	//   Address    = []          → no Address line
+	//   InterfaceRole/Mode = ""  → buildWireGuardConfigWithRoleMode takes the
+	//                              legacy path, dropping overlay_clients PostUp
+	//                              (no table-100 route, no accept_local, generic
+	//                              0.0.0.0/0 MASQUERADE).
+	// Frontend already omits these fields on partial updates; we treat zero/
+	// nil here as "keep DB value", not "set to zero".
+	if req.ListenPort == 0 {
+		req.ListenPort = existingListenPort
+	}
+	if req.MTU == 0 {
+		req.MTU = existingMTU
+	}
+	if len(req.Address) == 0 && existingAddress != "" {
+		req.Address = strings.Split(existingAddress, ",")
+		for i := range req.Address {
+			req.Address[i] = strings.TrimSpace(req.Address[i])
+		}
+	}
+	if len(req.DNS) == 0 && existingDNS != "" {
+		req.DNS = strings.Split(existingDNS, ",")
+		for i := range req.DNS {
+			req.DNS[i] = strings.TrimSpace(req.DNS[i])
+		}
+	}
+	if req.InterfaceRole == "" {
+		req.InterfaceRole = existingRole
+	}
+	if req.InterfaceMode == "" {
+		req.InterfaceMode = existingMode
+	}
+
 	// Role+Mode validation. We only re-validate when the operator actually
 	// changes role / mode / listen_port — otherwise an UPDATE that touches
 	// unrelated fields (e.g. obfuscation profile switch, MTU change) would

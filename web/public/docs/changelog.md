@@ -4,7 +4,99 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.30 (2026-05-12) -- Current Release
+## v0.8.4.31 (2026-05-12) -- Current Release
+
+### Interface PUT robustness + AWG autostart variant + DNS reply routing
+
+Bugfix release that closes a cluster of bugs uncovered while
+re-deploying an AmneziaWG overlay-client interface. The same root
+cause (partial PUTs collapsing untouched fields to Go-zero values)
+was producing several distinct symptoms; one fix solves most of them
+and the rest get targeted patches.
+
+#### Partial PUT no longer wipes interface state
+
+`PUT /api/v1/interfaces/{id}` rebuilds the interface config from the
+request body alone. Fields the operator didn't restate (because the
+edit only touched, say, obfuscation parameters) were arriving as
+empty strings / zero ints / empty slices and overwriting the live
+config on the agent. Symptoms in production:
+
+- `ListenPort = 0` → conf-generator omits the line → AWG kernel
+  module falls back to an ephemeral port, peer can't connect.
+- `PrivateKey = ""` → conf-generator omits the line → kernel has no
+  static key, every handshake init fails crypto, silent drops.
+- `InterfaceRole = ""` / `InterfaceMode = ""` →
+  `buildWireGuardConfigWithRoleMode` takes the legacy fallback path
+  and emits a generic `MASQUERADE -s 0.0.0.0/0 -o eth0` PostUp
+  instead of `generateOverlayClientsRolePostUp`, missing the
+  `accept_local`/`route_localnet` sysctls, the per-source MASQUERADE,
+  and the `ip route add … table 100` line that fixes DNS-reply
+  asymmetric routing.
+- `Address = []` → empty Address column in DB → peer-add modal
+  silently returned no IP suggestion.
+
+`interfaces_handlers_crud.go` now overlays the request with the live
+DB row before passing it to the config generator. PrivateKey was
+already handled; ListenPort/MTU/Address/DNS/InterfaceRole/Mode now
+follow the same pattern. Partial PUTs become non-destructive.
+
+#### Agent table-100 safety net for AWG
+
+The agent now calls `ensureVPNSubnetRoutesInTable100()` after every
+successful `awg-quick up`/`wg-quick up`. The PostUp lines from the
+config generator are still the canonical mechanism, but if they ever
+miss again (bug class, operator edit, conf written from outside the
+gateway), the agent walks all VPN interfaces on the next interface-up
+and idempotently adds whatever's missing. Without this route, dnsmasq
+replies from the gateway's source-routed local IP take eth0/eth1
+instead of the WG interface — silent failure that looks exactly like
+"DNS server unreachable" inside the tunnel.
+
+#### Autostart command variant selection (5 paths)
+
+`set_interface_autostart` was always selecting `wg-quick@<iface>` as
+the systemd unit, even for AmneziaWG interfaces that need
+`awg-quick@<iface>`. Three gateway paths now resolve and pass
+`obfuscation_enabled` (`interfaces_autostart_api`,
+`unified_vpn_interface_handlers`, `interface_migration_service`).
+Agent-side `StartAutostartInterfaces` and `IsSystemdEnabled` now
+probe both variants instead of hard-coding `wg-quick@`.
+
+#### Peer-create no longer self-loops endpoint
+
+For interfaces where the gateway acts as SERVER (everything except
+`overlay_providers`), the SERVER-side `[Peer]` block has no business
+carrying an Endpoint — the server waits for the peer to initiate and
+the kernel auto-learns the source. `insertPeerToDB` was persisting
+whatever the frontend sent in `endpoint`, which under some flows was
+the gateway's own public FQDN + listen port. The kernel then
+initiated handshakes to its own IPv6, dropped them, and the peer
+counter showed sent-but-never-received. Endpoint is now forced empty
+on non-VPN-provider peers.
+
+#### Stuck pending_deletion force-delete
+
+Two-phase peer deletion (gateway marks `pending_deletion=true`, agent
+removes from running config, gateway hard-deletes on agent ack) used
+to strand the row if the agent never delivered the ack (restart,
+network glitch). A second `DELETE /api/v1/peers/{id}` from the
+operator now short-circuits to a hard delete when it sees
+`pending_deletion=true`, with a clear message in the response.
+
+#### Peer-add IP suggestion no longer silent on missing data
+
+`AddSimplePeerModal` and `AddExtendedPeerModal` returned without any
+diagnostic when the parent interface had no Address (the exact
+post-conditions of the partial-PUT bug above). Replaced silent
+returns with explicit `console.warn` for: interface not in props,
+interface has no Address, interface Address didn't match the
+expected IPv4 CIDR format.
+
+
+---
+
+## v0.8.4.30 (2026-05-12)
 
 ### AmneziaWG profiles + install hardening + IPv6 test page
 

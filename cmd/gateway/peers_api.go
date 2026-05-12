@@ -798,19 +798,25 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		userEmail = "unknown"
 	}
 
-	// Get peer details including in_config_file flag and interface_role
+	// Get peer details including in_config_file flag, interface_role, and
+	// pending_deletion state. If the row is already mid-deletion (operator
+	// retrying after a stuck phase 2), short-circuit to a hard delete so we
+	// don't leave the row half-deleted forever when the agent reply was lost
+	// (e.g. agent restarted between the phase-1 mark and the phase-2 ack).
 	var agentID, interfaceName, publicKey string
 	var interfaceID int
-	var inConfigFile bool
+	var inConfigFile, pendingDeletion bool
 	var interfaceRole sql.NullString
 	var networkNamespace, peerName sql.NullString
 	err = db.QueryRowContext(r.Context(), `
-		SELECT p.public_key, p.in_config_file, i.id, i.interface_name, i.agent_id,
+		SELECT p.public_key, p.in_config_file, COALESCE(p.pending_deletion, false),
+		       i.id, i.interface_name, i.agent_id,
 		       i.interface_role, p.network_namespace, p.peer_name
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE p.id = $1
-	`, peerID).Scan(&publicKey, &inConfigFile, &interfaceID, &interfaceName, &agentID,
+	`, peerID).Scan(&publicKey, &inConfigFile, &pendingDeletion,
+		&interfaceID, &interfaceName, &agentID,
 		&interfaceRole, &networkNamespace, &peerName)
 
 	if err == sql.ErrNoRows {
@@ -820,6 +826,25 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logger.Info("Error fetching peer details: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
+		return
+	}
+
+	if pendingDeletion {
+		// Phase 2 never completed — force hard delete now.
+		if _, hardErr := db.ExecContext(r.Context(),
+			`DELETE FROM wireguard_peers WHERE id = $1`, peerID); hardErr != nil {
+			logger.Error("Force-delete of stuck pending_deletion peer %d failed: %v", peerID, hardErr)
+			respondWithError(w, http.StatusInternalServerError, "Failed to force-delete stuck peer", nil)
+			return
+		}
+		logger.Info("Force-deleted peer %d that was stuck in pending_deletion (operator retry)", peerID)
+		go g.rebuildWebPKINginx()
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, map[string]interface{}{
+			"success":  true,
+			"message":  "Peer was stuck pending_deletion — force-deleted",
+			"orphaned": true,
+		})
 		return
 	}
 

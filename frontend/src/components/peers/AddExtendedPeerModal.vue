@@ -964,15 +964,26 @@ const clearTemplate = () => {
 const suggestNextAvailableIP = async (interfaceId: number) => {
   try {
     const iface = props.interfaces.find(i => i.id === interfaceId)
-    if (!iface) return
+    if (!iface) {
+      console.warn(`[AddExtendedPeer] suggestNextAvailableIP: interface ${interfaceId} not found in props.interfaces`)
+      return
+    }
 
     // address can be a string or array — normalize to find IPv4 and IPv6
     const addresses = Array.isArray(iface.address) ? iface.address : [iface.address].filter(Boolean)
     const ipv4Addr = addresses.find((a: string) => /^\d+\.\d+\.\d+\.\d+\//.test(a)) || ''
     const ipv6Addr = (iface as any).address_ipv6 || addresses.find((a: string) => /^[a-fA-F0-9:]+\//.test(a) && a.includes(':')) || ''
 
+    if (!ipv4Addr && !ipv6Addr) {
+      console.warn(`[AddExtendedPeer] Interface ${iface.interface_name || interfaceId} has no Address — peer IP must be entered manually`)
+      return
+    }
+
     const addressMatch = ipv4Addr.match(/^(\d+\.\d+\.\d+)\.(\d+)\/(\d+)$/)
-    if (!addressMatch) return
+    if (!addressMatch) {
+      console.warn(`[AddExtendedPeer] Interface address "${ipv4Addr}" did not match expected IPv4 CIDR format`)
+      return
+    }
 
     const networkPrefix = addressMatch[1]
     const interfaceHost = parseInt(addressMatch[2])

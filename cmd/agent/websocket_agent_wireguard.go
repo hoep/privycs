@@ -173,6 +173,16 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 
 	logger.Info("Interface %s up via %s (variant=%s)", interfaceName, variant.QuickBinary(), variant)
 
+	// Safety-net: ensure routing table 100 has a route for this interface's
+	// subnet. The conf's PostUp normally adds this for overlay_clients role,
+	// but the role-aware PostUp generator can be bypassed (e.g. legacy
+	// fallback path when a partial PUT lacks role/mode in req body). Without
+	// this route, dnsmasq replies from the gateway's source-routed local IP
+	// take eth1 instead of the WG interface → asymmetric routing → client
+	// DNS timeouts even though queries arrive at port 53. Idempotent — adds
+	// missing routes for ALL VPN subnets, skips ones already present.
+	w.ensureVPNSubnetRoutesInTable100()
+
 	// Cleanup backup on success
 	_ = execCommand("rm", "-f", backupPath).Run()
 

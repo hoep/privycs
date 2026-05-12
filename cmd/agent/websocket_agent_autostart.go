@@ -221,14 +221,27 @@ func (w *WebSocketAgent) StartAutostartInterfaces() error {
 				continue
 			}
 
+			// Pick the right systemd unit by probing both variants — the unit
+			// the operator actually enabled is the one we should start. If
+			// neither is enabled (race between disable+enable), default to
+			// wg-quick@ as before.
+			unit := fmt.Sprintf("wg-quick@%s", iface)
+			for _, v := range AllVariants() {
+				probe := execCommand("systemctl", "is-enabled", v.SystemdUnitName(iface))
+				if out, err := probe.CombinedOutput(); err == nil && strings.TrimSpace(string(out)) == "enabled" {
+					unit = v.SystemdUnitName(iface)
+					break
+				}
+			}
+
 			// Start the interface
-			logger.Info("Starting autostart interface: %s", iface)
-			// #nosec G204 -- interface name extracted from systemd service list
-			startCmd := execCommand("systemctl", "start", fmt.Sprintf("wg-quick@%s", iface))
+			logger.Info("Starting autostart interface: %s (unit=%s)", iface, unit)
+			// #nosec G204 -- unit name composed from constant template + iface from systemd list
+			startCmd := execCommand("systemctl", "start", unit)
 			if output, err := startCmd.CombinedOutput(); err != nil {
 				logger.Error("Failed to start %s: %v, output: %s", iface, err, string(output))
 			} else {
-				logger.Info("Successfully started interface %s", iface)
+				logger.Info("Successfully started interface %s via %s", iface, unit)
 			}
 		}
 	}
@@ -243,15 +256,21 @@ func (w *WebSocketAgent) StartAutostartInterfaces() error {
 	return nil
 }
 
-// IsSystemdEnabled checks if a wg-quick service is enabled in systemd
+// IsSystemdEnabled returns true if either wg-quick@<iface> or
+// awg-quick@<iface> is enabled in systemd. We probe both because the
+// caller doesn't always know the variant — checking only wg-quick@ would
+// report AmneziaWG interfaces as disabled even when their awg-quick@ unit
+// is enabled.
 func IsSystemdEnabled(interfaceName string) bool {
-	// #nosec G204 -- interface name validated from database and sanitized
-	cmd := execCommand("systemctl", "is-enabled", fmt.Sprintf("wg-quick@%s", interfaceName))
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return false
+	for _, v := range AllVariants() {
+		// #nosec G204 -- unit composed from constant template + validated iface
+		cmd := execCommand("systemctl", "is-enabled", v.SystemdUnitName(interfaceName))
+		if output, err := cmd.CombinedOutput(); err == nil &&
+			strings.TrimSpace(string(output)) == "enabled" {
+			return true
+		}
 	}
-	return strings.TrimSpace(string(output)) == "enabled"
+	return false
 }
 
 // requestAutostartOverlayPeers requests the list of autostart overlay peers from gateway

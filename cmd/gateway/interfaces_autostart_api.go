@@ -38,13 +38,17 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 
 	db := g.dbManager.GetDB()
 
-	// Get interface details
+	// Get interface details. obfuscation_enabled is required so the agent
+	// picks the right systemd unit template (wg-quick@ vs awg-quick@) —
+	// otherwise an AWG interface gets enabled as the wrong unit.
 	var agentID, interfaceName, interfaceRole string
+	var obfuscationEnabled bool
 	err = db.QueryRowContext(r.Context(), `
-		SELECT agent_id, interface_name, COALESCE(interface_role, 'server')
+		SELECT agent_id, interface_name, COALESCE(interface_role, 'server'),
+		       COALESCE(obfuscation_enabled, false)
 		FROM wireguard_interfaces
 		WHERE id = $1
-	`, interfaceID).Scan(&agentID, &interfaceName, &interfaceRole)
+	`, interfaceID).Scan(&agentID, &interfaceName, &interfaceRole, &obfuscationEnabled)
 
 	if err != nil {
 		logger.Error("Failed to get interface %d: %v", interfaceID, err)
@@ -81,12 +85,15 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 			logger.Warning("Failed to update peer autostart flags: %v", err)
 		}
 	} else {
-		// For regular interfaces, use systemctl enable/disable
+		// For regular interfaces, use systemctl enable/disable. The agent
+		// needs obfuscation_enabled to choose between wg-quick@ and
+		// awg-quick@ units.
 		commandType = "set_interface_autostart"
 		commandData = map[string]interface{}{
-			"command":        commandType,
-			"interface_name": interfaceName,
-			"autostart":      req.Autostart,
+			"command":             commandType,
+			"interface_name":      interfaceName,
+			"autostart":           req.Autostart,
+			"obfuscation_enabled": obfuscationEnabled,
 		}
 	}
 

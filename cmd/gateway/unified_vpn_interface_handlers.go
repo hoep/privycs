@@ -820,9 +820,13 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 	// Send autostart command to agent
 	switch protocol {
 	case "wireguard":
+		// obfuscation_enabled drives the systemd unit choice on the agent
+		// (wg-quick@ vs awg-quick@). Without it the agent defaults to
+		// wg-quick@ and AWG interfaces would never autostart.
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "set_interface_autostart", map[string]interface{}{
-			"interface_name": iface.InterfaceName,
-			"autostart":      req.Autostart,
+			"interface_name":      iface.InterfaceName,
+			"autostart":           req.Autostart,
+			"obfuscation_enabled": iface.ObfuscationEnabled,
 		}); err != nil {
 			logger.Error("HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)

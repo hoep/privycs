@@ -509,6 +509,19 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		serverNetworksValue = req.ServerNetworks
 	}
 
+	// Endpoint is only meaningful on the SERVER-side [Peer] block for
+	// overlay_providers interfaces, where the gateway acts as a CLIENT
+	// connecting outward to an external VPN provider. For every other role
+	// (overlay_clients, server, etc.) the server should wait for the peer
+	// to initiate — and the kernel auto-learns the peer's endpoint from
+	// the first valid handshake. Persisting the server's own FQDN as the
+	// peer endpoint (which the UI did) created a self-loop where the
+	// kernel sent handshakes to its own IPv6 and dropped them.
+	endpointValue := req.Endpoint
+	if !isVPNProvider {
+		endpointValue = ""
+	}
+
 	var peerID int
 	err := g.dbManager.GetDB().QueryRowContext(ctx, query,
 		interfaceID,
@@ -520,7 +533,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		allowedIPsStr,
 		serverNetworksValue, // server_networks for split-tunnel (client AllowedIPs)
 		req.PeerNetworks,
-		req.Endpoint,
+		endpointValue,
 		req.PersistentKeepalive,
 		presharedKeyEncrypted, // Encrypted before calling this function
 		userIDValue,
