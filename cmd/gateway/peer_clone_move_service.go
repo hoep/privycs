@@ -74,6 +74,12 @@ type peerSourceData struct {
 	InterfaceID         int
 	InterfaceName       string
 	AgentID             string
+	// ObfuscationOverrides carries per-peer AmneziaWG Jc/Jmin/Jmax overrides
+	// (JSONB on wireguard_peers). NULL when the peer inherits from the
+	// interface. Cloning preserves it as-is; if target interface is non-AWG
+	// the column is benign because the agent only renders AWG fields when
+	// the interface has obfuscation_enabled=true.
+	ObfuscationOverrides sql.NullString
 }
 
 // targetInterfaceInfo holds information about the target interface
@@ -284,13 +290,13 @@ func (g *Gateway) processOnePeer(
 			(interface_id, public_key, peer_name, private_key_encrypted, preshared_key_encrypted,
 			 encryption_method, endpoint, allowed_ips, persistent_keepalive,
 			 peer_type, user_id, country_code, wg_interface_ip, peer_networks, server_networks,
-			 network_namespace, overlay_autostart, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+			 network_namespace, overlay_autostart, obfuscation_overrides, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 		RETURNING id`,
 		target.ID, src.PublicKey, src.PeerName, newPrivKeyEnc, newPSKEnc,
 		src.EncryptionMethod, src.Endpoint, newAllowedIPs, src.PersistentKeepalive,
 		src.PeerType, src.UserID, src.CountryCode, newWgInterfaceIP, src.PeerNetworks, src.ServerNetworks,
-		src.NetworkNamespace, src.OverlayAutostart,
+		src.NetworkNamespace, src.OverlayAutostart, src.ObfuscationOverrides,
 	).Scan(&newPeerID)
 	if err != nil {
 		// Peer is deployed on agent but DB insert failed — log critical error
@@ -360,7 +366,8 @@ func (g *Gateway) loadSourcePeer(ctx context.Context, db *sql.DB, peerID int) (*
 			COALESCE(p.wg_interface_ip, ''), COALESCE(p.peer_networks, ''),
 			COALESCE(p.server_networks, ''), COALESCE(p.network_namespace, ''),
 			COALESCE(p.overlay_autostart, false),
-			p.interface_id, i.interface_name, i.agent_id
+			p.interface_id, i.interface_name, i.agent_id,
+			p.obfuscation_overrides
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE p.id = $1`, peerID,
@@ -371,7 +378,8 @@ func (g *Gateway) loadSourcePeer(ctx context.Context, db *sql.DB, peerID int) (*
 		&src.PeerType, &src.UserID, &src.CountryCode,
 		&src.WgInterfaceIP, &src.PeerNetworks, &src.ServerNetworks,
 		&src.NetworkNamespace, &src.OverlayAutostart,
-		&src.InterfaceID, &src.InterfaceName, &src.AgentID)
+		&src.InterfaceID, &src.InterfaceName, &src.AgentID,
+		&src.ObfuscationOverrides)
 	if err != nil {
 		return nil, err
 	}

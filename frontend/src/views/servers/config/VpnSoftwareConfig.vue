@@ -101,6 +101,76 @@
         </div>
       </div>
 
+      <!-- AmneziaWG -->
+      <div class="card overflow-hidden border-t-4 border-t-[#1ed9b7] flex flex-col">
+        <div class="p-6 border-b border-border bg-gradient-to-r from-[#1ed9b7]/5 to-transparent">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+              <div class="w-12 h-12 rounded-xl bg-[#1ed9b7] flex items-center justify-center flex-shrink-0">
+                <AmneziaWGIcon size-class="h-7 w-7" alt="AmneziaWG" />
+              </div>
+              <div class="min-w-0">
+                <h3 class="text-lg font-semibold text-text">AmneziaWG</h3>
+                <p class="text-sm text-text-secondary">DPI-resistant WireGuard fork</p>
+              </div>
+            </div>
+            <StatusBadge :status="softwareStatus?.amneziawg?.status || 'unknown'" />
+          </div>
+        </div>
+        <div class="p-6 flex-1 flex flex-col">
+          <!-- Version Info -->
+          <div v-if="softwareStatus?.amneziawg?.version" class="bg-[#1ed9b7]/5 rounded-lg p-3 mb-4">
+            <span class="text-xs font-medium text-[#1ed9b7] dark:text-[#1ed9b7] uppercase tracking-wide">Version</span>
+            <p class="mt-1 text-sm font-mono text-text">
+              {{ formatVersion(softwareStatus?.amneziawg?.version, 'amneziawg') }}
+            </p>
+          </div>
+
+          <div class="space-y-3 text-sm flex-1">
+            <div class="flex justify-between items-center">
+              <span class="text-text-secondary">Kernel Module</span>
+              <StatusPill :active="softwareStatus?.amneziawg?.kernel_module" activeText="Loaded" inactiveText="Not loaded" />
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-text-secondary">Tools</span>
+              <StatusPill :active="softwareStatus?.amneziawg?.tools" />
+            </div>
+          </div>
+
+          <!-- Install Options or Service Controls -->
+          <div class="pt-4 border-t border-border mt-4">
+            <template v-if="!softwareStatus?.amneziawg?.installed">
+              <div class="space-y-3 mb-4">
+                <label class="flex items-center space-x-2">
+                  <input type="checkbox" v-model="installOptions.amneziawg.kernelModule" class="rounded border-border text-[#1ed9b7] focus:ring-[#1ed9b7]" />
+                  <span class="text-sm text-text">Include kernel module (DKMS)</span>
+                </label>
+                <label class="flex items-center space-x-2">
+                  <input type="checkbox" v-model="installOptions.amneziawg.tools" class="rounded border-border text-[#1ed9b7] focus:ring-[#1ed9b7]" />
+                  <span class="text-sm text-text">Include tools (awg, awg-quick)</span>
+                </label>
+              </div>
+              <button
+                @click="installSoftware('amneziawg')"
+                :disabled="installing.amneziawg"
+                class="w-full inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#1ed9b7] text-white hover:bg-[#1bc4a4] disabled:opacity-50 transition-colors"
+              >
+                <ArrowDownTrayIcon v-if="!installing.amneziawg" class="h-5 w-5 mr-2" />
+                <ArrowPathIcon v-else class="h-5 w-5 mr-2 animate-spin" />
+                {{ installing.amneziawg ? 'Installing...' : 'Install AmneziaWG' }}
+              </button>
+            </template>
+            <template v-else>
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-sm text-text">Service Status</span>
+                <StatusBadge :status="softwareStatus?.amneziawg?.service_running ? 'running' : 'stopped'" />
+              </div>
+              <p class="text-xs text-text-tertiary">AmneziaWG uses per-interface services (awg-quick@interface)</p>
+            </template>
+          </div>
+        </div>
+      </div>
+
       <!-- OpenVPN -->
       <div class="card overflow-hidden border-t-4 border-t-[#ea7e20] flex flex-col">
         <div class="p-6 border-b border-border bg-gradient-to-r from-[#ea7e20]/5 to-transparent">
@@ -326,6 +396,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
 
 // Status Badge Component
 const StatusBadge = {
@@ -382,18 +453,24 @@ const softwareStatus = ref(null)
 
 const installing = ref({
   wireguard: false,
+  amneziawg: false,
   openvpn: false,
   strongswan: false
 })
 
 const enabling = ref({
   wireguard: false,
+  amneziawg: false,
   openvpn: false,
   strongswan: false
 })
 
 const installOptions = ref({
   wireguard: {
+    kernelModule: true,
+    tools: true
+  },
+  amneziawg: {
     kernelModule: true,
     tools: true
   },
@@ -413,6 +490,13 @@ const formatVersion = (version, type) => {
   if (!version) return ''
 
   if (type === 'wireguard') {
+    const match = version.match(/v[\d.]+/)
+    return match ? match[0] : version.split(' ')[0]
+  }
+
+  if (type === 'amneziawg') {
+    // awg --version output is similar to wg --version: "wireguard-tools v1.0.20210914 - https://..."
+    // with a small AmneziaWG-specific prefix in some builds.
     const match = version.match(/v[\d.]+/)
     return match ? match[0] : version.split(' ')[0]
   }

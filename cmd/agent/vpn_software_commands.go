@@ -52,6 +52,7 @@ func (w *WebSocketAgent) vpnSoftwareStatusCommand(args map[string]interface{}) *
 
 	status := map[string]interface{}{
 		"wireguard":  getWireGuardStatus(),
+		"amneziawg":  getAmneziaWGStatus(),
 		"openvpn":    getOpenVPNStatus(),
 		"strongswan": getStrongSwanStatus(),
 	}
@@ -72,6 +73,8 @@ func (w *WebSocketAgent) vpnSoftwareInstallCommand(args map[string]interface{}) 
 	switch software {
 	case "wireguard":
 		return installWireGuard(options)
+	case "amneziawg":
+		return installAmneziaWG(options)
 	case "openvpn":
 		return installOpenVPN(options)
 	case "strongswan":
@@ -98,6 +101,14 @@ func (w *WebSocketAgent) vpnSoftwareEnableCommand(args map[string]interface{}) *
 			Success: true,
 			Result: map[string]interface{}{
 				"message": "WireGuard services are per-interface. Use wg-quick@<interface> to enable specific interfaces.",
+			},
+		}
+	case "amneziawg":
+		// AmneziaWG is also per-interface — awg-quick@<iface>.service
+		return &CommandResult{
+			Success: true,
+			Result: map[string]interface{}{
+				"message": "AmneziaWG services are per-interface. Use awg-quick@<interface> to enable specific interfaces.",
 			},
 		}
 	case "openvpn":
@@ -143,6 +154,13 @@ func (w *WebSocketAgent) vpnSoftwareDisableCommand(args map[string]interface{}) 
 			Success: true,
 			Result: map[string]interface{}{
 				"message": "WireGuard services are per-interface. Use wg-quick@<interface> to disable specific interfaces.",
+			},
+		}
+	case "amneziawg":
+		return &CommandResult{
+			Success: true,
+			Result: map[string]interface{}{
+				"message": "AmneziaWG services are per-interface. Use awg-quick@<interface> to disable specific interfaces.",
 			},
 		}
 	case "openvpn":
@@ -578,6 +596,164 @@ func installStrongSwan(options map[string]interface{}) *CommandResult {
 		Success: true,
 		Result: map[string]interface{}{
 			"message": "strongSwan installed successfully",
+			"output":  output.String(),
+		},
+	}
+}
+
+// getAmneziaWGStatus returns the status of AmneziaWG installation.
+// Mirrors getWireGuardStatus shape: kernel module + userspace tools (awg, awg-quick).
+// AmneziaWG service management is per-interface (awg-quick@<iface>.service),
+// so service_enabled / service_running stay false at this level (the same
+// applies to WireGuard).
+func getAmneziaWGStatus() map[string]interface{} {
+	status := map[string]interface{}{
+		"status":          "not_installed",
+		"installed":       false,
+		"kernel_module":   false,
+		"tools":           false,
+		"service_enabled": false,
+		"service_running": false,
+	}
+
+	if awgPath := findBinary("awg"); awgPath != "" {
+		status["tools"] = true
+		status["installed"] = true
+		status["status"] = "installed"
+
+		if output, err := runCommand(awgPath, "--version"); err == nil {
+			status["version"] = strings.TrimSpace(output)
+		}
+	}
+
+	if findBinary("awg-quick") != "" {
+		status["tools"] = true
+	}
+
+	// Kernel module name as exposed by the DKMS package
+	if output, err := runCommand("lsmod"); err == nil && strings.Contains(output, "amneziawg") {
+		status["kernel_module"] = true
+	}
+
+	return status
+}
+
+// installAmneziaWG installs AmneziaWG (kernel module via DKMS + userspace tools).
+// Defers to the existing scripts/install_amneziawg.sh which already handles
+// PPA / COPR setup, distro detection, LXC vs. host-mode, and DKMS build.
+// Falls back to direct apt-get if the script is unavailable.
+func installAmneziaWG(options map[string]interface{}) *CommandResult {
+	pm := detectPackageManager()
+	var output strings.Builder
+
+	kernelModule := true
+	tools := true
+	if opt, ok := options["kernelModule"].(bool); ok {
+		kernelModule = opt
+	}
+	if opt, ok := options["tools"].(bool); ok {
+		tools = opt
+	}
+
+	// Prefer the maintained install script when present — it handles PPA
+	// keyring, DKMS headers and LXC-vs-host detection that bare apt-get
+	// can't.
+	scriptCandidates := []string{
+		"/opt/privycs/scripts/install_amneziawg.sh",
+		"/usr/local/share/privycs/scripts/install_amneziawg.sh",
+		"./scripts/install_amneziawg.sh",
+	}
+	for _, path := range scriptCandidates {
+		if _, err := os.Stat(path); err == nil {
+			out, err := runCommand("bash", path)
+			output.WriteString(out)
+			if err != nil {
+				return &CommandResult{
+					Success: false,
+					Error:   "install_amneziawg.sh failed: " + err.Error(),
+					Result:  map[string]interface{}{"output": output.String()},
+				}
+			}
+			return &CommandResult{
+				Success: true,
+				Result: map[string]interface{}{
+					"message": "AmneziaWG installed via install_amneziawg.sh",
+					"output":  output.String(),
+				},
+			}
+		}
+	}
+
+	// Fallback: distro-package install (no PPA, no DKMS auto-setup — best
+	// effort for systems that already have the repository configured)
+	switch pm {
+	case PackageManagerAPT:
+		out, err := runCommand("apt-get", "update")
+		output.WriteString(out)
+		if err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   "Failed to update package list",
+				Result:  map[string]interface{}{"output": output.String()},
+			}
+		}
+
+		var packages []string
+		if kernelModule {
+			packages = append(packages, "amneziawg-dkms")
+		}
+		if tools {
+			packages = append(packages, "amneziawg-tools")
+		}
+		if len(packages) > 0 {
+			args := append([]string{"install", "-y"}, packages...)
+			out, err = runCommand("apt-get", args...)
+			output.WriteString(out)
+			if err != nil {
+				return &CommandResult{
+					Success: false,
+					Error:   "Failed to install AmneziaWG packages — install_amneziawg.sh not found and PPA not configured. Run scripts/install_amneziawg.sh on the host first.",
+					Result:  map[string]interface{}{"output": output.String()},
+				}
+			}
+		}
+
+	case PackageManagerDNF, PackageManagerYUM:
+		var packages []string
+		if kernelModule {
+			packages = append(packages, "amneziawg-dkms")
+		}
+		if tools {
+			packages = append(packages, "amneziawg-tools")
+		}
+		args := append([]string{"install", "-y"}, packages...)
+		out, err := runCommand(string(pm), args...)
+		output.WriteString(out)
+		if err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   "Failed to install AmneziaWG (COPR not configured?)",
+				Result:  map[string]interface{}{"output": output.String()},
+			}
+		}
+
+	default:
+		return &CommandResult{
+			Success: false,
+			Error:   "Unsupported package manager: " + string(pm),
+		}
+	}
+
+	// Load kernel module (best-effort — works only on host, not LXC)
+	if kernelModule {
+		out, _ := runCommand("modprobe", "amneziawg")
+		output.WriteString(out)
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"message": "AmneziaWG installed successfully",
 			"output":  output.String(),
 		},
 	}

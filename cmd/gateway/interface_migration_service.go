@@ -588,12 +588,14 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 			 persistent_keepalive, peer_type, routing_policy, routing_provider_peer_id,
 			 provider_country_code, provider_city, wg_interface_ip, peer_networks, server_networks,
 			 user_id, country_code, network_namespace, overlay_autostart,
+			 obfuscation_overrides,
 			 created_at, updated_at)
 		SELECT $1, public_key, peer_name, preshared_key_encrypted,
 			private_key_encrypted, encryption_method, endpoint, allowed_ips,
 			persistent_keepalive, peer_type, routing_policy, NULL,
 			provider_country_code, provider_city, wg_interface_ip, peer_networks, server_networks,
 			user_id, country_code, network_namespace, overlay_autostart,
+			obfuscation_overrides,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM wireguard_peers WHERE interface_id = $2
 		RETURNING id`,

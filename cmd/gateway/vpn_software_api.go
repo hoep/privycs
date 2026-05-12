@@ -16,6 +16,7 @@ import (
 // VPNSoftwareStatus represents the installation status of VPN software
 type VPNSoftwareStatus struct {
 	WireGuard  *WireGuardStatus  `json:"wireguard"`
+	AmneziaWG  *AmneziaWGStatus  `json:"amneziawg"`
 	OpenVPN    *OpenVPNStatus    `json:"openvpn"`
 	StrongSwan *StrongSwanStatus `json:"strongswan"`
 }
@@ -29,6 +30,19 @@ type WireGuardStatus struct {
 	Version        string `json:"version,omitempty"`
 	ServiceEnabled bool   `json:"service_enabled"`
 	ServiceRunning bool   `json:"service_running"`
+}
+
+// AmneziaWGStatus represents AmneziaWG installation status.
+// Same field shape as WireGuardStatus — kernel module + userspace tools — so
+// the frontend card can mirror the WireGuard layout 1:1.
+type AmneziaWGStatus struct {
+	Status         string `json:"status"` // installed, not_installed
+	Installed      bool   `json:"installed"`
+	KernelModule   bool   `json:"kernel_module"`
+	Tools          bool   `json:"tools"`
+	Version        string `json:"version,omitempty"`
+	ServiceEnabled bool   `json:"service_enabled"` // not used (per-interface)
+	ServiceRunning bool   `json:"service_running"` // not used (per-interface)
 }
 
 // OpenVPNStatus represents OpenVPN installation status
@@ -144,6 +158,7 @@ func (g *Gateway) HandleInstallVPNSoftware(w http.ResponseWriter, r *http.Reques
 	// Validate software name
 	validSoftware := map[string]bool{
 		"wireguard":  true,
+		"amneziawg":  true,
 		"openvpn":    true,
 		"strongswan": true,
 	}

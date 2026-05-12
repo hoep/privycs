@@ -4,7 +4,36 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.25 (2026-05-12) -- Current Release
+## v0.8.4.26 (2026-05-12) -- Current Release
+
+### AmneziaWG — VPN Software install card + clone-routine completion
+
+Two AmneziaWG follow-ups: install AmneziaWG from the agent's
+"VPN Software" page just like WireGuard / OpenVPN / strongSwan,
+and preserve per-peer obfuscation overrides during clone / move /
+interface-migrate.
+
+**VPN Software install card.** `/sites/{agent-id}/config/vpn-software`
+now has an AmneziaWG card next to WireGuard. Backend probes for
+`awg`, `awg-quick`, and the `amneziawg` kernel module; install
+defers to the maintained `scripts/install_amneziawg.sh` (DKMS +
+PPA setup) when present, falls back to a plain
+`apt-get install amneziawg-dkms amneziawg-tools` (or COPR
+equivalent on dnf/yum) otherwise. Card uses the official AmneziaWG
+logo and brand teal accent.
+
+**Clone preserves per-peer obfuscation_overrides.** Three INSERT
+paths that copy `wireguard_peers` rows during clone / move /
+interface-migrate were dropping the per-peer `obfuscation_overrides`
+JSONB (Jc / Jmin / Jmax for the AWG mobile-roaming use case).
+Fixed in `peer_clone_move_service.go`, `peer_clone_move_api.go`,
+and `interface_migration_service.go`. Interface-level
+`obfuscation_enabled` + `obfuscation_config` were already
+preserved since AWG v1.
+
+---
+
+## v0.8.4.25 (2026-05-12)
 
 ### Performance + Observability pass
 

@@ -383,13 +383,13 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 			(interface_id, public_key, peer_name, private_key_encrypted, preshared_key_encrypted,
 			 encryption_method, endpoint, allowed_ips, persistent_keepalive,
 			 peer_type, user_id, country_code, wg_interface_ip, peer_networks, server_networks,
-			 network_namespace, overlay_autostart, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+			 network_namespace, overlay_autostart, obfuscation_overrides, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 		RETURNING id`,
 		target.ID, src.PublicKey, src.PeerName, newPrivKeyEnc, newPSKEnc,
 		src.EncryptionMethod, src.Endpoint, overrideAllowedIPs, src.PersistentKeepalive,
 		src.PeerType, src.UserID, src.CountryCode, overrideWgInterfaceIP, src.PeerNetworks, src.ServerNetworks,
-		src.NetworkNamespace, src.OverlayAutostart,
+		src.NetworkNamespace, src.OverlayAutostart, src.ObfuscationOverrides,
 	).Scan(&newPeerID)
 	if err != nil {
 		logger.Info("[PeerCloneMove] CRITICAL: Peer %d deployed to agent but DB insert failed: %v", peerID, err)

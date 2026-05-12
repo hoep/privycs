@@ -4,7 +4,58 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.25 (2026-05-12) -- Current Release
+## v0.8.4.26 (2026-05-12) -- Current Release
+
+### AmneziaWG — VPN Software install card + clone-routine completion
+
+Two-part AmneziaWG follow-up to v0.8.4.x carry-over items.
+
+#### VPN Software install page — AmneziaWG card
+
+`/sites/{agent-id}/config/vpn-software` now exposes AmneziaWG
+alongside WireGuard / OpenVPN / strongSwan. Same card layout as the
+existing protocols — kernel-module + userspace-tools checkboxes,
+live status pills (kernel module loaded, awg/awg-quick present),
+install button, version readout.
+
+- Backend `vpn_software_api.go`: new `AmneziaWGStatus` struct, added
+  to `VPNSoftwareStatus`. `"amneziawg"` added to the `validSoftware`
+  map for install POSTs.
+- Agent `vpn_software_commands.go`: `getAmneziaWGStatus()`
+  (probes `awg`, `awg-quick`, `lsmod | grep amneziawg`),
+  `installAmneziaWG()` (prefers `scripts/install_amneziawg.sh` for
+  DKMS + PPA setup; falls back to direct `apt-get install
+  amneziawg-dkms amneziawg-tools` when the script is missing).
+  Enable/disable handlers documented as per-interface
+  (`awg-quick@<iface>`).
+- Frontend `VpnSoftwareConfig.vue`: AmneziaWG card with the official
+  AmneziaWG logo (`AmneziaWGIcon`) and brand teal accent
+  (`#1ed9b7`).
+
+#### Clone routines — full obfuscation_overrides round-trip
+
+Three INSERT paths that copy `wireguard_peers` rows during clone /
+move / interface-migrate were dropping the per-peer
+`obfuscation_overrides` JSONB (Jc / Jmin / Jmax overrides for AWG
+mobile-roaming use case from AWG Phase 5).
+
+- `peer_clone_move_service.go`: `peerSourceData` struct gained
+  `ObfuscationOverrides sql.NullString`; `loadSourcePeer` SELECT
+  and Scan extended; the cross-agent INSERT carries it forward.
+- `peer_clone_move_api.go`: matching INSERT extension.
+- `interface_migration_service.go`: the bulk peer-copy
+  `INSERT … SELECT` now includes `obfuscation_overrides` in both
+  the column list and the SELECT list, so full-interface migrations
+  preserve per-peer overrides.
+
+Interface-level fields (`obfuscation_enabled`,
+`obfuscation_config`) were already round-tripped since AWG v1; this
+release closes the peer-side gap so cloned AWG peers retain their
+custom junk profiles.
+
+---
+
+## v0.8.4.25 (2026-05-12)
 
 ### Performance + Observability — log coalescing, Suricata cpuset auto-tune, cgroup-aware metrics
 
