@@ -4,7 +4,26 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.22 (2026-05-12) -- Current Release
+## v0.8.4.23 (2026-05-12) -- Current Release
+
+### Hotfix: `/api/v1/vpn/connections` 500 — missing Scan dest in ListConnections
+
+v0.8.4.22 added `obfuscation_enabled` to the connections SELECT but
+forgot to wire it through `ListConnections.rows.Scan(...)` — pq
+returned `sql: expected 26 destination arguments in Scan, not 25`,
+the handler emitted HTTP 500 "failed to list connections", and the
+Unified Connections view + sidebar count both broke.
+
+The sibling `GetConnection` and `GetInterfaceConnections` Scan calls
+were already updated in v0.8.4.22; only the paginated list path was
+missed.
+
+Fix: `unified_vpn_repository.go::ListConnections` Scan now binds
+`&conn.ObfuscationEnabled` as the 26th destination.
+
+---
+
+## v0.8.4.22 (2026-05-12)
 
 ### AmneziaWG logo on connection/peer/shield surfaces
 

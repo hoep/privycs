@@ -4,7 +4,18 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.22 (2026-05-12) -- Current Release
+## v0.8.4.23 (2026-05-12) -- Current Release
+
+### Hotfix: `/api/v1/vpn/connections` 500
+
+v0.8.4.22 added `obfuscation_enabled` to the connections SELECT but
+forgot to wire it through `ListConnections.rows.Scan` — handler
+returned HTTP 500, breaking Unified Connections view and sidebar
+count. Scan now binds the new destination correctly.
+
+---
+
+## v0.8.4.22 (2026-05-12)
 
 ### AmneziaWG logo on connection/peer/shield surfaces
 

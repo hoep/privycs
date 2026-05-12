@@ -351,6 +351,7 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 			&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 			&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
 			&conn.PeerType, &conn.ClientType, &conn.InterfaceRole, &userID,
+			&conn.ObfuscationEnabled,
 		); err != nil {
 			return nil, fmt.Errorf("scan failed: %w", err)
 		}
