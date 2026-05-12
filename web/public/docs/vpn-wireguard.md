@@ -321,6 +321,84 @@ Privycs uses kernel-level monitoring (`dmesg` parsing) to detect peer connection
 
 ---
 
+## AmneziaWG (DPI Bypass)
+
+AmneziaWG is a WireGuard fork that adds transport-layer obfuscation so the
+VPN handshake is not recognisable to Deep-Packet-Inspection filters used in
+censored networks. The cryptography (Curve25519, ChaCha20-Poly1305) is
+identical to vanilla WireGuard — only the framing is randomised.
+
+Switch the **DPI Bypass Mode (AmneziaWG)** toggle on in the interface
+create/edit wizard to enable obfuscation. The toggle is greyed out for
+agents that have not installed the AmneziaWG kernel module + tools
+(see [Installation](installation.md#step-3b-amneziawg-kernel-module-optional----dpi-bypass-obfuscation)).
+
+### Recommended-values profiles
+
+The wizard offers two preset profiles via the Generate Recommended buttons.
+H1-H4 are always randomised per click so every interface gets unique
+magic-header values.
+
+| Profile | When to use | Jc / Jmin / Jmax | S1 / S2 / S3 / S4 | I1 mimicry |
+|---|---|---|---|---|
+| **Default** | ISP-level blocking, untrusted networks | 7 / 16 / 80 | 24 / 32 / 16 / 8 | none |
+| **Aggressive (DPI)** | Active-probing environments (Russia TSPU, China GFW, Iran) | 15 / 40 / 500 | 64 / 64 / 32 / 24 | TLS 1.2 Client Hello mimicry |
+
+The aggressive profile sends a first packet shaped like a TLS Client Hello
+record so censor active-probing sees TLS-looking bytes instead of a
+WireGuard fingerprint. Bandwidth overhead is roughly +200-400 bytes per
+handshake plus a larger junk burst (~5-7 KB instead of ~1 KB at default).
+Steady-state tunnel traffic is unaffected.
+
+### Per-peer Junk overrides (Mobile-Roaming)
+
+Per the AmneziaWG specification, only `Jc`, `Jmin` and `Jmax` may vary per
+peer. The `H1-H4`, `S1-S4` and `I1-I5` fields are tunnel-wide and must
+match between server and every connected peer.
+
+When a peer roams between networks with different DPI environments (home
+Wi-Fi vs. cellular vs. censored hotel Wi-Fi) the operator can override
+just those three values on the peer-edit form. The override section
+appears only on peers attached to obfuscation-enabled interfaces.
+
+### Switching profile — what happens to existing peers
+
+Changing **any** tunnel-wide AWG field after peers are already connected
+will break their existing `.conf` files. Per AWG spec the peer's
+client sends with the old H1/S1/I1; the server now expects the new
+values and drops the incoming packets as invalid.
+
+The wizard shows a confirmation dialog on save with a clear warning. The
+required operator workflow:
+
+1. Confirm the dialog. The agent restarts the interface; all peers
+   disconnect.
+2. For every peer: open the Peers view, click Download Config (or Show QR).
+   The newly-generated `.conf` automatically contains the updated AWG
+   fields. Peer identity (private key, allowed IPs, name) is preserved —
+   only the `[Interface]` section changes.
+3. Distribute the new `.conf` (or QR) to the user.
+4. The user re-imports / re-scans in their AmneziaWG client.
+
+For >50 peers consider a maintenance window. For deployments at this
+scale the redistribution is the operator's responsibility — Privycs does
+not push new client configs automatically.
+
+### Client compatibility
+
+Vanilla WireGuard clients (official wireguard-tools, the WireGuard
+Windows / macOS / iOS / Android apps) will silently ignore the AWG fields
+and fail to handshake against an obfuscated server. Use one of:
+
+- **Privycs VPN Desktop / Android / iOS** clients — auto-detect AWG fields
+  in the enrollment payload and switch protocol modes transparently.
+- **AmneziaVPN** apps (App Store / Play Store) — import the `.conf`
+  manually.
+- **amneziawg-tools** CLI on Linux — `awg-quick up <iface>` consumes the
+  same `.conf` format.
+
+---
+
 ## Common Use Cases
 
 ### Remote Access VPN (Road Warrior)

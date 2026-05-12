@@ -234,6 +234,51 @@ The agent executes system commands to manage the following components. All comma
 - Writes configuration files to `/etc/wireguard/`
 - Enables persistent interfaces via `systemctl enable wg-quick@<interface>`
 
+### AmneziaWG Interfaces (DPI Bypass)
+
+- Detects capability on every reauth by checking `lsmod | grep amneziawg`,
+  `which awg`, and `which awg-quick`. Reports `awg_capable=true/false`
+  to the gateway, which uses it to grey out the obfuscation toggle for
+  non-capable agents.
+- For interfaces with `obfuscation_enabled=true`, the agent runs
+  `awg-quick up/down` against configs at `/etc/amnezia/amneziawg/` and
+  enables `awg-quick@<interface>.service` instead of `wg-quick@`.
+- Variant-switch handling on edit: when an operator flips the
+  obfuscation toggle on an existing interface, the agent atomically
+  stops the active systemd unit, moves the conf file between
+  `/etc/wireguard/` and `/etc/amnezia/amneziawg/`, and starts the
+  new unit. Brief peer disconnect during the switch.
+- Install support: the agent's
+  [VPN Software install card](installation.md#step-3b-amneziawg-kernel-module-optional----dpi-bypass-obfuscation)
+  sets up the Amnezia PPA keyring inline (no external installer
+  script), detects LXC containers and skips DKMS (kernel module is the
+  host's responsibility in that case), and installs the
+  `amneziawg-tools` userspace.
+
+### Suricata Auto-Tuning (cpuset-aware)
+
+The agent detects the container's effective CPU count from
+`/sys/fs/cgroup/cpuset.cpus.effective` and rewrites the af-packet
+section of `/etc/suricata/suricata.yaml` so worker count matches the
+cpuset. This avoids the common LXC pitfall where Suricata's default
+`threads: auto` resolves against the HOST's `/proc/cpuinfo` (often
+16 cores) and spawns far more workers than the container can actually
+schedule, leading to >50% packet drops at the AF_PACKET ring buffer.
+
+Tuning targets:
+
+- `threads`: detected effective core count
+- `ring-size`: 8192
+- `block-size`: 131072
+- `cluster-type`: `cluster_flow` (preserves TCP reassembly)
+
+Safety: backup of `suricata.yaml` before any edit (max 5 retained),
+validation via `suricata -T` before restart, full `systemctl restart
+suricata` to apply (worker-count changes cannot be hot-reloaded).
+Idempotent — if the YAML already matches the desired values, no-op
+without restart. Opt-out via the `PRIVYCS_DISABLE_SURICATA_AUTOTUNE=1`
+environment variable.
+
 ### OpenVPN Servers
 
 - Manages OpenVPN server processes
@@ -289,10 +334,21 @@ The agent continuously collects and reports metrics to the gateway. All metrics 
 
 Collected at the configured system metrics interval (default: 30 seconds):
 
-- **CPU** -- usage percentage per core and aggregate
-- **Memory** -- total, used, available, swap usage
+- **CPU** -- cgroup-v2-aware: the agent reads `cpu.stat` `usage_usec`
+  delta and normalises against the container's effective core count
+  from `cpuset.cpus.effective`. This reports the container's actual
+  CPU consumption, not the host's. On bare-metal hosts the gopsutil
+  `/proc/stat` path is used as fallback.
+- **CPU cores** -- effective count from cgroup `cpuset.cpus.effective`,
+  falling back to `runtime.NumCPU()`. Avoids the LXC pitfall where
+  `/proc/cpuinfo` reports the host's full topology (e.g., 16 cores)
+  even when the container is restricted to a smaller cpuset.
+- **Memory** -- total, used, available, swap usage (from
+  `/proc/meminfo`, which lxcfs makes container-aware on modern Proxmox)
 - **Disk** -- usage per mount point, I/O rates
-- **Load average** -- 1, 5, and 15 minute averages
+- **Load average** -- 1, 5, and 15 minute averages (from
+  `/proc/loadavg`; on LXC this reflects the host since the kernel
+  doesn't provide cgroup-scoped loadavg)
 - **Network** -- bytes/packets in/out per interface, error counts
 - **Uptime** -- system uptime
 

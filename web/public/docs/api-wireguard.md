@@ -631,3 +631,110 @@ const response = await fetch(`YOUR_API_URL/api/v1/peers/${peerId}`, {
 const data = await response.json();
 console.log(data);
 ```
+
+---
+
+## AmneziaWG Recommended Values
+
+```
+GET /api/v1/wireguard/amneziawg/recommended[?profile=default|aggressive]
+```
+
+Returns a fresh AmneziaWG parameter set for populating the obfuscation
+fields on an interface create/edit form. Stateless and pure — no DB work,
+nothing persisted. H1-H4 are randomised per call via `crypto/rand` so
+every invocation yields unique magic-header values; the operator can
+click "Generate Recommended" repeatedly until they like the set, then
+save.
+
+### Query parameter
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `profile` | No | `default` | One of `default` or `aggressive`. See "Profile values" below. |
+
+### Profile values
+
+**`?profile=default`** — safe for ISP-level blocking, low bandwidth
+overhead:
+
+```json
+{
+  "jc": 7, "jmin": 16, "jmax": 80,
+  "s1": 24, "s2": 32, "s3": 16, "s4": 8,
+  "h1": <random uint32>, "h2": <random uint32>,
+  "h3": <random uint32>, "h4": <random uint32>
+}
+```
+
+**`?profile=aggressive`** — for active-DPI environments (Russia TSPU,
+China GFW, Iran). Higher junk volume, max padding, plus an `I1` TLS-Hello
+mimicry blob so the first packet looks like a TLS Client Hello to
+censor active-probing:
+
+```json
+{
+  "jc": 15, "jmin": 40, "jmax": 500,
+  "s1": 64, "s2": 64, "s3": 32, "s4": 24,
+  "h1": <random uint32>, "h2": <random uint32>,
+  "h3": <random uint32>, "h4": <random uint32>,
+  "i1": "<b 0x160303><r 2><b 0x01><r 3><b 0x0303><r 32><b 0x20><r 32>"
+}
+```
+
+### Response envelope
+
+```json
+{
+  "success": true,
+  "profile": "default",
+  "obfuscation_config": { ... profile fields above ... }
+}
+```
+
+### Example — fetch aggressive profile
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "$PRIVYCS_API/api/v1/wireguard/amneziawg/recommended?profile=aggressive"
+```
+
+```javascript
+const res = await fetch(
+  `${API}/api/v1/wireguard/amneziawg/recommended?profile=aggressive`,
+  { headers: { Authorization: `Bearer ${token}` } }
+)
+const data = await res.json()
+// data.obfuscation_config is ready to drop into a
+// POST /api/v1/wireguard/interfaces body as obfuscation_config
+```
+
+### Auth
+
+Admin scope only. The endpoint is otherwise side-effect-free and safe to
+call repeatedly.
+
+---
+
+## Obfuscation Fields on Interfaces and Peers
+
+The standard interface and peer endpoints accept two additional fields
+when AmneziaWG is enabled:
+
+### Interface body
+
+| Field | Type | Description |
+|---|---|---|
+| `obfuscation_enabled` | bool | When `true`, the agent runs `awg-quick@<iface>` instead of `wg-quick@<iface>` and writes the AWG fields into the conf. |
+| `obfuscation_config` | object \| null | One of the JSON shapes returned by the recommendations endpoint above. Required when `obfuscation_enabled=true`. |
+
+### Peer body
+
+| Field | Type | Description |
+|---|---|---|
+| `obfuscation_overrides` | object \| null | Per-peer override of `jc` / `jmin` / `jmax` only — other AWG fields are tunnel-wide per spec. Use for mobile-roaming peers that need different junk profiles in different networks. Server rejects payloads containing other keys with HTTP 400. |
+
+Capability gate: the per-agent column `agent_configurations.awg_capable`
+is set when the agent's last reauth detected the AWG kernel module + tools.
+The interface API rejects `obfuscation_enabled=true` for agents that
+report `awg_capable=false`.
