@@ -260,13 +260,19 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 	// Exclude WireGuard peers that are overlay exit points (peers on interfaces with role 'overlay_providers')
 	// These are shown in the separate Exit Points view instead
 	// OpenVPN overlay exits are already separate from openvpn_clients, so no exclusion needed there
+	// obfuscation_enabled lets the UI swap the WireGuard logo for the
+	// AmneziaWG one per connection without an extra interface lookup.
+	// The unified_vpn_connections view JOINs through to
+	// wireguard_interfaces.obfuscation_enabled for WireGuard rows; for
+	// OpenVPN / IPSec the column is forced to false in the view def.
 	baseQuery := `
 		SELECT protocol, id, interface_id, interface_name, agent_id,
 		       connection_name, identifier, certificate_cn, endpoint,
 		       assigned_networks, peer_networks, server_networks, persistent_keepalive, is_connected,
 		       last_handshake_time, transfer_rx, transfer_tx,
 		       routing_provider_peer_id, routing_policy, created_at, updated_at,
-		       peer_type, client_type, interface_role, user_id
+		       peer_type, client_type, interface_role, user_id,
+		       obfuscation_enabled
 		FROM unified_vpn_connections
 		WHERE 1=1
 		AND NOT (protocol = 'wireguard' AND interface_id IN (
@@ -425,7 +431,8 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 		       assigned_networks, peer_networks, server_networks, persistent_keepalive, is_connected,
 		       last_handshake_time, transfer_rx, transfer_tx,
 		       routing_provider_peer_id, routing_policy, created_at, updated_at,
-		       peer_type, client_type, interface_role, user_id
+		       peer_type, client_type, interface_role, user_id,
+		       obfuscation_enabled
 		FROM unified_vpn_connections
 		WHERE protocol = $1 AND id = $2
 	`
@@ -442,6 +449,7 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 		&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 		&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
 		&conn.PeerType, &conn.ClientType, &conn.InterfaceRole, &userID,
+		&conn.ObfuscationEnabled,
 	)
 
 	if err == sql.ErrNoRows {
@@ -514,7 +522,8 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 		       assigned_networks, peer_networks, server_networks, persistent_keepalive, is_connected,
 		       last_handshake_time, transfer_rx, transfer_tx,
 		       routing_provider_peer_id, routing_policy, created_at, updated_at,
-		       peer_type, client_type, interface_role, user_id
+		       peer_type, client_type, interface_role, user_id,
+		       obfuscation_enabled
 		FROM unified_vpn_connections
 		WHERE protocol = $1 AND interface_id = $2
 		ORDER BY connection_name
@@ -540,6 +549,7 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 			&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 			&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
 			&conn.PeerType, &conn.ClientType, &conn.InterfaceRole, &userID,
+			&conn.ObfuscationEnabled,
 		); err != nil {
 			return nil, fmt.Errorf("scan failed: %w", err)
 		}

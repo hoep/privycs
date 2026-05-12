@@ -40,6 +40,11 @@ type ShieldConnection struct {
 	UpdatedAt             time.Time `json:"updated_at"`
 	LatencyQuality        string    `json:"latency_quality"`
 	SecondsSinceHandshake int       `json:"seconds_since_handshake"`
+	// ObfuscationEnabled mirrors the parent WireGuard interface's
+	// obfuscation_enabled flag. True means the shielded client connects
+	// via an awg-quick interface — UI swaps the WireGuard logo for the
+	// AmneziaWG one. Always false for OpenVPN/IPSec shields.
+	ObfuscationEnabled bool `json:"obfuscation_enabled"`
 }
 
 // shieldConnectionDB is for scanning nullable database columns
@@ -77,6 +82,7 @@ type shieldConnectionDB struct {
 	LatencyQuality        string
 	SecondsSinceHandshake int
 	PeerType              string
+	ObfuscationEnabled    bool
 }
 
 // toShieldConnection converts DB struct with NullFloat64 to API struct
@@ -115,6 +121,7 @@ func (db *shieldConnectionDB) toShieldConnection() ShieldConnection {
 		UpdatedAt:             db.UpdatedAt,
 		LatencyQuality:        db.LatencyQuality,
 		SecondsSinceHandshake: db.SecondsSinceHandshake,
+		ObfuscationEnabled:    db.ObfuscationEnabled,
 	}
 }
 

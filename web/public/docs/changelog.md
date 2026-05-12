@@ -4,7 +4,25 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.21 (2026-05-12) -- Current Release
+## v0.8.4.22 (2026-05-12) -- Current Release
+
+### AmneziaWG logo on connection/peer/shield surfaces
+
+Per-row WireGuard logo now swaps to the AmneziaWG variant on
+operator-facing views (UnifiedConnections table + ActiveShields
+table/card) when the parent interface runs awg-quick.
+
+  * Backend: `UnifiedVPNConnection` and `ShieldConnection` structs
+    gained `obfuscation_enabled` flag. Both `unified_vpn_connections`
+    view and the active-shields SQL union now emit the column.
+  * Frontend: `UnifiedConnectionsView` per-row logo swaps to
+    `AmneziaWGIcon` when obfuscation_enabled; `ActiveShields` both
+    table and card view swap; `PeersView` no change (uses
+    PeerAvatar instead of per-protocol logo).
+
+---
+
+## v0.8.4.21 (2026-05-12)
 
 ### AmneziaWG variant-switch full sweep — monitoring + lifecycle paths
 

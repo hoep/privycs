@@ -77,6 +77,11 @@ type UnifiedVPNConnection struct {
 	// of the server-side cryptokey IPs (which duplicate AssignedNetworks).
 	// Excluded networks (peer_bypass_networks) are NOT subtracted here.
 	ClientAllowedIPs string `json:"client_allowed_ips,omitempty"`
+	// ObfuscationEnabled mirrors the parent WireGuard interface's
+	// obfuscation_enabled flag. True means the connection's parent runs
+	// awg-quick — UI swaps the WireGuard logo for the AmneziaWG one.
+	// Always false for OpenVPN / IPSec connections.
+	ObfuscationEnabled bool `json:"obfuscation_enabled"`
 }
 
 // ============================================================================

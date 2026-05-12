@@ -55,7 +55,8 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 					ELSE 'poor'
 				END as latency_quality,
 				EXTRACT(EPOCH FROM (NOW() - osc.last_handshake))::INTEGER as seconds_since_handshake,
-				COALESCE(wp.peer_type, 'other') as peer_type
+				COALESCE(wp.peer_type, 'other') as peer_type,
+				COALESCE(wi.obfuscation_enabled, false) as obfuscation_enabled
 			FROM overlay_shield_connections osc
 			JOIN wireguard_interfaces wi ON osc.interface_id = wi.id
 			LEFT JOIN wireguard_peers wp ON osc.peer_id = wp.id
@@ -110,7 +111,8 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 					ELSE 'poor'::text
 				END as latency_quality,
 				EXTRACT(EPOCH FROM (NOW() - COALESCE(c.last_active, c.last_connection, NOW())))::INTEGER as seconds_since_handshake,
-				'openvpn_client'::text as peer_type
+				'openvpn_client'::text as peer_type,
+				false as obfuscation_enabled
 			FROM openvpn_clients c
 			JOIN openvpn_interfaces i ON c.interface_id = i.id
 			LEFT JOIN peer_routing_rules prr ON prr.openvpn_client_id = c.id AND prr.enabled = true
@@ -163,7 +165,8 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 					ELSE 'poor'::text
 				END as latency_quality,
 				EXTRACT(EPOCH FROM (NOW() - COALESCE(ic.updated_at, NOW())))::INTEGER as seconds_since_handshake,
-				'ipsec_client'::text as peer_type
+				'ipsec_client'::text as peer_type,
+				false as obfuscation_enabled
 			FROM ipsec_connections ic
 			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 			LEFT JOIN peer_routing_rules prr ON prr.ipsec_connection_id = ic.id AND prr.enabled = true
@@ -247,6 +250,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			&dbShield.LatencyQuality,
 			&dbShield.SecondsSinceHandshake,
 			&dbShield.PeerType,
+			&dbShield.ObfuscationEnabled,
 		)
 		if err != nil {
 			logger.Error("CRITICAL: Failed to scan shield row %d: %v", rowCount, err)

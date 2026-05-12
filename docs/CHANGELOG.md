@@ -4,7 +4,44 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.21 (2026-05-12) -- Current Release
+## v0.8.4.22 (2026-05-12) -- Current Release
+
+### AmneziaWG logo on connection/peer/shield surfaces
+
+Per-row WireGuard logo now swaps to the AmneziaWG variant on three
+operator-facing views when the parent interface is AmneziaWG. Before
+this release, operators saw the plain WireGuard logo on AWG-shielded
+clients in every overview list, making it impossible to tell at a
+glance which connections used DPI bypass.
+
+#### Backend additions
+
+  * `UnifiedVPNConnection` struct gained `ObfuscationEnabled bool`.
+    `unified_vpn_connections` DB view joins
+    `wireguard_interfaces.obfuscation_enabled` for WireGuard rows;
+    OpenVPN/IPSec rows hardcode false (no AmneziaWG analog).
+    Repository SELECT + scan + 3 callsites updated.
+  * `ShieldConnection` struct + `shieldConnectionDB` gained
+    `ObfuscationEnabled bool`. All three UNION branches of the active-
+    shields SQL (`shield_api.go`) emit the column: WireGuard branch
+    via `COALESCE(wi.obfuscation_enabled, false)`, OpenVPN + IPSec
+    hardcode `false`. Scan + `toShieldConnection()` updated.
+
+#### Frontend
+
+  * `UnifiedConnectionsView.vue` (table) — per-connection WG logo SVG
+    swaps to `AmneziaWGIcon` when `conn.obfuscation_enabled` is true.
+    The static protocol-filter dropdown stays vanilla-WG (it's a
+    generic protocol label, not a per-row instance).
+  * `ActiveShields.vue` (table AND card view) — both per-shield WG
+    logo blocks swap to `AmneziaWGIcon` for AWG-obfuscated parents.
+    `AmneziaWGIcon` import added.
+  * `PeersView.vue` — no change needed; that view uses `PeerAvatar`
+    (device-type icon) rather than a per-protocol logo.
+
+---
+
+## v0.8.4.21 (2026-05-12)
 
 ### AmneziaWG variant-switch full sweep — monitoring + lifecycle paths
 
