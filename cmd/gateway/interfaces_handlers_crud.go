@@ -512,32 +512,63 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 					vethDelCmd := exec.Command("sudo", "ip", "link", "del", vethName)
 					_ = vethDelCmd.Run() // Ignore error - might already be gone
 
-					// Delete config file (use sudo rm for permission)
-					configPath := fmt.Sprintf("/etc/wireguard/%s.conf", peerInterfaceName)
-					// #nosec G204 -- configPath is constructed from validated peerID integer
-					rmCmd := exec.Command("sudo", "rm", "-f", configPath)
-					if err := rmCmd.Run(); err != nil {
-						logger.Warning("Failed to remove config file %s: %v", configPath, err)
+					// Delete config file (use sudo rm for permission).
+					// rm -f is idempotent so we just try both vanilla and
+					// AmneziaWG paths — whichever one has the conf gets
+					// cleaned up, the other is a harmless no-op.
+					configPaths := []string{
+						fmt.Sprintf("/etc/wireguard/%s.conf", peerInterfaceName),
+						fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", peerInterfaceName),
+					}
+					for _, configPath := range configPaths {
+						// #nosec G204 -- configPath is constructed from validated peerID integer
+						rmCmd := exec.Command("sudo", "rm", "-f", configPath)
+						if err := rmCmd.Run(); err != nil {
+							logger.Warning("Failed to remove config file %s: %v", configPath, err)
+						}
 					}
 				}
 			}
 		}
 
-		// Also try to stop and remove main overlay interface config if it exists
-		// Check both main directory and overlay subdirectory
+		// Also try to stop and remove main overlay interface config if it exists.
+		// Check vanilla WireGuard, AmneziaWG, and the legacy overlay
+		// subdirectory. If the conf lives in /etc/amnezia/amneziawg we
+		// have to use awg-quick to tear it down — wg-quick would silently
+		// claim "no such interface" because it only looks in /etc/wireguard.
 		configPaths := []string{
 			fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName),
+			fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", interfaceName),
 			fmt.Sprintf("/etc/wireguard/overlay/%s.conf", interfaceName),
 		}
 
 		for _, configPath := range configPaths {
 			if _, err := os.Stat(configPath); err == nil {
 				logger.Info("Found config file at %s, stopping and removing", configPath)
+				// Pick the quick binary that matches the conf directory.
+				// awg-quick reads /etc/amnezia/amneziawg, wg-quick reads
+				// /etc/wireguard — using the wrong one is a silent no-op.
+				quickBin := "wg-quick"
+				if strings.Contains(configPath, "/etc/amnezia/amneziawg/") {
+					quickBin = "awg-quick"
+				}
 				// Config exists, try to stop interface first
-				// #nosec G204 -- interfaceName is validated string from database
-				stopCmd := exec.Command("sudo", "wg-quick", "down", interfaceName)
+				// #nosec G204 -- interfaceName is validated string from database, quickBin is a fixed allowlist
+				stopCmd := exec.Command("sudo", quickBin, "down", interfaceName)
 				if err := stopCmd.Run(); err != nil {
-					logger.Warning("Failed to stop overlay interface %s: %v", interfaceName, err)
+					logger.Warning("Failed to stop overlay interface %s with %s: %v", interfaceName, quickBin, err)
+					// Best-effort fallback: try the other variant. The
+					// interface might have been deployed with a binary
+					// the conf-path heuristic didn't guess right.
+					altBin := "awg-quick"
+					if quickBin == "awg-quick" {
+						altBin = "wg-quick"
+					}
+					// #nosec G204 -- altBin is from a fixed allowlist, interfaceName is validated
+					altStopCmd := exec.Command("sudo", altBin, "down", interfaceName)
+					if altErr := altStopCmd.Run(); altErr != nil {
+						logger.Warning("Fallback %s down also failed for %s: %v", altBin, interfaceName, altErr)
+					}
 				}
 				// Remove config file (use sudo rm for permission)
 				// #nosec G204 -- configPath is constructed from predefined paths and validated interfaceName

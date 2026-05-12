@@ -73,11 +73,22 @@ func (w *WebSocketAgent) renameOverlayNamespace(args map[string]interface{}) *Co
 		return &CommandResult{Success: false, Error: "old_peer_name and new_peer_name must be different"}
 	}
 
-	// Derive all names from peer_names (SINGLE SOURCE OF TRUTH)
+	// Derive all names from peer_names (SINGLE SOURCE OF TRUTH).
+	// Overlay per-peer conf files are usually vanilla-WG (rename keeps
+	// them in /etc/wireguard). If the vanilla source is missing but the
+	// AmneziaWG path exists, we rename within /etc/amnezia/amneziawg so
+	// AWG-inside-namespace deployments don't break.
 	oldNamespace := fmt.Sprintf("ns-%s", payload.OldPeerName)
 	newNamespace := fmt.Sprintf("ns-%s", payload.NewPeerName)
 	oldConfigPath := fmt.Sprintf("/etc/wireguard/%s.conf", payload.OldPeerName)
 	newConfigPath := fmt.Sprintf("/etc/wireguard/%s.conf", payload.NewPeerName)
+	if !overlayFileExists(oldConfigPath) {
+		awgOldConfigPath := fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", payload.OldPeerName)
+		if overlayFileExists(awgOldConfigPath) {
+			oldConfigPath = awgOldConfigPath
+			newConfigPath = fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", payload.NewPeerName)
+		}
+	}
 	oldInterfaceName := payload.OldPeerName
 	newInterfaceName := payload.NewPeerName
 

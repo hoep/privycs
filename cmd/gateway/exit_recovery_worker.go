@@ -194,33 +194,53 @@ func (erw *ExitRecoveryWorker) recoverWireGuardExit(peerName, namespace string) 
 		return false
 	}
 
-	// WireGuard configs are stored at /etc/wireguard/<peerName>.conf
-	// The interface inside the namespace is named after the peer (not wg0!)
+	// WireGuard configs for overlay exit peers usually live at
+	// /etc/wireguard/<peerName>.conf (vanilla-WG is the dominant case
+	// inside per-peer namespaces). Fall back to /etc/amnezia/amneziawg
+	// when the vanilla path is missing so AWG-inside-namespace setups
+	// don't get stuck "config not found".
 	configPath := "/etc/wireguard/" + peerName + ".conf"
-
-	// Verify config file exists
+	isAWG := false
 	checkCmd := exec.Command("sudo", "test", "-f", configPath)
 	if checkCmd.Run() != nil {
-		logger.Info("[ExitRecoveryWorker] WireGuard config not found at %s for %s", configPath, peerName)
-		return false
+		awgPath := "/etc/amnezia/amneziawg/" + peerName + ".conf"
+		// #nosec G204 -- peerName is a validated identifier from the DB
+		awgCheck := exec.Command("sudo", "test", "-f", awgPath)
+		if awgCheck.Run() == nil {
+			configPath = awgPath
+			isAWG = true
+		} else {
+			logger.Info("[ExitRecoveryWorker] WireGuard/AWG config not found for %s (tried %s)", peerName, configPath)
+			return false
+		}
 	}
 
+	// Pick quick binary based on conf path so we don't run wg-quick on
+	// an AmneziaWG config (silent failure).
+	quickBin := "wg-quick"
+	if isAWG {
+		quickBin = "awg-quick"
+	}
+	_ = configPath // path is logged for context but not passed directly to wg-quick
+
 	// Try to bring down existing interface first (ignore errors)
-	// IMPORTANT: Interface name = peerName (wg-quick creates interface named after config file)
-	downCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", peerName)
+	// IMPORTANT: Interface name = peerName (wg-quick derives interface name from config filename)
+	// #nosec G204 -- quickBin from fixed allowlist, namespace/peerName validated upstream
+	downCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, quickBin, "down", peerName)
 	_ = downCmd.Run()
 
 	// Small delay
 	time.Sleep(500 * time.Millisecond)
 
-	// Bring up the interface using the peer name (wg-quick looks for /etc/wireguard/<peerName>.conf)
+	// Bring up the interface using the peer name
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	upCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
+	// #nosec G204 -- quickBin from fixed allowlist, namespace/peerName validated upstream
+	upCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, quickBin, "up", peerName)
 	output, err := upCmd.CombinedOutput()
 	if err != nil {
-		logger.Info("[ExitRecoveryWorker] wg-quick up failed for %s: %v - %s", peerName, err, string(output))
+		logger.Info("[ExitRecoveryWorker] %s up failed for %s: %v - %s", quickBin, peerName, err, string(output))
 		return false
 	}
 

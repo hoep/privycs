@@ -73,9 +73,20 @@ func (w *WebSocketAgent) deleteOverlayNamespace(args map[string]interface{}) *Co
 		return &CommandResult{Success: false, Error: "peer_id must be positive"}
 	}
 
-	// Derive all names from peer_name (SINGLE SOURCE OF TRUTH)
+	// Derive all names from peer_name (SINGLE SOURCE OF TRUTH).
+	// Overlay per-peer namespaces are usually vanilla-WG even when the
+	// host parent is AmneziaWG, so we default to /etc/wireguard. If the
+	// vanilla conf is missing, fall back to /etc/amnezia/amneziawg so an
+	// operator running AWG inside the namespace doesn't see a silent
+	// no-op delete.
 	namespace := fmt.Sprintf("ns-%s", peerName)
 	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", peerName)
+	if !overlayFileExists(configPath) {
+		awgConfigPath := fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", peerName)
+		if overlayFileExists(awgConfigPath) {
+			configPath = awgConfigPath
+		}
+	}
 	interfaceName := peerName // wg-quick derives interface name from config filename
 
 	logger.Info("Starting overlay delete for peer %s (ID: %d)", peerName, payload.PeerID)
@@ -355,7 +366,11 @@ func stopWireGuardInNamespace(namespace, interfaceName string) error {
 	return nil
 }
 
-// removeConfigFile removes a WireGuard config file
+// removeConfigFile removes a WireGuard config file.
+// Tries the vanilla path first (overlay per-peer confs are almost always
+// vanilla-WG), falls back to the AmneziaWG path so a custom AWG-inside-
+// namespace deployment doesn't leak conf files. Both rm -f calls are
+// idempotent so the second call is a no-op if the file isn't there.
 func removeConfigFile(interfaceName string) error {
 	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
 	cmd := execCommand("rm", "-f", configPath)
@@ -363,5 +378,8 @@ func removeConfigFile(interfaceName string) error {
 	if err != nil {
 		return fmt.Errorf("rm config failed: %v (output: %s)", err, string(output))
 	}
+	awgConfigPath := fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", interfaceName)
+	awgCmd := execCommand("rm", "-f", awgConfigPath)
+	_, _ = awgCmd.CombinedOutput() // best-effort; missing file is fine with rm -f
 	return nil
 }

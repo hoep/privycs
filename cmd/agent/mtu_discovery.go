@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -334,8 +335,20 @@ func (w *WebSocketAgent) updateInterfaceMTU(args map[string]interface{}) *Comman
 		return &CommandResult{Success: false, Error: "invalid interface name or MTU value"}
 	}
 
+	// Probe both vanilla and AmneziaWG conf locations. The interface name
+	// alone doesn't tell us which variant it is, so we try vanilla first
+	// (more common) and fall back to AWG if the file isn't there. The
+	// up/down restarts later in this function mirror the same probe.
 	confPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
-	logger.Info("Updating MTU for %s to %d in %s", interfaceName, mtu, confPath)
+	isAWG := false
+	if _, statErr := os.Stat(confPath); statErr != nil {
+		awgPath := fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", interfaceName)
+		if _, awgStatErr := os.Stat(awgPath); awgStatErr == nil {
+			confPath = awgPath
+			isAWG = true
+		}
+	}
+	logger.Info("Updating MTU for %s to %d in %s (awg=%v)", interfaceName, mtu, confPath, isAWG)
 
 	// Read current config
 	cmd := execCommand("cat", confPath)
@@ -399,16 +412,31 @@ func (w *WebSocketAgent) updateInterfaceMTU(args map[string]interface{}) *Comman
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to write config: %v", err)}
 	}
 
-	// Restart interface
-	logger.Info("Restarting interface %s after MTU change", interfaceName)
-	downCmd := execCommand("wg-quick", "down", interfaceName)
+	// Restart interface. Choose the quick binary that matches the conf
+	// path we found above so we don't try wg-quick on an AWG conf (which
+	// would silently no-op because wg-quick looks in /etc/wireguard).
+	logger.Info("Restarting interface %s after MTU change (awg=%v)", interfaceName, isAWG)
+	quickBin := "wg-quick"
+	if isAWG {
+		quickBin = "awg-quick"
+	}
+	downCmd := execCommand(quickBin, "down", interfaceName)
 	downCmd.Run() // Ignore error if not running
 
-	upCmd := execCommand("wg-quick", "up", interfaceName)
-	if upOutput, err := upCmd.CombinedOutput(); err != nil {
+	upCmd := execCommand(quickBin, "up", interfaceName)
+	upOutput, upErr := upCmd.CombinedOutput()
+	if upErr != nil && !isAWG {
+		// Fallback: maybe the conf moved between the read and the
+		// restart, or the operator manually deleted /etc/wireguard
+		// after we read it. Try the other variant before giving up.
+		logger.Warning("wg-quick up failed for %s: %v - falling back to awg-quick", interfaceName, upErr)
+		upCmd = execCommand("awg-quick", "up", interfaceName)
+		upOutput, upErr = upCmd.CombinedOutput()
+	}
+	if upErr != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("interface restart failed: %v: %s", err, string(upOutput)),
+			Error:   fmt.Sprintf("interface restart failed: %v: %s", upErr, string(upOutput)),
 		}
 	}
 

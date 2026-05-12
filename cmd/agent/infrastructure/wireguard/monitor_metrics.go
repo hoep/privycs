@@ -125,41 +125,66 @@ func (m *WireGuardMonitor) sendInterfaceStateChange(interfaceName, state string)
 	}
 }
 
-// getActiveInterfaces returns list of active WireGuard interfaces (main namespace + network namespaces)
+// getActiveInterfaces returns list of active WireGuard + AmneziaWG
+// interfaces (main namespace + network namespaces). AWG interfaces live in
+// a separate netlink family and are invisible to `wg show interfaces` — we
+// have to query both binaries and union the results.
 func (m *WireGuardMonitor) getActiveInterfaces() ([]string, error) {
 	var allInterfaces []string
+	seen := make(map[string]bool)
 
-	// 1. Get interfaces from main namespace
-	cmd := exec.Command("sudo", "wg", "show", "interfaces")
-	output, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get main namespace interfaces: %w", err)
+	// 1. Get interfaces from main namespace — wg first (required), then
+	// awg (optional; binary may be missing on hosts without AmneziaWG).
+	wgOut, wgErr := exec.Command("sudo", "wg", "show", "interfaces").Output()
+	if wgErr != nil {
+		return nil, fmt.Errorf("failed to get main namespace wg interfaces: %w", wgErr)
+	}
+	for _, iface := range strings.Fields(strings.TrimSpace(string(wgOut))) {
+		if !seen[iface] {
+			allInterfaces = append(allInterfaces, iface)
+			seen[iface] = true
+		}
+	}
+	if awgOut, awgErr := exec.Command("sudo", "awg", "show", "interfaces").Output(); awgErr == nil {
+		for _, iface := range strings.Fields(strings.TrimSpace(string(awgOut))) {
+			if !seen[iface] {
+				allInterfaces = append(allInterfaces, iface)
+				seen[iface] = true
+			}
+		}
 	}
 
-	mainInterfaces := strings.Fields(strings.TrimSpace(string(output)))
-	allInterfaces = append(allInterfaces, mainInterfaces...)
-
-	// 2. Get interfaces from network namespaces (for overlay provider monitoring)
+	// 2. Get interfaces from network namespaces (for overlay provider
+	// monitoring). Per-peer namespaces stay vanilla-WG even when the
+	// host parent is AWG, so wg-only is correct inside namespaces — but
+	// we still try awg as a fallback in case operators deploy AWG inside
+	// namespaces on customised setups.
 	namespaces, err := m.getNetworkNamespaces()
 	if err != nil {
 		logger.Warning("Failed to list network namespaces: %v", err)
-		// Continue with main namespace interfaces only
 		return allInterfaces, nil
 	}
 
 	for _, ns := range namespaces {
-		// Run 'wg show interfaces' inside the namespace
-		cmd := exec.Command("sudo", "ip", "netns", "exec", ns, "wg", "show", "interfaces")
-		output, err := cmd.Output()
-		if err != nil {
-			// Namespace might not have WireGuard interfaces, skip
-			continue
+		nsWgOut, nsWgErr := exec.Command("sudo", "ip", "netns", "exec", ns, "wg", "show", "interfaces").Output()
+		if nsWgErr == nil {
+			for _, iface := range strings.Fields(strings.TrimSpace(string(nsWgOut))) {
+				key := ns + ":" + iface
+				if !seen[key] {
+					allInterfaces = append(allInterfaces, key)
+					seen[key] = true
+				}
+			}
 		}
-
-		nsInterfaces := strings.Fields(strings.TrimSpace(string(output)))
-		for _, iface := range nsInterfaces {
-			// Prefix with namespace to make it unique and identifiable
-			allInterfaces = append(allInterfaces, ns+":"+iface)
+		nsAwgOut, nsAwgErr := exec.Command("sudo", "ip", "netns", "exec", ns, "awg", "show", "interfaces").Output()
+		if nsAwgErr == nil {
+			for _, iface := range strings.Fields(strings.TrimSpace(string(nsAwgOut))) {
+				key := ns + ":" + iface
+				if !seen[key] {
+					allInterfaces = append(allInterfaces, key)
+					seen[key] = true
+				}
+			}
 		}
 	}
 
@@ -190,27 +215,37 @@ func (m *WireGuardMonitor) getNetworkNamespaces() ([]string, error) {
 	return namespaces, nil
 }
 
-// getInterfaceStats gets runtime statistics for an interface
+// getInterfaceStats gets runtime statistics for an interface. Tries wg
+// first and falls back to awg when the interface is AmneziaWG (separate
+// netlink family — wg show returns "Operation not supported"). Either
+// binary's dump output is identical in shape, so the parser below works
+// for both.
 func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceStats, error) {
-	var cmd *exec.Cmd
-	var actualInterfaceName string
-
-	// Check if interface is in a namespace (format: "ns-XXX:interfaceName")
-	if strings.Contains(interfaceName, ":") {
+	var namespace, actualInterfaceName string
+	isNamespaced := strings.Contains(interfaceName, ":")
+	if isNamespaced {
 		parts := strings.SplitN(interfaceName, ":", 2)
-		namespace := parts[0]
+		namespace = parts[0]
 		actualInterfaceName = parts[1]
-		// Run wg command inside the namespace
-		cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", actualInterfaceName, "dump")
 	} else {
-		// Main namespace interface
 		actualInterfaceName = interfaceName
-		cmd = exec.Command("sudo", "wg", "show", interfaceName, "dump")
 	}
 
-	output, err := cmd.Output()
+	tryDump := func(bin string) ([]byte, error) {
+		if isNamespaced {
+			return exec.Command("sudo", "ip", "netns", "exec", namespace, bin, "show", actualInterfaceName, "dump").Output()
+		}
+		return exec.Command("sudo", bin, "show", actualInterfaceName, "dump").Output()
+	}
+
+	output, err := tryDump("wg")
 	if err != nil {
-		return nil, fmt.Errorf("failed to get interface stats: %w", err)
+		// "Operation not supported" — try awg.
+		awgOut, awgErr := tryDump("awg")
+		if awgErr != nil {
+			return nil, fmt.Errorf("failed to get interface stats (wg: %v, awg: %v)", err, awgErr)
+		}
+		output = awgOut
 	}
 
 	stats := &InterfaceStats{

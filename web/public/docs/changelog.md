@@ -4,7 +4,47 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.20 (2026-05-12) -- Current Release
+## v0.8.4.21 (2026-05-12) -- Current Release
+
+### AmneziaWG variant-switch full sweep — monitoring + lifecycle paths
+
+Comprehensive audit + fix sweep for every `wg show`, `wg-quick`, and
+`/etc/wireguard/` callsite. Before this release, monitoring paths that
+only called `wg show` were blind to AWG interfaces — they live in a
+separate netlink family. Result: no traffic stats, no handshake
+detection, no connected-flag updates, no disconnect alerts for AWG
+peers.
+
+Documented in `awg_variant_audit.md` (committed alongside).
+
+Critical monitoring/metrics paths now query both wg and awg:
+
+  * Agent's host-level interface enumeration + per-interface dump
+  * VPN metrics collector (root + namespaces)
+  * Gateway-discovery routing-subnet lookup
+  * Monitor "is interface active" probe
+
+Peer-lifecycle paths now probe both `/etc/wireguard/` and
+`/etc/amnezia/amneziawg/`:
+
+  * Overlay peer delete / rename
+  * Health recovery DNS re-resolve
+  * Shield metrics role-marker lookup
+  * Overlay peer autostart
+  * MTU discovery (probe matching quick binary)
+
+Gateway-side cleanup paths cover both conf directories + quick
+binaries with best-effort fallback.
+
+#### Verification
+
+`peer_traffic_metrics` table now receives AWG peer rows. Verified
+live on the awgShield1 interface: connected status, traffic counters,
+and handshake detection all working for the test Android client.
+
+---
+
+## v0.8.4.20 (2026-05-12)
 
 ### AmneziaWG peer.add variant fix + /interfaces AWG fields
 

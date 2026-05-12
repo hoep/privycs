@@ -124,7 +124,15 @@ func verifyAndFailoverEndpoint(namespace, peerName string, resolvedIPs []string,
 		return fmt.Errorf("no peer public key found")
 	}
 
-	// Try each IP until we get a successful handshake
+	// Try each IP until we get a successful handshake.
+	//
+	// AWG note: this whole loop runs inside `ip netns exec <namespace>`
+	// for an overlay per-peer namespace. Per-peer namespaces are
+	// vanilla-WG by convention (the commercial VPN providers we exit
+	// through do not ship AmneziaWG configs), so calling `wg set`
+	// directly is correct and we deliberately don't add an awg fallback
+	// here. If a future provider needs AWG-in-namespace, this needs to
+	// become variant-aware alongside the namespace bring-up code.
 	for i, ip := range resolvedIPs {
 		logger.Info("Testing endpoint %s:%s (%d/%d) for %s...", ip, port, i+1, len(resolvedIPs), peerName)
 

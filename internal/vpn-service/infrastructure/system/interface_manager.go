@@ -112,7 +112,16 @@ func (m *InterfaceManager) GetInterfaceStatus(ctx context.Context, ifaceName str
 	}, nil
 }
 
-// createWireGuardInterface creates a WireGuard interface
+// createWireGuardInterface creates a WireGuard interface.
+//
+// TODO(awg): this package is currently dead code — no caller imports
+// internal/vpn-service/infrastructure/system. When/if this design-doc
+// layer is wired up, the hardcoded /etc/wireguard path below must
+// become variant-aware (use cmd/agent/amneziawg_paths.go's
+// InterfaceVariant.ConfigPath so AmneziaWG interfaces land in
+// /etc/amnezia/amneziawg). Verified unused 2026-05-12 via
+// `grep -rn "infrastructure/system\"" --include="*.go"` returning 0 hits
+// outside this package's own tests.
 func (m *InterfaceManager) createWireGuardInterface(ctx context.Context, iface *entities.VPNInterface) error {
 	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", iface.Name)
 

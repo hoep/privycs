@@ -406,8 +406,17 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 	r.repairVethPairIfNeeded(entry)
 
 	// Step 2.5: Re-resolve DNS endpoint before restart (fixes IP rotation issues)
-	// This is critical for providers like Surfshark/Mullvad that rotate server IPs
+	// This is critical for providers like Surfshark/Mullvad that rotate server IPs.
+	// Overlay per-peer namespaces are typically vanilla-WG (Mullvad/Surfshark
+	// don't ship AmneziaWG configs), but if the vanilla path is missing we
+	// fall back to /etc/amnezia/amneziawg to support AWG-inside-namespace.
 	configPath := "/etc/wireguard/" + peerName + ".conf"
+	if !overlayFileExists(configPath) {
+		awgPath := "/etc/amnezia/amneziawg/" + peerName + ".conf"
+		if overlayFileExists(awgPath) {
+			configPath = awgPath
+		}
+	}
 	resolvedIPs, originalEndpoint, err := resolveAndUpdateEndpoint(configPath)
 	if err != nil {
 		logger.Warning("DNS resolution failed for %s during recovery: %v", peerName, err)

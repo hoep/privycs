@@ -344,11 +344,22 @@ func (c *ShieldMetricsCollector) getOverlayClientInterfaces(ctx context.Context)
 		strings.Fields(strings.TrimSpace(string(awgOut)))...,
 	)
 
-	// For each interface, check if it's an overlay_clients interface
+	// For each interface, check if it's an overlay_clients interface.
+	// AWG interfaces store the same role-marker comment but live in
+	// /etc/amnezia/amneziawg/; fall back to that path when the vanilla
+	// path is missing.
 	for _, ifName := range ifaceNames {
 		// Check config file for role marker comment: # Interface-Role: overlay_clients
 		configPath := fmt.Sprintf("/etc/wireguard/%s.conf", ifName)
 		configData, err := os.ReadFile(configPath)
+		if err != nil {
+			awgPath := fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", ifName)
+			if awgData, awgErr := os.ReadFile(awgPath); awgErr == nil {
+				configData = awgData
+				configPath = awgPath
+				err = nil
+			}
+		}
 
 		isOverlayClient := false
 		if err == nil {

@@ -473,7 +473,16 @@ func (w *WebSocketAgent) appendNewPeer(
 	return result
 }
 
-// syncWireGuardConfig performs zero-downtime configuration sync
+// syncWireGuardConfig performs zero-downtime configuration sync.
+//
+// AWG note: this method is only used by overlaySwitchEndpointCommand
+// (provider switch on an overlay_clients parent interface). Overlay
+// providers in practice are commercial VPN endpoints (Mullvad,
+// Surfshark, etc.) that ship vanilla-WG configs — no AmneziaWG variant
+// has ever been observed in this codepath, so we deliberately keep the
+// hardcoded `wg-quick strip` + `wg syncconf` calls here. If a future
+// provider adopts AWG, switch this method over to syncVariantConfig
+// in websocket_agent_peer_add.go (which is already variant-aware).
 func (w *WebSocketAgent) syncWireGuardConfig(interfaceName string) error {
 	// wg syncconf requires stripped config (no [Interface] section)
 	stripCmd := execCommand("wg-quick", "strip", interfaceName)

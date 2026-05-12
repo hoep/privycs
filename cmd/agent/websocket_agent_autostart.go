@@ -323,10 +323,21 @@ func (w *WebSocketAgent) handleAutostartOverlayPeersResponse(msg GatewayMessage)
 		go func(peerName string, peerID, interfaceID int) {
 			defer wg.Done()
 
-			// Read config from /etc/wireguard/{peerName}.conf
+			// Read config from /etc/wireguard/{peerName}.conf — overlay
+			// namespace peers are vanilla-WG even when host parents run
+			// AWG, but fall back to /etc/amnezia/amneziawg/ so AWG-only
+			// edge cases don't silently skip autostart.
 			configPath := fmt.Sprintf("/etc/wireguard/%s.conf", peerName)
 			// #nosec G204 -- peer name validated from database and sanitized
 			configBytes, err := execCommand("cat", configPath).Output()
+			if err != nil {
+				awgPath := fmt.Sprintf("/etc/amnezia/amneziawg/%s.conf", peerName)
+				if awgBytes, awgErr := execCommand("cat", awgPath).Output(); awgErr == nil {
+					configBytes = awgBytes
+					configPath = awgPath
+					err = nil
+				}
+			}
 			if err != nil {
 				logger.Error("Failed to read config for %s: %v", peerName, err)
 				countMu.Lock()

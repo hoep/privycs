@@ -286,14 +286,20 @@ func (ws *MetricsWebSocketService) parsePingLatency(output []byte) float64 {
 	return 0
 }
 
-// getRoutingSubnets extracts routing subnets from WireGuard interface
+// getRoutingSubnets extracts routing subnets from WireGuard/AmneziaWG
+// interface. wg and awg use separate netlink families — wg show fails
+// silently with "Operation not supported" for AWG interfaces, so we
+// fall back to awg show on error.
 func (ws *MetricsWebSocketService) getRoutingSubnets(interfaceName string) []string {
 	var subnets []string
 
-	cmd := exec.Command("sudo", "wg", "show", interfaceName)
-	output, err := cmd.Output()
+	output, err := exec.Command("sudo", "wg", "show", interfaceName).Output()
 	if err != nil {
-		return subnets
+		awgOut, awgErr := exec.Command("sudo", "awg", "show", interfaceName).Output()
+		if awgErr != nil {
+			return subnets
+		}
+		output = awgOut
 	}
 
 	return ws.parseRoutingSubnets(output)

@@ -4,7 +4,90 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.20 (2026-05-12) -- Current Release
+## v0.8.4.21 (2026-05-12) -- Current Release
+
+### AmneziaWG variant-switch full sweep — monitoring + lifecycle paths
+
+Comprehensive audit of every `wg show`, `wg-quick`, and `/etc/wireguard/`
+callsite in the codebase, adding AmneziaWG fallbacks where AWG
+interfaces were silently invisible. Live-verified `wg show interfaces`
+returns nothing for AWG interfaces (separate netlink family), so every
+monitoring path that only called wg was blind to AWG peers — no
+traffic stats, no handshake detection, no connected-flag updates, no
+disconnect alerts.
+
+Documented in `awg_variant_audit.md` (committed alongside).
+
+#### Critical — Monitoring/Metrics blind to AWG
+
+  * `cmd/agent/infrastructure/wireguard/monitor_metrics.go::getActiveInterfaces`
+    now queries both `wg show interfaces` AND `awg show interfaces`,
+    unions results (dedupe via seen-map). Namespace iteration tries
+    both binaries too — namespace peers typically vanilla, but
+    the awg fallback covers customised deployments.
+  * `cmd/agent/infrastructure/wireguard/monitor_metrics.go::getInterfaceStats`
+    tries `wg show <name> dump` first, falls back to `awg show <name>
+    dump` on "Operation not supported" error. Dump output format is
+    identical, parser unchanged.
+  * `cmd/agent/vpn_metrics_collector.go::collectInterfaceMetrics` runs
+    both `wg show all` and `awg show all`, concatenates outputs. AWG
+    binary missing is tolerated (no error log spam on non-AWG hosts).
+  * `cmd/agent/vpn_metrics_collector.go::collectNamespaceInterfaceMetrics`
+    falls back to `awg show all` per-namespace.
+  * `cmd/agent/infrastructure/vpn/gateway_discovery.go::getRoutingSubnets`
+    wg → awg fallback.
+  * `cmd/agent/infrastructure/wireguard/monitor_utils.go::isInterfaceActive`
+    tries both binaries.
+
+#### High — Peer-lifecycle conf-path fallbacks
+
+  * `cmd/agent/websocket_agent_overlay_delete.go` — conf-path
+    fallback to /etc/amnezia/amneziawg/ when vanilla missing; removeConfig
+    rm -f both paths.
+  * `cmd/agent/websocket_agent_overlay_rename.go` — detects which
+    directory the source conf lives in, renames within that same dir.
+  * `cmd/agent/overlay_health_recovery.go` — conf-path fallback for
+    DNS re-resolve.
+  * `cmd/agent/shield_metrics_collector.go::collectShieldMetrics`
+    conf-path fallback for role-marker lookup.
+  * `cmd/agent/websocket_agent_autostart.go` — overlay peer autostart
+    conf-path fallback.
+  * `cmd/agent/mtu_discovery.go` — probe both conf paths, pick matching
+    quick binary; on `wg-quick up` failure retry with `awg-quick up`.
+
+#### Medium — Gateway-side cleanup paths
+
+  * `cmd/gateway/interfaces_handlers_crud.go` (delete-interface
+    cleanup) — per-peer cleanup rm -f both paths; main-iface cleanup
+    adds /etc/amnezia/amneziawg/ to configPaths, picks quick binary
+    based on conf dir, best-effort fallback to other binary on `down`
+    failure.
+  * `cmd/gateway/exit_recovery_worker.go` — vanilla-first conf-path
+    probe with AWG fallback; matching `quickBin` for up/down inside
+    namespace.
+
+#### Low / Documentation
+
+  * `internal/vpn-service/infrastructure/system/interface_manager.go`
+    — confirmed dead code (no external callers), added TODO(awg)
+    doc-comment instead of code change.
+  * `cmd/agent/websocket_agent_overlay.go::syncWireGuardConfig` —
+    confirmed only used by commercial-provider endpoint switch
+    (Mullvad/Surfshark etc., always vanilla). Added rationale comment.
+  * `cmd/agent/overlay_dns_resolution.go` — confirmed per-peer
+    namespace context, vanilla correct. Added rationale comment.
+
+#### Verification
+
+After restart, `peer_traffic_metrics` table now receives rows for
+AWG peers — verified live with an AWG-server-connected client:
+`is_connected=true`, non-zero rx_bytes/tx_bytes, and handshake age
+flowing through. Before the fix the same peer had zero rows because
+the metrics-collector never saw the AWG interface.
+
+---
+
+## v0.8.4.20 (2026-05-12)
 
 ### AmneziaWG peer.add variant fix + /interfaces AWG fields
 

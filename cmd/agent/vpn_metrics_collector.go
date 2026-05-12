@@ -85,14 +85,32 @@ func (v *VPNMetricsCollector) CollectComprehensiveMetrics() map[string]interface
 	return metrics
 }
 
-// collectInterfaceMetrics collects metrics for all WireGuard interfaces
+// collectInterfaceMetrics collects metrics for all WireGuard + AmneziaWG
+// interfaces. AWG interfaces live in a separate netlink family and are
+// invisible to `wg show all` — without the awg query AWG peers would
+// never appear in the metrics stream (no traffic stats, no handshake
+// detection, no connected-flag updates in the gateway).
 func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{} {
 	interfaces := []map[string]interface{}{}
 
-	// Run wg show to get all interfaces in root namespace
+	// Run wg show to get all WireGuard interfaces in root namespace.
 	output, err := runCommand("wg", "show", "all")
 	if err != nil {
-		// log.Printf("ERROR: Failed to run wg show: %v", err)
+		output = ""
+	}
+
+	// Also run awg show all — AWG binary may be absent on hosts that
+	// don't have AmneziaWG installed, so a missing binary is tolerated
+	// (no AWG interfaces to miss in that case).
+	if awgOut, awgErr := runCommand("awg", "show", "all"); awgErr == nil && awgOut != "" {
+		if output != "" {
+			output = output + "\n" + awgOut
+		} else {
+			output = awgOut
+		}
+	}
+
+	if output == "" {
 		return interfaces
 	}
 
@@ -395,10 +413,17 @@ func (v *VPNMetricsCollector) collectNamespaceInterfaceMetrics() string {
 			semaphore <- struct{}{}        // Acquire
 			defer func() { <-semaphore }() // Release
 
-			// Run wg show inside namespace
+			// Run wg show inside namespace. Per-peer namespaces stay
+			// vanilla-WG even when the host parent is AWG, so wg is the
+			// right tool here in the common case. Fall back to awg if
+			// the namespace happens to use AWG.
 			output, err := runCommand("sudo", "ip", "netns", "exec", ns, "wg", "show", "all")
 			if err != nil || strings.TrimSpace(output) == "" {
-				return
+				awgOut, awgErr := runCommand("sudo", "ip", "netns", "exec", ns, "awg", "show", "all")
+				if awgErr != nil || strings.TrimSpace(awgOut) == "" {
+					return
+				}
+				output = awgOut
 			}
 
 			// Tag interface names with namespace for gateway identification
