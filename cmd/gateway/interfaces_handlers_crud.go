@@ -36,19 +36,22 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	var existingAddress, existingDNS, existingDescription string
 	var existingAutostart bool
 	var existingPreUp, existingPostUp, existingPreDown, existingPostDown string
+	var existingRole, existingMode string
 	err := g.dbManager.GetDB().QueryRowContext(r.Context(),
 		`SELECT agent_id, interface_name, private_key_encrypted,
 		 COALESCE(listen_port, 0), COALESCE(mtu, 0), COALESCE(fw_mark, 0),
 		 COALESCE(address, ''), COALESCE(dns, ''), COALESCE(description, ''),
 		 COALESCE(autostart, false),
-		 COALESCE(pre_up, ''), COALESCE(post_up, ''), COALESCE(pre_down, ''), COALESCE(post_down, '')
+		 COALESCE(pre_up, ''), COALESCE(post_up, ''), COALESCE(pre_down, ''), COALESCE(post_down, ''),
+		 COALESCE(interface_role, ''), COALESCE(interface_mode, '')
 		 FROM wireguard_interfaces WHERE id = $1`,
 		interfaceID,
 	).Scan(&agentID, &interfaceName, &privateKeyEncrypted,
 		&existingListenPort, &existingMTU, &existingFwMark,
 		&existingAddress, &existingDNS, &existingDescription,
 		&existingAutostart,
-		&existingPreUp, &existingPostUp, &existingPreDown, &existingPostDown)
+		&existingPreUp, &existingPostUp, &existingPreDown, &existingPostDown,
+		&existingRole, &existingMode)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -80,26 +83,34 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	// Role+Mode validation. Previously skipped on update because the
-	// validator wants hasEndpoints, which the update payload doesn't
-	// carry. We load the actual peer-endpoint state from DB so a user
-	// can't edit a working interface into an invalid role/mode combo.
+	// Role+Mode validation. We only re-validate when the operator actually
+	// changes role / mode / listen_port — otherwise an UPDATE that touches
+	// unrelated fields (e.g. obfuscation profile switch, MTU change) would
+	// retroactively reject interfaces that pre-date this validator or that
+	// the validator is too strict about (server-mode with peer endpoints
+	// is legitimate for overlay_clients shielding scenarios). hasEndpoints
+	// is loaded from DB.
 	idInt, _ := strconv.Atoi(interfaceID)
 	if req.InterfaceRole != "" && req.InterfaceMode != "" {
-		var peerEndpointCount int
-		_ = g.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND endpoint IS NOT NULL AND endpoint != ''`,
-			idInt).Scan(&peerEndpointCount)
-		role := entities.InterfaceRole(req.InterfaceRole)
-		mode := entities.InterfaceMode(req.InterfaceMode)
 		listenPortForCheck := req.ListenPort
 		if listenPortForCheck == 0 {
 			listenPortForCheck = existingListenPort
 		}
-		if err := entities.ValidateRoleModeCombination(role, mode, listenPortForCheck, peerEndpointCount > 0); err != nil {
-			respondWithError(w, http.StatusBadRequest,
-				fmt.Sprintf("invalid Role×Mode combination: %s", err.Error()), nil)
-			return
+		roleChanged := req.InterfaceRole != existingRole
+		modeChanged := req.InterfaceMode != existingMode
+		listenPortChanged := listenPortForCheck != existingListenPort
+		if roleChanged || modeChanged || listenPortChanged {
+			var peerEndpointCount int
+			_ = g.dbManager.GetDB().QueryRowContext(r.Context(),
+				`SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND endpoint IS NOT NULL AND endpoint != ''`,
+				idInt).Scan(&peerEndpointCount)
+			role := entities.InterfaceRole(req.InterfaceRole)
+			mode := entities.InterfaceMode(req.InterfaceMode)
+			if err := entities.ValidateRoleModeCombination(role, mode, listenPortForCheck, peerEndpointCount > 0); err != nil {
+				respondWithError(w, http.StatusBadRequest,
+					fmt.Sprintf("invalid Role×Mode combination: %s", err.Error()), nil)
+				return
+			}
 		}
 	}
 
