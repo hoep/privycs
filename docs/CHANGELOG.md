@@ -4,7 +4,167 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.26 (2026-05-12) -- Current Release
+## v0.8.4.30 (2026-05-12) -- Current Release
+
+### AmneziaWG profiles + install hardening + dialog/chart fixes + IPv6 test page
+
+Combined release covering AmneziaWG operator-experience polish, two
+defects that surfaced during in-session testing, and a new IPv6
+connectivity-test landing page on the marketing site.
+
+#### AmneziaWG recommendation profiles (default + aggressive)
+
+`GET /api/v1/wireguard/amneziawg/recommended` now accepts `?profile=`:
+
+- `default` (current behaviour) — `Jc=7 Jmin=16 Jmax=80` with modest
+  padding `S1-S4 = 24/32/16/8`, `I1-I5` empty. Safe for ISP-level
+  blocking, low bandwidth overhead. Returned when the parameter is
+  absent (backward compat).
+- `aggressive` — values tuned for active-DPI environments
+  (Russia TSPU, China GFW, Iran): `Jc=15 Jmin=40 Jmax=500`, max
+  padding `S1-S4 = 64/64/32/24`, plus an `I1` mimicry blob that makes
+  the first packet on the wire look like a TLS 1.2 ClientHello so
+  censor active-probing sees a TLS-shaped reply instead of
+  WireGuard-shaped silence.
+
+Frontend wires a second button next to "Generate Recommended"
+labelled "Aggressive (DPI)" with a `warning` accent + tooltip
+explaining the use case. H1-H4 stay randomised per call in both
+profiles.
+
+#### AmneziaWG install routine self-contained
+
+`installAmneziaWG()` in the agent's VPN-software-install path is no
+longer dependent on a bundled `scripts/install_amneziawg.sh` reaching
+the agent (which the agent install package never delivered).
+Replaced with inline setup:
+
+- `systemd-detect-virt --container` to detect LXC and skip the kernel
+  module install path entirely. In containers we install only
+  `amneziawg-tools` because module loading must happen on the host.
+- Modern apt-keyring setup: fetch the PPA signing key from
+  `keyserver.ubuntu.com`, dearmor to `/etc/apt/keyrings/amnezia.gpg`,
+  write `/etc/apt/sources.list.d/amnezia.list` pinned to the
+  ABI-stable jammy pocket.
+- Headers package chosen per kernel (`proxmox-headers-` for `-pve`
+  kernels, otherwise `linux-headers-`).
+- Verbose `[ok]` / `[warn]` per-step output that the
+  VpnSoftwareConfig UI shows on failure for actual troubleshooting.
+
+#### AmneziaWG clone & migrate carry `obfuscation_overrides`
+
+Three INSERT paths that copy `wireguard_peers` rows during
+peer clone, peer move, or full-interface migration were
+dropping the per-peer `obfuscation_overrides` JSONB (Jc/Jmin/Jmax
+overrides — the mobile-roaming use case). Fixed in
+`peer_clone_move_api.go`, `peer_clone_move_service.go`, and
+`interface_migration_service.go`. `peerSourceData` struct gained
+`ObfuscationOverrides sql.NullString` and the source-loader
+SELECT/Scan was extended accordingly. Interface-level
+`obfuscation_enabled` + `obfuscation_config` were already
+round-tripped since AWG v1.
+
+#### AmneziaWG install card on Server-Settings / VPN Software page
+
+New card on `/sites/{agent-id}/config/vpn-software` next to
+WireGuard, OpenVPN and strongSwan. Uses the official AmneziaWG
+logo and brand teal (`#1ed9b7`). Status pills for kernel module +
+tools, install button with checkbox options, version readout.
+Mirrors the existing tool-card layout exactly.
+
+#### Variant-switch warning dialog — expanded coverage
+
+The existing on/off toggle confirmation was misleading
+("connected peers will reconnect automatically") AND only fired
+when `obfuscation_enabled` flipped — not when the operator
+switched the recommendation profile (default ↔ aggressive) or
+hand-edited any tunnel-wide field. Per the AmneziaWG spec
+H1-H4, S1-S4 and I1-I5 must match server and ALL peers, so any
+change to those fields invalidates every existing peer .conf.
+
+`variantWillSwitch` computed now also detects changes to
+Jc/Jmin/Jmax/S1-S4/H1-H4/I1-I5 when obfuscation stays enabled.
+Dialog text rewritten to accurately explain that operators must
+re-download and redistribute the fresh `.conf` (or QR) for every
+peer before they will be able to reconnect. Peer identity
+(private key, allowed IPs, name) is preserved; only the
+`[Interface]` section changes.
+
+#### TDZ fix in InterfaceRoleModeModal
+
+Operators visiting `/vpn/unified/interfaces` saw a JavaScript
+"Cannot access 'r' before initialization" error in the modal
+script. Root cause: `formData` was `const`-declared after a
+closure that read it, and `useInterfaceValidation`'s
+`usedNames` computed invoked the closure during
+`formData`'s own initial-value computation (via
+`suggestedName.value` → `suggestAvailableInterfaceName()` →
+`usedNames.value`).
+
+Fixed with a mutable wrapper (`agentIdGetterRef.current`) that
+returns `null` until `formData` is initialised, then re-points
+at the real getter. Subsequent reactive recomputations scope
+name suggestions per selected agent correctly.
+
+#### WireGuardPeerEditModal converted to Headless UI Dialog
+
+The peer-edit modal used a hand-rolled
+`<div role="dialog">` wrapper instead of `@headlessui/vue`
+`Dialog` + `TransitionRoot` + `TransitionChild`, which broke
+the project's "Headless UI for all interactive components"
+guideline and also meant no focus-trap / no ESC handler.
+Refactored to the same structure as `AddSimplePeerModal` and
+the other peer-add modals. Visual layout preserved verbatim.
+
+#### SitesLatencyMiniChart fixed time-axis
+
+The Site Health card mini latency chart used
+`xAxis.type: 'category'` with array indices for x positions,
+so per-series with different point counts (one agent missing
+samples during a network outage) ended visually short of the
+right edge of the chart, looking like "no current data".
+Switched to `type: 'time'` with `[timestamp, value]` tuples.
+Tooltip formatter updated to read the y-component from the
+tuple.
+
+#### IPv6 connectivity test page on the marketing site
+
+New `/ipv6-test` route on www.privycs.com mirroring
+test-ipv6.run's test battery (without the globe visualisation
+or country statistics). Six tests run directly from the
+browser against `api.ipify.org` / `api6.ipify.org` /
+`api64.ipify.org` / `ipv6.google.com` / `ipapi.co` — no data
+ever touches a Privycs server. Two side-by-side score cards
+(IPv4 and IPv6, each 0/10), per-test result cards with bold
+status-coloured borders (PASS = privycs primary teal, FAIL =
+danger red, RUNNING = secondary blue), detail panels per
+stack with ISP/ASN/location, recommendation box,
+Headless UI `Disclosure` for the methodology section. On-page
+theme toggle + back-to-docs link in the toolbar so the page
+works as a standalone deep-link from anywhere.
+
+Added `success` colour family (already in the app frontend) to
+the web Tailwind theme tokens (originally rolled with the
+generic green palette before this release standardised on the
+existing `primary` for OK status).
+
+#### Docs: AmneziaWG install instructions corrected
+
+The Proxmox + installation guides told operators to
+`curl -O https://www.privycs.com/install_amneziawg.sh` but the
+file was never published there. Removed the broken quick-install
+section. Manual instructions rewritten to use the modern
+keyring approach (`keyserver.ubuntu.com` + `gpg --dearmor` →
+`/etc/apt/keyrings/amnezia.gpg`) instead of the fragile
+direct `.deb` download of `amneziawg-keyring_1.0_all.deb` which
+hard-coded a version that no longer exists in the PPA pool.
+LXC sub-section now has the complete container-side install
+steps inline so operators do not have to cross-reference
+multiple docs.
+
+---
+
+## v0.8.4.26 (2026-05-12)
 
 ### AmneziaWG — VPN Software install card + clone-routine completion
 

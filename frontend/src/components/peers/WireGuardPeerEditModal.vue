@@ -1,22 +1,43 @@
 <template>
-  <!-- WireGuard Peer Edit Modal - EXACT match to PeersView.vue inline modal -->
-  <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-    <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
-      <!-- Background overlay -->
-      <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="handleClose"></div>
-      <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+  <!-- WireGuard Peer Edit Modal — Headless UI Dialog for consistency with
+       the Add* peer modals. Focus trap, ESC handler, ARIA wiring all from
+       @headlessui/vue. Visual layout preserved verbatim. -->
+  <TransitionRoot as="template" :show="open">
+    <Dialog as="div" class="relative z-50" aria-labelledby="modal-title" @close="handleClose">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" />
+      </TransitionChild>
 
-      <!-- Modal Panel - EXACT match to PeersView.vue -->
-      <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 sm:align-middle" style="overflow: visible;">
+      <div class="fixed inset-0 z-50 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
+          <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 sm:align-middle" style="overflow: visible;">
         <!-- Header - EXACT match to PeersView.vue centered style -->
         <div>
           <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-info-500/10">
             <UsersIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
           </div>
           <div class="mt-3 text-center sm:mt-5">
-            <h3 class="text-base font-semibold leading-6 text-text" id="modal-title">
+            <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text" id="modal-title">
               Edit Peer
-            </h3>
+            </DialogTitle>
             <div class="mt-2">
               <p class="text-sm text-text-secondary">
                 Update peer configuration for {{ peer?.peer_name || peer?.connection_name || 'peer' }}
@@ -413,11 +434,14 @@
             </button>
           </div>
         </form>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
       </div>
-    </div>
-  </div>
+    </Dialog>
+  </TransitionRoot>
 
-  <!-- Allowed IPs Generator Modal -->
+  <!-- Allowed IPs Generator Modal — separate top-level Dialog -->
   <AllowedIpsGeneratorModal
     :open="showAllowedIpsGenerator"
     :initial-allowed-ips="formData.allowed_ips"
@@ -429,7 +453,17 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/vue'
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  TransitionRoot,
+  TransitionChild,
+  Listbox,
+  ListboxButton,
+  ListboxOption,
+  ListboxOptions,
+} from '@headlessui/vue'
 import {
   PencilIcon,
   XMarkIcon,

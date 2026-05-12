@@ -52,17 +52,30 @@
 
     <!-- Advanced Panel — visible only when toggle is on -->
     <div v-if="enabled" class="rounded-lg border border-border bg-surface-secondary p-4 space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
         <h4 class="text-sm font-semibold text-text">Obfuscation Parameters</h4>
-        <button
-          type="button"
-          :disabled="loadingRecommended"
-          class="inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
-          @click="loadRecommended"
-        >
-          <SparklesIcon class="h-3.5 w-3.5" aria-hidden="true" />
-          {{ loadingRecommended ? 'Generating…' : 'Generate Recommended' }}
-        </button>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            :disabled="!!loadingRecommended"
+            class="inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Standard values for ISP-level blocking. Low bandwidth overhead. Jc=7, Jmin=16, Jmax=80, no mimicry."
+            @click="loadRecommended('default')"
+          >
+            <SparklesIcon class="h-3.5 w-3.5" aria-hidden="true" />
+            {{ loadingRecommended === 'default' ? 'Generating…' : 'Generate Recommended' }}
+          </button>
+          <button
+            type="button"
+            :disabled="!!loadingRecommended"
+            class="inline-flex items-center gap-1.5 rounded-md bg-warning-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-warning-700 focus:outline-none focus:ring-2 focus:ring-warning-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Aggressive profile for active-DPI environments (Russia TSPU, China GFW, Iran). Heavier junk burst + TLS Client Hello mimicry on first packet. Higher bandwidth overhead."
+            @click="loadRecommended('aggressive')"
+          >
+            <SparklesIcon class="h-3.5 w-3.5" aria-hidden="true" />
+            {{ loadingRecommended === 'aggressive' ? 'Generating…' : 'Aggressive (DPI)' }}
+          </button>
+        </div>
       </div>
 
       <!-- Junk Traffic group -->
@@ -297,11 +310,16 @@ const previewText = computed(() => {
   return lines.join('\n')
 })
 
-async function loadRecommended() {
+// loadRecommended accepts a profile name. 'default' returns the
+// upstream-recommended values (Jc=7/Jmin=16/Jmax=80, I-fields empty);
+// 'aggressive' returns values tuned for active-DPI environments (Russia
+// TSPU, China GFW, Iran — Jc=15/Jmin=40/Jmax=500, max padding, I1 TLS-Hello
+// mimicry). H1-H4 are randomised on both profiles.
+async function loadRecommended(profile = 'default') {
   if (loadingRecommended.value) return
-  loadingRecommended.value = true
+  loadingRecommended.value = profile
   try {
-    const resp = await getRecommendedObfuscation()
+    const resp = await getRecommendedObfuscation(profile)
     const recommended = resp?.obfuscation_config
     if (recommended) {
       Object.assign(cfg, defaultCfg(), recommended)

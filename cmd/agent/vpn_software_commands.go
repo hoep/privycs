@@ -638,89 +638,68 @@ func getAmneziaWGStatus() map[string]interface{} {
 	return status
 }
 
-// installAmneziaWG installs AmneziaWG (kernel module via DKMS + userspace tools).
-// Defers to the existing scripts/install_amneziawg.sh which already handles
-// PPA / COPR setup, distro detection, LXC vs. host-mode, and DKMS build.
-// Falls back to direct apt-get if the script is unavailable.
+// installAmneziaWG installs AmneziaWG (kernel module via DKMS + userspace
+// tools). Self-contained: configures the Amnezia PPA via
+// keyserver.ubuntu.com keyring, detects whether the agent is running in
+// an LXC/container (in which case the kernel module is the HOST's job
+// and we silently skip it), and reports a verbose `output` string on
+// failure for the UI to show.
+//
+// No dependency on a bundled scripts/install_amneziawg.sh: the agent
+// package may not ship the script (host-side installs are out of scope
+// for the agent binary), so we replicate the essential steps inline.
+//
+// Behavior:
+//
+//   - Container (LXC): only installs amneziawg-tools. The agent has no
+//     way to load a kernel module from inside the container; the
+//     operator must run the host-side install separately.
+//   - Host (bare metal / VM): installs amneziawg-dkms + amneziawg-tools,
+//     installs kernel headers, modprobes the module, writes
+//     /etc/modules-load.d/amneziawg.conf for auto-load on boot.
 func installAmneziaWG(options map[string]interface{}) *CommandResult {
 	pm := detectPackageManager()
 	var output strings.Builder
 
-	kernelModule := true
 	tools := true
-	if opt, ok := options["kernelModule"].(bool); ok {
-		kernelModule = opt
-	}
 	if opt, ok := options["tools"].(bool); ok {
 		tools = opt
 	}
-
-	// Prefer the maintained install script when present — it handles PPA
-	// keyring, DKMS headers and LXC-vs-host detection that bare apt-get
-	// can't.
-	scriptCandidates := []string{
-		"/opt/privycs/scripts/install_amneziawg.sh",
-		"/usr/local/share/privycs/scripts/install_amneziawg.sh",
-		"./scripts/install_amneziawg.sh",
+	wantKernelModule := true
+	if opt, ok := options["kernelModule"].(bool); ok {
+		wantKernelModule = opt
 	}
-	for _, path := range scriptCandidates {
-		if _, err := os.Stat(path); err == nil {
-			out, err := runCommand("bash", path)
-			output.WriteString(out)
-			if err != nil {
-				return &CommandResult{
-					Success: false,
-					Error:   "install_amneziawg.sh failed: " + err.Error(),
-					Result:  map[string]interface{}{"output": output.String()},
-				}
-			}
-			return &CommandResult{
-				Success: true,
-				Result: map[string]interface{}{
-					"message": "AmneziaWG installed via install_amneziawg.sh",
-					"output":  output.String(),
-				},
-			}
+
+	// Container detection. systemd-detect-virt --container returns "none"
+	// on bare metal and the container type otherwise. If it errors we
+	// assume host (safer default — fewer false-positives).
+	inContainer := false
+	if out, err := runCommand("systemd-detect-virt", "--container"); err == nil {
+		v := strings.TrimSpace(out)
+		if v != "" && v != "none" {
+			inContainer = true
 		}
 	}
+	if inContainer && wantKernelModule {
+		output.WriteString("[note] running in a container — skipping kernel module install (the host already owns the kernel)\n")
+		logger.Info("VPN Software: AmneziaWG install detected container, will only install userspace tools")
+		wantKernelModule = false
+	}
 
-	// Fallback: distro-package install (no PPA, no DKMS auto-setup — best
-	// effort for systems that already have the repository configured)
 	switch pm {
 	case PackageManagerAPT:
-		out, err := runCommand("apt-get", "update")
-		output.WriteString(out)
-		if err != nil {
-			return &CommandResult{
-				Success: false,
-				Error:   "Failed to update package list",
-				Result:  map[string]interface{}{"output": output.String()},
-			}
-		}
-
-		var packages []string
-		if kernelModule {
-			packages = append(packages, "amneziawg-dkms")
-		}
-		if tools {
-			packages = append(packages, "amneziawg-tools")
-		}
-		if len(packages) > 0 {
-			args := append([]string{"install", "-y"}, packages...)
-			out, err = runCommand("apt-get", args...)
-			output.WriteString(out)
-			if err != nil {
-				return &CommandResult{
-					Success: false,
-					Error:   "Failed to install AmneziaWG packages — install_amneziawg.sh not found and PPA not configured. Run scripts/install_amneziawg.sh on the host first.",
-					Result:  map[string]interface{}{"output": output.String()},
-				}
-			}
+		result := installAmneziaWGDebian(&output, wantKernelModule, tools, inContainer)
+		if result != nil {
+			return result
 		}
 
 	case PackageManagerDNF, PackageManagerYUM:
+		// Fedora COPR — best effort. Currently no inline PPA setup; we
+		// rely on the operator to have run `dnf copr enable
+		// amneziavpn/amneziawg` first, or for the system to have the
+		// COPR repo file already present.
 		var packages []string
-		if kernelModule {
+		if wantKernelModule {
 			packages = append(packages, "amneziawg-dkms")
 		}
 		if tools {
@@ -732,7 +711,7 @@ func installAmneziaWG(options map[string]interface{}) *CommandResult {
 		if err != nil {
 			return &CommandResult{
 				Success: false,
-				Error:   "Failed to install AmneziaWG (COPR not configured?)",
+				Error:   "Failed to install AmneziaWG packages on RHEL/Fedora. Run 'dnf copr enable amneziavpn/amneziawg' on the host first, then retry.",
 				Result:  map[string]interface{}{"output": output.String()},
 			}
 		}
@@ -744,17 +723,164 @@ func installAmneziaWG(options map[string]interface{}) *CommandResult {
 		}
 	}
 
-	// Load kernel module (best-effort — works only on host, not LXC)
-	if kernelModule {
-		out, _ := runCommand("modprobe", "amneziawg")
-		output.WriteString(out)
+	// Load kernel module on host. Skipped in container (already filtered
+	// above). Failures here are non-fatal — the tools install still
+	// succeeded, the operator can troubleshoot via `modprobe -v amneziawg`.
+	if wantKernelModule && !inContainer {
+		if out, err := runCommand("modprobe", "amneziawg"); err == nil {
+			output.WriteString(out)
+			output.WriteString("[ok] amneziawg kernel module loaded\n")
+			// Persist auto-load on boot.
+			_ = writeFileWithSudo("/etc/modules-load.d/amneziawg.conf", []byte("amneziawg\n"), 0o644)
+		} else {
+			output.WriteString("[warn] modprobe amneziawg failed: " + err.Error() + "\n")
+		}
 	}
 
+	msg := "AmneziaWG installed successfully"
+	if inContainer {
+		msg = "AmneziaWG userspace tools installed (container — host kernel module already required)"
+	}
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"message": "AmneziaWG installed successfully",
+			"message": msg,
 			"output":  output.String(),
 		},
 	}
+}
+
+// installAmneziaWGDebian is the apt-based install path for Debian / Ubuntu
+// / Proxmox. Sets up the Amnezia PPA keyring inline (modern signed-by
+// approach, no apt-key — Debian 12+ removed it), pins the suite to jammy
+// for forward-compat with Trixie / Proxmox 9, then runs apt-get install.
+//
+// Returns nil on success, a CommandResult with Success=false on failure.
+func installAmneziaWGDebian(output *strings.Builder, wantKernelModule, tools, inContainer bool) *CommandResult {
+	const (
+		gpgKeyID = "57290828"
+		keyring  = "/etc/apt/keyrings/amnezia.gpg"
+		listFile = "/etc/apt/sources.list.d/amnezia.list"
+		ppaURL   = "https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu"
+		ppaSuite = "jammy"
+	)
+
+	// 1. apt-get update + base tools needed for keyring + curl
+	if out, err := runCommand("apt-get", "update"); err != nil {
+		output.WriteString(out)
+		return &CommandResult{
+			Success: false,
+			Error:   "Failed initial apt-get update: " + err.Error(),
+			Result:  map[string]interface{}{"output": output.String()},
+		}
+	}
+	if out, err := runCommand("apt-get", "install", "-y", "--no-install-recommends",
+		"gnupg2", "ca-certificates", "curl"); err != nil {
+		output.WriteString(out)
+		return &CommandResult{
+			Success: false,
+			Error:   "Failed to install keyring prerequisites (gnupg/curl): " + err.Error(),
+			Result:  map[string]interface{}{"output": output.String()},
+		}
+	}
+
+	// 2. Install kernel headers for DKMS (host only)
+	if wantKernelModule && !inContainer {
+		kernel := strings.TrimSpace(runtimeUname())
+		var headersPkg string
+		if strings.HasSuffix(kernel, "-pve") {
+			headersPkg = "proxmox-headers-" + kernel
+		} else {
+			headersPkg = "linux-headers-" + kernel
+		}
+		if out, err := runCommand("apt-get", "install", "-y", "--no-install-recommends",
+			"build-essential", "dkms", "dwarves", headersPkg); err != nil {
+			output.WriteString(out)
+			return &CommandResult{
+				Success: false,
+				Error:   "Failed to install build prerequisites (" + headersPkg + " not available?): " + err.Error(),
+				Result:  map[string]interface{}{"output": output.String()},
+			}
+		}
+		output.WriteString("[ok] build prerequisites installed (" + headersPkg + ")\n")
+	}
+
+	// 3. Set up the Amnezia PPA keyring via keyserver.ubuntu.com.
+	//    Idempotent — overwrites the keyring file each run.
+	if err := writeFileWithSudo("/etc/apt/keyrings/.gitkeep", []byte{}, 0o644); err == nil {
+		// Ensure dir exists; the empty file is harmless and won't conflict.
+	}
+	keyURL := "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x" + gpgKeyID
+	keyOut, err := runCommand("bash", "-c",
+		"curl -fsSL '"+keyURL+"' | gpg --dearmor --yes -o "+keyring+
+			" && chmod 0644 "+keyring)
+	output.WriteString(keyOut)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   "Failed to fetch/install Amnezia PPA signing key: " + err.Error(),
+			Result:  map[string]interface{}{"output": output.String()},
+		}
+	}
+	output.WriteString("[ok] Amnezia PPA keyring installed at " + keyring + "\n")
+
+	// 4. Write the apt source list. Idempotent.
+	listContent := "deb [signed-by=" + keyring + "] " + ppaURL + " " + ppaSuite + " main\n"
+	if err := writeFileWithSudo(listFile, []byte(listContent), 0o644); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   "Failed to write " + listFile + ": " + err.Error(),
+			Result:  map[string]interface{}{"output": output.String()},
+		}
+	}
+	output.WriteString("[ok] Amnezia apt source list installed at " + listFile + "\n")
+
+	// 5. apt-get update against the new PPA + install AWG packages.
+	if out, err := runCommand("apt-get", "update"); err != nil {
+		output.WriteString(out)
+		return &CommandResult{
+			Success: false,
+			Error:   "apt-get update with Amnezia PPA failed: " + err.Error(),
+			Result:  map[string]interface{}{"output": output.String()},
+		}
+	}
+
+	var packages []string
+	if wantKernelModule {
+		packages = append(packages, "amneziawg-dkms")
+	}
+	if tools {
+		packages = append(packages, "amneziawg-tools")
+	}
+	if len(packages) == 0 {
+		return &CommandResult{
+			Success: false,
+			Error:   "Neither kernel module nor tools selected — nothing to install.",
+		}
+	}
+	args := append([]string{"install", "-y", "--no-install-recommends"}, packages...)
+	if out, err := runCommand("apt-get", args...); err != nil {
+		output.WriteString(out)
+		hint := ""
+		if wantKernelModule {
+			hint = " — DKMS may have failed (check /var/lib/dkms/amneziawg/*/build/make.log)"
+		}
+		return &CommandResult{
+			Success: false,
+			Error:   "apt-get install of " + strings.Join(packages, ",") + " failed: " + err.Error() + hint,
+			Result:  map[string]interface{}{"output": output.String()},
+		}
+	}
+	output.WriteString("[ok] installed: " + strings.Join(packages, " ") + "\n")
+	return nil
+}
+
+// runtimeUname returns the running kernel string (uname -r). Cached at
+// process start would be premature optimisation — Linux kernel doesn't
+// change without reboot.
+func runtimeUname() string {
+	if out, err := runCommand("uname", "-r"); err == nil {
+		return out
+	}
+	return ""
 }

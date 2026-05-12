@@ -4,7 +4,81 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.26 (2026-05-12) -- Current Release
+## v0.8.4.30 (2026-05-12) -- Current Release
+
+### AmneziaWG profiles + install hardening + IPv6 test page
+
+Three-part release covering AmneziaWG operator-experience polish,
+two defects that surfaced during in-session testing, and a new
+IPv6 connectivity-test landing page on www.privycs.com.
+
+**AmneziaWG recommendation profiles** — the `/api/v1/wireguard/amneziawg/recommended`
+endpoint now accepts `?profile=default` (current behaviour) or
+`?profile=aggressive` (Jc=15, Jmin=40, Jmax=500, max padding, plus an
+`I1` mimicry blob shaped like a TLS 1.2 ClientHello so the first packet
+looks like HTTPS to a censor active-probing the port). Frontend wires
+a second button "Aggressive (DPI)" next to "Generate Recommended" with
+a warning accent and tooltip explaining the Russia / China / Iran use
+case. H1-H4 stay randomised per call in both profiles.
+
+**AmneziaWG install routine self-contained** — the agent's VPN-software
+install path for AmneziaWG no longer depends on a bundled
+`scripts/install_amneziawg.sh` reaching the agent. PPA keyring setup is
+now inline (`keyserver.ubuntu.com` → `gpg --dearmor` →
+`/etc/apt/keyrings/amnezia.gpg`), kernel module install is skipped
+inside LXC containers (`systemd-detect-virt`), and per-step output is
+surfaced to the UI for actual troubleshooting.
+
+**Clone routines carry per-peer obfuscation_overrides** — three INSERT
+paths (peer clone, peer move, full-interface migration) were dropping
+the per-peer Jc/Jmin/Jmax override JSONB. Fixed.
+
+**Variant-switch warning dialog — expanded coverage** — the existing
+on/off-toggle confirmation now also fires when the operator switches
+the recommendation profile or hand-edits any tunnel-wide AWG field
+(H1-H4, S1-S4, I1-I5, Jc/Jmin/Jmax). Dialog text rewritten to honestly
+explain that every existing peer `.conf` becomes stale and must be
+re-downloaded + re-distributed; the previous wording ("peers will
+reconnect automatically") was misleading.
+
+**TDZ fix in InterfaceRoleModeModal** — operators visiting
+`/vpn/unified/interfaces` saw a JS "Cannot access 'r' before
+initialization" error. Root cause was a const-before-declaration
+race between `formData` and the `useInterfaceValidation` composable's
+`usedNames` computed. Fixed with a mutable wrapper that returns `null`
+until `formData` is initialised, then re-points at the real getter.
+
+**WireGuardPeerEditModal converted to Headless UI Dialog** — the
+peer-edit modal used a hand-rolled `<div role="dialog">` wrapper
+instead of `@headlessui/vue` `Dialog`, which broke the project's
+"Headless UI for all interactive components" guideline (no focus
+trap, no ESC handler). Refactored to match the other peer-add modals.
+
+**SitesLatencyMiniChart time-axis** — the Site Health card chart used
+`xAxis.type: 'category'` with array indices, so per-agent series with
+gaps in measurement (e.g. failed pings during a network outage) ended
+visually short of the right edge of the chart. Switched to
+`type: 'time'` with `[timestamp, value]` tuples. Real gaps now render
+at their actual wall-clock position.
+
+**New IPv6 connectivity test page** — `/ipv6-test` on the marketing site
+mirrors test-ipv6.run's test battery (without globe visualisation or
+country statistics). Six tests run directly from the browser against
+public endpoints — no data ever touches a Privycs server. Two
+side-by-side score cards (IPv4 and IPv6, each 0/10), per-test result
+cards with bold status-coloured borders, ISP/ASN detail panels, a
+recommendation box, on-page theme toggle and back-to-docs link in
+the toolbar.
+
+**Docs corrected** — the Proxmox + installation guides previously
+told operators to `curl -O https://www.privycs.com/install_amneziawg.sh`
+but the file was never published. Removed the broken quick-install
+section. Manual install rewritten to use the modern keyring approach
+instead of a fragile pinned `.deb` download.
+
+---
+
+## v0.8.4.26 (2026-05-12)
 
 ### AmneziaWG — VPN Software install card + clone-routine completion
 

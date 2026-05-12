@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { SunIcon, MoonIcon, Bars3Icon, XMarkIcon } from '@heroicons/vue/24/outline'
-import { BookOpenIcon, CodeBracketIcon, CommandLineIcon } from '@heroicons/vue/24/outline'
+import { BookOpenIcon, CodeBracketIcon, CommandLineIcon, GlobeAltIcon } from '@heroicons/vue/24/outline'
 import { getGuideType } from './docs.js'
 
 const route = useRoute()
@@ -115,6 +115,17 @@ onMounted(() => {
             <CommandLineIcon class="w-4 h-4" />
             <span class="hidden sm:inline">API Reference</span>
             <span class="sm:hidden">API</span>
+          </router-link>
+          <router-link
+            to="/ipv6-test"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+            :class="$route.path === '/ipv6-test'
+              ? 'bg-primary-600/10 text-primary-600 dark:text-primary-400'
+              : 'text-text-secondary hover:bg-surface-hover hover:text-text'"
+          >
+            <GlobeAltIcon class="w-4 h-4" />
+            <span class="hidden sm:inline">IPv6 Test</span>
+            <span class="sm:hidden">IPv6</span>
           </router-link>
         </nav>
 

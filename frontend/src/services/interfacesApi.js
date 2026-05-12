@@ -91,14 +91,19 @@ export const restartInterface = async (id) => {
 
 /**
  * Fetch a fresh AmneziaWG recommended-values set (Jc/Jmin/Jmax + S1-S4 +
- * randomised H1-H4). Stateless on the server; every call returns a new
- * H1-H4 quadruple so an operator who clicks "Generate Recommended"
- * twice gets a distinct fingerprint.
+ * randomised H1-H4 + optional I1 mimicry). Stateless on the server; every
+ * call returns a new H1-H4 quadruple so an operator who clicks "Generate
+ * Recommended" twice gets a distinct fingerprint.
  *
- * @returns {Promise<{success: boolean, obfuscation_config: object}>}
+ * @param {string} [profile='default'] — 'default' for ISP-level blocking
+ *   (Jc=7/Jmin=16/Jmax=80, I1-I5 empty), or 'aggressive' for active-DPI
+ *   environments (Russia TSPU, China GFW, Iran — Jc=15/Jmin=40/Jmax=500,
+ *   max padding, I1 TLS-Hello mimicry).
+ * @returns {Promise<{success: boolean, profile: string, obfuscation_config: object}>}
  */
-export const getRecommendedObfuscation = async () => {
-  return await apiRequest('/api/v1/wireguard/amneziawg/recommended', { method: 'GET' })
+export const getRecommendedObfuscation = async (profile = 'default') => {
+  const qs = profile === 'aggressive' ? '?profile=aggressive' : ''
+  return await apiRequest('/api/v1/wireguard/amneziawg/recommended' + qs, { method: 'GET' })
 }
 
 export default {

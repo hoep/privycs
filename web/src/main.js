@@ -6,6 +6,7 @@ import LandingPage from './pages/LandingPage.vue'
 import DocsView from './pages/DocsView.vue'
 import BlogPage from './pages/BlogPage.vue'
 import BlogPostPage from './pages/BlogPostPage.vue'
+import IPv6TestPage from './pages/IPv6TestPage.vue'
 
 const routes = [
     { path: '/', component: LandingPage },
@@ -16,6 +17,7 @@ const routes = [
         component: DocsView,
         props: true
     },
+    { path: '/ipv6-test', component: IPv6TestPage },
     { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 

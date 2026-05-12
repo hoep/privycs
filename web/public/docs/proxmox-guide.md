@@ -97,48 +97,33 @@ the host kernel, so an in-container install is not enough. Vanilla
 WireGuard continues to work for interfaces with `obfuscation_enabled
 = false` (the default).
 
-#### Quick install (recommended)
-
-Privycs provides a distro-aware installer script that handles the
-modern apt-keyring setup for Debian 12+ / Proxmox 9 (Trixie),
-installs `linux-headers-$(uname -r)` or `proxmox-headers-$(uname -r)`,
-builds the AmneziaWG DKMS module against the running kernel, and
-installs the `amneziawg-tools` userspace.
-
-```bash
-# On the Proxmox HOST
-curl -O https://www.privycs.com/install_amneziawg.sh
-chmod +x install_amneziawg.sh
-sudo ./install_amneziawg.sh
-
-# Verify
-sudo lsmod | grep amneziawg
-sudo dkms status | grep amneziawg
-which awg awg-quick
-```
-
-Exit codes: `0` success, `1` missing kernel headers, `2` DKMS build
-failure, `3` LXC detected without AWG-capable host kernel.
+The kernel module must be installed and loaded on the Proxmox host
+**before** the Privycs agent inside the LXC reports
+`awg_capable=true`. The steps below are self-contained — no Privycs
+server or website is required to fetch them.
 
 #### Manual install (Debian 12 / Proxmox 9 / Trixie)
 
-If you prefer to do this by hand:
+The Amnezia PPA does not ship a separate keyring `.deb`. The
+modern apt approach is to fetch the PPA signing key directly from
+`keyserver.ubuntu.com` and dearmor it into `/etc/apt/keyrings`.
 
 ```bash
 # 1. Install build dependencies and Proxmox kernel headers
 sudo apt-get update
-sudo apt-get install -y build-essential dwarves dkms
+sudo apt-get install -y build-essential dwarves dkms gnupg2 ca-certificates curl
 sudo apt-get install -y "proxmox-headers-$(uname -r)"
 
-# 2. Add the AmneziaWG package repository with a modern apt keyring
+# 2. Fetch the Amnezia PPA signing key (key ID 0x57290828) and add the
+#    repository. We pin to the Ubuntu jammy pocket — it is ABI-compatible
+#    with Debian 12 / Proxmox 9 (Trixie).
 sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu/pool/main/a/amneziawg-keyring/amneziawg-keyring_1.0_all.deb \
-    -o /tmp/amneziawg-keyring.deb
-sudo dpkg -i /tmp/amneziawg-keyring.deb
-rm /tmp/amneziawg-keyring.deb
+curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x57290828" \
+    | sudo gpg --dearmor --yes -o /etc/apt/keyrings/amnezia.gpg
+sudo chmod 0644 /etc/apt/keyrings/amnezia.gpg
 
-echo "deb [signed-by=/etc/apt/keyrings/amneziawg-archive-keyring.gpg] https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu jammy main" \
-    | sudo tee /etc/apt/sources.list.d/amneziawg.list
+echo "deb [signed-by=/etc/apt/keyrings/amnezia.gpg] https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu jammy main" \
+    | sudo tee /etc/apt/sources.list.d/amnezia.list
 
 # 3. Install kernel module (DKMS) and userspace tools
 sudo apt-get update
@@ -180,12 +165,13 @@ trigger this automatically. If `lsmod | grep amneziawg` returns
 nothing after the upgrade:
 
 ```bash
+# Make sure the headers package for the new kernel is present
+sudo apt-get install -y "proxmox-headers-$(uname -r)"
+
 # Force rebuild against current kernel
 sudo dkms install -m amneziawg/$(dkms status -m amneziawg | head -1 | awk '{print $2}' | sed 's/,$//') -k "$(uname -r)"
 sudo modprobe amneziawg
-
-# Or simply re-run the install script
-sudo ./install_amneziawg.sh
+sudo lsmod | grep amneziawg
 ```
 
 ### Step 3: Enable Kernel Logging (dmesg) in LXC

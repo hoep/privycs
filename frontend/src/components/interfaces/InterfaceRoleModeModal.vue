@@ -724,49 +724,63 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-md rounded-xl bg-surface border border-border p-6 shadow-2xl">
-              <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                Restart interface to switch obfuscation mode?
-              </DialogTitle>
+            <DialogPanel class="w-full max-w-lg rounded-xl bg-surface border-2 border-warning-400 dark:border-warning-500 p-6 shadow-2xl">
+              <div class="flex items-start gap-3">
+                <ExclamationTriangleIcon class="h-6 w-6 flex-shrink-0 text-warning-600 dark:text-warning-400" />
+                <div class="flex-1 min-w-0">
+                  <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                    All peers will disconnect — manual re-distribution needed
+                  </DialogTitle>
 
-              <div class="mt-3 space-y-3 text-sm text-text-secondary">
-                <p>
-                  You changed the
-                  <span class="font-medium text-text">DPI Bypass Mode (AmneziaWG)</span>
-                  toggle. Applying this switches the interface between
-                  <code class="px-1 rounded bg-surface-tertiary text-xs">wg-quick@</code>
-                  and
-                  <code class="px-1 rounded bg-surface-tertiary text-xs">awg-quick@</code>
-                  on the agent host.
-                </p>
-                <p>
-                  The agent will tear down the active service and start the
-                  other variant, which briefly disconnects all peers currently
-                  connected to this interface. Connected peers will reconnect
-                  automatically within a few seconds.
-                </p>
-                <p class="text-xs text-text-tertiary">
-                  Routes, NAT rules, and peer configurations are preserved
-                  across the switch. Only the systemd unit and the
-                  on-disk conf-file path change.
-                </p>
-              </div>
+                  <div class="mt-3 space-y-3 text-sm text-text-secondary">
+                    <p>
+                      You changed obfuscation settings on this interface. Per the
+                      AmneziaWG specification, the tunnel-wide parameters
+                      (<code class="font-mono text-xs">H1-H4, S1-S4, I1-I5, Jc/Jmin/Jmax</code>)
+                      must match between server and every connected peer.
+                    </p>
+                    <p>
+                      Once you save, the agent restarts the interface and starts
+                      accepting handshakes with the
+                      <span class="font-medium text-text">new</span>
+                      values. <span class="font-semibold text-text">Every existing peer
+                      configuration becomes stale</span> — the peer's AmneziaWG client
+                      sends with the old H1/S1/I1 and the server drops it as
+                      invalid.
+                    </p>
+                    <div class="rounded-md bg-warning-50 dark:bg-warning-900/30 border border-warning-300 dark:border-warning-700 p-3">
+                      <p class="font-medium text-text">What you must do after saving:</p>
+                      <ol class="mt-1.5 ml-4 list-decimal space-y-0.5 text-xs">
+                        <li>Open Peers view for this interface.</li>
+                        <li>For each peer: download the fresh <code class="font-mono">.conf</code> (or show QR).</li>
+                        <li>Distribute the new config to the user.</li>
+                        <li>User re-imports / re-scans in their AmneziaWG client.</li>
+                      </ol>
+                      <p class="mt-2 text-xs text-text-tertiary">
+                        Peer identity (private key, allowed IPs, name) is preserved —
+                        only the <code class="font-mono">[Interface]</code> section
+                        of the .conf changes.
+                      </p>
+                    </div>
+                  </div>
 
-              <div class="mt-6 flex justify-end gap-3">
-                <button
-                  type="button"
-                  class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-                  @click="cancelVariantSwitch"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  class="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary-hover"
-                  @click="confirmVariantSwitch"
-                >
-                  Yes, restart interface
-                </button>
+                  <div class="mt-5 flex justify-end gap-3">
+                    <button
+                      type="button"
+                      class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary"
+                      @click="cancelVariantSwitch"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-md bg-warning-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-warning-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning-600"
+                      @click="confirmVariantSwitch"
+                    >
+                      Apply and disconnect peers
+                    </button>
+                  </div>
+                </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -786,7 +800,8 @@ import {
   AdjustmentsHorizontalIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  CheckIcon
+  CheckIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
 
 // Routing table options for WireGuard
@@ -845,7 +860,20 @@ const props = defineProps({
 
 // Initialize validation composable. Pass a function accessor for the
 // agent id so name/CIDR uniqueness is scoped to the selected agent
-// (formData is defined below — function call resolves lazily).
+// TDZ guard: useInterfaceValidation's `usedNames` computed calls the
+// 2nd-arg getter to scope name-uniqueness checks by agent. That getter
+// MUST NOT read `formData` directly because formData is `const`-declared
+// further below — `suggestAvailableInterfaceName()` is invoked during
+// formData's initial value computation (line further below references
+// `suggestedName.value`), which makes the closure fire BEFORE the
+// `formData` binding is initialised → "Cannot access 'r' before
+// initialization" / ReferenceError at runtime.
+//
+// Mutable wrapper sidesteps the TDZ: the closure returns null during the
+// brief setup window before formData exists, then we re-point it after
+// formData is declared. Subsequent reactive recomputations see the real
+// getter and scope name suggestions per selected agent.
+const agentIdGetterRef = { current: () => null }
 const existingInterfacesRef = computed(() => props.existingInterfaces)
 const {
   errors,
@@ -859,7 +887,7 @@ const {
   validateMTU,
   validateAll,
   clearErrors
-} = useInterfaceValidation(existingInterfacesRef, () => formData.value?.agentId || null)
+} = useInterfaceValidation(existingInterfacesRef, () => agentIdGetterRef.current())
 
 const emit = defineEmits(['close', 'submit'])
 
@@ -915,6 +943,10 @@ const formData = ref({
     obfuscation_config: props.initialData.obfuscation_config || null,
   },
 })
+
+// Wire the agentId getter now that formData is initialised — see the TDZ
+// guard comment above the useInterfaceValidation call.
+agentIdGetterRef.current = () => formData.value?.agentId || null
 
 // Advanced options visibility toggle
 const showAdvancedOptions = ref(false)
@@ -1251,11 +1283,33 @@ const isEditMode = computed(() => {
   return Boolean(init.interfaceName && init.obfuscation_enabled !== undefined)
 })
 
+// Tracks any obfuscation change that breaks existing peer .confs:
+//   - obfuscation_enabled flipped on→off or off→on (interface variant
+//     swap between wg-quick@ and awg-quick@)
+//   - obfuscation_config tunnel-wide fields changed (H1-H4, S1-S4, I1-I5,
+//     Jc/Jmin/Jmax) — per AmneziaWG spec these MUST match server and
+//     ALL peers. Once the operator saves new values here the existing
+//     peer .conf files become stale and must be re-downloaded + re-
+//     imported in every peer's AmneziaWG client.
 const variantWillSwitch = computed(() => {
   if (!isEditMode.value) return false
   const initialObf = props.initialData?.obfuscation_enabled === true
   const currentObf = formData.value?.obfuscation?.obfuscation_enabled === true
-  return initialObf !== currentObf
+  // On/off flip is the biggest break (peer client has to switch between
+  // vanilla and AWG modes too).
+  if (initialObf !== currentObf) return true
+  // If obfuscation stays disabled, no AWG fields are in play either way.
+  if (!currentObf) return false
+  // Both sides enabled — compare the tunnel-wide config fields. Any
+  // change breaks existing peer .confs.
+  const a = props.initialData?.obfuscation_config || {}
+  const b = formData.value?.obfuscation?.obfuscation_config || {}
+  const fields = ['jc', 'jmin', 'jmax', 's1', 's2', 's3', 's4',
+                  'h1', 'h2', 'h3', 'h4', 'i1', 'i2', 'i3', 'i4', 'i5']
+  for (const f of fields) {
+    if ((a[f] ?? null) !== (b[f] ?? null)) return true
+  }
+  return false
 })
 
 const handleSubmit = () => {

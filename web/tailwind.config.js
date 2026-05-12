@@ -61,6 +61,21 @@ export default {
                     900: 'rgba(var(--color-danger-900) / <alpha-value>)',
                     950: 'rgba(var(--color-danger-950) / <alpha-value>)',
                 },
+                // Success / green family — added for PASS test indicators on
+                // the IPv6 test page. Mirrors the app-side frontend palette.
+                success: {
+                    50: 'rgba(var(--color-success-50) / <alpha-value>)',
+                    100: 'rgba(var(--color-success-100) / <alpha-value>)',
+                    200: 'rgba(var(--color-success-200) / <alpha-value>)',
+                    300: 'rgba(var(--color-success-300) / <alpha-value>)',
+                    400: 'rgba(var(--color-success-400) / <alpha-value>)',
+                    500: 'rgba(var(--color-success-500) / <alpha-value>)',
+                    600: 'rgba(var(--color-success-600) / <alpha-value>)',
+                    700: 'rgba(var(--color-success-700) / <alpha-value>)',
+                    800: 'rgba(var(--color-success-800) / <alpha-value>)',
+                    900: 'rgba(var(--color-success-900) / <alpha-value>)',
+                    950: 'rgba(var(--color-success-950) / <alpha-value>)',
+                },
                 // Semantic color mappings using CSS variables
                 background: {
                     DEFAULT: 'rgba(var(--color-background) / <alpha-value>)',

@@ -78,62 +78,57 @@ on every reauth and reports its capability to the gateway; the admin
 UI greys out the AWG toggle for hosts that report
 `awg_capable = false`.
 
-#### Quick install (recommended)
+The AmneziaWG kernel module must be installed and loaded on the
+host **before** the Privycs agent inside an LXC reports
+`awg_capable=true`. The steps below are self-contained — no Privycs
+server or website is required to fetch them. They install the
+upstream Amnezia PPA / COPR directly.
 
-Privycs provides a distro-aware installer script that handles the
-modern apt-keyring setup, installs kernel headers, builds the
-AmneziaWG DKMS module against the running kernel, and installs
-the `amneziawg-tools` userspace:
-
-```bash
-curl -O https://www.privycs.com/install_amneziawg.sh
-chmod +x install_amneziawg.sh
-sudo ./install_amneziawg.sh
-
-# Verify
-sudo lsmod | grep amneziawg
-sudo dkms status | grep amneziawg
-which awg awg-quick
-```
-
-The installer auto-detects distro family:
-
-| Distro | Headers package | Repo source |
+| Distro family | Headers package | Repo source |
 |---|---|---|
-| Ubuntu / Debian (incl. Proxmox VE 9 / Trixie) | `linux-headers-$(uname -r)` or `proxmox-headers-$(uname -r)` | `ppa:amnezia/ppa` (modern apt-keyring, jammy pocket) |
-| Fedora / RHEL / Rocky / AlmaLinux | `kernel-devel` | COPR `amneziavpn/amneziawg` |
+| Ubuntu / Debian (incl. Proxmox VE 9 / Trixie) | `linux-headers-$(uname -r)` or `proxmox-headers-$(uname -r)` | `ppa:amnezia/ppa` jammy pocket |
+| Fedora / RHEL / Rocky / AlmaLinux | `kernel-devel-$(uname -r)` | COPR `amneziavpn/amneziawg` |
 
-Exit codes: `0` success, `1` missing kernel headers,
-`2` DKMS build failure, `3` LXC detected without AWG-capable host
-kernel — in which case the script tells you to install on the host
-first.
+#### Manual install (Debian / Ubuntu / Proxmox 9)
 
-#### Manual install (Debian / Ubuntu / Proxmox 9 — kernel headers known to be present)
+The Amnezia PPA does not ship a separate keyring `.deb`. The modern
+apt approach is to fetch the PPA signing key directly from
+`keyserver.ubuntu.com` and dearmor it into `/etc/apt/keyrings`.
 
 ```bash
-# Build dependencies
+# 1. Build dependencies + kernel headers
+#    On Proxmox use proxmox-headers, on plain Debian/Ubuntu use linux-headers.
 sudo apt-get update
-sudo apt-get install -y build-essential dwarves dkms
+sudo apt-get install -y build-essential dwarves dkms gnupg2 ca-certificates curl
+if uname -r | grep -q -- '-pve$'; then
+    sudo apt-get install -y "proxmox-headers-$(uname -r)"
+else
+    sudo apt-get install -y "linux-headers-$(uname -r)"
+fi
 
-# AmneziaWG keyring + repo (modern signed-by style; no apt-key)
+# 2. Fetch the Amnezia PPA signing key (key ID 0x57290828) and add the
+#    repo. Pinned to Ubuntu jammy — ABI-compatible with Debian 12 /
+#    Proxmox 9 (Trixie).
 sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL \
-    https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu/pool/main/a/amneziawg-keyring/amneziawg-keyring_1.0_all.deb \
-    -o /tmp/amneziawg-keyring.deb
-sudo dpkg -i /tmp/amneziawg-keyring.deb
-rm /tmp/amneziawg-keyring.deb
+curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x57290828" \
+    | sudo gpg --dearmor --yes -o /etc/apt/keyrings/amnezia.gpg
+sudo chmod 0644 /etc/apt/keyrings/amnezia.gpg
 
-echo "deb [signed-by=/etc/apt/keyrings/amneziawg-archive-keyring.gpg] https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu jammy main" \
-    | sudo tee /etc/apt/sources.list.d/amneziawg.list
+echo "deb [signed-by=/etc/apt/keyrings/amnezia.gpg] https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu jammy main" \
+    | sudo tee /etc/apt/sources.list.d/amnezia.list
 
-# Install kernel module + tools
+# 3. Install kernel module (DKMS) + userspace tools
 sudo apt-get update
 sudo apt-get install -y amneziawg-dkms amneziawg-tools
 
-# Auto-load on boot
+# 4. Auto-load on boot
 echo amneziawg | sudo tee /etc/modules-load.d/amneziawg.conf
+
+# 5. Verify
 sudo modprobe amneziawg
 sudo lsmod | grep amneziawg
+sudo dkms status | grep amneziawg
+which awg awg-quick
 ```
 
 #### Manual install (Fedora / RHEL)
@@ -149,13 +144,31 @@ sudo modprobe amneziawg
 #### LXC and container note
 
 LXC containers share the host kernel. Inside an LXC the AWG kernel
-module cannot be loaded — it must be installed on the **host**. The
-LXC install needs only the userspace `amneziawg-tools` package. The
-Privycs `install_amneziawg.sh` script detects this via
-`systemd-detect-virt` and only installs the userspace half when run
-inside a container. See the
+module cannot be loaded — `amneziawg-dkms` must be installed on the
+**host**. The LXC itself needs only the userspace `amneziawg-tools`
+package:
+
+```bash
+# Inside the LXC (after the host already has the kernel module loaded)
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo apt-get install -y gnupg2 ca-certificates curl
+curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x57290828" \
+    | sudo gpg --dearmor --yes -o /etc/apt/keyrings/amnezia.gpg
+sudo chmod 0644 /etc/apt/keyrings/amnezia.gpg
+echo "deb [signed-by=/etc/apt/keyrings/amnezia.gpg] https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu jammy main" \
+    | sudo tee /etc/apt/sources.list.d/amnezia.list
+sudo apt-get update
+sudo apt-get install -y amneziawg-tools
+
+# Verify userspace + host kernel are both ready
+which awg awg-quick
+awg show     # succeeds if the host kernel module is loaded
+```
+
+See the
 [Proxmox Deployment Guide](proxmox-guide.md#step-2b-amneziawg-kernel-module-optional----dpi-bypass-obfuscation)
-for the full Proxmox flow.
+for the full Proxmox flow including the dmesg-restrict relaxation
+needed for the WireGuard kernel monitor.
 
 #### After install — what the agent does
 
