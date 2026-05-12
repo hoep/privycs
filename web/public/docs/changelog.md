@@ -4,7 +4,69 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.23 (2026-05-12) -- Current Release
+## v0.8.4.25 (2026-05-12) -- Current Release
+
+### Performance + Observability pass
+
+Six-part release focused on reducing gateway CPU under steady alert
+load and on making Suricata self-tune to each container's actual
+CPU budget.
+
+**Gateway alert-count broadcast coalescing.** Each Suricata alert
+used to trigger an immediate `broadcastSecurityAlertCount` which
+ran per-agent SELECTs over the last hour. Under steady load
+(~17 alerts/s × 3 agents) this was the dominant CPU sink. A new
+1-Hz worker drains an atomic dirty-flag instead — callers just set
+the flag and return. Frontend badge latency capped at 1 s, no
+feature loss. Gateway CPU 107% → 23.6%.
+
+**TRACE log level below DEBUG.** New `logger.Trace()` lets hot debug
+paths (Suricata GetAlerts trace lines, peer traffic counter stores,
+alert-count broadcast emits) stay in source but skip
+`fmt.Sprintf` + write at the standard log level. Log volume
+518/s → 59/s.
+
+**Log rotation Suricata defaults.** `/var/log/suricata/stats.log`
+now in default `LogPaths` — previously it grew unbounded to
+multi-GB on long-lived installs. Postrotate command switched from
+`systemctl reload suricata` (which only reloads rules) to
+`suricatasc -c reopen-log-files` (which actually reopens the rotated
+files) with fallback for older Suricata versions. Frontend default
+in `LogRotationConfig.vue` mirrors the change.
+
+**Suricata auto-tuning subsystem.** New WebSocket-driven module
+(8 new files, mirror of the log-rotation sync pattern) auto-detects
+each container's effective core count via
+`cpuset.cpus.effective` and rewrites `/etc/suricata/suricata.yaml`
+so worker count matches the cpuset. Defaults: `threads=cores`,
+`ring-size=8192`, `block-size=131072`, `cluster-type=cluster_flow`.
+Backup + `suricata -T` validation + audit log on every apply.
+Idempotent — if YAML already matches, no-op without restart.
+Capability-gated, opt-out via `PRIVYCS_DISABLE_SURICATA_AUTOTUNE=1`.
+
+On a representative site agent this brought kernel_drops from 62.8%
+to 0% (full IDS detection coverage restored) by ending worker
+over-subscription on a cpuset-restricted host.
+
+**Cgroup-aware CPU metrics.** Agent previously read `cpu.Percent`
+from gopsutil which inside an LXC sees `/proc/stat` of the host —
+two LXCs on the same node would report identical "host" CPU.
+Replaced with `cpu.stat` `usage_usec` delta normalized to effective
+cores. `cpu_cores` field now from `cpuset.cpus.effective`, no more
+`/proc/cpuinfo` "physical id" parsing that collapsed to 1 in LXC.
+Memory and load-average paths left untouched (changing them would
+shift their semantic).
+
+**Site Health mini chart time-axis fix.** Chart used
+`xAxis.type: 'category'` with array indices, so per-series with
+different point counts (one agent missing samples during a network
+outage) ended visually short of the right edge. Switched to
+`type: 'time'` with `[timestamp, value]` tuples. Real gaps now show
+as line breaks at their actual position on the time axis.
+
+---
+
+## v0.8.4.23 (2026-05-12)
 
 ### Hotfix: `/api/v1/vpn/connections` 500
 

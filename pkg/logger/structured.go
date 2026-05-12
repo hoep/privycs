@@ -30,6 +30,11 @@ func NewStructuredLogger(config LoggerConfig) *StructuredLogger {
 	}
 }
 
+// Trace logs a trace message (most verbose, below Debug)
+func (l *StructuredLogger) Trace(format string, args ...interface{}) {
+	l.log(TRACE, format, args...)
+}
+
 // Debug logs a debug message
 func (l *StructuredLogger) Debug(format string, args ...interface{}) {
 	l.log(DEBUG, format, args...)

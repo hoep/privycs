@@ -198,8 +198,8 @@ const getDefaultConfig = () => ({
     create_mode: '0640',
     create_owner: 'suricata',
     create_group: 'suricata',
-    postrotate_command: 'systemctl reload suricata 2>/dev/null || true',
-    log_paths: ['/var/log/suricata/eve.json', '/var/log/suricata/fast.log', '/var/log/suricata/suricata.log']
+    postrotate_command: 'suricatasc -c reopen-log-files 2>/dev/null || systemctl reload suricata 2>/dev/null || true',
+    log_paths: ['/var/log/suricata/eve.json', '/var/log/suricata/fast.log', '/var/log/suricata/stats.log', '/var/log/suricata/suricata.log']
   },
   privycs: {
     enabled: true,

@@ -162,10 +162,11 @@ func DefaultSuricataConfig() *LogRotationServiceConfig {
 		CreateMode:    "0640",
 		CreateOwner:   "root",
 		CreateGroup:   "root",
-		PostrotateCmd: "systemctl reload suricata 2>/dev/null || true",
+		PostrotateCmd: "suricatasc -c reopen-log-files 2>/dev/null || systemctl reload suricata 2>/dev/null || true",
 		LogPaths: []string{
 			"/var/log/suricata/eve.json",
 			"/var/log/suricata/fast.log",
+			"/var/log/suricata/stats.log",
 			"/var/log/suricata/suricata.log",
 		},
 	}

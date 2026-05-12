@@ -12,15 +12,18 @@ import (
 type LogLevel int
 
 const (
-	DEBUG LogLevel = iota
-	INFO
-	WARNING
-	ERROR
+	TRACE   LogLevel = -1
+	DEBUG   LogLevel = 0
+	INFO    LogLevel = 1
+	WARNING LogLevel = 2
+	ERROR   LogLevel = 3
 )
 
 // String returns the string representation of the log level
 func (l LogLevel) String() string {
 	switch l {
+	case TRACE:
+		return "TRACE"
 	case DEBUG:
 		return "DEBUG"
 	case INFO:
@@ -37,6 +40,8 @@ func (l LogLevel) String() string {
 // ParseLogLevel parses a string into a LogLevel
 func ParseLogLevel(level string) LogLevel {
 	switch strings.ToUpper(level) {
+	case "TRACE":
+		return TRACE
 	case "DEBUG":
 		return DEBUG
 	case "INFO":
@@ -74,6 +79,13 @@ func (l *Logger) SetLevel(level LogLevel) {
 // GetLevel returns the current logging level
 func (l *Logger) GetLevel() LogLevel {
 	return l.level
+}
+
+// Trace logs a trace message (most verbose, below Debug)
+func (l *Logger) Trace(format string, args ...interface{}) {
+	if l.level <= TRACE {
+		l.log(TRACE, format, args...)
+	}
 }
 
 // Debug logs a debug message
@@ -136,6 +148,18 @@ func GetGlobalLevel() LogLevel {
 }
 
 // Global logging functions - now use structured logger if available
+func Trace(format string, args ...interface{}) {
+	structuredLogger := GetGlobalLogger()
+	if structuredLogger != nil {
+		structuredLogger.Trace(format, args...)
+		return
+	}
+
+	if globalLogger != nil {
+		globalLogger.Trace(format, args...)
+	}
+}
+
 func Debug(format string, args ...interface{}) {
 	// Use structured logger if available
 	structuredLogger := GetGlobalLogger()

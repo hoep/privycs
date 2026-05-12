@@ -68,17 +68,41 @@ func saturateUint64ToInt64(val uint64) int64 {
 	return int64(val)
 }
 
-// collectSystemMetrics collects system-level metrics
+// collectSystemMetrics collects system-level metrics.
+//
+// Container-aware: prefers cgroup v2 counters when running inside an LXC/
+// container so we report what THIS container actually consumes, not what
+// the underlying Proxmox host is doing. Falls back to gopsutil on bare
+// metal where the two views coincide anyway.
 func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMetrics {
 	metrics := &SystemMetrics{}
 
-	// CPU usage (interval=0 uses cached values, non-blocking)
-	cpuPercent, err := cpu.PercentWithContext(ctx, 0, false)
-	if err == nil && len(cpuPercent) > 0 {
-		metrics.CPUUsage = cpuPercent[0]
+	// Effective core count — needed BEFORE CPU usage because the cgroup
+	// delta is normalized to it. Cgroup cpuset takes precedence over
+	// /proc/cpuinfo (which sees the host).
+	effectiveCores := CgroupEffectiveCores()
+	if effectiveCores < 1 {
+		effectiveCores = runtime.NumCPU()
 	}
 
-	// Memory usage - read directly from /proc/meminfo for accuracy (like htop/free/Proxmox)
+	// CPU usage. Try cgroup v2 first (delta of cpu.stat usage_usec
+	// over wall-clock interval, normalized to effective cores). Falls
+	// back to gopsutil cpu.Percent on non-cgroup-v2 systems and on
+	// the very first reading where no delta is available yet.
+	if pct, haveDelta, cgroupOK := CgroupCPUPercentDelta(effectiveCores); cgroupOK && haveDelta {
+		metrics.CPUUsage = pct
+	} else {
+		cpuPercent, err := cpu.PercentWithContext(ctx, 0, false)
+		if err == nil && len(cpuPercent) > 0 {
+			metrics.CPUUsage = cpuPercent[0]
+		}
+	}
+
+	// Memory usage - read directly from /proc/meminfo for accuracy
+	// (like htop/free/Proxmox dashboard). With lxcfs-enabled containers
+	// this is already cgroup-aware AND properly subtracts page cache from
+	// "used". cgroup memory.current includes cache → would report ~97%
+	// even on an idle container, misleading. Stick with /proc/meminfo.
 	memTotal, memUsed, memAvailable := getMemoryFromProc()
 	metrics.MemoryTotal = memTotal
 	metrics.MemoryUsed = memUsed
@@ -98,7 +122,12 @@ func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMe
 		metrics.DiskTotal = saturateUint64ToInt64(diskInfo.Total)
 	}
 
-	// Load average (1min, 5min, 15min)
+	// Load average (1min, 5min, 15min). Read from /proc/loadavg which in
+	// LXC reflects the host. This is a known limitation — PSI from
+	// /sys/fs/cgroup/cpu.pressure would be the container-scoped
+	// equivalent but changes the semantic (% time stalled, not queue
+	// depth). Left for a future schema-aware change. Today's primary fix
+	// is CPU usage and core count above.
 	loadInfo, err := load.AvgWithContext(ctx)
 	if err == nil {
 		metrics.LoadAverage = loadInfo.Load1 // Backward compatibility
@@ -156,35 +185,33 @@ func (c *WSMetricsCollector) collectStaticSystemInfo(metrics *SystemMetrics) {
 	// Architecture
 	metrics.Architecture = runtime.GOARCH
 
-	// CPU Information from /proc/cpuinfo
+	// CPU Information from /proc/cpuinfo (model name only — cores come
+	// from cgroup cpuset.cpus.effective which is container-scoped).
 	if cpuData, err := os.ReadFile("/proc/cpuinfo"); err == nil { // #nosec G304 -- static system proc path
 		lines := strings.Split(string(cpuData), "\n")
-		physicalCores := make(map[string]bool)
-		logicalCores := 0
-
 		for _, line := range lines {
 			if strings.HasPrefix(line, "model name") && metrics.CPUModel == "" {
 				parts := strings.Split(line, ":")
 				if len(parts) == 2 {
 					metrics.CPUModel = strings.TrimSpace(parts[1])
 				}
-			} else if strings.HasPrefix(line, "physical id") {
-				parts := strings.Split(line, ":")
-				if len(parts) == 2 {
-					physicalCores[strings.TrimSpace(parts[1])] = true
-				}
-			} else if strings.HasPrefix(line, "processor") {
-				logicalCores++
+				break
 			}
 		}
-		metrics.CPUCores = len(physicalCores)
-		if metrics.CPUCores == 0 {
-			metrics.CPUCores = runtime.NumCPU() // Fallback
-		}
-		metrics.CPUThreads = logicalCores
-		if metrics.CPUThreads == 0 {
-			metrics.CPUThreads = runtime.NumCPU() // Fallback
-		}
+	}
+
+	// Effective core count — what THIS container can actually use, not what
+	// the host has. cpuset.cpus.effective in cgroup v2 expresses this; the
+	// previous /proc/cpuinfo path was counting host "physical id" entries
+	// which in an LXC always collapses to 1 (LXC doesn't expose host
+	// topology). On bare metal, cgroup returns 0 and we fall back to
+	// runtime.NumCPU().
+	if cores := CgroupEffectiveCores(); cores > 0 {
+		metrics.CPUCores = cores
+		metrics.CPUThreads = cores // cgroup doesn't separate physical from logical
+	} else {
+		metrics.CPUCores = runtime.NumCPU()
+		metrics.CPUThreads = runtime.NumCPU()
 	}
 
 	// Primary Network Interface (first non-loopback interface with IP)

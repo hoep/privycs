@@ -63,7 +63,7 @@ func (g *Gateway) handleSuricataStatusUpdate(agent *AgentConnection, msg Gateway
 		return
 	}
 
-	logger.Debug("Received Suricata status update from agent %s", agentID)
+	logger.Trace("Received Suricata status update from agent %s", agentID)
 
 	// Parse status update from msg.Data
 	status := &SuricataStatus{
@@ -191,7 +191,7 @@ func (g *Gateway) handleSuricataAlertEvent(agent *AgentConnection, msg GatewayMe
 		return
 	}
 
-	logger.Debug("Received Suricata alert from agent %s", agentID)
+	logger.Trace("Received Suricata alert from agent %s", agentID)
 
 	// Parse alert from msg.Data
 	alert := &SuricataAlert{
@@ -202,7 +202,7 @@ func (g *Gateway) handleSuricataAlertEvent(agent *AgentConnection, msg GatewayMe
 	// Extract all alert fields
 	extractSuricataAlertFields(alert, msg.Data)
 
-	logger.Debug("Extracted alert fields: src_ip=%s, signature=%s, severity=%s",
+	logger.Trace("Extracted alert fields: src_ip=%s, signature=%s, severity=%s",
 		alert.SrcIP, alert.Signature, alert.Severity)
 
 	// Validate critical fields

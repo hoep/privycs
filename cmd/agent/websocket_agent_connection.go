@@ -348,6 +348,9 @@ func (w *WebSocketAgent) dispatchInboundMessage(msg GatewayMessage) {
 	// Log Rotation Configuration Management (CrowdSec/Suricata)
 	case "log_rotation_config_sync":
 		w.handleLogRotationConfigSyncMessage(msg)
+	// Suricata Tuning (auto-tune workers to LXC cpuset)
+	case "suricata_tuning_config_sync":
+		w.handleSuricataTuningConfigSyncMessage(msg)
 	case "autostart_overlay_peers_response":
 		w.handleAutostartOverlayPeersResponse(msg)
 	// OpenVPN Interface Management Commands

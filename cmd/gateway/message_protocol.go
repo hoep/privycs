@@ -32,6 +32,10 @@ const (
 	MessageTypeLogRotationConfigSync = "log_rotation_config_sync" // Gateway -> Agent: Push log rotation configuration
 	MessageTypeLogRotationConfigAck  = "log_rotation_config_ack"  // Agent -> Gateway: Acknowledge config sync
 	MessageTypeLogRotationStatus     = "log_rotation_status"      // Agent -> Gateway: Report rotation status
+
+	// Suricata Tuning Configuration Messages (auto-tune workers/ring/block-size to LXC cpuset)
+	MessageTypeSuricataTuningConfigSync = "suricata_tuning_config_sync" // Gateway -> Agent: Push tuning configuration
+	MessageTypeSuricataTuningConfigAck  = "suricata_tuning_config_ack"  // Agent -> Gateway: Acknowledge tuning apply
 )
 
 // GatewayMessage represents all WebSocket messages

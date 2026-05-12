@@ -248,6 +248,11 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		logger.Debug("Received log_rotation_status from agent %s", agent.ID)
 		g.HandleLogRotationStatus(agent, msg)
 
+	// Suricata Tuning Configuration Messages
+	case MessageTypeSuricataTuningConfigAck:
+		logger.Debug("Received suricata_tuning_config_ack from agent %s", agent.ID)
+		g.HandleSuricataTuningConfigAck(agent, msg)
+
 	// OpenVPN Overlay Namespace Messages (v0.7.4)
 	case "ovpn_overlay_status_update":
 		// Agent sends OpenVPN overlay exit status update

@@ -136,7 +136,11 @@ const chartOption = computed(() => {
     series.push({
       name: hasAgentSeries ? 'Average' : 'Latency',
       type: 'line',
-      data: chartData.value.map(d => d.value),
+      // [timestamp, value] pairs so the time x-axis aligns each point to its
+      // real wall-clock time, not its array index. Without this, series with
+      // gaps in measurement (e.g. failed pings during a network outage) end
+      // visually short of the right edge of the chart.
+      data: chartData.value.map(d => [d.timestamp, d.value]),
       smooth: 0.4,
       symbol: 'circle',
       symbolSize: 0,
@@ -192,7 +196,7 @@ const chartOption = computed(() => {
       series.push({
         name: shortAgentName(agentData.name),
         type: 'line',
-        data: agentValues.map(d => d.value),
+        data: agentValues.map(d => [d.timestamp, d.value]),
         smooth: 0.4,
         symbol: 'circle',
         symbolSize: 0,
@@ -243,8 +247,7 @@ const chartOption = computed(() => {
       containLabel: false
     },
     xAxis: {
-      type: 'category',
-      data: chartData.value.map((_, i) => i),
+      type: 'time',
       show: false,
       boundaryGap: false
     },
@@ -291,14 +294,17 @@ const chartOption = computed(() => {
         })
 
         for (const p of sorted) {
-          if (p.value === null || p.value === undefined) continue
+          // With time-axis + [timestamp, value] series data, p.value is the
+          // tuple — pick element 1. Falls back to scalar for any legacy callers.
+          const val = Array.isArray(p.value) ? p.value[1] : p.value
+          if (val === null || val === undefined) continue
           const label = p.seriesName
           const isBold = label === 'Average' || label === 'Latency'
           rows += `
             <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
               <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${p.color};"></span>
               <span style="font-weight: ${isBold ? 600 : 400}; font-size: ${isBold ? 12 : 11}px; color: ${textColor};">${label}:</span>
-              <span style="font-weight: ${isBold ? 700 : 500}; font-size: ${isBold ? 12 : 11}px; color: ${textColor};">${formatLatency(p.value)}</span>
+              <span style="font-weight: ${isBold ? 700 : 500}; font-size: ${isBold ? 12 : 11}px; color: ${textColor};">${formatLatency(val)}</span>
             </div>
           `
         }

@@ -148,6 +148,11 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			time.Sleep(50 * time.Millisecond)
 			g.SyncLogRotationOnAgentConnect(agent.ID)
 
+			// Suricata Tuning Sync: Push worker/ring/block-size config on connect.
+			// Agent auto-detects effective cpuset and applies if mismatch.
+			time.Sleep(50 * time.Millisecond)
+			g.SyncSuricataTuningOnAgentConnect(agent.ID)
+
 			// Domain Routing Sync: Push domain routing groups + DoH block list on connect
 			time.Sleep(50 * time.Millisecond)
 			g.syncDomainRoutingToAgent(agent.ID)
@@ -663,6 +668,8 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 		g.SyncDNSConfigOnAgentConnect(agent.ID)
 		time.Sleep(50 * time.Millisecond)
 		g.SyncLogRotationOnAgentConnect(agent.ID)
+		time.Sleep(50 * time.Millisecond)
+		g.SyncSuricataTuningOnAgentConnect(agent.ID)
 		time.Sleep(50 * time.Millisecond)
 		g.syncDomainRoutingToAgent(agent.ID)
 		time.Sleep(50 * time.Millisecond)

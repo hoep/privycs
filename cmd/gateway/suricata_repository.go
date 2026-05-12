@@ -199,7 +199,7 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 		return nil, fmt.Errorf("agent_id is required")
 	}
 
-	logger.Debug("GetAlerts called: agentID=%s, filters=%+v", agentID, filters)
+	logger.Trace("GetAlerts called: agentID=%s, filters=%+v", agentID, filters)
 
 	// Build dynamic query with filters
 	queryBuilder := strings.Builder{}
@@ -223,7 +223,7 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 	// Apply filters
 	if filters != nil && filters.TimeRange != "" {
 		queryBuilder.WriteString(fmt.Sprintf(" AND timestamp >= NOW() - INTERVAL '%s'", filters.TimeRange))
-		logger.Debug("Applied TimeRange filter: %s", filters.TimeRange)
+		logger.Trace("Applied TimeRange filter: %s", filters.TimeRange)
 	}
 	if filters != nil && filters.Severity != "" {
 		queryBuilder.WriteString(fmt.Sprintf(" AND severity = $%d", paramIndex))
@@ -285,10 +285,10 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 		return nil, fmt.Errorf("error iterating alert rows for agent %s: %w", agentID, err)
 	}
 
-	logger.Debug("GetAlerts returning %d alerts for agent %s", len(alerts), agentID)
+	logger.Trace("GetAlerts returning %d alerts for agent %s", len(alerts), agentID)
 	if len(alerts) > 0 {
-		logger.Debug("First alert: timestamp=%v, signature=%s", alerts[0].Timestamp, alerts[0].Signature)
-		logger.Debug("Last alert: timestamp=%v, signature=%s", alerts[len(alerts)-1].Timestamp, alerts[len(alerts)-1].Signature)
+		logger.Trace("First alert: timestamp=%v, signature=%s", alerts[0].Timestamp, alerts[0].Signature)
+		logger.Trace("Last alert: timestamp=%v, signature=%s", alerts[len(alerts)-1].Timestamp, alerts[len(alerts)-1].Signature)
 	}
 
 	return alerts, nil

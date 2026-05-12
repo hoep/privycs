@@ -2,9 +2,17 @@ package main
 
 import (
 	"context"
-	"github.com/hoep/privycs/pkg/logger"
+	"sync/atomic"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
+
+// alertCountBroadcastDirty is set when any subsystem requests an alert-count
+// broadcast. A single worker goroutine (StartAlertCountBroadcastWorker) drains
+// it at most once per second, so a burst of Suricata events (~17/s in load
+// tests) collapses into a single coalesced broadcast + count query.
+var alertCountBroadcastDirty atomic.Bool
 
 // ============================================================================
 // BACKGROUND TASKS AND WEBSOCKET BROADCASTS
@@ -180,9 +188,33 @@ func (g *Gateway) wasIPBannedBefore(ipAddress string) bool {
 	return lastEventType == "security_ban_created"
 }
 
-// broadcastSecurityAlertCount broadcasts updated alert count to frontend clients
-// Consolidates CrowdSec + Suricata alerts from last hour across all agents
+// broadcastSecurityAlertCount marks that a count broadcast is needed.
+// The actual DB query + WebSocket push happens at most once per second
+// in StartAlertCountBroadcastWorker. This is a no-op fast path
+// (single atomic store) so caller hot-paths (Suricata events, ban
+// create/expire) do not block on DB work.
 func (g *Gateway) broadcastSecurityAlertCount() {
+	alertCountBroadcastDirty.Store(true)
+}
+
+// StartAlertCountBroadcastWorker drains the dirty flag at 1 Hz.
+// Launched once as a goroutine from gateway_core.go.
+func (g *Gateway) StartAlertCountBroadcastWorker() {
+	ticker := time.NewTicker(1 * time.Second)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		if alertCountBroadcastDirty.CompareAndSwap(true, false) {
+			g.broadcastSecurityAlertCountNow()
+		}
+	}
+}
+
+// broadcastSecurityAlertCountNow does the actual work: queries alert counts
+// across all active agents (CrowdSec + Suricata, last hour) and pushes
+// a security_alert_count_update message to all frontend WebSocket clients.
+// Only invoked from StartAlertCountBroadcastWorker (rate-limited to 1 Hz).
+func (g *Gateway) broadcastSecurityAlertCountNow() {
 	// Query alerts from last hour across all agents (CrowdSec + Suricata)
 	crowdsecRepo := NewCrowdSecRepository(g.dbManager.GetDB)
 	suricataRepo := NewSuricataRepository(g.dbManager.GetDB)
@@ -246,7 +278,7 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 	}
 
 	g.BroadcastToFrontendClients(message)
-	logger.Debug("Broadcast security_alert_count_update: %d alerts in last hour", totalAlerts)
+	logger.Trace("Broadcast security_alert_count_update: %d alerts in last hour", totalAlerts)
 }
 
 // broadcastActiveBansCount broadcasts total active bans count to frontend clients

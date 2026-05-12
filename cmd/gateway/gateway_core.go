@@ -68,6 +68,11 @@ func (g *Gateway) startBackgroundServices() {
 	// Start CrowdSec decisions expiration background task
 	go g.ExpireDecisionsPeriodically()
 
+	// Coalesce security_alert_count_update broadcasts to max 1 Hz —
+	// without this, ~17 Suricata events/s each trigger a full per-agent
+	// alert-count query and frontend broadcast (~132 DB queries/s).
+	go g.StartAlertCountBroadcastWorker()
+
 	// Apply gateway local routing on startup
 	go func() {
 		if err := g.applyGatewayRouting("gateway"); err != nil {

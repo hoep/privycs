@@ -46,7 +46,7 @@ func (g *Gateway) broadcastSuricataAlertActivity(alert *SuricataAlertEvent) {
 	// Broadcast to all frontend clients
 	g.BroadcastToFrontendClients(updateMessage)
 
-	logger.Debug("gateway: Broadcast suricata_alert activity | agent=%s, severity=%s, ip=%s, signature=%s",
+	logger.Trace("gateway: Broadcast suricata_alert activity | agent=%s, severity=%s, ip=%s, signature=%s",
 		alert.AgentID, alert.Severity, alert.SrcIP, truncateString(alert.Signature, 50))
 }
 
@@ -300,7 +300,7 @@ func (g *Gateway) broadcastSuricataAlertToActivityFeed(alert *SuricataAlert) {
 	// Filter out DROP alerts - don't show in live activity feed
 	// These are informational blocklist matches (Spamhaus, Dshield, etc.), not actionable security events
 	if strings.Contains(alert.Signature, "ET DROP") {
-		logger.Debug("gateway: Skipping DROP alert from activity feed | agent=%s, ip=%s, signature=%s",
+		logger.Trace("gateway: Skipping DROP alert from activity feed | agent=%s, ip=%s, signature=%s",
 			alert.AgentID, alert.SrcIP, truncateString(alert.Signature, 50))
 		return
 	}
@@ -336,7 +336,7 @@ func (g *Gateway) broadcastSuricataAlertToActivityFeed(alert *SuricataAlert) {
 	// Broadcast to all frontend clients
 	g.BroadcastToFrontendClients(updateMessage)
 
-	logger.Debug("gateway: Broadcast suricata_alert activity | agent=%s, severity=%s, ip=%s, signature=%s",
+	logger.Trace("gateway: Broadcast suricata_alert activity | agent=%s, severity=%s, ip=%s, signature=%s",
 		alert.AgentID, alert.Severity, alert.SrcIP, truncateString(alert.Signature, 50))
 }
 

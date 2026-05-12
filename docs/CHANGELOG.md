@@ -4,7 +4,156 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.23 (2026-05-12) -- Current Release
+## v0.8.4.25 (2026-05-12) -- Current Release
+
+### Performance + Observability — log coalescing, Suricata cpuset auto-tune, cgroup-aware metrics
+
+On a heavily-loaded operator deployment the gateway was burning 1+
+CPU core (107% in `ps`) and the Suricata IDS on a site agent was
+dropping 62.8% of packets at the AF_PACKET ring buffer because
+`threads: auto` resolved against the host's CPU count (16) instead
+of the container's cpuset (6). This release fixes both classes and
+makes them self-healing for future agents.
+
+#### Gateway: security alert broadcast coalescing
+
+Each Suricata alert received by the gateway used to fire a
+`broadcastSecurityAlertCount()` immediately, which itself ran a
+per-agent SELECT against `crowdsec_alerts` + `suricata_alerts` over
+the last hour. Under steady alert load (~17/s) this meant ~22
+broadcasts/s and ~132 alert-table SELECTs/s — the dominant gateway
+CPU sink.
+
+A new `StartAlertCountBroadcastWorker` goroutine drains an
+`atomic.Bool` dirty-flag at 1 Hz. Callers (`broadcastSecurityAlertCount`)
+now just `Store(true)` and return — nanoseconds vs. a database
+round-trip. Worst-case frontend badge latency: 1 second. No feature
+loss.
+
+Effect under load: gateway CPU 107% → 23.6% (-78%).
+
+#### Logger: new TRACE level (-1) below DEBUG
+
+Several hot debug paths (Suricata alert ingest, GetAlerts query
+parameters, peer traffic counter stores) emitted ~518 log lines/s
+even at DEBUG level. Adding a TRACE level (`LogLevel = -1`) below
+DEBUG lets those paths stay in the source but skip the
+`fmt.Sprintf` + write at the standard log level.
+
+Files: `pkg/logger/logger.go`, `pkg/logger/structured.go`.
+Migrated hot-paths: Suricata repository GetAlerts trace lines,
+Suricata WebSocket event handlers, peer traffic metric stores,
+`broadcastSecurityAlertCount` final emit.
+
+Effect: gateway log volume 518/s → 59/s (-89%).
+
+#### Log rotation: Suricata defaults include `stats.log` + correct postrotate
+
+Default `LogPaths` in `cmd/gateway/log_rotation_types.go` now
+includes `/var/log/suricata/stats.log`. Postrotate command switched
+from `systemctl reload suricata` (which maps to SIGUSR2 — rules
+reload, NOT log reopen) to `suricatasc -c reopen-log-files` with
+fallback to the systemd reload for older Suricata versions.
+
+The frontend default in `LogRotationConfig.vue` mirrors the same
+values so new agents get the corrected config out of the box.
+Existing agent rows are bumped via a one-shot SQL on deploy.
+
+Without this, `stats.log` on a long-lived Suricata install grows
+unbounded (multi-GB) since `logrotate` was never told to touch it.
+
+#### Suricata auto-tuning subsystem
+
+New WebSocket-driven subsystem that auto-detects each container's
+effective core count via `cgroup.cpuset.cpus.effective` and rewrites
+`/etc/suricata/suricata.yaml` so worker count matches the cpuset.
+Same architecture as the log-rotation sync — `agent_config_modules`
+table, `module_name = 'suricata_tuning'`, push-on-connect via
+WebSocket, idempotent apply with backup + `suricata -T` validation
++ audit log.
+
+Files (new):
+- `cmd/gateway/suricata_tuning_types.go` — DTO + defaults + validation
+- `cmd/gateway/suricata_tuning_repository.go` — DB layer
+- `cmd/gateway/suricata_tuning_websocket_handler.go` — push + ack
+- `cmd/agent/suricata_tuning_manager.go` — capability + apply flow
+- `cmd/agent/suricata_yaml_editor.go` — scoped line-edits of af-packet
+- `cmd/agent/websocket_agent_suricata_tuning.go` — message handler
+
+Files (wiring):
+- `message_protocol.go` — new `suricata_tuning_config_sync` / `_ack`
+- `websocket_message_router.go` — ack dispatch
+- `websocket_auth_handler.go` — push-on-connect (both first-connect
+  and re-enrollment paths)
+- `websocket_agent_connection.go` — agent switch case
+
+Tuning defaults:
+- `threads`: detected effective cores
+- `ring-size`: 8192
+- `block-size`: 131072
+- `cluster-type`: `cluster_flow` (cluster_cpu / cluster_ebpf are
+  rejected at validation — they break TCP reassembly)
+
+Safety: backup of suricata.yaml before each apply, rotated max 5
+deep. `suricata -T` config-test must pass before
+`systemctl restart suricata`. Idempotent — if YAML already matches
+desired, no-op + no audit entry.
+
+Capability-gated: only fires when `/etc/suricata/suricata.yaml`
+exists AND `suricata.service` systemd unit exists AND env var
+`PRIVYCS_DISABLE_SURICATA_AUTOTUNE != 1`.
+
+Effect on a representative site agent: kernel_drops 62.8% → 0%
+(full detection coverage restored), Suricata CPU 302% → 9.5% via
+even distribution across 6 workers on 6 cores instead of 5 of 16
+thrashing.
+
+#### Cgroup-aware system metrics (CPU + core count)
+
+The dashboard CPU widget previously read `cpu.PercentWithContext`
+(gopsutil → `/proc/stat`) which inside an LXC reflects the HOST's
+CPU, not the container's. Two containers on the same physical node
+reported Hundertstel-identical CPU values — proving they were both
+reading the host counter.
+
+New file `cmd/agent/system_metrics_cgroup.go`:
+- `CgroupCPUPercentDelta()` — reads `cpu.stat` `usage_usec` and
+  computes delta against last reading, normalized to effective core
+  count
+- `CgroupEffectiveCores()` — reads `cpuset.cpus.effective`
+- `CgroupCPUPressure()` / `CgroupMemory()` — implemented but
+  unused (semantic shift would require gateway schema update)
+
+`system_metrics_collector.go` now prefers the cgroup path with a
+gopsutil fallback for bare-metal hosts. `cpu_cores` derives from
+cpuset, no more `/proc/cpuinfo` "physical id" parsing that
+collapsed to 1 inside an LXC.
+
+Memory and load-average left unchanged (cgroup `memory.current`
+counts page cache → 92-97% reading misleadingly; PSI for load
+would change the field's semantic from queue-depth to
+stall-percentage — both deferred to a schema-aware follow-up).
+
+Effect: each agent now reports its own container-scoped CPU usage
+and accurate core count.
+
+#### Frontend: SitesLatencyMiniChart time-axis fix
+
+The Site Health card mini latency chart used `xAxis.type: 'category'`
+with array indices for x positions and per-series `data: [values]`.
+Series with different point counts (e.g. one agent missing samples
+during a network outage) ended visually short of the right edge of
+the chart, looking like "no current data".
+
+Switched to `xAxis.type: 'time'` with `[timestamp, value]` tuples
+per point. Each point now renders at its true wall-clock x position;
+real gaps in the data show as line breaks, not as compressed-index
+shifts. Tooltip formatter updated to read the y-component from the
+tuple.
+
+---
+
+## v0.8.4.23 (2026-05-12)
 
 ### Hotfix: `/api/v1/vpn/connections` 500 — missing Scan dest in ListConnections
 

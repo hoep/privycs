@@ -238,7 +238,7 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 	}
 	g.peerStatesMutex.Unlock()
 
-	logger.Debug("Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t",
+	logger.Trace("Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t",
 		interfaceName, peerPublicKey[:8], int64(rxBytes), int64(txBytes), connectedIP, isConnected)
 }
 
