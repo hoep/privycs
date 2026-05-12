@@ -70,10 +70,15 @@ renderer.link = function(href, title, text) {
     title = token.title
     text = token.text
   }
-  // Convert .md links to internal routes
-  if (href && href.endsWith('.md')) {
-    const slug = href.replace('.md', '').replace(/^\.\//, '')
-    return `<a href="/docs/${slug}" class="internal-link" data-slug="${slug}">${text}</a>`
+  // Convert .md links to internal routes. Accept both plain (foo.md) and
+  // anchor (foo.md#section) forms — the previous endsWith('.md') check
+  // dropped the latter, leaving the browser to treat the link as a
+  // relative file download.
+  if (href && /\.md(#|$)/.test(href)) {
+    const [path, hash] = href.split('#', 2)
+    const slug = path.replace(/\.md$/, '').replace(/^\.\//, '')
+    const target = hash ? `/docs/${slug}#${hash}` : `/docs/${slug}`
+    return `<a href="${target}" class="internal-link" data-slug="${slug}">${text}</a>`
   }
   // External links open in new tab
   if (href && href.startsWith('http')) {
@@ -469,8 +474,14 @@ async function loadContent() {
       container.querySelectorAll('a.internal-link').forEach(link => {
         link.addEventListener('click', (e) => {
           e.preventDefault()
+          // Preserve the anchor fragment when navigating — the marked
+          // renderer writes foo.md#section into href="/docs/foo#section",
+          // and the router's scrollBehavior handles hash-scrolling.
           const slug = link.dataset.slug
-          router.push(`/docs/${slug}`)
+          const href = link.getAttribute('href') || `/docs/${slug}`
+          const hashIdx = href.indexOf('#')
+          const hash = hashIdx >= 0 ? href.slice(hashIdx) : ''
+          router.push(`/docs/${slug}${hash}`)
         })
       })
       // Attach copy-to-clipboard handlers
