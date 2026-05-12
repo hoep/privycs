@@ -4,7 +4,57 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.19 (2026-05-11) -- Current Release
+## v0.8.4.20 (2026-05-12) -- Current Release
+
+### AmneziaWG peer.add variant fix + /interfaces AWG fields
+
+Two bugs surfaced during smoke testing of a new peer on an AWG
+interface (`awgShield1`): the peer was persisted to the DB but never
+appeared in the running interface's `.conf` or in `awg show`. Root
+cause split across two layers:
+
+#### `peer.add` agent handler hardcoded the WireGuard path
+
+`websocket_agent_peer_add.go` always read/wrote
+`/etc/wireguard/<iface>.conf` and called `wg-quick strip` +
+`wg syncconf` — regardless of whether the parent interface ran
+awg-quick. For AWG interfaces the conf lives at
+`/etc/amnezia/amneziawg/<iface>.conf` and reconfig requires
+`awg-quick strip` + `awg syncconf`. The result: peer.add silently
+succeeded (no file to write, no syncconf error to surface), and the
+running awg interface never saw the new peer.
+
+  * `AddPeerPayload` struct gained `ObfuscationEnabled bool` so the
+    agent picks the right variant.
+  * New `syncVariantConfig(variant, name)` helper dispatches to
+    `wg-quick strip + wg syncconf` (WG) or `awg-quick strip + awg
+    syncconf` (AWG); legacy `syncWireGuardConfig` is preserved as a
+    thin shim for callers that don't carry a variant.
+  * Conf path now resolved via `InterfaceVariant.ConfigPath(name)`.
+
+#### Gateway peer.add senders did not propagate the variant
+
+Four call sites send `peer.add` to the agent (interfaces_peers_api,
+connect_enrollment v1+v2, peer_clone_move_*). All four now query
+`wireguard_interfaces.obfuscation_enabled` for the parent and include
+`obfuscation_enabled` in the command args. The websocket-payload
+struct `AddPeerWebSocketPayload` gained the field; older agents that
+predate this release ignore it and keep the historical /etc/wireguard
+behaviour.
+
+#### `/api/v1/interfaces` list response now carries AWG fields
+
+`InterfaceResponse` struct + the list query gained `obfuscation_enabled`
+and `obfuscation_config` columns. Peer-create modals
+(`AddSimplePeerModal`, `AddExtendedPeerModal`,
+`AddFromTemplatePeerModal`) consult these to decide whether to render
+the per-peer Jc/Jmin/Jmax override section — without them every parent
+looked vanilla-WG and the override UI never appeared, even on awg
+interfaces.
+
+---
+
+## v0.8.4.19 (2026-05-11)
 
 ### Connect-surface AmneziaWG completion (`/my-configs` list)
 

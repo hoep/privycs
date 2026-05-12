@@ -40,6 +40,11 @@ type InterfaceResponse struct {
 	OverlayRoutingPolicy       string               `json:"overlay_routing_policy,omitempty"`        // For overlay_clients: lowest_latency, round_robin, geo_nearest, manual
 	Autostart                  bool                 `json:"autostart"`                               // Whether interface auto-starts on boot
 	SystemdEnabled             bool                 `json:"systemd_enabled"`                         // Whether systemd service is enabled
+	// AmneziaWG state. ObfuscationEnabled=true means the interface runs
+	// awg-quick; peer-create modals consult these fields to decide
+	// whether to render the per-peer Jc/Jmin/Jmax override section.
+	ObfuscationEnabled bool                           `json:"obfuscation_enabled"`
+	ObfuscationConfig  *entities.AWGObfuscationConfig `json:"obfuscation_config,omitempty"`
 }
 
 // PeerResponse represents a WireGuard peer

@@ -4,7 +4,30 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.19 (2026-05-11) -- Current Release
+## v0.8.4.20 (2026-05-12) -- Current Release
+
+### AmneziaWG peer.add variant fix + /interfaces AWG fields
+
+Smoke-test bug: creating a peer on an AWG interface persisted the row
+to the DB but the peer never landed in the running awg-quick conf
+(`awg show` missing the public key). Two layers fixed:
+
+  * Agent `peer.add` handler hardcoded `/etc/wireguard/<iface>.conf` +
+    `wg-quick strip` + `wg syncconf`. Now variant-aware: AWG
+    interfaces use `/etc/amnezia/amneziawg/<iface>.conf` +
+    `awg-quick strip` + `awg syncconf`.
+  * All four gateway peer.add call sites (interfaces_peers_api,
+    connect_enrollment v1+v2, peer_clone_move_*) now look up
+    `wireguard_interfaces.obfuscation_enabled` and include it in
+    the WebSocket command args.
+  * `/api/v1/interfaces` list response now carries
+    `obfuscation_enabled` and `obfuscation_config`; peer-create modals
+    use these to render the per-peer Jc/Jmin/Jmax override section
+    only when the parent runs awg-quick.
+
+---
+
+## v0.8.4.19 (2026-05-11)
 
 ### Connect-surface AmneziaWG completion (`/my-configs` list)
 

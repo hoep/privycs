@@ -4,12 +4,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // NOTE: Type definitions have been moved to interfaces_types.go for Clean Architecture compliance
@@ -22,6 +23,12 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 	interfaceType := r.URL.Query().Get("type")
 	status := r.URL.Query().Get("status")
 
+	// obfuscation_enabled + obfuscation_config are required by the peer-
+	// create modals so they can show the per-peer Jc/Jmin/Jmax override
+	// section ONLY for AmneziaWG parent interfaces. Without these the
+	// modal sees undefined and either hides the section unconditionally
+	// (vanilla-WG fallback) or — worse — shows it on every interface
+	// regardless of variant.
 	query := `
 		SELECT
 			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port,
@@ -45,6 +52,8 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 			i.overlay_provider_interface_id, i.overlay_routing_policy,
 			COALESCE(i.autostart, false) as autostart,
 			COALESCE(i.systemd_enabled, false) as systemd_enabled,
+			COALESCE(i.obfuscation_enabled, false) as obfuscation_enabled,
+			i.obfuscation_config,
 			COUNT(p.id) as peer_count,
 			COUNT(CASE WHEN p.is_connected = true THEN 1 END) as connected_peers
 		FROM wireguard_interfaces i
@@ -77,7 +86,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 
-	query += " GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up, i.pre_down, i.post_down, i.config_file_path, i.status, i.created_at, i.updated_at, i.overlay_provider_interface_id, i.overlay_routing_policy, i.autostart, i.systemd_enabled"
+	query += " GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up, i.pre_down, i.post_down, i.config_file_path, i.status, i.created_at, i.updated_at, i.overlay_provider_interface_id, i.overlay_routing_policy, i.autostart, i.systemd_enabled, i.obfuscation_enabled, i.obfuscation_config"
 	query += " ORDER BY i.agent_id, i.interface_name"
 
 	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), query, args...)
@@ -103,6 +112,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		var preUp, postUp, preDown, postDown, configFilePath sql.NullString
 		var overlayProviderInterfaceID sql.NullInt64
 		var overlayRoutingPolicy sql.NullString
+		var obfuscationConfigJSON []byte
 
 		err := rows.Scan(
 			&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType, &interfaceRole, &interfaceMode,
@@ -111,8 +121,15 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 			&configFilePath, &iface.Status, &iface.CreatedAt, &iface.UpdatedAt,
 			&overlayProviderInterfaceID, &overlayRoutingPolicy,
 			&iface.Autostart, &iface.SystemdEnabled,
+			&iface.ObfuscationEnabled, &obfuscationConfigJSON,
 			&iface.PeerCount, &iface.ConnectedPeers,
 		)
+		if len(obfuscationConfigJSON) > 0 {
+			var obfCfg entities.AWGObfuscationConfig
+			if jErr := json.Unmarshal(obfuscationConfigJSON, &obfCfg); jErr == nil {
+				iface.ObfuscationConfig = &obfCfg
+			}
+		}
 		if err != nil {
 			logger.Error("Failed to scan interface row %d: %v", rowCount, err)
 			continue

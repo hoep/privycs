@@ -211,12 +211,22 @@ func (g *Gateway) processOnePeer(
 		allowedIPsList[i] = strings.TrimSpace(allowedIPsList[i])
 	}
 
+	// Carry target-interface obfuscation flag so the agent picks the
+	// right conf-file directory + userspace tool when splicing the
+	// [Peer] block. Without this, an AWG target gets its peers written
+	// to /etc/wireguard/ and the live awg interface stays unaware.
+	var targetObfEnabled bool
+	_ = g.dbManager.GetDB().QueryRowContext(ctx,
+		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
+		target.ID).Scan(&targetObfEnabled)
+
 	peerAddPayload := map[string]interface{}{
 		"interface_name":       target.InterfaceName,
 		"public_key":           src.PublicKey,
 		"wg_interface_ip":      newWgInterfaceIP,
 		"allowed_ips":          allowedIPsList,
 		"persistent_keepalive": src.PersistentKeepalive,
+		"obfuscation_enabled":  targetObfEnabled,
 	}
 	if presharedKeyPlain != "" {
 		peerAddPayload["preshared_key"] = presharedKeyPlain

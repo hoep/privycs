@@ -72,6 +72,14 @@ type AddPeerWebSocketPayload struct {
 	Endpoint            string   `json:"endpoint,omitempty"`
 	PersistentKeepalive int      `json:"persistent_keepalive,omitempty"`
 	PresharedKey        string   `json:"preshared_key,omitempty"`
+	// ObfuscationEnabled signals the agent which conf-file directory
+	// and which userspace tool to use when splicing the [Peer] block:
+	//   false → /etc/wireguard/<iface>.conf + wg-quick strip / wg syncconf
+	//   true  → /etc/amnezia/amneziawg/<iface>.conf + awg-quick strip / awg syncconf
+	// Without this flag the agent always wrote to /etc/wireguard/ and ran
+	// wg syncconf — AWG peers landed in the wrong conf and the running
+	// awg interface never picked up the new peer.
+	ObfuscationEnabled bool `json:"obfuscation_enabled"`
 }
 
 // HandleAddPeerToInterface creates a new peer on a WireGuard interface
@@ -160,7 +168,18 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	// Lookup parent interface's obfuscation flag so the agent picks the
+	// right conf-file directory + userspace tool. AWG interfaces use
+	// /etc/amnezia/amneziawg/ + awg-quick / awg syncconf; missing this
+	// flag caused peer.add to write to /etc/wireguard/ and the running
+	// awg interface never saw the new peer.
+	var parentObfEnabled bool
+	_ = g.dbManager.GetDB().QueryRowContext(ctx,
+		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
+		interfaceID).Scan(&parentObfEnabled)
+
 	wsPayload := g.buildWebSocketPayload(interfaceName, &req, allowedIPs)
+	wsPayload.ObfuscationEnabled = parentObfEnabled
 	if err := g.sendAddPeerCommand(ctx, agentID, wsPayload); err != nil {
 		// Check if error is due to context timeout
 		if errors.Is(err, context.DeadlineExceeded) {

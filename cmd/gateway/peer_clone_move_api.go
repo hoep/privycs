@@ -332,13 +332,20 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 		allowedIPsList[i] = strings.TrimSpace(allowedIPsList[i])
 	}
 
-	// AGENT-FIRST: Deploy to agent
+	// AGENT-FIRST: Deploy to agent. obfuscation_enabled lookup matches
+	// the peer_clone_move_service equivalent — see comment there.
+	var targetObfEnabled bool
+	_ = g.dbManager.GetDB().QueryRowContext(ctx,
+		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
+		target.ID).Scan(&targetObfEnabled)
+
 	peerAddPayload := map[string]interface{}{
 		"interface_name":       target.InterfaceName,
 		"public_key":           src.PublicKey,
 		"wg_interface_ip":      overrideWgInterfaceIP,
 		"allowed_ips":          allowedIPsList,
 		"persistent_keepalive": src.PersistentKeepalive,
+		"obfuscation_enabled":  targetObfEnabled,
 	}
 	if presharedKeyPlain != "" {
 		peerAddPayload["preshared_key"] = presharedKeyPlain

@@ -40,6 +40,12 @@ type AddPeerPayload struct {
 	Endpoint            string   `json:"endpoint,omitempty"`
 	PersistentKeepalive int      `json:"persistent_keepalive,omitempty"`
 	PresharedKey        string   `json:"preshared_key,omitempty"`
+	// ObfuscationEnabled tells us which conf-file directory + userspace
+	// tool to use. AWG interfaces live under /etc/amnezia/amneziawg/ and
+	// must be reconfigured with awg-quick / awg, not wg-quick / wg.
+	// Older gateway builds that omit this field send false (zero-value),
+	// which keeps the historical /etc/wireguard/ behaviour.
+	ObfuscationEnabled bool `json:"obfuscation_enabled"`
 }
 
 // addPeerToInterface handles the peer.add WebSocket command (WebSocketAgent method)
@@ -67,7 +73,14 @@ func (w *WebSocketAgent) addPeerToInterface(args map[string]interface{}) *Comman
 		}
 	}
 
-	configPath := getWireGuardConfigPath(peerPayload.InterfaceName)
+	// Variant-aware conf path + sync. The conf for an AWG interface
+	// lives in /etc/amnezia/amneziawg/ and is reconfigured with
+	// awg-quick / awg; vanilla WG stays in /etc/wireguard/ with
+	// wg-quick / wg. Falling back to wg-quick on an awg interface
+	// fails silently — the peer ends up in the wrong conf file and
+	// the running awg interface never sees it.
+	variant := VariantFromObfuscationEnabled(peerPayload.ObfuscationEnabled)
+	configPath := variant.ConfigPath(peerPayload.InterfaceName)
 	originalContent, err := readConfigFile(configPath)
 	if err != nil {
 		return &CommandResult{
@@ -86,7 +99,7 @@ func (w *WebSocketAgent) addPeerToInterface(args map[string]interface{}) *Comman
 		}
 	}
 
-	if err := syncWireGuardConfig(peerPayload.InterfaceName); err != nil {
+	if err := syncVariantConfig(variant, peerPayload.InterfaceName); err != nil {
 		rollbackConfig(configPath, originalContent)
 		return &CommandResult{
 			Success: false,
@@ -184,19 +197,33 @@ func buildPeerSection(payload *AddPeerPayload) string {
 	return sb.String()
 }
 
-// syncWireGuardConfig applies the new configuration without interface restart
+// syncWireGuardConfig applies the new configuration without interface restart.
+// Kept for backwards-compatible callers that don't carry a variant; new code
+// should call syncVariantConfig directly so AWG interfaces get awg-quick /
+// awg syncconf instead.
 func syncWireGuardConfig(interfaceName string) error {
-	stripCmd := execCommand("wg-quick", "strip", interfaceName)
+	return syncVariantConfig(VariantWireGuard, interfaceName)
+}
+
+// syncVariantConfig applies the new configuration via the userspace tool
+// matching the interface variant. wg-quick strip + wg syncconf for vanilla
+// WG; awg-quick strip + awg syncconf for AmneziaWG. Identical CLI surface
+// for both variants — only the binary name changes.
+func syncVariantConfig(variant InterfaceVariant, interfaceName string) error {
+	quickBin := variant.QuickBinary() // "wg-quick" or "awg-quick"
+	cliBin := variant.CLIBinary()     // "wg" or "awg"
+
+	stripCmd := execCommand(quickBin, "strip", interfaceName)
 	stripOutput, err := stripCmd.Output()
 	if err != nil {
-		return fmt.Errorf("wg-quick strip failed: %w", err)
+		return fmt.Errorf("%s strip failed: %w", quickBin, err)
 	}
 
-	syncCmd := execCommand("wg", "syncconf", interfaceName, "/dev/stdin")
+	syncCmd := execCommand(cliBin, "syncconf", interfaceName, "/dev/stdin")
 	syncCmd.Stdin = strings.NewReader(string(stripOutput))
 
 	if output, err := syncCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("wg syncconf failed: %s - %w", string(output), err)
+		return fmt.Errorf("%s syncconf failed: %s - %w", cliBin, string(output), err)
 	}
 
 	return nil

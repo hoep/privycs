@@ -283,6 +283,12 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// Use peer.add (not add_wireguard_peer) so the peer is written to the
 	// config file on disk and survives agent restarts. add_wireguard_peer only
 	// calls "wg set" which is runtime-only and doesn't persist.
+	// obfuscation_enabled tells the agent whether to use /etc/amnezia/
+	// amneziawg/ + awg syncconf or /etc/wireguard/ + wg syncconf.
+	var parentObfEnabled bool
+	_ = g.dbManager.GetDB().QueryRowContext(ctx,
+		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
+		token.InterfaceID).Scan(&parentObfEnabled)
 	addPeerArgs := map[string]interface{}{
 		"interface_name":       ifaceName,
 		"public_key":           publicKey,
@@ -290,6 +296,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 		"allowed_ips":          []string{allowedIPs},
 		"preshared_key":        presharedKey,
 		"persistent_keepalive": 25,
+		"obfuscation_enabled":  parentObfEnabled,
 	}
 	_, err = g.SendCommandAndWait(agentID, "peer.add", addPeerArgs, 30*time.Second)
 	if err != nil {
