@@ -4,7 +4,47 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.31 (2026-05-12) -- Current Release
+## v0.8.4.32 (2026-05-13) -- Current Release
+
+### AmneziaWG icon: tintable silhouette matching the client apps
+
+Single-component change. The `AmneziaWGIcon.vue` component used by
+11 call sites across the admin UI (interface lists, connection
+tables, peer modals, config screens) was rendering the mk16.de
+original brand mark as a full multi-colour `<img>`. That rendered
+the original logo in its native palette — out of step with the
+WG/OpenVPN/IPSec icons which all render as tintable single-colour
+silhouettes in their respective brand colours.
+
+Switched to the same CSS `mask-image` pattern that the client apps
+(Desktop / Android / iOS) use:
+
+- The SVG asset is the source of truth (byte-identical
+  `64023d99…` between server and client repos) and stays untouched.
+- The component renders a `<div>` with `backgroundColor: tint` and
+  `maskImage: url(amneziawg.svg)`. The browser rasterises the SVG
+  once and uses the resulting alpha as a mask — all of the source's
+  multi-colour composition, internal masks, and background fills
+  are discarded.
+- Default tint is AmneziaWgIndigo `#6366F1`, matched to the
+  Android theme constant. Optional `tint` prop accepts any CSS
+  colour string for icons sitting on coloured button backgrounds
+  (same pattern as the WG/OVPN/IPSec icons' override).
+
+Net result: tintable single-colour silhouette of the real brand
+mark, sized to the existing `size-class="h-N w-N"` Tailwind class.
+The 11 call sites need no changes — the `sizeClass` prop signature
+is preserved. Backwards-compatible.
+
+Why the mask approach instead of an inline `<path>`: the source
+SVG uses internal masks that don't round-trip cleanly through
+Vue's inline-template parsing — `mask-image` leaves the source
+alone and lets the browser handle it.
+
+
+---
+
+## v0.8.4.31 (2026-05-12)
 
 ### Interface PUT robustness + AWG autostart variant + DNS reply routing
 

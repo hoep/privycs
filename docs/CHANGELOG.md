@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.31 (2026-05-12) -- Current Release
+## v0.8.4.32 (2026-05-13) -- Current Release
+
+### AmneziaWG icon: tintable silhouette matching the client apps
+
+`AmneziaWGIcon.vue` switched from `<img>` rendering of the full
+multi-colour mk16.de brand mark to the CSS `mask-image` pattern
+used by the client apps (Desktop / Android / iOS). The SVG asset
+stays byte-identical between server and client repos; the
+component renders a `<div>` with `backgroundColor: tint` and the
+SVG as an alpha mask. All multi-colour composition, internal
+masks, and backgrounds in the source are discarded — net result
+is a tintable single-colour silhouette.
+
+Default tint is AmneziaWgIndigo `#6366F1` (matched to the Android
+theme). Optional `tint` prop accepts any CSS colour. The 11 call
+sites need no changes — `sizeClass` prop signature preserved.
+
+
+---
+
+## v0.8.4.31 (2026-05-12)
 
 ### Interface PUT robustness + AWG autostart variant + DNS reply routing
 
