@@ -102,22 +102,56 @@ const lastRunAt = ref(null)
 
 const get = (id) => tests.value.find((t) => t.id === id)
 
-const ipv4Score = computed(() => {
-  let s = 0
-  if (get('ipv4')?.status === STATUS.PASS) s += 6
-  if (get('isp_v4')?.status === STATUS.PASS) s += 3
-  if (preferredStack.value === 'ipv4') s += 1
-  return s
+// Per-side scoring breakdown — each rule carries its point weight, a
+// short label, a current pass/fail/running status (so the row can be
+// coloured), and an optional detail line (the test's own detail string
+// for transport tests, a synthesized line for the dual-stack rule).
+// Drives both the score (sum of points where status === PASS) AND the
+// two-column breakdown table further down. Without this structure the
+// user sees "9/10" with no way to find the missing point.
+const ipv4Breakdown = computed(() => {
+  const ipv4 = get('ipv4')
+  const isp = get('isp_v4')
+  const ds = get('dualstack')
+  const dsStatus = ds?.status === STATUS.RUNNING
+    ? STATUS.RUNNING
+    : preferredStack.value === 'ipv4'
+      ? STATUS.PASS
+      : ds?.status === STATUS.PENDING ? STATUS.PENDING : STATUS.FAIL
+  return [
+    { points: 6, label: 'IPv4 reachable', status: ipv4?.status, detail: ipv4?.detail, durationMs: ipv4?.durationMs },
+    { points: 3, label: 'IPv4 ISP / ASN lookup', status: isp?.status, detail: isp?.detail, durationMs: isp?.durationMs },
+    { points: 1, label: 'Browser prefers IPv4 (dual-stack)', status: dsStatus,
+      detail: ds?.detail ? `Reported preference: ${preferredStack.value || 'none'} (${ds.detail})` : 'Pending', durationMs: ds?.durationMs },
+  ]
 })
 
-const ipv6Score = computed(() => {
-  let s = 0
-  if (get('ipv6')?.status === STATUS.PASS) s += 5
-  if (get('aaaa_dns')?.status === STATUS.PASS) s += 3
-  if (preferredStack.value === 'ipv6') s += 1
-  if (get('isp_v6')?.status === STATUS.PASS) s += 1
-  return s
+const ipv6Breakdown = computed(() => {
+  const ipv6 = get('ipv6')
+  const dns = get('aaaa_dns')
+  const ds = get('dualstack')
+  const isp = get('isp_v6')
+  const dsStatus = ds?.status === STATUS.RUNNING
+    ? STATUS.RUNNING
+    : preferredStack.value === 'ipv6'
+      ? STATUS.PASS
+      : ds?.status === STATUS.PENDING ? STATUS.PENDING : STATUS.FAIL
+  return [
+    { points: 5, label: 'IPv6 reachable', status: ipv6?.status, detail: ipv6?.detail, durationMs: ipv6?.durationMs },
+    { points: 3, label: 'AAAA DNS resolution', status: dns?.status, detail: dns?.detail, durationMs: dns?.durationMs },
+    { points: 1, label: 'Browser prefers IPv6 (dual-stack)', status: dsStatus,
+      detail: ds?.detail ? `Reported preference: ${preferredStack.value || 'none'} (${ds.detail})` : 'Pending', durationMs: ds?.durationMs },
+    { points: 1, label: 'IPv6 ISP / ASN lookup', status: isp?.status, detail: isp?.detail, durationMs: isp?.durationMs },
+  ]
 })
+
+const ipv4Score = computed(() =>
+  ipv4Breakdown.value.reduce((s, r) => r.status === STATUS.PASS ? s + r.points : s, 0)
+)
+
+const ipv6Score = computed(() =>
+  ipv6Breakdown.value.reduce((s, r) => r.status === STATUS.PASS ? s + r.points : s, 0)
+)
 
 // Backwards-compat for the legacy single-score recommendation logic below
 const score = computed(() => ipv6Score.value)
@@ -483,43 +517,93 @@ function statusBadgeBg(status) {
         </div>
       </div>
 
-      <!-- Test results table -->
+      <!-- Score breakdown — two columns, IPv4 left, IPv6 right.
+           Replaces the previous flat list of 6 tests. Each row maps to
+           exactly one scoring rule with its point weight, so a non-10
+           score immediately tells the user which rule is missing the
+           point and what the test reported. The Dual-stack-preference
+           rule appears in BOTH columns (each side gets +1 when the
+           browser prefers it, so it's a single test but contributes
+           to whichever side wins). -->
       <div class="mt-8">
         <h2 class="text-base font-semibold leading-7 text-slate-900 dark:text-white">
-          Test results
+          Score breakdown
         </h2>
         <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Each test makes one HTTPS request from your browser. Failures are usually a
-          network or DNS resolver issue, not a bug in the test.
+          Each row is one scoring rule. The number on the left is the points it
+          contributes when it passes; failing rows tell you exactly which point is
+          missing from the score above.
         </p>
 
-        <ul role="list" class="mt-4 space-y-3">
-          <li
-            v-for="test in tests"
-            :key="test.id"
-            :class="['flex items-center justify-between gap-4 rounded-lg border p-4 transition-colors', statusBadgeBg(test.status)]"
-          >
-            <div class="flex items-center gap-3 min-w-0">
-              <component :is="statusIcon(test.status)" :class="['h-6 w-6 flex-shrink-0', statusColor(test.status)]" />
-              <div class="min-w-0">
-                <p class="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                  {{ test.label }}
-                </p>
-                <p v-if="test.detail" class="mt-0.5 text-sm text-slate-800 dark:text-slate-200 font-mono break-all">
-                  {{ test.detail }}
-                </p>
-              </div>
+        <div class="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <!-- IPv4 breakdown -->
+          <div>
+            <div class="flex items-center gap-2 mb-3">
+              <ServerStackIcon class="h-5 w-5 text-slate-500 dark:text-slate-400" />
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white">IPv4 ({{ ipv4Score }}/10)</h3>
             </div>
-            <!-- Show timing only for successful tests — a failed test's
-                 elapsed time is just the timeout, which is not useful info -->
-            <span
-              v-if="test.durationMs !== null && test.status === 'pass'"
-              class="flex-shrink-0 text-xs text-slate-700 dark:text-slate-300 tabular-nums"
-            >
-              {{ test.durationMs }} ms
-            </span>
-          </li>
-        </ul>
+            <ul role="list" class="space-y-3">
+              <li
+                v-for="(row, i) in ipv4Breakdown"
+                :key="`v4-${i}`"
+                :class="['flex items-start gap-3 rounded-lg border p-4 transition-colors', statusBadgeBg(row.status)]"
+              >
+                <component :is="statusIcon(row.status)" :class="['h-6 w-6 flex-shrink-0 mt-0.5', statusColor(row.status)]" />
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-sm font-semibold text-slate-900 dark:text-white">
+                      <span class="inline-block min-w-[2.5rem] text-center mr-1 rounded bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-200">+{{ row.points }}</span>
+                      {{ row.label }}
+                    </p>
+                    <span
+                      v-if="row.durationMs !== null && row.status === 'pass'"
+                      class="flex-shrink-0 text-xs text-slate-700 dark:text-slate-300 tabular-nums"
+                    >
+                      {{ row.durationMs }} ms
+                    </span>
+                  </div>
+                  <p v-if="row.detail" class="mt-1 text-sm text-slate-800 dark:text-slate-200 font-mono break-all">
+                    {{ row.detail }}
+                  </p>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- IPv6 breakdown -->
+          <div>
+            <div class="flex items-center gap-2 mb-3">
+              <GlobeAltIcon class="h-5 w-5 text-slate-500 dark:text-slate-400" />
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white">IPv6 ({{ ipv6Score }}/10)</h3>
+            </div>
+            <ul role="list" class="space-y-3">
+              <li
+                v-for="(row, i) in ipv6Breakdown"
+                :key="`v6-${i}`"
+                :class="['flex items-start gap-3 rounded-lg border p-4 transition-colors', statusBadgeBg(row.status)]"
+              >
+                <component :is="statusIcon(row.status)" :class="['h-6 w-6 flex-shrink-0 mt-0.5', statusColor(row.status)]" />
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-sm font-semibold text-slate-900 dark:text-white">
+                      <span class="inline-block min-w-[2.5rem] text-center mr-1 rounded bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-200">+{{ row.points }}</span>
+                      {{ row.label }}
+                    </p>
+                    <span
+                      v-if="row.durationMs !== null && row.status === 'pass'"
+                      class="flex-shrink-0 text-xs text-slate-700 dark:text-slate-300 tabular-nums"
+                    >
+                      {{ row.durationMs }} ms
+                    </span>
+                  </div>
+                  <p v-if="row.detail" class="mt-1 text-sm text-slate-800 dark:text-slate-200 font-mono break-all">
+                    {{ row.detail }}
+                  </p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
       </div>
 
       <!-- IPv4 + IPv6 detail panels -->

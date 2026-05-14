@@ -4,7 +4,78 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.32 (2026-05-13) -- Current Release
+## v0.8.4.34 (2026-05-14) -- Current Release
+
+### Peer edit modal — full-tunnel-with-excluded + bypass-delete fixes, plus IPv6 test page score breakdown
+
+Frontend bugfix release closing three regressions in the WireGuard
+peer edit modal and one in the unified connection detail view, plus
+a UX upgrade to the IPv6 test page so non-10 scores are
+self-explanatory.
+
+#### Full-Tunnel-with-Excluded peers no longer mis-classified as Split
+
+`WireGuardPeerEditModal` classified any peer with a non-empty
+`server_networks` column as Split Tunnel. That was a structural
+mistake: `server_networks = "0.0.0.0/0, ::/0"` is the canonical
+Full-Tunnel-with-Excluded marker (route everything, then carve out
+the excluded list). The CIDR check now distinguishes:
+
+- `server_networks` lists only `0.0.0.0/0` / `::/0` → Full Tunnel
+  intent. Excluded networks are loaded and shown alongside.
+- `server_networks` lists specific subnets → Split Tunnel intent.
+
+A second guard upgrades `tunnel_type` to `'full'` whenever the API
+actually returns excluded rows for the peer — hard data beats the
+heuristic, so a peer with persisted excluded entries cannot be
+mis-rendered as split regardless of how the rest of the fields look.
+
+#### Excluded networks load unconditionally
+
+The previous code gated the excluded-networks API call on
+`tunnel_type === 'full'`, so the regression above caused the
+excluded list to never reach the form. Removed the gate — the
+list loads on every modal open and renders if non-empty; the
+common no-excluded case stays a no-op.
+
+#### Bypass-network delete from edit modal now actually persists
+
+The edit modal's bypass-delete loop called
+`deletePeerBypassNetwork(peerId, networkEntry.id)`. The service
+contract is `(peerId, cidr-string)` — the row id was sent as the
+`network` body field, the backend matched no row, returned
+success, and the bypass network reappeared on the next modal open.
+Excluded-delete on the very next loop got it right (`(peerId,
+network)`), which is why excluded-delete from the same modal
+worked and bypass-delete did not. The dedicated "VPN Exit Routing"
+modal had the call right; only the bulk-save path from the edit
+modal was broken.
+
+#### UnifiedConnectionDetail loads excluded networks for WireGuard
+
+The detail view's `listPeerExcludedNetworks` call was gated on
+`protocol === 'openvpn'`, so WireGuard peers with excluded
+networks rendered as if they had none. `peer_bypass_networks` with
+`network_type='excluded'` is protocol-agnostic; both protocols
+now resolve.
+
+#### IPv6 test page — score breakdown by side
+
+`/ipv6-test` (www.privycs.com) replaced its flat 6-test list with a
+two-column breakdown that mirrors the score model: IPv4 column on
+the left listing its three scoring rules with their point weights
+(6 reachable / 3 ISP / 1 dual-stack-preferred-v4), IPv6 column on
+the right with its four (5 / 3 / 1 / 1). Each row shows pass/fail
+status with the rule's points badge and the test's detail line —
+so a 9/10 score now points directly at the missing rule (typically
+the dual-stack preference going to the other side via Happy
+Eyeballs). The two scoring computeds derive from the same
+breakdown arrays — score and visible rows cannot drift.
+
+
+---
+
+## v0.8.4.32 (2026-05-13)
 
 ### AmneziaWG icon: tintable silhouette matching the client apps
 

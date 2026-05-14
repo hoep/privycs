@@ -4,7 +4,45 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.32 (2026-05-13) -- Current Release
+## v0.8.4.34 (2026-05-14) -- Current Release
+
+### Peer edit modal fixes + IPv6 test page score breakdown
+
+Frontend bugfix release.
+
+**Full-Tunnel-with-Excluded peers no longer mis-classified as Split.**
+`WireGuardPeerEditModal` treated any non-empty `server_networks` as
+Split. The CIDR check now distinguishes `0.0.0.0/0`/`::/0`
+(Full-Tunnel intent) from specific subnets (Split intent). A second
+guard upgrades `tunnel_type` to `'full'` when the API actually
+returns excluded rows — hard data wins over the heuristic.
+
+**Excluded networks load unconditionally.** Previous gate on
+`tunnel_type === 'full'` chained with the bug above to suppress
+loading entirely.
+
+**Bypass-network delete from edit modal now persists.** Loop passed
+`networkEntry.id` to `deletePeerBypassNetwork(peerId, cidr-string)`
+instead of the CIDR. Backend matched no row, returned success,
+entries reappeared on next open. Excluded-delete one block below
+got it right, which is why excluded-delete worked and
+bypass-delete silently no-op'd.
+
+**UnifiedConnectionDetail loads excluded networks for WireGuard.**
+Was OpenVPN-only.
+
+**IPv6 test page score breakdown.** `/ipv6-test` (www.privycs.com)
+replaced its flat 6-test list with a two-column per-side breakdown.
+Each row shows its scoring rule, point weight, status and detail —
+non-10 scores now point directly at the missing rule (typically
+the dual-stack preference going the other way via Happy Eyeballs).
+Scoring computeds derive from the same breakdown arrays — score
+and visible rows cannot drift.
+
+
+---
+
+## v0.8.4.32 (2026-05-13)
 
 ### AmneziaWG icon: tintable silhouette matching the client apps
 

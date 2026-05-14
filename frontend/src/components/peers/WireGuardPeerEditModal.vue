@@ -643,9 +643,25 @@ watch(() => props.open, async (isOpen) => {
         }
       }
 
-      // Determine tunnel type - check BOTH peer_networks (routing interfaces) AND server_networks
-      const isSplitTunnel = (props.peer.server_networks && props.peer.server_networks.trim().length > 0) ||
-                            (props.peer.peer_networks && props.peer.peer_networks.trim().length > 0)
+      // Determine tunnel type — `server_networks` describes what the
+      // CLIENT routes through the VPN, BEFORE excluded-network subtraction.
+      //   - server_networks == "0.0.0.0/0[, ::/0]" → Full Tunnel intent
+      //     (route everything, optionally minus excluded networks)
+      //   - server_networks == specific subnets    → Split Tunnel intent
+      //     (route only those subnets through the VPN)
+      // The previous test treated any non-empty server_networks as split,
+      // which mis-classified Full-Tunnel-with-Excluded peers as split and
+      // suppressed the excluded-networks reload below (Z701). Now we
+      // parse the CIDRs and only call it split when at least one entry
+      // is NOT 0.0.0.0/0 and NOT ::/0. peer_networks (routing-peer
+      // networks behind the peer) keeps its old "non-empty = split"
+      // semantics — those really do imply a specific-subnets split.
+      const fullCatchAllCIDRs = new Set(['0.0.0.0/0', '::/0'])
+      const snRaw = (props.peer.server_networks || '').trim()
+      const snItems = snRaw ? snRaw.split(',').map(s => s.trim()).filter(Boolean) : []
+      const snImpliesSplit = snItems.length > 0 && snItems.some(c => !fullCatchAllCIDRs.has(c))
+      const pnNonEmpty = !!(props.peer.peer_networks && props.peer.peer_networks.trim().length > 0)
+      const isSplitTunnel = snImpliesSplit || pnNonEmpty
 
       // Handle both native API field names (peer_name, allowed_ips) and unified API field names (connection_name, assigned_networks, identifier)
       const peerName = props.peer.peer_name || props.peer.connection_name || ''
@@ -697,16 +713,25 @@ watch(() => props.open, async (isOpen) => {
         }
       }
 
-      // Load excluded networks for full tunnel peers (all interface types)
-      if (formData.value.tunnel_type === 'full') {
-        try {
-          const excludedData = await listPeerExcludedNetworks(props.peer.id)
-          if (excludedData && excludedData.networks && excludedData.networks.length > 0) {
-            formData.value.excluded_networks = excludedData.networks.map(n => n.network).join(', ')
-          }
-        } catch (err) {
-          console.warn('Failed to load excluded networks:', err)
+      // Load excluded networks unconditionally. The previous gate on
+      // tunnel_type === 'full' was wrong in two ways: (a) the tunnel_type
+      // computation above can mis-classify Full-Tunnel-with-Excluded as
+      // split (now fixed), and (b) a peer that already has excluded
+      // networks in DB IS by definition a full-tunnel-with-exclusions
+      // peer — we want those rows to appear in the form regardless of
+      // what the heuristic above decided. If the API returns no rows
+      // (the common split-only case), the field stays empty and the
+      // UI renders the same as before. Defensive: also re-classify the
+      // tunnel as 'full' when we discover excluded rows — the heuristic
+      // never wins against a hard data signal.
+      try {
+        const excludedData = await listPeerExcludedNetworks(props.peer.id)
+        if (excludedData && excludedData.networks && excludedData.networks.length > 0) {
+          formData.value.excluded_networks = excludedData.networks.map(n => n.network).join(', ')
+          formData.value.tunnel_type = 'full'
         }
+      } catch (err) {
+        console.warn('Failed to load excluded networks:', err)
       }
     } catch (err) {
       console.error('Failed to load data:', err)
@@ -847,13 +872,17 @@ const handleSubmit = async () => {
       const currentNetworks = (currentBypass?.networks || []).map(n => n.network)
       const newNetworks = formData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
 
-      // Delete removed networks
+      // Delete removed networks. deletePeerBypassNetwork's second arg is
+      // the CIDR string (it goes into the request body as `network`),
+      // not the row id — the previous `networkEntry.id` caused the
+      // backend to see `network: <numeric>` which matched no row, so
+      // delete-from-edit-modal silently no-op'd and the entries
+      // reappeared next time the modal opened. The Network Access
+      // ("VPN Exit Routing") modal already passed the CIDR correctly,
+      // which is why deletes from THAT path worked.
       for (const network of currentNetworks) {
         if (!newNetworks.includes(network)) {
-          const networkEntry = currentBypass.networks.find(n => n.network === network)
-          if (networkEntry) {
-            await deletePeerBypassNetwork(props.peer.id, networkEntry.id)
-          }
+          await deletePeerBypassNetwork(props.peer.id, network)
         }
       }
 

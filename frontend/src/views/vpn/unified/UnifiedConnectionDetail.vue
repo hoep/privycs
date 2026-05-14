@@ -66,8 +66,11 @@ const fetchConnection = async () => {
   try {
     const response = await getConnection(protocol.value, connectionId.value)
     connection.value = response.data || response
-    // Load excluded networks for OpenVPN clients
-    if (connection.value?.protocol === 'openvpn' && connection.value?.id) {
+    // Load excluded networks for both OpenVPN and WireGuard peers.
+    // peer_bypass_networks with network_type='excluded' is shared across
+    // protocols; the previous OpenVPN-only gate meant WireGuard peers
+    // with excluded networks rendered as if they had none.
+    if (connection.value?.id && (connection.value?.protocol === 'openvpn' || connection.value?.protocol === 'wireguard')) {
       try {
         const exclData = await listPeerExcludedNetworks(connection.value.id)
         excludedNetworks.value = exclData?.networks || []
