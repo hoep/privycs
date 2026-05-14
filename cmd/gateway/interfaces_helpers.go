@@ -177,3 +177,77 @@ func (g *Gateway) GetAgentByID(agentID string) *AgentConnection {
 	}
 	return nil
 }
+
+// interfaceHooks holds the four hook-command strings as they appear in
+// a WireGuard / AmneziaWG .conf — joined by newlines, no surrounding
+// PostUp= / etc. prefix. Each field can be empty if the role+mode
+// combination didn't emit any rules of that flavour.
+type interfaceHooks struct {
+	PreUp    string
+	PostUp   string
+	PreDown  string
+	PostDown string
+}
+
+// extractInterfaceHooksFromConf parses a WG/AWG config string and
+// harvests the PreUp / PostUp / PreDown / PostDown lines as
+// newline-joined blobs ready to write back into the DB columns of
+// the same name. Returns nil only when the input is empty — an
+// otherwise valid conf with no hook lines yields a zero-valued
+// *interfaceHooks (caller's choice whether to write the empties).
+//
+// Why this exists: HandleUpdateInterface generates a fresh conf via
+// generateConfigWithGenerator (which auto-renders Role+Mode-appropriate
+// hooks regardless of req.PostUp) and ships it to the agent — but the
+// subsequent UPDATE-SQL writes req.PostUp into the post_up column. For
+// rows that arrived broken (post_up = NULL in DB, e.g. awgShield1 after
+// an earlier partial-PUT cleared it) the merge can only echo NULL back.
+// Harvesting the just-generated hooks lets the next save heal the row
+// automatically — the operator's next edit+save produces a DB column
+// that matches what the agent actually runs.
+//
+// The parse is lenient: any line starting with `PreUp =`, `PostUp =`,
+// etc. (case-sensitive, optional whitespace around the `=`) gets its
+// RHS appended to the matching bucket with a newline separator.
+// Continuation lines (no `=`) are ignored — wg-quick conf doesn't
+// use them and emitting one back would break the agent's parser.
+func extractInterfaceHooksFromConf(content string) *interfaceHooks {
+	if content == "" {
+		return nil
+	}
+	h := &interfaceHooks{}
+	append := func(dst *string, val string) {
+		val = strings.TrimSpace(val)
+		if val == "" {
+			return
+		}
+		if *dst == "" {
+			*dst = val
+		} else {
+			*dst = *dst + "\n" + val
+		}
+	}
+	for _, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		eq := strings.Index(trimmed, "=")
+		if eq < 0 {
+			continue
+		}
+		key := strings.TrimSpace(trimmed[:eq])
+		val := strings.TrimSpace(trimmed[eq+1:])
+		switch key {
+		case "PreUp":
+			append(&h.PreUp, val)
+		case "PostUp":
+			append(&h.PostUp, val)
+		case "PreDown":
+			append(&h.PreDown, val)
+		case "PostDown":
+			append(&h.PostDown, val)
+		}
+	}
+	return h
+}

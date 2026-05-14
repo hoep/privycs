@@ -600,7 +600,7 @@
                       </div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="flex items-center" :title="getProtocolDisplayName(conn.protocol)">
+                      <div class="flex items-center" :title="getProtocolDisplayName(conn.protocol, conn.obfuscation_enabled)">
                         <!-- AmneziaWG (when parent interface has obfuscation enabled) -->
                         <AmneziaWGIcon v-if="conn.protocol === 'wireguard' && conn.obfuscation_enabled" size-class="h-5 w-5" />
                         <!-- WireGuard Official Logo (brand color: #88171A) -->
@@ -761,7 +761,7 @@
                   <!-- Protocol -->
                   <dt class="sr-only">Protocol</dt>
                   <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
-                    <span>{{ getProtocolDisplayName(conn.protocol) }}</span>
+                    <span>{{ getProtocolDisplayName(conn.protocol, conn.obfuscation_enabled) }}</span>
                   </dd>
 
                   <!-- Interface -->
@@ -2597,10 +2597,12 @@ const availableInterfaces = computed(() => {
 const interfaceLabel = computed(() => filters.interface_name || 'All Interfaces')
 
 // Helper function to get protocol display name
-const getProtocolDisplayName = (protocol) => {
+const getProtocolDisplayName = (protocol, obfuscationEnabled = false) => {
   switch (protocol) {
     case 'wireguard':
-      return 'WireGuard'
+      return obfuscationEnabled ? 'AmneziaWG' : 'WireGuard'
+    case 'amneziawg':
+      return 'AmneziaWG'
     case 'openvpn':
       return 'OpenVPN'
     case 'ipsec':

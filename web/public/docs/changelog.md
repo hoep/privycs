@@ -4,7 +4,132 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.34 (2026-05-14) -- Current Release
+## v0.8.4.36 (2026-05-14) -- Current Release
+
+### Cross-agent AmneziaWG clone end-to-end + routing-policy consistency sweep
+
+Backend-heavy release closing seven distinct issues exposed by an
+actual cross-agent AmneziaWG clone workflow. Every one of them
+prevented the clone or its downstream views from working.
+
+#### Cross-agent clone deploy decrypt — target-key fallback
+
+The migration flow re-encrypts the target row's private-key blob
+with the target agent's encryption key (in `reEncryptKeysForTargetAgent`)
+before the deploy step runs. The deploy step then read that same
+target row but tried to decrypt it with the SOURCE agent's key —
+the wrong key after re-encryption — and failed with
+"message authentication failed". The error blocked the entire
+clone pipeline.
+
+Fix: deploy now tries target-agent-key first (works after re-encrypt),
+falls back to source-agent-key (covers the edge case where re-encrypt
+silently fails), then to the master key. Mirrors the existing PSK
+decrypt path. Was a regression introduced when `reEncryptKeysForTargetAgent`
+landed (commit `0bf6b445`); only manifested when a cross-agent clone
+was actually executed end-to-end with a populated private-key column.
+
+#### Clone now persists systemd_enabled=true after successful autostart enable
+
+The clone INSERT hardcoded `systemd_enabled=false` for the target
+row, then sent `set_interface_autostart` to the target agent. The
+agent ran `systemctl enable awg-quick@<name>` (or wg-quick@ for
+vanilla) and returned success — but the ACK was ignored. DB kept
+`systemd_enabled=false`, UI showed an "autostart disabled" badge
+on an interface that was, in fact, enabled in systemd.
+
+Fix: after successful ACK, UPDATE the target row with
+`systemd_enabled=true`. Same pattern as the dedicated toggle
+endpoint already used.
+
+#### Routing-policy naming drift — global rename to `geo_nearest`
+
+Frontend `InterfaceRoleModeModal` emitted `geo_nearest` as the
+policy ID. Backend `OverlayClientRoutingManager.SelectExitForPeer`
+only accepted `geo` — any AWG interface with the policy hit
+"unknown routing policy: geo_nearest", no `setup_overlay_client_routing`
+command dispatched to the agent, no priority-1000 `ip rule`
+created, and the shield-metrics-collector's filter on that rule
+silently skipped the peer. Active-Shields view therefore omitted
+every obfuscated peer.
+
+Two parallel `geo` constants existed (one in `overlay_client_routing.go`,
+one in `unified_routing_engine.go`) plus thirteen hardcoded
+`"geo"` string literals scattered across writers, comparisons, and
+the `UnifiedPolicyGeoNearest` alias that only existed in two of
+the three switch dispatches. `geo_nearest` is now the single
+canonical name everywhere: constants renamed, switch cases
+collapsed, string literals replaced. DB rows migrated from `geo`
+to `geo_nearest` across `wireguard_interfaces`, `wireguard_peers`,
+`peer_routing_rules`, `openvpn_interfaces`,
+`overlay_shield_connections`, `peer_templates`,
+`openvpn_overlay_clients`, `ipsec_interfaces`. CHECK constraints
+on four tables dropped, rows migrated, constraints re-added with
+`geo_nearest` in the allowed list (order matters — old constraint
+rejected the new value mid-transaction).
+
+#### Shield-connection upsert refreshes routing_policy + routing_via
+
+The `ON CONFLICT DO UPDATE` block listed eighteen columns but
+omitted `routing_policy` and `routing_via`. If the first INSERT
+landed before the per-peer `peer_routing_rules` row existed
+(common race during initial peer enrollment), `getRoutingPolicyForPeer`
+returned empty and the column was set to NULL. Every subsequent
+30-second poll-cycle re-touched the row but left the NULL in
+place forever.
+
+Downstream symptom: the active-shields API SQL scanned the
+NULL via a non-nullable `string` target and threw
+`converting NULL to string is unsupported`, dropping the failing
+row AND every row after it in the same query result. View
+appeared sparse with peers silently missing.
+
+Fix: ON CONFLICT block now refreshes `routing_policy` and
+`routing_via` with `COALESCE(EXCLUDED.x, overlay_shield_connections.x)`
+— prefer the freshly-supplied value, fall back to the existing
+stored value, never overwrite to NULL by accident. SELECT
+likewise wrapped in COALESCE for defense-in-depth on legacy rows.
+
+#### Generator hardening — `%i` substitution + PreDown semantics
+
+`InterfaceConfigGenerator` now uses wg-quick / awg-quick `%i`
+variable substitution for interface-name references in every
+generated PostUp/PostDown command. Previously the interface
+name was hardcoded into the string at generation time, making
+the conf file rename-unsafe and forcing clone-time string
+replacement.
+
+PreDown gained role-aware logic: interface-bound cleanup
+(`ip route del ... dev %i scope link table 100`) now runs in
+PreDown, before `wg-quick down` deletes the link. The previous
+code put it in PostDown with `|| true` swallowing the inevitable
+"Cannot find device" failure when the link was already gone.
+iptables `-D` rules stay in PostDown because they match by
+rule-text-string and work after link delete.
+
+#### AmneziaWG label in unified connections card view
+
+`getProtocolDisplayName` in `UnifiedConnectionsView` returned the
+literal "WireGuard" for obfuscated WG peers. The icon next to it
+was already rendering correctly via the table's separate v-if
+chain that combined `protocol === 'wireguard'` with
+`obfuscation_enabled`, but the prose label was wrong. The
+function now accepts the `obfuscation_enabled` flag as a second
+argument and returns "AmneziaWG" when true. Both call sites
+(row title and card subtitle) updated to pass the flag.
+
+#### Migration code-comment + log-message cleanup
+
+Error message at the migration deploy decrypt point now reports
+both target and source agent IDs and which keys were tried,
+making future "message authentication failed" failures one-line
+diagnosable from the gateway log without re-reading
+`agent_key_manager.go` to figure out which `DecryptWithAnyAgentKey`
+call fired.
+
+---
+
+## v0.8.4.34 (2026-05-14)
 
 ### Peer edit modal — full-tunnel-with-excluded + bypass-delete fixes, plus IPv6 test page score breakdown
 

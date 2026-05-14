@@ -358,7 +358,7 @@ func (g *Gateway) HandleSetUnifiedRoutingPolicy(w http.ResponseWriter, r *http.R
 			`, serverInterfaceID, peerID, req.ExitID)
 		}
 
-	case "geo", "lowest_latency":
+	case "geo_nearest", "lowest_latency":
 		_, err = db.ExecContext(ctx, `
 			INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, enabled)
 			VALUES ($1, $2, $3, true)

@@ -4,7 +4,65 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.34 (2026-05-14) -- Current Release
+## v0.8.4.36 (2026-05-14) -- Current Release
+
+### Cross-agent AmneziaWG clone end-to-end + routing-policy consistency
+
+Backend release closing the issues that prevented an actual
+cross-agent AmneziaWG clone from completing and being visible
+in the management UI.
+
+**Cross-agent clone deploy decrypt with target-key fallback.**
+`reEncryptKeysForTargetAgent` re-encrypts the target row's
+private-key blob with the target agent's key before
+`deployWireguardToAgent` runs. The deploy step then read that
+same row but still decrypted with the source-agent-key, failing
+with "message authentication failed". Now tries target-key first,
+falls back to source-key, then master-key.
+
+**Clone persists `systemd_enabled=true` after autostart ACK.**
+Target row INSERT hardcoded `systemd_enabled=false`. The
+`set_interface_autostart` command did enable the unit on the
+host but the ACK was discarded. UI showed an "autostart disabled"
+badge on an actually-enabled interface. Now UPDATE on success.
+
+**Routing-policy global rename to `geo_nearest`.** Frontend emitted
+`geo_nearest`, backend `OverlayClientRoutingManager` only accepted
+`geo`. Any AWG interface hit "unknown routing policy" → no
+overlay-client-routing setup → no priority-1000 `ip rule` → shield
+collector skipped the peer → not in `/vpn/active-shields`.
+Constants unified, 13 hardcoded `"geo"` literals replaced, DB
+migrated across 8 tables (276+ rows), CHECK constraints rebuilt.
+
+**Shield-connection upsert refreshes `routing_policy` + `routing_via`.**
+`ON CONFLICT DO UPDATE` omitted these two columns. NULL set on
+first INSERT (when `peer_routing_rules` row didn't yet exist)
+stayed NULL forever. Active-Shields SELECT scanned NULL into a
+non-nullable `string` → `converting NULL to string is unsupported`
+→ row dropped + every row after it in the same result set lost.
+Upsert now uses `COALESCE(EXCLUDED.x, table.x)`; SELECT wraps
+COALESCE for defense-in-depth on legacy NULLs.
+
+**Generator `%i` substitution + PreDown semantics.**
+`InterfaceConfigGenerator` switched all hardcoded interface names
+in generated PostUp/PostDown to wg-quick `%i`. PreDown introduced
+for interface-bound cleanup (`ip route del ... dev %i`) so it
+runs before the link is deleted — eliminates the
+`Cannot find device` / `|| true` workaround pattern.
+
+**AmneziaWG label in unified-connections card view.**
+`getProtocolDisplayName` accepts `obfuscation_enabled` second
+arg and returns "AmneziaWG" for obfuscated WG peers. Both call
+sites updated.
+
+**Migration error-log now identifies which keys were tried.**
+"cannot decrypt interface private key" log line now includes both
+target and source agent IDs so future failures are one-line
+diagnosable.
+
+---
+
+## v0.8.4.34 (2026-05-14)
 
 ### Peer edit modal fixes + IPv6 test page score breakdown
 

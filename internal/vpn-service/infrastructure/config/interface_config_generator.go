@@ -109,12 +109,23 @@ func (g *InterfaceConfigGenerator) GenerateInterfaceConfig(iface *entities.VPNIn
 		Peers: []WireGuardPeer{},
 	}
 
-	// Generate Role+Mode specific PostUp/PostDown commands
+	// Generate Role+Mode specific PreDown/PostUp/PostDown commands.
+	// PreDown gets interface-bound cleanup (ip route del with dev %i, sysctl
+	// resets) because wg-quick / awg-quick deletes the link BEFORE PostDown
+	// runs — by that point dev-based commands fail with "Cannot find device".
+	// PostDown keeps iptables -D rules because iptables matches by rule-text
+	// string and works fine after the link is gone.
 	postUp, err := g.GeneratePostUp(iface)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate PostUp commands: %w", err)
 	}
 	config.Interface.PostUp = postUp
+
+	preDown, err := g.GeneratePreDown(iface)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate PreDown commands: %w", err)
+	}
+	config.Interface.PreDown = preDown
 
 	postDown, err := g.GeneratePostDown(iface)
 	if err != nil {
@@ -122,12 +133,14 @@ func (g *InterfaceConfigGenerator) GenerateInterfaceConfig(iface *entities.VPNIn
 	}
 	config.Interface.PostDown = postDown
 
-	// Add custom PreUp/PostUp/PreDown/PostDown if specified
+	// Append user-supplied custom hooks after the auto-generated ones.
 	config.Interface.PreUp = iface.Config.PreUp
 	if len(iface.Config.PostUp) > 0 {
 		config.Interface.PostUp = append(config.Interface.PostUp, iface.Config.PostUp...)
 	}
-	config.Interface.PreDown = iface.Config.PreDown
+	if len(iface.Config.PreDown) > 0 {
+		config.Interface.PreDown = append(config.Interface.PreDown, iface.Config.PreDown...)
+	}
 	if len(iface.Config.PostDown) > 0 {
 		config.Interface.PostDown = append(config.Interface.PostDown, iface.Config.PostDown...)
 	}
@@ -174,7 +187,9 @@ func (g *InterfaceConfigGenerator) GeneratePostUp(iface *entities.VPNInterface) 
 	return commands, nil
 }
 
-// generateServerRolePostUp generates PostUp for Server role (always NAT)
+// generateServerRolePostUp generates PostUp for Server role (always NAT).
+// Uses %i for interface name so the conf is rename-safe (wg-quick/awg-quick
+// substitute %i with the actual interface name at execution time).
 func (g *InterfaceConfigGenerator) generateServerRolePostUp(iface *entities.VPNInterface, externalIf string) []string {
 	var commands []string
 
@@ -195,10 +210,10 @@ func (g *InterfaceConfigGenerator) generateServerRolePostUp(iface *entities.VPNI
 	}
 
 	// Accept forwarding for VPN traffic (IPv4 + IPv6 dual-stack)
-	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -o %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -A FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -A FORWARD -o %s -j ACCEPT", iface.Name))
+	commands = append(commands, "iptables -A FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "iptables -A FORWARD -o %i -j ACCEPT")
+	commands = append(commands, "ip6tables -A FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "ip6tables -A FORWARD -o %i -j ACCEPT")
 
 	return commands
 }
@@ -212,10 +227,10 @@ func (g *InterfaceConfigGenerator) generateRoutingRolePostUp(iface *entities.VPN
 	commands = append(commands, "sysctl -w net.ipv6.conf.all.forwarding=1")
 
 	// Accept forwarding for VPN traffic — IPv4 + IPv6 (but NO MASQUERADE)
-	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -o %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -A FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -A FORWARD -o %s -j ACCEPT", iface.Name))
+	commands = append(commands, "iptables -A FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "iptables -A FORWARD -o %i -j ACCEPT")
+	commands = append(commands, "ip6tables -A FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "ip6tables -A FORWARD -o %i -j ACCEPT")
 
 	// Optional: IPv6 NAT for private→public translations
 	if iface.NATConfig != nil && iface.NATConfig.EnableIPv6NAT {
@@ -235,10 +250,10 @@ func (g *InterfaceConfigGenerator) generateOverlayRolePostUp(iface *entities.VPN
 	commands = append(commands, "sysctl -w net.ipv6.conf.all.forwarding=1")
 
 	// Accept forwarding for VPN traffic (IPv4 + IPv6)
-	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -o %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -A FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -A FORWARD -o %s -j ACCEPT", iface.Name))
+	commands = append(commands, "iptables -A FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "iptables -A FORWARD -o %i -j ACCEPT")
+	commands = append(commands, "ip6tables -A FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "ip6tables -A FORWARD -o %i -j ACCEPT")
 
 	// Overlay+Client mode (exit node): Enable NAT for internet routing
 	if iface.Mode == entities.InterfaceModeClient && iface.NATConfig != nil && iface.NATConfig.EnableIPv4NAT {
@@ -251,6 +266,50 @@ func (g *InterfaceConfigGenerator) generateOverlayRolePostUp(iface *entities.VPN
 			g.getFirstIPv6Subnet(iface.Config.Address), externalIf))
 	}
 
+	return commands
+}
+
+// GeneratePreDown generates PreDown commands — interface-bound cleanup that
+// must run BEFORE the link disappears. wg-quick / awg-quick semantics:
+//
+//	PreDown hooks   ← run first, interface still up
+//	ip link delete  ← kernel removes interface; kernel auto-drops dev-bound routes
+//	(internal DNS + iptables cleanup the tool does itself)
+//	PostDown hooks  ← run last, interface is gone (so `ip route del dev <iface>`
+//	                  fails with "Cannot find device")
+//
+// Anything that references the live device via `dev %i` belongs in PreDown.
+// Per-interface sysctl resets (`net.ipv4.conf.%i.X`) live here too — once
+// the link is gone, /proc/sys/net/ipv4/conf/<iface>/ disappears.
+func (g *InterfaceConfigGenerator) GeneratePreDown(iface *entities.VPNInterface) ([]string, error) {
+	var commands []string
+	switch iface.Role {
+	case entities.InterfaceRoleServer,
+		entities.InterfaceRoleRouting,
+		entities.InterfaceRoleOverlay,
+		entities.InterfaceRoleOverlayProviders:
+		// These roles don't add any `dev %i` cleanup currently.
+	case entities.InterfaceRoleOverlayClients:
+		commands = g.generateOverlayClientsRolePreDown(iface)
+	default:
+		return nil, fmt.Errorf("unsupported interface role: %s", iface.Role)
+	}
+	return commands, nil
+}
+
+// generateOverlayClientsRolePreDown removes the table-100 routes BEFORE the
+// link is deleted. Old code did this in PostDown with `|| true` because
+// the kernel had already cleared the routes when the interface went away —
+// noisy and diagnostic-hostile. Doing it in PreDown removes both the routes
+// and the need for the swallow.
+func (g *InterfaceConfigGenerator) generateOverlayClientsRolePreDown(iface *entities.VPNInterface) []string {
+	var commands []string
+	interfaceSubnet := g.getFirstSubnet(iface.Config.Address)
+	commands = append(commands, fmt.Sprintf("ip route del %s dev %%i scope link table 100", interfaceSubnet))
+	ipv6Subnet := g.getFirstIPv6Subnet(iface.Config.Address)
+	if ipv6Subnet != "" {
+		commands = append(commands, fmt.Sprintf("ip -6 route del %s dev %%i scope link table 100", ipv6Subnet))
+	}
 	return commands
 }
 
@@ -293,7 +352,9 @@ func (g *InterfaceConfigGenerator) GeneratePostDown(iface *entities.VPNInterface
 	return commands, nil
 }
 
-// generateServerRolePostDown generates PostDown for Server role
+// generateServerRolePostDown generates PostDown for Server role.
+// iptables -D matches rules by their string content, so it works after the
+// interface link has been deleted. No `|| true` needed.
 func (g *InterfaceConfigGenerator) generateServerRolePostDown(iface *entities.VPNInterface, externalIf string) []string {
 	var commands []string
 
@@ -302,10 +363,10 @@ func (g *InterfaceConfigGenerator) generateServerRolePostDown(iface *entities.VP
 		g.getFirstSubnet(iface.Config.Address), externalIf))
 
 	// Remove forwarding rules (IPv4 + IPv6)
-	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -o %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -D FORWARD -i %s -j ACCEPT 2>/dev/null || true", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -D FORWARD -o %s -j ACCEPT 2>/dev/null || true", iface.Name))
+	commands = append(commands, "iptables -D FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "iptables -D FORWARD -o %i -j ACCEPT")
+	commands = append(commands, "ip6tables -D FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "ip6tables -D FORWARD -o %i -j ACCEPT")
 
 	// Optional: Remove IPv6 NAT if configured
 	if iface.NATConfig != nil && iface.NATConfig.EnableIPv6NAT {
@@ -321,10 +382,10 @@ func (g *InterfaceConfigGenerator) generateRoutingRolePostDown(iface *entities.V
 	var commands []string
 
 	// Remove forwarding rules (IPv4 + IPv6, no NAT rules to remove)
-	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -o %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -D FORWARD -i %s -j ACCEPT 2>/dev/null || true", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -D FORWARD -o %s -j ACCEPT 2>/dev/null || true", iface.Name))
+	commands = append(commands, "iptables -D FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "iptables -D FORWARD -o %i -j ACCEPT")
+	commands = append(commands, "ip6tables -D FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "ip6tables -D FORWARD -o %i -j ACCEPT")
 
 	// Optional: Remove IPv6 NAT if configured
 	if iface.NATConfig != nil && iface.NATConfig.EnableIPv6NAT {
@@ -340,10 +401,10 @@ func (g *InterfaceConfigGenerator) generateOverlayRolePostDown(iface *entities.V
 	var commands []string
 
 	// Remove forwarding rules (IPv4 + IPv6)
-	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -o %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -D FORWARD -i %s -j ACCEPT 2>/dev/null || true", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -D FORWARD -o %s -j ACCEPT 2>/dev/null || true", iface.Name))
+	commands = append(commands, "iptables -D FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "iptables -D FORWARD -o %i -j ACCEPT")
+	commands = append(commands, "ip6tables -D FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "ip6tables -D FORWARD -o %i -j ACCEPT")
 
 	// Overlay+Client mode (exit node): Remove NAT
 	if iface.Mode == entities.InterfaceModeClient && iface.NATConfig != nil && iface.NATConfig.EnableIPv4NAT {
@@ -351,7 +412,7 @@ func (g *InterfaceConfigGenerator) generateOverlayRolePostDown(iface *entities.V
 			g.getFirstSubnet(iface.Config.Address), externalIf))
 	}
 	if iface.Mode == entities.InterfaceModeClient && iface.NATConfig != nil && iface.NATConfig.EnableIPv6NAT {
-		commands = append(commands, fmt.Sprintf("ip6tables -t nat -D POSTROUTING -s %s -o %s -j MASQUERADE 2>/dev/null || true",
+		commands = append(commands, fmt.Sprintf("ip6tables -t nat -D POSTROUTING -s %s -o %s -j MASQUERADE",
 			g.getFirstIPv6Subnet(iface.Config.Address), externalIf))
 	}
 
@@ -369,10 +430,10 @@ func (g *InterfaceConfigGenerator) generateOverlayProvidersRolePostUp(iface *ent
 	commands = append(commands, "sysctl -w net.ipv6.conf.all.forwarding=1")
 
 	// Accept forwarding for VPN traffic — IPv4 + IPv6 (no NAT - provider handles it)
-	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -o %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -A FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -A FORWARD -o %s -j ACCEPT", iface.Name))
+	commands = append(commands, "iptables -A FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "iptables -A FORWARD -o %i -j ACCEPT")
+	commands = append(commands, "ip6tables -A FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "ip6tables -A FORWARD -o %i -j ACCEPT")
 
 	return commands
 }
@@ -382,10 +443,10 @@ func (g *InterfaceConfigGenerator) generateOverlayProvidersRolePostDown(iface *e
 	var commands []string
 
 	// Remove forwarding rules — IPv4 + IPv6 (no NAT rules to remove)
-	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -i %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -o %s -j ACCEPT", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -D FORWARD -i %s -j ACCEPT 2>/dev/null || true", iface.Name))
-	commands = append(commands, fmt.Sprintf("ip6tables -D FORWARD -o %s -j ACCEPT 2>/dev/null || true", iface.Name))
+	commands = append(commands, "iptables -D FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "iptables -D FORWARD -o %i -j ACCEPT")
+	commands = append(commands, "ip6tables -D FORWARD -i %i -j ACCEPT")
+	commands = append(commands, "ip6tables -D FORWARD -o %i -j ACCEPT")
 
 	return commands
 }
@@ -401,42 +462,31 @@ func (g *InterfaceConfigGenerator) generateOverlayClientsRolePostUp(iface *entit
 
 	// CRITICAL FIX: Allow interface to accept packets destined to local IPs
 	// Without this, packets from overlay clients to server's own IP (e.g., 10.100.10.150) are dropped
-	commands = append(commands, fmt.Sprintf("sysctl -w net.ipv4.conf.%s.accept_local=1", iface.Name))
-	commands = append(commands, fmt.Sprintf("sysctl -w net.ipv4.conf.%s.route_localnet=1", iface.Name))
+	commands = append(commands, "sysctl -w net.ipv4.conf.%i.accept_local=1")
+	commands = append(commands, "sysctl -w net.ipv4.conf.%i.route_localnet=1")
 
 	// CRITICAL FIX: Add route to routing table 100 for this interface's subnet
 	// This fixes asymmetric routing when server replies to overlay clients
 	// (server's local IP 10.100.10.150 has policy routing that uses table 100)
 	interfaceSubnet := g.getFirstSubnet(iface.Config.Address)
-	commands = append(commands, fmt.Sprintf("ip route add %s dev %s scope link table 100 || true", interfaceSubnet, iface.Name))
+	commands = append(commands, fmt.Sprintf("ip route add %s dev %%i scope link table 100", interfaceSubnet))
 
 	// IPv6 routing table 100 entry for dual-stack overlay clients
 	ipv6Subnet := g.getFirstIPv6Subnet(iface.Config.Address)
 	if ipv6Subnet != "" {
-		commands = append(commands, fmt.Sprintf("ip -6 route add %s dev %s scope link table 100 || true", ipv6Subnet, iface.Name))
+		commands = append(commands, fmt.Sprintf("ip -6 route add %s dev %%i scope link table 100", ipv6Subnet))
 	}
 
 	return commands
 }
 
-// generateOverlayClientsRolePostDown generates PostDown for OverlayClients role
+// generateOverlayClientsRolePostDown generates PostDown for OverlayClients role.
+// Note: interface-bound cleanup (ip route del with dev %i) lives in PreDown
+// for this role — see generateOverlayClientsRolePreDown. Only the iptables
+// FORWARD/NAT removal remains here, which works fine after the link is gone.
 func (g *InterfaceConfigGenerator) generateOverlayClientsRolePostDown(iface *entities.VPNInterface, externalIf string) []string {
-	var commands []string
-
-	// Remove routing table 100 entry first (before interface goes down)
-	interfaceSubnet := g.getFirstSubnet(iface.Config.Address)
-	commands = append(commands, fmt.Sprintf("ip route del %s dev %s scope link table 100 || true", interfaceSubnet, iface.Name))
-	// IPv6 routing table 100 cleanup
-	ipv6Subnet := g.getFirstIPv6Subnet(iface.Config.Address)
-	if ipv6Subnet != "" {
-		commands = append(commands, fmt.Sprintf("ip -6 route del %s dev %s scope link table 100 || true", ipv6Subnet, iface.Name))
-	}
-
-	// Then cleanup NAT and FORWARD rules using server role cleanup
-	serverCleanup := g.generateServerRolePostDown(iface, externalIf)
-	commands = append(commands, serverCleanup...)
-
-	return commands
+	// Cleanup NAT and FORWARD rules using server role cleanup.
+	return g.generateServerRolePostDown(iface, externalIf)
 }
 
 // Helper methods

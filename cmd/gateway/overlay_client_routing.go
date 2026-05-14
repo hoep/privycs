@@ -27,7 +27,7 @@ type RoutingPolicy string
 
 const (
 	RoutingPolicyManual        RoutingPolicy = "manual"
-	RoutingPolicyGeo           RoutingPolicy = "geo"
+	RoutingPolicyGeo           RoutingPolicy = "geo_nearest"
 	RoutingPolicyLowestLatency RoutingPolicy = "lowest_latency"
 	RoutingPolicyRoundRobin    RoutingPolicy = "round_robin"
 )

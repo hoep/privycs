@@ -10,7 +10,7 @@ const (
 	ManualPolicy RoutingPolicy = "manual"
 
 	// GeoPolicy - Select exit based on geographic proximity to client
-	GeoPolicy RoutingPolicy = "geo"
+	GeoPolicy RoutingPolicy = "geo_nearest"
 
 	// LowestLatencyPolicy - Select exit with lowest measured latency
 	LowestLatencyPolicy RoutingPolicy = "lowest_latency"

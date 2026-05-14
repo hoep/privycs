@@ -45,7 +45,8 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				osc.exit_latitude, osc.exit_longitude,
 				osc.connection_status, COALESCE(exit_wp.latency_ms, osc.latency_ms) as latency_ms,
 				osc.bandwidth_up_mbps, osc.bandwidth_down_mbps, osc.packet_loss_percent,
-				osc.routing_policy, osc.routing_via,
+				COALESCE(osc.routing_policy, '') as routing_policy,
+				COALESCE(osc.routing_via, '') as routing_via,
 				wi.interface_name, wi.interface_role,
 				osc.connected_at, osc.last_handshake, osc.updated_at,
 				CASE
@@ -493,13 +494,13 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 			`, peerID).Scan(&routingPolicy, &clientCountryCode, &clientLatency)
 
 			if err != nil {
-				logger.Debug("No routing policy found for peer_id %d, using 'geo' as default", peerID)
-				routingPolicy = "geo"
+				logger.Debug("No routing policy found for peer_id %d, using 'geo_nearest' as default", peerID)
+				routingPolicy = "geo_nearest"
 			}
 		}
 	} else {
-		// No peer_id provided, default to 'geo'
-		routingPolicy = "geo"
+		// No peer_id provided, default to 'geo_nearest'
+		routingPolicy = "geo_nearest"
 	}
 
 	logger.Debug("GET /api/v1/vpn/overlay/exit-points (peer_id=%s, routing_policy=%s, client_country=%s, client_latency=%.2f)", peerIDStr, routingPolicy, clientCountryCode, clientLatency)
@@ -507,7 +508,7 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 	var query string
 	var args []interface{}
 
-	if routingPolicy == "geo" && clientCountryCode != "" {
+	if routingPolicy == "geo_nearest" && clientCountryCode != "" {
 		// GEO routing: Try to get exit points in same country first, fallback to nearest by total latency
 		query = `
 			WITH same_country AS (

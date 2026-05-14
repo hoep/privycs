@@ -56,7 +56,7 @@ func (e *UnifiedRoutingEngine) SelectExitForClient(
 	case UnifiedPolicyManual:
 		return e.selectManualExitForClient(ctx, clientID, clientProtocol)
 
-	case UnifiedPolicyGeo, UnifiedPolicyGeoNearest:
+	case UnifiedPolicyGeo:
 		return e.selectGeoExitForClient(ctx, clientID, clientProtocol, agentID, protocolPref)
 
 	case UnifiedPolicyLowestLatency:
@@ -139,7 +139,7 @@ func (e *UnifiedRoutingEngine) selectExitFromPoolForClient(
 		selected = filtered[0]
 		reason = fmt.Sprintf("pool: lowest latency (%.1fms)", selected.LatencyMs)
 
-	case UnifiedPolicyGeo, UnifiedPolicyGeoNearest:
+	case UnifiedPolicyGeo:
 		// Get client's country for geo matching
 		clientCountry := e.getClientCountryForCrossProtocol(ctx, clientID, clientProtocol)
 		if clientCountry != "" {

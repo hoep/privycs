@@ -721,22 +721,47 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 	}
 
 	// Decrypt interface private key before building config for the agent.
-	// Try: source agent key (all versions) → master key → generate new key pair.
-	// Overlay provider interfaces may not have a real private key (no WG interface on host).
+	// Order matters: after reEncryptKeysForTargetAgent has run (line ~648 in
+	// CloneAndDeploy), the target row's blob is encrypted with the TARGET
+	// agent's key, NOT the source agent's. Old code used sourceAgentID only
+	// which silently broke cross-agent clones in 0bf6b445 when re-encryption
+	// was introduced. Try TARGET first, then SOURCE as fallback (covers the
+	// edge case where re-encrypt failed and target row still holds the
+	// source-encrypted blob), then master key.
 	privateKey := privateKeyEncrypted
 	if privateKeyEncrypted != "" {
-		decrypted, decErr := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(sourceAgentID, privateKeyEncrypted)
+		decrypted, decErr := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(agentID, privateKeyEncrypted)
 		if decErr != nil {
-			logger.Info("[MigrationService] DecryptWithAnyAgentKey failed for %s: %v, trying master key", sourceAgentID, decErr)
+			decrypted, decErr = ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(sourceAgentID, privateKeyEncrypted)
+		}
+		if decErr != nil {
+			logger.Info("[MigrationService] DecryptWithAnyAgentKey failed for target=%s and source=%s: %v, trying master key", agentID, sourceAgentID, decErr)
 			decrypted, decErr = ms.gateway.agentKeyManager.decryptKey(privateKeyEncrypted)
 		}
 		if decErr != nil {
-			logger.Info("[MigrationService] ERROR: All decryption methods failed for interface private key (source=%s, encrypted=%s...): %v", sourceAgentID, privateKeyEncrypted[:20], decErr)
-			return fmt.Errorf("cannot decrypt interface private key from source agent %s: %w", sourceAgentID, decErr)
+			logger.Info("[MigrationService] ERROR: All decryption methods failed for interface private key (target=%s, source=%s, encrypted=%s...): %v", agentID, sourceAgentID, privateKeyEncrypted[:20], decErr)
+			return fmt.Errorf("cannot decrypt interface private key (target=%s, source=%s): %w", agentID, sourceAgentID, decErr)
 		} else {
 			privateKey = decrypted
 		}
 	}
+
+	// Hard-fail when the source has no usable private key. This catches the
+	// data-state where the encrypted column is empty (e.g. an interface
+	// whose keypair was rotated out-of-band, only the cleartext written to
+	// the agent's conf file but never re-encrypted into DB). Emitting
+	// `PrivateKey =` with no value produced a broken target conf that
+	// wg-quick/awg-quick rejected with "Configuration parsing error" —
+	// migration looked like it half-worked but actually left a zombie row.
+	if privateKey == "" {
+		return fmt.Errorf("source interface has no stored private key — clone requires the source keypair to be re-encrypted into DB first (interface %d, source agent %s)", interfaceID, sourceAgentID)
+	}
+
+	// Load interface_role up-front — the peer-render loop below needs it to
+	// decide whether to emit Endpoint lines for each [Peer] block. The same
+	// variable is also used later in the deploy branch.
+	var interfaceRole string
+	_ = db.QueryRowContext(ctx, `SELECT COALESCE(interface_role, 'server') FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
 
 	// Read peers (decrypt preshared_key_encrypted for config)
 	peerRows, err := db.QueryContext(ctx, `
@@ -762,9 +787,13 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 		var p peerData
 		var pskEncrypted string
 		peerRows.Scan(&p.PublicKey, &p.PeerName, &pskEncrypted, &p.Endpoint, &p.AllowedIPs, &p.PersistentKeepalive)
-		// Decrypt PSK: try all source agent keys (including inactive), then master key
+		// Decrypt PSK: same target-first/source-fallback/master-fallback chain
+		// as the interface key above. reEncryptKeysForTargetAgent re-encrypts
+		// peer PSKs with the target agent key after the migration INSERT.
 		if pskEncrypted != "" {
-			if decPSK, err := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(sourceAgentID, pskEncrypted); err == nil {
+			if decPSK, err := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(agentID, pskEncrypted); err == nil {
+				p.PresharedKey = decPSK
+			} else if decPSK, err := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(sourceAgentID, pskEncrypted); err == nil {
 				p.PresharedKey = decPSK
 			} else if decPSK, err := ms.gateway.agentKeyManager.decryptKey(pskEncrypted); err == nil {
 				p.PresharedKey = decPSK
@@ -863,23 +892,31 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 			}
 		}
 	}
+	// Endpoint in a SERVER-side [Peer] block only makes sense when the
+	// gateway acts as a CLIENT to that peer — i.e. overlay_providers
+	// interfaces, where each peer IS the external VPN exit and we need
+	// to initiate handshakes outward. For every other role (overlay_clients,
+	// server, routing) the server waits for the peer to initiate and the
+	// kernel auto-learns the endpoint from the first valid handshake.
+	// Copying the source peer's stale endpoint into the target's [Peer]
+	// block makes the target server attempt outbound handshakes against
+	// whatever IP the kernel last saw — usually the wrong NAT IP, often
+	// even the gateway's own address from earlier buggy flows. Just omit.
+	emitPeerEndpoint := interfaceRole == "overlay_providers"
+
 	for _, p := range peers {
 		config += fmt.Sprintf("\n[Peer]\nPublicKey = %s\n", p.PublicKey)
 		if p.PresharedKey != "" {
 			config += fmt.Sprintf("PresharedKey = %s\n", p.PresharedKey)
 		}
 		config += fmt.Sprintf("AllowedIPs = %s\n", p.AllowedIPs)
-		if p.Endpoint != "" {
+		if emitPeerEndpoint && p.Endpoint != "" {
 			config += fmt.Sprintf("Endpoint = %s\n", p.Endpoint)
 		}
 		if p.PersistentKeepalive > 0 {
 			config += fmt.Sprintf("PersistentKeepalive = %d\n", p.PersistentKeepalive)
 		}
 	}
-
-	// Check interface role to determine deployment strategy
-	var interfaceRole string
-	db.QueryRowContext(ctx, `SELECT COALESCE(interface_role, 'server') FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
 
 	if interfaceRole == "overlay_providers" {
 		// Overlay provider interfaces do NOT run as a host WG interface.
@@ -892,11 +929,18 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 		go ms.gateway.sendOverlayPeersToAgent(agent)
 		time.Sleep(2 * time.Second)
 	} else {
-		// Standard interface: write config file and start via wg-quick
+		// Standard interface: write config file and start via wg-quick or
+		// awg-quick depending on the variant. Without passing
+		// obfuscation_enabled, the agent defaults to vanilla wg-quick —
+		// `wg setconf` then chokes on the AmneziaWG-specific fields
+		// (`Line unrecognized: Jc=`) and rolls back the deploy. Carrying
+		// the flag through here is the same fix pattern as the
+		// set_interface_autostart and HandleUpdateInterface paths.
 		configTimeout := 60*time.Second + time.Duration(len(peers))*time.Second
 		_, err = ms.gateway.SendCommandAndWait(agentID, "update_wireguard_config", map[string]interface{}{
-			"interface": name,
-			"config":    config,
+			"interface":           name,
+			"config":              config,
+			"obfuscation_enabled": obfuscationEnabled,
 		}, configTimeout)
 		if err != nil {
 			return fmt.Errorf("update_wireguard_config failed: %w", err)
@@ -911,11 +955,23 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 			// and pass obfuscation_enabled so the agent picks awg-quick@ for
 			// AWG interfaces. The previous "interface"/"enabled" keys were
 			// silently no-ops on the agent side.
-			ms.gateway.SendCommandAndWait(agentID, "set_interface_autostart", map[string]interface{}{
+			if _, autostartErr := ms.gateway.SendCommandAndWait(agentID, "set_interface_autostart", map[string]interface{}{
 				"interface_name":      name,
 				"autostart":           true,
 				"obfuscation_enabled": obfuscationEnabled,
-			}, 10*time.Second)
+			}, 10*time.Second); autostartErr == nil {
+				// Mirror the host state into DB. The clone INSERT seeds
+				// systemd_enabled=false because the symlink doesn't exist yet;
+				// after the agent runs `systemctl enable`, the DB must catch up
+				// or the UI shows a stale autostart-disabled badge.
+				if _, dbErr := db.ExecContext(ctx,
+					`UPDATE wireguard_interfaces SET systemd_enabled = true WHERE id = $1`,
+					interfaceID); dbErr != nil {
+					logger.Warning("Failed to persist systemd_enabled=true after migration for interface %d: %v", interfaceID, dbErr)
+				}
+			} else {
+				logger.Warning("set_interface_autostart failed for interface %d (%s): %v — DB systemd_enabled left at false", interfaceID, name, autostartErr)
+			}
 		}
 
 		db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)

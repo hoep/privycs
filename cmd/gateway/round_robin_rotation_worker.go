@@ -681,7 +681,7 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 	var peers []PeerRotationInfo
 	for rows.Next() {
 		var peer PeerRotationInfo
-		peer.RoutingPolicy = "geo"
+		peer.RoutingPolicy = "geo_nearest"
 		var regionNull, serverNetworksNull, clientCountryNull sql.NullString
 		var intervalNull sql.NullInt32
 		var providerInterfaceIDNull sql.NullInt64
@@ -860,7 +860,7 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 		"client_allowed_ip":   extractFirstIP(peer.ClientAllowedIP),
 		"region":              peer.Region,
 		"server_networks":     peer.ServerNetworks,
-		"routing_policy":      "geo",
+		"routing_policy":      "geo_nearest",
 		"latency_ms":          bestExitLatency,
 		"latency_improvement": latencyImprovement,
 		"pushed_dns":          w.loadInterfacePushDNS(ctx, peer.ClientInterfaceID),

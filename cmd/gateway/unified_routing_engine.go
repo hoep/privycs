@@ -90,8 +90,7 @@ type UnifiedRoutingPolicy string
 
 const (
 	UnifiedPolicyManual        UnifiedRoutingPolicy = "manual"
-	UnifiedPolicyGeo           UnifiedRoutingPolicy = "geo"
-	UnifiedPolicyGeoNearest    UnifiedRoutingPolicy = "geo_nearest" // Alias for geo
+	UnifiedPolicyGeo           UnifiedRoutingPolicy = "geo_nearest"
 	UnifiedPolicyLowestLatency UnifiedRoutingPolicy = "lowest_latency"
 	UnifiedPolicyRoundRobin    UnifiedRoutingPolicy = "round_robin"
 )
@@ -166,7 +165,7 @@ func (e *UnifiedRoutingEngine) SelectExitWithPool(
 	case UnifiedPolicyManual:
 		return e.selectManualExit(ctx, clientPeerID)
 
-	case UnifiedPolicyGeo, UnifiedPolicyGeoNearest:
+	case UnifiedPolicyGeo:
 		return e.selectGeoExit(ctx, clientPeerID, agentID, protocolPref)
 
 	case UnifiedPolicyLowestLatency:
@@ -1157,7 +1156,7 @@ func (e *UnifiedRoutingEngine) selectExitFromUnifiedPool(
 		selected = filtered[0] // Already sorted by priority then latency
 		reason = fmt.Sprintf("pool: lowest latency (%.1fms)", selected.LatencyMs)
 
-	case UnifiedPolicyGeo, UnifiedPolicyGeoNearest:
+	case UnifiedPolicyGeo:
 		clientCountry := e.getClientCountryCode(ctx, clientPeerID)
 		if clientCountry != "" {
 			for _, exit := range filtered {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/logger"
@@ -71,6 +72,14 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 		// warning modal compares pre-edit vs post-edit on submit.
 		ObfuscationEnabled bool            `json:"obfuscation_enabled"`
 		ObfuscationConfig  json.RawMessage `json:"obfuscation_config,omitempty"`
+		// NAT configuration — derived from PostUp commands at request time,
+		// not stored in DB. Without this the edit modal's NAT-IPv6 toggle
+		// always read `undefined → false` and the operator's actual NAT-v6
+		// MASQUERADE rules looked like the toggle was off. The legacy
+		// HandleGetInterface (in interfaces_api.go) computed this but the
+		// route `/api/v1/interfaces/{id}` actually dispatches to THIS
+		// unified handler, so the legacy detection never ran.
+		NATConfig *NATConfigResponse `json:"nat_config,omitempty"`
 	}
 
 	// Probe wireguard first. WG has fewer columns than OpenVPN — no
@@ -167,6 +176,25 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			if len(obfuscationConfig) > 0 {
 				iface.ObfuscationConfig = json.RawMessage(obfuscationConfig)
 			}
+
+			// Derive NAT state from PostUp content. ip4tables/ip6tables
+			// MASQUERADE rules are the source of truth — there's no DB
+			// column for the v4/v6 toggles. Mirrors the same detection in
+			// interfaces_api.go HandleGetInterface (unused-by-route path).
+			// PostUp is stored newline-separated, NOT comma-separated, so
+			// strings.Split on "\n" — splitAndTrim (used for address/dns
+			// above) is comma-aware and would return the whole blob as one
+			// element here, defeating the per-line regex match.
+			if postUp.String != "" {
+				natService := NewNATPreservationService()
+				detection := natService.DetectNATFromPostUp(strings.Split(postUp.String, "\n"))
+				iface.NATConfig = &NATConfigResponse{
+					EnableIPv4NAT:     detection.HasIPv4NAT,
+					EnableIPv6NAT:     detection.HasIPv6NAT,
+					ExternalInterface: detection.ExternalInterface,
+				}
+			}
+
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(iface)
 			return

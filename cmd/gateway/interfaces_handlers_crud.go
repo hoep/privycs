@@ -36,14 +36,16 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	var existingAddress, existingDNS, existingDescription string
 	var existingAutostart bool
 	var existingPreUp, existingPostUp, existingPreDown, existingPostDown string
-	var existingRole, existingMode string
+	var existingRole, existingMode, existingRoutingPolicy string
+	var existingProviderID sql.NullInt64
 	err := g.dbManager.GetDB().QueryRowContext(r.Context(),
 		`SELECT agent_id, interface_name, private_key_encrypted,
 		 COALESCE(listen_port, 0), COALESCE(mtu, 0), COALESCE(fw_mark, 0),
 		 COALESCE(address, ''), COALESCE(dns, ''), COALESCE(description, ''),
 		 COALESCE(autostart, false),
 		 COALESCE(pre_up, ''), COALESCE(post_up, ''), COALESCE(pre_down, ''), COALESCE(post_down, ''),
-		 COALESCE(interface_role, ''), COALESCE(interface_mode, '')
+		 COALESCE(interface_role, ''), COALESCE(interface_mode, ''),
+		 overlay_provider_interface_id, COALESCE(overlay_routing_policy, '')
 		 FROM wireguard_interfaces WHERE id = $1`,
 		interfaceID,
 	).Scan(&agentID, &interfaceName, &privateKeyEncrypted,
@@ -51,7 +53,8 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		&existingAddress, &existingDNS, &existingDescription,
 		&existingAutostart,
 		&existingPreUp, &existingPostUp, &existingPreDown, &existingPostDown,
-		&existingRole, &existingMode)
+		&existingRole, &existingMode,
+		&existingProviderID, &existingRoutingPolicy)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -117,6 +120,33 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 	if req.InterfaceMode == "" {
 		req.InterfaceMode = existingMode
+	}
+	// Hook fields (PreUp / PostUp / PreDown / PostDown) and overlay-routing
+	// fields are likewise omitted from partial PUTs but absolutely must round-
+	// trip — the agent-push UPDATE further below writes them directly (no
+	// COALESCE) so an empty req would clobber the DB and leave the interface
+	// without its overlay_clients PostUp lines, breaking source-routing on
+	// next agent restart. Net-effect for AmneziaWG interfaces in particular
+	// was: post_up = NULL, overlay_provider_interface_id = NULL, edit modal
+	// showed empty even though wgShield1's vanilla-WG twin worked fine.
+	if req.PreUp == "" {
+		req.PreUp = existingPreUp
+	}
+	if req.PostUp == "" {
+		req.PostUp = existingPostUp
+	}
+	if req.PreDown == "" {
+		req.PreDown = existingPreDown
+	}
+	if req.PostDown == "" {
+		req.PostDown = existingPostDown
+	}
+	if req.OverlayRoutingPolicy == "" {
+		req.OverlayRoutingPolicy = existingRoutingPolicy
+	}
+	if req.OverlayProviderInterfaceID == nil && existingProviderID.Valid {
+		id := int(existingProviderID.Int64)
+		req.OverlayProviderInterfaceID = &id
 	}
 
 	// Role+Mode validation. We only re-validate when the operator actually
@@ -209,6 +239,23 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		req.PreDown == existingPreDown &&
 		req.PostDown == existingPostDown
 
+	// One-shot heal path for rows whose post_up column is empty even though
+	// the role+mode demands hook commands. Historically partial PUTs could
+	// clear post_up by sending an empty body field — once the column was
+	// NULL, the next "no-op" save would short-circuit to the DB-only branch
+	// (because req.PostUp == existingPostUp == "") and we never regenerated
+	// the hooks. Force the full agent-push + hooks-extraction path whenever
+	// an overlay_clients/server-style role meets an empty stored post_up,
+	// so the next save in the UI heals the row automatically. Pure-client
+	// roles do not emit PostUp from the role generator and stay on the
+	// DB-only branch (no change for those).
+	roleNeedsPostUp := req.InterfaceRole == "overlay_clients" ||
+		req.InterfaceRole == "server" ||
+		req.InterfaceRole == "routing"
+	if dbOnlyChange && roleNeedsPostUp && existingPostUp == "" {
+		dbOnlyChange = false
+	}
+
 	if dbOnlyChange {
 		logger.Info("WireGuard interface %s: DB-only change detected, skipping agent restart", interfaceName)
 		// Update only DB fields without touching the running interface
@@ -283,6 +330,31 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		logger.Error("Failed to build WireGuard config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate interface configuration", err)
 		return
+	}
+
+	// Recover Pre/Post hooks from the freshly-generated config so the DB
+	// row stays consistent with what the agent actually applied.
+	//
+	// The generator at generateConfigWithGenerator() deliberately ignores
+	// any DB-stored Pre/Post commands and rebuilds them from Role+Mode
+	// (so v0.8.3.x duplicate-MASQUERADE bugs cannot recur). That's the
+	// right move for the agent push — but the subsequent UPDATE-SQL
+	// further down writes req.PostUp directly into the DB column. If
+	// req.PostUp was empty (partial-PUT) the merge above pulls in the
+	// existing DB value — but for the historical-broken case where the
+	// DB column is already empty (awgShield1 was the case), the merge
+	// can only echo empty back. Net result: agent gets the correct
+	// PostUp, DB gets emptied again, next PUT cycle starts from null.
+	//
+	// Parse the just-rendered configContent and harvest the Pre/Post
+	// lines back into req so the UPDATE writes the truth, not the
+	// pre-merge zero-value. Idempotent on healthy rows (overwrites with
+	// the same values the merge already set).
+	if extracted := extractInterfaceHooksFromConf(configContent); extracted != nil {
+		req.PreUp = extracted.PreUp
+		req.PostUp = extracted.PostUp
+		req.PreDown = extracted.PreDown
+		req.PostDown = extracted.PostDown
 	}
 
 	// CRITICAL: Append existing peers from DB to the generated config.

@@ -235,6 +235,8 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 			exit_city = EXCLUDED.exit_city,
 			exit_latitude = EXCLUDED.exit_latitude,
 			exit_longitude = EXCLUDED.exit_longitude,
+			routing_policy = COALESCE(EXCLUDED.routing_policy, overlay_shield_connections.routing_policy),
+			routing_via = COALESCE(EXCLUDED.routing_via, overlay_shield_connections.routing_via),
 			last_handshake = EXCLUDED.last_handshake,
 			updated_at = NOW()
 	`

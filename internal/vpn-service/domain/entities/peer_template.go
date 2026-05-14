@@ -272,12 +272,12 @@ func ValidateRoutingPolicy(policy string) error {
 	}
 	validPolicies := map[string]bool{
 		"manual":         true,
-		"geo":            true,
+		"geo_nearest":    true,
 		"lowest_latency": true,
 		"round_robin":    true,
 	}
 	if !validPolicies[policy] {
-		return fmt.Errorf("invalid routing policy: %s (must be 'manual', 'geo', 'lowest_latency', or 'round_robin')", policy)
+		return fmt.Errorf("invalid routing policy: %s (must be 'manual', 'geo_nearest', 'lowest_latency', or 'round_robin')", policy)
 	}
 	return nil
 }

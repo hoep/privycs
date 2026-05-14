@@ -141,7 +141,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
 import {
   Switch,
   Disclosure,
@@ -155,42 +155,60 @@ import {
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
 import { getRecommendedObfuscation } from '@/services/interfacesApi'
 
-// Tiny inline number-input — DRYs the per-field markup.
-const NumericField = {
+// Tiny inline field components. Wrapped in defineComponent + render
+// function (h) because:
+//   1. The Vue 3 production build ships WITHOUT the template-compiler,
+//      so the `template: \`...\`` form here used to silently render
+//      nothing in the deployed bundle (works in dev, breaks in prod).
+//   2. <script setup> auto-resolves component references in the template
+//      against the binding's IDENTITY — defineComponent makes that
+//      explicit and forwards a proper component object so the compile-
+//      time bindings hook attaches without a "Failed to resolve component"
+//      warning. The previous bare-const-object form depended on Vue's
+//      best-effort fallback which works in dev but skips in prod builds.
+// Both side-effects produced the same user-visible symptom: the headers
+// (Junk Traffic, Padding, Dynamic Magic Headers, Mimicry Packets) showed
+// up but no input fields underneath, because the unresolved <NumericField/>
+// / <TextField/> tags were left as unknown HTML elements.
+const NumericField = defineComponent({
   props: ['modelValue', 'label', 'min', 'max', 'hint'],
   emits: ['update:modelValue'],
-  template: `
-    <label class="block">
-      <span class="block text-xs font-medium text-text-secondary">{{ label }}</span>
-      <input
-        type="number"
-        :min="min"
-        :max="max"
-        :value="modelValue"
-        @input="$emit('update:modelValue', $event.target.value === '' ? 0 : Number($event.target.value))"
-        class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm px-2 py-1.5"
-      />
-      <span v-if="hint" class="block mt-0.5 text-[10px] text-text-secondary">{{ hint }}</span>
-    </label>
-  `,
-}
+  setup(props, { emit }) {
+    return () =>
+      h('label', { class: 'block' }, [
+        h('span', { class: 'block text-xs font-medium text-text-secondary' }, props.label),
+        h('input', {
+          type: 'number',
+          min: props.min,
+          max: props.max,
+          value: props.modelValue,
+          onInput: (e) => emit('update:modelValue', e.target.value === '' ? 0 : Number(e.target.value)),
+          class: 'mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm px-2 py-1.5',
+        }),
+        props.hint
+          ? h('span', { class: 'block mt-0.5 text-[10px] text-text-secondary' }, props.hint)
+          : null,
+      ])
+  },
+})
 
-const TextField = {
+const TextField = defineComponent({
   props: ['modelValue', 'label', 'placeholder'],
   emits: ['update:modelValue'],
-  template: `
-    <label class="block">
-      <span class="block text-xs font-medium text-text-secondary">{{ label }}</span>
-      <input
-        type="text"
-        :value="modelValue"
-        :placeholder="placeholder"
-        @input="$emit('update:modelValue', $event.target.value)"
-        class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm px-2 py-1.5 font-mono text-xs"
-      />
-    </label>
-  `,
-}
+  setup(props, { emit }) {
+    return () =>
+      h('label', { class: 'block' }, [
+        h('span', { class: 'block text-xs font-medium text-text-secondary' }, props.label),
+        h('input', {
+          type: 'text',
+          value: props.modelValue,
+          placeholder: props.placeholder,
+          onInput: (e) => emit('update:modelValue', e.target.value),
+          class: 'mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm px-2 py-1.5 font-mono text-xs',
+        }),
+      ])
+  },
+})
 
 const props = defineProps({
   // {
