@@ -484,7 +484,7 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 			// IMPORTANT: Use ORDER BY updated_at DESC to get the LATEST location
 			// Fixes bug where old US location was used instead of current AT location
 			err := g.dbManager.GetDB().QueryRowContext(ctx, `
-				SELECT COALESCE(routing_policy, 'geo'),
+				SELECT COALESCE(routing_policy, 'geo_nearest'),
 				       COALESCE(client_country_code, ''),
 				       COALESCE(latency_ms, 0)
 				FROM overlay_shield_connections

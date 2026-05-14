@@ -122,7 +122,12 @@ func (m *OverlayClientRoutingManager) SelectExitForPeerWithPool(
 		return m.selectRoundRobinExit(ctx, clientPeerID, providerInterfaceID)
 
 	default:
-		return nil, fmt.Errorf("unknown routing policy: %s", policy)
+		// Defensive fallback: an unknown policy string should NEVER take
+		// the routing offline. Log a warning so the drift is visible in
+		// ops logs and fall back to lowest-latency selection so the peer
+		// still gets a working exit.
+		logger.Warning("[RoutingManager] Unknown routing policy %q for peer %d — falling back to lowest_latency", policy, clientPeerID)
+		return m.selectLowestLatencyExit(ctx, clientPeerID, providerInterfaceID)
 	}
 }
 

@@ -4,7 +4,92 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.36 (2026-05-14) -- Current Release
+## v0.8.4.37 (2026-05-14) -- Current Release
+
+### Cross-protocol routing trigger + routing-policy consistency completion
+
+Follow-up release closing the silent-fail in cross-protocol routing
+setup that v0.8.4.36's policy-consistency sweep exposed, plus the
+remaining frontend `geo` defaults that v0.8.4.36's backend rename
+missed.
+
+#### Cross-protocol auto-routing now works (WG-client → OpenVPN/IPSec exit)
+
+When a WireGuard peer's auto-selected exit was OpenVPN (because the
+overlay-provider's pool exposes cross-protocol exits), the
+gateway's `triggerRoutingUpdate` silently failed: it JOINs
+`wireguard_peers ON ep.id = exit.ExitPeerID`, but the exit's ID is
+an `openvpn_overlay_exits.id`, not a `wireguard_peers.id`. Query
+returned no rows, the setup command was never dispatched, no
+priority-1000 ip-rule was created on the host, and the peer ran
+without any exit routing — its traffic fell through to the host's
+default route. Symmetric path for OpenVPN-client → WG-exit was
+already wired (uses `apply_cross_protocol_routing` + the existing
+agent-side `applyCrossProtocolRoutingCommand` handler).
+
+Fix: in `autoCreateWireGuardRoutingRule`, branch on `exit.ExitProtocol`.
+WG exit → existing `triggerRoutingUpdate`. Non-WG exit → new
+`triggerCrossProtocolRoutingForWGPeer` which looks up the OpenVPN
+exit's namespace/veth via `UnifiedRoutingEngine.getExitByID`,
+builds the routing command via the existing
+`BuildRoutingCommand`, and sends `apply_cross_protocol_routing`
+to the target agent. WG and OpenVPN client-direction now have
+fully symmetric auto-routing paths.
+
+`triggerRoutingUpdate`'s WG-only JOIN also gained a loud ERROR
+log when it hits the no-rows case, so future cross-protocol drift
+(e.g. a new exit type) stops being invisible.
+
+#### Defensive fallback for unknown routing policies
+
+The three routing engines (`OverlayClientRoutingManager`,
+`UnifiedRoutingEngine`, `UnifiedRoutingEngine` cross-protocol)
+previously returned `unknown routing policy: <x>` and aborted exit
+selection entirely when the policy string didn't match a known
+constant. A typo, a partial migration, or any future drift
+between frontend/backend/DB took the routing pipeline offline for
+the affected peer.
+
+All three switch defaults now: warn-log the unknown value AND
+fall back to `lowest_latency` selection. The peer still gets a
+working exit; the operator still gets a visible log to chase the
+drift.
+
+#### Frontend `geo` → `geo_nearest` rename completion
+
+v0.8.4.36's backend sweep canonicalized `geo_nearest` everywhere
+in Go-side code and migrated DB rows. Two frontend code paths
+were missed:
+
+- `PeerTemplateModal.vue` had four `routing_policy: 'geo'` references
+  (default form, dropdown option value, edit-fallback, reset-form).
+  Templates created since v0.8.4.36 still wrote `'geo'` into
+  `peer_routing_rules.routing_policy` because the modal POST
+  payload carried the legacy literal.
+- `PeerRoutingConfig.vue` had a `normalizePolicy()` helper that
+  actively mapped `geo_nearest → geo` — i.e. it was downgrading
+  the canonical value back to the legacy one before sending to
+  the API. Direction now reversed: `geo → geo_nearest` (defensive
+  for legacy template payloads).
+- The dropdown option in PeerRoutingConfig also changed value
+  from `'geo'` to `'geo_nearest'` to match.
+
+Six remaining backend `'geo'` string-literals in non-routing
+contexts (workers, clone-readback COALESCE defaults) replaced
+with `'geo_nearest'` for full consistency.
+
+#### Migration error-log now includes both decrypt key candidates
+
+The migration "cannot decrypt interface private key" error path
+now reports both the target and source agent IDs and which keys
+were tried, so future failures can be diagnosed from one log
+line. (Already shipped in v0.8.4.36 but called out here for
+completeness — it directly helped debug the cross-protocol
+silent-fail that triggered this release.)
+
+---
+
+## v0.8.4.36 (2026-05-14)
 
 ### Cross-agent AmneziaWG clone end-to-end + routing-policy consistency sweep
 

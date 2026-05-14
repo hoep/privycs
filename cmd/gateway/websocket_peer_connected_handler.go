@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -402,9 +403,89 @@ func (g *Gateway) autoCreateWireGuardRoutingRule(ctx context.Context, agentID st
 	logger.Info("Auto-created routing rule for peer %d (%s): policy=%s, exit=%d (%s, protocol=%s, reason=%s)",
 		peerID, peerName, policy, exit.ExitPeerID, exit.ExitPeerName, exitProtocol, exit.SelectionReason)
 
-	// Trigger routing setup on agent
-	g.triggerRoutingUpdate(ctx, peerID, exit.ExitPeerID, interfaceID)
+	// Trigger routing setup on agent — branch on exit protocol.
+	// triggerRoutingUpdate is WireGuard-exit-only (JOINs on wireguard_peers).
+	// For OpenVPN / IPSec exits we use the cross-protocol command path that
+	// is already wired in the OpenVPN-client-connected handler (and which
+	// the agent implements via applyCrossProtocolRoutingCommand).
+	if exitProtocol == "wireguard" {
+		g.triggerRoutingUpdate(ctx, peerID, exit.ExitPeerID, interfaceID)
+	} else {
+		g.triggerCrossProtocolRoutingForWGPeer(ctx, agentID, peerID, exit.ExitPeerID, exitProtocol, interfaceID)
+	}
 
 	// Log the event
 	g.logAutoRoutingEvent(ctx, agentID, peerID, exit.ExitPeerID, string(policy), endpointIP)
+}
+
+// triggerCrossProtocolRoutingForWGPeer sends an apply_cross_protocol_routing
+// command to the agent for a WireGuard client peer whose selected exit is
+// NOT WireGuard (currently: OpenVPN). It mirrors the existing
+// OpenVPN-client → WireGuard-exit path used in websocket_openvpn_client_connected_handler.go,
+// but adapted for WG-client direction. Without this branch the
+// auto-routing flow silently failed for any WG-peer routed to an OpenVPN
+// exit because triggerRoutingUpdate's wireguard_peers JOIN returned no
+// rows, dropping the entire setup_overlay_client_routing command.
+func (g *Gateway) triggerCrossProtocolRoutingForWGPeer(
+	ctx context.Context,
+	agentID string,
+	clientPeerID, exitID int,
+	exitProtocol string,
+	serverInterfaceID int,
+) {
+	routingEngine := g.getUnifiedRoutingEngine()
+	if routingEngine == nil {
+		logger.Error("[CrossProtocol-Auto] Unified routing engine not available, cannot set up cross-protocol routing for WG peer %d", clientPeerID)
+		return
+	}
+
+	// Look up exit details (namespace, veth, tunnel_ip) for the non-WG exit.
+	exitSelection, err := routingEngine.getExitByID(ctx, exitID, ExitProtocol(exitProtocol))
+	if err != nil {
+		logger.Error("[CrossProtocol-Auto] Failed to look up %s exit %d for WG peer %d: %v", exitProtocol, exitID, clientPeerID, err)
+		return
+	}
+
+	// Get the client peer's tunnel IP (first /32 from allowed_ips). The
+	// agent uses this as the rule-source IP and as the bypass-anchor.
+	var clientNetwork string
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT COALESCE(wg_interface_ip, SPLIT_PART(allowed_ips, ',', 1))
+		FROM wireguard_peers WHERE id = $1
+	`, clientPeerID).Scan(&clientNetwork)
+	if err != nil {
+		logger.Error("[CrossProtocol-Auto] Failed to get client network for WG peer %d: %v", clientPeerID, err)
+		return
+	}
+	clientNetwork = strings.TrimSpace(clientNetwork)
+
+	cmd := routingEngine.BuildRoutingCommand(
+		clientPeerID,
+		ClientProtocolWireGuard,
+		clientNetwork,
+		exitSelection,
+	)
+
+	logger.Info("[CrossProtocol-Auto] Sending apply_cross_protocol_routing to agent %s: wg_peer=%d -> %s exit=%s (namespace=%s)",
+		agentID, clientPeerID, exitProtocol, exitSelection.ExitName, exitSelection.Namespace)
+
+	_, err = g.SendCommandAndWait(agentID, cmd.Command, map[string]interface{}{
+		"client_id":       cmd.ClientID,
+		"client_protocol": cmd.ClientProtocol,
+		"client_network":  cmd.ClientNetwork,
+		"exit_id":         cmd.ExitID,
+		"exit_protocol":   cmd.ExitProtocol,
+		"namespace":       cmd.Namespace,
+		"veth_host":       cmd.VethHost,
+		"veth_ns":         cmd.VethNs,
+		"veth_subnet":     cmd.VethSubnet,
+		"tunnel_ip":       cmd.TunnelIP,
+		"overlay_mtu":     cmd.OverlayMTU,
+		"request_id":      cmd.RequestID,
+	}, 60*time.Second)
+	if err != nil {
+		logger.Error("[CrossProtocol-Auto] apply_cross_protocol_routing failed for WG peer %d: %v", clientPeerID, err)
+		return
+	}
+	logger.Info("[CrossProtocol-Auto] Cross-protocol routing applied for WG peer %d -> %s exit %s", clientPeerID, exitProtocol, exitSelection.ExitName)
 }

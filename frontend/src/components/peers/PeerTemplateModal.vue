@@ -400,14 +400,14 @@ const formData = ref({
   description: '',
   // Overlay client specific fields
   bypass_networks: '',
-  routing_policy: 'geo',
+  routing_policy: 'geo_nearest',
   round_robin_region: 'europe',
   round_robin_interval: 300
 })
 
 // Routing policies for overlay clients
 const routingPolicies = [
-  { value: 'geo', name: 'Geographic', description: 'Closest to client location' },
+  { value: 'geo_nearest', name: 'Geographic', description: 'Closest to client location' },
   { value: 'lowest_latency', name: 'Lowest Latency', description: 'Best performance' },
   { value: 'round_robin', name: 'Round Robin', description: 'Rotate between exits' },
   { value: 'manual', name: 'Manual', description: 'Select specific exit' }
@@ -488,7 +488,7 @@ const loadTemplateData = () => {
       description: props.template.description || '',
       // Overlay client specific fields
       bypass_networks: Array.isArray(props.template.bypass_networks) ? props.template.bypass_networks.join(',') : (props.template.bypass_networks || ''),
-      routing_policy: props.template.routing_policy || 'geo',
+      routing_policy: props.template.routing_policy || 'geo_nearest',
       round_robin_region: props.template.round_robin_region || 'europe',
       round_robin_interval: props.template.round_robin_interval || 300
     }
@@ -506,7 +506,7 @@ const resetForm = () => {
     description: '',
     // Overlay client specific fields
     bypass_networks: '',
-    routing_policy: 'geo',
+    routing_policy: 'geo_nearest',
     round_robin_region: 'europe',
     round_robin_interval: 300
   }

@@ -917,7 +917,19 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace, &wgInterfaceIP, &allowedIPs, &interfaceDNS)
 
 	if err != nil {
-		logger.Error("Failed to get routing details: %v", err)
+		// CRITICAL — cross-protocol case (exit is OpenVPN/IPSec, not WireGuard):
+		// the JOIN on `wireguard_peers ep ON ep.id = exitPeerID` matches no row
+		// when exitPeerID is actually an openvpn_overlay_exits.id or similar.
+		// The triggerRoutingUpdate path was WG-exit-only. Loud error so the
+		// silent-fail that left cross-protocol peers without ip rules stops
+		// being invisible. TODO: implement cross-protocol routing setup
+		// (separate command path; agent already has the namespace-resolution
+		// logic for OpenVPN exits via openvpn_overlay_exits table).
+		if err == sql.ErrNoRows {
+			logger.Error("[triggerRoutingUpdate] Cross-protocol routing not wired: client_peer=%d, exit_peer=%d not found in wireguard_peers (exit likely OpenVPN/IPSec). No setup_overlay_client_routing command sent. Workaround: assign a WireGuard exit instead.", clientPeerID, exitPeerID)
+		} else {
+			logger.Error("Failed to get routing details: %v", err)
+		}
 		return
 	}
 

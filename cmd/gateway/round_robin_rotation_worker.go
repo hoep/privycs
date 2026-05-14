@@ -659,7 +659,7 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
 		JOIN wireguard_interfaces i_server ON prr.server_interface_id = i_server.id
 		LEFT JOIN wireguard_peers p_exit ON prr.routing_provider_peer_id = p_exit.id
-		WHERE prr.routing_policy = 'geo'
+		WHERE prr.routing_policy = 'geo_nearest'
 		  AND prr.enabled = true
 		  AND p.is_connected = true
 		  AND (
@@ -986,7 +986,7 @@ func (w *RoundRobinRotationWorker) processOpenVPNClientRotations(ctx context.Con
 		WHERE i.interface_role = 'overlay_clients'
 		  AND i.overlay_provider_interface_id IS NOT NULL
 		  AND c.is_connected = true
-		  AND COALESCE(i.overlay_routing_policy, 'lowest_latency') IN ('round_robin', 'lowest_latency', 'geo')
+		  AND COALESCE(i.overlay_routing_policy, 'lowest_latency') IN ('round_robin', 'lowest_latency', 'geo_nearest')
 		  AND (
 		      prr.id IS NULL  -- No routing rule yet
 		      OR (

@@ -4,7 +4,52 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.36 (2026-05-14) -- Current Release
+## v0.8.4.37 (2026-05-14) -- Current Release
+
+### Cross-protocol routing trigger + routing-policy consistency completion
+
+Follow-up release closing the silent-fail in cross-protocol routing
+setup that v0.8.4.36's policy-consistency sweep exposed.
+
+**Cross-protocol auto-routing fixed for WG-peer → OpenVPN-exit.**
+`triggerRoutingUpdate` JOINs `wireguard_peers ON ep.id = exitPeerID`
+which returns no rows when the exit is OpenVPN. Setup command
+was never dispatched, no priority-1000 ip-rule on the host,
+peer routed without an exit. Now branches on `exit.ExitProtocol`:
+WG-exit keeps current `setup_overlay_client_routing` path,
+non-WG exit uses the existing `apply_cross_protocol_routing`
+command + agent's `applyCrossProtocolRoutingCommand` handler.
+The reverse direction (OpenVPN-client → WG-exit) was already
+wired; the two flows are now symmetric.
+
+**Defensive fallback for unknown routing policies.** All three
+routing engines (`OverlayClientRoutingManager`,
+`UnifiedRoutingEngine` x2) returned `unknown routing policy: <x>`
+and aborted exit selection on any string mismatch. Now warn-log
+and fall back to `lowest_latency`. String drift between
+frontend/backend/DB can never again take the routing pipeline
+offline for a peer.
+
+**Frontend `geo` → `geo_nearest` completion.** v0.8.4.36's backend
+sweep migrated DB rows but missed two frontend paths:
+- `PeerTemplateModal.vue` had four `routing_policy: 'geo'`
+  defaults — templates created since v0.8.4.36 still wrote
+  the legacy literal.
+- `PeerRoutingConfig.vue` had `normalizePolicy()` that ACTIVELY
+  mapped `geo_nearest → geo` before API send, undoing the
+  backend migration. Direction reversed.
+Plus six remaining backend `'geo'` literals in workers/clone-readback
+COALESCE defaults migrated to `'geo_nearest'`.
+
+**Migration error-log includes both decrypt candidates.**
+`cannot decrypt interface private key` now reports both target
+and source agent IDs and which keys were tried (loud ERROR log
+also added to the cross-protocol JOIN no-rows case, so future
+drift stops being invisible).
+
+---
+
+## v0.8.4.36 (2026-05-14)
 
 ### Cross-agent AmneziaWG clone end-to-end + routing-policy consistency
 

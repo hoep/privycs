@@ -425,7 +425,7 @@ func (r *OverlayExitHealthRerouter) findHealthyExit(ctx context.Context, client 
 // findHealthyWireGuardExit finds a healthy WireGuard exit
 func (r *OverlayExitHealthRerouter) findHealthyWireGuardExit(ctx context.Context, client AffectedClient, clientCountry string) (*HealthyExit, error) {
 	// For geo policy: prioritize exits in same country, then by latency
-	if client.RoutingPolicy == "geo" && clientCountry != "" {
+	if client.RoutingPolicy == "geo_nearest" && clientCountry != "" {
 		query := `
 			SELECT p.id, p.peer_name, COALESCE(p.latency_ms, 999) as latency_ms,
 			       COALESCE(p.provider_country_code, p.country_code) as exit_country,
@@ -502,7 +502,7 @@ func (r *OverlayExitHealthRerouter) findHealthyWireGuardExit(ctx context.Context
 // findHealthyOpenVPNExit finds a healthy OpenVPN exit
 func (r *OverlayExitHealthRerouter) findHealthyOpenVPNExit(ctx context.Context, client AffectedClient, clientCountry string) (*HealthyExit, error) {
 	// For geo policy: prioritize exits in same country, then by latency
-	if client.RoutingPolicy == "geo" && clientCountry != "" {
+	if client.RoutingPolicy == "geo_nearest" && clientCountry != "" {
 		query := `
 			SELECT e.id, e.exit_name, COALESCE(e.latency_ms, 999) as latency_ms,
 			       COALESCE(e.country_code, '') as exit_country,

@@ -175,7 +175,11 @@ func (e *UnifiedRoutingEngine) SelectExitWithPool(
 		return e.selectRoundRobinExit(ctx, clientPeerID, agentID, protocolPref)
 
 	default:
-		return nil, fmt.Errorf("unknown routing policy: %s", policy)
+		// Defensive fallback — unknown policy strings (string-drift between
+		// frontend/backend/DB) must not break routing. Log so drift is
+		// visible, then return a working exit via lowest_latency.
+		logger.Warning("[UnifiedRouting] Unknown routing policy %q for peer %d — falling back to lowest_latency", policy, clientPeerID)
+		return e.selectLowestLatencyExit(ctx, agentID, protocolPref)
 	}
 }
 

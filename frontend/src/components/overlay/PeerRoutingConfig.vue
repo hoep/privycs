@@ -444,7 +444,7 @@ const policies = [
     icon: HandRaisedIcon
   },
   {
-    value: 'geo',
+    value: 'geo_nearest',
     name: 'Geographic',
     description: 'Closest to client',
     icon: MapPinIcon
@@ -463,9 +463,9 @@ const policies = [
   }
 ]
 
-// Map geo_nearest (OpenVPN) to geo for display consistency
+// Map legacy 'geo' to canonical 'geo_nearest' (backend converged on geo_nearest)
 const normalizePolicy = (policy) => {
-  if (policy === 'geo_nearest') return 'geo'
+  if (policy === 'geo') return 'geo_nearest'
   return policy
 }
 

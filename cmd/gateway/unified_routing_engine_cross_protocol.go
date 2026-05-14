@@ -66,7 +66,9 @@ func (e *UnifiedRoutingEngine) SelectExitForClient(
 		return e.selectRoundRobinExitForClient(ctx, clientID, clientProtocol, agentID, protocolPref)
 
 	default:
-		return nil, fmt.Errorf("unknown routing policy: %s", policy)
+		// Defensive fallback — string-drift mustn't break routing.
+		logger.Warning("[CrossProtocol] Unknown routing policy %q for client %d — falling back to lowest_latency", policy, clientID)
+		return e.selectLowestLatencyExit(ctx, agentID, protocolPref)
 	}
 }
 
@@ -381,7 +383,7 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 		var existingExitID sql.NullInt64
 		_ = db.QueryRowContext(ctx, `
 			SELECT routing_provider_peer_id FROM peer_routing_rules
-			WHERE openvpn_client_id = $1 AND routing_policy = 'geo'
+			WHERE openvpn_client_id = $1 AND routing_policy = 'geo_nearest'
 		`, clientID).Scan(&existingExitID)
 		if existingExitID.Valid && existingExitID.Int64 > 0 {
 			// Client already has a geo route, return that exit instead of overwriting with fallback

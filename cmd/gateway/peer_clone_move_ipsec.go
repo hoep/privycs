@@ -176,7 +176,7 @@ func (g *Gateway) copyIPSecRoutingRule(ctx context.Context, db *sql.DB, srcConnI
 	var routingPolicy, roundRobinRegion, clientProtocol, exitProtocol, protocolPreference string
 	var roundRobinInterval int
 	err := db.QueryRowContext(ctx, `
-		SELECT COALESCE(routing_policy, 'geo'), COALESCE(round_robin_region, ''),
+		SELECT COALESCE(routing_policy, 'geo_nearest'), COALESCE(round_robin_region, ''),
 			COALESCE(round_robin_interval_seconds, 300),
 			COALESCE(client_protocol, 'ipsec'), COALESCE(exit_protocol, 'wireguard'),
 			COALESCE(protocol_preference, 'any')
