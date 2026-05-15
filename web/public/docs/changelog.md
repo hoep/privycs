@@ -4,7 +4,47 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.40 (2026-05-15) -- Current Release
+## v0.8.4.41 (2026-05-15) -- Current Release
+
+### Overlay namespace startup race fixed -- exit points no longer stuck after restart
+
+A latent data race in the agent's overlay namespace state could leave
+VPN exit-point namespaces permanently stuck after an agent restart,
+reporting `no Gateway subnet` and never establishing their tunnels.
+
+#### Root cause
+
+The agent's in-memory namespace store used an unconditional overwrite.
+Partial-entry code paths (single-peer activation, local discovery) could
+run after the Gateway config sync had already delivered the allocated
+veth subnet and clobber it back to empty. This was harmless while a
+local subnet fallback existed, but once the fallback was removed (so the
+Gateway remains the single source of truth for collision-free subnet
+allocation) the clobbered subnet became a hard startup failure with no
+self-healing path -- affected peers ended in a permanent error state.
+
+#### Fix
+
+- The namespace store now uses merge semantics: an existing entry is
+  updated in place and Gateway-sourced fields (subnet, keys, endpoint,
+  identifiers) are never overwritten with empty incoming values. An
+  empty incoming value means "the caller did not have this field", not
+  "clear it".
+- Config sync additionally self-heals: a peer left in an error state
+  purely because its subnet was missing is reset for retry as soon as a
+  valid subnet arrives.
+
+#### Impact
+
+After restart, all overlay exit-point namespaces come up with their
+correct subnet, veth pair, tunnel config and routing. The fix removed
+the dependency on restart timing entirely; remaining non-handshaking
+exits are unreachable upstream provider endpoints, a separate
+operational concern unrelated to this bug.
+
+---
+
+## v0.8.4.40 (2026-05-15)
 
 ### Interface Gap Analyzer + OpenVPN client-side proto/Happy-Eyeballs + DNS-pin-route fixes
 

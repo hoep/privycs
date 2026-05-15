@@ -130,11 +130,83 @@ func (s *OverlayState) Save() error {
 	return nil
 }
 
-// SetNamespace adds or updates a namespace entry
+// SetNamespace adds or updates a namespace entry.
+//
+// MERGE SEMANTICS (race protection): if an entry already exists for this
+// peer, Gateway-sourced fields (VethSubnet, keys, endpoint, IDs) on the
+// existing entry are NEVER overwritten with EMPTY values from a partial
+// caller. An empty incoming value means "the caller did not have this
+// field", not "clear it".
+//
+// Without this, ActivateNamespace / discovery paths (which build entries
+// without the Gateway-allocated subnet) could clobber the subnet that
+// overlay_config_sync had just populated. After the local-subnet fallback
+// was removed (commit 7abea0ae), a clobbered subnet made startNamespace
+// fail hard with "no Gateway subnet" and the peer stayed permanently
+// stuck in Status="error" with no self-healing path.
+//
+// The existing pointer is mutated in place so concurrent readers that
+// already hold a reference observe the merged fields.
 func (s *OverlayState) SetNamespace(entry *OverlayNamespaceEntry) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Namespaces[entry.PeerName] = entry
+
+	existing, ok := s.Namespaces[entry.PeerName]
+	if !ok {
+		s.Namespaces[entry.PeerName] = entry
+		return
+	}
+
+	// Identity / lifecycle fields: take the caller's value when meaningful.
+	if entry.PeerID != 0 {
+		existing.PeerID = entry.PeerID
+	}
+	if entry.InterfaceID != 0 {
+		existing.InterfaceID = entry.InterfaceID
+	}
+	existing.Autostart = entry.Autostart
+	if entry.ConfigHash != "" {
+		existing.ConfigHash = entry.ConfigHash
+	}
+	if entry.Status != "" {
+		existing.Status = entry.Status
+	}
+	if !entry.LastStart.IsZero() {
+		existing.LastStart = entry.LastStart
+	}
+	if entry.LastError != "" {
+		existing.LastError = entry.LastError
+	}
+	if entry.RetryCount != 0 {
+		existing.RetryCount = entry.RetryCount
+	}
+
+	// Gateway-sourced fields: only overwrite when the incoming value is
+	// non-empty. This is the core race protection.
+	if entry.VethSubnet != "" {
+		existing.VethSubnet = entry.VethSubnet
+	}
+	if entry.PublicKey != "" {
+		existing.PublicKey = entry.PublicKey
+	}
+	if entry.Endpoint != "" {
+		existing.Endpoint = entry.Endpoint
+	}
+	if entry.AllowedIPs != "" {
+		existing.AllowedIPs = entry.AllowedIPs
+	}
+	if entry.PresharedKey != "" {
+		existing.PresharedKey = entry.PresharedKey
+	}
+	if entry.PrivateKey != "" {
+		existing.PrivateKey = entry.PrivateKey
+	}
+	if entry.Keepalive != 0 {
+		existing.Keepalive = entry.Keepalive
+	}
+	if entry.WGInterfaceIP != "" {
+		existing.WGInterfaceIP = entry.WGInterfaceIP
+	}
 }
 
 // GetNamespace returns a namespace entry by peer name

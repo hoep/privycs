@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.40 (2026-05-15) -- Current Release
+## v0.8.4.41 (2026-05-15) -- Current Release
+
+### Overlay namespace startup race fixed
+
+Fixed a latent data race that could leave VPN exit-point namespaces
+permanently stuck after an agent restart (`no Gateway subnet`, tunnels
+never established).
+
+The agent's in-memory namespace store used an unconditional overwrite.
+Partial-entry paths (single-peer activation, local discovery) could run
+after config sync delivered the allocated veth subnet and clobber it
+back to empty. Harmless while a local subnet fallback existed; once that
+fallback was removed (Gateway is single source of truth for
+collision-free subnet allocation), the clobbered subnet became a hard
+startup failure with no self-healing path.
+
+- Namespace store now uses merge semantics: existing entries updated in
+  place, Gateway-sourced fields never overwritten with empty values.
+- Config sync self-heals peers left in error state once a valid subnet
+  arrives.
+
+After restart all overlay exit-point namespaces come up correctly;
+restart-timing dependency eliminated. Remaining non-handshaking exits
+are unreachable upstream provider endpoints (separate concern).
+
+---
+
+## v0.8.4.40 (2026-05-15)
 
 ### Gap Analyzer + OpenVPN proto/Happy-Eyeballs + DNS-pin-route
 

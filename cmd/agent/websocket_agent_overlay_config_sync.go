@@ -62,6 +62,19 @@ func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *
 			existing.PrivateKey = privateKey
 			existing.Keepalive = keepalive
 			existing.WGInterfaceIP = wgInterfaceIP
+
+			// Self-heal: a peer that previously failed to start ONLY because
+			// its Gateway subnet was missing (the SetNamespace clobber race)
+			// must be retried now that the sync delivered a valid subnet.
+			// Without this reset the peer stays in Status="error" forever
+			// because the startup retry loop already exhausted its attempts.
+			if existing.Status == "error" && vethSubnet != "" {
+				logger.Info("Config sync: healing stuck peer %s (was error, subnet %s now available)",
+					peerName, vethSubnet)
+				existing.Status = "inactive"
+				existing.RetryCount = 0
+				existing.LastError = ""
+			}
 		} else {
 			entry := &OverlayNamespaceEntry{
 				PeerName:      peerName,
