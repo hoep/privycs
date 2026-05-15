@@ -4,7 +4,54 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.37 (2026-05-14) -- Current Release
+## v0.8.4.40 (2026-05-15) -- Current Release
+
+### Gap Analyzer + OpenVPN proto/Happy-Eyeballs + DNS-pin-route
+
+Mixed release with one new operator tool and two long-standing
+OpenVPN config bugs.
+
+**Interface Gap Analyzer.** New tab under `/vpn/unified/connections`
+that picks two interfaces via Headless UI Listbox and renders a
+peer-by-peer DB-row diff. 17 fields compared per peer (allowed_ips,
+endpoint, keys, networks, latency, …), matched by name with
+public-key fallback, list-valued fields use Set-compare with
+`only in parent` / `only in clone` tooltips. Sections collapse
+via Disclosure, default-collapsed when no diffs. Show-only-diffs
+Switch (default on). Theme-token-only styling for dark/light
+parity. Component lives in
+`frontend/src/components/vpn/unified/GapAnalyzer.vue`.
+
+**OpenVPN client `proto udp6` → `proto udp`.** Generated client
+`.ovpn` inherited the server-side `udp6` value, which on the
+client side forces AAAA-only resolution with no v4 fallback.
+Windows clients with broken v6 hit `Cannot resolve host address
+... [AF_INET6]` infinite restart loop. Client config generator
+now normalizes — trailing `6` stripped so `udp6→udp`, `tcp6→tcp`.
+Server stays `udp6` for Linux dual-stack listening
+(`IPV6_V6ONLY=0`). Inner-tunnel dual-stack unchanged.
+
+**DNS-server `/32` (or `/128`) tunnel-exception push.** Gateway
+pushed `route 10.x.y.0 255.255.255.0 net_gateway` for the LAN
+containing the DNS server. The DNS server's own IP was inside
+that range → DNS bypassed the tunnel → clients with site-to-site
+WG-tunnels hit asymmetric routing → stateful home-firewalls
+dropped DNS replies. Fix: every `dhcp-option DNS <ip>` push is
+now followed by `route <ip> 255.255.255.255 vpn_gateway`
+(longest-prefix-match wins over the `/24 net_gateway`). IPv6
+DNS gets the matching `DNS6` push plus `route-ipv6 <ip>/128
+vpn_gateway`. Unconditional — no-op without site-to-site, fix
+for those who have it. Three code paths fixed in lockstep:
+agent server.conf template, agent CCD writer, gateway
+client.ovpn download.
+
+No client redownload required for the pin-route — server pushes
+via PUSH_REPLY at every reneg. Windows clients hitting the
+`proto udp6` resolver bug do need a new `.ovpn` profile.
+
+---
+
+## v0.8.4.37 (2026-05-14)
 
 ### Cross-protocol routing trigger + routing-policy consistency completion
 

@@ -4,7 +4,105 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.37 (2026-05-14) -- Current Release
+## v0.8.4.40 (2026-05-15) -- Current Release
+
+### Interface Gap Analyzer + OpenVPN client-side proto/Happy-Eyeballs + DNS-pin-route fixes
+
+Mixed release: one new operator tool, two long-standing OpenVPN config
+bugs closed.
+
+#### Gap Analyzer — new tab under `/vpn/unified/connections`
+
+Side-by-side peer-diff view for two interfaces (parent vs clone, or
+any pair). Picks two interfaces via Headless UI Listbox, fetches
+their peer lists, matches peers by name (with public-key fallback),
+renders 17 DB-row fields per peer in a comparison table with diff
+highlighting. List-valued fields (peer_networks, server_networks)
+use Set-comparison and label `only in parent` / `only in clone` in
+the diff tooltip.
+
+Sections collapse via Headless UI Disclosure; sections with no
+diffs default-collapsed so the operator sees drift first. A
+Headless UI Switch toggles `show only differences` (default on)
+which hides matching rows for high-signal scanning. Stats cards
+at the top mirror the connections-overview pattern: total fields
+compared, matching, differing.
+
+Design strictly follows existing connections-overview: theme
+tokens (`bg-primary-*`, `bg-surface-*`, `bg-success-*`,
+`bg-warning-*`, `border-border`, `text-content-*`) for full
+dark/light parity, no hardcoded colors. New component lives at
+`frontend/src/components/vpn/unified/GapAnalyzer.vue` (separate
+file — UnifiedConnectionsView was already 3400+ lines).
+
+#### OpenVPN client `.ovpn`: `proto udp6` → `proto udp` (Happy Eyeballs)
+
+The generated client `.ovpn` had `proto udp6` because it inherited
+the value from the server-side config field. `proto udp6` on the
+client side forces AAAA-only DNS resolution with no v4 fallback —
+on Windows clients with broken or absent v6 connectivity this
+produces `Cannot resolve host address ... [AF_INET6]` and an
+infinite restart loop. Officially OpenVPN Connect 3.x also
+aborts. Linux and Android (ics-openvpn) are more tolerant and
+silently fell back, hiding the bug for everyone except Windows.
+
+Fix: client config generator normalizes the protocol — strips the
+trailing `6` so `udp6` becomes `udp` and `tcp6` becomes `tcp` in
+the client `.ovpn`. `proto udp` makes the resolver fetch BOTH A
+and AAAA records and connects via whichever family the kernel
+selects (Happy Eyeballs per RFC 8305). Server side stays
+`udp6` — Linux's `IPV6_V6ONLY=0` default keeps the server
+socket dual-stack listening, accepting v4 connections via
+v4-mapped-v6. Inner-tunnel dual-stack (ifconfig + ifconfig-ipv6
+pushes) unchanged.
+
+Existing client `.ovpn` files keep working on tolerant platforms;
+Windows clients hitting the resolver bug need to re-download
+their profile.
+
+#### DNS-pin route push (`/32` and `/128 vpn_gateway`)
+
+The gateway pushes `route 10.x.y.0 255.255.255.0 net_gateway`
+for the LAN subnet that contains the pushed DNS server, so the
+LAN keeps direct routing. But the DNS server's own IP was inside
+that net_gateway range — DNS queries went out the client's
+default route, not the tunnel. Clients with a site-to-site
+WireGuard tunnel back to the gateway then hit asymmetric
+routing: forward via direct LAN, return via the site-to-site
+tunnel. Stateful firewalls on the home router dropped UDP/53
+and TCP/53 replies as "unsolicited"; ICMP and high-port TCP
+survived because of how conntrack tracks them. iOS / Android
+clients without site-to-site never noticed.
+
+Fix: for every pushed `dhcp-option DNS <ip>` the generator now
+also pushes a more-specific `/32` (or `/128` for v6) route via
+the tunnel. Longest-prefix-match makes the host-pin win over
+the surrounding `/24 net_gateway`. Applied unconditionally — it
+is a no-op for clients without site-to-site or
+redirect-gateway, and the fix for those who have one. IPv6
+DNS servers get the matching `dhcp-option DNS6 <ip>` plus
+`route-ipv6 <ip>/128 vpn_gateway` (the v6 push directive
+already existed in OpenVPN 2.5+; we now actually emit it for
+v6 DNS server entries).
+
+Three code paths fixed in lockstep so the pin is consistent
+regardless of which generator the client hits:
+
+- `cmd/agent/openvpn_config_generator.go` server-side
+  `.conf` template (`PushDNS` loop)
+- `cmd/agent/websocket_agent_openvpn_client.go` per-client
+  CCD writer (`push_dns` from WebSocket command)
+- `cmd/gateway/openvpn_client_config_generator.go` client
+  `.ovpn` download (the `proto` normalize path above)
+
+No client redownload required for the pin-route — the server
+pushes it via PUSH_REPLY at every connect/reneg. Disconnect +
+reconnect picks it up immediately; otherwise it takes effect at
+the next renegotiation (~hourly).
+
+---
+
+## v0.8.4.37 (2026-05-14)
 
 ### Cross-protocol routing trigger + routing-policy consistency completion
 

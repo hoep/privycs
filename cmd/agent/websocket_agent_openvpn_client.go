@@ -488,7 +488,20 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 					logger.Warning("Skipping invalid DNS server for client %s: %v", clientName, err)
 					continue
 				}
-				ccdConfig.WriteString(fmt.Sprintf("push \"dhcp-option DNS %s\"\n", dns))
+				// Per-DNS-server tunnel-exception. The /32 (or /128) pin
+				// overrides a wider net_gateway LAN-bypass push for the
+				// DNS server's IP, fixing asymmetric routing for clients
+				// with a site-to-site tunnel back to the gateway (stateful
+				// firewalls drop replies when forward goes direct and
+				// return goes via tunnel). Unconditional — no-op when no
+				// net_gateway / site-to-site is in play, otherwise the fix.
+				if strings.Contains(dns, ":") {
+					ccdConfig.WriteString(fmt.Sprintf("push \"dhcp-option DNS6 %s\"\n", dns))
+					ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s/128 vpn_gateway\"\n", dns))
+				} else {
+					ccdConfig.WriteString(fmt.Sprintf("push \"dhcp-option DNS %s\"\n", dns))
+					ccdConfig.WriteString(fmt.Sprintf("push \"route %s 255.255.255.255 vpn_gateway\"\n", dns))
+				}
 			}
 		}
 

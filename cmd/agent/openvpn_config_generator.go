@@ -225,8 +225,21 @@ ifconfig-ipv6-pool {{.PoolStartIPv6}}/{{.PoolPrefixIPv6}}
 {{else}}push "route {{.}}"
 {{end}}{{end}}
 
-{{range .PushDNS}}push "dhcp-option DNS {{.}}"
-{{end}}
+{{/* Per-DNS-server tunnel-exception. When the gateway pushes a wider
+     net_gateway route for the LAN /24 that contains the DNS server (so
+     the LAN keeps direct routing), the DNS-server IP itself MUST be a
+     more-specific tunnel exception, otherwise clients with a site-to-site
+     tunnel to the gateway hit asymmetric routing: forward via direct LAN,
+     return via the WG site-to-site tunnel — stateful firewalls drop the
+     UDP/TCP replies as unsolicited. Longest-prefix-match makes the /32 (or
+     /128 for v6) win over the /24 net_gateway. The pin is unconditional —
+     it is a no-op for clients without a redirect-gateway or site-to-site
+     path, and a fix for those who have one. */}}
+{{range .PushDNS}}{{if containsColon .}}push "dhcp-option DNS6 {{.}}"
+push "route-ipv6 {{.}}/128 vpn_gateway"
+{{else}}push "dhcp-option DNS {{.}}"
+push "route {{.}} 255.255.255.255 vpn_gateway"
+{{end}}{{end}}
 
 # Role-specific configuration
 {{if eq .InterfaceRole "routing"}}# ROUTING MODE: No NAT, client-to-client routing enabled
@@ -560,8 +573,13 @@ func GenerateCCDConfig(assignedIP string, pushRoutes []string, iroutes []string)
 func getServerConfigDefaults() ServerConfigData {
 	return ServerConfigData{
 		BasicServerConfig: BasicServerConfig{
-			Port:       1194,
-			Protocol:   "udp6", // udp6 enables dual-stack (IPv4 + IPv6) on Linux
+			Port: 1194,
+			// SERVER side: udp6 enables dual-stack (IPv4 + IPv6) listening on
+			// Linux — IPV6_V6ONLY=0 lets v4 connect via v4-mapped-v6. Do NOT
+			// confuse this with the CLIENT-side proto: the client .ovpn uses
+			// proto udp (Happy Eyeballs, with v4 fallback) — that's a separate
+			// field on ClientConfigData and populated independently.
+			Protocol:   "udp6",
 			DeviceType: "tun",
 			Topology:   "subnet",
 		},

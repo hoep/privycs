@@ -516,7 +516,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/vpn/unified/connections/overview'
   },
   {
-    path: '/vpn/unified/connections/:tab(overview|connect|templates|site-to-site)',
+    path: '/vpn/unified/connections/:tab(overview|connect|templates|site-to-site|gap-analyzer)',
     name: 'UnifiedConnections',
     component: () => import('@/views/vpn/unified/UnifiedConnectionsView.vue'),
     meta: {

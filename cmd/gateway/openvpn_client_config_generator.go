@@ -209,7 +209,19 @@ func (g *OpenVPNConfigGenerator) buildConfig(data *ConfigGenerationData) string 
 	// Basic client configuration
 	sb.WriteString("client\n")
 	sb.WriteString(fmt.Sprintf("dev %s\n", data.Interface.DeviceType))
-	sb.WriteString(fmt.Sprintf("proto %s\n", data.Interface.Protocol))
+	// Normalize protocol to the v4/v6-agnostic family for the CLIENT side.
+	// Server-side keeps udp6 / tcp6 (Linux dual-stack listen via IPV6_V6ONLY=0)
+	// but the client .ovpn must use proto udp / tcp — those let the resolver
+	// fetch BOTH A and AAAA records and connect via whichever family the
+	// kernel selects (Happy Eyeballs RFC 8305 on 2.6+). proto udp6 in the
+	// client.ovpn forces AAAA-only resolution with no v4 fallback: on
+	// Windows clients with v6-broken networks this fails with
+	// "Cannot resolve host address ... [AF_INET6]" and infinite restart.
+	clientProto := strings.TrimSuffix(strings.TrimSuffix(data.Interface.Protocol, "6"), "6")
+	if clientProto == "" {
+		clientProto = "udp"
+	}
+	sb.WriteString(fmt.Sprintf("proto %s\n", clientProto))
 	sb.WriteString(fmt.Sprintf("remote %s %d\n", data.ServerAddress, data.ServerPort))
 	sb.WriteString("resolv-retry infinite\n")
 	sb.WriteString("nobind\n")

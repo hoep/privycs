@@ -110,7 +110,23 @@
               {{ s2sLinkCount }}
             </span>
           </button>
+          <button
+            @click="activeTab = 'gap-analyzer'"
+            :class="[
+              activeTab === 'gap-analyzer'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Gap Analyzer
+          </button>
         </nav>
+      </div>
+
+      <!-- Gap Analyzer Tab Content -->
+      <div v-if="activeTab === 'gap-analyzer'">
+        <GapAnalyzer />
       </div>
 
       <!-- Connections Tab Content -->
@@ -1985,6 +2001,7 @@ import { useGeolocation } from '@/composables/useGeolocation'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
+import GapAnalyzer from '@/components/vpn/unified/GapAnalyzer.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTemplateModal from '@/components/peers/PeerTemplateModal.vue'
@@ -2064,8 +2081,8 @@ const tooltipTargetElement = ref(null)
 
 // Active tab (URL-synced via child route path)
 const route = useRoute()
-const connPathToTab = { 'overview': 'connections', 'connect': 'connect', 'templates': 'templates', 'site-to-site': 'site-to-site' }
-const connTabToPath = { 'connections': 'overview', 'connect': 'connect', 'templates': 'templates', 'site-to-site': 'site-to-site' }
+const connPathToTab = { 'overview': 'connections', 'connect': 'connect', 'templates': 'templates', 'site-to-site': 'site-to-site', 'gap-analyzer': 'gap-analyzer' }
+const connTabToPath = { 'connections': 'overview', 'connect': 'connect', 'templates': 'templates', 'site-to-site': 'site-to-site', 'gap-analyzer': 'gap-analyzer' }
 const getTabFromPath = () => {
   const segment = route.path.split('/').filter(Boolean).pop() || ''
   return connPathToTab[segment] || 'connections'
