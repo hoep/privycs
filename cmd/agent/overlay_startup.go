@@ -280,6 +280,15 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		return fmt.Errorf("failed to bring up host veth: %s", string(output))
 	}
 
+	// Guarantee an IPv6 link-local on the host side of the veth. The
+	// `ip addr flush` above also removes the kernel's auto-generated fe80::,
+	// and the kernel does NOT regenerate it on an already-up interface. Without
+	// a link-local, getVethLinkLocalIPv6() returns "" and the IPv6 default
+	// route (Step 6a + cross-protocol) is deliberately omitted ("v6 flushed"
+	// sinkhole), silently killing IPv6 for every shielded client on this exit.
+	// Deterministic per veth pair (its own L2 link) + idempotent.
+	_ = execCommand("ip", "-6", "addr", "add", "fe80::1/64", "dev", vethHost, "scope", "link", "nodad").Run()
+
 	// CRITICAL FIX: Read ACTUAL veth IP from system after setup
 	// This ensures we use the real IP even if State/calculation was wrong
 	// The veth might already exist with a different IP (after reboot with new settings)
@@ -312,13 +321,20 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		return fmt.Errorf("failed to bring up namespace veth: %s", string(output))
 	}
 
+	// Same guarantee for the namespace side: the flush removed its fe80:: and
+	// the kernel will not regenerate it; without a link-local Step 6a's gate
+	// (getNamespaceVethLinkLocalIPv6) fails and IPv6 is sinkholed for this exit.
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "-6", "addr", "add", "fe80::2/64", "dev", vethNs, "scope", "link", "nodad").Run()
+
 	// Step 6: Add default route in namespace via veth (IPv4)
 	// #nosec G204 -- namespace and IP address are derived from validated peer data
 	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", vethHostIPNoMask)
 	_ = cmd.Run() // Ignore error if already exists
 
 	// Step 6a: Add IPv6 default route in namespace via veth link-local address.
-	// Linux auto-assigns fe80:: on every interface — no explicit IPv6 address needed.
+	// The fe80:: addresses are now explicitly guaranteed above (the earlier
+	// `ip addr flush` strips the kernel auto-assigned one and it is not
+	// regenerated), so the lookups below are reliable.
 	ipv6LL := getNamespaceVethLinkLocalIPv6(namespace, vethNs)
 	if ipv6LL != "" {
 		// Enable IPv6 forwarding in namespace

@@ -443,20 +443,14 @@ func determineIPFlag(addr string) string {
 	return "-4"
 }
 
-// getVethLinkLocalIPv6 reads the link-local IPv6 address of a veth interface.
-// Linux auto-assigns fe80:: addresses to every interface. Returns empty if unavailable.
-func getVethLinkLocalIPv6(ifaceName string) string {
-	out, err := execCommand("ip", "-6", "addr", "show", "dev", ifaceName, "scope", "link").CombinedOutput()
-	if err != nil {
-		return ""
-	}
-	// Parse output: "inet6 fe80::xxxx/64 scope link"
-	for _, line := range strings.Split(string(out), "\n") {
+// firstFE80 extracts the first fe80:: link-local address (without prefix
+// length) from `ip -6 addr show ... scope link` output.
+func firstFE80(out string) string {
+	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "inet6 fe80") {
 			fields := strings.Fields(line)
 			if len(fields) >= 2 {
-				// Remove /64 prefix length
 				addr := fields[1]
 				if idx := strings.Index(addr, "/"); idx != -1 {
 					addr = addr[:idx]
@@ -466,6 +460,37 @@ func getVethLinkLocalIPv6(ifaceName string) string {
 		}
 	}
 	return ""
+}
+
+// getVethLinkLocalIPv6 reads — and if missing, deterministically assigns — the
+// link-local IPv6 of a veth's HOST side.
+//
+// Root cause this guards: the veth setup runs `ip addr flush dev <veth>`,
+// which also removes the kernel auto-generated fe80::; the kernel does NOT
+// regenerate a link-local on an already-up interface. Without a link-local
+// the consumers (overlay_startup Step 6a, cross-protocol, ipsec overlay)
+// deliberately omit the IPv6 default + namespace return route ("v6 flushed"
+// sinkhole), silently killing IPv6 for every shielded client on that exit.
+//
+// Ensuring it here (not only at veth-creation time) makes BOTH the cold
+// namespace rebuild after a reboot AND the runtime routing re-sync reliably
+// get a usable gateway. Idempotent (the add is a no-op if already present).
+func getVethLinkLocalIPv6(ifaceName string) string {
+	out, err := execCommand("ip", "-6", "addr", "show", "dev", ifaceName, "scope", "link").CombinedOutput()
+	if err != nil {
+		return ""
+	}
+	if ll := firstFE80(string(out)); ll != "" {
+		return ll
+	}
+	// No link-local (stripped by `ip addr flush`) — assign a deterministic
+	// one. fe80::1 is unambiguous: each veth pair is its own L2 link.
+	_ = execCommand("ip", "-6", "addr", "add", "fe80::1/64", "dev", ifaceName, "scope", "link", "nodad").Run()
+	out, err = execCommand("ip", "-6", "addr", "show", "dev", ifaceName, "scope", "link").CombinedOutput()
+	if err != nil {
+		return ""
+	}
+	return firstFE80(string(out))
 }
 
 // getNamespaceVethLinkLocalIPv6ForExit reads the link-local of v1-<exitPeerID> in its namespace.
@@ -496,27 +521,27 @@ func getNamespaceVethLinkLocalIPv6ForExit(exitPeerID int) string {
 	return getNamespaceVethLinkLocalIPv6(nsName, veth1)
 }
 
-// getNamespaceVethLinkLocalIPv6 reads the link-local IPv6 of a veth inside a namespace.
+// getNamespaceVethLinkLocalIPv6 reads — and if missing, deterministically
+// assigns — the link-local IPv6 of a veth's NAMESPACE side. Same root cause
+// and reasoning as getVethLinkLocalIPv6 (the per-side `ip addr flush` strips
+// the kernel fe80::). Idempotent. Also covers getNamespaceVethLinkLocalIPv6-
+// ForExit, which delegates here.
 func getNamespaceVethLinkLocalIPv6(namespace, ifaceName string) string {
-	out, err := execCommand("ip", "netns", "exec", namespace,
-		"ip", "-6", "addr", "show", "dev", ifaceName, "scope", "link").CombinedOutput()
-	if err != nil {
-		return ""
-	}
-	for _, line := range strings.Split(string(out), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "inet6 fe80") {
-			fields := strings.Fields(line)
-			if len(fields) >= 2 {
-				addr := fields[1]
-				if idx := strings.Index(addr, "/"); idx != -1 {
-					addr = addr[:idx]
-				}
-				return addr
-			}
+	read := func() string {
+		out, err := execCommand("ip", "netns", "exec", namespace,
+			"ip", "-6", "addr", "show", "dev", ifaceName, "scope", "link").CombinedOutput()
+		if err != nil {
+			return ""
 		}
+		return firstFE80(string(out))
 	}
-	return ""
+	if ll := read(); ll != "" {
+		return ll
+	}
+	// fe80::2 on the namespace side (distinct from the host side's fe80::1).
+	_ = execCommand("ip", "netns", "exec", namespace,
+		"ip", "-6", "addr", "add", "fe80::2/64", "dev", ifaceName, "scope", "link", "nodad").Run()
+	return read()
 }
 
 // ensureNamespaceReturnRoute adds routes in the namespace for return traffic to the client subnet

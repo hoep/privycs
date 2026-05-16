@@ -867,6 +867,15 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 	if dns != "" {
 		config += fmt.Sprintf("DNS = %s\n", dns)
 	}
+	// AmneziaWG obfuscation. This migrate/clone deploy path hand-builds
+	// the [Interface] block and never emitted the Jc/Jmin/Jmax/S/H/I
+	// fields, so a cloned AWG interface silently degraded to vanilla
+	// WireGuard (obfuscation_enabled=true in DB but no AWG lines in the
+	// pushed config). Reuse the same resolver the working client-config
+	// path uses; it loads obfuscation_config by interface id, is gated on
+	// obfuscation_enabled internally, and returns "" for vanilla, so this
+	// is safe to embed unconditionally.
+	config += ms.gateway.resolveAWGObfuscationLines(ctx, interfaceID, 0)
 	// Include PostUp/PostDown/PreDown for NAT, forwarding, routing
 	if postUp.Valid && postUp.String != "" {
 		for _, line := range strings.Split(postUp.String, "\n") {

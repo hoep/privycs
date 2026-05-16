@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.42 (2026-05-16) -- Current Release
+## v0.8.4.43 (2026-05-16) -- Current Release
+
+### Cross-agent AmneziaWG clone no longer degrades to vanilla WireGuard
+
+Cloning an obfuscated AmneziaWG interface to another agent copied the
+obfuscation settings into the database but the migrate/clone deploy path
+hand-built the interface config and never emitted the AmneziaWG fields, so
+the cloned interface silently ran as plain WireGuard (no DPI resistance).
+The deploy path now reuses the same obfuscation resolver as the client
+config path; clones keep their AmneziaWG configuration.
+
+### Shielded IPv6 restored -- veth link-local sinkhole fixed
+
+All shielded clients on an exit could lose IPv6 entirely (IPv4 unaffected).
+The overlay veth setup runs an address flush that also removes the kernel
+auto-assigned IPv6 link-local, and the kernel does not regenerate it on an
+already-up interface. With no link-local the IPv6 default route and the
+namespace return route were deliberately omitted (leak-prevention sinkhole),
+blackholing all shielded IPv6.
+
+- The link-local lookups now deterministically ensure a link-local exists
+  (assign one if the flush stripped it) before use, idempotently.
+- This runs on both a cold namespace rebuild (reboot) and the runtime
+  routing re-sync, so the existing IPv6 default + return-route logic works
+  reliably again. No behaviour change when a link-local is already present.
+
+---
+
+## v0.8.4.42 (2026-05-16)
 
 ### IPSec split-tunnel: IPv6 excluded networks now honored across all client profiles
 
