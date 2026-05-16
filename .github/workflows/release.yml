@@ -104,16 +104,18 @@ jobs:
         if: always()
         run: |
           if [ "${SEMVER_TAG}" != "${ORIGINAL_TAG}" ]; then
-            echo "Removing temporary tag locally: ${SEMVER_TAG}"
+            echo "Removing temporary tag locally only: ${SEMVER_TAG}"
             git tag -d ${SEMVER_TAG} || true
-            # Also remove from remote — GoReleaser pushes a release that
-            # implicitly creates the tag on GitHub; without this delete the
-            # next run of the same version (e.g. after a force-push or rerun)
-            # would find the temp tag still on remote and fail at the next
-            # checkout. Tolerate failure (404, etc.) since we only care that
-            # it's gone, not why.
-            echo "Removing temporary tag from remote: ${SEMVER_TAG}"
-            git push --delete origin ${SEMVER_TAG} || true
+            # IMPORTANT: do NOT delete the converted tag from the remote.
+            # GoReleaser creates the GitHub Release against this tag. If the
+            # tag is removed from origin afterwards, GitHub silently reverts
+            # the (already published) Release back to a Draft because it has
+            # lost its underlying git tag. That regression — introduced by
+            # the 2026-05-11 "Actions hardening" which added the remote
+            # delete — left every release since then stuck as an unpublished
+            # Draft. Keeping the remote tag keeps the Release published;
+            # `release: mode: replace` in .goreleaser.yml already makes
+            # re-runs of the same version idempotent.
           fi
 
       - name: Cleanup Actions caches to stay within storage limits
