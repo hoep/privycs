@@ -4,7 +4,49 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.41 (2026-05-15) -- Current Release
+## v0.8.4.42 (2026-05-16) -- Current Release
+
+### IPSec split-tunnel: IPv6 excluded networks now honored across all client profiles
+
+Networks marked as excluded (the client routes them off-tunnel via its
+own path, for example a site-to-site link) were silently sent through
+the VPN for IPv6 on every generated IPSec client profile. A shielded
+client therefore could not reach IPv6 networks it was supposed to reach
+off-tunnel, while IPv4 worked correctly.
+
+#### Root cause
+
+The split-tunnel exclude logic was IPv4-only. The IPv6 path was
+hardcoded to a full tunnel on every profile generator: Windows added a
+blanket `2000::/3` route, Linux appended a blanket `::/0` to `remote_ts`,
+and the iOS/macOS profile set `IncludeAllNetworks` which makes Apple
+ignore per-route exclusions entirely. IPv6 excluded networks were never
+carved out.
+
+#### Fix
+
+- Windows: the unconditional `2000::/3` route is replaced with the IPv6
+  complement (`2000::/3` minus the IPv6 excluded networks), mirroring the
+  IPv4 complement. DNS servers that sit inside an excluded range are kept
+  on the VPN via host routes (`/32` for IPv4, `/128` for IPv6).
+- Linux: `remote_ts` now uses a dual-stack complement (IPv4 subtracted
+  from `0.0.0.0/0` and IPv6 subtracted from `::/0`).
+- iOS / macOS: `IncludeAllNetworks` is gated off when excluded networks
+  exist; the profile emits IPv4 and IPv6 dictionaries with
+  `OverridePrimary` and `ExcludedRoutes`, plus DNS host routes as
+  `IncludedRoutes` so name resolution stays on the VPN.
+
+#### Compatibility
+
+No behaviour change when no excluded networks are configured --
+full-tunnel profiles remain byte-identical. Android was already correct
+(the raw dual-stack exclude list is passed to the client). The superseded
+IPv4-only helper is retained commented out for reference. Unit tests
+were added for all three profile generators.
+
+---
+
+## v0.8.4.41 (2026-05-15)
 
 ### Overlay namespace startup race fixed -- exit points no longer stuck after restart
 

@@ -4,7 +4,32 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.41 (2026-05-15) -- Current Release
+## v0.8.4.42 (2026-05-16) -- Current Release
+
+### IPSec split-tunnel: IPv6 excluded networks now honored across all client profiles
+
+Networks marked as excluded (client routes them off-tunnel via its own
+path, e.g. a site-to-site link) were silently tunnelled for IPv6 on every
+generated IPSec client profile. A shielded client therefore could not
+reach IPv6 networks it was meant to reach off-tunnel. IPv4 was already
+correct; only the IPv6 path was hardcoded to a full tunnel.
+
+- Windows: the unconditional `2000::/3` route is replaced with the IPv6
+  complement (2000::/3 minus the IPv6 excluded networks), mirroring the
+  existing IPv4 logic. DNS servers inside an excluded range stay on the
+  VPN via host routes (/32 IPv4, /128 IPv6).
+- Linux: `remote_ts` now uses the dual-stack complement (IPv4 from
+  0.0.0.0/0 and IPv6 from ::/0) instead of appending a blanket ::/0.
+- iOS / macOS: `IncludeAllNetworks` is gated off when excluded networks
+  exist (Apple ignores ExcludedRoutes otherwise); the profile now emits
+  IPv4/IPv6 ExcludedRoutes with OverridePrimary plus DNS host routes.
+- No behaviour change when no excluded networks are configured;
+  full-tunnel profiles remain byte-identical. Android was already
+  correct. Superseded helper retained commented out; unit tests added.
+
+---
+
+## v0.8.4.41 (2026-05-15)
 
 ### Overlay namespace startup race fixed
 

@@ -243,11 +243,61 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 				</array>{{end}}
 			</dict>{{end}}
 			<key>IncludeAllNetworks</key>
-			<true/>
+			{{if .HasBypassNetworks}}<false/>{{else}}<true/>{{end}}
 			<key>ExcludeLocalNetworks</key>
 			<true/>
 			<key>EnforceRoutes</key>
-			<true/>{{if eq .InterfaceRole "overlay_clients"}}
+			<true/>{{if .HasBypassNetworks}}
+			<!-- Split-tunnel: VPN is primary route; excluded networks are
+			     carved out so the client reaches them via its own path
+			     (e.g. site2site). DNS servers are re-included as host
+			     routes so name resolution stays on the VPN. -->
+			<key>IPv4</key>
+			<dict>
+				<key>OverridePrimary</key>
+				<integer>1</integer>{{if .DNSIncludeV4}}
+				<key>IncludedRoutes</key>
+				<array>{{range .DNSIncludeV4}}
+					<dict>
+						<key>DestinationAddress</key>
+						<string>{{.Address}}</string>
+						<key>DestinationSubnetMask</key>
+						<string>{{.Mask}}</string>
+					</dict>{{end}}
+				</array>{{end}}{{if .ExcludedV4}}
+				<key>ExcludedRoutes</key>
+				<array>{{range .ExcludedV4}}
+					<dict>
+						<key>DestinationAddress</key>
+						<string>{{.Address}}</string>
+						<key>DestinationSubnetMask</key>
+						<string>{{.Mask}}</string>
+					</dict>{{end}}
+				</array>{{end}}
+			</dict>
+			<key>IPv6</key>
+			<dict>
+				<key>OverridePrimary</key>
+				<integer>1</integer>{{if .DNSIncludeV6}}
+				<key>IncludedRoutes</key>
+				<array>{{range .DNSIncludeV6}}
+					<dict>
+						<key>DestinationAddress</key>
+						<string>{{.Address}}</string>
+						<key>DestinationPrefixLength</key>
+						<integer>{{.Prefix}}</integer>
+					</dict>{{end}}
+				</array>{{end}}{{if .ExcludedV6}}
+				<key>ExcludedRoutes</key>
+				<array>{{range .ExcludedV6}}
+					<dict>
+						<key>DestinationAddress</key>
+						<string>{{.Address}}</string>
+						<key>DestinationPrefixLength</key>
+						<integer>{{.Prefix}}</integer>
+					</dict>{{end}}
+				</array>{{end}}
+			</dict>{{end}}{{if eq .InterfaceRole "overlay_clients"}}
 			<!-- Reduced MTU for overlay routing (double encapsulation: IPSec + WireGuard exit) -->
 			<key>TunnelMTU</key>
 			<integer>1320</integer>{{end}}
@@ -344,6 +394,18 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 </dict>
 </plist>`
 
+// appleRouteV4 / appleRouteV6 are split-tunnel route entries for the Apple
+// IKEv2 VPN payload IPv4 / IPv6 dictionaries.
+type appleRouteV4 struct {
+	Address string // network address, e.g. 10.10.10.0
+	Mask    string // dotted netmask, e.g. 255.255.255.0
+}
+
+type appleRouteV6 struct {
+	Address string // network address, e.g. 2001:db8:b:14ee::
+	Prefix  int    // prefix length, e.g. 64
+}
+
 // iosTemplateData holds the expanded parameters for the iOS template.
 type iosTemplateData struct {
 	MobileProfileParams
@@ -371,6 +433,13 @@ type iosTemplateData struct {
 	// Sonoma; user-scope profile-installed VPNs are invisible to
 	// scutil and to the desktop client's pre-flight check).
 	PayloadScope string
+	// Apple split-tunnel routes -- populated only when excluded networks
+	// exist. The template gates IncludeAllNetworks off in that case and
+	// emits IPv4/IPv6 dicts with OverridePrimary + ExcludedRoutes.
+	ExcludedV4   []appleRouteV4
+	ExcludedV6   []appleRouteV6
+	DNSIncludeV4 []appleRouteV4 // DNS servers forced through VPN (/32) even if inside an excluded net
+	DNSIncludeV6 []appleRouteV6 // DNS servers forced through VPN (/128)
 }
 
 // privycsUUIDNamespace is a fixed namespace UUID for generating deterministic
@@ -403,6 +472,50 @@ func generateIOSMobileConfig(params MobileProfileParams, caCommonName string) ([
 	// re-downloading a profile for the same connection always produces
 	// identical PayloadIdentifier/PayloadUUID values. This makes iOS
 	// REPLACE the old profile instead of installing a duplicate.
+	// Apple split-tunnel: Apple ignores ExcludedRoutes when
+	// IncludeAllNetworks is true, so the template gates IncludeAllNetworks
+	// off when excluded networks exist and instead emits IPv4/IPv6 dicts
+	// with OverridePrimary + ExcludedRoutes. DNS servers are re-included as
+	// host routes (/32 or /128) so name resolution stays on the VPN even
+	// when the DNS server sits inside an excluded network.
+	var excludedV4 []appleRouteV4
+	var excludedV6 []appleRouteV6
+	for _, n := range params.BypassNetworks {
+		n = strings.TrimSpace(n)
+		if n == "" {
+			continue
+		}
+		_, ipnet, errCIDR := net.ParseCIDR(n)
+		if errCIDR != nil {
+			continue
+		}
+		if ipnet.IP.To4() != nil {
+			excludedV4 = append(excludedV4, appleRouteV4{
+				Address: ipnet.IP.String(),
+				Mask:    net.IP(ipnet.Mask).String(),
+			})
+		} else {
+			ones, _ := ipnet.Mask.Size()
+			excludedV6 = append(excludedV6, appleRouteV6{
+				Address: ipnet.IP.String(),
+				Prefix:  ones,
+			})
+		}
+	}
+	var dnsIncludeV4 []appleRouteV4
+	var dnsIncludeV6 []appleRouteV6
+	for _, d := range params.DNSServers {
+		ip := net.ParseIP(strings.TrimSpace(d))
+		if ip == nil {
+			continue
+		}
+		if ip.To4() != nil {
+			dnsIncludeV4 = append(dnsIncludeV4, appleRouteV4{Address: ip.String(), Mask: "255.255.255.255"})
+		} else {
+			dnsIncludeV6 = append(dnsIncludeV6, appleRouteV6{Address: ip.String(), Prefix: 128})
+		}
+	}
+
 	connSeed := params.ConnectionName
 	data := iosTemplateData{
 		MobileProfileParams: params,
@@ -435,6 +548,10 @@ func generateIOSMobileConfig(params MobileProfileParams, caCommonName string) ([
 		HasBypassNetworks: len(params.BypassNetworks) > 0,
 		HasDNSServers:     len(params.DNSServers) > 0,
 		PayloadScope:      params.MacOSPayloadScope,
+		ExcludedV4:        excludedV4,
+		ExcludedV6:        excludedV6,
+		DNSIncludeV4:      dnsIncludeV4,
+		DNSIncludeV6:      dnsIncludeV6,
 	}
 
 	tmpl, err := template.New("mobileconfig").Parse(iosMobileConfigTemplate)
@@ -951,13 +1068,16 @@ Write-Host "Adding split-tunnel routes..." -ForegroundColor Gray
 $routeCount = 0
 $routeErrors = 0
 {{range .TunnelRoutes}}try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "{{.}}" -ErrorAction Stop; $routeCount++ } catch { $routeErrors++ }
-{{end}}# IPv6 global unicast route (Windows rejects ::/0 but accepts 2000::/3)
-try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "2000::/3" -ErrorAction Stop; $routeCount++ } catch { $routeErrors++ }
-{{if .DNSServers}}# Force VPN routing for DNS server IPs with /32 host routes.
-# DNS servers may be inside bypass networks (e.g., 10.100.10.150 is in bypass
-# 10.100.10.0/24). A /32 host route has higher priority than the /24 bypass
-# exclusion, ensuring DNS traffic always goes through the VPN tunnel.
-{{range .DNSServers}}try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "{{.}}/32" -ErrorAction Stop; $routeCount++; Write-Host "  DNS host route: {{.}}/32 (forced through VPN)" -ForegroundColor Green } catch { $routeErrors++ }
+{{end}}# IPv6 split-tunnel routes (2000::/3 minus IPv6 excluded networks).
+# Windows rejects ::/0 but accepts 2000::/3. Excluded IPv6 networks are
+# carved out so they are NOT sent through the VPN (the client reaches them
+# via its own path, e.g. site2site) -- mirrors the IPv4 complement above.
+{{range .TunnelRoutesV6}}try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "{{.}}" -ErrorAction Stop; $routeCount++ } catch { $routeErrors++ }
+{{end}}{{if .DNSHostRoutes}}# Force VPN routing for DNS server IPs with host routes.
+# DNS servers may sit inside an excluded network (e.g. 10.100.10.150 in
+# excluded 10.100.10.0/24). A host route (/32 IPv4, /128 IPv6) has higher
+# priority than the wider exclusion, ensuring DNS always goes through VPN.
+{{range .DNSHostRoutes}}try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "{{.}}" -ErrorAction Stop; $routeCount++; Write-Host "  DNS host route: {{.}} (forced through VPN)" -ForegroundColor Green } catch { $routeErrors++ }
 {{end}}{{end}}Write-Host "  $routeCount routes added$(if ($routeErrors -gt 0) { " ($routeErrors errors)" })" -ForegroundColor $(if ($routeErrors -eq 0) { "Green" } else { "Yellow" })
 
 {{else}}# Full tunnel: all traffic through VPN (no bypass networks configured).
@@ -1048,7 +1168,9 @@ type windowsTemplateData struct {
 	MobileProfileParams
 	CACertBase64Wrapped string
 	PKCS12Base64Wrapped string
-	TunnelRoutes        []string // Computed AllowedIPs complement for split-tunnel (empty = full tunnel)
+	TunnelRoutes        []string // IPv4 AllowedIPs complement for split-tunnel (empty = full tunnel)
+	TunnelRoutesV6      []string // IPv6 complement (2000::/3 minus IPv6 excluded networks)
+	DNSHostRoutes       []string // DNS server host routes forced through VPN (/32 IPv4, /128 IPv6)
 }
 
 // generateWindowsPowerShellProfile generates a polyglot .cmd file that works as
@@ -1065,11 +1187,46 @@ func generateWindowsPowerShellProfile(params MobileProfileParams) ([]byte, error
 		tunnelRoutes = params.ServerNetworks
 	}
 
+	// IPv6 split-tunnel: mirror the IPv4 complement logic. Windows rejects
+	// ::/0 but accepts 2000::/3 (global unicast). Carve the IPv6 excluded
+	// networks OUT of 2000::/3 so they are NOT routed through the VPN (the
+	// client reaches them via its own path, e.g. site2site). When no IPv6
+	// excluded networks are configured, keep the full 2000::/3 route
+	// (previous behaviour = full IPv6 tunnel).
+	tunnelRoutesV6 := []string{"2000::/3"}
+	var ipv6Excludes []string
+	for _, n := range params.BypassNetworks {
+		if t := strings.TrimSpace(n); t != "" && strings.Contains(t, ":") {
+			ipv6Excludes = append(ipv6Excludes, t)
+		}
+	}
+	if len(ipv6Excludes) > 0 {
+		tunnelRoutesV6 = subtractMultipleCIDRs("2000::/3", ipv6Excludes)
+	}
+
+	// DNS servers must always traverse the VPN even when they sit inside an
+	// excluded network (name resolution via the VPN DNS). A host route wins
+	// over the wider complement entry: /32 for IPv4, /128 for IPv6.
+	var dnsHostRoutes []string
+	for _, d := range params.DNSServers {
+		d = strings.TrimSpace(d)
+		if d == "" {
+			continue
+		}
+		if strings.Contains(d, ":") {
+			dnsHostRoutes = append(dnsHostRoutes, d+"/128")
+		} else {
+			dnsHostRoutes = append(dnsHostRoutes, d+"/32")
+		}
+	}
+
 	data := windowsTemplateData{
 		MobileProfileParams: params,
 		CACertBase64Wrapped: wrapBase64(params.CACertBase64, 76),
 		PKCS12Base64Wrapped: wrapBase64(params.PKCS12Base64, 76),
 		TunnelRoutes:        tunnelRoutes,
+		TunnelRoutesV6:      tunnelRoutesV6,
+		DNSHostRoutes:       dnsHostRoutes,
 	}
 
 	tmpl, err := template.New("windows-ps1").Parse(windowsPowerShellTemplate)
@@ -1798,7 +1955,12 @@ func generateLinuxShellProfile(params MobileProfileParams) ([]byte, error) {
 	// Priority: bypass networks (complement CIDRs) > server networks (exact routes) > full tunnel.
 	var tunnelRemoteTS string
 	if len(params.BypassNetworks) > 0 {
-		tunnelRemoteTS = computeAllowedIPsFromBypass(params.BypassNetworks)
+		// Dual-stack: subtract IPv4 excluded networks from 0.0.0.0/0 AND
+		// IPv6 excluded networks from ::/0 (previously appended a blanket
+		// ::/0, silently tunnelling every IPv6 excluded network). Mirrors
+		// the IPv4 complement that already worked. strongSwan manages the
+		// peer/endpoint route itself, so narrowing remote_ts is loop-safe.
+		tunnelRemoteTS = calculateExcludedAllowedIPs(params.BypassNetworks)
 	} else if len(params.ServerNetworks) > 0 {
 		tunnelRemoteTS = strings.Join(params.ServerNetworks, ", ")
 	} else {
@@ -1903,14 +2065,18 @@ func computeIPv4ComplementCIDRs(bypassNetworks []string) []string {
 	return result
 }
 
-// computeAllowedIPsFromBypass returns a comma-separated string of CIDR ranges for
-// swanctl remote_ts. Includes IPv6 ::/0. Used by the Linux profile template.
+// computeAllowedIPsFromBypass is retained (commented out) for reference only.
+// Superseded by the dual-stack calculateExcludedAllowedIPs (cidr_utils.go):
+// the old implementation appended a blanket ::/0, silently tunnelling every
+// IPv6 excluded network on the Linux profile path. Do NOT re-enable.
+/*
 func computeAllowedIPsFromBypass(bypassNetworks []string) string {
 	cidrs := computeIPv4ComplementCIDRs(bypassNetworks)
 	// Always include full IPv6 range (bypass networks are IPv4 only)
 	cidrs = append(cidrs, "::/0")
 	return strings.Join(cidrs, ", ")
 }
+*/
 
 // subtractCIDR returns the parts of 'parent' that don't overlap with 'exclude'.
 // Delegates to the shared implementation in cidr_utils.go.
