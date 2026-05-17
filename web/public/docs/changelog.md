@@ -4,7 +4,47 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.45 (2026-05-17) -- Current Release
+## v0.8.4.46 (2026-05-17) -- Current Release
+
+### Shielded/overlay client bypass networks: return path now reliable
+
+#### Problem
+
+Bypass (split-tunnel) networks were unreachable for shielded/overlay
+clients on some agents. The forward path was correct -- the per-client
+policy rule and the bypass routing table resolved every bypass
+destination properly -- but when a destination egressed a plain
+next-hop gateway uplink (instead of a return-routing site-to-site
+tunnel), the client's tunnel address was not source-NATed on that
+egress. The upstream network had no route back to the client subnet, so
+replies were dropped. Agents whose bypass traffic egressed a
+return-routing site-to-site tunnel were unaffected, which is why the
+symptom appeared on some agents but not others.
+
+#### Change
+
+- The agent resolves the egress device the bypass routing table
+  actually uses for each bypass destination and installs an idempotent
+  POSTROUTING MASQUERADE for the client there.
+- This is restricted to plain L3 uplinks (eth*/en*). WireGuard /
+  AmneziaWG and site-to-site tunnels, OpenVPN tunnels, overlay veths and
+  shield interfaces are intentionally excluded: they either carry the
+  client subnet back transparently or must not be NATed (the overlay
+  exit namespace handles its own NAT).
+- The fix lives in the shared bypass-rule path, so it is protocol- and
+  interface-agnostic across WireGuard, AmneziaWG and OpenVPN bypass.
+
+#### Compatibility
+
+Behavioural fix only, no schema change. The transparent site-to-site
+bypass case and the overlay exit path are unchanged (the new SNAT is a
+no-op for non-eth*/en* egress). IPSec bypass is unaffected: it uses
+server-side traffic-selector narrowing, a separate mechanism that does
+not route bypass traffic through the server at all.
+
+---
+
+## v0.8.4.45 (2026-05-17)
 
 ### Cross-agent clone: shielded peers no longer stranded; AmneziaWG restart fixed
 

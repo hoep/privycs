@@ -2152,7 +2152,92 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 		}
 	}
 
+	// Ensure the bypass RETURN path works. When the destination egresses
+	// a plain L3 uplink (eth*/en*) -- e.g. an agent reaching internal
+	// LANs via a next-hop gateway instead of a return-routing site2site
+	// tunnel -- the upstream has no route back for the client VIP, so
+	// replies are lost. SNAT the client's bypass packets on that egress
+	// device. Deliberately a no-op for site2site/tunnel/overlay egress
+	// (those carry the VIP subnet back transparently or must not be
+	// NATed). Protocol/interface agnostic: keyed on the resolved egress
+	// device, shared by WG/AmneziaWG/OpenVPN bypass.
+	w.ensureBypassEgressMasquerade(clientIP, network, isNetworkIPv6)
+
 	return nil
+}
+
+// parseBypassEgressDevice extracts the "dev X" egress device from an
+// `ip route show table <bypass> <network>` line. Returns "" if absent.
+func parseBypassEgressDevice(routeOutput string) string {
+	fields := strings.Fields(routeOutput)
+	for i, f := range fields {
+		if f == "dev" && i+1 < len(fields) {
+			return fields[i+1]
+		}
+	}
+	return ""
+}
+
+// isPlainL3EgressDevice reports whether dev is a plain L3 uplink
+// (eth*/en*) eligible for bypass return SNAT. WireGuard/AmneziaWG
+// tunnels and site2site routers (wg*/awg*/wgRouter*), OpenVPN tunnels
+// (tun*), xfrm, overlay veths (v0-*/v1-*) and shield interfaces are
+// excluded: they either route the VIP subnet back transparently or must
+// not be NATed (the overlay exit namespace handles its own NAT).
+func isPlainL3EgressDevice(dev string) bool {
+	if dev == "" {
+		return false
+	}
+	return strings.HasPrefix(dev, "eth") || strings.HasPrefix(dev, "en")
+}
+
+// ensureBypassEgressMasquerade installs an idempotent POSTROUTING
+// MASQUERADE for the client's bypass packets on the egress device the
+// bypass table actually uses for this destination, but only when that
+// device is a plain L3 uplink (see isPlainL3EgressDevice). This makes
+// the bypass return path work on agents that reach internal networks
+// through a next-hop gateway rather than a return-routing site2site
+// tunnel, without regressing the transparent site2site case.
+func (w *WebSocketAgent) ensureBypassEgressMasquerade(clientIP, network string, isIPv6 bool) {
+	if clientIP == "" || network == "" {
+		return
+	}
+	table := strconv.Itoa(bypassRoutingTable)
+
+	var showCmd *exec.Cmd
+	if isIPv6 {
+		showCmd = execCommand("ip", "-6", "route", "show", "table", table, network) // #nosec G204
+	} else {
+		showCmd = execCommand("ip", "route", "show", "table", table, network) // #nosec G204
+	}
+	out, err := showCmd.CombinedOutput()
+	if err != nil || len(out) == 0 {
+		return
+	}
+	dev := parseBypassEgressDevice(string(out))
+	if !isPlainL3EgressDevice(dev) {
+		return // site2site/tunnel/overlay egress: leave transparent
+	}
+
+	bin := "iptables"
+	src := clientIP + "/32"
+	if isIPv6 {
+		bin = "ip6tables"
+		src = clientIP + "/128"
+	}
+	checkCmd := execCommand(bin, "-t", "nat", "-C", "POSTROUTING",
+		"-s", src, "-o", dev, "-j", "MASQUERADE") // #nosec G204
+	if checkCmd.Run() == nil {
+		return // already present
+	}
+	addCmd := execCommand(bin, "-t", "nat", "-A", "POSTROUTING",
+		"-s", src, "-o", dev, "-j", "MASQUERADE") // #nosec G204
+	if output, err := addCmd.CombinedOutput(); err != nil {
+		logger.Warning("Bypass egress MASQUERADE for %s -o %s failed: %v (%s)",
+			src, dev, err, string(output))
+		return
+	}
+	logger.Info("Added bypass egress MASQUERADE: %s -o %s (shielded bypass return path)", src, dev)
 }
 
 // ensureBypassRouteIPv6 installs a route for the given IPv6 destination

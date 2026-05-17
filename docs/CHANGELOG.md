@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.45 (2026-05-17) -- Current Release
+## v0.8.4.46 (2026-05-17) -- Current Release
+
+### Shielded/overlay client bypass networks: return path now reliable
+
+Bypass (split-tunnel) networks were unreachable for shielded/overlay
+clients on agents that reach internal networks through a plain next-hop
+gateway rather than a return-routing site-to-site tunnel. The forward
+path (per-client policy rule + bypass routing table) was correct, but
+the client's tunnel address was not source-NATed on the egress uplink,
+so the upstream had no route back and replies were dropped. Agents whose
+bypass destinations egress a return-routing site-to-site tunnel were
+unaffected (the tunnel carries the client subnet back transparently),
+which is why this only surfaced on some agents.
+
+- The agent now installs an idempotent MASQUERADE for the client on the
+  egress device the bypass table actually uses for each destination,
+  restricted to plain L3 uplinks (eth*/en*).
+- Site-to-site/WireGuard/AmneziaWG tunnels, OpenVPN tunnels, overlay
+  veths and shield interfaces are deliberately left untouched, so the
+  transparent site-to-site case and the overlay exit are not regressed.
+- Protocol/interface agnostic: keyed on the resolved egress device, so
+  it applies to WireGuard, AmneziaWG and OpenVPN bypass across all
+  interfaces. IPSec bypass is unaffected -- it uses server-side
+  traffic-selector narrowing, a separate mechanism.
+
+---
+
+## v0.8.4.45 (2026-05-17)
 
 ### Cross-agent clone no longer strands peers in the source subnet
 
