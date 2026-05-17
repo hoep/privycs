@@ -183,6 +183,11 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.updatePeerBypassNetworksCommand(args)
 	case "update_overlay_client_bypass_networks":
 		return w.updateOverlayClientBypassNetworksCommand(args)
+	case "prune_orphan_bypass_rules":
+		// Gateway cleanup worker supplies the authoritative valid-VIP
+		// set; agent removes priority-500 bypass rules whose source is
+		// no longer a valid client (exact-IP delete, never a sweep).
+		return w.pruneOrphanBypassRulesCommand(args)
 	case "remove_overlay_client_routing":
 		return w.removeOverlayClientRoutingCommand(args)
 	case "get_overlay_client_routing_status":

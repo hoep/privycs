@@ -1859,6 +1859,102 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 	return nil
 }
 
+// orphanBypassSources returns the de-duplicated priority-500 bypass rule
+// source IPs (CIDR suffix stripped) found in the given `ip rule list`
+// lines whose source is NOT in the authoritative valid-client set. Pure
+// for testability. A rule with source "all" or no source is never an
+// orphan candidate.
+func orphanBypassSources(ruleLines []string, valid map[string]struct{}) []string {
+	bypassPrio := strconv.Itoa(bypassNetworkRulePriority) + ":"
+	lookupTok := "lookup " + strconv.Itoa(bypassRoutingTable)
+	seen := map[string]struct{}{}
+	var orphans []string
+	for _, line := range ruleLines {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, bypassPrio) || !strings.Contains(line, lookupTok) {
+			continue
+		}
+		fields := strings.Fields(line)
+		src := ""
+		for i, f := range fields {
+			if f == "from" && i+1 < len(fields) {
+				src = fields[i+1]
+				break
+			}
+		}
+		if src == "" || src == "all" {
+			continue
+		}
+		if idx := strings.Index(src, "/"); idx != -1 {
+			src = src[:idx]
+		}
+		if _, ok := valid[src]; ok {
+			continue
+		}
+		if _, dup := seen[src]; dup {
+			continue
+		}
+		seen[src] = struct{}{}
+		orphans = append(orphans, src)
+	}
+	return orphans
+}
+
+// pruneOrphanBypassRulesCommand removes priority-500 bypass rules whose
+// source IP is no longer a valid client VIP on this agent. The gateway's
+// OverlayCleanupWorker supplies the authoritative valid-VIP set
+// (DB-derived). Each removal reuses removeBypassRulesForClient, which
+// deletes by EXACT source -- never a broad sweep.
+//
+// Fail-safe: an empty valid set is treated as a no-op (a missing/empty
+// set must never be interpreted as "everything is an orphan").
+func (w *WebSocketAgent) pruneOrphanBypassRulesCommand(args map[string]interface{}) *CommandResult {
+	rawValid, _ := args["valid_ips"].([]interface{})
+	valid := make(map[string]struct{}, len(rawValid))
+	for _, v := range rawValid {
+		s, ok := v.(string)
+		if !ok || s == "" {
+			continue
+		}
+		if idx := strings.Index(s, "/"); idx != -1 {
+			s = s[:idx]
+		}
+		valid[strings.TrimSpace(s)] = struct{}{}
+	}
+	if len(valid) == 0 {
+		return &CommandResult{Success: true, Result: map[string]interface{}{"skipped": "empty valid set"}}
+	}
+
+	var allLines []string
+	for _, v6 := range []bool{false, true} {
+		var cmd *exec.Cmd
+		if v6 {
+			cmd = execCommand("ip", "-6", "rule", "list") // #nosec G204
+		} else {
+			cmd = execCommand("ip", "rule", "list") // #nosec G204
+		}
+		out, err := cmd.Output()
+		if err != nil {
+			continue
+		}
+		allLines = append(allLines, strings.Split(string(out), "\n")...)
+	}
+
+	orphans := orphanBypassSources(allLines, valid)
+	removed := 0
+	for _, ip := range orphans {
+		if err := w.removeBypassRulesForClient(ip); err != nil {
+			logger.Warning("prune_orphan_bypass_rules: remove for %s failed: %v", ip, err)
+			continue
+		}
+		removed++
+	}
+	if removed > 0 {
+		logger.Info("prune_orphan_bypass_rules: removed bypass rules for %d orphan source IP(s): %v", removed, orphans)
+	}
+	return &CommandResult{Success: true, Result: map[string]interface{}{"orphans": orphans, "removed": removed}}
+}
+
 // ensureBypassRoutingTable initializes the bypass routing table with local network routes
 // This table is used for bypass rules and contains ONLY local network routes, NO default route
 func (w *WebSocketAgent) ensureBypassRoutingTable() error {

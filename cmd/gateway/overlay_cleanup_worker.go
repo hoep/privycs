@@ -174,6 +174,118 @@ func (w *OverlayCleanupWorker) reconcileAgent(ctx context.Context, agentID strin
 	}
 
 	w.cleanupOrphans(ctx, agentID, actual, expected)
+
+	// Independently of the table-name-based orphan pass above, prune
+	// priority-500 bypass rules whose source IP is no longer a valid
+	// client VIP on this agent (e.g. left behind by a cross-agent clone
+	// before the v0.8.4.45 remap fix). Keyed by source IP, not table
+	// name, so it is a separate reconcile step.
+	w.pruneOrphanBypassRules(ctx, agentID)
+}
+
+// pruneOrphanBypassRules computes the authoritative set of valid client
+// VIPs for this agent (every WireGuard peer and OpenVPN client address
+// on the agent's interfaces -- existence-based, NOT liveness-filtered,
+// so a merely-offline-but-valid client is never treated as an orphan)
+// and asks the agent to drop any priority-500 bypass rule whose source
+// is not in that set.
+//
+// Fail-safe: if ANY of the DB lookups errors the prune is skipped
+// entirely (an incomplete valid set must never drive deletions), and
+// an empty valid set is never sent (the agent also refuses it).
+func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agentID string) {
+	db := w.gateway.dbManager.GetDB()
+	valid := map[string]struct{}{}
+	add := func(s string) {
+		for _, part := range strings.Split(s, ",") {
+			part = strings.TrimSpace(part)
+			if part == "" {
+				continue
+			}
+			if idx := strings.Index(part, "/"); idx != -1 {
+				part = part[:idx]
+			}
+			if part != "" {
+				valid[part] = struct{}{}
+			}
+		}
+	}
+
+	wgRows, err := db.QueryContext(ctx, `
+		SELECT COALESCE(p.wg_interface_ip, ''), COALESCE(p.allowed_ips, '')
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1
+	`, agentID)
+	if err != nil {
+		logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (wg query: %v)", agentID, err)
+		return
+	}
+	for wgRows.Next() {
+		var wgIP, allowed string
+		if err := wgRows.Scan(&wgIP, &allowed); err != nil {
+			wgRows.Close()
+			logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (wg scan: %v)", agentID, err)
+			return
+		}
+		add(wgIP)
+		add(allowed)
+	}
+	wgRows.Close()
+
+	// OpenVPN client addresses. Over-include every address-bearing
+	// column: over-inclusion only ever leaves an orphan in place
+	// (inert); under-inclusion could drop a legitimate rule.
+	ovpnRows, err := db.QueryContext(ctx, `
+		SELECT COALESCE(c.assigned_ip, ''), COALESCE(c.assigned_ip_ipv6, ''),
+		       COALESCE(c.assigned_ipv6, ''), COALESCE(c.virtual_address, ''),
+		       COALESCE(c.virtual_address_ipv6, ''), COALESCE(c.static_ip, '')
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE i.agent_id = $1
+	`, agentID)
+	if err != nil {
+		logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (ovpn query: %v)", agentID, err)
+		return
+	}
+	for ovpnRows.Next() {
+		var a, b, c, d, e, f string
+		if err := ovpnRows.Scan(&a, &b, &c, &d, &e, &f); err != nil {
+			ovpnRows.Close()
+			logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (ovpn scan: %v)", agentID, err)
+			return
+		}
+		add(a)
+		add(b)
+		add(c)
+		add(d)
+		add(e)
+		add(f)
+	}
+	ovpnRows.Close()
+
+	if len(valid) == 0 {
+		// No clients at all on this agent -> nothing authoritative to
+		// diff against. Never send an empty set.
+		return
+	}
+
+	ips := make([]string, 0, len(valid))
+	for ip := range valid {
+		ips = append(ips, ip)
+	}
+
+	resp, err := w.gateway.SendCommandAndWait(agentID, "prune_orphan_bypass_rules",
+		map[string]interface{}{"valid_ips": ips}, 30*time.Second)
+	if err != nil {
+		logger.Debug("[OverlayCleanupWorker] agent=%s prune_orphan_bypass_rules: %v", agentID, err)
+		return
+	}
+	if resp != nil {
+		if removed, ok := resp["removed"].(float64); ok && removed > 0 {
+			logger.Warning("CLEANUP[bypass] agent=%s pruned %d orphan bypass source IP(s)", agentID, int(removed))
+		}
+	}
 }
 
 // queryAgentInventory sends the read-only list_overlay_client_routing

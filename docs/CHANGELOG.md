@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.47 (2026-05-17) -- Current Release
+## v0.8.4.48 (2026-05-17) -- Current Release
+
+### Stale per-client bypass rules are now reconciled away automatically
+
+After a cross-agent clone (before the v0.8.4.45 remap fix), a target
+agent could keep priority-500 bypass policy rules whose source is a
+client address that no longer exists there. These rules are inert (no
+client matches them) but they clutter the routing policy and never
+self-clean, because removal was only ever triggered for a client's
+current address, never its retired ones.
+
+- The gateway cleanup worker now also reconciles bypass rules by source
+  IP: it derives the authoritative set of valid client addresses for
+  the agent from the database (every WireGuard peer and OpenVPN client
+  on the agent's interfaces, existence-based so an offline-but-valid
+  client is never affected) and asks the agent to drop priority-500
+  bypass rules whose source is not in that set.
+- Removal reuses the existing exact-source deletion primitive -- it is
+  never a broad rule sweep. Two independent fail-safes: the gateway
+  skips the prune entirely if any database lookup fails, and the agent
+  treats an empty valid set as a no-op.
+- Runs on the existing periodic reconcile cadence, so both the existing
+  backlog and any future stragglers are cleaned without operator
+  action. Protocol/interface agnostic; IPSec is unaffected (it uses a
+  separate traffic-selector mechanism, not these rules).
+
+---
+
+## v0.8.4.47 (2026-05-17)
 
 ### Bypass return-path SNAT is now universal across egress devices
 
