@@ -4,7 +4,32 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.46 (2026-05-17) -- Current Release
+## v0.8.4.47 (2026-05-17) -- Current Release
+
+### Bypass return-path SNAT is now universal across egress devices
+
+The v0.8.4.46 bypass return-path SNAT was restricted to plain L3
+uplinks (eth*/en*). That fixed agents reaching internal networks via a
+next-hop gateway, but left agents whose bypass destinations egress a
+site-to-site tunnel (or any other non-eth uplink) still broken: the
+client tunnel address was not source-NATed there and the far side has
+no route back for the client subnet, so replies were dropped.
+
+- The egress eligibility is now a universal denylist instead of an
+  eth*/en* allowlist: the client return-SNAT is installed on whatever
+  device the bypass routing table actually uses -- plain uplinks,
+  site-to-site routers and any other forwarding device alike.
+- Only devices where SNAT is provably wrong are excluded: overlay exit
+  veths, the client shield/mobile tunnel interfaces and the OpenVPN
+  exit tunnel (and loopback). The bypass table never resolves to those
+  for a destination, so the exclusion is a safe guard, not a
+  limitation.
+- Still protocol/interface agnostic (WireGuard, AmneziaWG, OpenVPN);
+  IPSec bypass remains unaffected (separate traffic-selector path).
+
+---
+
+## v0.8.4.46 (2026-05-17)
 
 ### Shielded/overlay client bypass networks: return path now reliable
 

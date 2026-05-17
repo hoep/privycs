@@ -26,24 +26,31 @@ func TestParseBypassEgressDevice(t *testing.T) {
 	}
 }
 
-// TestIsPlainL3EgressDevice verifies only plain L3 uplinks (eth*/en*)
-// are eligible for bypass return SNAT; tunnels, site2site routers,
-// overlay veths and shield interfaces must be excluded so the
-// transparent site2site path and the overlay exit are not regressed.
-func TestIsPlainL3EgressDevice(t *testing.T) {
-	eligible := []string{"eth0", "eth1", "enp3s0", "eno1", "ens18"}
+// TestIsBypassSnatEligibleDevice verifies the universal denylist: every
+// uplink/site-to-site forwarding device is eligible for bypass return
+// SNAT (NOT limited to eth*/en*), and only overlay veths, the client
+// shield/mobile tunnels, the OpenVPN exit and loopback are excluded.
+func TestIsBypassSnatEligibleDevice(t *testing.T) {
+	eligible := []string{
+		"eth0", "eth1", "enp3s0", "eno1", "ens18",
+		"wgRouter1", "wgRouter9", "wgSite2Site", "wg0",
+		"br0", "bond0", "vlan100", "vmbr0",
+	}
 	for _, d := range eligible {
-		if !isPlainL3EgressDevice(d) {
-			t.Errorf("isPlainL3EgressDevice(%q) = false, want true", d)
+		if !isBypassSnatEligibleDevice(d) {
+			t.Errorf("isBypassSnatEligibleDevice(%q) = false, want true", d)
 		}
 	}
 	excluded := []string{
-		"", "wgRouter1", "wgShield2", "awgShield2", "wgMobile2",
-		"tun0", "v0-1452430", "v1-1452430", "xfrm0", "lo", "docker0",
+		"", "lo",
+		"v0-1452430", "v1-1452430",
+		"tun0", "tun1",
+		"wgMobile2", "awgMobile1",
+		"awgShield2", "wgShield2", "awgShield1",
 	}
 	for _, d := range excluded {
-		if isPlainL3EgressDevice(d) {
-			t.Errorf("isPlainL3EgressDevice(%q) = true, want false", d)
+		if isBypassSnatEligibleDevice(d) {
+			t.Errorf("isBypassSnatEligibleDevice(%q) = true, want false", d)
 		}
 	}
 }

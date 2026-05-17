@@ -2152,15 +2152,15 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 		}
 	}
 
-	// Ensure the bypass RETURN path works. When the destination egresses
-	// a plain L3 uplink (eth*/en*) -- e.g. an agent reaching internal
-	// LANs via a next-hop gateway instead of a return-routing site2site
-	// tunnel -- the upstream has no route back for the client VIP, so
-	// replies are lost. SNAT the client's bypass packets on that egress
-	// device. Deliberately a no-op for site2site/tunnel/overlay egress
-	// (those carry the VIP subnet back transparently or must not be
-	// NATed). Protocol/interface agnostic: keyed on the resolved egress
-	// device, shared by WG/AmneziaWG/OpenVPN bypass.
+	// Ensure the bypass RETURN path works. The upstream of a bypass
+	// destination (a next-hop gateway, or the far side of a site-to-site
+	// tunnel) generally has no route back for the client VIP, so replies
+	// are lost. SNAT the client's bypass packets on the egress device the
+	// bypass table actually uses -- universally, for any uplink/site2site
+	// device -- excluding only overlay veths, the client shield/mobile
+	// tunnel and the OpenVPN exit (see isBypassSnatEligibleDevice).
+	// Protocol/interface agnostic: keyed on the resolved egress device,
+	// shared by WG/AmneziaWG/OpenVPN bypass.
 	w.ensureBypassEgressMasquerade(clientIP, network, isNetworkIPv6)
 
 	return nil
@@ -2178,26 +2178,54 @@ func parseBypassEgressDevice(routeOutput string) string {
 	return ""
 }
 
-// isPlainL3EgressDevice reports whether dev is a plain L3 uplink
-// (eth*/en*) eligible for bypass return SNAT. WireGuard/AmneziaWG
-// tunnels and site2site routers (wg*/awg*/wgRouter*), OpenVPN tunnels
-// (tun*), xfrm, overlay veths (v0-*/v1-*) and shield interfaces are
-// excluded: they either route the VIP subnet back transparently or must
-// not be NATed (the overlay exit namespace handles its own NAT).
-func isPlainL3EgressDevice(dev string) bool {
-	if dev == "" {
+// isBypassSnatEligibleDevice reports whether dev is a legitimate bypass
+// EGRESS device that should receive the client return-SNAT.
+//
+// The bypass routing table only ever resolves a destination to a
+// forwarding device TOWARD that destination -- a plain uplink
+// (eth*/en*), a site-to-site router (wgRouter*/any wg uplink), a
+// bridge/bond/vlan, etc. -- never the client's own tunnel or the
+// overlay exit. So we SNAT UNIVERSALLY (not limited to a specific
+// interface name) and exclude only the devices where SNAT is provably
+// wrong:
+//   - overlay exit veths (v0-*/v1-*): the exit namespace owns its NAT
+//   - client-facing shield/mobile tunnels (*Shield*, [a]wgMobile*):
+//     these are ingress, never a bypass egress -- defensive
+//   - the OpenVPN exit tunnel (tun*): bypass must never leave via the VPN
+//   - loopback (lo)
+//
+// Everything else -- eth*, en*, wgRouter* and any other site-to-site
+// uplink regardless of name, br*, bond*, vlan*, ... -- is eligible.
+// This is intentionally universal: the previous eth*/en* allowlist left
+// site-to-site-tunnel egress (and any other non-eth uplink) without a
+// return path.
+func isBypassSnatEligibleDevice(dev string) bool {
+	if dev == "" || dev == "lo" {
 		return false
 	}
-	return strings.HasPrefix(dev, "eth") || strings.HasPrefix(dev, "en")
+	if strings.HasPrefix(dev, "v0-") || strings.HasPrefix(dev, "v1-") {
+		return false
+	}
+	if strings.HasPrefix(dev, "tun") {
+		return false
+	}
+	if strings.HasPrefix(dev, "wgMobile") || strings.HasPrefix(dev, "awgMobile") {
+		return false
+	}
+	if strings.Contains(dev, "Shield") {
+		return false
+	}
+	return true
 }
 
 // ensureBypassEgressMasquerade installs an idempotent POSTROUTING
 // MASQUERADE for the client's bypass packets on the egress device the
-// bypass table actually uses for this destination, but only when that
-// device is a plain L3 uplink (see isPlainL3EgressDevice). This makes
-// the bypass return path work on agents that reach internal networks
-// through a next-hop gateway rather than a return-routing site2site
-// tunnel, without regressing the transparent site2site case.
+// bypass table actually uses for this destination, for any eligible
+// device (see isBypassSnatEligibleDevice -- universal: every uplink and
+// site-to-site router, excluding only overlay veths, the client tunnel
+// and the OpenVPN exit). This makes the bypass return path work whether
+// the destination is reached via a next-hop gateway or a site-to-site
+// tunnel, since neither is guaranteed to route the client VIP back.
 func (w *WebSocketAgent) ensureBypassEgressMasquerade(clientIP, network string, isIPv6 bool) {
 	if clientIP == "" || network == "" {
 		return
@@ -2215,8 +2243,8 @@ func (w *WebSocketAgent) ensureBypassEgressMasquerade(clientIP, network string, 
 		return
 	}
 	dev := parseBypassEgressDevice(string(out))
-	if !isPlainL3EgressDevice(dev) {
-		return // site2site/tunnel/overlay egress: leave transparent
+	if !isBypassSnatEligibleDevice(dev) {
+		return // overlay veth / client tunnel / OpenVPN exit / lo
 	}
 
 	bin := "iptables"
