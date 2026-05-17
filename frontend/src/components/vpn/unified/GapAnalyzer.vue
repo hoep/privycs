@@ -2,76 +2,76 @@
   <div class="space-y-6">
     <!-- Header -->
     <div>
-      <h2 class="text-xl font-semibold text-text">Peer Gap Analyzer</h2>
+      <h2 class="text-xl font-semibold text-text">Digital Twin / Gap Analyzer</h2>
       <p class="mt-1 text-sm text-text-secondary">
-        Compare peer / client definitions between two interfaces. Identifies drift
-        in peer DB rows (allowed_ips, endpoints, keys, keepalive) and their
-        related networks (bypass / server / excluded). Interface-level fields are
-        intentionally excluded — focus is on peer-level gaps.
+        Compares two interfaces for clone fidelity. A true digital twin keeps
+        the host part of every client IP and identical network definitions;
+        only the interface subnet prefix is expected to differ. Everything
+        else (keys, keepalive, handshakes, health, …) is intentionally
+        ignored — the only question here is twin vs gaps.
       </p>
     </div>
 
-    <!-- Stats / Summary Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Fields</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ summary.total }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <DocumentMagnifyingGlassIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Compared across both interfaces</p>
-        </div>
-        <div class="h-1 bg-primary-500"></div>
+    <!-- Verdict banner -->
+    <div v-if="comparedOnce && !isLoading" :class="[
+      'card p-6 flex items-center gap-4',
+      verdict.gaps === 0
+        ? 'bg-success-50 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:ring-success-500/20'
+        : 'bg-warning-50 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-500/10 dark:ring-warning-500/20'
+    ]">
+      <component :is="verdict.gaps === 0 ? CheckCircleIcon : ExclamationTriangleIcon"
+        :class="['h-10 w-10 flex-shrink-0', verdict.gaps === 0 ? 'text-success-700 dark:text-success-400' : 'text-warning-700 dark:text-warning-400']" />
+      <div class="min-w-0">
+        <p :class="['text-lg font-bold', verdict.gaps === 0 ? 'text-success-700 dark:text-success-400' : 'text-warning-700 dark:text-warning-400']">
+          {{ verdict.gaps === 0 ? 'DIGITAL TWINS — no gaps' : `GAPS — ${verdict.gaps} difference${verdict.gaps === 1 ? '' : 's'} that matter` }}
+        </p>
+        <p class="text-xs text-text-secondary mt-1 truncate">
+          {{ parentLabel }} &nbsp;vs&nbsp; {{ cloneLabel }} ·
+          {{ verdict.peerPairs }} peer pair{{ verdict.peerPairs === 1 ? '' : 's' }},
+          {{ verdict.onlyParent }} only-in-parent, {{ verdict.onlyClone }} only-in-clone
+        </p>
       </div>
+    </div>
 
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Matching</p>
-              <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ summary.matching }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Identical values</p>
-        </div>
-        <div class="h-1 bg-success-500"></div>
+    <!-- Sync action panel (matched peers with gaps only) -->
+    <div v-if="comparedOnce && !isLoading && syncableActions.length > 0" class="card p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-semibold text-text">Sync gapped peers</h3>
+        <span class="text-xs text-text-secondary">Parent: <span class="font-medium text-text">{{ parentLabel }}</span> · Clone: <span class="font-medium text-text">{{ cloneLabel }}</span></span>
       </div>
-
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Differences</p>
-              <p class="mt-3 text-4xl font-bold text-warning-600 dark:text-warning-400 tabular-nums leading-tight">{{ summary.different }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                <ExclamationTriangleIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
-              </div>
-            </div>
+      <ul class="divide-y divide-border">
+        <li v-for="(a, ai) in syncableActions" :key="ai" class="flex items-center justify-between gap-3 py-2.5">
+          <div class="min-w-0">
+            <span class="text-sm font-medium text-text truncate">{{ a.label }}</span>
+            <span v-if="a.kind === 'pair'" class="ml-2 rounded-full px-2 py-0.5 text-xs font-medium bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-500/10 dark:text-warning-400 dark:ring-warning-500/20">{{ a.gapCount }} gap{{ a.gapCount === 1 ? '' : 's' }}</span>
+            <span v-else class="ml-2 rounded-full px-2 py-0.5 text-xs font-medium bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-500/10 dark:text-warning-400 dark:ring-warning-500/20">{{ a.kind === 'onlyParent' ? 'only in parent' : 'only in clone' }}</span>
           </div>
-          <p class="text-xs text-text-secondary truncate">Drifted fields requiring review</p>
-        </div>
-        <div class="h-1 bg-warning-500"></div>
-      </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <template v-if="a.kind === 'pair'">
+              <button type="button" @click="openSync(a, 'toClone')"
+                title="Overwrite the Clone peer to match Parent"
+                class="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-medium bg-primary-600 hover:bg-primary-700 text-white transition-colors">
+                Sync → Clone
+              </button>
+              <button type="button" @click="openSync(a, 'toParent')"
+                title="Overwrite the Parent peer to match Clone"
+                class="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-medium bg-surface-tertiary hover:bg-surface-secondary text-text transition-colors">
+                Sync → Parent
+              </button>
+            </template>
+            <button v-else type="button" @click="openSync(a, 'clone')"
+              :title="`Clone this peer onto ${a.targetLabel} (IPs re-homed into its subnet)`"
+              class="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-medium bg-primary-600 hover:bg-primary-700 text-white transition-colors">
+              {{ a.kind === 'onlyParent' ? 'Sync → Clone (create)' : 'Sync → Parent (create)' }}
+            </button>
+          </div>
+        </li>
+      </ul>
     </div>
 
     <!-- Interface Picker (Headless Listbox x2) -->
     <div class="card p-6">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- Parent -->
         <div>
           <label class="block text-sm font-medium text-text mb-2">Parent Interface</label>
           <Listbox v-model="selectedParentId">
@@ -85,14 +85,9 @@
               <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
                 <ListboxOptions class="absolute z-10 mt-1 max-h-72 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
                   <ListboxOption v-for="iface in interfaceOptions" :key="iface.id" :value="iface.id" v-slot="{ active, selected }">
-                    <li :class="[
-                      active ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300' : 'text-text',
-                      'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                    ]">
-                      <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">
-                        {{ iface.label }}
-                      </span>
-                      <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600 dark:text-primary-400">
+                    <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                      <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ iface.label }}</span>
+                      <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
                         <CheckIcon class="h-5 w-5" />
                       </span>
                     </li>
@@ -104,7 +99,6 @@
           </Listbox>
         </div>
 
-        <!-- Clone -->
         <div>
           <label class="block text-sm font-medium text-text mb-2">Clone / Comparison Interface</label>
           <Listbox v-model="selectedCloneId">
@@ -118,14 +112,9 @@
               <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
                 <ListboxOptions class="absolute z-10 mt-1 max-h-72 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
                   <ListboxOption v-for="iface in cloneInterfaceOptions" :key="iface.id" :value="iface.id" v-slot="{ active, selected }">
-                    <li :class="[
-                      active ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300' : 'text-text',
-                      'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                    ]">
-                      <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">
-                        {{ iface.label }}
-                      </span>
-                      <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600 dark:text-primary-400">
+                    <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                      <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ iface.label }}</span>
+                      <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
                         <CheckIcon class="h-5 w-5" />
                       </span>
                     </li>
@@ -138,102 +127,187 @@
         </div>
       </div>
 
-      <!-- Action Row -->
       <div class="mt-4 flex items-center gap-3">
-        <button
-          type="button"
-          :disabled="!canCompare || isLoading"
-          @click="runCompare"
-          :class="[
-            !canCompare || isLoading
-              ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed'
-              : 'bg-primary-600 hover:bg-primary-700 text-white',
-            'inline-flex items-center px-4 py-2 rounded-md text-sm font-medium transition-colors'
-          ]"
-        >
+        <button type="button" :disabled="!canCompare || isLoading" @click="runCompare" :class="[
+          !canCompare || isLoading ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700 text-white',
+          'inline-flex items-center px-4 py-2 rounded-md text-sm font-medium transition-colors'
+        ]">
           <ArrowPathIcon v-if="isLoading" class="h-4 w-4 mr-2 animate-spin" />
           <DocumentMagnifyingGlassIcon v-else class="h-4 w-4 mr-2" />
           {{ isLoading ? 'Comparing…' : 'Compare' }}
         </button>
 
-        <!-- Diff-only filter (Headless Switch) -->
         <div class="flex items-center gap-2">
-          <Switch v-model="showOnlyDiffs" :class="[
-            showOnlyDiffs ? 'bg-primary-600' : 'bg-surface-tertiary',
-            'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
-          ]">
-            <span :class="[
-              showOnlyDiffs ? 'translate-x-6' : 'translate-x-1',
-              'inline-block h-4 w-4 transform rounded-full bg-white transition'
-            ]" />
+          <Switch v-model="showOnlyDiffs" :class="[showOnlyDiffs ? 'bg-primary-600' : 'bg-surface-tertiary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2']">
+            <span :class="[showOnlyDiffs ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
           </Switch>
-          <span class="text-sm text-text">Show only differences</span>
+          <span class="text-sm text-text">Show only gaps</span>
         </div>
 
         <p v-if="errorMessage" class="text-sm text-error-600 dark:text-error-400 ml-auto">{{ errorMessage }}</p>
       </div>
     </div>
 
-    <!-- Comparison Sections (Headless Disclosure for collapsible) -->
-    <div v-if="comparisonRows.length > 0" class="space-y-4">
-      <Disclosure v-for="section in filteredSections" :key="section.name" v-slot="{ open }" :defaultOpen="section.diffsInSection > 0">
-        <div class="card overflow-hidden">
-          <DisclosureButton class="w-full px-6 py-4 flex items-center justify-between text-left bg-surface-secondary hover:bg-surface-tertiary transition-colors">
-            <div class="flex items-center gap-3">
-              <ChevronRightIcon :class="[open ? 'rotate-90' : '', 'h-5 w-5 text-text-secondary transition-transform']" />
-              <span class="text-sm font-semibold text-text">{{ section.label }}</span>
-              <span v-if="section.diffsInSection > 0" class="rounded-full px-2.5 py-0.5 text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300">
-                {{ section.diffsInSection }} {{ section.diffsInSection === 1 ? 'diff' : 'diffs' }}
-              </span>
-              <span v-else class="rounded-full px-2.5 py-0.5 text-xs font-medium bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300">
-                identical
-              </span>
-            </div>
-            <span class="text-xs text-text-secondary">{{ section.visibleRows.length }} field{{ section.visibleRows.length === 1 ? '' : 's' }}</span>
-          </DisclosureButton>
-          <DisclosurePanel>
-            <div class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-border">
-                <thead class="bg-surface">
-                  <tr>
-                    <th class="px-6 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider w-1/4">Field</th>
-                    <th class="px-6 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">Parent</th>
-                    <th class="px-6 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">Clone</th>
-                    <th class="px-6 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider w-32">Status</th>
-                  </tr>
-                </thead>
-                <tbody class="bg-surface divide-y divide-border">
-                  <tr v-for="row in section.visibleRows" :key="row.field" :class="row.equal ? '' : 'bg-warning-50 dark:bg-warning-900/10'">
-                    <td class="px-6 py-3 text-sm font-medium text-text">{{ row.field }}</td>
-                    <td class="px-6 py-3 text-sm text-text font-mono break-all">{{ formatValue(row.parent) }}</td>
-                    <td class="px-6 py-3 text-sm text-text font-mono break-all">{{ formatValue(row.clone) }}</td>
-                    <td class="px-6 py-3 text-sm">
-                      <span v-if="row.equal" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300">
-                        <CheckIcon class="h-3 w-3 mr-1" />
-                        match
-                      </span>
-                      <span v-else class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300" :title="row.diffNote">
-                        <ExclamationTriangleIcon class="h-3 w-3 mr-1" />
-                        {{ row.diffKind || 'differs' }}
-                      </span>
-                    </td>
-                  </tr>
-                  <tr v-if="section.visibleRows.length === 0">
-                    <td colspan="4" class="px-6 py-6 text-center text-sm text-text-secondary italic">No fields in this section</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </DisclosurePanel>
-        </div>
-      </Disclosure>
+    <!-- Flat comparison table (formatted identically to /users) -->
+    <div v-if="allRows.length > 0" class="card overflow-hidden">
+      <div class="overflow-x-auto" id="gap-table-area">
+        <table class="min-w-full divide-y divide-border">
+          <thead class="bg-surface-secondary">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="sortBy('peer')" class="group inline-flex">
+                  Peer
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                    <ChevronDownIcon v-if="sortColumn === 'peer' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'peer' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="sortBy('field')" class="group inline-flex">
+                  Field
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                    <ChevronDownIcon v-if="sortColumn === 'field' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'field' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Parent</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Clone</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="sortBy('status')" class="group inline-flex">
+                  Status
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                    <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody class="bg-surface divide-y divide-border">
+            <tr v-for="(row, index) in sortedRows" :key="index" class="hover:bg-surface-hover transition-colors">
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-text">{{ row.peer }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-text">{{ row.field }}</td>
+              <td class="px-6 py-4 text-sm font-mono break-words whitespace-pre-wrap text-text">
+                <span v-if="row.parentItems.length === 0">—</span>
+                <div v-for="(it, i) in row.parentItems" :key="i" :class="itemClass(row, it, row.cloneItems)">{{ it }}</div>
+              </td>
+              <td class="px-6 py-4 text-sm font-mono break-words whitespace-pre-wrap text-text">
+                <span v-if="row.cloneItems.length === 0">—</span>
+                <div v-for="(it, i) in row.cloneItems" :key="i" :class="itemClass(row, it, row.parentItems)">{{ it }}</div>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm">
+                <span v-if="!row.gap" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20">
+                  <CheckIcon class="h-3 w-3 mr-1 flex-shrink-0" />{{ row.note || 'match' }}
+                </span>
+                <span v-else class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-500/10 dark:text-warning-400 dark:ring-warning-500/20">
+                  <ExclamationTriangleIcon class="h-3 w-3 mr-1 flex-shrink-0" />{{ row.note || 'gap' }}
+                </span>
+              </td>
+            </tr>
+            <tr v-if="sortedRows.length === 0">
+              <td colspan="5" class="px-6 py-6 text-center text-sm text-text-secondary italic">
+                {{ showOnlyDiffs ? 'No gaps — interfaces are digital twins' : 'No comparable rows' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <!-- Table Footer (same pattern as /users) -->
+      <div v-if="sortedRows.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
+        <p class="text-sm text-text-secondary">Showing 1 to {{ sortedRows.length }} of {{ sortedRows.length }} row(s)</p>
+      </div>
     </div>
 
-    <!-- Empty state -->
-    <div v-else-if="!isLoading && (selectedParentId || selectedCloneId)" class="card p-12 text-center">
+    <div v-else-if="!isLoading && comparedOnce" class="card p-12 text-center">
+      <ScaleIcon class="mx-auto h-12 w-12 text-text-secondary opacity-40" />
+      <p class="mt-3 text-sm text-text-secondary">No comparable peers found on these interfaces.</p>
+    </div>
+    <div v-else-if="!isLoading" class="card p-12 text-center">
       <ScaleIcon class="mx-auto h-12 w-12 text-text-secondary opacity-40" />
       <p class="mt-3 text-sm text-text-secondary">Pick a parent and a clone interface, then click Compare.</p>
     </div>
+
+    <!-- Sync confirm dialog -->
+    <TransitionRoot :show="syncDialog.open" as="template">
+      <Dialog as="div" class="relative z-50" @close="closeSync">
+        <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0" enter-to="opacity-100" leave="duration-100 ease-in" leave-from="opacity-100" leave-to="opacity-0">
+          <div class="fixed inset-0 bg-black/40" />
+        </TransitionChild>
+        <div class="fixed inset-0 flex items-center justify-center p-4">
+          <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="duration-100 ease-in" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
+            <DialogPanel class="w-full max-w-2xl rounded-lg bg-surface border border-border shadow-xl">
+              <div class="p-6">
+                <DialogTitle class="text-base font-semibold text-text">{{ dlgDir.structural ? 'Clone peer to missing interface' : 'Sync peer to base' }}</DialogTitle>
+                <p class="mt-1 text-sm text-text-secondary">
+                  base <span class="font-medium text-text">{{ dlgDir.baseLabel }}</span> → target (overwritten) <span class="font-medium text-text">{{ dlgDir.targetLabel }}</span>
+                  · peer <span class="font-medium text-text">{{ syncDialog.action?.label }}</span>
+                </p>
+
+                <div v-if="!dlgDir.structural" class="mt-4 max-h-72 overflow-y-auto rounded-md border border-border">
+                  <table class="min-w-full divide-y divide-border text-sm">
+                    <thead class="bg-surface-secondary">
+                      <tr>
+                        <th class="px-3 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Field</th>
+                        <th class="px-3 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Parent</th>
+                        <th class="px-3 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Clone</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border">
+                      <tr v-for="(r, i) in (syncDialog.action?.gapRows || [])" :key="i">
+                        <td class="px-3 py-2 font-medium text-text whitespace-nowrap">{{ r.field }}</td>
+                        <td class="px-3 py-2 font-mono text-text break-words whitespace-pre-wrap">{{ r.parent }}</td>
+                        <td class="px-3 py-2 font-mono text-text break-words whitespace-pre-wrap">{{ r.clone }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div v-else class="mt-4 rounded-md border border-border bg-surface-secondary p-4 text-sm text-text">
+                  This peer exists only on <span class="font-medium">{{ dlgDir.baseLabel }}</span>.
+                  It will be <span class="font-medium">cloned</span> onto
+                  <span class="font-medium">{{ dlgDir.targetLabel }}</span> via the clone endpoint.
+                </div>
+
+                <p class="mt-4 text-xs text-text-secondary">
+                  <template v-if="dlgDir.structural">
+                    The peer is created on the target interface with its keys
+                    preserved and its IPs re-homed into the target subnet (host
+                    identity preserved; on a host-octet collision the next free IP
+                    is assigned). This creates a production peer and redeploys the
+                    target interface.
+                  </template>
+                  <template v-else>
+                    Network definitions are copied from the base verbatim. The VIP
+                    is re-homed into the target interface subnet (host identity
+                    preserved — never copied verbatim). The target interface is then
+                    regenerated and redeployed (wg/awg syncconf). The server
+                    computes the authoritative result. This mutates a production
+                    peer.
+                  </template>
+                </p>
+
+                <div class="mt-6 flex justify-end gap-3">
+                  <button type="button" :disabled="syncDialog.busy" @click="closeSync"
+                    class="px-4 py-2 rounded-md text-sm font-medium bg-surface-tertiary text-text hover:bg-surface-secondary disabled:opacity-50 transition-colors">
+                    Cancel
+                  </button>
+                  <button type="button" :disabled="syncDialog.busy" @click="confirmSync" :class="[
+                    syncDialog.busy ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700 text-white',
+                    'inline-flex items-center px-4 py-2 rounded-md text-sm font-medium transition-colors']">
+                    <ArrowPathIcon v-if="syncDialog.busy" class="h-4 w-4 mr-2 animate-spin" />
+                    {{ syncDialog.busy ? 'Syncing…' : 'Confirm sync' }}
+                  </button>
+                </div>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
@@ -241,64 +315,149 @@
 import { ref, computed, onMounted } from 'vue'
 import {
   Listbox, ListboxButton, ListboxOptions, ListboxOption,
-  Disclosure, DisclosureButton, DisclosurePanel,
   Switch,
+  Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild,
 } from '@headlessui/vue'
+import { useToast } from '@/composables/useToast'
 import {
-  CheckIcon, CheckCircleIcon, ChevronUpDownIcon, ChevronRightIcon,
-  ExclamationTriangleIcon, DocumentMagnifyingGlassIcon,
-  ArrowPathIcon, ScaleIcon,
+  CheckIcon, CheckCircleIcon, ChevronUpDownIcon, ChevronDownIcon, ChevronUpIcon,
+  ExclamationTriangleIcon, DocumentMagnifyingGlassIcon, ArrowPathIcon, ScaleIcon,
 } from '@heroicons/vue/24/outline'
 import { getInterfaces, getInterface } from '@/services/interfacesApi'
 import { apiRequest } from '@/config/api'
+import { listPeerBypassNetworks, listPeerExcludedNetworks } from '@/services/overlayClientRoutingApi'
 
 const allInterfaces = ref([])
 const selectedParentId = ref(null)
 const selectedCloneId = ref(null)
-const parentData = ref(null)
-const cloneData = ref(null)
 const isLoading = ref(false)
+const comparedOnce = ref(false)
 const errorMessage = ref('')
 const showOnlyDiffs = ref(true)
+const allRows = ref([])
+const parentIfaceAddr = ref([])
+const cloneIfaceAddr = ref([])
+const structural = ref({ onlyParent: 0, onlyClone: 0, peerPairs: 0 })
 
-const interfaceOptions = computed(() => {
-  return allInterfaces.value.map(i => ({
-    id: i.id,
-    label: `${i.interface_name || i.name} — ${i.agent_id || i.agent_hostname || 'agent ?'} ${i.obfuscation_enabled ? '(AWG)' : i.protocol ? '(' + i.protocol + ')' : ''}`,
-  }))
+// --- Phase 4: synchronizer action state ---
+const toast = useToast()
+const peerActions = ref([])               // [{ label, parentId, cloneId, gapCount, gapRows }]
+// mode: 'toClone' = clone peer is overwritten from parent;
+//       'toParent' = parent peer is overwritten from clone.
+const syncDialog = ref({ open: false, action: null, mode: 'toClone', busy: false })
+
+const syncableActions = computed(() => peerActions.value.filter(a => a.gapCount > 0))
+const dlgDir = computed(() => {
+  const a = syncDialog.value.action
+  if (a && a.kind && a.kind !== 'pair') {
+    return { baseLabel: a.srcLabel, targetLabel: a.targetLabel, structural: true }
+  }
+  return syncDialog.value.mode === 'toClone'
+    ? { baseLabel: parentLabel.value, targetLabel: cloneLabel.value, structural: false }
+    : { baseLabel: cloneLabel.value, targetLabel: parentLabel.value, structural: false }
 })
 
-const cloneInterfaceOptions = computed(() => {
-  return interfaceOptions.value.filter(i => i.id !== selectedParentId.value)
-})
+const openSync = (a, mode) => { syncDialog.value = { open: true, action: a, mode, busy: false } }
+const closeSync = () => { if (!syncDialog.value.busy) syncDialog.value = { open: false, action: null, mode: 'toClone', busy: false } }
 
+const confirmSync = async () => {
+  const a = syncDialog.value.action
+  if (!a) return
+  syncDialog.value.busy = true
+  try {
+    if (a.kind === 'pair') {
+      // In-place twin sync of an EXISTING peer on both sides.
+      const toClone = syncDialog.value.mode === 'toClone'
+      const resp = await apiRequest('/api/v1/peers/sync', {
+        method: 'POST',
+        data: { base_peer_id: toClone ? a.parentId : a.cloneId, target_peer_id: toClone ? a.cloneId : a.parentId },
+      })
+      const status = resp?.status || resp?.data?.status
+      if (status === 'synced') {
+        toast.success(`Synced "${a.label}" — ${(resp.plan || resp?.data?.plan || []).length} field(s) aligned`)
+        syncDialog.value = { open: false, action: null, mode: 'toClone', busy: false }
+        await runCompare()
+        return
+      }
+      if (status === 'already_twin') {
+        toast.info(`"${a.label}" is already a digital twin — nothing to sync`)
+      } else {
+        toast.error(`Sync failed (${status || 'error'}): ${resp?.error || resp?.data?.error || 'unknown'}`)
+      }
+    } else {
+      // Peer exists on one side only → clone it onto the missing
+      // interface. clone-move re-homes IPs into the target subnet
+      // (host preserved); allow_reassign falls back to next free IP
+      // on the rare host-octet collision.
+      const resp = await apiRequest('/api/v1/peers/clone-move/execute', {
+        method: 'POST',
+        data: {
+          peer_ids: [a.peerId],
+          target_interface_id: a.targetInterfaceId,
+          mode: 'clone',
+          protocol: 'wireguard',
+          allow_reassign: true,
+        },
+      })
+      const r = resp?.data || resp
+      const ok = (r?.summary?.success || r?.Summary?.Success || 0) > 0
+      if (ok) {
+        toast.success(`Cloned "${a.label}" onto ${a.targetLabel}`)
+        syncDialog.value = { open: false, action: null, mode: 'toClone', busy: false }
+        await runCompare()
+        return
+      }
+      const firstErr = (r?.results || r?.Results || [])[0]
+      toast.error(`Clone failed: ${firstErr?.error || firstErr?.Error || 'see server log'}`)
+    }
+  } catch (err) {
+    toast.error(`Sync request failed: ${err.message || err}`)
+  } finally {
+    syncDialog.value.busy = false
+    if (syncDialog.value.open) syncDialog.value.open = false
+  }
+}
+
+// Sort state — identical pattern to UsersView.vue
+const sortColumn = ref('status')
+const sortOrder = ref('desc')
+const sortBy = (col) => {
+  if (sortColumn.value === col) {
+    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortColumn.value = col
+    sortOrder.value = 'asc'
+  }
+}
+
+const interfaceOptions = computed(() => allInterfaces.value.map(i => ({
+  id: i.id,
+  label: `${i.interface_name || i.name} — ${i.agent_id || i.agent_hostname || 'agent ?'} ${i.obfuscation_enabled ? '(AWG)' : i.protocol ? '(' + i.protocol + ')' : ''}`,
+})))
+const cloneInterfaceOptions = computed(() => interfaceOptions.value.filter(i => i.id !== selectedParentId.value))
 const parentLabel = computed(() => interfaceOptions.value.find(i => i.id === selectedParentId.value)?.label || '')
-const cloneLabel = computed(() => cloneInterfaceOptions.value.find(i => i.id === selectedCloneId.value)?.label || '')
-
+const cloneLabel = computed(() => interfaceOptions.value.find(i => i.id === selectedCloneId.value)?.label || '')
 const canCompare = computed(() => !!selectedParentId.value && !!selectedCloneId.value && selectedParentId.value !== selectedCloneId.value)
 
-// Comparison rows. Each section returns rows with {field, parent, clone, equal, diffKind, diffNote}.
-const comparisonRows = computed(() => {
-  if (!parentData.value || !cloneData.value) return []
-  return buildAllRows(parentData.value, cloneData.value)
-})
+const verdict = computed(() => ({
+  gaps: allRows.value.filter(r => r.gap).length,
+  peerPairs: structural.value.peerPairs,
+  onlyParent: structural.value.onlyParent,
+  onlyClone: structural.value.onlyClone,
+}))
 
-const summary = computed(() => {
-  const rows = comparisonRows.value
-  return {
-    total: rows.length,
-    matching: rows.filter(r => r.equal).length,
-    different: rows.filter(r => !r.equal).length,
-  }
-})
-
-const filteredSections = computed(() => {
-  const sections = groupRowsBySection(comparisonRows.value)
-  return sections.map(s => ({
-    ...s,
-    visibleRows: showOnlyDiffs.value ? s.rows.filter(r => !r.equal) : s.rows,
-    diffsInSection: s.rows.filter(r => !r.equal).length,
-  })).filter(s => !showOnlyDiffs.value || s.visibleRows.length > 0)
+const sortedRows = computed(() => {
+  const rows = showOnlyDiffs.value ? allRows.value.filter(r => r.gap) : allRows.value
+  const dir = sortOrder.value === 'asc' ? 1 : -1
+  const key = sortColumn.value
+  return [...rows].sort((a, b) => {
+    let av, bv
+    if (key === 'status') { av = a.gap ? 1 : 0; bv = b.gap ? 1 : 0 }
+    else { av = String(a[key] || '').toLowerCase(); bv = String(b[key] || '').toLowerCase() }
+    if (av < bv) return -1 * dir
+    if (av > bv) return 1 * dir
+    return 0
+  })
 })
 
 onMounted(async () => {
@@ -310,172 +469,193 @@ onMounted(async () => {
   }
 })
 
+// ---------- IP / subnet helpers (pure) ----------
+const asList = (v) => {
+  if (v === null || v === undefined || v === '') return []
+  if (Array.isArray(v)) return v.map(x => String(x).trim()).filter(Boolean)
+  return String(v).split(',').map(x => x.trim()).filter(Boolean)
+}
+const stripMask = (ip) => String(ip || '').split('/')[0].trim()
+const firstV4 = (v) => { for (const t of asList(v)) { const h = stripMask(t); if (h.includes('.') && !h.includes(':')) return h } return '' }
+const firstV6 = (v) => { for (const t of asList(v)) { const h = stripMask(t); if (h.includes(':')) return h } return '' }
+const v4Octet = (ip) => ip ? ip.split('.')[3] || '' : ''
+const v4Prefix = (ip) => { const p = String(ip || '').split('.'); return p.length === 4 ? `${p[0]}.${p[1]}.${p[2]}.` : '' }
+const v6Prefix = (ip) => { const i = String(ip || '').indexOf('::'); if (i >= 0) return ip.slice(0, i + 2); const j = String(ip || '').lastIndexOf(':'); return j >= 0 ? ip.slice(0, j + 1) : '' }
+const v6Suffix = (ip) => { const i = String(ip || '').indexOf('::'); return i >= 0 ? ip.slice(i + 2) : (ip || '') }
+const ifaceV4 = (addr) => firstV4(addr)
+const ifaceV6 = (addr) => firstV6(addr)
+const isHostCidr = (cidr) => /\/(32|128)\s*$/.test(String(cidr).trim())
+const setEqual = (a, b) => {
+  const sa = [...new Set(asList(a).map(s => s.toLowerCase()))].sort()
+  const sb = [...new Set(asList(b).map(s => s.toLowerCase()))].sort()
+  return sa.length === sb.length && sa.every((x, i) => x === sb[i])
+}
+const fmt = (v) => { const l = asList(v); return l.length ? l.join('\n') : '—' }
+// Per-entry highlight: on a gap row, only the individual entries that are
+// absent from the other side are coloured. Entries present on both sides
+// (matches) keep the primary text font.
+const itemClass = (row, item, otherItems) => {
+  if (!row.gap) return ''
+  const has = (otherItems || []).some(o => String(o).toLowerCase() === String(item).toLowerCase())
+  return has ? '' : 'text-warning-700 dark:text-warning-400 font-semibold'
+}
+const netStrings = (resp) => {
+  const arr = Array.isArray(resp) ? resp : (resp?.data || resp?.networks || resp?.bypass_networks || resp?.excluded_networks || [])
+  return (Array.isArray(arr) ? arr : []).map(x =>
+    typeof x === 'string' ? x : (x?.network || x?.cidr || x?.destination || x?.network_cidr || '')
+  ).map(s => String(s).trim()).filter(Boolean)
+}
+
+const vipRow = (peer, label, pVip, cVip, isV6) => {
+  const prefix = isV6 ? v6Prefix : v4Prefix
+  const host = isV6 ? v6Suffix : v4Octet
+  const pIf = isV6 ? ifaceV6(parentIfaceAddr.value) : ifaceV4(parentIfaceAddr.value)
+  const cIf = isV6 ? ifaceV6(cloneIfaceAddr.value) : ifaceV4(cloneIfaceAddr.value)
+  if (!pVip && !cVip) return null
+  let gap = false, note = ''
+  if (!pVip || !cVip) {
+    gap = true; note = `VIP missing on ${!pVip ? 'parent' : 'clone'} side`
+  } else if (host(pVip) !== host(cVip)) {
+    gap = true; note = `host ${isV6 ? 'suffix' : 'octet'} differs (parent ${host(pVip) || '?'} / clone ${host(cVip) || '?'})`
+  } else {
+    const pIn = pIf ? prefix(pVip) === prefix(pIf) : true
+    const cIn = cIf ? prefix(cVip) === prefix(cIf) : true
+    if (!pIn || !cIn) {
+      gap = true
+      note = `VIP outside its interface subnet (${[!pIn ? 'parent' : null, !cIn ? 'clone' : null].filter(Boolean).join(' & ')})`
+    } else if (prefix(pVip) !== prefix(cVip)) {
+      note = 'subnet-shifted (twin OK)'
+    } else {
+      note = 'match'
+    }
+  }
+  return { peer, field: label, parent: pVip || '—', clone: cVip || '—', parentItems: pVip ? [pVip] : [], cloneItems: cVip ? [cVip] : [], gap, note }
+}
+
+const buildRows = (pPeer, cPeer, bypassMap, excludedMap) => {
+  const label = pPeer?.peer_name || cPeer?.peer_name
+    || (pPeer?.public_key || cPeer?.public_key || '').slice(0, 16) || '(unnamed)'
+
+  if (!pPeer || !cPeer) {
+    return [{
+      peer: label, field: 'peer presence',
+      parent: pPeer ? 'present' : '—', clone: cPeer ? 'present' : '—',
+      parentItems: pPeer ? ['present'] : [], cloneItems: cPeer ? ['present'] : [],
+      gap: true, note: !pPeer ? 'only in clone' : 'only in parent',
+    }]
+  }
+
+  const rows = []
+  const r4 = vipRow(label, 'VIP (IPv4)', firstV4(pPeer.wg_interface_ip || pPeer.allowed_ips), firstV4(cPeer.wg_interface_ip || cPeer.allowed_ips), false)
+  if (r4) rows.push(r4)
+  const r6 = vipRow(label, 'VIP (IPv6)', firstV6(pPeer.allowed_ips || pPeer.wg_interface_ip), firstV6(cPeer.allowed_ips || cPeer.wg_interface_ip), true)
+  if (r6) rows.push(r6)
+
+  // Routed networks = allowed_ips WITHOUT host entries (/32, /128). The
+  // peer's own VIP host is subnet-shifted by design between twins (the
+  // two interfaces MUST differ or they'd collide), so it must not count
+  // as a gap — only true routed prefixes (/24, /64, …) must match.
+  const pRouted = asList(pPeer.allowed_ips).filter(x => !isHostCidr(x))
+  const cRouted = asList(cPeer.allowed_ips).filter(x => !isHostCidr(x))
+  const rEq = setEqual(pRouted, cRouted)
+  rows.push({ peer: label, field: 'AllowedIPs (routed nets)', parent: fmt(pRouted), clone: fmt(cRouted), parentItems: pRouted, cloneItems: cRouted, gap: !rEq, note: rEq ? 'match' : 'routed nets differ' })
+
+  const defs = [
+    ['Bypass Networks', netStrings(bypassMap[pPeer.id]), netStrings(bypassMap[cPeer.id])],
+    ['Excluded Networks', netStrings(excludedMap[pPeer.id]), netStrings(excludedMap[cPeer.id])],
+    ['Networks behind peers', asList(pPeer.peer_networks), asList(cPeer.peer_networks)],
+    ['Networks behind server', asList(pPeer.server_networks), asList(cPeer.server_networks)],
+    ['client_allowed_ips', asList(pPeer.client_allowed_ips), asList(cPeer.client_allowed_ips)],
+  ]
+  for (const [field, p, c] of defs) {
+    const eq = setEqual(p, c)
+    rows.push({ peer: label, field, parent: fmt(p), clone: fmt(c), parentItems: p, cloneItems: c, gap: !eq, note: eq ? 'match' : 'definition differs' })
+  }
+  return rows
+}
+
 const runCompare = async () => {
   if (!canCompare.value) return
   isLoading.value = true
   errorMessage.value = ''
+  allRows.value = []
+  peerActions.value = []
   try {
-    // Interface-meta API embeds nothing peer-related → fetch peers separately.
-    // /api/v1/peers returns all peers in DB; filter by interface_id client-side.
-    // (Backend's interface_id query param is ignored as of v0.8.4.39.)
     const [pIface, cIface, allPeers] = await Promise.all([
       getInterface(selectedParentId.value),
       getInterface(selectedCloneId.value),
       apiRequest('/api/v1/peers', { method: 'GET' }),
     ])
+    const pMeta = pIface?.interface || pIface?.data || pIface || {}
+    const cMeta = cIface?.interface || cIface?.data || cIface || {}
+    parentIfaceAddr.value = pMeta.address || []
+    cloneIfaceAddr.value = cMeta.address || []
 
     const peersArr = Array.isArray(allPeers) ? allPeers : (allPeers?.data || allPeers?.peers || [])
-    const parentMeta = pIface?.interface || pIface?.data || pIface || {}
-    const cloneMeta = cIface?.interface || cIface?.data || cIface || {}
+    const parentPeers = peersArr.filter(p => Number(p.interface_id) === Number(selectedParentId.value))
+    const clonePeers = peersArr.filter(p => Number(p.interface_id) === Number(selectedCloneId.value))
 
-    parentData.value = {
-      ...parentMeta,
-      peers: peersArr.filter(p => Number(p.interface_id) === Number(selectedParentId.value)),
+    const pairs = []
+    const usedClone = new Set()
+    for (const pp of parentPeers) {
+      let idx = pp.peer_name ? clonePeers.findIndex(c => (c.peer_name || '') === pp.peer_name) : -1
+      if (idx === -1 && pp.public_key) idx = clonePeers.findIndex(c => c.public_key === pp.public_key)
+      const cp = idx !== -1 ? clonePeers[idx] : null
+      if (idx !== -1) usedClone.add(idx)
+      pairs.push([pp, cp])
     }
-    cloneData.value = {
-      ...cloneMeta,
-      peers: peersArr.filter(p => Number(p.interface_id) === Number(selectedCloneId.value)),
+    clonePeers.forEach((cp, i) => { if (!usedClone.has(i)) pairs.push([null, cp]) })
+
+    structural.value = {
+      peerPairs: pairs.filter(([p, c]) => p && c).length,
+      onlyParent: pairs.filter(([p, c]) => p && !c).length,
+      onlyClone: pairs.filter(([p, c]) => !p && c).length,
     }
+
+    const ids = new Set()
+    pairs.forEach(([pp, cp]) => { if (pp) ids.add(pp.id); if (cp) ids.add(cp.id) })
+    const bypassMap = {}, excludedMap = {}
+    await Promise.all([...ids].flatMap(id => [
+      listPeerBypassNetworks(id, 'bypass').then(r => { bypassMap[id] = r }).catch(() => { bypassMap[id] = [] }),
+      listPeerExcludedNetworks(id).then(r => { excludedMap[id] = r }).catch(() => { excludedMap[id] = [] }),
+    ]))
+
+    const collected = []
+    const actions = []
+    for (const [pp, cp] of pairs) {
+      const rows = buildRows(pp, cp, bypassMap, excludedMap)
+      collected.push(...rows)
+      // Only matched pairs (both sides present) are syncable — the
+      // endpoint updates an EXISTING target peer in place.
+      const label = rows[0]?.peer || pp?.peer_name || cp?.peer_name || `peer ${pp?.id || cp?.id}`
+      if (pp && cp) {
+        // Matched pair → in-place sync (/api/v1/peers/sync).
+        const gapRows = rows.filter(r => r.gap)
+        actions.push({ kind: 'pair', label, parentId: pp.id, cloneId: cp.id, gapCount: gapRows.length, gapRows })
+      } else if (pp && !cp) {
+        // Only on parent → clone it onto the CLONE interface
+        // (/api/v1/peers/clone-move/execute, re-homes IPs into target subnet).
+        actions.push({
+          kind: 'onlyParent', label, peerId: pp.id,
+          targetInterfaceId: selectedCloneId.value, targetLabel: cloneLabel.value, srcLabel: parentLabel.value,
+          gapCount: 1, gapRows: rows,
+        })
+      } else if (!pp && cp) {
+        // Only on clone → clone it onto the PARENT interface.
+        actions.push({
+          kind: 'onlyClone', label, peerId: cp.id,
+          targetInterfaceId: selectedParentId.value, targetLabel: parentLabel.value, srcLabel: cloneLabel.value,
+          gapCount: 1, gapRows: rows,
+        })
+      }
+    }
+    allRows.value = collected
+    peerActions.value = actions
   } catch (err) {
-    errorMessage.value = `Failed to fetch peer data: ${err.message || err}`
+    errorMessage.value = `Failed to compare: ${err.message || err}`
   } finally {
+    comparedOnce.value = true
     isLoading.value = false
   }
-}
-
-const formatValue = (v) => {
-  if (v === null || v === undefined || v === '') return '—'
-  if (typeof v === 'boolean') return v ? 'true' : 'false'
-  if (Array.isArray(v)) return v.length === 0 ? '[]' : v.join(', ')
-  if (typeof v === 'object') return JSON.stringify(v)
-  return String(v)
-}
-
-const valuesEqual = (a, b) => {
-  if (a === b) return true
-  if (a === null || a === undefined) a = ''
-  if (b === null || b === undefined) b = ''
-  if (Array.isArray(a) && Array.isArray(b)) {
-    if (a.length !== b.length) return false
-    const sa = [...a].sort()
-    const sb = [...b].sort()
-    return sa.every((x, i) => x === sb[i])
-  }
-  if (typeof a === 'object' && typeof b === 'object') return JSON.stringify(a) === JSON.stringify(b)
-  return String(a) === String(b)
-}
-
-const diffNoteFor = (parent, clone) => {
-  if (Array.isArray(parent) && Array.isArray(clone)) {
-    const pa = new Set(parent.map(String))
-    const cl = new Set(clone.map(String))
-    const onlyParent = [...pa].filter(x => !cl.has(x))
-    const onlyClone = [...cl].filter(x => !pa.has(x))
-    const parts = []
-    if (onlyParent.length) parts.push(`only in parent: ${onlyParent.slice(0, 3).join(', ')}${onlyParent.length > 3 ? '…' : ''}`)
-    if (onlyClone.length) parts.push(`only in clone: ${onlyClone.slice(0, 3).join(', ')}${onlyClone.length > 3 ? '…' : ''}`)
-    return parts.join(' | ')
-  }
-  return `parent=${formatValue(parent)} clone=${formatValue(clone)}`
-}
-
-const buildRow = (field, parent, clone, sectionName) => {
-  const equal = valuesEqual(parent, clone)
-  let diffKind = 'differs'
-  if (!equal) {
-    if (parent === null || parent === undefined || parent === '') diffKind = 'added in clone'
-    else if (clone === null || clone === undefined || clone === '') diffKind = 'removed in clone'
-    else if (Array.isArray(parent) && Array.isArray(clone)) diffKind = 'list differs'
-    else diffKind = 'value differs'
-  }
-  return {
-    field,
-    parent,
-    clone,
-    equal,
-    diffKind,
-    diffNote: equal ? '' : diffNoteFor(parent, clone),
-    section: sectionName,
-  }
-}
-
-// Peer-row fields to compare. All keys match the /api/v1/peers JSON response.
-// Matched per peer-pair across both interfaces. List-valued fields use Set
-// compare and label onlyParent / onlyClone in the tooltip.
-const PEER_FIELDS = [
-  'peer_name',
-  'public_key',
-  'allowed_ips',
-  'client_allowed_ips',
-  'wg_interface_ip',
-  'endpoint',
-  'persistent_keepalive',
-  'is_connected',
-  'health_status',
-  'dns_only',
-  'in_config_file',
-  'peer_type',
-  'peer_networks',
-  'server_networks',
-  'latency_ms',
-  'mtu_warning',
-  'last_handshake_time',
-]
-
-const buildAllRows = (parent, clone) => {
-  const rows = []
-  const parentPeers = Array.isArray(parent.peers) ? parent.peers : []
-  const clonePeers = Array.isArray(clone.peers) ? clone.peers : []
-
-  // Match peers by name first (deterministic for clone workflow where
-  // peer-names are typically preserved but pubkeys may diverge). Fall back
-  // to pubkey-match for peers without a usable name. Track which clone peers
-  // got matched so unmatched ones surface as "only in clone".
-  const matchedCloneIdx = new Set()
-
-  for (const pPeer of parentPeers) {
-    const name = pPeer.peer_name || ''
-    let cPeer = null
-    let cIdx = -1
-    if (name) {
-      cIdx = clonePeers.findIndex(c => (c.peer_name || '') === name)
-    }
-    if (cIdx === -1) {
-      const pk = pPeer.public_key || pPeer.peer_public_key
-      if (pk) cIdx = clonePeers.findIndex(c => (c.public_key || c.peer_public_key) === pk)
-    }
-    if (cIdx !== -1) {
-      cPeer = clonePeers[cIdx]
-      matchedCloneIdx.add(cIdx)
-    }
-    rows.push(...peerRowsFor(pPeer, cPeer))
-  }
-
-  // Clone peers without parent counterpart
-  for (let i = 0; i < clonePeers.length; i++) {
-    if (matchedCloneIdx.has(i)) continue
-    rows.push(...peerRowsFor(null, clonePeers[i]))
-  }
-
-  return rows
-}
-
-const peerRowsFor = (pPeer, cPeer) => {
-  const peerLabel = (pPeer?.peer_name || cPeer?.peer_name
-    || (pPeer?.public_key || cPeer?.public_key || '').slice(0, 16) || '(unnamed)')
-  let sectionLabel = `Peer: ${peerLabel}`
-  if (!pPeer) sectionLabel += '  — only in clone'
-  else if (!cPeer) sectionLabel += '  — only in parent'
-
-  return PEER_FIELDS.map(f => buildRow(f, pPeer?.[f] ?? null, cPeer?.[f] ?? null, sectionLabel))
-}
-
-const groupRowsBySection = (rows) => {
-  const map = new Map()
-  for (const r of rows) {
-    if (!map.has(r.section)) map.set(r.section, { name: r.section, label: r.section, rows: [] })
-    map.get(r.section).rows.push(r)
-  }
-  return Array.from(map.values())
 }
 </script>

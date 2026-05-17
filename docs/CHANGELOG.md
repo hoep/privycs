@@ -4,7 +4,47 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.49 (2026-05-17) -- Current Release
+## v0.8.4.59 (2026-05-17) -- Current Release
+
+### Gap Analyzer reworked into a focused digital-twin view
+
+The interface Gap Analyzer was refocused on the only question that
+matters when validating a clone: are two interfaces a digital twin, or
+are there gaps?
+
+- Drops the all-fields dump. Per matched peer pair it now checks only:
+  VIP host identity (a pure subnet-prefix shift is expected and shown
+  as "twin OK"; a host-octet/suffix mismatch or a VIP outside its own
+  interface subnet is a gap), routed AllowedIPs, bypass networks,
+  excluded networks, networks-behind-peers, networks-behind-server, and
+  client AllowedIPs. Network definitions must match verbatim; address
+  fields are subnet-relative.
+- A single sortable table styled exactly like the Users table, plus a
+  top verdict banner ("DIGITAL TWINS - no gaps" vs "GAPS - N"). Missing
+  individual entries are highlighted per item using the standard theme
+  accent tokens (correct in light and dark; no hardcoded palette).
+
+### Per-peer digital-twin synchronizer
+
+From the Gap Analyzer you can now resolve gaps, not just see them.
+
+- Matched peer pair: "Sync -> Clone" / "Sync -> Parent" updates the
+  chosen side in place via a new admin endpoint
+  `POST /api/v1/peers/sync`. Network definitions are copied verbatim;
+  the VIP is re-homed into the target interface subnet with the host
+  identity preserved (never copied verbatim - the clone-bug guardrail);
+  the target interface is regenerated and redeployed.
+- Peer present on one side only: a direction-correct "(create)" action
+  clones it onto the missing interface via the existing clone endpoint,
+  which re-homes the addresses into the target subnet and falls back to
+  the next free address on a host collision.
+- WireGuard/AmneziaWG only in this phase (IPSec/OpenVPN rejected by the
+  endpoint); idempotent (an already-twin pair is a no-op); the sync
+  planner has unit coverage for the verbatim-vs-re-home rules.
+
+---
+
+## v0.8.4.49 (2026-05-17)
 
 ### Fix: bypass-rule reconcile was skipped by a query type error
 

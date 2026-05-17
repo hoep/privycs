@@ -4,7 +4,53 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.49 (2026-05-17) -- Current Release
+## v0.8.4.59 (2026-05-17) -- Current Release
+
+### Gap Analyzer reworked into a focused digital-twin view
+
+#### Problem
+
+The interface Gap Analyzer dumped every peer field, burying the only
+question that matters when validating a clone: are the two interfaces a
+digital twin, or are there real gaps?
+
+#### Change
+
+- Per matched peer pair it now compares only the twin-defining fields:
+  VIP host identity, routed AllowedIPs, bypass networks, excluded
+  networks, networks-behind-peers, networks-behind-server, client
+  AllowedIPs. A pure subnet-prefix shift of the VIP is expected and
+  shown as "twin OK"; a host-octet/suffix mismatch, or a VIP outside
+  its own interface subnet, is a gap. Network definitions must match
+  verbatim.
+- One sortable table styled exactly like the Users table, a verdict
+  banner, and per-item highlighting of the individual missing entries
+  using the standard theme accent tokens (correct in light and dark).
+
+### Per-peer digital-twin synchronizer
+
+#### Change
+
+- Matched peer pair: in-place sync of the chosen side via a new admin
+  endpoint `POST /api/v1/peers/sync`. Network definitions copied
+  verbatim; the VIP re-homed into the target interface subnet with the
+  host identity preserved (never verbatim); target interface
+  regenerated and redeployed.
+- Peer on one side only: a direction-correct create action clones it
+  onto the missing interface via the existing clone endpoint, which
+  re-homes addresses into the target subnet and falls back to the next
+  free address on a host collision.
+
+#### Compatibility
+
+WireGuard/AmneziaWG only in this phase (IPSec/OpenVPN rejected by the
+endpoint). Idempotent: an already-twin pair is a no-op. The sync
+planner has unit coverage for the verbatim-vs-re-home rules. No schema
+change.
+
+---
+
+## v0.8.4.49 (2026-05-17)
 
 ### Fix: bypass-rule reconcile was skipped by a query type error
 

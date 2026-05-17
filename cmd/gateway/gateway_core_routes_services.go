@@ -188,6 +188,10 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 	g.registerPeerCloneMoveRoutes(router, authMiddleware)
 	logger.Info("Peer clone/move API endpoints registered")
 
+	// Per-peer digital-twin synchronizer endpoint
+	g.registerPeerSyncRoutes(router, authMiddleware)
+	logger.Info("Peer sync API endpoint registered")
+
 	// Backup Schedule API endpoints
 	router.HandleFunc("/api/v1/backup/schedule",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupSchedule))).Methods("GET", "OPTIONS")
