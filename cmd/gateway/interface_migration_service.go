@@ -447,10 +447,9 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 
 	// Apply address overrides for clone mode
 	if req.Mode == "clone" && (req.AddressOverride != "" || req.IPv6AddressOverride != "") {
-		// Get the source interface address to compute subnet change
-		var srcAddrRaw sql.NullString
-		db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcAddrRaw)
-
+		// Source-vs-target subnet remap of the copied peers happens in
+		// Phase 2b (remapClonedPeerSubnets); here we only set the target
+		// interface ADDRESS, whose row already exists pre-copy.
 		newAddress := req.AddressOverride
 		if newAddress == "" {
 			var targetAddr sql.NullString
@@ -467,47 +466,14 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 				return fmt.Errorf("failed to apply address override: %w", err)
 			}
 
-			// Remap peer AllowedIPs from old subnet to new subnet (IPv4 + IPv6).
-			// Example: 10.100.110.1/32 -> 10.101.110.1/32 (last octet preserved)
-			// Example: fd42:42:42::1/128 -> fd52:52:52::1/128 (suffix preserved)
-			if srcAddrRaw.Valid {
-				srcAddresses := strings.Split(srcAddrRaw.String, ",")
-				newAddresses := strings.Split(newAddress, ",")
-
-				// Remap IPv4 subnet
-				if req.AddressOverride != "" && len(srcAddresses) > 0 {
-					oldSubnet := extractSubnetPrefix(strings.TrimSpace(srcAddresses[0]))
-					newSubnet := extractSubnetPrefix(req.AddressOverride)
-					if oldSubnet != "" && newSubnet != "" && oldSubnet != newSubnet {
-						db.ExecContext(ctx, `UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
-							oldSubnet, newSubnet, targetInterfaceID)
-						// Also remap wg_interface_ip (used by overlay routing to determine client IP)
-						db.ExecContext(ctx, `UPDATE wireguard_peers SET wg_interface_ip = REPLACE(wg_interface_ip, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3 AND wg_interface_ip IS NOT NULL AND wg_interface_ip != ''`,
-							oldSubnet, newSubnet, targetInterfaceID)
-						logger.Info("[MigrationService] Remapped IPv4 peer AllowedIPs + wg_interface_ip: %s* -> %s*", oldSubnet, newSubnet)
-					}
-				}
-
-				// Remap IPv6 prefix
-				var oldIPv6Prefix, newIPv6Prefix string
-				for _, addr := range srcAddresses {
-					if strings.Contains(strings.TrimSpace(addr), ":") {
-						oldIPv6Prefix = extractIPv6Prefix(strings.TrimSpace(addr))
-						break
-					}
-				}
-				for _, addr := range newAddresses {
-					if strings.Contains(strings.TrimSpace(addr), ":") {
-						newIPv6Prefix = extractIPv6Prefix(strings.TrimSpace(addr))
-						break
-					}
-				}
-				if oldIPv6Prefix != "" && newIPv6Prefix != "" && oldIPv6Prefix != newIPv6Prefix {
-					db.ExecContext(ctx, `UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
-						oldIPv6Prefix, newIPv6Prefix, targetInterfaceID)
-					logger.Info("[MigrationService] Remapped IPv6 peer AllowedIPs: %s* -> %s*", oldIPv6Prefix, newIPv6Prefix)
-				}
-			}
+			// Peer AllowedIPs / wg_interface_ip subnet remap is performed
+			// in Phase 2b (remapClonedPeerSubnets), AFTER the peers are
+			// copied onto the target interface. Running it here matched
+			// zero rows because no peer existed on targetInterfaceID yet,
+			// leaving cloned peers stranded in the SOURCE subnet (wrong
+			// client-config Address + broken shielded policy routing on
+			// the target agent). The target interface ADDRESS update
+			// above stays here: that row already exists pre-copy.
 		}
 	}
 
@@ -614,6 +580,16 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 
 	peerCount := len(rb.CreatedPeerIDs)
 	ms.updateJobProgress(job.ID, 30, fmt.Sprintf("Copied %d peers", peerCount))
+
+	// Phase 2b: Remap cloned peer subnets to the target interface's
+	// subnet. MUST run here (after Phase 2) — the peers now exist on
+	// targetInterfaceID so the interface_id-keyed UPDATEs match. Same
+	// gate as the historical inline block: clone with an address
+	// override. No-op when source and target subnets already match.
+	if req.Mode == "clone" && peerCount > 0 && (req.AddressOverride != "" || req.IPv6AddressOverride != "") {
+		ms.updateJobProgress(job.ID, 31, "Remapping cloned peer subnets...")
+		ms.remapClonedPeerSubnets(ctx, db, req.InterfaceID, targetInterfaceID)
+	}
 
 	// Phase 3: Copy connect client credentials (map old peer IDs to new)
 	if req.IncludeConnectClients && peerCount > 0 {
@@ -2014,6 +1990,58 @@ func (ms *MigrationService) updateJobStatus(jobID, status, errorMsg string) {
 	} else {
 		db.ExecContext(context.Background(), `UPDATE interface_migration_jobs SET status = $1, error_message = $2 WHERE id = $3`,
 			status, errorMsg, jobID)
+	}
+}
+
+// remapClonedPeerSubnets rewrites the freshly-copied peers' allowed_ips
+// and wg_interface_ip from the SOURCE interface's subnet to the TARGET
+// interface's subnet (clone-with-address-override). It MUST run after
+// the peers have been copied onto targetInterfaceID: the UPDATEs are
+// keyed by interface_id, so the historical pre-copy placement matched
+// zero rows and left clones stranded in the source subnet. Host octet /
+// IPv6 suffix are preserved; the REPLACE transform mirrors the original
+// inline logic byte-for-byte. No-op when the subnets already match.
+func (ms *MigrationService) remapClonedPeerSubnets(ctx context.Context, db *sql.DB, srcInterfaceID, targetInterfaceID int) {
+	var srcAddrRaw, newAddrRaw sql.NullString
+	db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", srcInterfaceID).Scan(&srcAddrRaw)
+	db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&newAddrRaw)
+	if !srcAddrRaw.Valid || !newAddrRaw.Valid {
+		return
+	}
+	srcAddresses := strings.Split(srcAddrRaw.String, ",")
+	newAddresses := strings.Split(newAddrRaw.String, ",")
+
+	// Remap IPv4 subnet (host octet preserved via prefix REPLACE)
+	if len(srcAddresses) > 0 && len(newAddresses) > 0 {
+		oldSubnet := extractSubnetPrefix(strings.TrimSpace(srcAddresses[0]))
+		newSubnet := extractSubnetPrefix(strings.TrimSpace(newAddresses[0]))
+		if oldSubnet != "" && newSubnet != "" && oldSubnet != newSubnet {
+			db.ExecContext(ctx, `UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
+				oldSubnet, newSubnet, targetInterfaceID)
+			db.ExecContext(ctx, `UPDATE wireguard_peers SET wg_interface_ip = REPLACE(wg_interface_ip, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3 AND wg_interface_ip IS NOT NULL AND wg_interface_ip != ''`,
+				oldSubnet, newSubnet, targetInterfaceID)
+			logger.Info("[MigrationService] Phase 2b: remapped IPv4 peer AllowedIPs + wg_interface_ip: %s* -> %s*", oldSubnet, newSubnet)
+		}
+	}
+
+	// Remap IPv6 prefix (host suffix preserved via prefix REPLACE)
+	var oldIPv6Prefix, newIPv6Prefix string
+	for _, addr := range srcAddresses {
+		if strings.Contains(strings.TrimSpace(addr), ":") {
+			oldIPv6Prefix = extractIPv6Prefix(strings.TrimSpace(addr))
+			break
+		}
+	}
+	for _, addr := range newAddresses {
+		if strings.Contains(strings.TrimSpace(addr), ":") {
+			newIPv6Prefix = extractIPv6Prefix(strings.TrimSpace(addr))
+			break
+		}
+	}
+	if oldIPv6Prefix != "" && newIPv6Prefix != "" && oldIPv6Prefix != newIPv6Prefix {
+		db.ExecContext(ctx, `UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
+			oldIPv6Prefix, newIPv6Prefix, targetInterfaceID)
+		logger.Info("[MigrationService] Phase 2b: remapped IPv6 peer AllowedIPs: %s* -> %s*", oldIPv6Prefix, newIPv6Prefix)
 	}
 }
 

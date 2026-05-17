@@ -70,6 +70,45 @@ type ClientConfigData struct {
 }
 
 // handleGetPeerClientConfig returns complete client configuration data
+// reHomePeerIPsToInterface rewrites each host IP (/32, /128) so its
+// network prefix matches the parent interface's subnet, preserving the
+// host octet / IPv6 suffix. Defense against stranded clone addressing:
+// the transform mirrors the migration service's extractSubnetPrefix /
+// extractIPv6Prefix REPLACE logic byte-for-byte and is a no-op when the
+// prefixes already match (the normal case).
+func reHomePeerIPsToInterface(peerIPs []string, interfaceAddress, peerName string) []string {
+	var ifV4Prefix, ifV6Prefix string
+	for _, a := range strings.Split(interfaceAddress, ",") {
+		a = strings.TrimSpace(a)
+		if strings.Contains(a, ":") {
+			if ifV6Prefix == "" {
+				ifV6Prefix = extractIPv6Prefix(a)
+			}
+		} else if ifV4Prefix == "" {
+			ifV4Prefix = extractSubnetPrefix(a)
+		}
+	}
+	out := make([]string, 0, len(peerIPs))
+	for _, ip := range peerIPs {
+		fixed := ip
+		if strings.Contains(ip, ":") {
+			if ifV6Prefix != "" {
+				if op := extractIPv6Prefix(ip); op != "" && op != ifV6Prefix {
+					fixed = strings.Replace(ip, op, ifV6Prefix, 1)
+					logger.Warning("[ClientConfig] re-homed stranded IPv6 peer addr for %s: %s -> %s", peerName, ip, fixed)
+				}
+			}
+		} else if ifV4Prefix != "" {
+			if op := extractSubnetPrefix(ip); op != "" && op != ifV4Prefix {
+				fixed = strings.Replace(ip, op, ifV4Prefix, 1)
+				logger.Warning("[ClientConfig] re-homed stranded IPv4 peer addr for %s: %s -> %s", peerName, ip, fixed)
+			}
+		}
+		out = append(out, fixed)
+	}
+	return out
+}
+
 func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	peerIDStr := vars["peer_id"]
@@ -200,6 +239,15 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			if strings.HasSuffix(trimmed, "/32") || strings.HasSuffix(trimmed, "/128") {
 				peerIPs = append(peerIPs, trimmed)
 			}
+		}
+		// Defense-in-depth: re-home the client's tunnel Address into the
+		// PARENT INTERFACE subnet. A clone whose peer-subnet remap did not
+		// take (historical migration ordering bug) can leave allowed_ips
+		// stranded in the SOURCE interface's subnet. The server interface
+		// conf masks this, but the client would receive an Address outside
+		// the interface subnet and never route. No-op when already aligned.
+		if interfaceAddress != nil && *interfaceAddress != "" && len(peerIPs) > 0 {
+			peerIPs = reHomePeerIPsToInterface(peerIPs, *interfaceAddress, config.PeerName)
 		}
 		if len(peerIPs) > 0 {
 			config.PeerAddress = strings.Join(peerIPs, ", ")

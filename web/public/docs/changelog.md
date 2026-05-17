@@ -4,7 +4,52 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.44 (2026-05-17) -- Current Release
+## v0.8.4.45 (2026-05-17) -- Current Release
+
+### Cross-agent clone: shielded peers no longer stranded; AmneziaWG restart fixed
+
+#### Problem
+
+Two issues in the same area:
+
+1. Cloning a WireGuard/AmneziaWG interface to another agent with an
+   address override left the copied peers addressed in the SOURCE
+   interface's subnet. The per-peer subnet remap was keyed by the target
+   interface and ran before the peers were copied there, so it updated
+   nothing. The server-side interface config hid this (it re-derives peer
+   addresses from the interface subnet), but the downloaded client config
+   and the target agent's per-client policy routing used the stranded
+   address -- shielded clients on the cloned interface could not pass
+   traffic.
+2. Restarting an interface from the VPN management view always called
+   wg-quick. AmneziaWG interfaces are managed by awg-quick with their own
+   config path, so the restart failed with a server error for any
+   obfuscated interface.
+
+#### Change
+
+- The clone now performs the peer subnet remap after the peers are
+  copied onto the target interface, so the address fields are correctly
+  rewritten onto the target subnet (host part preserved). No-op when
+  source and target subnets match.
+- The client-config download re-homes the peer address into the parent
+  interface subnet as defense-in-depth, so a stranded database value can
+  no longer surface in a downloaded config.
+- Interface restart is now variant-aware: the agent picks awg-quick or
+  wg-quick from the interface's obfuscation flag, the same contract
+  config-apply and autostart already use. Both restart entry points pass
+  the flag, and the unified interface lookup now returns it -- previously
+  it was omitted, so the flag defaulted to false (the root cause).
+
+#### Compatibility
+
+Behavioural fix only, no schema change. Vanilla WireGuard interface
+restart, clone within the same subnet, and aligned client configs are
+unchanged (the new paths are no-ops there).
+
+---
+
+## v0.8.4.44 (2026-05-17)
 
 ### VPN software install: kernel module now offered only where it makes sense
 

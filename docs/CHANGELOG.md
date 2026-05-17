@@ -4,7 +4,42 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.44 (2026-05-17) -- Current Release
+## v0.8.4.45 (2026-05-17) -- Current Release
+
+### Cross-agent clone no longer strands peers in the source subnet
+
+When a WireGuard/AmneziaWG interface was cloned to another agent with an
+address override, the per-peer subnet remap (allowed_ips and the routing
+helper field) ran before the peers were copied to the target interface,
+so it matched zero rows and the cloned peers kept the source interface's
+subnet. The server interface config masked this (it re-derives peer
+addresses from the interface subnet), but downloaded client configs and
+the target agent's per-client policy routing used the stranded address,
+so shielded clients on the cloned interface could not route.
+
+- The peer subnet remap now runs after the peers are copied (new clone
+  phase), so it actually rewrites them onto the target subnet (host part
+  preserved). No-op when source and target subnets match.
+- Defense-in-depth: the client-config download now re-homes the peer
+  address into the parent interface subnet, so a stranded value can no
+  longer leak into a downloaded config. No-op when already aligned.
+
+### AmneziaWG interface restart no longer fails
+
+Restarting an interface from the VPN management view always invoked
+wg-quick. For AmneziaWG (obfuscated) interfaces -- managed by awg-quick
+with a separate config path -- the restart failed with a server error.
+
+- The agent now selects awg-quick or wg-quick from the interface's
+  obfuscation flag (same contract already used by config apply and
+  autostart). Vanilla WireGuard is unchanged.
+- Both restart entry points now pass the obfuscation flag, and the
+  unified interface lookup now returns it (it previously omitted it, so
+  the flag was always false) -- the underlying root cause.
+
+---
+
+## v0.8.4.44 (2026-05-17)
 
 ### VPN software: kernel-module install is now container/VM aware
 

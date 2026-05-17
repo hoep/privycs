@@ -697,7 +697,8 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 	switch protocol {
 	case "wireguard":
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "restart_wireguard_interface", map[string]interface{}{
-			"interface_name": iface.InterfaceName,
+			"interface_name":      iface.InterfaceName,
+			"obfuscation_enabled": iface.ObfuscationEnabled,
 		}); err != nil {
 			logger.Error("HandleRestartUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)

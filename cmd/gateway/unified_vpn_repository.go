@@ -174,7 +174,8 @@ func (r *UnifiedVPNRepository) GetInterface(ctx context.Context, protocol string
 		       interface_role, interface_mode, listen_port, network_address,
 		       server_network, dns_servers, mtu, has_private_key, public_key,
 		       status, overlay_provider_interface_id, overlay_routing_policy,
-		       autostart, connection_count, connected_count, created_at, updated_at
+		       autostart, connection_count, connected_count, created_at, updated_at,
+		       obfuscation_enabled
 		FROM unified_vpn_interfaces
 		WHERE protocol = $1 AND id = $2
 	`
@@ -190,7 +191,7 @@ func (r *UnifiedVPNRepository) GetInterface(ctx context.Context, protocol string
 		&dnsServers, &mtu, &iface.HasPrivateKey, &publicKey,
 		&iface.Status, &overlayProviderID, &overlayPolicy,
 		&iface.Autostart, &iface.ConnectionCount, &iface.ConnectedCount,
-		&iface.CreatedAt, &iface.UpdatedAt,
+		&iface.CreatedAt, &iface.UpdatedAt, &iface.ObfuscationEnabled,
 	)
 
 	if err == sql.ErrNoRows {

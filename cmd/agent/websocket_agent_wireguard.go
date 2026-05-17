@@ -388,9 +388,17 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 		}
 	}
 
+	// AmneziaWG interfaces are managed by awg-quick, vanilla WireGuard by
+	// wg-quick. The discriminant comes from the gateway via the
+	// obfuscation_enabled arg — the same contract updateWireguardConfig
+	// and the autostart handler already use. Default false maps to
+	// wg-quick, preserving legacy behaviour for vanilla interfaces.
+	obfuscationEnabled, _ := args["obfuscation_enabled"].(bool)
+	variant := VariantFromObfuscationEnabled(obfuscationEnabled)
+	quick := variant.QuickBinary()
+
 	// Stop interface (ignore errors if already stopped)
-	// Validate command and arguments
-	if err := security.ValidateCommand("wg-quick"); err != nil {
+	if err := security.ValidateCommand(quick); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -403,15 +411,14 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd := execCommand("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	_ = cmd.Run()                               // Ignore error - interface might already be down
+	cmd := execCommand(quick, downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	_ = cmd.Run()                          // Ignore error - interface might already be down
 
 	// Wait a moment to ensure clean shutdown
 	time.Sleep(500 * time.Millisecond)
 
 	// Start interface - this is the critical operation
-	// Validate command and arguments
-	if err := security.ValidateCommand("wg-quick"); err != nil {
+	if err := security.ValidateCommand(quick); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -424,18 +431,19 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd = execCommand("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd = execCommand(quick, upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to start interface: %v - %s", err, string(output)),
+			Error:   fmt.Sprintf("failed to start interface via %s: %v - %s", quick, err, string(output)),
 		}
 	}
 
+	logger.Info("Interface %s restarted via %s (variant=%s)", interfaceName, quick, variant)
 	return &CommandResult{
 		Success: true,
-		Result:  fmt.Sprintf("WireGuard interface %s restarted", interfaceName),
+		Result:  fmt.Sprintf("WireGuard interface %s restarted (variant=%s)", interfaceName, variant),
 	}
 }
 

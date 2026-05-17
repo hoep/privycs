@@ -501,11 +501,13 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	var agentID, interfaceName string
 	var interfaceRole sql.NullString
 	var dbInterfaceID int
+	var obfuscationEnabled bool
 	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-		SELECT id, agent_id, interface_name, interface_role
+		SELECT id, agent_id, interface_name, interface_role,
+		       COALESCE(obfuscation_enabled, false)
 		FROM wireguard_interfaces
 		WHERE id = $1
-	`, interfaceID).Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole)
+	`, interfaceID).Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole, &obfuscationEnabled)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -523,11 +525,13 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Standard interface: Send restart command to agent
+	// Standard interface: Send restart command to agent. obfuscation_enabled
+	// lets the agent pick awg-quick vs wg-quick (AmneziaWG vs vanilla WG).
 	command := map[string]interface{}{
 		"command": "restart_wireguard_interface",
 		"arguments": map[string]interface{}{
-			"interface": interfaceName,
+			"interface":           interfaceName,
+			"obfuscation_enabled": obfuscationEnabled,
 		},
 	}
 
