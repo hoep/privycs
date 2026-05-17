@@ -4,7 +4,41 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.43 (2026-05-16) -- Current Release
+## v0.8.4.44 (2026-05-17) -- Current Release
+
+### VPN software install: kernel module now offered only where it makes sense
+
+#### Problem
+
+The VPN-software page let you tick "install kernel module" for WireGuard
+and AmneziaWG on every agent -- including container-based agents. A
+container (LXC/docker) shares the host kernel and cannot load kernel
+modules, so the option was meaningless there: the agent either silently
+skipped it (AmneziaWG) or attempted it and failed (WireGuard).
+
+#### Change
+
+- Agents detect their environment on registration
+  (`systemd-detect-virt --container`) and report whether they run inside
+  a container or on a host/VM.
+- On containers, the VPN-software view disables the "install kernel
+  module" checkbox for both WireGuard and AmneziaWG, defaults to
+  userspace-tools-only, and shows an explanatory note. On hosts and VMs
+  the option and its defaults are unchanged.
+- The agent-side installer now also skips the kernel module on containers
+  for WireGuard, matching the existing AmneziaWG behaviour (defence in
+  depth -- the UI no longer offers it, and the agent would not act on it
+  even if requested).
+
+#### Compatibility
+
+Additive only. New `agent_configurations.is_container` column
+(migration 135), mirroring the existing `awg_capable` capability flow.
+No behaviour change on host/VM agents.
+
+---
+
+## v0.8.4.43 (2026-05-16)
 
 ### Cross-agent AmneziaWG clone keeps its obfuscation
 

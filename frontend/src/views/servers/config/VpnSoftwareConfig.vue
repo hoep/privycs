@@ -71,10 +71,13 @@
           <div class="pt-4 border-t border-border mt-4">
             <template v-if="!softwareStatus?.wireguard?.installed">
               <div class="space-y-3 mb-4">
-                <label class="flex items-center space-x-2">
-                  <input type="checkbox" v-model="installOptions.wireguard.kernelModule" class="rounded border-border text-[#88171a] focus:ring-[#88171a]" />
+                <label class="flex items-center space-x-2" :class="{ 'opacity-50': softwareStatus?.is_container }">
+                  <input type="checkbox" v-model="installOptions.wireguard.kernelModule" :disabled="softwareStatus?.is_container" class="rounded border-border text-[#88171a] focus:ring-[#88171a] disabled:cursor-not-allowed" />
                   <span class="text-sm text-text">Include kernel module</span>
                 </label>
+                <p v-if="softwareStatus?.is_container" class="text-xs text-text-tertiary -mt-1">
+                  Container detected &mdash; the kernel module is provided by the host and cannot be installed here. Userspace tools only.
+                </p>
                 <label class="flex items-center space-x-2">
                   <input type="checkbox" v-model="installOptions.wireguard.tools" class="rounded border-border text-[#88171a] focus:ring-[#88171a]" />
                   <span class="text-sm text-text">Include tools (wg, wg-quick)</span>
@@ -141,10 +144,13 @@
           <div class="pt-4 border-t border-border mt-4">
             <template v-if="!softwareStatus?.amneziawg?.installed">
               <div class="space-y-3 mb-4">
-                <label class="flex items-center space-x-2">
-                  <input type="checkbox" v-model="installOptions.amneziawg.kernelModule" class="rounded border-border text-[#1ed9b7] focus:ring-[#1ed9b7]" />
+                <label class="flex items-center space-x-2" :class="{ 'opacity-50': softwareStatus?.is_container }">
+                  <input type="checkbox" v-model="installOptions.amneziawg.kernelModule" :disabled="softwareStatus?.is_container" class="rounded border-border text-[#1ed9b7] focus:ring-[#1ed9b7] disabled:cursor-not-allowed" />
                   <span class="text-sm text-text">Include kernel module (DKMS)</span>
                 </label>
+                <p v-if="softwareStatus?.is_container" class="text-xs text-text-tertiary -mt-1">
+                  Container detected &mdash; the kernel module is provided by the host and cannot be installed here. Userspace tools only.
+                </p>
                 <label class="flex items-center space-x-2">
                   <input type="checkbox" v-model="installOptions.amneziawg.tools" class="rounded border-border text-[#1ed9b7] focus:ring-[#1ed9b7]" />
                   <span class="text-sm text-text">Include tools (awg, awg-quick)</span>
@@ -523,6 +529,12 @@ const refreshStatus = async () => {
       method: 'GET'
     })
     softwareStatus.value = response
+    // Containers (LXC/docker) share the host kernel — never offer to
+    // install the kernel module there; force userspace-only defaults.
+    if (response?.is_container) {
+      installOptions.value.wireguard.kernelModule = false
+      installOptions.value.amneziawg.kernelModule = false
+    }
   } catch (err) {
     error.value = err.message || 'Failed to get software status'
     console.error('Failed to get VPN software status:', err)

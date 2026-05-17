@@ -32,6 +32,13 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	// frontend can disable the obfuscation toggle for non-capable agents.
 	awgCapable, _ := msg.Data["awg_capable"].(bool)
 
+	// Container/VM awareness — agent reports systemd-detect-virt --container
+	// (true inside LXC/docker, false on host/VM). Older agents send nothing
+	// and we conservatively store false (host/VM). Persisted to
+	// agent_configurations.is_container so the frontend can disable the
+	// WireGuard/AmneziaWG kernel-module install option on containers.
+	isContainer, _ := msg.Data["is_container"].(bool)
+
 	// Local subnet list — non-VPN physical interface CIDRs the agent runs
 	// on. validateSubnetNotLocalForAgent uses this list to reject a VPN
 	// create whose tunnel range would collide with a physical interface
@@ -74,12 +81,13 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 			subnetsJSON = []byte("[]")
 		}
 		_, dbErr := g.dbManager.GetDB().ExecContext(context.Background(), `
-			INSERT INTO agent_configurations (agent_id, awg_capable, local_subnets)
-			VALUES ($1, $2, $3::jsonb)
+			INSERT INTO agent_configurations (agent_id, awg_capable, is_container, local_subnets)
+			VALUES ($1, $2, $3, $4::jsonb)
 			ON CONFLICT (agent_id) DO UPDATE SET
 				awg_capable = EXCLUDED.awg_capable,
+				is_container = EXCLUDED.is_container,
 				local_subnets = EXCLUDED.local_subnets
-		`, agentID, awgCapable, string(subnetsJSON))
+		`, agentID, awgCapable, isContainer, string(subnetsJSON))
 		if dbErr != nil {
 			logger.Warning("Failed to persist agent capability/subnets for %s: %v", agentID, dbErr)
 		}

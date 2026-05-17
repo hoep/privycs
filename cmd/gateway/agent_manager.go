@@ -277,13 +277,13 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 		// disables the "DPI Bypass Mode (AmneziaWG)" toggle for agents whose
 		// host has no AmneziaWG kernel module loaded.
 		var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
-		var awgCapable sql.NullBool
+		var awgCapable, isContainer sql.NullBool
 		err := db.QueryRowContext(context.Background(), `
-			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary, awg_capable
+			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary, awg_capable, is_container
 			FROM agent_configurations
 			WHERE agent_id = $1`,
 			agentID,
-		).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable)
+		).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer)
 
 		// Build DNS servers string (comma-separated)
 		dnsServers := ""
@@ -300,6 +300,14 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 		awgCapableVal := false
 		if err == nil && awgCapable.Valid {
 			awgCapableVal = awgCapable.Bool
+		}
+
+		// is_container defaults to false (host/VM) if missing/NULL — the
+		// frontend uses it to disable the kernel-module install option on
+		// containers (LXC/docker share the host kernel).
+		isContainerVal := false
+		if err == nil && isContainer.Valid {
+			isContainerVal = isContainer.Bool
 		}
 
 		// Determine connection status
@@ -323,6 +331,7 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 			"status":          status,
 			"dns_servers":     dnsServers,
 			"awg_capable":     awgCapableVal,
+			"is_container":    isContainerVal,
 		})
 	}
 	// Returning connected agents

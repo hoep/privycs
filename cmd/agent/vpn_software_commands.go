@@ -55,6 +55,10 @@ func (w *WebSocketAgent) vpnSoftwareStatusCommand(args map[string]interface{}) *
 		"amneziawg":  getAmneziaWGStatus(),
 		"openvpn":    getOpenVPNStatus(),
 		"strongswan": getStrongSwanStatus(),
+		// Containers (LXC/docker) share the host kernel and cannot load
+		// modules. The frontend uses this to disable the WireGuard /
+		// AmneziaWG "install kernel module" option on containers.
+		"is_container": detectIsContainer(),
 	}
 
 	return &CommandResult{
@@ -345,6 +349,15 @@ func installWireGuard(options map[string]interface{}) *CommandResult {
 	}
 	if opt, ok := options["tools"].(bool); ok {
 		tools = opt
+	}
+
+	// Container guard (mirrors installAmneziaWG): containers (LXC/docker)
+	// share the host kernel and cannot load modules. Skip the kernel
+	// module there and install only userspace tools.
+	if kernelModule && detectIsContainer() {
+		output.WriteString("[note] running in a container — skipping kernel module install (the host already owns the kernel)\n")
+		logger.Info("VPN Software: WireGuard install detected container, will only install userspace tools")
+		kernelModule = false
 	}
 
 	switch pm {

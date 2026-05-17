@@ -216,6 +216,7 @@ func (w *WebSocketAgent) authenticate() error {
 			"version":       version.Version,
 			"build_number":  version.BuildNumber,
 			"awg_capable":   awgCap.Capable(),
+			"is_container":  detectIsContainer(),
 			"local_subnets": localSubnets,
 		},
 	}
