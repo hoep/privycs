@@ -236,10 +236,16 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 	// OpenVPN client addresses. Over-include every address-bearing
 	// column: over-inclusion only ever leaves an orphan in place
 	// (inert); under-inclusion could drop a legitimate rule.
+	// NOTE: assigned_ip/assigned_ip_ipv6/assigned_ipv6/virtual_address/
+	// virtual_address_ipv6 are PostgreSQL `inet`; they must be rendered
+	// with host() before COALESCE -- COALESCE(inet, '') fails with
+	// "invalid input syntax for type inet", and host() also strips the
+	// prefix (what add() wants). static_ip is character varying, so it
+	// takes a plain COALESCE (host() rejects non-inet input).
 	ovpnRows, err := db.QueryContext(ctx, `
-		SELECT COALESCE(c.assigned_ip, ''), COALESCE(c.assigned_ip_ipv6, ''),
-		       COALESCE(c.assigned_ipv6, ''), COALESCE(c.virtual_address, ''),
-		       COALESCE(c.virtual_address_ipv6, ''), COALESCE(c.static_ip, '')
+		SELECT COALESCE(host(c.assigned_ip), ''), COALESCE(host(c.assigned_ip_ipv6), ''),
+		       COALESCE(host(c.assigned_ipv6), ''), COALESCE(host(c.virtual_address), ''),
+		       COALESCE(host(c.virtual_address_ipv6), ''), COALESCE(c.static_ip, '')
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
 		WHERE i.agent_id = $1

@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.48 (2026-05-17) -- Current Release
+## v0.8.4.49 (2026-05-17) -- Current Release
+
+### Fix: bypass-rule reconcile was skipped by a query type error
+
+The v0.8.4.48 bypass-rule reconcile never executed: its OpenVPN-client
+lookup applied COALESCE(..., '') directly to inet-typed address columns,
+which PostgreSQL rejects ("invalid input syntax for type inet"). The
+worker's fail-safe correctly skipped the prune on the query error
+(rather than acting on an incomplete set), so nothing was cleaned and
+nothing was damaged -- but the housekeeping never ran.
+
+- The OpenVPN address columns are now rendered with host() before
+  COALESCE; the one character-varying column keeps a plain COALESCE
+  (host() rejects non-inet input). Both lookups were validated against
+  the live schema.
+- No behaviour change beyond enabling the v0.8.4.48 reconcile to
+  actually run. Same fail-safes apply.
+
+---
+
+## v0.8.4.48 (2026-05-17)
 
 ### Stale per-client bypass rules are now reconciled away automatically
 
