@@ -4,7 +4,36 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.65 (2026-05-18) -- Current Release
+## v0.8.4.66 (2026-05-18) -- Current Release
+
+### Digital Twin Autosync: delete propagation
+
+Source deletions now propagate to the clone, completing the autosync
+loop. Removal reuses the same tested per-protocol delete handler a
+manual delete uses (peer / OpenVPN client / IPSec connection),
+including the agent-side teardown - no new delete path was introduced.
+
+- Backstop-only: only the periodic backstop removes entities, never the
+  bursty event path, so each confirm pass is a time-separated
+  observation.
+- Confirmed removal: a clone-only entity is deleted only after it has
+  been observed clone-only for `delete_confirm_passes` consecutive
+  backstop ticks; if the entity reappears on the source the counter
+  resets. With defaults (2 passes, 15 min) removal lands ~15-30 min
+  after the source entity is gone.
+- In-flight safe: entities whose delete is already in progress
+  (`pending_deletion`) are excluded from detection, so an in-flight
+  delete is never re-issued; re-invocation is idempotent on all
+  protocols.
+- Event path unchanged: still add/update plus drift flagging only.
+
+No schema or API change. The provisioned "Delete Confirm Passes"
+setting is now active; the settings page and docs reflect live
+behaviour.
+
+---
+
+## v0.8.4.65 (2026-05-18)
 
 ### Digital Twin Autosync (event engine + backstop + settings)
 

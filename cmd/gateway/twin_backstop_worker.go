@@ -130,8 +130,10 @@ func (w *TwinBackstopWorker) runOnce() {
 		}
 		// reconcileTwinAddUpdate self-gates: if the event engine is mid
 		// flight for this twin the call no-ops. We still count it as an
-		// attempt so a busy/large set stays bounded.
-		g.reconcileTwinAddUpdate(ctx, twin)
+		// attempt so a busy/large set stays bounded. allowDelete=true:
+		// the backstop is the only path that removes confirmed clone-
+		// only entities (time-separated confirm passes).
+		g.reconcileTwinAddUpdate(ctx, twin, true)
 		reconciled++
 	}
 	logger.Info("[TwinBackstop] run complete: %d reconciled, %d fresh-skipped, %d total autosync twins",

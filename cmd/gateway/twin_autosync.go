@@ -3,9 +3,15 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -105,7 +111,7 @@ func (g *Gateway) propagateToTwins(ctx context.Context, protocol string, sourceI
 			twinSched.mu.Lock()
 			delete(twinSched.timers, twin.ID)
 			twinSched.mu.Unlock()
-			g.reconcileTwinAddUpdate(context.Background(), twin)
+			g.reconcileTwinAddUpdate(context.Background(), twin, false) // event path: add/update + flag only, never delete
 		})
 		twinSched.mu.Unlock()
 	}
@@ -123,11 +129,18 @@ func (g *Gateway) listTwinEntities(ctx context.Context, db *sql.DB, protocol str
 	var q string
 	switch protocol {
 	case "openvpn":
-		q = `SELECT id, COALESCE(common_name, name, ''), '' FROM openvpn_clients WHERE interface_id = $1`
+		// Exclude in-flight deletes: the async two-phase handler marks
+		// pending_deletion before the agent confirms; counting such a
+		// row would re-fire the delete every reconcile.
+		q = `SELECT id, COALESCE(common_name, name, ''), '' FROM openvpn_clients
+		      WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false`
 	case "ipsec":
+		// IPSec delete is synchronous (no pending flag) — once the
+		// handler returns the row is gone, so no exclusion is needed.
 		q = `SELECT id, COALESCE(name, remote_id, ''), '' FROM ipsec_connections WHERE interface_id = $1`
 	default: // wireguard / amneziawg
-		q = `SELECT id, COALESCE(peer_name, ''), COALESCE(public_key, '') FROM wireguard_peers WHERE interface_id = $1`
+		q = `SELECT id, COALESCE(peer_name, ''), COALESCE(public_key, '') FROM wireguard_peers
+		      WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false`
 	}
 	rows, err := db.QueryContext(ctx, q, interfaceID)
 	if err != nil {
@@ -160,10 +173,49 @@ func matchTwinEntity(src twinEntity, clones []twinEntity) *twinEntity {
 	return nil
 }
 
+// twinDeleteConfirm tracks consecutive observations of a clone-only
+// entity. It is only advanced from the backstop (time-separated, stale-
+// only ticks), so delete_confirm_passes means N independent confirmations
+// over time, not N bursty event reconciles.
+var twinDeleteConfirm = struct {
+	mu sync.Mutex
+	n  map[string]int
+}{n: map[string]int{}}
+
+func twinConfirmKey(twinID int, protocol string, cloneEntityID int) string {
+	return fmt.Sprintf("%d|%s|%d", twinID, protocol, cloneEntityID)
+}
+
+// twinInvokeDelete calls the existing, tested per-protocol delete handler
+// in-process for a clone-only entity. Engine-writer context exempts it
+// from the clone-lock guard and suppresses the guard's recursive
+// propagate; a synthetic actor is set for the handlers' audit log.
+// 2xx (accepted), 404 (already gone) and 409 (delete already in flight)
+// are all "handled"; anything else is a retryable failure.
+func (g *Gateway) twinInvokeDelete(ctx context.Context, protocol string, cloneEntityID int) bool {
+	ctx = WithTwinEngineWriter(ctx)
+	ctx = context.WithValue(ctx, "user_email", "system:twin-autosync")
+	req := httptest.NewRequest(http.MethodDelete, "/internal/twin-autosync/delete", nil).WithContext(ctx)
+	req = mux.SetURLVars(req, map[string]string{"id": strconv.Itoa(cloneEntityID)})
+	rec := httptest.NewRecorder()
+	switch protocol {
+	case "openvpn":
+		g.HandleDeleteOpenVPNClient(rec, req)
+	case "ipsec":
+		g.HandleDeleteIPSecConnection(rec, req)
+	default:
+		g.HandleDeletePeer(rec, req)
+	}
+	code := rec.Code
+	return (code >= 200 && code < 300) || code == http.StatusNotFound || code == http.StatusConflict
+}
+
 // reconcileTwinAddUpdate brings the clone's entities up to the source
-// (add missing, update matched). Source -> clone only; engine-writer
-// context so the clone-lock guard never blocks the engine.
-func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink) {
+// (add missing, update matched) and, when allowDelete is set (backstop
+// only), removes confirmed clone-only entities via the tested delete
+// handlers. Source -> clone only; engine-writer context so the clone-
+// lock guard never blocks the engine.
+func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, allowDelete bool) {
 	if !twinGate.tryAcquire(twin.ID) {
 		return // event engine or backstop already reconciling this twin
 	}
@@ -211,18 +263,66 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink) {
 			}
 		}
 	}
+	confirmPasses := 2
+	if s := g.twinAutosyncSettings(ctx); s.DeleteConfirmPasses > 0 {
+		confirmPasses = s.DeleteConfirmPasses
+	}
+
+	cloneOnly, deleted, awaitingConfirm := 0, 0, 0
+	seen := map[string]bool{}
 	for _, c := range cloneEnts {
-		if matchTwinEntity(c, srcEnts) == nil {
-			cloneOnly++ // delete-propagation lands in its own increment
+		if matchTwinEntity(c, srcEnts) != nil {
+			continue
 		}
+		cloneOnly++
+		if !allowDelete {
+			continue // event path: flag only, never delete
+		}
+		key := twinConfirmKey(twin.ID, twin.Protocol, c.id)
+		seen[key] = true
+		twinDeleteConfirm.mu.Lock()
+		twinDeleteConfirm.n[key]++
+		passes := twinDeleteConfirm.n[key]
+		twinDeleteConfirm.mu.Unlock()
+		if passes < confirmPasses {
+			awaitingConfirm++
+			continue
+		}
+		if g.twinInvokeDelete(ctx, twin.Protocol, c.id) {
+			deleted++
+			twinDeleteConfirm.mu.Lock()
+			delete(twinDeleteConfirm.n, key)
+			twinDeleteConfirm.mu.Unlock()
+		} else {
+			awaitingConfirm++
+			logger.Warning("[TwinAutosync] twin=%d delete %s/%d failed — retry next backstop",
+				twin.ID, twin.Protocol, c.id)
+		}
+	}
+	// Prune confirm counters for this twin whose entity is no longer
+	// clone-only (re-matched or already deleted) so a re-added entity
+	// restarts the confirm count from zero.
+	if allowDelete {
+		prefix := fmt.Sprintf("%d|%s|", twin.ID, twin.Protocol)
+		twinDeleteConfirm.mu.Lock()
+		for k := range twinDeleteConfirm.n {
+			if strings.HasPrefix(k, prefix) && !seen[k] {
+				delete(twinDeleteConfirm.n, k)
+			}
+		}
+		twinDeleteConfirm.mu.Unlock()
 	}
 
 	status, detail := "ok", ""
-	if cloneOnly > 0 {
+	switch {
+	case awaitingConfirm > 0:
 		status = "drift"
-		detail = "clone-only entities pending delete-propagation"
+		detail = fmt.Sprintf("%d clone-only awaiting delete confirm", awaitingConfirm)
+	case cloneOnly > 0 && !allowDelete:
+		status = "drift"
+		detail = fmt.Sprintf("%d clone-only (removed on backstop)", cloneOnly)
 	}
 	touchTwinSyncStatus(ctx, db, twin.ID, status, detail)
-	logger.Info("[TwinAutosync] twin=%d (%s) reconciled: +%d added, %d synced, %d clone-only(pending-delete)",
-		twin.ID, twin.Protocol, added, synced, cloneOnly)
+	logger.Info("[TwinAutosync] twin=%d (%s) reconciled: +%d added, %d synced, %d clone-only, %d deleted, %d awaiting-confirm (delete=%v)",
+		twin.ID, twin.Protocol, added, synced, cloneOnly, deleted, awaitingConfirm, allowDelete)
 }

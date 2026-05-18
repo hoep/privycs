@@ -621,7 +621,19 @@ A periodic safety-net that re-reconciles only stale autosync twins - those the e
 
 ### Delete Propagation
 
-Source deletions are **not yet propagated**. When the source no longer has an entity that exists on the clone, that clone-only entity is detected and flagged as drift in the twin status - it is never auto-removed. The **Delete Confirm Passes** value is stored for a future, test-backed delete-propagation increment and has no effect today.
+Source deletions are propagated to the clone. When the source no longer has an entity that exists on the clone, that clone-only entity is removed using the same tested per-protocol delete handler a manual delete uses (peer, OpenVPN client, or IPSec connection) - including the agent-side teardown.
+
+Deletion is deliberately conservative:
+
+- Only the **backstop worker** ever deletes - never the event path. This makes each confirm pass a time-separated observation rather than a burst of rapid event reconciles.
+- A clone-only entity is removed only after it has been observed clone-only for **Delete Confirm Passes** consecutive backstop ticks. If the entity reappears on the source in between, the counter resets. With the defaults (2 passes, 15 min interval) a stale clone entity is removed roughly 15-30 minutes after the source entity is deleted.
+- Entities whose deletion is already in progress are excluded from detection, so an in-flight delete is never re-issued.
+
+| Setting | What to enter | Notes |
+|---------|--------------|-------|
+| **Delete Confirm Passes** | 1-3 | Consecutive backstop ticks an entity must stay clone-only before removal. 1 removes on first detection. Minimum 1 |
+
+Until the configured number of passes is reached the twin status shows drift with an "awaiting delete confirm" detail.
 
 ### Emergency Disable
 
