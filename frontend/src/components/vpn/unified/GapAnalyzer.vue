@@ -144,7 +144,25 @@
           <span class="text-sm text-text">Show only gaps</span>
         </div>
 
-        <div class="flex items-center gap-2 pl-2 border-l border-border">
+        <!-- Already linked: live autosync toggle + unlink (release-only) -->
+        <div v-if="isLinkedPair" class="flex items-center gap-2 pl-2 border-l border-border">
+          <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-primary-900/20 dark:text-primary-300">linked twin</span>
+          <Switch :model-value="!!existingTwin.autosync" :disabled="twinBusy" @update:model-value="setExistingAutosync"
+            :class="[existingTwin.autosync ? 'bg-primary-600' : 'bg-surface-tertiary', twinBusy ? 'opacity-50' : '', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2']">
+            <span :class="[existingTwin.autosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
+          </Switch>
+          <span class="text-sm text-text">Autosync</span>
+          <button type="button" :disabled="twinBusy" @click="unlinkExisting"
+            title="Remove the twin link. Clone interface and its peers/clients are kept and become editable again."
+            :class="[twinBusy ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-error-600 hover:bg-error-700 text-white',
+              'inline-flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors']">
+            <ArrowPathIcon v-if="twinBusy" class="h-4 w-4 mr-2 animate-spin" />
+            Unlink twin
+          </button>
+        </div>
+
+        <!-- Not linked: marry the selected pair -->
+        <div v-else class="flex items-center gap-2 pl-2 border-l border-border">
           <Switch v-model="marryAutosync" :class="[marryAutosync ? 'bg-primary-600' : 'bg-surface-tertiary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2']">
             <span :class="[marryAutosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
           </Switch>
@@ -326,7 +344,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   Listbox, ListboxButton, ListboxOptions, ListboxOption,
@@ -713,5 +731,72 @@ const linkAsTwin = async () => {
   } finally {
     marryBusy.value = false
   }
+  await refreshTwinStatus()
 }
+
+// --- Existing-twin lifecycle: unlink + live autosync toggle ---
+const existingTwin = ref(null) // { linked, autosync, source_interface_id, twin_id, protocol } | null
+const twinBusy = ref(false)
+
+const pairProtocol = () =>
+  allInterfaces.value.find(i => i.id === selectedCloneId.value)?.protocol ||
+  allInterfaces.value.find(i => i.id === selectedParentId.value)?.protocol ||
+  'wireguard'
+
+const isLinkedPair = computed(() =>
+  !!existingTwin.value &&
+  Number(existingTwin.value.source_interface_id) === Number(selectedParentId.value))
+
+const refreshTwinStatus = async () => {
+  existingTwin.value = null
+  if (!selectedCloneId.value) return
+  try {
+    const r = await apiRequest('/api/v1/interfaces/twin/status', {
+      method: 'GET',
+      params: { protocol: pairProtocol(), clone_interface_id: selectedCloneId.value },
+    })
+    const data = r?.data || r
+    existingTwin.value = data?.linked ? data : null
+  } catch {
+    existingTwin.value = null
+  }
+}
+
+const setExistingAutosync = async (val) => {
+  if (!existingTwin.value || twinBusy.value) return
+  twinBusy.value = true
+  try {
+    await apiRequest('/api/v1/interfaces/twin/autosync', {
+      method: 'POST',
+      data: { protocol: existingTwin.value.protocol, clone_interface_id: selectedCloneId.value, autosync: val },
+    })
+    existingTwin.value = { ...existingTwin.value, autosync: val }
+    toast.success(`Autosync ${val ? 'enabled' : 'disabled'} for this twin`)
+  } catch (e) {
+    toast.error(e?.message || 'Failed to change autosync')
+  } finally {
+    twinBusy.value = false
+  }
+}
+
+const unlinkExisting = async () => {
+  if (!existingTwin.value || twinBusy.value) return
+  if (!window.confirm('Unlink this digital twin?\n\nThe clone interface and all its peers/clients stay intact and become editable again; autosync stops. Nothing is deleted.')) return
+  twinBusy.value = true
+  try {
+    await apiRequest('/api/v1/interfaces/twin/unlink', {
+      method: 'POST',
+      data: { protocol: existingTwin.value.protocol, clone_interface_id: selectedCloneId.value },
+    })
+    toast.success('Twin unlinked — clone released and kept intact')
+    existingTwin.value = null
+  } catch (e) {
+    toast.error(e?.message || 'Failed to unlink twin')
+  } finally {
+    twinBusy.value = false
+  }
+}
+
+watch([selectedCloneId, selectedParentId], refreshTwinStatus)
+onMounted(refreshTwinStatus)
 </script>

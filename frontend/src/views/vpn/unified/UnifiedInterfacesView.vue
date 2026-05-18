@@ -426,11 +426,8 @@
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <span class="font-medium text-text">{{ iface.interface_name }}</span>
-                    <button v-if="iface.twin_role" type="button" @click="openTwinGap(iface)"
-                      :title="iface.twin_role === 'clone' ? 'Managed twin clone — open Gap Analyzer' : 'Twin source — open Gap Analyzer'"
-                      class="ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-primary-900/20 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900/40 transition-colors">
-                      <ArrowsRightLeftIcon class="h-3 w-3 mr-1" />twin {{ iface.twin_role }}
-                    </button>
+                    <TwinChipMenu v-if="iface.twin_role" :iface="iface"
+                      @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
                     {{ iface.agent_id }}
@@ -640,11 +637,10 @@
 
               <!-- Interface Name -->
               <h3 class="mt-6 text-sm font-semibold text-text">{{ iface.interface_name }}</h3>
-              <button v-if="iface.twin_role" type="button" @click="openTwinGap(iface)"
-                :title="iface.twin_role === 'clone' ? 'Managed twin clone — open Gap Analyzer' : 'Twin source — open Gap Analyzer'"
-                class="mx-auto mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-primary-900/20 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900/40 transition-colors">
-                <ArrowsRightLeftIcon class="h-3 w-3 mr-1" />twin {{ iface.twin_role }}
-              </button>
+              <div v-if="iface.twin_role" class="mt-1 flex justify-center">
+                <TwinChipMenu :iface="iface"
+                  @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
+              </div>
 
               <dl class="mt-1 flex grow flex-col justify-between">
                 <!-- Agent ID -->
@@ -1047,8 +1043,54 @@ import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
+import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
 
 const router = useRouter()
+
+// Resolve the clone interface id of a twin pair from either chip side.
+// Source-with-multiple-clones has counterpart 0 -> manage per clone.
+const twinCloneId = (iface) =>
+  iface.twin_role === 'clone' ? iface.id : iface.twin_counterpart_id
+
+const toggleTwinAutosync = async (iface) => {
+  const cloneId = twinCloneId(iface)
+  if (!cloneId) {
+    showToast('This source has multiple clones — toggle autosync from each clone chip', 'warning')
+    return
+  }
+  const next = !iface.twin_autosync
+  try {
+    await apiRequest('/api/v1/interfaces/twin/autosync', {
+      method: 'POST',
+      data: { protocol: iface.protocol, clone_interface_id: cloneId, autosync: next }
+    })
+    showToast(`Autosync ${next ? 'enabled' : 'disabled'} for this twin`, 'success')
+    await fetchInterfaces()
+  } catch (e) {
+    showToast(e?.message || 'Failed to change autosync', 'error')
+  }
+}
+
+const unlinkTwin = async (iface) => {
+  const cloneId = twinCloneId(iface)
+  if (!cloneId) {
+    showToast('This source has multiple clones — unlink from each clone chip', 'warning')
+    return
+  }
+  if (!window.confirm('Unlink this digital twin?\n\nThe clone interface and all its peers/clients stay intact and become editable again; autosync stops. This does not delete anything.')) {
+    return
+  }
+  try {
+    await apiRequest('/api/v1/interfaces/twin/unlink', {
+      method: 'POST',
+      data: { protocol: iface.protocol, clone_interface_id: cloneId }
+    })
+    showToast('Twin unlinked — clone released and kept intact', 'success')
+    await fetchInterfaces()
+  } catch (e) {
+    showToast(e?.message || 'Failed to unlink twin', 'error')
+  }
+}
 
 // Twin chip → open the Gap Analyzer pre-selected on this twin pair.
 const openTwinGap = (iface) => {

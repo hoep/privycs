@@ -15,6 +15,21 @@ func (g *Gateway) registerInterfaceTwinRoutes(router *mux.Router, authMiddleware
 		authMiddleware.CORSMiddleware(
 			authMiddleware.RequireAdmin(g.HandleLinkInterfaceTwin))).Methods("POST", "OPTIONS")
 
+	// Release an existing twin (delete the link; clone kept intact).
+	router.HandleFunc("/api/v1/interfaces/twin/unlink",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireAdmin(g.HandleUnlinkInterfaceTwin))).Methods("POST", "OPTIONS")
+
+	// Toggle autosync on an existing twin at any time.
+	router.HandleFunc("/api/v1/interfaces/twin/autosync",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireAdmin(g.HandleSetInterfaceTwinAutosync))).Methods("POST", "OPTIONS")
+
+	// Twin status for a clone interface (UIs without the unified payload).
+	router.HandleFunc("/api/v1/interfaces/twin/status",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireAdmin(g.HandleGetInterfaceTwinStatus))).Methods("GET", "OPTIONS")
+
 	// Global digital-twin autosync settings (single row, hot-tunable).
 	router.HandleFunc("/api/v1/interfaces/twin/settings",
 		authMiddleware.CORSMiddleware(

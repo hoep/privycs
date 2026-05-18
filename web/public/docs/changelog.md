@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.66 (2026-05-18) -- Current Release
+## v0.8.4.67 (2026-05-18) -- Current Release
+
+### Digital Twin: unlink and runtime autosync toggle
+
+#### What
+
+A linked twin used to be a dead-end: there was no way to release it,
+and autosync could not be changed after linking (re-linking returned a
+409 conflict). Both are now possible at any time.
+
+- Unlink is release-only: it removes the twin relationship so the clone
+  becomes a normal editable interface again. The clone and all its
+  peers, clients and connections are kept intact - nothing is deleted.
+- Autosync can be switched on or off on an existing twin at any time
+  without re-linking.
+- These actions are available from a dropdown on the twin chip in the
+  interface list (table and cards) and from the Gap Analyzer, which now
+  recognises an already-linked pair and shows a live autosync switch
+  and an Unlink button in place of the Link button.
+
+#### Compatibility
+
+New admin endpoints for unlink, autosync toggle and twin status; the
+unified interface payload now also exposes the per-twin autosync flag.
+No schema change; existing twins keep working.
+
+---
+
+## v0.8.4.66 (2026-05-18)
 
 ### Digital Twin Autosync: delete propagation
 

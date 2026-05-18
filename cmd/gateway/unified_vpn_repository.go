@@ -149,7 +149,7 @@ func (r *UnifiedVPNRepository) ListInterfaces(ctx context.Context, filter Unifie
 			iface.OverlayRoutingPolicy = &overlayPolicy.String
 		}
 
-		iface.TwinRole, iface.TwinCounterpartID = twinInfoFor(ctx, r.db, iface.Protocol, iface.ID)
+		iface.TwinRole, iface.TwinCounterpartID, iface.TwinAutosync, iface.TwinID = twinInfoFor(ctx, r.db, iface.Protocol, iface.ID)
 
 		interfaces = append(interfaces, iface)
 	}

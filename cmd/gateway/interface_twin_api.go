@@ -136,11 +136,11 @@ func (g *Gateway) HandleLinkInterfaceTwin(w http.ResponseWriter, r *http.Request
 
 	// Refuse to make a source-of-a-twin into someone else's clone (no
 	// chains) and refuse if the clone is already a clone of something.
-	if role, _ := twinInfoFor(r.Context(), db, protocol, req.CloneInterfaceID); role == "clone" {
+	if role, _, _, _ := twinInfoFor(r.Context(), db, protocol, req.CloneInterfaceID); role == "clone" {
 		respondWithError(w, http.StatusConflict, "target is already a managed clone of another interface", nil)
 		return
 	}
-	if role, _ := twinInfoFor(r.Context(), db, protocol, req.CloneInterfaceID); role == "source" {
+	if role, _, _, _ := twinInfoFor(r.Context(), db, protocol, req.CloneInterfaceID); role == "source" {
 		respondWithError(w, http.StatusConflict, "target is itself a twin source — cannot also be a clone", nil)
 		return
 	}

@@ -43,6 +43,8 @@ type UnifiedVPNInterface struct {
 	// other side's interface id (0 if none / multiple).
 	TwinRole          string `json:"twin_role,omitempty"`
 	TwinCounterpartID int    `json:"twin_counterpart_id,omitempty"`
+	TwinAutosync      bool   `json:"twin_autosync"`
+	TwinID            int    `json:"twin_id,omitempty"`
 }
 
 // UnifiedVPNConnection represents any VPN connection (Peer or Client)

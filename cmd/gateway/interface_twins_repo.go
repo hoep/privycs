@@ -104,41 +104,46 @@ func twinRoleFor(ctx context.Context, db *sql.DB, protocol string, interfaceID i
 	return ""
 }
 
-// twinInfoFor returns the twin role ("" | "source" | "clone") and the
-// counterpart interface id for an interface. counterpart is 0 when the
-// interface is not a twin, or is a source with multiple clones.
-func twinInfoFor(ctx context.Context, db *sql.DB, protocol string, interfaceID int) (string, int) {
+// twinInfoFor returns the twin role ("" | "source" | "clone"), the
+// counterpart interface id, the autosync flag, and the interface_twins
+// row id for an interface. counterpart/twinID are 0 (autosync false)
+// when the interface is not a twin, or is a source with multiple clones
+// (per-clone toggle/unlink is then done from each clone side).
+func twinInfoFor(ctx context.Context, db *sql.DB, protocol string, interfaceID int) (string, int, bool, int) {
 	if db == nil || interfaceID == 0 {
-		return "", 0
+		return "", 0, false, 0
 	}
-	var src int
+	var src, tid int
+	var autosync bool
 	if db.QueryRowContext(ctx,
-		`SELECT source_interface_id FROM interface_twins WHERE protocol=$1 AND clone_interface_id=$2 LIMIT 1`,
-		protocol, interfaceID).Scan(&src) == nil {
-		return "clone", src
+		`SELECT source_interface_id, id, autosync FROM interface_twins WHERE protocol=$1 AND clone_interface_id=$2 LIMIT 1`,
+		protocol, interfaceID).Scan(&src, &tid, &autosync) == nil {
+		return "clone", src, autosync, tid
 	}
 	rows, err := db.QueryContext(ctx,
-		`SELECT clone_interface_id FROM interface_twins WHERE protocol=$1 AND source_interface_id=$2`,
+		`SELECT clone_interface_id, id, autosync FROM interface_twins WHERE protocol=$1 AND source_interface_id=$2`,
 		protocol, interfaceID)
 	if err != nil {
-		return "", 0
+		return "", 0, false, 0
 	}
 	defer rows.Close()
-	n, only := 0, 0
+	n, only, onlyTid := 0, 0, 0
+	var onlyAuto bool
 	for rows.Next() {
-		var c int
-		if rows.Scan(&c) == nil {
+		var c, id int
+		var a bool
+		if rows.Scan(&c, &id, &a) == nil {
 			n++
-			only = c
+			only, onlyTid, onlyAuto = c, id, a
 		}
 	}
 	if n == 1 {
-		return "source", only
+		return "source", only, onlyAuto, onlyTid
 	}
 	if n > 1 {
-		return "source", 0
+		return "source", 0, false, 0
 	}
-	return "", 0
+	return "", 0, false, 0
 }
 
 // --- entity → interface resolvers (for peer/client/connection-level
@@ -255,6 +260,15 @@ func getTwinByClone(ctx context.Context, db *sql.DB, protocol string, cloneID in
 func setTwinAutosync(ctx context.Context, db *sql.DB, twinID int, autosync bool) error {
 	_, err := db.ExecContext(ctx,
 		`UPDATE interface_twins SET autosync = $1 WHERE id = $2`, autosync, twinID)
+	return err
+}
+
+// deleteTwinLink removes the twin relationship row. The clone interface
+// and all its entities are left intact; the clone-lock guard and the
+// autosync dispatch both read this table live, so deleting the row
+// immediately releases the clone (writable again) and stops sync.
+func deleteTwinLink(ctx context.Context, db *sql.DB, twinID int) error {
+	_, err := db.ExecContext(ctx, `DELETE FROM interface_twins WHERE id = $1`, twinID)
 	return err
 }
 

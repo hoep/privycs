@@ -600,6 +600,8 @@ The AD/LDAP tab also shows a table of all users imported from the directory with
 
 A digital twin is a managed clone of a source interface (any protocol) on another agent. The clone is read-only in the UI; it is kept converged with its source by the autosync subsystem. This page tunes how that convergence runs. Changes apply within a few seconds without a restart.
 
+These settings are global. Per-twin actions live on the twin itself: the twin chip in the interface list and the Gap Analyzer both offer a menu to **toggle autosync on or off at any time** and to **unlink the twin**. Unlinking is release-only - it removes the twin relationship so the clone becomes a normal editable interface again; the clone interface and all its peers/clients/connections are kept intact and nothing is deleted.
+
 ### Event Engine
 
 The primary path: a successful add or update on a source interface (peer, client, connection, bypass, or interface settings) schedules a debounced reconcile of its autosync clones.
