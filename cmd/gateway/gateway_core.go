@@ -115,6 +115,13 @@ func (g *Gateway) startBackgroundServices() {
 	overlayCleanupWorker := NewOverlayCleanupWorker(g)
 	go overlayCleanupWorker.Start()
 
+	// Start TwinBackstopWorker — periodic stale-only safety-net for the
+	// event-driven digital-twin autosync engine. Add/update + flag only
+	// (no deletes; Option 2). Hot-tunable + env kill-switch via
+	// twin_autosync_settings / PRIVYCS_TWIN_BACKSTOP_ENABLED.
+	twinBackstopWorker := NewTwinBackstopWorker(g)
+	go twinBackstopWorker.Start()
+
 	// Start service discovery health check scheduler
 	if g.serviceHealthScheduler != nil {
 		g.serviceHealthScheduler.Start()

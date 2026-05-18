@@ -4,7 +4,39 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.64 (2026-05-18) -- Current Release
+## v0.8.4.65 (2026-05-18) -- Current Release
+
+### Digital Twin Autosync (event engine + backstop + settings)
+
+The digital-twin autosync engine introduced dormant in v0.8.4.64 is now
+live for add/update propagation, with a periodic safety-net and a
+configurable settings page.
+
+- Event-driven autosync: a successful add or update on a source
+  interface (peer/client/connection/bypass/interface settings, all
+  protocols) now schedules a debounced reconcile of its autosync
+  clones. Wired centrally so the clone-lock guard and the propagation
+  trigger share one path; the engine writes the clone via direct
+  service calls so it never re-enters the guard (no loop).
+- Backstop reconcile worker: a periodic, stale-only safety-net for
+  twins the event path missed (restart mid-debounce, failed reconcile,
+  external DB change). Add/update plus drift flagging only, bounded per
+  tick, never overlapping a twin already in flight.
+- Delete propagation remains deferred: clone-only entities are detected
+  and flagged as drift, never auto-removed. A dedicated, test-backed
+  increment will enable deletion later.
+- New "Digital Twin Autosync" settings page: event master switch,
+  debounce window, backstop enable/interval/per-tick cap, and a
+  provisioned delete-confirm-passes value. Hot-tunable; an environment
+  kill-switch hard-disables either subsystem without DB access.
+
+Additive: new `twin_autosync_settings` table (migration 137), new admin
+endpoints `GET` and `PUT /api/v1/interfaces/twin/settings`. Existing
+flows unchanged when no autosync twin link exists.
+
+---
+
+## v0.8.4.64 (2026-05-18)
 
 ### Interface Digital Twins (phase 1)
 

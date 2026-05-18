@@ -14,4 +14,12 @@ func (g *Gateway) registerInterfaceTwinRoutes(router *mux.Router, authMiddleware
 	router.HandleFunc("/api/v1/interfaces/twin/link",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.RequireAdmin(g.HandleLinkInterfaceTwin))).Methods("POST", "OPTIONS")
+
+	// Global digital-twin autosync settings (single row, hot-tunable).
+	router.HandleFunc("/api/v1/interfaces/twin/settings",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireAdmin(g.HandleGetTwinAutosyncSettings))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/interfaces/twin/settings",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireAdmin(g.HandleUpdateTwinAutosyncSettings))).Methods("PUT", "OPTIONS")
 }

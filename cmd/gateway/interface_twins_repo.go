@@ -74,6 +74,13 @@ func (g *Gateway) enforceNotManagedTwinClone(ctx context.Context, w http.Respons
 			"managed digital-twin clone is read-only — edit the source interface", nil)
 		return false
 	}
+	// Allowed source-side mutation: if this interface is an autosync
+	// twin source, schedule a debounced add/update reconcile. Central
+	// wiring point — every mutating handler already calls this guard
+	// with (protocol, interfaceID). Pre-mutation is fine: the 10s
+	// debounce fires after commit; a failed mutation makes the
+	// idempotent reconcile a near no-op; non-twin interfaces no-op.
+	g.propagateToTwins(ctx, protocol, interfaceID)
 	return true
 }
 
@@ -186,6 +193,32 @@ func listTwinsBySource(ctx context.Context, db *sql.DB, protocol string, sourceI
 		       last_sync_at, last_sync_status, last_sync_detail
 		FROM interface_twins WHERE protocol = $1 AND source_interface_id = $2`,
 		protocol, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []TwinLink
+	for rows.Next() {
+		var t TwinLink
+		if err := rows.Scan(&t.ID, &t.SourceInterfaceID, &t.CloneInterfaceID, &t.Protocol,
+			&t.Autosync, &t.LastSyncAt, &t.LastSyncStatus, &t.LastSyncDetail); err != nil {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// listAllAutosyncTwins returns every autosync-enabled twin across all
+// protocols, oldest-synced first so the backstop reconciles the most
+// stale links earliest within its per-tick cap.
+func listAllAutosyncTwins(ctx context.Context, db *sql.DB) ([]TwinLink, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT id, source_interface_id, clone_interface_id, protocol, autosync,
+		       last_sync_at, last_sync_status, last_sync_detail
+		FROM interface_twins
+		WHERE autosync = true
+		ORDER BY last_sync_at ASC NULLS FIRST`)
 	if err != nil {
 		return nil, err
 	}

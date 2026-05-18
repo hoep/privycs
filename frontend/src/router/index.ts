@@ -906,6 +906,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'Log Rotation' }
           },
           {
+            path: 'digital-twin',
+            name: 'settings-digital-twin',
+            component: () => import('@/views/settings/DigitalTwinSettings.vue'),
+            meta: { requiresAuth: true, title: 'Digital Twin Autosync' }
+          },
+          {
             path: 'compliance',
             name: 'settings-compliance',
             component: () => import('@/views/settings/ComplianceReporting.vue'),

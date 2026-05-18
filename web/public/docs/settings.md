@@ -591,3 +591,38 @@ The connection settings, search configuration, role mapping, and sync schedule s
 ### Synced Users Table
 
 The AD/LDAP tab also shows a table of all users imported from the directory with columns for name, email, role, LDAP DN, status (active/inactive), and last sync time. Use the refresh button to reload the list after a sync.
+
+---
+
+## Digital Twin Autosync
+
+**Route**: Settings > Digital Twin Autosync
+
+A digital twin is a managed clone of a source interface (any protocol) on another agent. The clone is read-only in the UI; it is kept converged with its source by the autosync subsystem. This page tunes how that convergence runs. Changes apply within a few seconds without a restart.
+
+### Event Engine
+
+The primary path: a successful add or update on a source interface (peer, client, connection, bypass, or interface settings) schedules a debounced reconcile of its autosync clones.
+
+| Setting | What to enter | Notes |
+|---------|--------------|-------|
+| **Enable Event Autosync** | On/Off | Master switch. Off disables all source-to-clone event propagation |
+| **Debounce Window** | 2-60 seconds | Coalesces a burst of changes (e.g. a bulk import) into a single reconcile. Minimum 2 s |
+
+### Backstop Worker
+
+A periodic safety-net that re-reconciles only stale autosync twins - those the event path missed (a gateway restart mid-debounce, a failed reconcile, an external database change). It performs the same add/update work as the event engine; it never overlaps a twin already in flight.
+
+| Setting | What to enter | Notes |
+|---------|--------------|-------|
+| **Enable Backstop** | On/Off | Periodic stale-only reconcile on a timer |
+| **Reconcile Interval** | 5-60 minutes | A twin reconciled by the event engine within this window is treated as fresh and skipped. Minimum 5 min |
+| **Max Twins Per Tick** | 1-100 | Bounds load: at most this many stale twins are reconciled per tick |
+
+### Delete Propagation
+
+Source deletions are **not yet propagated**. When the source no longer has an entity that exists on the clone, that clone-only entity is detected and flagged as drift in the twin status - it is never auto-removed. The **Delete Confirm Passes** value is stored for a future, test-backed delete-propagation increment and has no effect today.
+
+### Emergency Disable
+
+Either subsystem can be hard-disabled without database access via environment variables on the gateway: `PRIVYCS_TWIN_AUTOSYNC_ENABLED=false` (event engine) and `PRIVYCS_TWIN_BACKSTOP_ENABLED=false` (backstop worker). An environment override can only turn a subsystem off; it never enables one that the settings have disabled.

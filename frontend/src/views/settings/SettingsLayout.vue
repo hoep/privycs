@@ -48,6 +48,7 @@ import {
   KeyIcon,
   TrashIcon,
   ArrowPathIcon,
+  ArrowPathRoundedSquareIcon,
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -140,6 +141,12 @@ const sections = [
     name: 'Web Access',
     icon: ComputerDesktopIcon,
     to: '/settings/web-access'
+  },
+  {
+    id: 'digital-twin',
+    name: 'Digital Twin Autosync',
+    icon: ArrowPathRoundedSquareIcon,
+    to: '/settings/digital-twin'
   },
   {
     id: 'compliance',

@@ -42,6 +42,33 @@ type twinDebouncer struct {
 
 var twinSched = &twinDebouncer{timers: map[int]*time.Timer{}}
 
+// twinReconcileGate serialises reconciliation per twin so the event engine
+// and the backstop worker never run the same twin concurrently (and the
+// backstop never overlaps itself). Non-blocking: a busy twin is skipped,
+// not queued — the next event/tick will pick it up.
+type twinReconcileGate struct {
+	mu   sync.Mutex
+	busy map[int]bool
+}
+
+var twinGate = &twinReconcileGate{busy: map[int]bool{}}
+
+func (g *twinReconcileGate) tryAcquire(twinID int) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.busy[twinID] {
+		return false
+	}
+	g.busy[twinID] = true
+	return true
+}
+
+func (g *twinReconcileGate) release(twinID int) {
+	g.mu.Lock()
+	delete(g.busy, twinID)
+	g.mu.Unlock()
+}
+
 // propagateToTwins is the central dispatch. Call it AFTER a successful
 // mutation of a source interface's peers/clients/connections/networks.
 // It coalesces per-twin and triggers an add/update reconcile.
@@ -52,6 +79,14 @@ func (g *Gateway) propagateToTwins(ctx context.Context, protocol string, sourceI
 	db := g.dbManager.GetDB()
 	if db == nil {
 		return
+	}
+	settings := g.twinAutosyncSettings(ctx)
+	if !settings.AutosyncEnabled {
+		return // event engine master-switched off (DB or env)
+	}
+	debounce := time.Duration(settings.EventDebounceS) * time.Second
+	if debounce <= 0 {
+		debounce = twinAutosyncDebounce
 	}
 	twins, err := listTwinsBySource(ctx, db, protocol, sourceInterfaceID)
 	if err != nil || len(twins) == 0 {
@@ -66,7 +101,7 @@ func (g *Gateway) propagateToTwins(ctx context.Context, protocol string, sourceI
 		if existing := twinSched.timers[twin.ID]; existing != nil {
 			existing.Stop()
 		}
-		twinSched.timers[twin.ID] = time.AfterFunc(twinAutosyncDebounce, func() {
+		twinSched.timers[twin.ID] = time.AfterFunc(debounce, func() {
 			twinSched.mu.Lock()
 			delete(twinSched.timers, twin.ID)
 			twinSched.mu.Unlock()
@@ -129,6 +164,10 @@ func matchTwinEntity(src twinEntity, clones []twinEntity) *twinEntity {
 // (add missing, update matched). Source -> clone only; engine-writer
 // context so the clone-lock guard never blocks the engine.
 func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink) {
+	if !twinGate.tryAcquire(twin.ID) {
+		return // event engine or backstop already reconciling this twin
+	}
+	defer twinGate.release(twin.ID)
 	ctx = WithTwinEngineWriter(ctx)
 	if g.dbManager == nil {
 		return
