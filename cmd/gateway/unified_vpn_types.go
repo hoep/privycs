@@ -39,6 +39,10 @@ type UnifiedVPNInterface struct {
 	CreatedAt                  time.Time `json:"created_at"`
 	UpdatedAt                  time.Time `json:"updated_at"`
 	ObfuscationEnabled         bool      `json:"obfuscation_enabled"`
+	// Digital-twin link: "" | "source" | "clone"; counterpart is the
+	// other side's interface id (0 if none / multiple).
+	TwinRole          string `json:"twin_role,omitempty"`
+	TwinCounterpartID int    `json:"twin_counterpart_id,omitempty"`
 }
 
 // UnifiedVPNConnection represents any VPN connection (Peer or Client)

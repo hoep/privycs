@@ -1136,6 +1136,9 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", resolveWGPeerInterface(r.Context(), g.dbManager.GetDB(), peerID)) {
+		return
+	}
 
 	var req AddPeerBypassNetworkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -1190,6 +1193,9 @@ func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.R
 	peerID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
+		return
+	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", resolveWGPeerInterface(r.Context(), g.dbManager.GetDB(), peerID)) {
 		return
 	}
 

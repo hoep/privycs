@@ -4,7 +4,44 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.59 (2026-05-17) -- Current Release
+## v0.8.4.64 (2026-05-18) -- Current Release
+
+### Interface Digital Twins (phase 1)
+
+#### What
+
+Interfaces can be managed as digital twins of one another across
+agents.
+
+- "Add Digital Twin" clones an existing interface (any protocol, incl.
+  all peers) onto a different agent, re-homing addresses into the
+  target subnet while preserving the host identity. Entry points: the
+  unified interface view and the OpenVPN / IPSec interface views.
+- Existing interfaces can be married retroactively from the Gap
+  Analyzer (link a source to an already-existing interface as its
+  twin, optional autosync) without cloning.
+- A managed twin clone is read-only: the server rejects edits to the
+  clone interface and its peers/clients/connections/bypass on all
+  protocols. The source is the single point of change.
+- The interface overview shows a twin chip linking straight to the Gap
+  Analyzer pre-selected on the pair for diff and manual resolve.
+
+#### Notes
+
+The autosync engine is included but dormant in this release (no
+behaviour change until a later phase wires the event hooks);
+event-driven convergence and full delete propagation are the next
+phase.
+
+#### Compatibility
+
+Additive only: new `interface_twins` table (migration 136), new admin
+endpoints `POST /api/v1/interfaces/twin` and `/api/v1/interfaces/twin/link`.
+Flows are unchanged when an interface is not part of a twin link.
+
+---
+
+## v0.8.4.59 (2026-05-17)
 
 ### Gap Analyzer reworked into a focused digital-twin view
 

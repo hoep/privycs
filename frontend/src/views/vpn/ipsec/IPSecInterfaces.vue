@@ -69,6 +69,19 @@
                         </div>
                       </router-link>
                     </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        type="button"
+                        @click="showAddTwinModal = true"
+                        :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center w-full px-4 py-2 text-sm text-text']"
+                      >
+                        <ArrowsRightLeftIcon class="mr-3 h-5 w-5 text-text-secondary" />
+                        <div class="flex flex-col items-start">
+                          <span class="font-medium">Digital Twin</span>
+                          <span class="text-xs text-text-secondary">Clone an interface to another agent</span>
+                        </div>
+                      </button>
+                    </MenuItem>
                   </div>
                 </MenuItems>
               </transition>
@@ -790,6 +803,14 @@
       @close="showEditModal = false"
       @saved="handleEditSaved"
     />
+
+    <AddTwinModal
+      :open="showAddTwinModal"
+      :interfaces="twinSourceInterfaces"
+      protocol-filter="ipsec"
+      @close="showAddTwinModal = false"
+      @created="fetchInterfaces"
+    />
   </div>
 </template>
 
@@ -822,6 +843,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
+import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
 import {
   getIPSecInterfaces,
@@ -837,6 +859,8 @@ const loading = ref(false)
 const showEditModal = ref(false)
 const editingInterface = ref(null)
 const interfaces = ref([])
+const showAddTwinModal = ref(false)
+const twinSourceInterfaces = computed(() => interfaces.value.map(i => ({ ...i, protocol: 'ipsec' })))
 const viewMode = ref('table')
 const showDeleteModal = ref(false)
 const interfaceToDelete = ref(null)

@@ -197,6 +197,9 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "openvpn", interfaceID) {
+		return
+	}
 
 	var req OpenVPNClientCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -608,6 +611,9 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "openvpn", resolveOVPNClientInterface(r.Context(), g.dbManager.GetDB(), id)) {
+		return
+	}
 
 	var req OpenVPNClientCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -878,6 +884,9 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
+		return
+	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "openvpn", resolveOVPNClientInterface(r.Context(), g.dbManager.GetDB(), id)) {
 		return
 	}
 

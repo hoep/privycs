@@ -1,0 +1,219 @@
+<template>
+  <TransitionRoot :show="open" as="template">
+    <Dialog as="div" class="relative z-50" @close="close">
+      <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0" enter-to="opacity-100" leave="duration-100 ease-in" leave-from="opacity-100" leave-to="opacity-0">
+        <div class="fixed inset-0 bg-black/40" />
+      </TransitionChild>
+      <div class="fixed inset-0 flex items-center justify-center p-4">
+        <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="duration-100 ease-in" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
+          <DialogPanel class="w-full max-w-xl rounded-lg bg-surface border border-border shadow-xl">
+            <div class="p-6 space-y-5">
+              <div>
+                <DialogTitle class="text-base font-semibold text-text">Add Digital Twin</DialogTitle>
+                <p class="mt-1 text-sm text-text-secondary">
+                  Clone an existing interface (incl. all peers) onto another agent. Addresses
+                  are re-homed into the target subnet; the clone becomes a managed read-only
+                  mirror of the source.
+                </p>
+              </div>
+
+              <!-- Source interface -->
+              <div>
+                <label class="block text-sm font-medium text-text mb-2">Source interface</label>
+                <Listbox v-model="sourceId">
+                  <div class="relative">
+                    <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface-secondary border border-border py-2.5 pl-3 pr-10 text-left text-text shadow-sm hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500">
+                      <span class="block truncate">{{ sourceLabel || 'Select source interface…' }}</span>
+                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5 text-text-secondary" /></span>
+                    </ListboxButton>
+                    <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
+                        <ListboxOption v-for="i in sourceOptions" :key="i.key" :value="i.key" v-slot="{ active, selected }">
+                          <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                            <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ i.label }}</span>
+                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600"><CheckIcon class="h-5 w-5" /></span>
+                          </li>
+                        </ListboxOption>
+                        <li v-if="sourceOptions.length === 0" class="py-2 pl-4 text-text-secondary text-sm">No interfaces available.</li>
+                      </ListboxOptions>
+                    </transition>
+                  </div>
+                </Listbox>
+              </div>
+
+              <!-- Target agent -->
+              <div>
+                <label class="block text-sm font-medium text-text mb-2">Target agent</label>
+                <Listbox v-model="targetAgentId" :disabled="!sourceId">
+                  <div class="relative">
+                    <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface-secondary border border-border py-2.5 pl-3 pr-10 text-left text-text shadow-sm hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
+                      <span class="block truncate">{{ targetAgentId || (sourceId ? 'Select target agent…' : 'Pick a source first') }}</span>
+                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5 text-text-secondary" /></span>
+                    </ListboxButton>
+                    <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
+                        <ListboxOption v-for="a in targetAgentOptions" :key="a" :value="a" v-slot="{ active, selected }">
+                          <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                            <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ a }}</span>
+                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600"><CheckIcon class="h-5 w-5" /></span>
+                          </li>
+                        </ListboxOption>
+                        <li v-if="targetAgentOptions.length === 0" class="py-2 pl-4 text-text-secondary text-sm">No other agent available.</li>
+                      </ListboxOptions>
+                    </transition>
+                  </div>
+                </Listbox>
+              </div>
+
+              <!-- Optional overrides -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-text-secondary mb-1">Name override</label>
+                  <input v-model="nameOverride" type="text" placeholder="auto"
+                    class="w-full rounded-md bg-surface-secondary border border-border px-2 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-text-secondary mb-1">IPv4 subnet</label>
+                  <input v-model="addressOverride" type="text" placeholder="e.g. 10.101.114.254/24"
+                    class="w-full rounded-md bg-surface-secondary border border-border px-2 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-text-secondary mb-1">IPv6 subnet</label>
+                  <input v-model="ipv6Override" type="text" placeholder="e.g. fd55:43:45::/64"
+                    class="w-full rounded-md bg-surface-secondary border border-border px-2 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <Switch v-model="autosync" :class="[autosync ? 'bg-primary-600' : 'bg-surface-tertiary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2']">
+                  <span :class="[autosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
+                </Switch>
+                <span class="text-sm text-text">Autosync (keep the clone continuously matching the source)</span>
+              </div>
+
+              <p v-if="errorMessage" class="text-sm text-error-600 dark:text-error-400">{{ errorMessage }}</p>
+
+              <div class="flex justify-end gap-3 pt-1">
+                <button type="button" :disabled="busy" @click="close"
+                  class="px-4 py-2 rounded-md text-sm font-medium bg-surface-tertiary text-text hover:bg-surface-secondary disabled:opacity-50 transition-colors">
+                  Cancel
+                </button>
+                <button type="button" :disabled="busy || !canSubmit" @click="submit" :class="[
+                  busy || !canSubmit ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700 text-white',
+                  'inline-flex items-center px-4 py-2 rounded-md text-sm font-medium transition-colors']">
+                  <ArrowPathIcon v-if="busy" class="h-4 w-4 mr-2 animate-spin" />
+                  {{ busy ? 'Starting clone…' : 'Create twin' }}
+                </button>
+              </div>
+            </div>
+          </DialogPanel>
+        </TransitionChild>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+</template>
+
+<script setup>
+import { ref, computed, watch } from 'vue'
+import {
+  Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild,
+  Listbox, ListboxButton, ListboxOptions, ListboxOption, Switch,
+} from '@headlessui/vue'
+import { CheckIcon, ChevronUpDownIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
+import { apiRequest } from '@/config/api'
+import { useToast } from '@/composables/useToast'
+
+const props = defineProps({
+  open: { type: Boolean, default: false },
+  agents: { type: Array, default: () => [] },          // [{id|agent_id, ...}] or [string]
+  interfaces: { type: Array, default: () => [] },       // [{id, interface_name|name, agent_id, protocol}]
+  protocolFilter: { type: String, default: '' },        // '' = all
+})
+const emit = defineEmits(['close', 'created'])
+const toast = useToast()
+
+const sourceId = ref(null)        // key = `${protocol}:${id}`
+const targetAgentId = ref(null)
+const nameOverride = ref('')
+const addressOverride = ref('')
+const ipv6Override = ref('')
+const autosync = ref(false)
+const busy = ref(false)
+const errorMessage = ref('')
+
+const sourceOptions = computed(() => {
+  return (props.interfaces || [])
+    .filter(i => !props.protocolFilter || (i.protocol || 'wireguard') === props.protocolFilter)
+    .map(i => {
+      const proto = i.protocol || 'wireguard'
+      return {
+        key: `${proto}:${i.id}`,
+        id: i.id,
+        protocol: proto,
+        agent: i.agent_id || i.agent_hostname || '',
+        label: `${i.interface_name || i.name || ('iface ' + i.id)} — ${i.agent_id || '?'} (${proto})`,
+      }
+    })
+})
+const selectedSource = computed(() => sourceOptions.value.find(o => o.key === sourceId.value) || null)
+const sourceLabel = computed(() => selectedSource.value?.label || '')
+
+const agentIds = computed(() => {
+  const explicit = (props.agents || []).map(a => (typeof a === 'string' ? a : (a.id || a.agent_id))).filter(Boolean)
+  if (explicit.length) return [...new Set(explicit)]
+  // Fallback when the host view does not supply an agents list: derive
+  // candidate target agents from the interfaces themselves.
+  return [...new Set((props.interfaces || []).map(i => i.agent_id || i.agent_hostname).filter(Boolean))]
+})
+const targetAgentOptions = computed(() => {
+  const src = selectedSource.value
+  return agentIds.value.filter(a => !src || a !== src.agent)
+})
+
+const canSubmit = computed(() => !!selectedSource.value && !!targetAgentId.value)
+
+watch(() => props.open, (o) => {
+  if (o) {
+    sourceId.value = null; targetAgentId.value = null
+    nameOverride.value = ''; addressOverride.value = ''; ipv6Override.value = ''
+    autosync.value = false; errorMessage.value = ''; busy.value = false
+  }
+})
+watch(sourceId, () => { targetAgentId.value = null })
+
+const close = () => { if (!busy.value) emit('close') }
+
+const submit = async () => {
+  const src = selectedSource.value
+  if (!src || !targetAgentId.value) return
+  busy.value = true
+  errorMessage.value = ''
+  try {
+    const resp = await apiRequest('/api/v1/interfaces/twin', {
+      method: 'POST',
+      data: {
+        interface_id: src.id,
+        source_agent_id: src.agent,
+        target_agent_id: targetAgentId.value,
+        protocol: src.protocol,
+        name_override: nameOverride.value.trim(),
+        address_override: addressOverride.value.trim(),
+        ipv6_address_override: ipv6Override.value.trim(),
+        autosync: autosync.value,
+      },
+    })
+    const ok = resp?.success ?? resp?.data?.success
+    if (ok === false) {
+      errorMessage.value = resp?.message || resp?.data?.message || 'Twin clone failed to start'
+      return
+    }
+    toast.success('Digital twin clone started — track progress in Migration Jobs')
+    emit('created')
+    emit('close')
+  } catch (err) {
+    errorMessage.value = `Request failed: ${err.message || err}`
+  } finally {
+    busy.value = false
+  }
+}
+</script>

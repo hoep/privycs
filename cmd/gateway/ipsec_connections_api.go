@@ -113,6 +113,9 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "ipsec", interfaceID) {
+		return
+	}
 
 	var req CreateIPSecConnectionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -216,6 +219,9 @@ func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Req
 		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
 		return
 	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "ipsec", resolveIPSecConnInterface(r.Context(), g.dbManager.GetDB(), id)) {
+		return
+	}
 
 	// Get existing connection
 	conn, err := g.getIPSecConnectionByID(r.Context(), id)
@@ -286,6 +292,9 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
+		return
+	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "ipsec", resolveIPSecConnInterface(r.Context(), g.dbManager.GetDB(), id)) {
 		return
 	}
 

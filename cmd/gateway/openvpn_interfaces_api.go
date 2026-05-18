@@ -569,6 +569,9 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "openvpn", id) {
+		return
+	}
 
 	var req OpenVPNInterfaceCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -850,6 +853,9 @@ func (g *Gateway) HandleDeleteOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
+		return
+	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "openvpn", id) {
 		return
 	}
 

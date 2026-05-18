@@ -277,6 +277,9 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "ipsec", id) {
+		return
+	}
 
 	var req UpdateIPSecInterfaceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -508,6 +511,9 @@ func (g *Gateway) HandleDeleteIPSecInterface(w http.ResponseWriter, r *http.Requ
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
+		return
+	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "ipsec", id) {
 		return
 	}
 

@@ -26,6 +26,14 @@
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
+            <button
+              type="button"
+              @click="showAddTwinModal = true"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface-tertiary px-3 py-2 text-sm font-semibold text-text shadow-sm hover:bg-surface-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            >
+              <ShareIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              Add Digital Twin
+            </button>
             <router-link
               to="/vpn/openvpn/interfaces/add"
               class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
@@ -1119,6 +1127,14 @@
     @close="showExitPoolConfigModal = false"
     @updated="loadInterfaces"
   />
+
+  <AddTwinModal
+    :open="showAddTwinModal"
+    :interfaces="twinSourceInterfaces"
+    protocol-filter="openvpn"
+    @close="showAddTwinModal = false"
+    @created="loadInterfaces"
+  />
 </template>
 
 <script setup>
@@ -1133,6 +1149,7 @@ import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
+import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
@@ -1189,6 +1206,8 @@ const { connected: wsConnected, totalConnectedClients: wsConnectedClients } = us
 
 const loading = ref(true)
 const interfaces = ref([])
+const showAddTwinModal = ref(false)
+const twinSourceInterfaces = computed(() => interfaces.value.map(i => ({ ...i, protocol: 'openvpn' })))
 const selectedInterfaces = ref([])
 const sortColumn = ref(null)
 const sortOrder = ref(null)

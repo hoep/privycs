@@ -441,6 +441,10 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", resolveWGPeerInterface(r.Context(), db, peerID)) {
+		return
+	}
+
 	// Parse request body
 	var updateData struct {
 		PeerName            string     `json:"peer_name"`
@@ -789,6 +793,10 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	peerID, err := strconv.Atoi(peerIDStr)
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
+		return
+	}
+
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", resolveWGPeerInterface(r.Context(), db, peerID)) {
 		return
 	}
 

@@ -144,6 +144,20 @@
           <span class="text-sm text-text">Show only gaps</span>
         </div>
 
+        <div class="flex items-center gap-2 pl-2 border-l border-border">
+          <Switch v-model="marryAutosync" :class="[marryAutosync ? 'bg-primary-600' : 'bg-surface-tertiary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2']">
+            <span :class="[marryAutosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
+          </Switch>
+          <span class="text-sm text-text">Autosync</span>
+          <button type="button" :disabled="!canCompare || marryBusy" @click="linkAsTwin"
+            title="Marry these two interfaces: clone becomes a managed read-only mirror of parent"
+            :class="[!canCompare || marryBusy ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700 text-white',
+              'inline-flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors']">
+            <ArrowPathIcon v-if="marryBusy" class="h-4 w-4 mr-2 animate-spin" />
+            Link as digital twin
+          </button>
+        </div>
+
         <p v-if="errorMessage" class="text-sm text-error-600 dark:text-error-400 ml-auto">{{ errorMessage }}</p>
       </div>
     </div>
@@ -313,6 +327,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   Listbox, ListboxButton, ListboxOptions, ListboxOption,
   Switch,
@@ -330,6 +345,9 @@ import { listPeerBypassNetworks, listPeerExcludedNetworks } from '@/services/ove
 const allInterfaces = ref([])
 const selectedParentId = ref(null)
 const selectedCloneId = ref(null)
+const route = useRoute()
+const marryAutosync = ref(false)
+const marryBusy = ref(false)
 const isLoading = ref(false)
 const comparedOnce = ref(false)
 const errorMessage = ref('')
@@ -466,6 +484,13 @@ onMounted(async () => {
     allInterfaces.value = Array.isArray(result) ? result : (result?.interfaces || result?.data || [])
   } catch (err) {
     errorMessage.value = `Failed to load interfaces: ${err.message || err}`
+  }
+  // Deep-link from the overview twin chips: ?parent=<id>&clone=<id>
+  const p = Number(route.query.parent), c = Number(route.query.clone)
+  if (p && c && p !== c) {
+    selectedParentId.value = p
+    selectedCloneId.value = c
+    runCompare()
   }
 })
 
@@ -656,6 +681,37 @@ const runCompare = async () => {
   } finally {
     comparedOnce.value = true
     isLoading.value = false
+  }
+}
+
+// Marry the two compared interfaces: parent = source, clone becomes a
+// managed read-only mirror. Records the link retroactively (no clone).
+const linkAsTwin = async () => {
+  if (!canCompare.value) return
+  const src = allInterfaces.value.find(i => i.id === selectedParentId.value)
+  const protocol = (src && src.protocol) || 'wireguard'
+  marryBusy.value = true
+  errorMessage.value = ''
+  try {
+    const resp = await apiRequest('/api/v1/interfaces/twin/link', {
+      method: 'POST',
+      data: {
+        source_interface_id: selectedParentId.value,
+        clone_interface_id: selectedCloneId.value,
+        protocol,
+        autosync: marryAutosync.value,
+      },
+    })
+    const ok = resp?.success ?? resp?.data?.success
+    if (ok === false) {
+      errorMessage.value = resp?.message || resp?.data?.message || 'Linking failed'
+      return
+    }
+    toast.success(`Linked as digital twin${marryAutosync.value ? ' (autosync on)' : ''} — clone is now a managed mirror`)
+  } catch (err) {
+    errorMessage.value = `Link request failed: ${err.message || err}`
+  } finally {
+    marryBusy.value = false
   }
 }
 </script>

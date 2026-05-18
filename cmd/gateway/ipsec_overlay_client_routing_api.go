@@ -449,6 +449,9 @@ func (g *Gateway) HandleAddIPSecBypassNetwork(w http.ResponseWriter, r *http.Req
 		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
 		return
 	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "ipsec", resolveIPSecConnInterface(r.Context(), g.dbManager.GetDB(), connectionID)) {
+		return
+	}
 
 	var req AddIPSecBypassNetworkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -504,6 +507,9 @@ func (g *Gateway) HandleDeleteIPSecBypassNetwork(w http.ResponseWriter, r *http.
 	connectionID, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
+		return
+	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "ipsec", resolveIPSecConnInterface(r.Context(), g.dbManager.GetDB(), connectionID)) {
 		return
 	}
 	networkID, err := strconv.Atoi(vars["networkId"])

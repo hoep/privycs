@@ -26,6 +26,14 @@
             </div>
             <button
               type="button"
+              @click="showAddTwinModal = true"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface-tertiary px-3 py-2 text-sm font-semibold text-text shadow-sm hover:bg-surface-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            >
+              <ArrowsRightLeftIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              Add Digital Twin
+            </button>
+            <button
+              type="button"
               @click="showAddInterfaceModal = true"
               class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
             >
@@ -418,6 +426,11 @@
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <span class="font-medium text-text">{{ iface.interface_name }}</span>
+                    <button v-if="iface.twin_role" type="button" @click="openTwinGap(iface)"
+                      :title="iface.twin_role === 'clone' ? 'Managed twin clone — open Gap Analyzer' : 'Twin source — open Gap Analyzer'"
+                      class="ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-primary-900/20 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900/40 transition-colors">
+                      <ArrowsRightLeftIcon class="h-3 w-3 mr-1" />twin {{ iface.twin_role }}
+                    </button>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
                     {{ iface.agent_id }}
@@ -627,6 +640,11 @@
 
               <!-- Interface Name -->
               <h3 class="mt-6 text-sm font-semibold text-text">{{ iface.interface_name }}</h3>
+              <button v-if="iface.twin_role" type="button" @click="openTwinGap(iface)"
+                :title="iface.twin_role === 'clone' ? 'Managed twin clone — open Gap Analyzer' : 'Twin source — open Gap Analyzer'"
+                class="mx-auto mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-primary-900/20 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900/40 transition-colors">
+                <ArrowsRightLeftIcon class="h-3 w-3 mr-1" />twin {{ iface.twin_role }}
+              </button>
 
               <dl class="mt-1 flex grow flex-col justify-between">
                 <!-- Agent ID -->
@@ -851,6 +869,15 @@
       @complete="handleInterfaceCreated"
     />
 
+    <!-- Add Digital Twin Modal -->
+    <AddTwinModal
+      :open="showAddTwinModal"
+      :agents="agents"
+      :interfaces="allInterfaces"
+      @close="showAddTwinModal = false"
+      @created="handleInterfaceCreated"
+    />
+
     <!-- Exit Pool Config Modal for overlay_clients -->
     <ExitPoolConfigModal
       :is-open="showExitPoolConfigModal"
@@ -1015,12 +1042,25 @@ import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import InterfaceMigrationDialog from '@/components/migration/InterfaceMigrationDialog.vue'
 import UnifiedAddInterfaceModal from '@/components/vpn/unified/UnifiedAddInterfaceModal.vue'
+import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
 
 const router = useRouter()
+
+// Twin chip → open the Gap Analyzer pre-selected on this twin pair.
+const openTwinGap = (iface) => {
+  if (!iface || !iface.twin_role) return
+  let parent, clone
+  if (iface.twin_role === 'clone') { parent = iface.twin_counterpart_id; clone = iface.id }
+  else { parent = iface.id; clone = iface.twin_counterpart_id }
+  const query = {}
+  if (parent) query.parent = parent
+  if (clone) query.clone = clone
+  router.push({ path: '/vpn/unified/connections/gap-analyzer', query })
+}
 const { showToast } = useToast()
 
 // State
@@ -1039,6 +1079,7 @@ const stats = ref({
 
 // Add Interface Modal State
 const showAddInterfaceModal = ref(false)
+const showAddTwinModal = ref(false)
 const agents = ref([])
 
 // Exit Pool Config Modal state

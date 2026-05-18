@@ -22,6 +22,10 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	vars := mux.Vars(r)
 	interfaceID := vars["id"]
 
+	if ifID, _ := strconv.Atoi(interfaceID); !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", ifID) {
+		return
+	}
+
 	var req InterfaceCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
@@ -573,6 +577,11 @@ func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID 
 func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	interfaceID := vars["id"]
+
+	if ifID, _ := strconv.Atoi(interfaceID); !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", ifID) {
+		return
+	}
+
 	forceDelete := r.URL.Query().Get("force") == "true"
 
 	// Get interface details

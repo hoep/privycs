@@ -1,0 +1,17 @@
+package main
+
+import "github.com/gorilla/mux"
+
+// registerInterfaceTwinRoutes registers the "Interface -> Digital Twin"
+// create endpoint. It wraps the existing migration service (clone) and
+// records the interface_twins link on job completion.
+func (g *Gateway) registerInterfaceTwinRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	router.HandleFunc("/api/v1/interfaces/twin",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireAdmin(g.HandleCreateInterfaceTwin))).Methods("POST", "OPTIONS")
+
+	// Marry two existing interfaces retroactively (no clone).
+	router.HandleFunc("/api/v1/interfaces/twin/link",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireAdmin(g.HandleLinkInterfaceTwin))).Methods("POST", "OPTIONS")
+}
