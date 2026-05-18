@@ -145,6 +145,7 @@ const stats = [
             <span class="font-bold text-xl text-text">Privycs</span>
           </div>
           <div class="flex items-center gap-2">
+            <router-link to="/app" class="px-3 py-1.5 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors">Apps</router-link>
             <a href="#features" @click.prevent="scrollTo('features')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Features</a>
             <a href="#comparison" @click.prevent="scrollTo('comparison')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Compare</a>
             <a href="#blog" @click.prevent="scrollTo('blog')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Blog</a>
@@ -499,8 +500,8 @@ const stats = [
           </div>
         </div>
         <div class="flex items-center justify-center gap-6 mt-4 pt-4 border-t border-border text-xs text-text-tertiary">
-          <router-link to="/docs/impressum" class="hover:text-primary-600 transition-colors">Legal Notice</router-link>
-          <router-link to="/docs/datenschutz" class="hover:text-primary-600 transition-colors">Privacy Policy</router-link>
+          <router-link to="/docs/legal-notice" class="hover:text-primary-600 transition-colors">Legal Notice</router-link>
+          <router-link to="/docs/privacy" class="hover:text-primary-600 transition-colors">Privacy Policy</router-link>
           <span>&copy; {{ new Date().getFullYear() }} Privycs eU</span>
         </div>
       </div>

@@ -6,10 +6,8 @@ Information pursuant to Art. 13 and 14 of the General Data Protection Regulation
 
 ## 1. Data Controller
 
-**Privycs eU**
-Email: office@privycs.com
-
-This website is a test and demonstration site for a software development project. No commercial services are offered.
+**Privycs Maintainer**
+Email: support@privycs.com
 
 ---
 
@@ -87,7 +85,7 @@ Under the GDPR, you have the following rights:
 - **Data portability** (Art. 20) -- Export your data in machine-readable format
 - **Objection** (Art. 21) -- Object to processing
 
-To exercise your rights, contact: **office@privycs.com**
+To exercise your rights, contact: **support@privycs.com**
 
 ---
 
@@ -120,4 +118,4 @@ This privacy policy may be updated as needed. The current version is always avai
 
 ---
 
-*Last updated: April 2026*
+*Last updated: 17 May 2026*

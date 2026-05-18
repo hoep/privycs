@@ -1,11 +1,46 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { useHead } from '@unhead/vue'
 import { SunIcon, MoonIcon, Bars3Icon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { BookOpenIcon, CodeBracketIcon, CommandLineIcon, GlobeAltIcon } from '@heroicons/vue/24/outline'
 import { getGuideType } from './docs.js'
+import { headForPath, SITE } from './seo.js'
 
 const route = useRoute()
+
+// Per-route <head>. App.vue is the layout for every route, so its
+// setup runs once per route during vite-ssg prerender with that
+// route active — @unhead/vue therefore writes correct, static
+// title / description / canonical / Open-Graph / Twitter tags into
+// each generated index.html (no JS needed by crawlers / social).
+useHead(computed(() => headForPath(route.path)))
+
+// Site-wide structured data (Organization + WebSite). Static, same
+// on every page; emitted into the prerendered HTML.
+useHead({
+  script: [
+    {
+      type: 'application/ld+json',
+      children: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Organization',
+            name: SITE.name,
+            url: SITE.url,
+            logo: SITE.url + '/privycs.png',
+          },
+          {
+            '@type': 'WebSite',
+            name: SITE.name,
+            url: SITE.url,
+          },
+        ],
+      }),
+    },
+  ],
+})
 const isDark = ref(false)
 const mobileMenuOpen = ref(false)
 const showCookieBanner = ref(false)
@@ -163,7 +198,7 @@ onMounted(() => {
           <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <div class="flex-1 text-sm text-text-secondary leading-relaxed">
               This website uses local storage (localStorage) only for your theme preference (light/dark). <strong class="text-text">No cookies</strong> are set, <strong class="text-text">no tracking</strong> is performed, and <strong class="text-text">no data is shared</strong> with third parties.
-              <router-link to="/docs/datenschutz" class="text-primary-600 dark:text-primary-400 hover:underline ml-1">Privacy Policy</router-link>
+              <router-link to="/docs/privacy" class="text-primary-600 dark:text-primary-400 hover:underline ml-1">Privacy Policy</router-link>
             </div>
             <div class="flex items-center gap-3 shrink-0">
               <button

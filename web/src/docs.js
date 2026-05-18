@@ -80,8 +80,10 @@ export const adminNav = [
     {
         title: 'Legal',
         items: [
-            { slug: 'impressum', title: 'Legal Notice', file: 'impressum.md' },
-            { slug: 'datenschutz', title: 'Privacy Policy', file: 'datenschutz.md' },
+            { slug: 'legal-notice', title: 'Legal Notice', file: 'legal-notice.md' },
+            { slug: 'privacy', title: 'Privacy Policy', file: 'privacy.md' },
+            { slug: 'android-client-privacy', title: 'Android App Privacy Policy', file: 'android-client-privacy.md' },
+            { slug: 'desktop-client-privacy', title: 'Desktop App Privacy Policy', file: 'desktop-client-privacy.md' },
         ]
     },
 ]
