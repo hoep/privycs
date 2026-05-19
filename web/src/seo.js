@@ -20,9 +20,9 @@ export const SITE = {
 // and ≤160-char meta descriptions.
 const STATIC = {
   '/': {
-    title: 'Privycs VPN — Every protocol. Every server. One client.',
+    title: 'Privycs — Self-Hosted Multi-Protocol VPN Management Platform',
     description:
-      'A universal VPN client for Android, Windows, macOS & Linux: WireGuard, AmneziaWG, OpenVPN and IPSec/IKEv2 from any provider or your own server. Pools, on-demand automation, failover, kill switch. No accounts, no tracking.',
+      'Self-hosted platform to manage WireGuard, OpenVPN & IPSec/IKEv2 across all sites from one gateway — threat detection, privacy overlay routing & device compliance.',
   },
   '/app': {
     title: 'Privycs VPN Apps — Universal VPN client for every platform',
@@ -99,6 +99,8 @@ export function seoForPath(path) {
       description: title
         ? clip(`${title} — official Privycs documentation: setup, configuration and reference for the Privycs VPN platform.`)
         : SITE.defaultDescription,
+      doc: true,
+      docTitle: title || 'Documentation',
     }
   }
 
@@ -110,6 +112,7 @@ export function seoForPath(path) {
         path: p,
         title: `${post.title} — Privycs Blog`,
         description: clip(post.excerpt || post.description || SITE.defaultDescription),
+        blog: post,
       }
     }
   }
@@ -117,28 +120,154 @@ export function seoForPath(path) {
   return { path: p, title: SITE.defaultTitle, description: SITE.defaultDescription }
 }
 
+const ORG_ID = SITE.url + '/#org'
+const WEBSITE_ID = SITE.url + '/#website'
+
+function breadcrumb(items) {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([name, item], i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name,
+      item,
+    })),
+  }
+}
+
+// Build the JSON-LD @graph for a resolved SEO record. Always carries
+// Organization + WebSite (sitewide identity, owned here so it is not
+// duplicated elsewhere); adds the page-type-specific node.
+function jsonLdGraph(s, url, img) {
+  const graph = [
+    {
+      '@type': 'Organization',
+      '@id': ORG_ID,
+      name: SITE.name,
+      url: SITE.url,
+      logo: SITE.url + '/privycs.png',
+      sameAs: ['https://github.com/privycs'],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': WEBSITE_ID,
+      name: SITE.name,
+      url: SITE.url,
+      publisher: { '@id': ORG_ID },
+    },
+  ]
+
+  if (s.path === '/' || s.path === '/app' || s.path.startsWith('/app/')) {
+    graph.push({
+      '@type': 'SoftwareApplication',
+      name: 'Privycs VPN',
+      operatingSystem: 'Android, Windows, macOS, Linux',
+      applicationCategory: 'SecurityApplication',
+      url: SITE.url + '/app',
+      description: SITE.defaultDescription,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      publisher: { '@id': ORG_ID },
+    })
+  }
+
+  if (s.blog) {
+    graph.push({
+      '@type': 'BlogPosting',
+      headline: s.blog.title,
+      description: s.description,
+      datePublished: s.blog.date,
+      dateModified: s.blog.date,
+      articleSection: s.blog.category,
+      author: { '@id': ORG_ID },
+      publisher: { '@id': ORG_ID },
+      image: img,
+      url,
+      mainEntityOfPage: url,
+    })
+    graph.push(
+      breadcrumb([
+        ['Home', SITE.url + '/'],
+        ['Blog', SITE.url + '/blog'],
+        [s.blog.title, url],
+      ]),
+    )
+  } else if (s.path === '/blog') {
+    graph.push({
+      '@type': 'Blog',
+      '@id': SITE.url + '/blog#blog',
+      name: 'Privycs Blog',
+      url: SITE.url + '/blog',
+      publisher: { '@id': ORG_ID },
+    })
+  }
+
+  if (s.doc) {
+    graph.push({
+      '@type': 'TechArticle',
+      headline: s.docTitle,
+      description: s.description,
+      url,
+      mainEntityOfPage: url,
+      author: { '@id': ORG_ID },
+      publisher: { '@id': ORG_ID },
+    })
+    graph.push(
+      breadcrumb([
+        ['Home', SITE.url + '/'],
+        ['Docs', SITE.url + '/docs'],
+        [s.docTitle, url],
+      ]),
+    )
+  }
+
+  return { '@context': 'https://schema.org', '@graph': graph }
+}
+
 // Build the full <head> tag set for @unhead/vue for a given path.
 export function headForPath(path) {
   const s = seoForPath(path)
   const url = SITE.url + (s.path === '/' ? '/' : s.path)
-  const img = SITE.url + SITE.ogImage
+  // Per-post social image when available; otherwise the site default.
+  const img =
+    SITE.url + (s.blog && s.blog.image ? s.blog.image : SITE.ogImage)
+  const isArticle = !!s.blog
+
+  const meta = [
+    { name: 'description', content: s.description },
+    { name: 'robots', content: 'index,follow,max-image-preview:large' },
+    { property: 'og:type', content: isArticle ? 'article' : 'website' },
+    { property: 'og:site_name', content: SITE.name },
+    { property: 'og:title', content: s.title },
+    { property: 'og:description', content: s.description },
+    { property: 'og:url', content: url },
+    { property: 'og:image', content: img },
+    { property: 'og:locale', content: 'en_US' },
+    { name: 'twitter:card', content: 'summary_large_image' },
+    { name: 'twitter:site', content: SITE.twitter },
+    { name: 'twitter:creator', content: SITE.twitter },
+    { name: 'twitter:title', content: s.title },
+    { name: 'twitter:description', content: s.description },
+    { name: 'twitter:image', content: img },
+  ]
+
+  if (isArticle) {
+    meta.push(
+      { property: 'article:published_time', content: s.blog.date },
+      { property: 'article:modified_time', content: s.blog.date },
+      { property: 'article:author', content: SITE.name },
+      { property: 'article:section', content: s.blog.category || 'Engineering' },
+    )
+  }
+
   return {
     title: s.title,
     link: [{ rel: 'canonical', href: url }],
-    meta: [
-      { name: 'description', content: s.description },
-      { name: 'robots', content: 'index,follow' },
-      { property: 'og:type', content: 'website' },
-      { property: 'og:site_name', content: SITE.name },
-      { property: 'og:title', content: s.title },
-      { property: 'og:description', content: s.description },
-      { property: 'og:url', content: url },
-      { property: 'og:image', content: img },
-      { property: 'og:locale', content: 'en_US' },
-      { name: 'twitter:card', content: 'summary_large_image' },
-      { name: 'twitter:title', content: s.title },
-      { name: 'twitter:description', content: s.description },
-      { name: 'twitter:image', content: img },
+    meta,
+    script: [
+      {
+        type: 'application/ld+json',
+        children: JSON.stringify(jsonLdGraph(s, url, img)),
+      },
     ],
   }
 }

@@ -765,3 +765,41 @@ During each sync cycle, the upsert logic checks this flag:
 - If `role_override = true`: the role field is excluded from the upsert. The manually assigned role survives the sync.
 
 This prevents the common problem of an LDAP sync demoting a hand-picked admin who is not a member of the LDAP admin group.
+
+## Digital Twin Autosync
+
+A digital twin links a source interface to a managed clone interface (per protocol) so the clone mirrors the source. The link is stored in the `interface_twins` table (`source_interface_id`, `clone_interface_id`, `protocol`, `autosync`, last-sync status). Convergence is strictly one-directional: source -> clone.
+
+### Clone-Lock Guard
+
+Every mutating interface/peer/client/connection/bypass handler calls `enforceNotManagedTwinClone(ctx, w, protocol, interfaceID)` before applying a change. If the interface is a managed clone the call writes a `409` and the handler returns -- the clone is server-side read-only across all protocols. The autosync engine is exempt: it carries an engine-writer marker in the context (`WithTwinEngineWriter`), which the guard checks first and returns early for, so the engine can write the clone without tripping the lock.
+
+### Event Engine (central wiring)
+
+The guard is also the single propagation trigger. On an allowed source-side mutation (not a clone, not the engine), the same guard call schedules `propagateToTwins(protocol, interfaceID)`. This means there is exactly one wiring point covering every mutation site, with no per-handler sprawl and no risk of a loop -- the engine writes the clone through direct service calls, not HTTP handlers, so it never re-enters the guard.
+
+`propagateToTwins` is debounced per twin (`twinSched`, window from `event_debounce_s`). A burst of changes (e.g. a bulk import) coalesces into a single reconcile. The debounced callback runs `reconcileTwinAddUpdate`, which adds missing entities (via the multi-protocol clone path) and, for WireGuard, syncs matched peers in place. Clone-only entities are detected and flagged as drift.
+
+### Backstop Worker
+
+`TwinBackstopWorker` is a periodic safety-net for twins the event path missed (a gateway restart mid-debounce, a failed reconcile, an external DB change). It is stale-only (a twin reconciled within the backstop interval is skipped), bounded (`max_per_tick`), and never overlaps a twin already in flight -- the `twinReconcileGate` makes a concurrently-reconciling twin a no-op, so the worker holds no gate itself. It stays resident even when disabled so a re-enable needs no restart.
+
+### Delete Propagation
+
+Source deletions propagate to the clone, but only from the backstop (never the bursty event path), and only after a clone-only entity has been observed for `delete_confirm_passes` consecutive backstop ticks -- genuinely time-separated confirmations. Removal reuses the existing, tested per-protocol delete handlers (`HandleDeletePeer`, `HandleDeleteOpenVPNClient`, `HandleDeleteIPSecConnection`) invoked in-process under engine-writer context, including the agent-side teardown. In-flight (`pending_deletion`) entities are excluded from detection for WireGuard/OpenVPN so an in-flight delete is never re-issued; IPSec deletes synchronously and needs no exclusion. Re-invocation is idempotent on all three.
+
+### Settings
+
+Tunables live in the single-row `twin_autosync_settings` table (migration 137) and are read with a short cache and code-default fallback. An environment kill-switch (`PRIVYCS_TWIN_AUTOSYNC_ENABLED`, `PRIVYCS_TWIN_BACKSTOP_ENABLED`) can hard-disable either subsystem without DB access; an env override can only turn a subsystem off, never on.
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `interface_twins_repo.go` | `interface_twins` CRUD, clone-lock guard, `twinInfoFor`, engine-writer context |
+| `interface_twin_api.go` | Create-twin (clone job) and marry-existing (`/link`) handlers |
+| `interface_twin_lifecycle_api.go` | `/unlink`, `/autosync`, `/status` handlers |
+| `interface_twin_settings_api.go` | `GET`/`PUT /api/v1/interfaces/twin/settings` |
+| `twin_autosync.go` | Event dispatch, debouncer, reconcile, in-process delete invoke, reconcile gate |
+| `twin_backstop_worker.go` | Periodic stale-only backstop reconcile worker |
+| `twin_autosync_settings.go` | Settings struct, cache, clamp, env overrides |

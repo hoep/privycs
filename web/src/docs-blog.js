@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'digital-twin-autosync',
+    title: 'Digital Twins: Run the Same VPN Interface in Two Places Without the Drift',
+    date: '2026-05-19',
+    category: 'Infrastructure',
+    readTime: '16 min',
+    excerpt: 'A hot standby in a second data centre. A regional mirror. A staging box that has to track production peer-for-peer. The configuration is easy to create once and impossible to keep identical by hand. Digital Twins makes "the same interface, in two places" a managed object: a read-only clone driven by its source, converged by an event engine wired into a single guard, a stale-only backstop that assumes the fast path will miss, and a delete path that is slow on purpose. Here is exactly how convergence works, where it is deliberately conservative, and the honest list of what it is not.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'post-quantum-crypto-vpn',
     title: 'Post-Quantum Safety in a VPN: What It Actually Means, and How Privycs Gets There Today',
     date: '2026-05-04',

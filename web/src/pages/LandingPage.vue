@@ -182,13 +182,15 @@ const stats = [
                 Self-Hosted. Open Source. Zero Cloud Dependencies.
               </div>
               <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold text-text leading-tight mb-6">
-                Enterprise VPN
-                <span class="text-primary-600 dark:text-primary-400">Management</span>
-                Platform
+                Self-Hosted
+                <span class="text-primary-600 dark:text-primary-400">Multi-Protocol VPN</span>
+                Management Platform
               </h1>
               <p class="text-lg sm:text-xl text-text-secondary max-w-xl mx-auto lg:mx-0 mb-8 leading-relaxed">
-                Manage WireGuard, OpenVPN, and IPSec across all your sites from one dashboard.
-                Built-in threat detection, privacy routing, device compliance, and browser-based access.
+                Run and manage WireGuard, OpenVPN and IPSec/IKEv2 across every site from a single
+                gateway. Built-in CrowdSec and Suricata threat detection, multi-hop privacy overlay
+                routing, device-posture compliance and browser-based access — fully self-hosted on
+                your own infrastructure, with zero cloud dependencies.
               </p>
               <div class="flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start">
                 <router-link
@@ -213,7 +215,7 @@ const stats = [
               <div class="relative rounded-2xl overflow-hidden shadow-2xl shadow-primary-900/20 dark:shadow-primary-400/10 border border-border/50">
                 <img
                   src="/privycs-2.png"
-                  alt="Privycs - Secure. Private. Simple."
+                  alt="Privycs self-hosted multi-protocol VPN management platform dashboard"
                   class="w-full h-auto"
                 />
               </div>
@@ -241,7 +243,7 @@ const stats = [
     <section id="features" class="py-20 lg:py-28">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">Everything You Need</h2>
+          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">Multi-Protocol VPN Management, Security and Compliance</h2>
           <p class="text-lg text-text-secondary max-w-2xl mx-auto">
             One platform for multi-protocol VPN management, security monitoring, compliance enforcement, and network access control.
           </p>
@@ -267,7 +269,7 @@ const stats = [
     <section id="comparison" class="py-20 lg:py-28 bg-surface-secondary/30">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">How Privycs Compares</h2>
+          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">How Privycs Compares to Other Self-Hosted VPN Platforms</h2>
           <p class="text-lg text-text-secondary max-w-2xl mx-auto">
             Feature comparison with leading VPN management platforms.
           </p>
@@ -355,7 +357,7 @@ const stats = [
     <section class="py-20 lg:py-28">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">How It Works</h2>
+          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">Gateway-and-Agent Architecture</h2>
           <p class="text-lg text-text-secondary max-w-2xl mx-auto">
             A central gateway manages distributed agents on your VPN sites via encrypted WebSocket.
           </p>
@@ -398,11 +400,50 @@ const stats = [
       </div>
     </section>
 
+    <!-- Why Self-Host (indexable prose + internal links) -->
+    <section class="py-20 lg:py-28">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <h2 class="text-3xl sm:text-4xl font-bold text-text mb-6">Why Self-Host Your VPN Management Platform</h2>
+        <div class="space-y-5 text-text-secondary leading-relaxed">
+          <p>
+            Privycs is a self-hosted VPN management platform: a central gateway plus lightweight
+            agents that run on each of your sites. From one dashboard you create and operate
+            <router-link to="/docs/vpn-wireguard" class="text-primary-600 dark:text-primary-400 hover:underline">WireGuard</router-link>
+            (including AmneziaWG traffic obfuscation),
+            <router-link to="/docs/vpn-openvpn" class="text-primary-600 dark:text-primary-400 hover:underline">OpenVPN</router-link>
+            and
+            <router-link to="/docs/vpn-ipsec" class="text-primary-600 dark:text-primary-400 hover:underline">IPSec/IKEv2</router-link>
+            interfaces side by side, add peers and clients, and push configuration to every site
+            over an encrypted WebSocket — no SaaS subscription, no vendor lock-in, and no traffic
+            or metadata leaving your own infrastructure.
+          </p>
+          <p>
+            Beyond the tunnels, the platform layers in what a real multi-site deployment needs:
+            multi-hop
+            <router-link to="/docs/overlay-privacy" class="text-primary-600 dark:text-primary-400 hover:underline">privacy overlay routing</router-link>
+            through external providers in isolated Linux network namespaces, one-click
+            <router-link to="/docs/security-deployment" class="text-primary-600 dark:text-primary-400 hover:underline">CrowdSec and Suricata threat detection</router-link>,
+            device-posture compliance, domain-based and geo routing, site-to-site tunnels, and
+            <router-link to="/docs/web-access" class="text-primary-600 dark:text-primary-400 hover:underline">browser-based access</router-link>
+            to internal resources without any VPN client at all.
+          </p>
+          <p>
+            For endpoints, Privycs also ships companion
+            <router-link to="/app" class="text-primary-600 dark:text-primary-400 hover:underline">VPN client apps</router-link>
+            for Android, Windows, macOS and Linux that pair with the platform — and because the
+            gateway speaks standard WireGuard, OpenVPN and IPSec, any standards-compliant client
+            works too. The management platform and the client apps are separate products: this
+            page is the self-hosted server platform.
+          </p>
+        </div>
+      </div>
+    </section>
+
     <!-- Blog Section -->
     <section id="blog" class="py-20 lg:py-28 bg-surface-secondary/30">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">From the Blog</h2>
+          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">VPN Engineering from the Privycs Blog</h2>
           <p class="text-lg text-text-secondary max-w-2xl mx-auto">
             Deep dives into Privycs features, architecture decisions, and best practices.
           </p>
@@ -454,7 +495,7 @@ const stats = [
     <!-- CTA Section -->
     <section class="py-20 lg:py-28 bg-gradient-to-b from-primary-950/10 to-primary-950/30 dark:from-primary-950/30 dark:to-primary-950/50">
       <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <h2 class="text-3xl sm:text-4xl font-bold text-text mb-6">Ready to Get Started?</h2>
+        <h2 class="text-3xl sm:text-4xl font-bold text-text mb-6">Deploy Your Self-Hosted VPN Platform</h2>
         <p class="text-lg text-text-secondary mb-10 max-w-xl mx-auto">
           Explore the documentation to set up your first site, configure VPN interfaces, and deploy security monitoring.
         </p>

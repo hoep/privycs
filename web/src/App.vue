@@ -5,7 +5,7 @@ import { useHead } from '@unhead/vue'
 import { SunIcon, MoonIcon, Bars3Icon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { BookOpenIcon, CodeBracketIcon, CommandLineIcon, GlobeAltIcon } from '@heroicons/vue/24/outline'
 import { getGuideType } from './docs.js'
-import { headForPath, SITE } from './seo.js'
+import { headForPath } from './seo.js'
 
 const route = useRoute()
 
@@ -14,33 +14,10 @@ const route = useRoute()
 // route active — @unhead/vue therefore writes correct, static
 // title / description / canonical / Open-Graph / Twitter tags into
 // each generated index.html (no JS needed by crawlers / social).
+// Per-route <head> incl. JSON-LD (Organization + WebSite + page-type
+// node) — fully owned by seo.js so structured data is not duplicated.
 useHead(computed(() => headForPath(route.path)))
 
-// Site-wide structured data (Organization + WebSite). Static, same
-// on every page; emitted into the prerendered HTML.
-useHead({
-  script: [
-    {
-      type: 'application/ld+json',
-      children: JSON.stringify({
-        '@context': 'https://schema.org',
-        '@graph': [
-          {
-            '@type': 'Organization',
-            name: SITE.name,
-            url: SITE.url,
-            logo: SITE.url + '/privycs.png',
-          },
-          {
-            '@type': 'WebSite',
-            name: SITE.name,
-            url: SITE.url,
-          },
-        ],
-      }),
-    },
-  ],
-})
 const isDark = ref(false)
 const mobileMenuOpen = ref(false)
 const showCookieBanner = ref(false)

@@ -234,3 +234,50 @@ Navigate to **VPN** > **Active Shields** for a real-time visualization of overla
 | **Geo Routing** | Percentage of connections using geo-based routing |
 
 This view updates every 30 seconds with fresh data from the Shield Metrics Collector.
+
+---
+
+## Digital Twins
+
+A digital twin is a managed clone of a source interface on another agent. The clone -- including all its peers/clients/connections -- mirrors the source and is kept in sync automatically. The clone is read-only: you edit the source, and changes flow to the clone.
+
+Use this to run the same interface in two places (e.g. a hot standby on a second site) without re-entering configuration by hand.
+
+### Creating a Twin
+
+From **VPN** > **Unified** > **Interfaces**, click **Add Digital Twin** (also available from the OpenVPN and IPSec interface views). Choose:
+
+- **Source interface** -- the interface to clone (any protocol)
+- **Target agent** -- where the clone is created
+- Optional **name / IPv4 / IPv6 overrides** -- the address is re-homed into the target subnet automatically; the host identity is preserved
+- **Autosync** -- keep the clone continuously converged with the source
+
+The clone is created as a background migration job. When it finishes, the twin link is recorded and the clone appears with a twin chip.
+
+### Marrying Existing Interfaces
+
+If both interfaces already exist, open the **Gap Analyzer** (VPN > Unified > Connections > Gap Analyzer), select the source and the target, set the **Autosync** switch, and click **Link as digital twin**. No cloning is performed -- the existing target becomes the managed clone. Linking is refused if the target is already a clone or is itself a twin source.
+
+### The Twin Chip
+
+A twin interface shows a chip ("twin source" / "twin clone") in the interface list. A small dot indicates autosync state (green = on). Click the chip for a menu:
+
+| Action | Effect |
+|--------|--------|
+| **Open Gap Analyzer** | Inspect the source/clone diff and resolve gaps manually |
+| **Enable / Disable autosync** | Toggle autosync at any time, without re-linking |
+| **Unlink twin (keep clone)** | Remove the twin relationship |
+
+The same controls appear in the Gap Analyzer when the selected pair is already linked (a live autosync switch and an **Unlink** button replace the Link button).
+
+### Unlinking
+
+Unlink is **release-only**. It removes the twin relationship so the clone becomes a normal, editable interface again and autosync stops. The clone interface and all its peers/clients/connections are kept intact -- nothing is deleted.
+
+### Autosync Behaviour
+
+- **Add/update** changes on the source propagate to the clone within seconds (debounced).
+- A periodic **backstop** catches anything the live path missed.
+- **Deletions** on the source are propagated too: a clone-only entity is removed after it has stayed clone-only for a configured number of backstop passes (so a transient glitch never causes an accidental deletion). Until then the twin shows a drift status.
+
+Global timing (debounce window, backstop interval, confirm passes, per-tick cap) and the master on/off switches are under **Settings** > **Digital Twin Autosync** -- see the [Settings Reference](settings.md).

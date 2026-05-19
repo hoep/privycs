@@ -482,3 +482,160 @@ curl -s -X POST "YOUR_API_URL/api/v1/vpn/protocols/wireguard/keypair" \
   "public_key": "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789+abc="
 }
 ```
+
+---
+
+## Digital Twins
+
+A digital twin is a managed clone of a source interface (any protocol, including all peers/clients/connections) on another agent. The clone is server-side read-only -- the gateway rejects edits to the clone and its entities -- and is kept converged with its source by the autosync subsystem (event-driven, with a periodic backstop). The source is the single point of change.
+
+### Create a Twin (clone onto another agent)
+
+Clones an existing interface onto a target agent and records the twin link. Addresses are re-homed into the target subnet while the host identity is preserved. Runs as a migration job; poll the job for completion.
+
+**`POST /api/v1/interfaces/twin`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/interfaces/twin" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "interface_id": 42,
+    "source_agent_id": "ag_01h8x",
+    "target_agent_id": "ag_07p2k",
+    "protocol": "wireguard",
+    "name_override": "wg-twin",
+    "address_override": "10.100.20.1/24",
+    "autosync": true
+  }'
+```
+
+```json
+{
+  "success": true,
+  "job": { "id": "job_3f1a", "status": "pending" }
+}
+```
+
+---
+
+### Marry Two Existing Interfaces
+
+Links an already-existing interface as the managed clone of a source, without cloning. Refused (409) if the target is already a clone or is itself a twin source.
+
+**`POST /api/v1/interfaces/twin/link`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/interfaces/twin/link" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "source_interface_id": 42,
+    "clone_interface_id": 77,
+    "protocol": "wireguard",
+    "autosync": true
+  }'
+```
+
+```json
+{ "success": true, "twin_id": 5 }
+```
+
+---
+
+### Twin Status
+
+Reports whether a clone interface is part of a twin and its autosync state. Useful for UIs that do not carry the unified payload's twin fields.
+
+**`GET /api/v1/interfaces/twin/status?protocol={p}&clone_interface_id={id}`** &mdash; Requires Admin
+
+```bash
+curl -s "YOUR_API_URL/api/v1/interfaces/twin/status?protocol=wireguard&clone_interface_id=77" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "success": true,
+  "linked": true,
+  "twin_id": 5,
+  "autosync": true,
+  "source_interface_id": 42,
+  "protocol": "wireguard"
+}
+```
+
+---
+
+### Toggle Autosync
+
+Enables or disables autosync on an existing twin at any time (no re-link required).
+
+**`POST /api/v1/interfaces/twin/autosync`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/interfaces/twin/autosync" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "protocol": "wireguard", "clone_interface_id": 77, "autosync": false }'
+```
+
+```json
+{ "success": true, "autosync": false }
+```
+
+---
+
+### Unlink a Twin (release-only)
+
+Removes the twin relationship. The clone interface and all its peers/clients/connections are kept intact and become editable again immediately; autosync stops. Nothing is deleted.
+
+**`POST /api/v1/interfaces/twin/unlink`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/interfaces/twin/unlink" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "protocol": "wireguard", "clone_interface_id": 77 }'
+```
+
+```json
+{ "success": true, "message": "twin unlinked; clone interface released and left intact" }
+```
+
+---
+
+### Autosync Settings
+
+Global, hot-tunable settings for the twin autosync subsystem (single row). Values are clamped to the documented minimums; the response echoes the effective (clamped, env-applied) values. See the [Settings Reference](settings.md) for field semantics.
+
+**`GET /api/v1/interfaces/twin/settings`** &mdash; Requires Admin
+**`PUT /api/v1/interfaces/twin/settings`** &mdash; Requires Admin
+
+```bash
+curl -s -X PUT "YOUR_API_URL/api/v1/interfaces/twin/settings" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "autosync_enabled": true,
+    "backstop_enabled": true,
+    "backstop_interval_min": 15,
+    "event_debounce_s": 10,
+    "max_per_tick": 25,
+    "delete_confirm_passes": 2
+  }'
+```
+
+```json
+{
+  "success": true,
+  "settings": {
+    "autosync_enabled": true,
+    "backstop_enabled": true,
+    "backstop_interval_min": 15,
+    "event_debounce_s": 10,
+    "max_per_tick": 25,
+    "delete_confirm_passes": 2
+  }
+}
+```
