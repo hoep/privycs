@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.67 (2026-05-18) -- Current Release
+## v0.8.4.68 (2026-05-19) -- Current Release
+
+### Digital Twin: full OpenVPN/IPSec certificate parity + IPSec key-at-rest encryption
+
+Digital twins now reproduce OpenVPN and IPSec PKI faithfully, and IPSec
+private keys are encrypted at rest.
+
+- OpenVPN autosync now mirrors the source client certificate verbatim
+  (same cert, key re-encrypted for the target agent) instead of issuing
+  a new one. The same client profile validates against source and clone.
+- IPSec twins are now functional for certificate auth: the CA, server
+  certificate and per-connection remote/client certificates are cloned
+  to the target agent, deployed, and the interface/connection
+  references are re-pointed. Idempotent, so the backstop may re-run.
+- IPSec CA and certificate private keys are now AES-256-GCM enveloped
+  at rest with the per-agent key (the same scheme already used for
+  WireGuard keys), instead of being stored as plaintext PEM. They are
+  decrypted gateway-side only at the point of use (cert signing,
+  deployment, mobile profile export); the agent protocol is unchanged.
+  A one-time, idempotent startup migration enveloped existing keys.
+- The OpenVPN interface clone now also re-encrypts the copied server
+  and client keys for the target agent (previously copied verbatim).
+
+Gateway-only change (no agent update required). No schema change.
+
+---
+
+## v0.8.4.67 (2026-05-18)
 
 ### Digital Twin: unlink and runtime autosync toggle
 

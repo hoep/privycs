@@ -922,8 +922,13 @@ func (g *Gateway) autoIssueClientCert(ctx context.Context, iface *IPSecInterface
 		CRLDistributionPoints: ca.CRLDistributionPoints,
 	}
 
-	// Generate certificate
-	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, ca.CAKeyEncrypted, certReq, serial)
+	// Generate certificate (CA key decrypted at use)
+	caKeyPlain, caKeyErr := g.decryptIPSecKey(ca.AgentID, ca.CAKeyEncrypted)
+	if caKeyErr != nil {
+		logger.Warning("Auto-cert: failed to decrypt CA key for connection %d: %v", conn.ID, caKeyErr)
+		return
+	}
+	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, caKeyPlain, certReq, serial)
 	if err != nil {
 		logger.Warning("Auto-cert: failed to generate client cert for connection %d: %v", conn.ID, err)
 		return

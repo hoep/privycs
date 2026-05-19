@@ -298,8 +298,14 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// Generate real certificate signed by the CA
-	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, ca.CAKeyEncrypted, &req, nextSerial)
+	// Generate real certificate signed by the CA (CA key decrypted at use)
+	caKeyPlain, caKeyErr := g.decryptIPSecKey(ca.AgentID, ca.CAKeyEncrypted)
+	if caKeyErr != nil {
+		logger.Error("Failed to decrypt CA key for cert issuance: %v", caKeyErr)
+		respondWithError(w, http.StatusInternalServerError, "Failed to access CA key", nil)
+		return
+	}
+	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, caKeyPlain, &req, nextSerial)
 	if err != nil {
 		logger.Error("Failed to generate IPSec certificate: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate certificate", nil)
@@ -454,7 +460,13 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 		return
 	}
 
-	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, ca.CAKeyEncrypted, &req, nextSerial)
+	caKeyPlainRe, caKeyReErr := g.decryptIPSecKey(ca.AgentID, ca.CAKeyEncrypted)
+	if caKeyReErr != nil {
+		logger.Error("Failed to decrypt CA key for cert regen: %v", caKeyReErr)
+		respondWithError(w, http.StatusInternalServerError, "Failed to access CA key", nil)
+		return
+	}
+	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, caKeyPlainRe, &req, nextSerial)
 	if err != nil {
 		logger.Error("Failed to generate regenerated IPSec certificate: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate certificate", nil)
@@ -716,10 +728,14 @@ func (g *Gateway) createIPSecCA(ctx context.Context, req *CreateIPSecCARequest) 
 	issuedAt := time.Now()
 	expiresAt := issuedAt.AddDate(0, 0, req.ValidityDays)
 
-	// Encrypt CA key
-	var caKeyEncrypted string
+	// Envelope the CA private key at rest with the agent's AES-256-GCM key.
+	caKeyEncrypted := req.CAKey
 	if req.CAKey != "" {
-		caKeyEncrypted = req.CAKey // TODO: Implement proper encryption
+		enc, encErr := g.encryptIPSecKey(req.AgentID, req.CAKey)
+		if encErr != nil {
+			return nil, fmt.Errorf("encrypt CA key: %w", encErr)
+		}
+		caKeyEncrypted = enc
 	}
 
 	query := `
@@ -873,6 +889,17 @@ func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCe
 	issuedAt := time.Now()
 	expiresAt := issuedAt.AddDate(0, 0, req.ValidityDays)
 
+	// Envelope the cert private key at rest (agent resolved via CA).
+	storedKey := keyPEM
+	if keyPEM != "" {
+		agentID := g.ipsecAgentIDForCA(ctx, db, req.CAID)
+		enc, encErr := g.encryptIPSecKey(agentID, keyPEM)
+		if encErr != nil {
+			return nil, fmt.Errorf("encrypt cert key: %w", encErr)
+		}
+		storedKey = enc
+	}
+
 	query := `
 		INSERT INTO ipsec_certificates (
 			ca_id, common_name, certificate_type, serial_number,
@@ -886,7 +913,7 @@ func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCe
 	var createdAt time.Time
 	err := db.QueryRowContext(ctx, query,
 		req.CAID, req.CommonName, req.CertificateType, serialNumber,
-		certPEM, keyPEM,
+		certPEM, storedKey,
 		issuedAt, expiresAt,
 	).Scan(&id, &createdAt)
 	if err != nil {

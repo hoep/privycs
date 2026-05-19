@@ -10,21 +10,22 @@ import (
 
 // openvpnClientSource holds data for cloning an OpenVPN client
 type openvpnClientSource struct {
-	ID               int
-	ClientName       string
-	InterfaceID      int
-	InterfaceName    string
-	AgentID          string
-	CertificateCN    string
-	CertificatePEM   string
-	PrivKeyEncrypted string
-	AssignedIP       string
-	AssignedIPv6     string
-	PushRoutes       string
-	IRoute           string
-	CCDConfig        string
-	UserID           *string
-	InterfaceRole    string
+	ID                int
+	ClientName        string
+	InterfaceID       int
+	InterfaceName     string
+	AgentID           string
+	CertificateCN     string
+	CertificateSerial string
+	CertificatePEM    string
+	PrivKeyEncrypted  string
+	AssignedIP        string
+	AssignedIPv6      string
+	PushRoutes        string
+	IRoute            string
+	CCDConfig         string
+	UserID            *string
+	InterfaceRole     string
 }
 
 // processOneOpenVPNClient handles clone/move for a single OpenVPN client
@@ -55,61 +56,35 @@ func (g *Gateway) processOneOpenVPNClient(
 		return result
 	}
 
-	// 3. Get target interface CA for certificate generation
-	var caID int
-	var caCert, caKey string
-	err = db.QueryRowContext(ctx, `
-		SELECT oi.ca_id, COALESCE(c.certificate, ''), COALESCE(c.private_key, '')
-		FROM openvpn_interfaces oi
-		LEFT JOIN openvpn_cas c ON oi.ca_id = c.id
-		WHERE oi.id = $1`, target.ID).Scan(&caID, &caCert, &caKey)
-	if err != nil || caCert == "" {
+	// 3. Mirror the source client's certificate VERBATIM (digital-twin
+	//    parity). The clone interface shares the source CA (the twin is
+	//    created by interface migration, which copies ca_id + CA cert/key
+	//    verbatim), so the exact same client certificate validates on
+	//    both servers and one downloaded .ovpn profile works against
+	//    either. We do NOT issue a new certificate. Only the private key
+	//    is re-encrypted for the target agent; the certificate PEM is
+	//    public and copied as-is.
+	if src.CertificatePEM == "" {
 		result.Status = "error"
-		result.Error = "target interface has no CA configured for certificate generation"
+		result.Error = "source client has no certificate to mirror"
 		return result
 	}
-
-	// 4. AGENT-FIRST: Generate certificate on target agent
-	logger.Info("[PeerCloneMove] Generating OpenVPN client cert for '%s' on agent %s", src.ClientName, target.AgentID)
-
-	certResp, err := g.SendCommandAndWait(target.AgentID, "openvpn_create_client", map[string]interface{}{
-		"interface_name": target.InterfaceName,
-		"client_name":    src.ClientName,
-		"client_type":    "device",
-		"ca_id":          caID,
-		"ca_cert":        caCert,
-		"ca_key":         caKey,
-		"days_valid":     365,
-	}, 30*time.Second)
-	if err != nil {
-		result.Status = "error"
-		result.Error = fmt.Sprintf("agent cert generation failed: %v", err)
-		return result
-	}
-
-	// Extract generated cert/key from response
-	certPEM, _ := certResp["certificate"].(string)
-	keyPEM, _ := certResp["private_key"].(string)
-	certCN, _ := certResp["common_name"].(string)
-	certSerial, _ := certResp["serial"].(string)
-
-	if certPEM == "" {
-		result.Status = "error"
-		result.Error = "agent returned empty certificate"
-		return result
-	}
-
-	logger.Info("[PeerCloneMove] Agent confirmed OpenVPN client cert generated, saving to DB")
-
-	// 5. Encrypt private key for target agent
-	encryptedKey := ""
-	if keyPEM != "" {
-		if enc, err := g.agentKeyManager.EncryptWithAgentKey(target.AgentID, keyPEM); err == nil {
-			encryptedKey = enc
+	certPEM := src.CertificatePEM
+	certCN := src.CertificateCN
+	certSerial := src.CertificateSerial
+	encryptedKey := src.PrivKeyEncrypted
+	if src.PrivKeyEncrypted != "" && src.AgentID != target.AgentID {
+		re, rerr := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PrivKeyEncrypted)
+		if rerr != nil {
+			result.Status = "error"
+			result.Error = fmt.Sprintf("re-encrypt client key for target agent failed: %v", rerr)
+			return result
 		}
+		encryptedKey = re
 	}
+	logger.Info("[PeerCloneMove] Mirroring OpenVPN client cert '%s' (CN=%s) verbatim to %s", src.ClientName, certCN, target.InterfaceName)
 
-	// 6. Insert into DB
+	// 4. Insert into DB with the mirrored certificate
 	var newClientID int
 	err = db.QueryRowContext(ctx, `
 		INSERT INTO openvpn_clients
@@ -123,19 +98,19 @@ func (g *Gateway) processOneOpenVPNClient(
 		src.PushRoutes, src.IRoute, src.CCDConfig,
 	).Scan(&newClientID)
 	if err != nil {
-		logger.Info("[PeerCloneMove] CRITICAL: OpenVPN cert generated on agent but DB insert failed: %v", err)
+		logger.Info("[PeerCloneMove] OpenVPN client mirror DB insert failed: %v", err)
 		result.Status = "error"
-		result.Error = fmt.Sprintf("DB insert failed (cert generated on agent): %v", err)
+		result.Error = fmt.Sprintf("DB insert failed: %v", err)
 		return result
 	}
 
 	result.NewPeerID = newClientID
 	result.TargetIP = src.AssignedIP
 
-	// 7. Copy routing rules
+	// 5. Copy routing rules
 	g.copyOpenVPNClientRoutingRule(ctx, db, clientID, newClientID, target.ID)
 
-	// 8. Update CCD on target agent
+	// 6. Update CCD on target agent
 	if src.PushRoutes != "" || src.AssignedIP != "" || src.IRoute != "" {
 		ccd := map[string]interface{}{
 			"interface_name": target.InterfaceName,
@@ -151,7 +126,7 @@ func (g *Gateway) processOneOpenVPNClient(
 		g.SendCommandAndWait(target.AgentID, "openvpn_update_client_ccd", ccd, 15*time.Second)
 	}
 
-	// 9. If move: remove from source
+	// 7. If move: remove from source
 	if mode == "move" {
 		g.removeOpenVPNClientFromSource(ctx, db, clientID, src)
 	}
@@ -165,7 +140,8 @@ func (g *Gateway) loadOpenVPNClient(ctx context.Context, db *sql.DB, clientID in
 	src := &openvpnClientSource{}
 	err := db.QueryRowContext(ctx, `
 		SELECT c.id, c.client_name, c.interface_id, i.interface_name, i.agent_id,
-			COALESCE(c.certificate_cn, ''), COALESCE(c.certificate_pem, ''),
+			COALESCE(c.certificate_cn, ''), COALESCE(c.certificate_serial, ''),
+			COALESCE(c.certificate_pem, ''),
 			COALESCE(c.private_key_encrypted, ''),
 			COALESCE(c.assigned_ip, ''), COALESCE(c.assigned_ip_ipv6, ''),
 			COALESCE(c.push_routes, ''), COALESCE(c.iroute, ''), COALESCE(c.ccd_config, ''),
@@ -174,7 +150,7 @@ func (g *Gateway) loadOpenVPNClient(ctx context.Context, db *sql.DB, clientID in
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
 		WHERE c.id = $1`, clientID,
 	).Scan(&src.ID, &src.ClientName, &src.InterfaceID, &src.InterfaceName, &src.AgentID,
-		&src.CertificateCN, &src.CertificatePEM, &src.PrivKeyEncrypted,
+		&src.CertificateCN, &src.CertificateSerial, &src.CertificatePEM, &src.PrivKeyEncrypted,
 		&src.AssignedIP, &src.AssignedIPv6,
 		&src.PushRoutes, &src.IRoute, &src.CCDConfig,
 		&src.UserID, &src.InterfaceRole)

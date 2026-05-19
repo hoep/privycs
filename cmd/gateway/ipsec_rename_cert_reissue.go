@@ -129,7 +129,11 @@ func (g *Gateway) reissueIPSecCertForConnection(ctx context.Context, connID int,
 		return 0, fmt.Errorf("allocate serial: %w", err)
 	}
 
-	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, ca.CAKeyEncrypted, &req, nextSerial)
+	caKeyPlain, caKeyErr := g.decryptIPSecKey(ca.AgentID, ca.CAKeyEncrypted)
+	if caKeyErr != nil {
+		return 0, fmt.Errorf("decrypt CA key: %w", caKeyErr)
+	}
+	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, caKeyPlain, &req, nextSerial)
 	if err != nil {
 		return 0, fmt.Errorf("generate cert+key: %w", err)
 	}

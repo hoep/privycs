@@ -122,6 +122,14 @@ func (g *Gateway) startBackgroundServices() {
 	twinBackstopWorker := NewTwinBackstopWorker(g)
 	go twinBackstopWorker.Start()
 
+	// One-shot: envelope any still-plaintext IPSec CA/cert private keys at
+	// rest (idempotent — already-enveloped rows are skipped).
+	go func() {
+		if g.dbManager != nil {
+			g.migrateIPSecKeysToEncrypted(context.Background(), g.dbManager.GetDB())
+		}
+	}()
+
 	// Start service discovery health check scheduler
 	if g.serviceHealthScheduler != nil {
 		g.serviceHealthScheduler.Start()

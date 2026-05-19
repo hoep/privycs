@@ -26,6 +26,7 @@ type ipsecConnectionSource struct {
 	CloseAction     string
 	DPDAction       string
 	AuthMethod      string
+	RemoteCertID    int
 	PSKEncrypted    string
 	EAPIdentity     string
 	EAPPwdEncrypted string
@@ -101,19 +102,45 @@ func (g *Gateway) processOneIPSecConnection(
 		}
 	}
 
+	// Mirror the connection's remote/client certificate under the clone
+	// interface's CA and deploy it, so certificate (pubkey) auth works on
+	// the clone exactly as on the source. Verbatim copy → same client
+	// cert validates against either side.
+	var newRemoteCertID interface{} // NULL unless mirrored
+	if src.RemoteCertID != 0 {
+		var tgtCAID sql.NullInt64
+		db.QueryRowContext(ctx, `SELECT ca_id FROM ipsec_interfaces WHERE id = $1`, target.ID).Scan(&tgtCAID)
+		if tgtCAID.Valid && tgtCAID.Int64 != 0 {
+			rid, certPEM, keyPEM, _, cn, cerr := g.cloneIPSecCertUnderCA(ctx, db, src.RemoteCertID, int(tgtCAID.Int64))
+			if cerr != nil {
+				result.Status = "error"
+				result.Error = fmt.Sprintf("clone remote cert: %v", cerr)
+				return result
+			}
+			if derr := g.deployIPSecCertToAgent(target.AgentID, rid, cn, certPEM, keyPEM); derr != nil {
+				result.Status = "error"
+				result.Error = fmt.Sprintf("deploy remote cert: %v", derr)
+				return result
+			}
+			newRemoteCertID = rid
+		} else {
+			logger.Warning("[PeerCloneMove] IPSec conn '%s' has remote_cert_id but clone interface %d has no CA — cert not mirrored", src.ConnectionName, target.ID)
+		}
+	}
+
 	var newConnID int
 	err = db.QueryRowContext(ctx, `
 		INSERT INTO ipsec_connections
 			(interface_id, connection_name, remote_id, remote_id_type, remote_address, remote_port,
 			 local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
-			 auth_method, psk_encrypted, eap_identity, eap_password_encrypted,
+			 auth_method, remote_cert_id, psk_encrypted, eap_identity, eap_password_encrypted,
 			 virtual_ip, virtual_ip_ipv6, user_id, peer_networks,
 			 created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 		RETURNING id`,
 		target.ID, src.ConnectionName, src.RemoteID, src.RemoteIDType, src.RemoteAddress, src.RemotePort,
 		src.LocalTS, src.RemoteTS, src.ConnectionType, src.StartAction, src.CloseAction, src.DPDAction,
-		src.AuthMethod, newPSK, src.EAPIdentity, newEAPPwd,
+		src.AuthMethod, newRemoteCertID, newPSK, src.EAPIdentity, newEAPPwd,
 		src.VirtualIP, src.VirtualIPv6, src.UserID, src.PeerNetworks,
 	).Scan(&newConnID)
 	if err != nil {
@@ -154,7 +181,7 @@ func (g *Gateway) loadIPSecConnection(ctx context.Context, db *sql.DB, connID in
 			COALESCE(c.local_ts, ''), COALESCE(c.remote_ts, ''),
 			COALESCE(c.connection_type, 'tunnel'),
 			COALESCE(c.start_action, 'none'), COALESCE(c.close_action, 'none'), COALESCE(c.dpd_action, 'clear'),
-			COALESCE(c.auth_method, 'pubkey'),
+			COALESCE(c.auth_method, 'pubkey'), COALESCE(c.remote_cert_id, 0),
 			COALESCE(c.psk_encrypted, ''), COALESCE(c.eap_identity, ''), COALESCE(c.eap_password_encrypted, ''),
 			COALESCE(c.virtual_ip, ''), COALESCE(c.virtual_ip_ipv6, ''),
 			c.user_id, COALESCE(c.peer_networks, ''),
@@ -166,7 +193,7 @@ func (g *Gateway) loadIPSecConnection(ctx context.Context, db *sql.DB, connID in
 		&src.RemoteID, &src.RemoteIDType, &src.RemoteAddress, &src.RemotePort,
 		&src.LocalTS, &src.RemoteTS, &src.ConnectionType,
 		&src.StartAction, &src.CloseAction, &src.DPDAction,
-		&src.AuthMethod, &src.PSKEncrypted, &src.EAPIdentity, &src.EAPPwdEncrypted,
+		&src.AuthMethod, &src.RemoteCertID, &src.PSKEncrypted, &src.EAPIdentity, &src.EAPPwdEncrypted,
 		&src.VirtualIP, &src.VirtualIPv6,
 		&src.UserID, &src.PeerNetworks, &src.InterfaceRole)
 	return src, err

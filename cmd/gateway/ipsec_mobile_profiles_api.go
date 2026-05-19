@@ -223,7 +223,11 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 
 	data.CertPEM = cert.Certificate
 	if cert.PrivateKeyEncrypted != nil {
-		data.KeyPEM = *cert.PrivateKeyEncrypted
+		keyPlain, kerr := g.decryptIPSecKey(ca.AgentID, *cert.PrivateKeyEncrypted)
+		if kerr != nil {
+			return nil, fmt.Errorf("failed to decrypt cert private key: %w", kerr)
+		}
+		data.KeyPEM = keyPlain
 	}
 	data.CACertPEM = ca.CACertificate
 	data.CACName = ca.CommonName

@@ -1165,6 +1165,15 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 		return fmt.Errorf("failed to copy OpenVPN clients: %w", err)
 	}
 
+	// The interface server key and client private keys were copied
+	// verbatim — still enveloped with the SOURCE agent's key and thus
+	// undecryptable on the clone agent. Re-encrypt them for the target.
+	{
+		var srcAgentID string
+		db.QueryRowContext(ctx, `SELECT agent_id FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID).Scan(&srcAgentID)
+		ms.reEncryptOpenVPNKeysForTargetAgent(ctx, db, srcAgentID, req.TargetAgentID, targetInterfaceID)
+	}
+
 	// Remap OpenVPN client routing rules (overlay_clients specific)
 	ms.updateJobProgress(job.ID, 40, "Remapping client routing rules...")
 	ms.remapOpenVPNClientRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
@@ -1187,6 +1196,72 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 
 	ms.updateJobProgress(job.ID, 85, "OpenVPN deployed successfully")
 	return nil
+}
+
+// reEncryptOpenVPNKeysForTargetAgent re-encrypts the cloned OpenVPN
+// interface server key and every cloned client private key for the target
+// agent. They were copied verbatim by migrateOpenVPN and are still
+// enveloped with the source agent's AES-256-GCM key; without this the
+// clone agent cannot decrypt them. Best-effort: a row is only rewritten
+// when re-encryption succeeds (mirrors reEncryptKeysForTargetAgent).
+func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Context, db *sql.DB, sourceAgentID, targetAgentID string, targetInterfaceID int) {
+	if sourceAgentID == "" || targetAgentID == "" || sourceAgentID == targetAgentID {
+		return
+	}
+	km := ms.gateway.agentKeyManager
+	if km == nil {
+		return
+	}
+
+	// Interface server key.
+	var srvKey string
+	if db.QueryRowContext(ctx,
+		`SELECT COALESCE(server_key_encrypted, '') FROM openvpn_interfaces WHERE id = $1`,
+		targetInterfaceID).Scan(&srvKey) == nil && srvKey != "" {
+		if re, rerr := km.ReEncryptForAgent(sourceAgentID, targetAgentID, srvKey); rerr == nil && re != "" {
+			db.ExecContext(ctx,
+				`UPDATE openvpn_interfaces SET server_key_encrypted = $1 WHERE id = $2`, re, targetInterfaceID)
+		} else if rerr != nil {
+			logger.Warning("[MigrationService] OVPN server key re-encrypt failed (iface %d): %v", targetInterfaceID, rerr)
+		}
+	}
+
+	// Client private keys.
+	rows, err := db.QueryContext(ctx,
+		`SELECT id, COALESCE(private_key_encrypted, '') FROM openvpn_clients WHERE interface_id = $1`,
+		targetInterfaceID)
+	if err != nil {
+		return
+	}
+	type ck struct {
+		id  int
+		key string
+	}
+	var list []ck
+	for rows.Next() {
+		var c ck
+		if rows.Scan(&c.id, &c.key) == nil {
+			list = append(list, c)
+		}
+	}
+	rows.Close()
+	n := 0
+	for _, c := range list {
+		if c.key == "" {
+			continue
+		}
+		if re, rerr := km.ReEncryptForAgent(sourceAgentID, targetAgentID, c.key); rerr == nil && re != "" {
+			if _, e := db.ExecContext(ctx,
+				`UPDATE openvpn_clients SET private_key_encrypted = $1 WHERE id = $2`, re, c.id); e == nil {
+				n++
+			}
+		} else if rerr != nil {
+			logger.Warning("[MigrationService] OVPN client %d key re-encrypt failed: %v", c.id, rerr)
+		}
+	}
+	if n > 0 {
+		logger.Info("[MigrationService] OVPN re-encrypted %d client key(s) for target agent %s", n, targetAgentID)
+	}
 }
 
 // DeployOpenVPNToAgent deploys an OpenVPN interface to an agent.
@@ -1340,6 +1415,16 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	rbJSON, _ := json.Marshal(rollbackInfo{TargetInterfaceID: targetInterfaceID})
 	db.ExecContext(ctx, `UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
 		targetInterfaceID, rbJSON, job.ID)
+
+	// Clone + deploy the CA / server cert / per-connection remote certs so
+	// the target agent owns an identical, working PKI before the interface
+	// is deployed (without this the clone cannot do certificate auth).
+	ms.updateJobProgress(job.ID, 45, "Cloning IPSec PKI to target agent...")
+	if err := ms.gateway.cloneIPSecPKIForInterface(ctx, db, req.InterfaceID, targetInterfaceID, req.TargetAgentID); err != nil {
+		db.ExecContext(ctx, `DELETE FROM ipsec_connections WHERE interface_id = $1`, targetInterfaceID)
+		db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, targetInterfaceID)
+		return fmt.Errorf("failed to clone IPSec PKI: %w", err)
+	}
 
 	// Deploy
 	ms.updateJobProgress(job.ID, 50, "Deploying IPSec to target agent...")
