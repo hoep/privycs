@@ -22,7 +22,7 @@ const STATIC = {
   '/': {
     title: 'Privycs — Self-Hosted Multi-Protocol VPN Management Platform',
     description:
-      'Self-hosted platform to manage WireGuard, OpenVPN & IPSec/IKEv2 across all sites from one gateway — threat detection, privacy overlay routing & device compliance.',
+      'Self-hosted platform to manage WireGuard, AmneziaWG, OpenVPN & IPSec/IKEv2 across all sites from one gateway — threat detection, privacy overlay & compliance.',
   },
   '/app': {
     title: 'Privycs VPN Apps — Universal VPN client for every platform',

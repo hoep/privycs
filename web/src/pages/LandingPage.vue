@@ -38,7 +38,7 @@ const features = [
   {
     icon: WifiIcon,
     title: 'Multi-Protocol VPN',
-    description: 'Manage WireGuard, OpenVPN, and IPSec/IKEv2 from one dashboard. Create interfaces, add peers, export client configs. Switch protocols per site as needed.',
+    description: 'Manage WireGuard, AmneziaWG, OpenVPN and IPSec/IKEv2 from one dashboard. AmneziaWG adds DPI-bypass obfuscation on top of WireGuard. Create interfaces, add peers, export client configs.',
     color: 'text-primary-500',
     bgColor: 'bg-primary-500/10',
   },
@@ -109,6 +109,7 @@ const features = [
 
 const competitors = [
   { feature: 'WireGuard', privycs: true, pangolin: true, defguard: true, netmaker: true, tailscale: true },
+  { feature: 'AmneziaWG (DPI bypass)', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
   { feature: 'OpenVPN', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
   { feature: 'IPSec / IKEv2', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
   { feature: 'Multi-Hop Overlay', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
@@ -127,7 +128,7 @@ const competitors = [
 ]
 
 const stats = [
-  { value: '3', label: 'VPN Protocols' },
+  { value: '4', label: 'VPN Protocols' },
   { value: '1 min', label: 'Setup Time per Site' },
   { value: '100%', label: 'Self-Hosted' },
   { value: '0', label: 'Cloud Dependencies' },
@@ -187,8 +188,8 @@ const stats = [
                 Management Platform
               </h1>
               <p class="text-lg sm:text-xl text-text-secondary max-w-xl mx-auto lg:mx-0 mb-8 leading-relaxed">
-                Run and manage WireGuard, OpenVPN and IPSec/IKEv2 across every site from a single
-                gateway. Built-in CrowdSec and Suricata threat detection, multi-hop privacy overlay
+                Run and manage WireGuard, AmneziaWG, OpenVPN and IPSec/IKEv2 across every site
+                from a single gateway. Built-in CrowdSec and Suricata threat detection, multi-hop privacy overlay
                 routing, device-posture compliance and browser-based access — fully self-hosted on
                 your own infrastructure, with zero cloud dependencies.
               </p>
@@ -393,7 +394,7 @@ const stats = [
             </div>
             <h3 class="text-xl font-semibold text-text mb-3">Agents</h3>
             <p class="text-sm text-text-secondary leading-relaxed">
-              Lightweight Go binaries on each VPN site. Manage WireGuard, OpenVPN, IPSec, iptables, CoreDNS, CrowdSec, and Suricata locally.
+              Lightweight Go binaries on each VPN site. Manage WireGuard, AmneziaWG, OpenVPN, IPSec, iptables, CoreDNS, CrowdSec, and Suricata locally.
             </p>
           </div>
         </div>
