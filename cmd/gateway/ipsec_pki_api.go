@@ -706,17 +706,24 @@ func (g *Gateway) getIPSecCAByID(ctx context.Context, id int) (*IPSecCertificate
 	`
 
 	var ca IPSecCertificateAuthority
+	// issued_at / expires_at are nullable, and older cloned CA rows can
+	// have them NULL — scan via sql.NullTime so the load never crashes
+	// on "converting NULL to time.Time" (which surfaced as a 400
+	// "failed to load CA" on twin-clone config downloads).
+	var issuedAt, expiresAt sql.NullTime
 	err := db.QueryRowContext(ctx, query, id).Scan(
 		&ca.ID, &ca.AgentID, &ca.Name, &ca.CommonName, &ca.Organization, &ca.OrganizationalUnit,
 		&ca.Country, &ca.State, &ca.Locality, &ca.KeyType, &ca.KeySize, &ca.ValidityDays,
 		&ca.CACertificate, &ca.CAKeyEncrypted, &ca.CASerial,
 		pq.Array(&ca.CRLDistributionPoints),
-		&ca.IssuedAt, &ca.ExpiresAt, &ca.CreatedAt, &ca.UpdatedAt,
+		&issuedAt, &expiresAt, &ca.CreatedAt, &ca.UpdatedAt,
 		&ca.CertificateCount,
 	)
 	if err != nil {
 		return nil, err
 	}
+	ca.IssuedAt = issuedAt.Time
+	ca.ExpiresAt = expiresAt.Time
 
 	return &ca, nil
 }

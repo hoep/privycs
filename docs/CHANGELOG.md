@@ -4,7 +4,26 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.79 (2026-05-21) -- Current Release
+## v0.8.4.80 (2026-05-21) -- Current Release
+
+### Fix: IPSec twin-clone CA — config download no longer fails
+
+Downloading a connection profile for a cloned IPSec interface failed
+with "400 failed to load CA". The cloned certificate authority was
+created without its issued-at / expires-at timestamps, and the CA
+loader scanned those into non-nullable fields, so the load crashed.
+
+- The CA clone now copies the issued-at, expires-at and validity-days
+  values, so a freshly cloned CA is complete.
+- The CA loader tolerates missing timestamps, so already-existing
+  cloned CAs load correctly too -- the download works immediately,
+  without re-creating the twin.
+
+Gateway-only change. No schema change.
+
+---
+
+## v0.8.4.79 (2026-05-21)
 
 ### Fix: clone address re-homing; twins grouped in interface tables
 

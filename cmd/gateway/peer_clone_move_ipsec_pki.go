@@ -70,16 +70,19 @@ func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID
 
 	// $5 = the resolved CA cert PEM, written to BOTH ca_cert and
 	// ca_certificate so any reader (legacy or current column) works.
+	// issued_at / expires_at / validity_days are copied verbatim — a
+	// clone CA missing those would later crash getIPSecCAByID, whose
+	// IssuedAt/ExpiresAt scan targets are non-nullable time.Time.
 	if err = db.QueryRowContext(ctx, `
 		INSERT INTO ipsec_certificate_authorities
 			(agent_id, name, description, ca_cert, ca_certificate, ca_key_encrypted, ca_serial,
 			 country, state, locality, organization, organizational_unit, common_name,
-			 key_type, key_size, digest, days_valid, crl, crl_updated_at, crl_next_update,
-			 is_active, created_at, updated_at, created_by)
+			 key_type, key_size, digest, days_valid, validity_days, crl, crl_updated_at, crl_next_update,
+			 is_active, issued_at, expires_at, created_at, updated_at, created_by)
 		SELECT $1, $2, description, $5, $5, $3, ca_serial,
 			 country, state, locality, organization, organizational_unit, common_name,
-			 key_type, key_size, digest, days_valid, crl, crl_updated_at, crl_next_update,
-			 is_active, NOW(), NOW(), created_by
+			 key_type, key_size, digest, days_valid, validity_days, crl, crl_updated_at, crl_next_update,
+			 is_active, issued_at, expires_at, NOW(), NOW(), created_by
 		FROM ipsec_certificate_authorities WHERE id = $4
 		RETURNING id`,
 		targetAgentID, name, tgtKey, srcCAID, caCertPEM).Scan(&caID); err != nil {
