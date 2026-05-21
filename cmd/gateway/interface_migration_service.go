@@ -1104,12 +1104,27 @@ func (ms *MigrationService) previewOpenVPN(ctx context.Context, db *sql.DB, req 
 	}, nil
 }
 
+// migrationTargetName returns the interface name for the clone: the
+// caller's NameOverride when set, otherwise the source interface's own
+// name (which is fine, since the clone lives on a different agent).
+// table is a fixed protocol-specific interface table — no injection.
+func (ms *MigrationService) migrationTargetName(ctx context.Context, db *sql.DB, req MigrationRequest, table string) string {
+	if n := strings.TrimSpace(req.NameOverride); n != "" {
+		return n
+	}
+	var name string
+	db.QueryRowContext(ctx, "SELECT interface_name FROM "+table+" WHERE id = $1", req.InterfaceID).Scan(&name)
+	return name
+}
+
 func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJob, db *sql.DB, req MigrationRequest) error {
 	ms.updateJobProgress(job.ID, 5, "Copying OpenVPN interface...")
 
 	targetPort := ms.resolveTargetPort(ctx, db, req, "openvpn_interfaces")
+	targetName := ms.migrationTargetName(ctx, db, req, "openvpn_interfaces")
 
-	// Copy interface
+	// Copy interface ($4 = target name: the caller's NameOverride when
+	// set, otherwise the source interface name).
 	var targetInterfaceID int
 	err := db.QueryRowContext(ctx, `
 		INSERT INTO openvpn_interfaces
@@ -1123,7 +1138,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 			 autostart, status, config_file_path,
 			 overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
 			 created_at, updated_at)
-		SELECT $1, interface_name, interface_type, interface_role, interface_mode,
+		SELECT $1, $4, interface_type, interface_role, interface_mode,
 			listen_address, $2, protocol, device_type, topology,
 			server_network, push_routes, push_dns,
 			ca_id, server_cert, server_key_encrypted, dh_params, tls_auth_key, tls_crypt_key,
@@ -1135,7 +1150,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM openvpn_interfaces WHERE id = $3
 		RETURNING id`,
-		req.TargetAgentID, targetPort, req.InterfaceID,
+		req.TargetAgentID, targetPort, req.InterfaceID, targetName,
 	).Scan(&targetInterfaceID)
 	if err != nil {
 		return fmt.Errorf("failed to copy OpenVPN interface: %w", err)
@@ -1174,6 +1189,12 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 		var srcAgentID string
 		db.QueryRowContext(ctx, `SELECT agent_id FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID).Scan(&srcAgentID)
 		ms.reEncryptOpenVPNKeysForTargetAgent(ctx, db, srcAgentID, req.TargetAgentID, targetInterfaceID)
+	}
+
+	// Re-home the clone's interface subnet + client IPs onto the
+	// address override (host part preserved). Must run before deploy.
+	if req.Mode == "clone" {
+		ms.rehomeOpenVPNClone(ctx, db, req, targetInterfaceID)
 	}
 
 	// Remap OpenVPN client routing rules (overlay_clients specific)
@@ -1446,7 +1467,9 @@ func (ms *MigrationService) previewIPSec(ctx context.Context, db *sql.DB, req Mi
 func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob, db *sql.DB, req MigrationRequest) error {
 	ms.updateJobProgress(job.ID, 5, "Copying IPSec interface...")
 
-	// Copy interface
+	// Copy interface ($3 = target name: the caller's NameOverride when
+	// set, otherwise the source interface name).
+	targetName := ms.migrationTargetName(ctx, db, req, "ipsec_interfaces")
 	var targetInterfaceID int
 	err := db.QueryRowContext(ctx, `
 		INSERT INTO ipsec_interfaces
@@ -1460,7 +1483,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 			 overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
 			 status, is_running, autostart,
 			 created_at, updated_at)
-		SELECT $1, interface_name, interface_type, interface_role, interface_mode,
+		SELECT $1, $3, interface_type, interface_role, interface_mode,
 			listen_address, listen_port, nat_traversal, nat_port,
 			dpd_delay, dpd_timeout,
 			auth_method, local_id, ca_id, local_cert_id, local_key_encrypted, psk_encrypted,
@@ -1472,7 +1495,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM ipsec_interfaces WHERE id = $2
 		RETURNING id`,
-		req.TargetAgentID, req.InterfaceID,
+		req.TargetAgentID, req.InterfaceID, targetName,
 	).Scan(&targetInterfaceID)
 	if err != nil {
 		return fmt.Errorf("failed to copy IPSec interface: %w", err)
@@ -1514,6 +1537,12 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	// and EAP password sealed with the SOURCE agent's key — re-seal them
 	// for the target agent so they are decryptable on the clone.
 	ms.gateway.reEncryptIPSecConnectionSecretsForAgent(ctx, db, targetInterfaceID, req.SourceAgentID, req.TargetAgentID)
+
+	// Re-home the clone's virtual-IP pool + connection virtual IPs onto
+	// the address override (host part preserved). Must run before deploy.
+	if req.Mode == "clone" {
+		ms.rehomeIPSecClone(ctx, db, req, targetInterfaceID)
+	}
 
 	// Remap IPSec connection routing rules (overlay_clients specific)
 	ms.updateJobProgress(job.ID, 40, "Remapping connection routing rules...")
@@ -2239,4 +2268,67 @@ func extractIPv6Prefix(cidr string) string {
 		return ip[:idx+1]
 	}
 	return ""
+}
+
+// prefixReplace re-homes one address column in place: every value under
+// idCol=idVal has the subnet prefix oldP swapped for newP, preserving
+// the host part (10.8.0.5 -> 10.101.114.5). No-op when either prefix is
+// empty or they already match. table/column/idCol are fixed caller
+// literals — no injection surface.
+func prefixReplace(ctx context.Context, db *sql.DB, table, column, idCol string, idVal int, oldP, newP string) {
+	if oldP == "" || newP == "" || oldP == newP {
+		return
+	}
+	db.ExecContext(ctx, fmt.Sprintf(
+		"UPDATE %s SET %s = REPLACE(%s, $1, $2) WHERE %s = $3 AND %s IS NOT NULL AND %s <> ''",
+		table, column, column, idCol, column, column), oldP, newP, idVal)
+}
+
+// rehomeOpenVPNClone re-homes a freshly-cloned OpenVPN interface and its
+// clients onto the caller's AddressOverride / IPv6AddressOverride. Prior
+// to this the clone kept the SOURCE subnet and client IPs verbatim —
+// only the WireGuard migrate path re-homed. No-op without an override.
+func (ms *MigrationService) rehomeOpenVPNClone(ctx context.Context, db *sql.DB, req MigrationRequest, targetInterfaceID int) {
+	var srcV4, srcV6 sql.NullString
+	db.QueryRowContext(ctx,
+		"SELECT COALESCE(server_network,''), COALESCE(server_network_ipv6,'') FROM openvpn_interfaces WHERE id = $1",
+		req.InterfaceID).Scan(&srcV4, &srcV6)
+
+	if req.AddressOverride != "" {
+		oldP, newP := extractSubnetPrefix(srcV4.String), extractSubnetPrefix(req.AddressOverride)
+		prefixReplace(ctx, db, "openvpn_interfaces", "server_network", "id", targetInterfaceID, oldP, newP)
+		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip", "interface_id", targetInterfaceID, oldP, newP)
+		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP)
+		logger.Info("[MigrationService] OpenVPN clone %d: re-homed IPv4 %s* -> %s*", targetInterfaceID, oldP, newP)
+	}
+	if req.IPv6AddressOverride != "" {
+		oldP, newP := extractIPv6Prefix(srcV6.String), extractIPv6Prefix(req.IPv6AddressOverride)
+		prefixReplace(ctx, db, "openvpn_interfaces", "server_network_ipv6", "id", targetInterfaceID, oldP, newP)
+		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP)
+		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP)
+		logger.Info("[MigrationService] OpenVPN clone %d: re-homed IPv6 %s* -> %s*", targetInterfaceID, oldP, newP)
+	}
+}
+
+// rehomeIPSecClone re-homes a freshly-cloned IPSec interface's virtual-IP
+// pool and its connections' virtual IPs onto the caller's
+// AddressOverride / IPv6AddressOverride. No-op without an override.
+func (ms *MigrationService) rehomeIPSecClone(ctx context.Context, db *sql.DB, req MigrationRequest, targetInterfaceID int) {
+	var srcV4, srcV6 sql.NullString
+	db.QueryRowContext(ctx,
+		"SELECT COALESCE(virtual_ip_pool,''), COALESCE(virtual_ip_pool_ipv6,'') FROM ipsec_interfaces WHERE id = $1",
+		req.InterfaceID).Scan(&srcV4, &srcV6)
+
+	if req.AddressOverride != "" {
+		oldP, newP := extractSubnetPrefix(srcV4.String), extractSubnetPrefix(req.AddressOverride)
+		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool", "id", targetInterfaceID, oldP, newP)
+		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip", "interface_id", targetInterfaceID, oldP, newP)
+		logger.Info("[MigrationService] IPSec clone %d: re-homed IPv4 %s* -> %s*", targetInterfaceID, oldP, newP)
+	}
+	if req.IPv6AddressOverride != "" {
+		oldP, newP := extractIPv6Prefix(srcV6.String), extractIPv6Prefix(req.IPv6AddressOverride)
+		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool_ipv6", "id", targetInterfaceID, oldP, newP)
+		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP)
+		logger.Info("[MigrationService] IPSec clone %d: re-homed IPv6 %s* -> %s*", targetInterfaceID, oldP, newP)
+	}
 }

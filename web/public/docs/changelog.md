@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.76 (2026-05-21) -- Current Release
+## v0.8.4.77 (2026-05-21) -- Current Release
+
+### Fix: OpenVPN/IPSec clone honours name and subnet overrides
+
+#### What
+
+Cloning or migrating an OpenVPN or IPSec interface ignored the name and
+the IPv4/IPv6 subnet entered in the dialog -- the clone kept the source
+interface's name and address space verbatim. Only WireGuard applied
+those overrides.
+
+- The clone now takes the name typed in the dialog.
+- The clone is re-homed onto the entered subnet: the interface's own
+  subnet and every client / connection address (IPv4 and IPv6) move
+  onto the new prefix, with the host part preserved (a client on
+  10.8.0.5 becomes 10.101.114.5). OpenVPN client config-dir entries are
+  re-homed as well.
+- This applies to both the digital-twin clone and the Migrate/Clone
+  dialog, which share the same migration code. WireGuard already
+  behaved correctly and is unchanged.
+
+#### Notes
+
+Gateway-only change; there is no schema change.
+
+---
+
+## v0.8.4.76 (2026-05-21)
 
 ### Fix: consistent key-material handling (OpenVPN twin deploy + others)
 
