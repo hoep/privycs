@@ -142,7 +142,7 @@ const stats = [
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-16">
           <div class="flex items-center gap-3">
-            <img src="/privycs.png" alt="Privycs" class="w-9 h-9 rounded-lg" />
+            <img src="/privycs.png" alt="Privycs" width="36" height="36" decoding="async" class="w-9 h-9 rounded-lg" />
             <span class="font-bold text-xl text-text">Privycs</span>
           </div>
           <div class="flex items-center gap-2">
@@ -215,8 +215,12 @@ const stats = [
             <div class="relative">
               <div class="relative rounded-2xl overflow-hidden shadow-2xl shadow-primary-900/20 dark:shadow-primary-400/10 border border-border/50">
                 <img
-                  src="/privycs-2.png"
+                  src="/privycs-2.webp"
                   alt="Privycs self-hosted multi-protocol VPN management platform dashboard"
+                  width="1600"
+                  height="1073"
+                  fetchpriority="high"
+                  decoding="async"
                   class="w-full h-auto"
                 />
               </div>
@@ -283,31 +287,31 @@ const stats = [
                 <th class="text-left px-4 py-4 font-semibold text-text min-w-[180px]">Feature</th>
                 <th class="px-4 py-4 text-center">
                   <div class="flex flex-col items-center gap-1.5">
-                    <img src="/privycs.png" alt="Privycs" class="w-8 h-8 rounded-lg" />
+                    <img src="/privycs.png" alt="Privycs" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg" />
                     <span class="font-semibold text-primary-600 dark:text-primary-400 text-xs">Privycs</span>
                   </div>
                 </th>
                 <th class="px-4 py-4 text-center">
                   <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/pangolin-icon.png" alt="Pangolin" class="w-8 h-8 rounded-lg object-contain" />
+                    <img src="/logos/pangolin-icon.png" alt="Pangolin" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
                     <span class="font-medium text-text-secondary text-xs">Pangolin</span>
                   </div>
                 </th>
                 <th class="px-4 py-4 text-center">
                   <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/defguard-icon.png" alt="Defguard" class="w-8 h-8 rounded-lg object-contain" />
+                    <img src="/logos/defguard-icon.png" alt="Defguard" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
                     <span class="font-medium text-text-secondary text-xs">Defguard</span>
                   </div>
                 </th>
                 <th class="px-4 py-4 text-center hidden md:table-cell">
                   <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/netmaker-icon.png" alt="Netmaker" class="w-8 h-8 rounded-lg object-contain" />
+                    <img src="/logos/netmaker-icon.png" alt="Netmaker" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
                     <span class="font-medium text-text-secondary text-xs">Netmaker</span>
                   </div>
                 </th>
                 <th class="px-4 py-4 text-center hidden md:table-cell">
                   <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/tailscale-icon.png" alt="Tailscale" class="w-8 h-8 rounded-lg object-contain" />
+                    <img src="/logos/tailscale-icon.png" alt="Tailscale" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
                     <span class="font-medium text-text-secondary text-xs">Tailscale</span>
                   </div>
                 </th>
@@ -531,7 +535,7 @@ const stats = [
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div class="flex items-center gap-2">
-            <img src="/privycs.png" alt="Privycs" class="w-6 h-6 rounded" />
+            <img src="/privycs.png" alt="Privycs" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 rounded" />
             <span class="text-sm text-text-secondary">Privycs eU -- Secure. Private. Simple.</span>
           </div>
           <div class="flex items-center gap-6 text-sm text-text-tertiary">
