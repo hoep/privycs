@@ -4,7 +4,51 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.71 (2026-05-21) -- Current Release
+## v0.8.4.73 (2026-05-21) -- Current Release
+
+### Digital Twin: working OpenVPN twin deploy
+
+#### What
+
+OpenVPN interface migrations and digital-twin clones previously failed
+at the deploy step with "agent did not respond to
+openvpn_create_interface". They now deploy correctly.
+
+- The OpenVPN migration deploy step sent an almost-empty payload (with
+  the wrong field name) over a transport that never waited for a
+  reply, so it failed every time. It now loads the full interface
+  configuration and PKI and uses the correct command transport.
+- A new agent capability writes a cloned interface's certificate
+  authority, server certificate and key, DH parameters, TLS-Auth key
+  and CRL to disk -- OpenVPN agents could previously only generate
+  their own PKI, leaving a clone unable to start on a fresh agent.
+- The cloned interface trusts the same client certificates as the
+  source, and each client's config-dir entry (static IP, routes) is
+  pushed.
+
+#### Notes
+
+Both the gateway and the agent are updated; agents update themselves
+automatically. There is no schema change. This completes the
+digital-twin deploy fixes across all three protocols -- WireGuard,
+OpenVPN and IPSec.
+
+### Migration Jobs tab
+
+#### What
+
+The Migration Jobs view added in v0.8.4.71 now lives inside the VPN
+Connections page as a tab beside Gap Analyzer, and job records can be
+cleared in bulk.
+
+- Reach it via VPN -> Connections -> Migration Jobs; the standalone
+  sidebar entry has been removed.
+- Multiple job records can be selected and deleted at once, alongside
+  the existing per-row delete and roll-back actions.
+
+---
+
+## v0.8.4.71 (2026-05-21)
 
 ### Migration Jobs page
 

@@ -121,12 +121,28 @@
           >
             Gap Analyzer
           </button>
+          <button
+            @click="activeTab = 'migration-jobs'"
+            :class="[
+              activeTab === 'migration-jobs'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Migration Jobs
+          </button>
         </nav>
       </div>
 
       <!-- Gap Analyzer Tab Content -->
       <div v-if="activeTab === 'gap-analyzer'">
         <GapAnalyzer />
+      </div>
+
+      <!-- Migration Jobs Tab Content -->
+      <div v-if="activeTab === 'migration-jobs'">
+        <MigrationJobs />
       </div>
 
       <!-- Connections Tab Content -->
@@ -2002,6 +2018,7 @@ import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
 import GapAnalyzer from '@/components/vpn/unified/GapAnalyzer.vue'
+import MigrationJobs from '@/components/vpn/unified/MigrationJobs.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTemplateModal from '@/components/peers/PeerTemplateModal.vue'
@@ -2081,8 +2098,8 @@ const tooltipTargetElement = ref(null)
 
 // Active tab (URL-synced via child route path)
 const route = useRoute()
-const connPathToTab = { 'overview': 'connections', 'connect': 'connect', 'templates': 'templates', 'site-to-site': 'site-to-site', 'gap-analyzer': 'gap-analyzer' }
-const connTabToPath = { 'connections': 'overview', 'connect': 'connect', 'templates': 'templates', 'site-to-site': 'site-to-site', 'gap-analyzer': 'gap-analyzer' }
+const connPathToTab = { 'overview': 'connections', 'connect': 'connect', 'templates': 'templates', 'site-to-site': 'site-to-site', 'gap-analyzer': 'gap-analyzer', 'migration-jobs': 'migration-jobs' }
+const connTabToPath = { 'connections': 'overview', 'connect': 'connect', 'templates': 'templates', 'site-to-site': 'site-to-site', 'gap-analyzer': 'gap-analyzer', 'migration-jobs': 'migration-jobs' }
 const getTabFromPath = () => {
   const segment = route.path.split('/').filter(Boolean).pop() || ''
   return connPathToTab[segment] || 'connections'

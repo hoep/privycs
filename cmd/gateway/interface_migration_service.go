@@ -5,10 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+	"github.com/lib/pq"
 )
 
 // MigrationService handles interface migration/clone operations between agents
@@ -1270,34 +1272,148 @@ func (ms *MigrationService) DeployOpenVPNToAgent(ctx context.Context, db *sql.DB
 }
 
 func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB, agentID string, interfaceID int) error {
-	agent := ms.gateway.GetAgentByID(agentID)
-	if agent == nil {
+	g := ms.gateway
+	if g.GetAgentByID(agentID) == nil {
 		return fmt.Errorf("target agent not connected")
 	}
 
-	// Read full interface config for deployment
-	var name string
-	err := db.QueryRowContext(ctx, `SELECT interface_name FROM openvpn_interfaces WHERE id = $1`, interfaceID).Scan(&name)
+	// Load the full interface config + PKI from the migrated row.
+	var name, role, mode, protocol, serverNetwork, cipher string
+	var listenPort int
+	var caID sql.NullInt64
+	var serverCert, serverKeyEnc, dhParams, tlsAuthKey sql.NullString
+	var pushDNS pq.StringArray
+	err := db.QueryRowContext(ctx, `
+		SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(interface_mode, 'server'),
+		       COALESCE(protocol, 'udp'), COALESCE(server_network, ''), COALESCE(cipher, 'AES-256-GCM'),
+		       COALESCE(listen_port, 1194), ca_id, server_cert, server_key_encrypted,
+		       dh_params, tls_auth_key, push_dns
+		  FROM openvpn_interfaces WHERE id = $1`, interfaceID,
+	).Scan(&name, &role, &mode, &protocol, &serverNetwork, &cipher, &listenPort,
+		&caID, &serverCert, &serverKeyEnc, &dhParams, &tlsAuthKey, &pushDNS)
 	if err != nil {
-		return err
+		return fmt.Errorf("load openvpn interface %d: %w", interfaceID, err)
 	}
 
-	// Send create command (the agent handles config file creation)
-	response := ms.gateway.sendCommandToAgent(agent, "openvpn_create_interface", map[string]interface{}{
-		"interface_id": interfaceID,
-		"name":         name,
-	}, 30*time.Second)
-	if response == nil {
-		return fmt.Errorf("agent did not respond to openvpn_create_interface")
+	// Resolve the CA cert / key / CRL from the linked CA row.
+	var caCert, caKeyEnc, caCRL string
+	if caID.Valid && caID.Int64 != 0 {
+		db.QueryRowContext(ctx,
+			`SELECT COALESCE(ca_cert, ''), COALESCE(ca_key_encrypted, ''), COALESCE(crl, '')
+			   FROM openvpn_certificate_authorities WHERE id = $1`, caID.Int64,
+		).Scan(&caCert, &caKeyEnc, &caCRL)
+	}
+	if caCert == "" {
+		return fmt.Errorf("openvpn interface %d has no CA certificate to deploy", interfaceID)
 	}
 
-	// Start
-	ms.gateway.sendCommandToAgent(agent, "openvpn_start", map[string]interface{}{
-		"interface": name,
-	}, 30*time.Second)
+	// Decrypt the secret key material. server_key_encrypted was already
+	// re-sealed for the target agent by reEncryptOpenVPNKeysForTargetAgent;
+	// the CA key may still carry the source agent's seal — DecryptWithAny
+	// covers either case.
+	serverKey := ""
+	if serverKeyEnc.Valid && serverKeyEnc.String != "" {
+		dec, derr := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, serverKeyEnc.String)
+		if derr != nil {
+			return fmt.Errorf("decrypt openvpn server key for interface %d: %w", interfaceID, derr)
+		}
+		serverKey = dec
+	}
+	caKey := ""
+	if caKeyEnc != "" {
+		if dec, derr := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, caKeyEnc); derr == nil {
+			caKey = dec
+		} else {
+			logger.Warning("[MigrationService] OVPN deploy: CA key decrypt failed (interface %d): %v", interfaceID, derr)
+		}
+	}
+
+	// Step 1: push the PKI onto the target agent's disk. OpenVPN agents
+	// have no other way to obtain a cloned interface's PKI.
+	if _, err := g.SendCommandAndWait(agentID, "openvpn_deploy_pki", map[string]interface{}{
+		"interface_name": name,
+		"ca_cert":        caCert,
+		"ca_key":         caKey,
+		"server_cert":    serverCert.String,
+		"server_key":     serverKey,
+		"dh_params":      dhParams.String,
+		"tls_auth_key":   tlsAuthKey.String,
+		"crl":            caCRL,
+	}, 30*time.Second); err != nil {
+		return fmt.Errorf("deploy openvpn PKI: %w", err)
+	}
+
+	// Step 2: create the interface — use_existing_ca, the PKI is now on disk.
+	if _, err := g.SendCommandAndWait(agentID, "openvpn_create_interface", map[string]interface{}{
+		"interface_name":  name,
+		"interface_role":  role,
+		"interface_mode":  mode,
+		"listen_port":     listenPort,
+		"protocol":        protocol,
+		"server_network":  serverNetwork,
+		"push_dns":        g.resolveOpenVPNPushDNS(ctx, []string(pushDNS), agentID),
+		"cipher":          cipher,
+		"use_existing_ca": true,
+		"ca_id":           caID.Int64,
+	}, 60*time.Second); err != nil {
+		return fmt.Errorf("create openvpn interface on agent: %w", err)
+	}
+
+	// Step 3: start the interface.
+	if _, err := g.SendCommandAndWait(agentID, "openvpn_start", map[string]interface{}{
+		"interface_name": name,
+	}, 30*time.Second); err != nil {
+		return fmt.Errorf("start openvpn interface on agent: %w", err)
+	}
+
+	// Step 4: push each client's CCD (static IP / routes). Best-effort —
+	// client certs validate against the CA and are never on the server.
+	ms.deployOpenVPNClientCCDs(ctx, db, agentID, name, role, interfaceID)
 
 	db.ExecContext(ctx, `UPDATE openvpn_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
 	return nil
+}
+
+// deployOpenVPNClientCCDs pushes the client-config-dir entry (assigned IP,
+// pushed routes, iroutes) for every client of a freshly deployed clone
+// interface. Best-effort per client: a CCD failure is logged, not fatal —
+// the interface itself is already up.
+func (ms *MigrationService) deployOpenVPNClientCCDs(ctx context.Context, db *sql.DB, agentID, interfaceName, role string, interfaceID int) {
+	rows, err := db.QueryContext(ctx,
+		`SELECT client_name, COALESCE(assigned_ip, ''), COALESCE(push_routes, ''), COALESCE(iroute, '')
+		   FROM openvpn_clients WHERE interface_id = $1`, interfaceID)
+	if err != nil {
+		return
+	}
+	type ccdRow struct{ name, ip, routes, iroute string }
+	var list []ccdRow
+	for rows.Next() {
+		var c ccdRow
+		if rows.Scan(&c.name, &c.ip, &c.routes, &c.iroute) == nil {
+			list = append(list, c)
+		}
+	}
+	rows.Close()
+
+	for _, c := range list {
+		if c.ip == "" && c.routes == "" && c.iroute == "" {
+			continue
+		}
+		ccd := map[string]interface{}{
+			"interface_name": interfaceName,
+			"client_name":    c.name,
+			"assigned_ip":    c.ip,
+			"push_routes":    c.routes,
+			"iroutes":        c.iroute,
+			"interface_role": role,
+		}
+		for k, v := range ms.gateway.buildOpenVPNCCDIPv6Fields(ctx, interfaceID, c.ip) {
+			ccd[k] = v
+		}
+		if _, err := ms.gateway.SendCommandAndWait(agentID, "openvpn_update_client_ccd", ccd, 15*time.Second); err != nil {
+			logger.Warning("[MigrationService] OVPN CCD push for client %s failed: %v", c.name, err)
+		}
+	}
 }
 
 // ============================================================================

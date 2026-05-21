@@ -818,12 +818,6 @@ const navigationItems = computed(() => [
         badge: pkiCount.value > 0 ? pkiCount.value.toString() : null,
       },
       {
-        name: 'Migration Jobs',
-        to: '/vpn/migration-jobs',
-        icon: ArrowsRightLeftIcon,
-        badge: null,
-      },
-      {
         name: 'WG Interfaces',
         to: '/vpn/wireguard/interfaces',
         icon: GlobeAltIcon,

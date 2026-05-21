@@ -358,3 +358,76 @@ func (w *WebSocketAgent) generateOpenVPNTLSAuthCommand(args map[string]interface
 		},
 	}
 }
+
+// ============================================================================
+// Deploy PKI (migrated / digital-twin clone interfaces)
+// ============================================================================
+
+// deployOpenVPNPKICommand writes gateway-supplied PKI material to disk at
+// the standard GetPKIPaths locations for an interface. OpenVPN agents
+// otherwise only ever GENERATE their own PKI — there is no other import
+// path — so a migrated or digital-twin clone interface, whose PKI lives
+// only in the gateway DB, depends on this command to get its CA, server
+// cert/key, DH params, TLS-Auth key and CRL onto a fresh agent. Once the
+// files are present, openvpn_create_interface with use_existing_ca=true
+// succeeds. Mirrors the IPSec ipsec_load_cert/ipsec_load_key pattern.
+func (w *WebSocketAgent) deployOpenVPNPKICommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		return &CommandResult{Success: false, Error: "interface_name is required"}
+	}
+	if !isValidInterfaceName(interfaceName) {
+		return &CommandResult{Success: false, Error: "invalid interface name"}
+	}
+
+	caCert, _ := args["ca_cert"].(string)
+	serverCert, _ := args["server_cert"].(string)
+	serverKey, _ := args["server_key"].(string)
+	if caCert == "" || serverCert == "" || serverKey == "" {
+		return &CommandResult{Success: false, Error: "ca_cert, server_cert and server_key are required"}
+	}
+	caKey, _ := args["ca_key"].(string)
+	dhParams, _ := args["dh_params"].(string)
+	tlsAuthKey, _ := args["tls_auth_key"].(string)
+	crl, _ := args["crl"].(string)
+
+	paths := GetPKIPaths(interfaceName)
+	if err := createPKIDirectory(paths.BaseDir); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to create PKI directory: %v", err)}
+	}
+
+	// Optional material is skipped when empty rather than written blank.
+	write := func(path, content string) error {
+		if content == "" {
+			return nil
+		}
+		return writeFileWithSudo(path, []byte(content), 0600)
+	}
+	for _, f := range []struct{ path, content string }{
+		{paths.CACertPath, caCert},
+		{paths.CAKeyPath, caKey},
+		{paths.ServerCertPath, serverCert},
+		{paths.ServerKeyPath, serverKey},
+		{paths.DHParamsPath, dhParams},
+		{paths.TLSAuthKeyPath, tlsAuthKey},
+		{paths.CRLPath, crl},
+	} {
+		if err := write(f.path, f.content); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to write %s: %v", f.path, err)}
+		}
+	}
+
+	// The server config references crl-verify; if no CRL was supplied but
+	// the CA key is present, mint a fresh empty CRL so OpenVPN can start.
+	if crl == "" && caKey != "" {
+		if err := generateCRL(paths); err != nil {
+			logger.Warning("OpenVPN deploy PKI: CRL generation failed for %s: %v", interfaceName, err)
+		}
+	}
+
+	logger.Info("OpenVPN PKI deployed to disk for interface %s", interfaceName)
+	return &CommandResult{
+		Success: true,
+		Result:  map[string]interface{}{"interface_name": interfaceName},
+	}
+}
