@@ -4,7 +4,31 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.73 (2026-05-21) -- Current Release
+## v0.8.4.74 (2026-05-21) -- Current Release
+
+### Fix: domain routing for newly added VPN client interfaces
+
+#### What
+
+Traffic from a VPN client interface that was created after the server's
+exit namespaces had already been built could fail to reach
+domain-routed destinations -- the exit namespaces had no return route
+for the new interface's subnet, so reply packets were dropped and the
+connection never completed. Ordinary (non-domain-routed) traffic was
+not affected.
+
+- The agent now runs a periodic, idempotent self-heal that re-applies
+  client-subnet return routes into every exit namespace. An interface
+  added while the agent is running converges on its own, rather than
+  depending on a particular event firing.
+
+#### Notes
+
+The agent updates itself automatically; there is no schema change.
+
+---
+
+## v0.8.4.73 (2026-05-21)
 
 ### Digital Twin: working OpenVPN twin deploy
 

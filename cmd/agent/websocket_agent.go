@@ -113,6 +113,36 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		logger.Info("Health recovery and peer health reporter started for WireGuard, OpenVPN and IPSec overlay")
 	}()
 
+	// Periodic self-heal of exit-namespace return routes.
+	// RefreshAllNamespaceReturnRoutes is idempotent — it only adds routes
+	// that are missing. This is the standing guarantee that a VPN client
+	// interface created AFTER an exit namespace was built still gets its
+	// subnet's return route into every static exit / shield / domain-route
+	// namespace, without depending on any single interface-create event
+	// firing (the create paths are many and easy to miss). The boot
+	// startup sequence already applies routes once per namespace; this
+	// keeps them converged for interfaces added while the agent runs.
+	go func() {
+		// Let the startup sequence finish restoring namespaces first.
+		select {
+		case <-agent.ctx.Done():
+			return
+		case <-time.After(3 * time.Minute):
+		}
+		agent.overlayStartup.RefreshAllNamespaceReturnRoutes()
+
+		ticker := time.NewTicker(5 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-agent.ctx.Done():
+				return
+			case <-ticker.C:
+				agent.overlayStartup.RefreshAllNamespaceReturnRoutes()
+			}
+		}
+	}()
+
 	return agent
 }
 
