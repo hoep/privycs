@@ -30,6 +30,13 @@ func (g *Gateway) registerInterfaceTwinRoutes(router *mux.Router, authMiddleware
 		authMiddleware.CORSMiddleware(
 			authMiddleware.RequireAdmin(g.HandleGetInterfaceTwinStatus))).Methods("GET", "OPTIONS")
 
+	// All twin links with resolved interface names — the overlay the
+	// interface lists (unified + per-protocol) read to render the
+	// twin-pair connector pill.
+	router.HandleFunc("/api/v1/interfaces/twins",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireAdmin(g.HandleListInterfaceTwins))).Methods("GET", "OPTIONS")
+
 	// Global digital-twin autosync settings (single row, hot-tunable).
 	router.HandleFunc("/api/v1/interfaces/twin/settings",
 		authMiddleware.CORSMiddleware(

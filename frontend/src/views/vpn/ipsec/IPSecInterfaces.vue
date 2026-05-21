@@ -430,6 +430,8 @@
                     <div class="flex items-center gap-2">
                       <StrongSwanIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                       <span class="text-sm font-medium text-text">{{ iface.interface_name }}</span>
+                      <TwinChipMenu v-if="twinFor('ipsec', iface.id)" :link="twinFor('ipsec', iface.id)"
+                        @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
@@ -626,6 +628,10 @@
 
               <!-- Name -->
               <h3 class="mt-4 text-sm font-medium text-text">{{ iface.interface_name }}</h3>
+              <div v-if="twinFor('ipsec', iface.id)" class="mt-1 flex min-w-0 justify-center">
+                <TwinChipMenu :link="twinFor('ipsec', iface.id)"
+                  @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
+              </div>
 
               <!-- Agent Badge -->
               <span class="mt-1 inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-text-secondary ring-1 ring-inset ring-border mx-auto">
@@ -844,6 +850,10 @@ import {
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
 import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
+import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
+import { useTwinLinks } from '@/composables/useTwinLinks'
+import { useRouter } from 'vue-router'
+import { apiRequest } from '@/config/api'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
 import {
   getIPSecInterfaces,
@@ -853,6 +863,45 @@ import {
 } from '@/services/ipsecApi'
 
 const toast = useToast()
+const router = useRouter()
+
+// Digital-twin link overlay + pill handlers. The twin-pair connector
+// pill emits fully-resolved payloads keyed by the clone interface id.
+const { refresh: refreshTwinLinks, twinFor } = useTwinLinks()
+
+const openTwinGap = ({ parentId, cloneId }) => {
+  const query = {}
+  if (parentId) query.parent = parentId
+  if (cloneId) query.clone = cloneId
+  router.push({ path: '/vpn/unified/connections/gap-analyzer', query })
+}
+const toggleTwinAutosync = async ({ protocol, cloneId, next }) => {
+  try {
+    await apiRequest('/api/v1/interfaces/twin/autosync', {
+      method: 'POST',
+      data: { protocol, clone_interface_id: cloneId, autosync: next }
+    })
+    toast.success(`Autosync ${next ? 'enabled' : 'disabled'} for this twin`)
+    await refreshTwinLinks()
+  } catch (e) {
+    toast.error(e?.message || 'Failed to change autosync')
+  }
+}
+const unlinkTwin = async ({ protocol, cloneId }) => {
+  if (!window.confirm('Unlink this digital twin?\n\nThe clone interface and all its peers/clients stay intact and become editable again; autosync stops. This does not delete anything.')) {
+    return
+  }
+  try {
+    await apiRequest('/api/v1/interfaces/twin/unlink', {
+      method: 'POST',
+      data: { protocol, clone_interface_id: cloneId }
+    })
+    toast.success('Twin unlinked — clone released and kept intact')
+    await refreshTwinLinks()
+  } catch (e) {
+    toast.error(e?.message || 'Failed to unlink twin')
+  }
+}
 
 // State
 const loading = ref(false)
@@ -952,6 +1001,7 @@ async function fetchInterfaces() {
 
     const response = await getIPSecInterfaces(params)
     interfaces.value = response.interfaces || []
+    refreshTwinLinks()
   } catch (error) {
     console.error('Failed to fetch interfaces:', error)
     toast.error('Failed to load IPSec interfaces')

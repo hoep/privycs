@@ -425,9 +425,11 @@
                     <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-info-500" />
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <span class="font-medium text-text">{{ iface.interface_name }}</span>
-                    <TwinChipMenu v-if="iface.twin_role" :iface="iface"
-                      @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
+                    <div class="flex items-center gap-2">
+                      <span class="font-medium text-text">{{ iface.interface_name }}</span>
+                      <TwinChipMenu v-if="twinFor(iface.protocol, iface.id)" :link="twinFor(iface.protocol, iface.id)"
+                        @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
+                    </div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
                     {{ iface.agent_id }}
@@ -637,8 +639,8 @@
 
               <!-- Interface Name -->
               <h3 class="mt-6 text-sm font-semibold text-text">{{ iface.interface_name }}</h3>
-              <div v-if="iface.twin_role" class="mt-1 flex justify-center">
-                <TwinChipMenu :iface="iface"
+              <div v-if="twinFor(iface.protocol, iface.id)" class="mt-1 flex min-w-0 justify-center">
+                <TwinChipMenu :link="twinFor(iface.protocol, iface.id)"
                   @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
               </div>
 
@@ -1044,63 +1046,54 @@ import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeMod
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
 import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
+import { useTwinLinks } from '@/composables/useTwinLinks'
 
 const router = useRouter()
 
-// Resolve the clone interface id of a twin pair from either chip side.
-// Source-with-multiple-clones has counterpart 0 -> manage per clone.
-const twinCloneId = (iface) =>
-  iface.twin_role === 'clone' ? iface.id : iface.twin_counterpart_id
+// Digital-twin link overlay — resolves each interface to its twin role
+// and named counterpart(s) for the twin-pair connector pill.
+const { refresh: refreshTwinLinks, twinFor } = useTwinLinks()
 
-const toggleTwinAutosync = async (iface) => {
-  const cloneId = twinCloneId(iface)
-  if (!cloneId) {
-    showToast('This source has multiple clones — toggle autosync from each clone chip', 'warning')
-    return
-  }
-  const next = !iface.twin_autosync
+// The pill emits fully-resolved payloads (it knows both sides of the
+// pair, including which clone of a 1:N source an action targets), so
+// these handlers just issue the API call. Every twin API is keyed by
+// the clone interface id.
+const toggleTwinAutosync = async ({ protocol, cloneId, next }) => {
   try {
     await apiRequest('/api/v1/interfaces/twin/autosync', {
       method: 'POST',
-      data: { protocol: iface.protocol, clone_interface_id: cloneId, autosync: next }
+      data: { protocol, clone_interface_id: cloneId, autosync: next }
     })
     showToast(`Autosync ${next ? 'enabled' : 'disabled'} for this twin`, 'success')
+    await refreshTwinLinks()
     await fetchInterfaces()
   } catch (e) {
     showToast(e?.message || 'Failed to change autosync', 'error')
   }
 }
 
-const unlinkTwin = async (iface) => {
-  const cloneId = twinCloneId(iface)
-  if (!cloneId) {
-    showToast('This source has multiple clones — unlink from each clone chip', 'warning')
-    return
-  }
+const unlinkTwin = async ({ protocol, cloneId }) => {
   if (!window.confirm('Unlink this digital twin?\n\nThe clone interface and all its peers/clients stay intact and become editable again; autosync stops. This does not delete anything.')) {
     return
   }
   try {
     await apiRequest('/api/v1/interfaces/twin/unlink', {
       method: 'POST',
-      data: { protocol: iface.protocol, clone_interface_id: cloneId }
+      data: { protocol, clone_interface_id: cloneId }
     })
     showToast('Twin unlinked — clone released and kept intact', 'success')
+    await refreshTwinLinks()
     await fetchInterfaces()
   } catch (e) {
     showToast(e?.message || 'Failed to unlink twin', 'error')
   }
 }
 
-// Twin chip → open the Gap Analyzer pre-selected on this twin pair.
-const openTwinGap = (iface) => {
-  if (!iface || !iface.twin_role) return
-  let parent, clone
-  if (iface.twin_role === 'clone') { parent = iface.twin_counterpart_id; clone = iface.id }
-  else { parent = iface.id; clone = iface.twin_counterpart_id }
+// Open the Gap Analyzer pre-selected on this twin pair.
+const openTwinGap = ({ parentId, cloneId }) => {
   const query = {}
-  if (parent) query.parent = parent
-  if (clone) query.clone = clone
+  if (parentId) query.parent = parentId
+  if (cloneId) query.clone = cloneId
   router.push({ path: '/vpn/unified/connections/gap-analyzer', query })
 }
 const { showToast } = useToast()
@@ -1389,6 +1382,9 @@ const fetchInterfaces = async () => {
     interfaces.value = response?.interfaces || []
     pagination.value.total = response?.total || 0
     pagination.value.totalPages = response?.total_pages || 1
+    // Refresh the twin-link overlay alongside the interface list
+    // (non-blocking — the pills appear when it resolves).
+    refreshTwinLinks()
   } catch (err) {
     console.error('Failed to fetch interfaces:', err)
     error.value = err.message || 'Failed to load interfaces'

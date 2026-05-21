@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"time"
 )
 
 // ============================================================================
@@ -277,4 +278,88 @@ func touchTwinSyncStatus(ctx context.Context, db *sql.DB, twinID int, status, de
 		UPDATE interface_twins
 		SET last_sync_at = now(), last_sync_status = $1, last_sync_detail = $2
 		WHERE id = $3`, status, detail, twinID)
+}
+
+// ============================================================================
+// TWIN-LINK OVERVIEW (read model for the interface-list pair pill)
+// ============================================================================
+
+// TwinLinkNamed is an interface_twins row with BOTH interface names
+// resolved. It is the read model behind GET /api/v1/interfaces/twins,
+// the overlay the interface lists (unified + per-protocol) read to
+// render the twin-pair connector — those per-protocol DTOs carry no
+// twin fields of their own.
+type TwinLinkNamed struct {
+	TwinID              int        `json:"twin_id"`
+	Protocol            string     `json:"protocol"`
+	SourceInterfaceID   int        `json:"source_interface_id"`
+	SourceInterfaceName string     `json:"source_interface_name"`
+	CloneInterfaceID    int        `json:"clone_interface_id"`
+	CloneInterfaceName  string     `json:"clone_interface_name"`
+	Autosync            bool       `json:"autosync"`
+	LastSyncAt          *time.Time `json:"last_sync_at,omitempty"`
+	LastSyncStatus      string     `json:"last_sync_status,omitempty"`
+}
+
+// twinInterfaceName resolves an interface id to its name in the
+// protocol-specific table. Returns "" when the interface is gone — the
+// caller renders a placeholder rather than failing the whole list.
+func twinInterfaceName(ctx context.Context, db *sql.DB, protocol string, id int) string {
+	if db == nil || id == 0 {
+		return ""
+	}
+	var table string
+	switch protocol {
+	case "wireguard":
+		table = "wireguard_interfaces"
+	case "openvpn":
+		table = "openvpn_interfaces"
+	case "ipsec":
+		table = "ipsec_interfaces"
+	default:
+		return ""
+	}
+	// table comes from the fixed switch above — no injection surface.
+	var name string
+	_ = db.QueryRowContext(ctx,
+		"SELECT interface_name FROM "+table+" WHERE id = $1", id).Scan(&name)
+	return name
+}
+
+// listAllTwinsWithNames returns every twin link with both interface
+// names resolved. Twin counts are small (one row per managed clone), so
+// per-row name lookups are cheap and keep the join out of the three
+// protocol-specific id namespaces a single SQL JOIN cannot span.
+func listAllTwinsWithNames(ctx context.Context, db *sql.DB) ([]TwinLinkNamed, error) {
+	if db == nil {
+		return []TwinLinkNamed{}, nil
+	}
+	rows, err := db.QueryContext(ctx, `
+		SELECT id, protocol, source_interface_id, clone_interface_id,
+		       autosync, last_sync_at, last_sync_status
+		FROM interface_twins
+		ORDER BY protocol, source_interface_id, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []TwinLinkNamed{}
+	for rows.Next() {
+		var t TwinLinkNamed
+		var lastAt sql.NullTime
+		var lastStatus sql.NullString
+		if err := rows.Scan(&t.TwinID, &t.Protocol, &t.SourceInterfaceID,
+			&t.CloneInterfaceID, &t.Autosync, &lastAt, &lastStatus); err != nil {
+			continue
+		}
+		if lastAt.Valid {
+			at := lastAt.Time
+			t.LastSyncAt = &at
+		}
+		t.LastSyncStatus = lastStatus.String
+		t.SourceInterfaceName = twinInterfaceName(ctx, db, t.Protocol, t.SourceInterfaceID)
+		t.CloneInterfaceName = twinInterfaceName(ctx, db, t.Protocol, t.CloneInterfaceID)
+		out = append(out, t)
+	}
+	return out, rows.Err()
 }

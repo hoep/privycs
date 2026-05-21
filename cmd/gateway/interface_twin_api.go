@@ -198,3 +198,22 @@ func (g *Gateway) finalizeTwinLink(jobID string, sourceInterfaceID int, protocol
 	}
 	logger.Warning("[InterfaceTwin] Clone job %s did not complete within 15m — no twin link recorded", jobID)
 }
+
+// HandleListInterfaceTwins returns every digital-twin link with both
+// interface names resolved. GET /api/v1/interfaces/twins — the overview
+// the interface lists overlay to render the twin-pair connector pill,
+// in the unified view AND the per-protocol (WireGuard/OpenVPN/IPSec)
+// interface views whose DTOs carry no twin fields of their own.
+func (g *Gateway) HandleListInterfaceTwins(w http.ResponseWriter, r *http.Request) {
+	if g.dbManager == nil || g.dbManager.GetDB() == nil {
+		respondWithError(w, http.StatusInternalServerError, "Database not available", nil)
+		return
+	}
+	twins, err := listAllTwinsWithNames(r.Context(), g.dbManager.GetDB())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "failed to list twin links: "+err.Error(), nil)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "twins": twins})
+}

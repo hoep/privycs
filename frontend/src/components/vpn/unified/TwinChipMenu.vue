@@ -1,43 +1,79 @@
 <template>
-  <Menu as="span" class="relative inline-block ml-2 align-middle">
+  <!--
+    Digital-twin pair connector. The pill reads parent  ∞  clone
+    left-to-right: the source interface on the left, the managed clone
+    on the right, the infinity glyph between them as the twin marker.
+    The CURRENT interface's own side is bold, the counterpart dimmed —
+    so the same pill on the source row and on the clone row instantly
+    shows which half you are looking at. A 1:N source collapses the
+    right side to an "N clones" count; the menu then lists each clone.
+  -->
+  <Menu as="span" class="relative inline-block max-w-full align-middle">
     <MenuButton
-      :title="iface.twin_role === 'clone' ? 'Managed twin clone' : 'Twin source'"
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-primary-900/20 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900/40 transition-colors">
-      <ArrowsRightLeftIcon class="h-3 w-3 mr-1" />twin {{ iface.twin_role }}
+      :title="pillTitle"
+      class="inline-flex max-w-full items-center gap-1 rounded-full border border-primary-600/20 bg-primary-50 px-2 py-0.5 text-xs font-medium transition-colors hover:bg-primary-100 dark:border-primary-400/25 dark:bg-primary-900/20 dark:hover:bg-primary-900/40"
+    >
       <span
-        :class="[
-          'ml-1 inline-block h-1.5 w-1.5 rounded-full',
-          iface.twin_autosync ? 'bg-success-500' : 'bg-text-tertiary/40'
-        ]"
-        :title="iface.twin_autosync ? 'autosync on' : 'autosync off'"
-      />
+        :title="leftLabel"
+        :class="['min-w-0 max-w-[7rem] truncate', leftBold ? 'font-semibold text-text' : 'text-text-secondary']"
+      >{{ leftLabel }}</span>
+      <span class="relative mx-0.5 inline-flex flex-shrink-0 items-center justify-center">
+        <span class="text-sm font-bold leading-none text-primary-600 dark:text-primary-400">&#8734;</span>
+        <span
+          class="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full ring-2 ring-primary-50 dark:ring-primary-900/20"
+          :class="autosyncActive ? 'bg-success-500' : 'bg-text-tertiary/50'"
+          :title="autosyncActive ? 'autosync on' : 'autosync off'"
+        />
+      </span>
+      <span
+        :title="rightLabel"
+        :class="['min-w-0 max-w-[7rem] truncate', rightBold ? 'font-semibold text-text' : 'text-text-secondary']"
+      >{{ rightLabel }}</span>
     </MenuButton>
     <transition
       enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100"
-      leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-      <MenuItems class="absolute left-0 z-20 mt-1 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg focus:outline-none">
-        <div class="py-1">
+      leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95"
+    >
+      <MenuItems class="absolute left-0 z-20 mt-1 w-64 origin-top-left divide-y divide-border rounded-md border border-border bg-surface shadow-lg focus:outline-none">
+        <!-- Relationship summary -->
+        <div class="px-3 py-2">
+          <p class="text-xs font-semibold text-text">{{ headerTitle }}</p>
+          <p class="mt-0.5 text-[11px] leading-tight text-text-secondary">{{ headerSubtitle }}</p>
+        </div>
+        <!-- One action group per counterpart (1:1 -> a single group) -->
+        <div v-for="cp in link.counterparts" :key="cp.twinId" class="py-1">
+          <div v-if="multi" class="flex items-center gap-1.5 px-3 pb-0.5 pt-1">
+            <span class="min-w-0 flex-1 truncate text-xs font-semibold text-text" :title="cp.interfaceName">
+              {{ displayName(cp) }}
+            </span>
+            <span class="inline-flex flex-shrink-0 items-center gap-1 text-[10px] text-text-secondary">
+              <span class="h-1.5 w-1.5 rounded-full" :class="cp.autosync ? 'bg-success-500' : 'bg-text-tertiary/50'" />
+              {{ cp.autosync ? 'sync on' : 'sync off' }}
+            </span>
+          </div>
           <MenuItem v-slot="{ active }">
-            <button type="button" @click="$emit('open', iface)"
-              :class="[active ? 'bg-surface-tertiary' : '', 'flex w-full items-center px-3 py-2 text-sm text-text']">
+            <button
+              type="button" @click="emitOpen(cp)"
+              :class="[active ? 'bg-surface-tertiary' : '', 'flex w-full items-center px-3 py-2 text-sm text-text']"
+            >
               <ArrowsRightLeftIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-4']" />
               Open Gap Analyzer
             </button>
           </MenuItem>
-        </div>
-        <div class="py-1">
           <MenuItem v-slot="{ active }">
-            <button type="button" @click="$emit('toggle-autosync', iface)"
-              :class="[active ? 'bg-surface-tertiary' : '', 'flex w-full items-center px-3 py-2 text-sm text-text']">
+            <button
+              type="button" @click="emitToggle(cp)"
+              :class="[active ? 'bg-surface-tertiary' : '', 'flex w-full items-center px-3 py-2 text-sm text-text']"
+            >
               <BoltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-4']" />
-              {{ iface.twin_autosync ? 'Disable autosync' : 'Enable autosync' }}
+              {{ cp.autosync ? 'Disable autosync' : 'Enable autosync' }}
             </button>
           </MenuItem>
-        </div>
-        <div class="py-1">
           <MenuItem v-slot="{ active }">
-            <button type="button" @click="$emit('unlink', iface)"
-              :class="[active ? 'bg-error-50 dark:bg-error-900/20' : '', 'flex w-full items-center px-3 py-2 text-sm text-error-700 dark:text-error-300']">
+            <button
+              type="button" @click="emitUnlink(cp)"
+              :class="[active ? 'bg-error-50 dark:bg-error-900/20' : '', 'flex w-full items-center px-3 py-2 text-sm text-error-700 dark:text-error-300']"
+            >
               <LinkSlashIcon class="mr-3 size-4" />
               Unlink twin (keep clone)
             </button>
@@ -49,9 +85,65 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { ArrowsRightLeftIcon, BoltIcon, LinkSlashIcon } from '@heroicons/vue/24/outline'
 
-defineProps({ iface: { type: Object, required: true } })
-defineEmits(['open', 'toggle-autosync', 'unlink'])
+// link is the resolved descriptor from useTwinLinks().twinFor():
+//   { role: 'source'|'clone', protocol, selfId, selfName,
+//     counterparts: [{ interfaceId, interfaceName, autosync, twinId, lastSyncStatus }] }
+const props = defineProps({ link: { type: Object, required: true } })
+const emit = defineEmits(['open', 'toggle-autosync', 'unlink'])
+
+const isClone = computed(() => props.link.role === 'clone')
+const multi = computed(() => props.link.counterparts.length > 1)
+
+const displayName = (cp) => cp.interfaceName || `interface #${cp.interfaceId}`
+const selfLabel = computed(() => props.link.selfName || `interface #${props.link.selfId}`)
+const counterpartLabel = computed(() => {
+  const cps = props.link.counterparts
+  if (cps.length === 1) return displayName(cps[0])
+  return `${cps.length} clones`
+})
+
+// Pair pill reads parent (source) on the left, clone on the right.
+const leftLabel = computed(() => (isClone.value ? counterpartLabel.value : selfLabel.value))
+const rightLabel = computed(() => (isClone.value ? selfLabel.value : counterpartLabel.value))
+const leftBold = computed(() => !isClone.value) // source occupies the left side
+const rightBold = computed(() => isClone.value) // clone occupies the right side
+
+// Green only when every counterpart syncs; the menu carries per-clone truth.
+const autosyncActive = computed(
+  () => props.link.counterparts.length > 0 && props.link.counterparts.every((c) => c.autosync)
+)
+
+const headerTitle = computed(() => (isClone.value ? 'Managed twin clone' : 'Twin source'))
+const headerSubtitle = computed(() => {
+  if (isClone.value) return `Read-only mirror of ${counterpartLabel.value} — edit the source`
+  return multi.value
+    ? `Source of ${props.link.counterparts.length} managed clones`
+    : `Mirrored by ${counterpartLabel.value}`
+})
+const pillTitle = computed(() =>
+  isClone.value
+    ? `Digital twin — this interface mirrors ${counterpartLabel.value}`
+    : `Digital twin — mirrored by ${counterpartLabel.value}`
+)
+
+// Resolve the parent/clone interface ids for a given counterpart row.
+// Every twin API call is keyed by the clone interface id.
+function pairFor(cp) {
+  return isClone.value
+    ? { parentId: cp.interfaceId, cloneId: props.link.selfId }
+    : { parentId: props.link.selfId, cloneId: cp.interfaceId }
+}
+function emitOpen(cp) {
+  emit('open', pairFor(cp))
+}
+function emitToggle(cp) {
+  emit('toggle-autosync', { protocol: props.link.protocol, cloneId: pairFor(cp).cloneId, next: !cp.autosync })
+}
+function emitUnlink(cp) {
+  emit('unlink', { protocol: props.link.protocol, cloneId: pairFor(cp).cloneId })
+}
 </script>

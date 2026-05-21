@@ -335,6 +335,8 @@
                   <div class="flex items-center gap-2">
                     <component :is="getRoleIcon(iface)" class="h-5 w-5" :class="getRoleIconColor(iface)" />
                     <span class="text-sm font-medium text-text">{{ iface.interface_name }}</span>
+                    <TwinChipMenu v-if="twinFor('openvpn', iface.id)" :link="twinFor('openvpn', iface.id)"
+                      @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
                   </div>
                 </td>
                 <td class="whitespace-nowrap px-3 py-4 text-sm">
@@ -515,6 +517,10 @@
 
             <!-- Interface Name -->
             <h3 class="mt-6 text-sm font-semibold text-text text-center">{{ iface.interface_name }}</h3>
+            <div v-if="twinFor('openvpn', iface.id)" class="mt-1 flex min-w-0 justify-center">
+              <TwinChipMenu :link="twinFor('openvpn', iface.id)"
+                @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
+            </div>
 
             <dl class="mt-1 flex grow flex-col justify-between">
               <!-- Agent ID -->
@@ -1150,6 +1156,8 @@ import { useToast } from '@/composables/useToast'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
+import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
+import { useTwinLinks } from '@/composables/useTwinLinks'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
@@ -1157,6 +1165,45 @@ import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 const { showConfirm, showAlert } = useDialog()
 const { showToast } = useToast()
 const router = useRouter()
+
+// Digital-twin link overlay + pill handlers. The twin-pair connector
+// pill emits fully-resolved payloads (it knows both sides of the pair),
+// so these handlers just issue the API call — keyed by the clone id.
+const { refresh: refreshTwinLinks, twinFor } = useTwinLinks()
+
+const openTwinGap = ({ parentId, cloneId }) => {
+  const query = {}
+  if (parentId) query.parent = parentId
+  if (cloneId) query.clone = cloneId
+  router.push({ path: '/vpn/unified/connections/gap-analyzer', query })
+}
+const toggleTwinAutosync = async ({ protocol, cloneId, next }) => {
+  try {
+    await apiRequest('/api/v1/interfaces/twin/autosync', {
+      method: 'POST',
+      data: { protocol, clone_interface_id: cloneId, autosync: next }
+    })
+    showToast(`Autosync ${next ? 'enabled' : 'disabled'} for this twin`, 'success')
+    await refreshTwinLinks()
+  } catch (e) {
+    showToast(e?.message || 'Failed to change autosync', 'error')
+  }
+}
+const unlinkTwin = async ({ protocol, cloneId }) => {
+  if (!window.confirm('Unlink this digital twin?\n\nThe clone interface and all its peers/clients stay intact and become editable again; autosync stops. This does not delete anything.')) {
+    return
+  }
+  try {
+    await apiRequest('/api/v1/interfaces/twin/unlink', {
+      method: 'POST',
+      data: { protocol, clone_interface_id: cloneId }
+    })
+    showToast('Twin unlinked — clone released and kept intact', 'success')
+    await refreshTwinLinks()
+  } catch (e) {
+    showToast(e?.message || 'Failed to unlink twin', 'error')
+  }
+}
 
 // Exit Pool Config Modal state
 const showExitPoolConfigModal = ref(false)
@@ -1596,6 +1643,7 @@ const loadInterfaces = async () => {
 
     if (response && response.interfaces) {
       interfaces.value = response.interfaces || []
+      refreshTwinLinks()
       stats.value.total = response.total || 0
 
       stats.value.active = interfaces.value.filter(i => i.status === 'active').length

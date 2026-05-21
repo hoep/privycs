@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.68 (2026-05-19) -- Current Release
+## v0.8.4.69 (2026-05-21) -- Current Release
+
+### Digital Twin: pair-connector visual, per-protocol display, 1:N support
+
+Twin links are now drawn as a connector between the two interfaces and
+appear in every interface view.
+
+- The twin indicator is now a pair connector that names both ends --
+  the source interface, an infinity glyph, then the clone -- instead of
+  a plain "twin source / twin clone" badge. The interface's own side is
+  emphasised, so the same connector on the source row and on the clone
+  row shows at a glance which half is being viewed.
+- Twin links now also render in the per-protocol OpenVPN and IPSec
+  interface lists (table and card view), not only in the unified
+  interface view.
+- A source interface linked to multiple clones is now fully manageable
+  from the source side: the connector shows the clone count and its
+  menu lists every clone with its own Gap Analyzer, autosync toggle and
+  unlink actions. Previously a multi-clone source could only be managed
+  from each individual clone.
+- New read-only endpoint GET /api/v1/interfaces/twins returns all twin
+  links with both interface names resolved; the interface lists overlay
+  it to draw the connector.
+
+Gateway update required. Agent unaffected. No schema change.
+
+---
+
+## v0.8.4.68 (2026-05-19)
 
 ### Digital Twin: full OpenVPN/IPSec certificate parity + IPSec key-at-rest encryption
 
