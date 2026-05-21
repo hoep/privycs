@@ -4,7 +4,32 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.81 (2026-05-21) -- Current Release
+## v0.8.4.82 (2026-05-21) -- Current Release
+
+### Fix: IPSec — disable the legacy strongSwan daemon (split-brain)
+
+#### What
+
+On a host where both strongSwan service units were running -- the
+legacy strongswan-starter alongside the swanctl-based strongswan --
+IPSec clients could not connect: every attempt was rejected at the
+first handshake step with "no proposal chosen". The two daemons split
+the work between them -- one held the loaded VPN connections, the other
+held the UDP listener sockets -- so an incoming connection reached a
+daemon that had no configuration to match it against.
+
+The agent now disables the legacy strongswan-starter service whenever
+it loads an IPSec configuration, so a single swanctl daemon is
+authoritative for both the connections and the sockets.
+
+#### Notes
+
+The agent updates itself automatically and applies this on its next
+IPSec deployment; there is no schema change and no action required.
+
+---
+
+## v0.8.4.81 (2026-05-21)
 
 ### Fix: OpenVPN client deletion in the unified view; modal confirm dialogs
 

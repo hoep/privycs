@@ -1681,10 +1681,30 @@ func sanitizeConnName(identity string) string {
 	return s
 }
 
+// ensureSingleStrongSwanDaemon disables the legacy strongswan-starter
+// service. Debian ships both strongswan-starter (the ipsec.conf charon)
+// and strongswan (the swanctl charon-systemd). If both run, the
+// swanctl-loaded connections land in one charon while the UDP 500/4500
+// sockets are held by the other — a split brain where every IKE_SA_INIT
+// is answered with NO_PROPOSAL_CHOSEN and no client can connect. The
+// agent drives IPSec purely via swanctl, so the starter daemon must
+// never run. Best-effort: the unit is often absent or already disabled.
+func ensureSingleStrongSwanDaemon() {
+	if output, err := execCommand("systemctl", "disable", "--now", "strongswan-starter").CombinedOutput(); err != nil {
+		logger.Debug("IPSec: strongswan-starter disable (best-effort): %v - %s", err, string(output))
+	} else {
+		logger.Info("IPSec: disabled legacy strongswan-starter (swanctl charon is authoritative)")
+	}
+}
+
 func loadSwanctlConfig() error {
 	if err := security.ValidateCommand("sudo"); err != nil {
 		return err
 	}
+
+	// A second strongSwan daemon would split-brain the vici socket and
+	// the UDP listeners — keep only the swanctl charon.
+	ensureSingleStrongSwanDaemon()
 
 	cmdArgs := []string{"--load-all"}
 	if err := security.ValidateArguments(cmdArgs); err != nil {
