@@ -4,7 +4,44 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.69 (2026-05-21) -- Current Release
+## v0.8.4.70 (2026-05-21) -- Current Release
+
+### Digital Twin: working IPSec twin + twin-pill UI fixes
+
+The IPSec digital twin is now functional, and the twin connector pill
+has follow-up UI fixes.
+
+IPSec twin (gateway-only; no agent update):
+- IPSec autosync had never run: the engine's connection-enumeration
+  query referenced a column that does not exist and silently returned
+  nothing. It now enumerates connections correctly. The same defect
+  had also disabled OpenVPN autosync, which is fixed as well.
+- A twin clone previously deployed a near-empty configuration to the
+  agent, leaving the cloned IPSec interface with an all-default,
+  non-working swanctl config. The clone now reuses the full
+  interface-deploy path and receives the complete configuration --
+  certificates, address pools, proposals, PSK/PPK and EAP users.
+- Autosync now propagates IPSec connection additions, removals and
+  in-place field edits, plus interface-level configuration changes, to
+  the clone by regenerating its swanctl config.
+- Connection PSK and EAP secrets are now re-encrypted for the target
+  agent on a cross-agent twin instead of being copied unusable; a
+  re-encryption failure now aborts the clone instead of being ignored.
+- request_virtual_ip is no longer dropped when a connection is cloned.
+
+Twin connector pill:
+- Fixed a false "Failed to create interface" error shown after
+  starting a digital-twin clone -- the clone job had in fact started.
+- The connector pill now renders on a centred second line under the
+  interface name in every interface table.
+- The pill now also appears in the WireGuard interface view, not only
+  the unified and per-protocol OpenVPN / IPSec views.
+
+Gateway update required. Agent unaffected. No schema change.
+
+---
+
+## v0.8.4.69 (2026-05-21)
 
 ### Digital Twin: pair-connector visual, per-protocol display, 1:N support
 

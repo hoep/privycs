@@ -414,9 +414,13 @@
                     {{ iface.agent_id }}
                   </td>
                   <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
-                    <div class="flex items-center gap-1.5">
-                      <component :is="getRoleIcon(iface)" class="h-4 w-4 flex-shrink-0" :class="getRoleIconColor(iface)" />
-                      <span class="text-xs font-medium text-text">{{ iface.interface_name }}</span>
+                    <div class="flex flex-col items-center gap-1">
+                      <div class="flex items-center gap-1.5">
+                        <component :is="getRoleIcon(iface)" class="h-4 w-4 flex-shrink-0" :class="getRoleIconColor(iface)" />
+                        <span class="text-xs font-medium text-text">{{ iface.interface_name }}</span>
+                      </div>
+                      <TwinChipMenu v-if="twinFor('wireguard', iface.id)" :link="twinFor('wireguard', iface.id)"
+                        @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
@@ -623,6 +627,10 @@
 
               <!-- Interface Name -->
               <h3 class="mt-6 text-sm font-semibold text-text">{{ iface.interface_name }}</h3>
+              <div v-if="twinFor('wireguard', iface.id)" class="mt-1 flex min-w-0 justify-center">
+                <TwinChipMenu :link="twinFor('wireguard', iface.id)"
+                  @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
+              </div>
 
               <dl class="mt-1 flex grow flex-col justify-between">
                 <!-- Agent ID -->
@@ -1046,6 +1054,8 @@ import InterfaceSetupWizard from '@/components/interfaces/InterfaceSetupWizard.v
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
+import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
+import { useTwinLinks } from '@/composables/useTwinLinks'
 
 const { showToast } = useToast()
 
@@ -1079,6 +1089,44 @@ const interfaceTypes = [
 ]
 
 const router = useRouter()
+
+// Digital-twin link overlay + pill handlers. The twin-pair connector
+// pill emits fully-resolved payloads keyed by the clone interface id.
+const { refresh: refreshTwinLinks, twinFor } = useTwinLinks()
+
+const openTwinGap = ({ parentId, cloneId }: any) => {
+  const query: Record<string, any> = {}
+  if (parentId) query.parent = parentId
+  if (cloneId) query.clone = cloneId
+  router.push({ path: '/vpn/unified/connections/gap-analyzer', query })
+}
+const toggleTwinAutosync = async ({ protocol, cloneId, next }: any) => {
+  try {
+    await apiRequest('/api/v1/interfaces/twin/autosync', {
+      method: 'POST',
+      data: { protocol, clone_interface_id: cloneId, autosync: next }
+    })
+    showToast(`Autosync ${next ? 'enabled' : 'disabled'} for this twin`, 'success')
+    await refreshTwinLinks()
+  } catch (e: any) {
+    showToast(e?.message || 'Failed to change autosync', 'error')
+  }
+}
+const unlinkTwin = async ({ protocol, cloneId }: any) => {
+  if (!window.confirm('Unlink this digital twin?\n\nThe clone interface and all its peers/clients stay intact and become editable again; autosync stops. This does not delete anything.')) {
+    return
+  }
+  try {
+    await apiRequest('/api/v1/interfaces/twin/unlink', {
+      method: 'POST',
+      data: { protocol, clone_interface_id: cloneId }
+    })
+    showToast('Twin unlinked — clone released and kept intact', 'success')
+    await refreshTwinLinks()
+  } catch (e: any) {
+    showToast(e?.message || 'Failed to unlink twin', 'error')
+  }
+}
 
 const interfaces = ref<WireGuardInterface[]>([])
 const loading = ref(false)
@@ -1708,6 +1756,7 @@ const loadInterfaces = async () => {
     const data = await apiRequest('/api/v1/interfaces')
     // API returns array directly (not wrapped in object)
     interfaces.value = Array.isArray(data) ? data : (data.interfaces || [])
+    refreshTwinLinks()
   } catch (err: any) {
     error.value = err.message || 'Failed to load interfaces'
     console.error('Failed to load interfaces:', err)

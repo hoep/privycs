@@ -425,7 +425,7 @@
                     <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-info-500" />
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-col items-center gap-1">
                       <span class="font-medium text-text">{{ iface.interface_name }}</span>
                       <TwinChipMenu v-if="twinFor(iface.protocol, iface.id)" :link="twinFor(iface.protocol, iface.id)"
                         @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
@@ -1730,24 +1730,30 @@ const fetchIPSecInterfaces = async () => {
 const handleInterfaceCreated = async (result) => {
   showAddInterfaceModal.value = false
 
-  const ifaceName = result?.data?.interface_name || 'interface'
+  // UnifiedAddInterfaceModal emits 'complete' with a {protocol, data}
+  // result that still needs the create call here. AddTwinModal emits
+  // 'created' with NO payload -- its clone job already started
+  // server-side, so there is nothing to create, only the refresh below.
+  if (result && result.protocol && result.data) {
+    const ifaceName = result?.data?.interface_name || 'interface'
 
-  try {
-    if (result.protocol === 'wireguard') {
-      const { createInterface } = await import('@/services/interfacesApi.js')
-      await createInterface(result.data)
-    } else if (result.protocol === 'openvpn') {
-      const { createOpenVPNInterface } = await import('@/services/openvpnApi.js')
-      await createOpenVPNInterface(result.data)
-    } else if (result.protocol === 'ipsec') {
-      const { createIPSecInterface } = await import('@/services/ipsecApi.js')
-      await createIPSecInterface(result.data)
+    try {
+      if (result.protocol === 'wireguard') {
+        const { createInterface } = await import('@/services/interfacesApi.js')
+        await createInterface(result.data)
+      } else if (result.protocol === 'openvpn') {
+        const { createOpenVPNInterface } = await import('@/services/openvpnApi.js')
+        await createOpenVPNInterface(result.data)
+      } else if (result.protocol === 'ipsec') {
+        const { createIPSecInterface } = await import('@/services/ipsecApi.js')
+        await createIPSecInterface(result.data)
+      }
+      showToast(`Interface "${ifaceName}" created successfully`, 'success')
+    } catch (err) {
+      console.error('Failed to create interface:', err)
+      const msg = err?.response?.data?.message || err?.message || 'Unknown error'
+      showToast(`Failed to create interface "${ifaceName}": ${msg}`, 'error')
     }
-    showToast(`Interface "${ifaceName}" created successfully`, 'success')
-  } catch (err) {
-    console.error('Failed to create interface:', err)
-    const msg = err?.response?.data?.message || err?.message || 'Unknown error'
-    showToast(`Failed to create interface "${ifaceName}": ${msg}`, 'error')
   }
 
   await Promise.all([

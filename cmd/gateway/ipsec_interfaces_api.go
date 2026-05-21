@@ -599,10 +599,59 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Resolve certificate file paths from DB for pubkey auth
-	localCerts, caCerts := g.resolveIPSecCertPaths(r.Context(), existing)
+	// Build the full ipsec_start_interface payload. Shared with the
+	// digital-twin deploy path (deployIPSecInterfaceToAgent) so a cloned
+	// interface renders a byte-identical, working swanctl config.
+	startData := g.buildIPSecStartPayload(r.Context(), existing, id)
 
-	// Send start command to agent with full config for rebuilding
+	msg := GatewayMessage{
+		Type:      "ipsec_start_interface",
+		AgentID:   existing.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data:      startData,
+	}
+
+	logger.Info("Sending ipsec_start_interface command for interface %s (eap: %v)", existing.InterfaceName, existing.EAPEnabled)
+	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		logger.Error("Failed to start IPSec interface on agent: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to start interface on agent", err)
+		return
+	}
+
+	if resp != nil && resp.Data != nil {
+		if success, _ := resp.Data["success"].(bool); !success {
+			errMsg, _ := resp.Data["error"].(string)
+			logger.Error("Agent reported failure: %s", errMsg)
+			respondWithError(w, http.StatusInternalServerError, "Interface start failed: "+errMsg, nil)
+			return
+		}
+	}
+
+	// Update status in database to 'active'
+	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "active"); err != nil {
+		logger.Warning("Failed to update interface status: %v", err)
+	}
+
+	g.logIPSecControlEvent(existing.AgentID, existing.InterfaceName, "start", r, true, "")
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Interface started successfully",
+	})
+}
+
+// buildIPSecStartPayload assembles the full ipsec_start_interface agent
+// payload (certs, pools, proposals, PSK/PPK, EAP users, TS overrides)
+// from a loaded interface row. Extracted from HandleStartIPSecInterface
+// so the digital-twin deploy path renders a byte-identical, working
+// swanctl config instead of the near-empty payload it sent before.
+func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInterface, id int) map[string]interface{} {
+	// Resolve certificate file paths from DB for pubkey auth
+	localCerts, caCerts := g.resolveIPSecCertPaths(ctx, existing)
+
 	startData := map[string]interface{}{
 		"interface_name": existing.InterfaceName,
 		"interface_id":   id,
@@ -631,27 +680,17 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		startData["pool_name"] = existing.InterfaceName + "-pool"
 		startData["pool_addrs"] = *existing.VirtualIPPool
 		// Use the DB-configured IPv6 pool when present; only fall back to
-		// auto-derivation when the column is empty. Previously this path
-		// ALWAYS auto-generated from v4, ignoring the configured value —
-		// strongSwan ended up handing out v6 addresses from a different
-		// subnet than the one the operator had set, with no warning.
-		// Observed 2026-05-06: ipsec_interfaces.virtual_ip_pool_ipv6 =
-		// fd63:43:45::/64, but swanctl had ipsShield1-pool-v6 addrs =
-		// fd0a:647e::/112 (auto-derived from 10.100.126.0/24). Routing
-		// worked because xfrm policy keyed on whatever VIP strongSwan
-		// actually assigned, but no source rule existed for fd63:43:45,
-		// breaking IPv6 connectivity for clients that the operator
-		// expected on that pool.
+		// auto-derivation when the column is empty.
 		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
 			startData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
 		} else if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
 			startData["pool_addrs_ipv6"] = ipv6Pool
 		}
 	}
-	if poolDNS := g.resolveIPSecPoolDNS(r.Context(), existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
+	if poolDNS := g.resolveIPSecPoolDNS(ctx, existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
 		startData["pool_dns"] = poolDNS
 	}
-	if dnsDomains := g.resolveIPSecPoolDNSDomains(r.Context()); len(dnsDomains) > 0 {
+	if dnsDomains := g.resolveIPSecPoolDNSDomains(ctx); len(dnsDomains) > 0 {
 		startData["pool_dns_domains"] = dnsDomains
 	}
 	if len(existing.IKEProposals) > 0 {
@@ -697,12 +736,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		startData["psk"] = *existing.PSKEncrypted
 	}
 	// Post-quantum safe (RFC 8784) PPK: decrypt the persisted secret with
-	// the gateway's master key and push the cleartext to the agent. The
-	// agent renders it into swanctl.conf as `0x`-prefixed hex inside a
-	// `ppk` secret block, plus `ppk_id` and `ppk_required = yes` on the
-	// local and remote auth blocks. Skipped silently if pq_safe is off
-	// or if the PPK material is somehow missing (defensive fallback to
-	// classical-only rather than refusing to start).
+	// the gateway's master key and push the cleartext to the agent.
 	if existing.PQSafe && existing.PPKID != nil && existing.PPKSecretEncrypted != nil {
 		decrypted, decErr := g.agentKeyManager.DecryptWithAnyAgentKey(existing.AgentID, *existing.PPKSecretEncrypted)
 		if decErr != nil {
@@ -731,7 +765,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	// EAP-MSCHAPv2 support for Windows IKEv2 clients
 	if existing.EAPEnabled {
 		startData["eap_enabled"] = true
-		eapUsers := g.getIPSecEAPUsers(r.Context(), id)
+		eapUsers := g.getIPSecEAPUsers(ctx, id)
 		if len(eapUsers) > 0 {
 			var users []map[string]string
 			for _, u := range eapUsers {
@@ -745,51 +779,47 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Query connections with bypass networks for per-identity TS narrowing.
-	// When bypass networks exist, the server must narrow local_ts to the CIDR complement
-	// so that clients (especially Windows) only install policy routes for non-bypass traffic.
-	connectionOverrides := g.buildIPSecConnectionTSOverrides(r.Context(), id)
+	connectionOverrides := g.buildIPSecConnectionTSOverrides(ctx, id)
 	if len(connectionOverrides) > 0 {
 		startData["connection_overrides"] = connectionOverrides
 		logger.Info("IPSec interface %s: including %d connection TS overrides for bypass networks", existing.InterfaceName, len(connectionOverrides))
 	}
+	return startData
+}
 
+// deployIPSecInterfaceToAgent (re)deploys a full IPSec interface config
+// to its agent: load the row, build the payload, send ipsec_start_interface
+// (create_config=true regenerates swanctl.conf and runs swanctl --load-all).
+// This is the reusable full-deploy the digital-twin clone + autosync use —
+// the agent has no working incremental ipsec_add_connection path, so a
+// connection change only reaches strongSwan via a full interface re-deploy.
+func (g *Gateway) deployIPSecInterfaceToAgent(ctx context.Context, interfaceID int) error {
+	existing, err := g.getIPSecInterfaceByID(ctx, interfaceID)
+	if err != nil {
+		return fmt.Errorf("load ipsec interface %d: %w", interfaceID, err)
+	}
+	agent := g.GetAgentByID(existing.AgentID)
+	if agent == nil {
+		return fmt.Errorf("agent %s not connected", existing.AgentID)
+	}
 	msg := GatewayMessage{
 		Type:      "ipsec_start_interface",
 		AgentID:   existing.AgentID,
 		Timestamp: time.Now(),
 		RequestID: uuid.New().String(),
-		Data:      startData,
+		Data:      g.buildIPSecStartPayload(ctx, existing, interfaceID),
 	}
-
-	logger.Info("Sending ipsec_start_interface command for interface %s (certs: %v, ca: %v, eap: %v)", existing.InterfaceName, localCerts, caCerts, existing.EAPEnabled)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		logger.Error("Failed to start IPSec interface on agent: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to start interface on agent", err)
-		return
+		return fmt.Errorf("ipsec_start_interface command failed: %w", err)
 	}
-
 	if resp != nil && resp.Data != nil {
-		if success, _ := resp.Data["success"].(bool); !success {
+		if ok, _ := resp.Data["success"].(bool); !ok {
 			errMsg, _ := resp.Data["error"].(string)
-			logger.Error("Agent reported failure: %s", errMsg)
-			respondWithError(w, http.StatusInternalServerError, "Interface start failed: "+errMsg, nil)
-			return
+			return fmt.Errorf("agent reported failure: %s", errMsg)
 		}
 	}
-
-	// Update status in database to 'active'
-	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "active"); err != nil {
-		logger.Warning("Failed to update interface status: %v", err)
-	}
-
-	g.logIPSecControlEvent(existing.AgentID, existing.InterfaceName, "start", r, true, "")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Interface started successfully",
-	})
+	return nil
 }
 
 // HandleStopIPSecInterface stops an IPSec interface.

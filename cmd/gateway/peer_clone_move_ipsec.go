@@ -10,31 +10,32 @@ import (
 
 // ipsecConnectionSource holds data for cloning an IPSec connection
 type ipsecConnectionSource struct {
-	ID              int
-	ConnectionName  string
-	InterfaceID     int
-	InterfaceName   string
-	AgentID         string
-	RemoteID        string
-	RemoteIDType    string
-	RemoteAddress   string
-	RemotePort      int
-	LocalTS         string
-	RemoteTS        string
-	ConnectionType  string
-	StartAction     string
-	CloseAction     string
-	DPDAction       string
-	AuthMethod      string
-	RemoteCertID    int
-	PSKEncrypted    string
-	EAPIdentity     string
-	EAPPwdEncrypted string
-	VirtualIP       string
-	VirtualIPv6     string
-	UserID          *string
-	PeerNetworks    string
-	InterfaceRole   string
+	ID               int
+	ConnectionName   string
+	InterfaceID      int
+	InterfaceName    string
+	AgentID          string
+	RemoteID         string
+	RemoteIDType     string
+	RemoteAddress    string
+	RemotePort       int
+	LocalTS          string
+	RemoteTS         string
+	ConnectionType   string
+	StartAction      string
+	CloseAction      string
+	DPDAction        string
+	AuthMethod       string
+	RemoteCertID     int
+	PSKEncrypted     string
+	EAPIdentity      string
+	EAPPwdEncrypted  string
+	VirtualIP        string
+	VirtualIPv6      string
+	RequestVirtualIP bool
+	UserID           *string
+	PeerNetworks     string
+	InterfaceRole    string
 }
 
 // processOneIPSecConnection handles clone/move for a single IPSec connection
@@ -90,15 +91,26 @@ func (g *Gateway) processOneIPSecConnection(
 	newPSK := src.PSKEncrypted
 	newEAPPwd := src.EAPPwdEncrypted
 	if isCrossAgent {
+		// Re-seal the connection secrets for the target agent. A failure
+		// here must NOT be swallowed: keeping the source-agent blob would
+		// store a PSK/password the clone agent cannot decrypt.
 		if src.PSKEncrypted != "" {
-			if re, err := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PSKEncrypted); err == nil {
-				newPSK = re
+			re, rerr := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PSKEncrypted)
+			if rerr != nil {
+				result.Status = "error"
+				result.Error = fmt.Sprintf("re-encrypt connection PSK for target agent failed: %v", rerr)
+				return result
 			}
+			newPSK = re
 		}
 		if src.EAPPwdEncrypted != "" {
-			if re, err := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.EAPPwdEncrypted); err == nil {
-				newEAPPwd = re
+			re, rerr := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.EAPPwdEncrypted)
+			if rerr != nil {
+				result.Status = "error"
+				result.Error = fmt.Sprintf("re-encrypt connection EAP password for target agent failed: %v", rerr)
+				return result
 			}
+			newEAPPwd = re
 		}
 	}
 
@@ -134,14 +146,14 @@ func (g *Gateway) processOneIPSecConnection(
 			(interface_id, connection_name, remote_id, remote_id_type, remote_address, remote_port,
 			 local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
 			 auth_method, remote_cert_id, psk_encrypted, eap_identity, eap_password_encrypted,
-			 virtual_ip, virtual_ip_ipv6, user_id, peer_networks,
+			 virtual_ip, virtual_ip_ipv6, request_virtual_ip, user_id, peer_networks,
 			 created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 		RETURNING id`,
 		target.ID, src.ConnectionName, src.RemoteID, src.RemoteIDType, src.RemoteAddress, src.RemotePort,
 		src.LocalTS, src.RemoteTS, src.ConnectionType, src.StartAction, src.CloseAction, src.DPDAction,
 		src.AuthMethod, newRemoteCertID, newPSK, src.EAPIdentity, newEAPPwd,
-		src.VirtualIP, src.VirtualIPv6, src.UserID, src.PeerNetworks,
+		src.VirtualIP, src.VirtualIPv6, src.RequestVirtualIP, src.UserID, src.PeerNetworks,
 	).Scan(&newConnID)
 	if err != nil {
 		logger.Info("[PeerCloneMove] CRITICAL: IPSec connection deployed on agent but DB insert failed: %v", err)
@@ -184,6 +196,7 @@ func (g *Gateway) loadIPSecConnection(ctx context.Context, db *sql.DB, connID in
 			COALESCE(c.auth_method, 'pubkey'), COALESCE(c.remote_cert_id, 0),
 			COALESCE(c.psk_encrypted, ''), COALESCE(c.eap_identity, ''), COALESCE(c.eap_password_encrypted, ''),
 			COALESCE(c.virtual_ip, ''), COALESCE(c.virtual_ip_ipv6, ''),
+			COALESCE(c.request_virtual_ip, false),
 			c.user_id, COALESCE(c.peer_networks, ''),
 			COALESCE(i.interface_role, 'server')
 		FROM ipsec_connections c
@@ -194,7 +207,7 @@ func (g *Gateway) loadIPSecConnection(ctx context.Context, db *sql.DB, connID in
 		&src.LocalTS, &src.RemoteTS, &src.ConnectionType,
 		&src.StartAction, &src.CloseAction, &src.DPDAction,
 		&src.AuthMethod, &src.RemoteCertID, &src.PSKEncrypted, &src.EAPIdentity, &src.EAPPwdEncrypted,
-		&src.VirtualIP, &src.VirtualIPv6,
+		&src.VirtualIP, &src.VirtualIPv6, &src.RequestVirtualIP,
 		&src.UserID, &src.PeerNetworks, &src.InterfaceRole)
 	return src, err
 }
@@ -236,4 +249,52 @@ func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.D
 	db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE ipsec_connection_id = $1`, connID)
 	db.ExecContext(ctx, `DELETE FROM ipsec_connections WHERE id = $1`, connID)
 	logger.Info("[PeerCloneMove] Removed source IPSec connection %d from %s", connID, src.InterfaceName)
+}
+
+// reEncryptIPSecConnectionSecretsForAgent re-seals every connection's PSK
+// and EAP password under an interface for the target agent. The migrate
+// path copies ipsec_connections via a raw SQL SELECT, so for a cross-
+// agent twin those blobs are still sealed with the source agent's key
+// and undecryptable on the clone. Best-effort per row — a failure leaves
+// that row's secret as-is and logs, rather than aborting the migration.
+func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, db *sql.DB, interfaceID int, srcAgentID, tgtAgentID string) {
+	if srcAgentID == tgtAgentID || srcAgentID == "" || tgtAgentID == "" || g.agentKeyManager == nil {
+		return
+	}
+	rows, err := db.QueryContext(ctx,
+		`SELECT id, COALESCE(psk_encrypted, ''), COALESCE(eap_password_encrypted, '')
+		   FROM ipsec_connections WHERE interface_id = $1`, interfaceID)
+	if err != nil {
+		logger.Warning("[MigrationService] IPSec secret re-encrypt: list connections failed: %v", err)
+		return
+	}
+	type connSecret struct {
+		id       int
+		psk, eap string
+	}
+	var list []connSecret
+	for rows.Next() {
+		var c connSecret
+		if rows.Scan(&c.id, &c.psk, &c.eap) == nil {
+			list = append(list, c)
+		}
+	}
+	rows.Close()
+
+	for _, c := range list {
+		if c.psk != "" {
+			if re, rerr := g.agentKeyManager.ReEncryptForAgent(srcAgentID, tgtAgentID, c.psk); rerr == nil {
+				db.ExecContext(ctx, `UPDATE ipsec_connections SET psk_encrypted = $1 WHERE id = $2`, re, c.id)
+			} else {
+				logger.Warning("[MigrationService] IPSec conn %d: PSK re-encrypt for target agent failed: %v", c.id, rerr)
+			}
+		}
+		if c.eap != "" {
+			if re, rerr := g.agentKeyManager.ReEncryptForAgent(srcAgentID, tgtAgentID, c.eap); rerr == nil {
+				db.ExecContext(ctx, `UPDATE ipsec_connections SET eap_password_encrypted = $1 WHERE id = $2`, re, c.id)
+			} else {
+				logger.Warning("[MigrationService] IPSec conn %d: EAP password re-encrypt for target agent failed: %v", c.id, rerr)
+			}
+		}
+	}
 }

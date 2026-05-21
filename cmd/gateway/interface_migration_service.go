@@ -1407,6 +1407,11 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 		return fmt.Errorf("failed to copy IPSec connections: %w", err)
 	}
 
+	// Cross-agent twin: the bulk copy above carried each connection's PSK
+	// and EAP password sealed with the SOURCE agent's key — re-seal them
+	// for the target agent so they are decryptable on the clone.
+	ms.gateway.reEncryptIPSecConnectionSecretsForAgent(ctx, db, targetInterfaceID, req.SourceAgentID, req.TargetAgentID)
+
 	// Remap IPSec connection routing rules (overlay_clients specific)
 	ms.updateJobProgress(job.ID, 40, "Remapping connection routing rules...")
 	ms.remapIPSecConnectionRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
@@ -1441,42 +1446,14 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 }
 
 func (ms *MigrationService) deployIPSecToAgent(ctx context.Context, db *sql.DB, agentID string, interfaceID int) error {
-	agent := ms.gateway.GetAgentByID(agentID)
-	if agent == nil {
-		return fmt.Errorf("target agent not connected")
+	// Reuse the proven full-deploy path: regenerate the complete swanctl
+	// config (certs, pools, proposals, PSK/PPK, EAP, TS overrides) on the
+	// target agent in one ipsec_start_interface. The previous near-empty
+	// ipsec_create_interface / ipsec_add_connection payloads left the
+	// clone with an all-default, non-functional swanctl config.
+	if err := ms.gateway.deployIPSecInterfaceToAgent(ctx, interfaceID); err != nil {
+		return err
 	}
-
-	var name string
-	db.QueryRowContext(ctx, `SELECT interface_name FROM ipsec_interfaces WHERE id = $1`, interfaceID).Scan(&name)
-
-	// Deploy via existing IPSec command infrastructure
-	response := ms.gateway.sendCommandToAgent(agent, "ipsec_create_interface", map[string]interface{}{
-		"interface_id": interfaceID,
-		"name":         name,
-	}, 30*time.Second)
-	if response == nil {
-		return fmt.Errorf("agent did not respond to ipsec_create_interface")
-	}
-
-	// Load connections
-	connRows, _ := db.QueryContext(ctx, `SELECT connection_name FROM ipsec_connections WHERE interface_id = $1`, interfaceID)
-	if connRows != nil {
-		defer connRows.Close()
-		for connRows.Next() {
-			var connName string
-			connRows.Scan(&connName)
-			ms.gateway.sendCommandToAgent(agent, "ipsec_add_connection", map[string]interface{}{
-				"interface":  name,
-				"connection": connName,
-			}, 15*time.Second)
-		}
-	}
-
-	// Start
-	ms.gateway.sendCommandToAgent(agent, "ipsec_start_interface", map[string]interface{}{
-		"interface": name,
-	}, 30*time.Second)
-
 	db.ExecContext(ctx, `UPDATE ipsec_interfaces SET status = 'active', is_running = true WHERE id = $1`, interfaceID)
 	return nil
 }

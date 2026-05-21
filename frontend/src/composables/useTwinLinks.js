@@ -25,7 +25,10 @@ export function useTwinLinks() {
   const refresh = async () => {
     try {
       const res = await apiRequest('/api/v1/interfaces/twins')
-      twins.value = Array.isArray(res?.twins) ? res.twins : []
+      // filter(Boolean): a malformed row must never put an undefined
+      // element into twins.value, or twinFor's find/filter would throw
+      // mid-render across every interface list that consumes it.
+      twins.value = (Array.isArray(res?.twins) ? res.twins : []).filter(Boolean)
     } catch {
       twins.value = []
     } finally {

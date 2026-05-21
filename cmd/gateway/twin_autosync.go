@@ -131,13 +131,19 @@ func (g *Gateway) listTwinEntities(ctx context.Context, db *sql.DB, protocol str
 	case "openvpn":
 		// Exclude in-flight deletes: the async two-phase handler marks
 		// pending_deletion before the agent confirms; counting such a
-		// row would re-fire the delete every reconcile.
-		q = `SELECT id, COALESCE(common_name, name, ''), '' FROM openvpn_clients
+		// row would re-fire the delete every reconcile. Match key is
+		// client_name (the per-interface unique name the clone path
+		// collision-checks on) — NOT common_name/name, which do not
+		// exist on openvpn_clients and made this query error out.
+		q = `SELECT id, COALESCE(client_name, ''), '' FROM openvpn_clients
 		      WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false`
 	case "ipsec":
 		// IPSec delete is synchronous (no pending flag) — once the
 		// handler returns the row is gone, so no exclusion is needed.
-		q = `SELECT id, COALESCE(name, remote_id, ''), '' FROM ipsec_connections WHERE interface_id = $1`
+		// Match key is connection_name; "name" is not a column and
+		// previously made this query error out (autosync saw zero
+		// connections and silently did nothing).
+		q = `SELECT id, COALESCE(connection_name, remote_id, ''), '' FROM ipsec_connections WHERE interface_id = $1`
 	default: // wireguard / amneziawg
 		q = `SELECT id, COALESCE(peer_name, ''), COALESCE(public_key, '') FROM wireguard_peers
 		      WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false`
@@ -253,12 +259,17 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 			continue
 		}
 		// Matched: WG/AWG gets the rich in-place re-home + verbatim
-		// sync. OpenVPN/IPSec in-place update is deferred (their config
-		// models differ) — presence is reconciled, content parity for
-		// those protocols comes with the delete+recreate increment.
+		// sync. IPSec connections get a field-level update of the clone
+		// row, then the whole clone interface is re-deployed once after
+		// the loop (the agent has no incremental connection command).
+		// OpenVPN matched-client in-place update is still presence-only.
 		if twin.Protocol == "wireguard" {
 			resp := g.executePeerSync(ctx, PeerSyncRequest{BasePeerID: s.id, TargetPeerID: match.id})
 			if resp != nil && resp.Status == "synced" {
+				synced++
+			}
+		} else if twin.Protocol == "ipsec" {
+			if g.syncIPSecConnectionFields(ctx, db, s.id, match.id) {
 				synced++
 			}
 		}
@@ -313,6 +324,22 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 		twinDeleteConfirm.mu.Unlock()
 	}
 
+	// IPSec has no working incremental agent command — a connection add,
+	// delete or field change, and any interface-level config change,
+	// only reaches strongSwan when the clone's whole swanctl config is
+	// regenerated. Sync the interface-level fields, then re-deploy the
+	// clone interface once if anything actually changed this reconcile.
+	if twin.Protocol == "ipsec" {
+		ifaceChanged := g.syncIPSecInterfaceFields(ctx, db, twin.SourceInterfaceID, twin.CloneInterfaceID)
+		if added > 0 || synced > 0 || deleted > 0 || ifaceChanged {
+			if err := g.deployIPSecInterfaceToAgent(ctx, twin.CloneInterfaceID); err != nil {
+				logger.Warning("[TwinAutosync] twin=%d IPSec clone re-deploy failed: %v", twin.ID, err)
+			} else {
+				logger.Info("[TwinAutosync] twin=%d IPSec clone interface %d re-deployed", twin.ID, twin.CloneInterfaceID)
+			}
+		}
+	}
+
 	status, detail := "ok", ""
 	switch {
 	case awaitingConfirm > 0:
@@ -325,4 +352,105 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 	touchTwinSyncStatus(ctx, db, twin.ID, status, detail)
 	logger.Info("[TwinAutosync] twin=%d (%s) reconciled: +%d added, %d synced, %d clone-only, %d deleted, %d awaiting-confirm (delete=%v)",
 		twin.ID, twin.Protocol, added, synced, cloneOnly, deleted, awaitingConfirm, allowDelete)
+}
+
+// syncIPSecConnectionFields copies the source connection's syncable
+// (non-secret, non-identity) fields onto the matched clone connection.
+// connection_name (the match key), remote_cert_id (the clone owns its
+// own mirrored cert), psk/eap secrets (agent-key sealed) and user_id are
+// deliberately left alone. The UPDATE is guarded by IS DISTINCT FROM so
+// it touches the row — and reports true — only on an actual divergence,
+// keeping a steady-state reconcile from triggering a needless re-deploy.
+func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, srcConnID, cloneConnID int) bool {
+	res, err := db.ExecContext(ctx, `
+		UPDATE ipsec_connections AS c SET
+			remote_id          = s.remote_id,
+			remote_id_type     = s.remote_id_type,
+			remote_address     = s.remote_address,
+			remote_port        = s.remote_port,
+			local_ts           = s.local_ts,
+			remote_ts          = s.remote_ts,
+			connection_type    = s.connection_type,
+			start_action       = s.start_action,
+			close_action       = s.close_action,
+			dpd_action         = s.dpd_action,
+			auth_method        = s.auth_method,
+			eap_identity       = s.eap_identity,
+			virtual_ip         = s.virtual_ip,
+			virtual_ip_ipv6    = s.virtual_ip_ipv6,
+			request_virtual_ip = s.request_virtual_ip,
+			peer_networks      = s.peer_networks,
+			updated_at         = now()
+		FROM ipsec_connections AS s
+		WHERE c.id = $1 AND s.id = $2 AND (
+			c.remote_id          IS DISTINCT FROM s.remote_id          OR
+			c.remote_id_type     IS DISTINCT FROM s.remote_id_type     OR
+			c.remote_address     IS DISTINCT FROM s.remote_address     OR
+			c.remote_port        IS DISTINCT FROM s.remote_port        OR
+			c.local_ts           IS DISTINCT FROM s.local_ts           OR
+			c.remote_ts          IS DISTINCT FROM s.remote_ts          OR
+			c.connection_type    IS DISTINCT FROM s.connection_type    OR
+			c.start_action       IS DISTINCT FROM s.start_action       OR
+			c.close_action       IS DISTINCT FROM s.close_action       OR
+			c.dpd_action         IS DISTINCT FROM s.dpd_action         OR
+			c.auth_method        IS DISTINCT FROM s.auth_method        OR
+			c.eap_identity       IS DISTINCT FROM s.eap_identity       OR
+			c.virtual_ip         IS DISTINCT FROM s.virtual_ip         OR
+			c.virtual_ip_ipv6    IS DISTINCT FROM s.virtual_ip_ipv6    OR
+			c.request_virtual_ip IS DISTINCT FROM s.request_virtual_ip OR
+			c.peer_networks      IS DISTINCT FROM s.peer_networks
+		)`, cloneConnID, srcConnID)
+	if err != nil {
+		logger.Warning("[TwinAutosync] IPSec connection field sync %d->%d failed: %v", srcConnID, cloneConnID, err)
+		return false
+	}
+	n, _ := res.RowsAffected()
+	return n > 0
+}
+
+// syncIPSecInterfaceFields copies the source IPSec interface's syncable
+// crypto/timing config onto the clone interface row. Agent-, network-
+// and PKI-specific columns (agent_id, interface_name, listen addrs,
+// virtual_ip_pool, ca_id/local_cert_id, local_id) are deliberately NOT
+// synced — the clone keeps its own re-homed identity. Guarded by
+// IS DISTINCT FROM: returns true only when a field actually diverged.
+func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcID, cloneID int) bool {
+	res, err := db.ExecContext(ctx, `
+		UPDATE ipsec_interfaces AS c SET
+			auth_method       = s.auth_method,
+			ike_proposals     = s.ike_proposals,
+			esp_proposals     = s.esp_proposals,
+			ike_lifetime      = s.ike_lifetime,
+			child_sa_lifetime = s.child_sa_lifetime,
+			rekey_margin      = s.rekey_margin,
+			rekey_fuzz        = s.rekey_fuzz,
+			dpd_delay         = s.dpd_delay,
+			dpd_timeout       = s.dpd_timeout,
+			nat_traversal     = s.nat_traversal,
+			push_dns          = s.push_dns,
+			push_routes       = s.push_routes,
+			psk_encrypted     = s.psk_encrypted,
+			updated_at        = now()
+		FROM ipsec_interfaces AS s
+		WHERE c.id = $1 AND s.id = $2 AND (
+			c.auth_method       IS DISTINCT FROM s.auth_method       OR
+			c.ike_proposals     IS DISTINCT FROM s.ike_proposals     OR
+			c.esp_proposals     IS DISTINCT FROM s.esp_proposals     OR
+			c.ike_lifetime      IS DISTINCT FROM s.ike_lifetime      OR
+			c.child_sa_lifetime IS DISTINCT FROM s.child_sa_lifetime OR
+			c.rekey_margin      IS DISTINCT FROM s.rekey_margin      OR
+			c.rekey_fuzz        IS DISTINCT FROM s.rekey_fuzz        OR
+			c.dpd_delay         IS DISTINCT FROM s.dpd_delay         OR
+			c.dpd_timeout       IS DISTINCT FROM s.dpd_timeout       OR
+			c.nat_traversal     IS DISTINCT FROM s.nat_traversal     OR
+			c.push_dns          IS DISTINCT FROM s.push_dns          OR
+			c.push_routes       IS DISTINCT FROM s.push_routes       OR
+			c.psk_encrypted     IS DISTINCT FROM s.psk_encrypted
+		)`, cloneID, srcID)
+	if err != nil {
+		logger.Warning("[TwinAutosync] IPSec interface field sync %d->%d failed: %v", srcID, cloneID, err)
+		return false
+	}
+	n, _ := res.RowsAffected()
+	return n > 0
 }

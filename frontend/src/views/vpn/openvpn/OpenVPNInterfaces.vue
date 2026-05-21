@@ -332,9 +332,11 @@
                   {{ iface.agent_id }}
                 </td>
                 <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                  <div class="flex items-center gap-2">
-                    <component :is="getRoleIcon(iface)" class="h-5 w-5" :class="getRoleIconColor(iface)" />
-                    <span class="text-sm font-medium text-text">{{ iface.interface_name }}</span>
+                  <div class="flex flex-col items-center gap-1">
+                    <div class="flex items-center gap-2">
+                      <component :is="getRoleIcon(iface)" class="h-5 w-5" :class="getRoleIconColor(iface)" />
+                      <span class="text-sm font-medium text-text">{{ iface.interface_name }}</span>
+                    </div>
                     <TwinChipMenu v-if="twinFor('openvpn', iface.id)" :link="twinFor('openvpn', iface.id)"
                       @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
                   </div>

@@ -427,9 +427,11 @@
                     {{ iface.agent_id }}
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    <div class="flex items-center gap-2">
-                      <StrongSwanIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                      <span class="text-sm font-medium text-text">{{ iface.interface_name }}</span>
+                    <div class="flex flex-col items-center gap-1">
+                      <div class="flex items-center gap-2">
+                        <StrongSwanIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                        <span class="text-sm font-medium text-text">{{ iface.interface_name }}</span>
+                      </div>
                       <TwinChipMenu v-if="twinFor('ipsec', iface.id)" :link="twinFor('ipsec', iface.id)"
                         @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
                     </div>

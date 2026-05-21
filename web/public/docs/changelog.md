@@ -4,7 +4,45 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.69 (2026-05-21) -- Current Release
+## v0.8.4.70 (2026-05-21) -- Current Release
+
+### Digital Twin: working IPSec twin + twin-pill UI fixes
+
+#### What
+
+The IPSec digital twin is now functional end to end, and the twin
+connector pill introduced in v0.8.4.69 has follow-up fixes.
+
+- IPSec autosync had never run: the connection-enumeration query
+  referenced a column that does not exist and silently returned
+  nothing. It now enumerates connections correctly. The same defect
+  had also disabled OpenVPN autosync, which is fixed as well.
+- A twin clone previously deployed a near-empty configuration to the
+  agent, leaving the cloned IPSec interface with an all-default,
+  non-working swanctl config. The clone now reuses the full
+  interface-deploy path and receives the complete configuration --
+  certificates, address pools, proposals, PSK/PPK and EAP users.
+- Autosync now propagates IPSec connection additions, removals and
+  in-place field edits, as well as interface-level configuration
+  changes, to the clone.
+- The twin connector pill now renders on a centred second line under
+  the interface name in every interface table, and also appears in the
+  WireGuard interface view (previously only the unified and OpenVPN /
+  IPSec views).
+- Fixed a false "Failed to create interface" error that appeared after
+  starting a digital-twin clone -- the clone job had in fact started
+  correctly.
+
+#### Notes
+
+The IPSec twin fix is gateway-only; no agent update is required and
+there is no schema change. Connection PSK / EAP secrets are now
+re-encrypted for the target agent on a cross-agent twin, and a
+re-encryption failure aborts the clone rather than being ignored.
+
+---
+
+## v0.8.4.69 (2026-05-21)
 
 ### Digital Twin: pair-connector visual, per-protocol display, 1:N support
 
