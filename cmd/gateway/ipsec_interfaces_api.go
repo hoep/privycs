@@ -733,7 +733,7 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 		startData["dpd_timeout"] = *existing.DPDTimeout
 	}
 	if existing.PSKEncrypted != nil {
-		startData["psk"] = *existing.PSKEncrypted
+		startData["psk"] = g.decryptKeyMaterial(existing.AgentID, *existing.PSKEncrypted)
 	}
 	// Post-quantum safe (RFC 8784) PPK: decrypt the persisted secret with
 	// the gateway's master key and push the cleartext to the agent.
@@ -1004,7 +1004,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		restartData["dpd_timeout"] = *existing.DPDTimeout
 	}
 	if existing.PSKEncrypted != nil {
-		restartData["psk"] = *existing.PSKEncrypted
+		restartData["psk"] = g.decryptKeyMaterial(existing.AgentID, *existing.PSKEncrypted)
 	}
 	if existing.StartAction != nil {
 		restartData["start_action"] = *existing.StartAction

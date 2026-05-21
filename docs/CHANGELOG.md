@@ -4,7 +4,33 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.75 (2026-05-21) -- Current Release
+## v0.8.4.76 (2026-05-21) -- Current Release
+
+### Fix: consistent key-material handling (OpenVPN twin deploy + others)
+
+OpenVPN interface migrations and digital-twin clones could fail at the
+deploy step with "failed to decrypt with any agent key". The root cause
+was a class of bug, not a single defect: some key/secret columns store
+their value as plaintext and some as an encrypted envelope, and code
+paths that assumed one form failed on the other.
+
+- A single tolerant key-material accessor now backs every place the
+  gateway reads a stored key or secret: plaintext key material passes
+  through, an encrypted envelope is decrypted, and a value is only
+  rejected when it is a genuinely broken envelope. Every affected path
+  was routed through it in one pass rather than patched individually.
+- Fixes, beyond the OpenVPN twin deploy: the IPSec twin clone no longer
+  aborts on a connection's pre-shared key or EAP secret; the IPSec
+  certificate download now returns a usable key instead of the raw
+  envelope; the OpenVPN overlay-provider config no longer silently
+  drops the client key; and the Connect enrollment flow decrypts client
+  keys correctly (an old guard meant the decryption never ran).
+
+Gateway-only change. No schema change.
+
+---
+
+## v0.8.4.75 (2026-05-21)
 
 ### Fix: Migration Jobs deletion and geolocation rate limiting
 

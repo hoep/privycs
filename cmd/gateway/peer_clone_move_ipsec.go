@@ -87,31 +87,16 @@ func (g *Gateway) processOneIPSecConnection(
 	logger.Info("[PeerCloneMove] Agent confirmed IPSec connection deployed, saving to DB")
 
 	// Re-encrypt PSK and EAP password for target agent if cross-agent
+	// Re-seal the connection secrets for the target agent. PSK / EAP
+	// values are stored plaintext today; reEncryptKeyMaterial copies a
+	// plaintext value verbatim and re-seals a genuine envelope — either
+	// way the result is usable on the clone, never an abort.
 	isCrossAgent := src.AgentID != target.AgentID
 	newPSK := src.PSKEncrypted
 	newEAPPwd := src.EAPPwdEncrypted
 	if isCrossAgent {
-		// Re-seal the connection secrets for the target agent. A failure
-		// here must NOT be swallowed: keeping the source-agent blob would
-		// store a PSK/password the clone agent cannot decrypt.
-		if src.PSKEncrypted != "" {
-			re, rerr := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PSKEncrypted)
-			if rerr != nil {
-				result.Status = "error"
-				result.Error = fmt.Sprintf("re-encrypt connection PSK for target agent failed: %v", rerr)
-				return result
-			}
-			newPSK = re
-		}
-		if src.EAPPwdEncrypted != "" {
-			re, rerr := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.EAPPwdEncrypted)
-			if rerr != nil {
-				result.Status = "error"
-				result.Error = fmt.Sprintf("re-encrypt connection EAP password for target agent failed: %v", rerr)
-				return result
-			}
-			newEAPPwd = re
-		}
+		newPSK = g.reEncryptKeyMaterial(src.AgentID, target.AgentID, src.PSKEncrypted)
+		newEAPPwd = g.reEncryptKeyMaterial(src.AgentID, target.AgentID, src.EAPPwdEncrypted)
 	}
 
 	// Mirror the connection's remote/client certificate under the clone
@@ -282,18 +267,18 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 	rows.Close()
 
 	for _, c := range list {
+		// reEncryptKeyMaterial returns the value unchanged for a
+		// plaintext secret (the common case — PSK/EAP are plaintext)
+		// and a re-sealed blob for a genuine envelope; write only when
+		// it actually changed.
 		if c.psk != "" {
-			if re, rerr := g.agentKeyManager.ReEncryptForAgent(srcAgentID, tgtAgentID, c.psk); rerr == nil {
+			if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, c.psk); re != c.psk {
 				db.ExecContext(ctx, `UPDATE ipsec_connections SET psk_encrypted = $1 WHERE id = $2`, re, c.id)
-			} else {
-				logger.Warning("[MigrationService] IPSec conn %d: PSK re-encrypt for target agent failed: %v", c.id, rerr)
 			}
 		}
 		if c.eap != "" {
-			if re, rerr := g.agentKeyManager.ReEncryptForAgent(srcAgentID, tgtAgentID, c.eap); rerr == nil {
+			if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, c.eap); re != c.eap {
 				db.ExecContext(ctx, `UPDATE ipsec_connections SET eap_password_encrypted = $1 WHERE id = $2`, re, c.id)
-			} else {
-				logger.Warning("[MigrationService] IPSec conn %d: EAP password re-encrypt for target agent failed: %v", c.id, rerr)
 			}
 		}
 	}

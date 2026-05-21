@@ -1203,9 +1203,11 @@ func (g *Gateway) HandleDownloadIPSecCertificate(w http.ResponseWriter, r *http.
 		"expires_at":       cert.ExpiresAt,
 	}
 
-	// Include private key only for the certificate owner
+	// Include private key only for the certificate owner. The key is
+	// stored AES-GCM enveloped — decrypt it to a usable PEM (tolerant of
+	// any legacy plaintext-PEM rows) rather than serving the envelope.
 	if cert.PrivateKeyEncrypted != nil && *cert.PrivateKeyEncrypted != "" {
-		bundle["private_key"] = *cert.PrivateKeyEncrypted
+		bundle["private_key"] = g.decryptKeyMaterial(ca.AgentID, *cert.PrivateKeyEncrypted)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

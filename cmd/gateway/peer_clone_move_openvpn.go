@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
+	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // openvpnClientSource holds data for cloning an OpenVPN client
@@ -73,7 +75,12 @@ func (g *Gateway) processOneOpenVPNClient(
 	certCN := src.CertificateCN
 	certSerial := src.CertificateSerial
 	encryptedKey := src.PrivKeyEncrypted
-	if src.PrivKeyEncrypted != "" && src.AgentID != target.AgentID {
+	// OpenVPN client keys are stored plaintext PEM (the "_encrypted"
+	// column name is historical). A plaintext key is not agent-specific
+	// and is copied verbatim; only a real agent-key envelope needs
+	// re-sealing for the target agent.
+	if src.PrivKeyEncrypted != "" && src.AgentID != target.AgentID &&
+		!strings.Contains(src.PrivKeyEncrypted, "-----BEGIN") {
 		re, rerr := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PrivKeyEncrypted)
 		if rerr != nil {
 			result.Status = "error"

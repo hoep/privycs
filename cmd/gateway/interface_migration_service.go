@@ -1215,11 +1215,13 @@ func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Conte
 		return
 	}
 
-	// Interface server key.
+	// Interface server key. A plaintext-PEM key is not agent-specific —
+	// the verbatim copy already works on the target agent; only an
+	// agent-key envelope needs re-sealing.
 	var srvKey string
 	if db.QueryRowContext(ctx,
 		`SELECT COALESCE(server_key_encrypted, '') FROM openvpn_interfaces WHERE id = $1`,
-		targetInterfaceID).Scan(&srvKey) == nil && srvKey != "" {
+		targetInterfaceID).Scan(&srvKey) == nil && srvKey != "" && !strings.Contains(srvKey, "-----BEGIN") {
 		if re, rerr := km.ReEncryptForAgent(sourceAgentID, targetAgentID, srvKey); rerr == nil && re != "" {
 			db.ExecContext(ctx,
 				`UPDATE openvpn_interfaces SET server_key_encrypted = $1 WHERE id = $2`, re, targetInterfaceID)
@@ -1249,8 +1251,8 @@ func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Conte
 	rows.Close()
 	n := 0
 	for _, c := range list {
-		if c.key == "" {
-			continue
+		if c.key == "" || strings.Contains(c.key, "-----BEGIN") {
+			continue // empty, or plaintext PEM that needs no re-sealing
 		}
 		if re, rerr := km.ReEncryptForAgent(sourceAgentID, targetAgentID, c.key); rerr == nil && re != "" {
 			if _, e := db.ExecContext(ctx,
@@ -1307,26 +1309,11 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 		return fmt.Errorf("openvpn interface %d has no CA certificate to deploy", interfaceID)
 	}
 
-	// Decrypt the secret key material. server_key_encrypted was already
-	// re-sealed for the target agent by reEncryptOpenVPNKeysForTargetAgent;
-	// the CA key may still carry the source agent's seal — DecryptWithAny
-	// covers either case.
-	serverKey := ""
-	if serverKeyEnc.Valid && serverKeyEnc.String != "" {
-		dec, derr := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, serverKeyEnc.String)
-		if derr != nil {
-			return fmt.Errorf("decrypt openvpn server key for interface %d: %w", interfaceID, derr)
-		}
-		serverKey = dec
-	}
-	caKey := ""
-	if caKeyEnc != "" {
-		if dec, derr := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, caKeyEnc); derr == nil {
-			caKey = dec
-		} else {
-			logger.Warning("[MigrationService] OVPN deploy: CA key decrypt failed (interface %d): %v", interfaceID, derr)
-		}
-	}
+	// Resolve the key material. OpenVPN keys are stored plaintext PEM
+	// (the "_encrypted" column names are historical); decryptKeyMaterial
+	// passes PEM through and decrypts a genuine envelope.
+	serverKey := g.decryptKeyMaterial(agentID, serverKeyEnc.String)
+	caKey := g.decryptKeyMaterial(agentID, caKeyEnc)
 
 	// Step 1: push the PKI onto the target agent's disk. OpenVPN agents
 	// have no other way to obtain a cloned interface's PKI.

@@ -1893,16 +1893,13 @@ func (g *Gateway) generateOpenVPNOverlayConfig(exit *entities.OpenVPNOverlayExit
 		config.WriteString("\n</cert>\n")
 	}
 
-	// Client Key (needs decryption)
+	// Client Key — stored plaintext PEM (the "_encrypted" name is
+	// historical); decryptKeyMaterial passes PEM through and decrypts a
+	// genuine envelope, so the <key> block is never silently dropped.
 	if provider.ClientKeyEncrypted != nil && *provider.ClientKeyEncrypted != "" {
-		decryptedKey, err := g.agentKeyManager.decryptKey(*provider.ClientKeyEncrypted)
-		if err != nil {
-			logger.Warning("Failed to decrypt client key for config generation: %v", err)
-		} else {
-			config.WriteString("\n<key>\n")
-			config.WriteString(strings.TrimSpace(decryptedKey))
-			config.WriteString("\n</key>\n")
-		}
+		config.WriteString("\n<key>\n")
+		config.WriteString(strings.TrimSpace(g.decryptKeyMaterial("", *provider.ClientKeyEncrypted)))
+		config.WriteString("\n</key>\n")
 	}
 
 	// TLS-Crypt (preferred over TLS-Auth)

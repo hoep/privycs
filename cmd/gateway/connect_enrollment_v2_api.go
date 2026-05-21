@@ -677,13 +677,10 @@ func (g *Gateway) provisionConnectIPSec(ctx context.Context, agentID, connName s
 		WHERE conn.id = $1
 	`, connectionID).Scan(&caCertPEM, &clientCertPEM, &clientKeyPEM)
 
-	// Decrypt private key if encrypted
-	if clientKeyPEM != "" && strings.HasPrefix(clientKeyPEM, "enc:") {
-		decrypted, err := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, clientKeyPEM)
-		if err == nil {
-			clientKeyPEM = decrypted
-		}
-	}
+	// Decrypt the client key to a usable PEM. (The old "enc:" prefix
+	// guard never matched — envelopes are bare base64 — so the decrypt
+	// silently never ran; decryptKeyMaterial handles envelope + plaintext.)
+	clientKeyPEM = g.decryptKeyMaterial(agentID, clientKeyPEM)
 
 	cfg := &ConnectIPSecConfig{
 		ConnectionID:  connectionID,
@@ -718,15 +715,9 @@ func (g *Gateway) getConnectWireGuardConfig(ctx context.Context, peerID int, age
 		return nil, fmt.Errorf("peer not found: %w", err)
 	}
 
-	// Decrypt keys
-	privateKey, err := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, privateKeyEnc)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decrypt private key: %w", err)
-	}
-	presharedKey := ""
-	if presharedKeyEnc != "" {
-		presharedKey, _ = g.agentKeyManager.DecryptWithAnyAgentKey(agentID, presharedKeyEnc)
-	}
+	// Decrypt keys — tolerant of an agent-key envelope or legacy plaintext.
+	privateKey := g.decryptKeyMaterial(agentID, privateKeyEnc)
+	presharedKey := g.decryptKeyMaterial(agentID, presharedKeyEnc)
 
 	dns := g.resolveDNS(ctx, agentID, "")
 	clientAllowedIPs := "0.0.0.0/0, ::/0"
@@ -818,13 +809,7 @@ func (g *Gateway) getConnectIPSecConfig(ctx context.Context, peerID int, agentID
 		return nil, fmt.Errorf("no IPSec connection found for this enrollment: %w", err)
 	}
 
-	clientKey := clientKeyEnc
-	if clientKey != "" && strings.HasPrefix(clientKey, "enc:") {
-		decrypted, err := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, clientKey)
-		if err == nil {
-			clientKey = decrypted
-		}
-	}
+	clientKey := g.decryptKeyMaterial(agentID, clientKeyEnc)
 
 	return &ConnectIPSecConfig{
 		ConnectionID:  connID,
