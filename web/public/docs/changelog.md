@@ -4,7 +4,32 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.70 (2026-05-21) -- Current Release
+## v0.8.4.71 (2026-05-21) -- Current Release
+
+### Migration Jobs page
+
+#### What
+
+Interface migrations and digital-twin clone jobs now have a dedicated
+page, reachable from the VPN section of the sidebar.
+
+- The new "Migration Jobs" view lists every migration and digital-twin
+  clone job across all agents -- protocol, mode, source and target
+  agent, live status and progress, and the user who started it.
+- The list can be filtered by status and refreshes automatically, so
+  an in-progress clone advances without a manual reload.
+- Each job offers a roll-back action (for a completed or failed
+  migration) and a delete-record action, both confirmation-gated.
+
+#### Notes
+
+This is a frontend-only change; the underlying migration-job API
+already existed. The digital-twin clone confirmation that says "track
+progress in Migration Jobs" now points at a page that exists.
+
+---
+
+## v0.8.4.70 (2026-05-21)
 
 ### Digital Twin: working IPSec twin + twin-pill UI fixes
 

@@ -510,6 +510,17 @@ const routes: RouteRecordRaw[] = [
     }
   },
 
+  // VPN Migration Jobs (interface migrations + digital-twin clones)
+  {
+    path: '/vpn/migration-jobs',
+    name: 'MigrationJobs',
+    component: () => import('@/views/vpn/MigrationJobsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Migration Jobs'
+    }
+  },
+
   // Unified VPN Connections (WireGuard Peers + OpenVPN Clients combined)
   {
     path: '/vpn/unified/connections',
