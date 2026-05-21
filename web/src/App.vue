@@ -175,7 +175,7 @@ onMounted(() => {
           <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <div class="flex-1 text-sm text-text-secondary leading-relaxed">
               This website uses local storage (localStorage) only for your theme preference (light/dark). <strong class="text-text">No cookies</strong> are set, <strong class="text-text">no tracking</strong> is performed, and <strong class="text-text">no data is shared</strong> with third parties.
-              <router-link to="/docs/privacy" class="text-primary-600 dark:text-primary-400 hover:underline ml-1">Privacy Policy</router-link>
+              <router-link to="/docs/privacy" class="text-primary-700 dark:text-primary-400 underline ml-1">Privacy Policy</router-link>
             </div>
             <div class="flex items-center gap-3 shrink-0">
               <button
@@ -186,7 +186,7 @@ onMounted(() => {
               </button>
               <button
                 @click="acceptCookies"
-                class="px-5 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition-colors"
+                class="px-5 py-2 text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 rounded-lg transition-colors"
               >
                 Accept
               </button>

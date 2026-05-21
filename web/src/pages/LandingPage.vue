@@ -142,22 +142,23 @@ const stats = [
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-16">
           <div class="flex items-center gap-3">
-            <img src="/privycs.png" alt="Privycs" width="36" height="36" decoding="async" class="w-9 h-9 rounded-lg" />
+            <img src="/privycs.png" alt="" width="36" height="36" decoding="async" class="w-9 h-9 rounded-lg" />
             <span class="font-bold text-xl text-text">Privycs</span>
           </div>
           <div class="flex items-center gap-2">
-            <router-link to="/app" class="px-3 py-1.5 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors">Apps</router-link>
+            <router-link to="/app" class="px-3 py-1.5 text-sm font-medium text-primary-700 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors">Apps</router-link>
             <a href="#features" @click.prevent="scrollTo('features')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Features</a>
             <a href="#comparison" @click.prevent="scrollTo('comparison')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Compare</a>
             <a href="#blog" @click.prevent="scrollTo('blog')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Blog</a>
             <router-link
               to="/docs/overview"
-              class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition-colors"
+              class="px-4 py-2 text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 rounded-lg transition-colors"
             >
               Documentation
             </router-link>
             <button
               @click="emit('toggleTheme')"
+              :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
               class="p-2 rounded-lg text-text-secondary hover:bg-surface-hover transition-colors"
             >
               <MoonIcon v-if="!isDark" class="w-5 h-5" />
@@ -178,13 +179,13 @@ const stats = [
           <div class="grid lg:grid-cols-2 gap-12 items-center">
             <!-- Left: Text -->
             <div class="text-center lg:text-left">
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-600/10 text-primary-600 dark:text-primary-400 text-sm font-medium mb-6">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-700/10 text-primary-700 dark:text-primary-400 text-sm font-medium mb-6">
                 <LockClosedIcon class="w-4 h-4" />
                 Self-Hosted. Open Source. Zero Cloud Dependencies.
               </div>
               <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold text-text leading-tight mb-6">
                 Self-Hosted
-                <span class="text-primary-600 dark:text-primary-400">Multi-Protocol VPN</span>
+                <span class="text-primary-700 dark:text-primary-400">Multi-Protocol VPN</span>
                 Management Platform
               </h1>
               <p class="text-lg sm:text-xl text-text-secondary max-w-xl mx-auto lg:mx-0 mb-8 leading-relaxed">
@@ -196,7 +197,7 @@ const stats = [
               <div class="flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start">
                 <router-link
                   to="/docs/getting-started"
-                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-base font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl transition-all shadow-lg shadow-primary-600/20 hover:shadow-primary-600/30"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-base font-semibold text-white bg-primary-700 hover:bg-primary-800 rounded-xl transition-all shadow-lg shadow-primary-600/20 hover:shadow-primary-600/30"
                 >
                   Get Started
                   <ArrowRightIcon class="w-5 h-5" />
@@ -237,7 +238,7 @@ const stats = [
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
           <div v-for="stat in stats" :key="stat.label" class="text-center">
-            <div class="text-3xl sm:text-4xl font-bold text-primary-600 dark:text-primary-400">{{ stat.value }}</div>
+            <div class="text-3xl sm:text-4xl font-bold text-primary-700 dark:text-primary-400">{{ stat.value }}</div>
             <div class="text-sm text-text-secondary mt-1">{{ stat.label }}</div>
           </div>
         </div>
@@ -287,31 +288,31 @@ const stats = [
                 <th class="text-left px-4 py-4 font-semibold text-text min-w-[180px]">Feature</th>
                 <th class="px-4 py-4 text-center">
                   <div class="flex flex-col items-center gap-1.5">
-                    <img src="/privycs.png" alt="Privycs" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg" />
-                    <span class="font-semibold text-primary-600 dark:text-primary-400 text-xs">Privycs</span>
+                    <img src="/privycs.png" alt="" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg" />
+                    <span class="font-semibold text-primary-700 dark:text-primary-400 text-xs">Privycs</span>
                   </div>
                 </th>
                 <th class="px-4 py-4 text-center">
                   <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/pangolin-icon.png" alt="Pangolin" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
+                    <img src="/logos/pangolin-icon.png" alt="" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
                     <span class="font-medium text-text-secondary text-xs">Pangolin</span>
                   </div>
                 </th>
                 <th class="px-4 py-4 text-center">
                   <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/defguard-icon.png" alt="Defguard" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
+                    <img src="/logos/defguard-icon.png" alt="" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
                     <span class="font-medium text-text-secondary text-xs">Defguard</span>
                   </div>
                 </th>
                 <th class="px-4 py-4 text-center hidden md:table-cell">
                   <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/netmaker-icon.png" alt="Netmaker" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
+                    <img src="/logos/netmaker-icon.png" alt="" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
                     <span class="font-medium text-text-secondary text-xs">Netmaker</span>
                   </div>
                 </th>
                 <th class="px-4 py-4 text-center hidden md:table-cell">
                   <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/tailscale-icon.png" alt="Tailscale" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
+                    <img src="/logos/tailscale-icon.png" alt="" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
                     <span class="font-medium text-text-secondary text-xs">Tailscale</span>
                   </div>
                 </th>
@@ -330,29 +331,29 @@ const stats = [
                 </td>
                 <td class="px-4 py-3 text-center">
                   <CheckIcon v-if="row.pangolin === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
-                  <XMarkIcon v-else class="w-5 h-5 text-text-tertiary/40 mx-auto" />
+                  <XMarkIcon v-else class="w-5 h-5 text-text-secondary/40 mx-auto" />
                 </td>
                 <td class="px-4 py-3 text-center">
                   <CheckIcon v-if="row.defguard === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
-                  <XMarkIcon v-else class="w-5 h-5 text-text-tertiary/40 mx-auto" />
+                  <XMarkIcon v-else class="w-5 h-5 text-text-secondary/40 mx-auto" />
                 </td>
                 <td class="px-4 py-3 text-center hidden md:table-cell">
                   <CheckIcon v-if="row.netmaker === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
-                  <XMarkIcon v-else class="w-5 h-5 text-text-tertiary/40 mx-auto" />
+                  <XMarkIcon v-else class="w-5 h-5 text-text-secondary/40 mx-auto" />
                 </td>
                 <td class="px-4 py-3 text-center hidden md:table-cell">
                   <CheckIcon v-if="row.tailscale === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
-                  <span v-else-if="row.tailscale === 'paid'" class="text-xs text-amber-500 font-medium">Paid</span>
-                  <XMarkIcon v-else class="w-5 h-5 text-text-tertiary/40 mx-auto" />
+                  <span v-else-if="row.tailscale === 'paid'" class="text-xs text-amber-700 dark:text-amber-500 font-medium">Paid</span>
+                  <XMarkIcon v-else class="w-5 h-5 text-text-secondary/40 mx-auto" />
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <p class="text-center text-xs text-text-tertiary mt-4">
+        <p class="text-center text-xs text-text-secondary mt-4">
           See the full
-          <router-link to="/docs/competitive-analysis" class="text-primary-600 dark:text-primary-400 hover:underline">competitive analysis</router-link>
+          <router-link to="/docs/competitive-analysis" class="text-primary-700 dark:text-primary-400 underline">competitive analysis</router-link>
           for detailed comparisons.
         </p>
       </div>
@@ -413,11 +414,11 @@ const stats = [
           <p>
             Privycs is a self-hosted VPN management platform: a central gateway plus lightweight
             agents that run on each of your sites. From one dashboard you create and operate
-            <router-link to="/docs/vpn-wireguard" class="text-primary-600 dark:text-primary-400 hover:underline">WireGuard</router-link>
+            <router-link to="/docs/vpn-wireguard" class="text-primary-700 dark:text-primary-400 underline">WireGuard</router-link>
             (including AmneziaWG traffic obfuscation),
-            <router-link to="/docs/vpn-openvpn" class="text-primary-600 dark:text-primary-400 hover:underline">OpenVPN</router-link>
+            <router-link to="/docs/vpn-openvpn" class="text-primary-700 dark:text-primary-400 underline">OpenVPN</router-link>
             and
-            <router-link to="/docs/vpn-ipsec" class="text-primary-600 dark:text-primary-400 hover:underline">IPSec/IKEv2</router-link>
+            <router-link to="/docs/vpn-ipsec" class="text-primary-700 dark:text-primary-400 underline">IPSec/IKEv2</router-link>
             interfaces side by side, add peers and clients, and push configuration to every site
             over an encrypted WebSocket — no SaaS subscription, no vendor lock-in, and no traffic
             or metadata leaving your own infrastructure.
@@ -425,16 +426,16 @@ const stats = [
           <p>
             Beyond the tunnels, the platform layers in what a real multi-site deployment needs:
             multi-hop
-            <router-link to="/docs/overlay-privacy" class="text-primary-600 dark:text-primary-400 hover:underline">privacy overlay routing</router-link>
+            <router-link to="/docs/overlay-privacy" class="text-primary-700 dark:text-primary-400 underline">privacy overlay routing</router-link>
             through external providers in isolated Linux network namespaces, one-click
-            <router-link to="/docs/security-deployment" class="text-primary-600 dark:text-primary-400 hover:underline">CrowdSec and Suricata threat detection</router-link>,
+            <router-link to="/docs/security-deployment" class="text-primary-700 dark:text-primary-400 underline">CrowdSec and Suricata threat detection</router-link>,
             device-posture compliance, domain-based and geo routing, site-to-site tunnels, and
-            <router-link to="/docs/web-access" class="text-primary-600 dark:text-primary-400 hover:underline">browser-based access</router-link>
+            <router-link to="/docs/web-access" class="text-primary-700 dark:text-primary-400 underline">browser-based access</router-link>
             to internal resources without any VPN client at all.
           </p>
           <p>
             For endpoints, Privycs also ships companion
-            <router-link to="/app" class="text-primary-600 dark:text-primary-400 hover:underline">VPN client apps</router-link>
+            <router-link to="/app" class="text-primary-700 dark:text-primary-400 underline">VPN client apps</router-link>
             for Android, Windows, macOS and Linux that pair with the platform — and because the
             gateway speaks standard WireGuard, OpenVPN and IPSec, any standards-compliant client
             works too. The management platform and the client apps are separate products: this
@@ -463,21 +464,21 @@ const stats = [
           >
             <div class="p-6">
               <div class="flex items-center gap-3 mb-4">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-600/10 text-primary-600 dark:text-primary-400">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-700/10 text-primary-700 dark:text-primary-400">
                   {{ post.category }}
                 </span>
-                <span class="text-xs text-text-tertiary flex items-center gap-1">
+                <span class="text-xs text-text-secondary flex items-center gap-1">
                   <ClockIcon class="w-3 h-3" />
                   {{ post.readTime }}
                 </span>
               </div>
-              <h3 class="text-lg font-semibold text-text mb-3 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors line-clamp-2">
+              <h3 class="text-lg font-semibold text-text mb-3 group-hover:text-primary-700 dark:group-hover:text-primary-400 transition-colors line-clamp-2">
                 {{ post.title }}
               </h3>
               <p class="text-sm text-text-secondary leading-relaxed line-clamp-3">
                 {{ post.excerpt }}
               </p>
-              <div class="mt-4 flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400">
+              <div class="mt-4 flex items-center gap-1 text-sm font-medium text-primary-700 dark:text-primary-400">
                 Read more
                 <ArrowRightIcon class="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </div>
@@ -507,7 +508,7 @@ const stats = [
         <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
           <router-link
             to="/docs/overview"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-lg font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl transition-all shadow-lg shadow-primary-600/25"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-lg font-semibold text-white bg-primary-700 hover:bg-primary-800 rounded-xl transition-all shadow-lg shadow-primary-600/25"
           >
             Read the Admin Guide
             <ArrowRightIcon class="w-5 h-5" />
@@ -535,19 +536,19 @@ const stats = [
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div class="flex items-center gap-2">
-            <img src="/privycs.png" alt="Privycs" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 rounded" />
+            <img src="/privycs.png" alt="" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 rounded" />
             <span class="text-sm text-text-secondary">Privycs eU -- Secure. Private. Simple.</span>
           </div>
-          <div class="flex items-center gap-6 text-sm text-text-tertiary">
-            <router-link to="/docs/overview" class="hover:text-primary-600 transition-colors">Admin Guide</router-link>
-            <router-link to="/docs/tech-architecture" class="hover:text-primary-600 transition-colors">Tech Docs</router-link>
-            <router-link to="/docs/api-authentication" class="hover:text-primary-600 transition-colors">API Reference</router-link>
-            <router-link to="/docs/competitive-analysis" class="hover:text-primary-600 transition-colors">Compare</router-link>
+          <div class="flex items-center gap-6 text-sm text-text-secondary">
+            <router-link to="/docs/overview" class="hover:text-primary-700 transition-colors">Admin Guide</router-link>
+            <router-link to="/docs/tech-architecture" class="hover:text-primary-700 transition-colors">Tech Docs</router-link>
+            <router-link to="/docs/api-authentication" class="hover:text-primary-700 transition-colors">API Reference</router-link>
+            <router-link to="/docs/competitive-analysis" class="hover:text-primary-700 transition-colors">Compare</router-link>
           </div>
         </div>
-        <div class="flex items-center justify-center gap-6 mt-4 pt-4 border-t border-border text-xs text-text-tertiary">
-          <router-link to="/docs/legal-notice" class="hover:text-primary-600 transition-colors">Legal Notice</router-link>
-          <router-link to="/docs/privacy" class="hover:text-primary-600 transition-colors">Privacy Policy</router-link>
+        <div class="flex items-center justify-center gap-6 mt-4 pt-4 border-t border-border text-xs text-text-secondary">
+          <router-link to="/docs/legal-notice" class="hover:text-primary-700 transition-colors">Legal Notice</router-link>
+          <router-link to="/docs/privacy" class="hover:text-primary-700 transition-colors">Privacy Policy</router-link>
           <span>&copy; {{ new Date().getFullYear() }} Privycs eU</span>
         </div>
       </div>
