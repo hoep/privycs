@@ -2284,7 +2284,14 @@ function toggleSelectAll() {
 
 async function bulkDeleteSelected() {
   if (selectedConnections.value.length === 0) return
-  if (!confirm(`Delete ${selectedConnections.value.length} connection(s)? This cannot be undone.`)) return
+  const confirmed = await showConfirm({
+    title: 'Delete Connections',
+    message: `Delete ${selectedConnections.value.length} connection(s)? This cannot be undone.`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   bulkDeleting.value = true
   try {

@@ -2967,7 +2967,14 @@ function toggleSelectAllClients() {
 }
 
 async function bulkDeleteClients() {
-  if (!confirm(`Delete ${selectedClients.value.length} OpenVPN client(s)? This cannot be undone.`)) return
+  const confirmed = await showConfirm({
+    title: 'Delete OpenVPN Clients',
+    message: `Delete ${selectedClients.value.length} OpenVPN client(s)? This cannot be undone.`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
   bulkDeleting.value = true
   try {
     const { apiRequest } = await import('@/config/api')
@@ -2980,7 +2987,7 @@ async function bulkDeleteClients() {
     selectedClients.value = []
     await loadClients()
   } catch (e) {
-    alert('Bulk delete failed: ' + (e.message || e))
+    toast.error('Bulk delete failed: ' + (e.message || e))
   } finally {
     bulkDeleting.value = false
   }

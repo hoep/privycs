@@ -569,6 +569,16 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 			return
 		}
 
+		// The agent deletes the .ovpn / CCD files but does NOT touch the
+		// DB. Without this row delete the client survives and re-appears
+		// on the next list fetch — the "delete does nothing" symptom.
+		// Same pattern as the ipsec branch below.
+		db := g.dbManager.GetDB()
+		db.ExecContext(ctx, "DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1", id)
+		if _, dbErr := db.ExecContext(ctx, "DELETE FROM openvpn_clients WHERE id = $1", id); dbErr != nil {
+			logger.Error("HandleDeleteUnifiedConnection DB delete (openvpn): %v", dbErr)
+		}
+
 	case "ipsec":
 		// Agent's ipsecRemoveConnectionCommand at cmd/agent/ipsec_commands.go:901
 		// requires interface_name + child_name (NOT connection_id).
@@ -721,6 +731,16 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 				"client_name":    conn.ConnectionName,
 			}
 			cmdErr = g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_delete_client", cmdData)
+			// Agent deletes the .ovpn/CCD files only — remove the DB row
+			// here too, same as the ipsec branch.
+			if cmdErr == nil {
+				db := g.dbManager.GetDB()
+				db.ExecContext(ctx, "DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1", connRef.ID)
+				if _, dbErr := db.ExecContext(ctx,
+					"DELETE FROM openvpn_clients WHERE id = $1", connRef.ID); dbErr != nil {
+					logger.Error("HandleBulkDeleteUnifiedConnections DB delete (openvpn): %v", dbErr)
+				}
+			}
 
 		case "ipsec":
 			// Agent expects interface_name + child_name; child_name maps

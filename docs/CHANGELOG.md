@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.80 (2026-05-21) -- Current Release
+## v0.8.4.81 (2026-05-21) -- Current Release
+
+### Fix: OpenVPN client deletion in the unified view; modal confirm dialogs
+
+- Deleting an OpenVPN client from the unified Connections view (single
+  or bulk) reported success but left the client in place — it
+  reappeared on the next refresh. The unified delete handlers sent the
+  removal command to the agent but never deleted the database row for
+  OpenVPN (the IPSec path already did this). Both the single and bulk
+  unified delete now remove the client row and its routing rules.
+- Bulk-delete confirmations in the unified Connections view and the
+  OpenVPN clients view used the browser's system dialog. They now use
+  the in-app modal dialog, consistent with the WireGuard views, and a
+  failed bulk delete shows an in-app notification instead of a system
+  alert.
+
+Gateway + frontend change. No schema change.
+
+---
+
+## v0.8.4.80 (2026-05-21)
 
 ### Fix: IPSec twin-clone CA — config download no longer fails
 
