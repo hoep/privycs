@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.74 (2026-05-21) -- Current Release
+## v0.8.4.75 (2026-05-21) -- Current Release
+
+### Fix: Migration Jobs deletion and geolocation rate limiting
+
+Two fixes for the Migration Jobs page.
+
+- Deleting a migration job record returned "404 Not Found" for any
+  finished job. The handler only removed jobs still in the pending
+  state; it now deletes pending, completed, failed and rolled-back job
+  records, and refuses (with a clear conflict response) only a job that
+  is actively deploying.
+- Batch geolocation lookups could fail with "429 Too Many Requests".
+  The lookup endpoints are POST requests purely to carry a batch of IPs
+  and perform no writes, but were counted against the write rate limit;
+  they are now exempt. Genuinely state-changing endpoints stay limited.
+
+Gateway-only change. No schema change.
+
+---
+
+## v0.8.4.74 (2026-05-21)
 
 ### Fix: domain routing for newly added VPN client interfaces
 

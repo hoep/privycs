@@ -63,6 +63,14 @@ func WriteRateLimitMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
+		// "*/batch-lookup" endpoints (geolocation, threat-intel) are POST
+		// only to carry a batch request body — they perform read-only
+		// lookups and must not consume the write-rate budget.
+		if strings.HasSuffix(r.URL.Path, "/batch-lookup") {
+			next.ServeHTTP(w, r)
+			return
+		}
+
 		ip := extractClientIP(r)
 		now := time.Now()
 

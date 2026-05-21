@@ -1,11 +1,13 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
+	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleMigrationPreview returns a preview of what will be migrated
@@ -177,20 +179,39 @@ func (g *Gateway) HandleMigrationCancel(w http.ResponseWriter, r *http.Request) 
 	jobID := vars["id"]
 
 	db := g.connectionPool.GetDB()
-	result, err := db.ExecContext(r.Context(), `DELETE FROM interface_migration_jobs WHERE id = $1 AND status = 'pending'`, jobID)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to cancel job", nil)
+
+	// Resolve the job's status first. A migration that is actively
+	// deploying must not have its record yanked mid-flight; pending,
+	// completed, failed and rolled-back are all deletable history
+	// records — the Migration Jobs UI offers "delete job record" for
+	// exactly those. (The old handler only deleted status='pending',
+	// so deleting a finished job's record returned a misleading 404.)
+	var status string
+	err := db.QueryRowContext(r.Context(),
+		`SELECT status FROM interface_migration_jobs WHERE id = $1`, jobID).Scan(&status)
+	if err == sql.ErrNoRows {
+		respondWithError(w, http.StatusNotFound, "Migration job not found", nil)
 		return
 	}
-	rows, _ := result.RowsAffected()
-	if rows == 0 {
-		respondWithError(w, http.StatusNotFound, "Job not found or not in pending state", nil)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to look up migration job", nil)
+		return
+	}
+	s := strings.ToLower(status)
+	if strings.Contains(s, "deploy") || strings.Contains(s, "running") || strings.Contains(s, "progress") {
+		respondWithError(w, http.StatusConflict, "Migration is in progress — cannot delete a running job", nil)
+		return
+	}
+
+	if _, err := db.ExecContext(r.Context(),
+		`DELETE FROM interface_migration_jobs WHERE id = $1`, jobID); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete migration job", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
-		"message": "Migration job cancelled",
+		"message": "Migration job deleted",
 	})
 }
