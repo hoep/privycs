@@ -65,20 +65,23 @@
                 </Listbox>
               </div>
 
-              <!-- Optional overrides -->
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <!-- New interface name -->
+              <div>
+                <label class="block text-sm font-medium text-text mb-2">New interface name</label>
+                <input v-model="nameOverride" type="text" placeholder="Leave empty to keep the source name"
+                  class="w-full rounded-md bg-surface-secondary border border-border py-2.5 px-3 text-text shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                <p class="mt-1 text-xs text-text-secondary">The cloned interface is created with this name on the target agent.</p>
+              </div>
+
+              <!-- Optional subnet overrides -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-xs font-medium text-text-secondary mb-1">Name override</label>
-                  <input v-model="nameOverride" type="text" placeholder="auto"
+                  <label class="block text-xs font-medium text-text-secondary mb-1">IPv4 subnet override</label>
+                  <input v-model="addressOverride" type="text" placeholder="e.g. 10.101.114.0/24"
                     class="w-full rounded-md bg-surface-secondary border border-border px-2 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500" />
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-text-secondary mb-1">IPv4 subnet</label>
-                  <input v-model="addressOverride" type="text" placeholder="e.g. 10.101.114.254/24"
-                    class="w-full rounded-md bg-surface-secondary border border-border px-2 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-text-secondary mb-1">IPv6 subnet</label>
+                  <label class="block text-xs font-medium text-text-secondary mb-1">IPv6 subnet override</label>
                   <input v-model="ipv6Override" type="text" placeholder="e.g. fd55:43:45::/64"
                     class="w-full rounded-md bg-surface-secondary border border-border px-2 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500" />
                 </div>

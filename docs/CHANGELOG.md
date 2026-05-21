@@ -4,7 +4,25 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.77 (2026-05-21) -- Current Release
+## v0.8.4.78 (2026-05-21) -- Current Release
+
+### Fix: IPSec digital-twin CA clone + clearer twin name field
+
+- Creating an IPSec digital twin failed with a database scan error
+  while cloning the source certificate authority. The CA certificate
+  is stored in one column but the clone code read another (always
+  empty) one. It now reads the correct column and writes the cloned
+  CA certificate to both, so the IPSec twin's PKI clones correctly.
+- The "Add Digital Twin" dialog's name field was a cramped, easily
+  missed entry squeezed next to the subnet fields. It is now a clear,
+  full-width "New interface name" field with its own label and
+  guidance text, so the clone reliably gets the name you intend.
+
+Gateway + frontend change. No schema change.
+
+---
+
+## v0.8.4.77 (2026-05-21)
 
 ### Fix: OpenVPN/IPSec clone honours name and subnet overrides
 

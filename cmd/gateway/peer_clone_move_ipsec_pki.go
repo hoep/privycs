@@ -30,9 +30,12 @@ import (
 // the source CA. Returns the target-side CA id plus its cert/key PEM and
 // name (for deployment).
 func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID int, targetAgentID string) (caID int, caCertPEM, caKeyPEM, caName string, err error) {
+	// IPSec CA rows store the certificate in ca_certificate; the legacy
+	// ca_cert column exists but is NULL — COALESCE both (and guard the
+	// scan against NULL) so loading the source CA never crashes.
 	var srcName, srcAgentID, srcKeyStored string
 	if err = db.QueryRowContext(ctx, `
-		SELECT name, agent_id, ca_cert, COALESCE(ca_key_encrypted, '')
+		SELECT name, agent_id, COALESCE(ca_certificate, ca_cert, ''), COALESCE(ca_key_encrypted, '')
 		FROM ipsec_certificate_authorities WHERE id = $1`,
 		srcCAID).Scan(&srcName, &srcAgentID, &caCertPEM, &srcKeyStored); err != nil {
 		return 0, "", "", "", fmt.Errorf("load source CA %d: %w", srcCAID, err)
@@ -42,7 +45,7 @@ func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID
 	var existing int
 	if db.QueryRowContext(ctx, `
 		SELECT id FROM ipsec_certificate_authorities
-		WHERE agent_id = $1 AND ca_cert = $2 LIMIT 1`,
+		WHERE agent_id = $1 AND COALESCE(ca_certificate, ca_cert, '') = $2 LIMIT 1`,
 		targetAgentID, caCertPEM).Scan(&existing) == nil && existing != 0 {
 		return existing, caCertPEM, "", srcName, nil
 	}
@@ -65,19 +68,21 @@ func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID
 		name = fmt.Sprintf("%s (twin %d)", srcName, srcCAID)
 	}
 
+	// $5 = the resolved CA cert PEM, written to BOTH ca_cert and
+	// ca_certificate so any reader (legacy or current column) works.
 	if err = db.QueryRowContext(ctx, `
 		INSERT INTO ipsec_certificate_authorities
-			(agent_id, name, description, ca_cert, ca_key_encrypted, ca_serial,
+			(agent_id, name, description, ca_cert, ca_certificate, ca_key_encrypted, ca_serial,
 			 country, state, locality, organization, organizational_unit, common_name,
 			 key_type, key_size, digest, days_valid, crl, crl_updated_at, crl_next_update,
 			 is_active, created_at, updated_at, created_by)
-		SELECT $1, $2, description, ca_cert, $3, ca_serial,
+		SELECT $1, $2, description, $5, $5, $3, ca_serial,
 			 country, state, locality, organization, organizational_unit, common_name,
 			 key_type, key_size, digest, days_valid, crl, crl_updated_at, crl_next_update,
 			 is_active, NOW(), NOW(), created_by
 		FROM ipsec_certificate_authorities WHERE id = $4
 		RETURNING id`,
-		targetAgentID, name, tgtKey, srcCAID).Scan(&caID); err != nil {
+		targetAgentID, name, tgtKey, srcCAID, caCertPEM).Scan(&caID); err != nil {
 		return 0, "", "", "", fmt.Errorf("clone IPSec CA %d for agent %s: %w", srcCAID, targetAgentID, err)
 	}
 	logger.Info("[TwinPKI] cloned IPSec CA %d -> %d for agent %s (%q)", srcCAID, caID, targetAgentID, name)
