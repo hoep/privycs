@@ -1046,7 +1046,7 @@ import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeMod
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
 import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
-import { useTwinLinks } from '@/composables/useTwinLinks'
+import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 
 const router = useRouter()
 
@@ -1228,24 +1228,25 @@ const roleLabel = computed(() => {
 
 // Sorted interfaces
 const sortedInterfaces = computed(() => {
-  if (!sortColumn.value || !sortOrder.value) {
-    return interfaces.value
+  let list = interfaces.value
+  if (sortColumn.value && sortOrder.value) {
+    list = [...interfaces.value].sort((a, b) => {
+      let aVal = a[sortColumn.value]
+      let bVal = b[sortColumn.value]
+
+      if (aVal == null) aVal = ''
+      if (bVal == null) bVal = ''
+
+      if (typeof aVal === 'string') aVal = aVal.toLowerCase()
+      if (typeof bVal === 'string') bVal = bVal.toLowerCase()
+
+      if (aVal < bVal) return sortOrder.value === 'asc' ? -1 : 1
+      if (aVal > bVal) return sortOrder.value === 'asc' ? 1 : -1
+      return 0
+    })
   }
-
-  return [...interfaces.value].sort((a, b) => {
-    let aVal = a[sortColumn.value]
-    let bVal = b[sortColumn.value]
-
-    if (aVal == null) aVal = ''
-    if (bVal == null) bVal = ''
-
-    if (typeof aVal === 'string') aVal = aVal.toLowerCase()
-    if (typeof bVal === 'string') bVal = bVal.toLowerCase()
-
-    if (aVal < bVal) return sortOrder.value === 'asc' ? -1 : 1
-    if (aVal > bVal) return sortOrder.value === 'asc' ? 1 : -1
-    return 0
-  })
+  // Keep each digital-twin clone in the row directly below its source.
+  return groupTwinsAdjacent(list, twinFor, (i) => i.protocol)
 })
 
 // Paginated interfaces

@@ -4,7 +4,31 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.78 (2026-05-21) -- Current Release
+## v0.8.4.79 (2026-05-21) -- Current Release
+
+### Fix: clone address re-homing; twins grouped in interface tables
+
+#### What
+
+- Cloning an OpenVPN or IPSec interface did not apply the IPv4/IPv6
+  subnet override and dropped IPv6 entirely -- the interface's IPv6
+  pool and every client/connection IPv6 address were not copied, and
+  the re-homing step silently failed on the address-typed columns. The
+  migration now copies the IPv6 pool and all client/connection IPv6
+  addresses, and re-homes both IPv4 and IPv6 onto the subnet you enter,
+  with the host part preserved. Verified end to end with a real clone.
+- Interface tables now keep digital twins together: a cloned interface
+  always appears in the row directly below its source -- in the unified
+  Interfaces view and in the WireGuard, OpenVPN and IPSec views, no
+  matter which column the table is sorted by.
+
+#### Notes
+
+Gateway and frontend change; there is no schema change.
+
+---
+
+## v0.8.4.78 (2026-05-21)
 
 ### Fix: IPSec digital-twin CA clone + clearer twin name field
 

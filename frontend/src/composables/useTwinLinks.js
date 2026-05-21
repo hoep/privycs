@@ -93,3 +93,54 @@ export function useTwinLinks() {
 
   return { twins, loaded, refresh, twinFor }
 }
+
+// groupTwinsAdjacent reorders an interface list so every managed clone
+// sits in the row directly below its source. Non-twin interfaces keep
+// their incoming order; a 1:N source is followed by all of its clones.
+// A clone whose source is absent from the list (filtered / paginated
+// out) is kept in place rather than dropped. protocolOf extracts an
+// interface's protocol — the unified list mixes protocols, so it reads
+// iface.protocol; the per-protocol views pass a constant.
+export function groupTwinsAdjacent(interfaces, twinFor, protocolOf) {
+  const list = Array.isArray(interfaces) ? interfaces : []
+  if (list.length < 2) return list
+
+  const byId = new Map(list.map((i) => [Number(i.id), i]))
+  // clone id -> source id, only for clones whose source is in the list.
+  const cloneSourcePresent = new Set()
+  for (const iface of list) {
+    const link = twinFor(protocolOf(iface), iface.id)
+    if (link && link.role === 'clone') {
+      const srcId = Number(link.counterparts[0]?.interfaceId)
+      if (byId.has(srcId)) cloneSourcePresent.add(Number(iface.id))
+    }
+  }
+  if (cloneSourcePresent.size === 0) return list // no twin pairs to regroup
+
+  const result = []
+  const emitted = new Set()
+  for (const iface of list) {
+    const id = Number(iface.id)
+    if (emitted.has(id) || cloneSourcePresent.has(id)) continue
+    result.push(iface)
+    emitted.add(id)
+    const link = twinFor(protocolOf(iface), iface.id)
+    if (link && link.role === 'source') {
+      for (const cp of link.counterparts) {
+        const clone = byId.get(Number(cp.interfaceId))
+        if (clone && !emitted.has(Number(clone.id))) {
+          result.push(clone)
+          emitted.add(Number(clone.id))
+        }
+      }
+    }
+  }
+  // Safety net: append anything not yet emitted so nothing vanishes.
+  for (const iface of list) {
+    if (!emitted.has(Number(iface.id))) {
+      result.push(iface)
+      emitted.add(Number(iface.id))
+    }
+  }
+  return result
+}

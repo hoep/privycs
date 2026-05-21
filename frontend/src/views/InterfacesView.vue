@@ -1055,7 +1055,7 @@ import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeMod
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
-import { useTwinLinks } from '@/composables/useTwinLinks'
+import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 
 const { showToast } = useToast()
 
@@ -1239,7 +1239,8 @@ const sortedInterfaces = computed(() => {
     })
   }
 
-  return sorted
+  // Keep each digital-twin clone in the row directly below its source.
+  return groupTwinsAdjacent(sorted, twinFor, () => 'wireguard')
 })
 
 // Computed: Statistics

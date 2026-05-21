@@ -1130,7 +1130,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 		INSERT INTO openvpn_interfaces
 			(agent_id, interface_name, interface_type, interface_role, interface_mode,
 			 listen_address, listen_port, protocol, device_type, topology,
-			 server_network, push_routes, push_dns,
+			 server_network, server_network_ipv6, push_routes, push_dns,
 			 ca_id, server_cert, server_key_encrypted, dh_params, tls_auth_key, tls_crypt_key,
 			 auth_type, cipher, tls_version_min,
 			 keepalive_interval, keepalive_timeout, max_clients,
@@ -1140,7 +1140,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 			 created_at, updated_at)
 		SELECT $1, $4, interface_type, interface_role, interface_mode,
 			listen_address, $2, protocol, device_type, topology,
-			server_network, push_routes, push_dns,
+			server_network, server_network_ipv6, push_routes, push_dns,
 			ca_id, server_cert, server_key_encrypted, dh_params, tls_auth_key, tls_crypt_key,
 			auth_type, cipher, tls_version_min,
 			keepalive_interval, keepalive_timeout, max_clients,
@@ -1170,11 +1170,11 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 		INSERT INTO openvpn_clients
 			(interface_id, client_name, user_id,
 			 certificate_cn, certificate_serial, certificate_pem, private_key_encrypted,
-			 assigned_ip, push_routes, iroute, ccd_config,
+			 assigned_ip, assigned_ip_ipv6, push_routes, iroute, ccd_config,
 			 created_at, updated_at)
 		SELECT $1, client_name, user_id,
 			certificate_cn, certificate_serial, certificate_pem, private_key_encrypted,
-			assigned_ip, push_routes, iroute, ccd_config,
+			assigned_ip, assigned_ip_ipv6, push_routes, iroute, ccd_config,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM openvpn_clients WHERE interface_id = $2`,
 		targetInterfaceID, req.InterfaceID)
@@ -1479,7 +1479,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 			 auth_method, local_id, ca_id, local_cert_id, local_key_encrypted, psk_encrypted,
 			 ike_proposals, ike_lifetime, rekey_margin, rekey_fuzz,
 			 esp_proposals, child_sa_lifetime,
-			 virtual_ip_pool, push_dns, push_routes,
+			 virtual_ip_pool, virtual_ip_pool_ipv6, push_dns, push_routes,
 			 overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
 			 status, is_running, autostart,
 			 created_at, updated_at)
@@ -1489,7 +1489,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 			auth_method, local_id, ca_id, local_cert_id, local_key_encrypted, psk_encrypted,
 			ike_proposals, ike_lifetime, rekey_margin, rekey_fuzz,
 			esp_proposals, child_sa_lifetime,
-			virtual_ip_pool, push_dns, push_routes,
+			virtual_ip_pool, virtual_ip_pool_ipv6, push_dns, push_routes,
 			overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
 			'inactive', false, autostart,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
@@ -1517,14 +1517,14 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 			 local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
 			 auth_method, remote_cert_id, psk_encrypted,
 			 eap_identity, eap_password_encrypted,
-			 virtual_ip, request_virtual_ip,
+			 virtual_ip, virtual_ip_ipv6, request_virtual_ip,
 			 user_id, peer_networks,
 			 created_at, updated_at)
 		SELECT $1, connection_name, remote_id, remote_address, remote_port,
 			local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
 			auth_method, remote_cert_id, psk_encrypted,
 			eap_identity, eap_password_encrypted,
-			virtual_ip, request_virtual_ip,
+			virtual_ip, virtual_ip_ipv6, request_virtual_ip,
 			user_id, peer_networks,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM ipsec_connections WHERE interface_id = $2`,
@@ -2272,16 +2272,24 @@ func extractIPv6Prefix(cidr string) string {
 
 // prefixReplace re-homes one address column in place: every value under
 // idCol=idVal has the subnet prefix oldP swapped for newP, preserving
-// the host part (10.8.0.5 -> 10.101.114.5). No-op when either prefix is
-// empty or they already match. table/column/idCol are fixed caller
+// the host part (10.8.0.5 -> 10.101.114.5). The column is read and
+// written via ::text so it works for text, cidr and inet columns;
+// castType ("cidr" / "inet" / "" for text-like) casts the REPLACE
+// result back to the column's type — Postgres rejects a bare text
+// expression assigned to a cidr/inet column. No-op when either prefix
+// is empty or they match. table/column/idCol/castType are fixed caller
 // literals — no injection surface.
-func prefixReplace(ctx context.Context, db *sql.DB, table, column, idCol string, idVal int, oldP, newP string) {
+func prefixReplace(ctx context.Context, db *sql.DB, table, column, idCol string, idVal int, oldP, newP, castType string) {
 	if oldP == "" || newP == "" || oldP == newP {
 		return
 	}
+	expr := fmt.Sprintf("REPLACE(%s::text, $1, $2)", column)
+	if castType != "" {
+		expr += "::" + castType
+	}
 	db.ExecContext(ctx, fmt.Sprintf(
-		"UPDATE %s SET %s = REPLACE(%s, $1, $2) WHERE %s = $3 AND %s IS NOT NULL AND %s <> ''",
-		table, column, column, idCol, column, column), oldP, newP, idVal)
+		"UPDATE %s SET %s = %s WHERE %s = $3 AND %s IS NOT NULL AND %s::text <> ''",
+		table, column, expr, idCol, column, column), oldP, newP, idVal)
 }
 
 // rehomeOpenVPNClone re-homes a freshly-cloned OpenVPN interface and its
@@ -2296,16 +2304,16 @@ func (ms *MigrationService) rehomeOpenVPNClone(ctx context.Context, db *sql.DB, 
 
 	if req.AddressOverride != "" {
 		oldP, newP := extractSubnetPrefix(srcV4.String), extractSubnetPrefix(req.AddressOverride)
-		prefixReplace(ctx, db, "openvpn_interfaces", "server_network", "id", targetInterfaceID, oldP, newP)
-		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip", "interface_id", targetInterfaceID, oldP, newP)
-		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP)
+		prefixReplace(ctx, db, "openvpn_interfaces", "server_network", "id", targetInterfaceID, oldP, newP, "")
+		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip", "interface_id", targetInterfaceID, oldP, newP, "inet")
+		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] OpenVPN clone %d: re-homed IPv4 %s* -> %s*", targetInterfaceID, oldP, newP)
 	}
 	if req.IPv6AddressOverride != "" {
 		oldP, newP := extractIPv6Prefix(srcV6.String), extractIPv6Prefix(req.IPv6AddressOverride)
-		prefixReplace(ctx, db, "openvpn_interfaces", "server_network_ipv6", "id", targetInterfaceID, oldP, newP)
-		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP)
-		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP)
+		prefixReplace(ctx, db, "openvpn_interfaces", "server_network_ipv6", "id", targetInterfaceID, oldP, newP, "")
+		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP, "inet")
+		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] OpenVPN clone %d: re-homed IPv6 %s* -> %s*", targetInterfaceID, oldP, newP)
 	}
 }
@@ -2314,21 +2322,23 @@ func (ms *MigrationService) rehomeOpenVPNClone(ctx context.Context, db *sql.DB, 
 // pool and its connections' virtual IPs onto the caller's
 // AddressOverride / IPv6AddressOverride. No-op without an override.
 func (ms *MigrationService) rehomeIPSecClone(ctx context.Context, db *sql.DB, req MigrationRequest, targetInterfaceID int) {
+	// virtual_ip_pool / virtual_ip_pool_ipv6 are cidr-typed — cast to
+	// text before COALESCE, or the query errors ('' is not valid cidr).
 	var srcV4, srcV6 sql.NullString
 	db.QueryRowContext(ctx,
-		"SELECT COALESCE(virtual_ip_pool,''), COALESCE(virtual_ip_pool_ipv6,'') FROM ipsec_interfaces WHERE id = $1",
+		"SELECT COALESCE(virtual_ip_pool::text,''), COALESCE(virtual_ip_pool_ipv6::text,'') FROM ipsec_interfaces WHERE id = $1",
 		req.InterfaceID).Scan(&srcV4, &srcV6)
 
 	if req.AddressOverride != "" {
 		oldP, newP := extractSubnetPrefix(srcV4.String), extractSubnetPrefix(req.AddressOverride)
-		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool", "id", targetInterfaceID, oldP, newP)
-		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip", "interface_id", targetInterfaceID, oldP, newP)
+		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool", "id", targetInterfaceID, oldP, newP, "cidr")
+		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] IPSec clone %d: re-homed IPv4 %s* -> %s*", targetInterfaceID, oldP, newP)
 	}
 	if req.IPv6AddressOverride != "" {
 		oldP, newP := extractIPv6Prefix(srcV6.String), extractIPv6Prefix(req.IPv6AddressOverride)
-		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool_ipv6", "id", targetInterfaceID, oldP, newP)
-		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP)
+		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool_ipv6", "id", targetInterfaceID, oldP, newP, "cidr")
+		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] IPSec clone %d: re-homed IPv6 %s* -> %s*", targetInterfaceID, oldP, newP)
 	}
 }

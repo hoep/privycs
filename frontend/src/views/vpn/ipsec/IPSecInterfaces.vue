@@ -853,7 +853,7 @@ import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
 import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
 import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
-import { useTwinLinks } from '@/composables/useTwinLinks'
+import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
@@ -989,7 +989,8 @@ const filteredInterfaces = computed(() => {
     return 0
   })
 
-  return result
+  // Keep each digital-twin clone in the row directly below its source.
+  return groupTwinsAdjacent(result, twinFor, () => 'ipsec')
 })
 
 // Methods
