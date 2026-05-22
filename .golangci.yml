@@ -1,66 +1,51 @@
+# golangci-lint configuration (schema v2).
+# The lint job in .github/workflows/ci.yml is non-blocking (plan 1.3).
+version: "2"
+
 run:
-  timeout: 5m
   modules-download-mode: readonly
   build-tags:
     - integration
-  skip-dirs:
-    - vendor
-    - .git
-    - frontend
-    - docs
-  skip-files:
-    - ".*_test.go"
   tests: true
   allow-parallel-runners: true
 
 linters:
   enable:
     - errcheck
-    - gosimple
     - govet
     - ineffassign
     - staticcheck
-    - typecheck
     - unused
-    - gofmt
-    - goimports
     - misspell
     - gocritic
     - gosec
+  settings:
+    gosec:
+      confidence: medium
+    govet:
+      enable:
+        - shadow
+    gocritic:
+      enabled-tags:
+        - performance
+        - style
+        - experimental
+      disabled-checks:
+        - hugeParam
+        - rangeValCopy
+        - emptyStringTest
+  exclusions:
+    paths:
+      - vendor
+      - frontend
+      - docs
+      - ".*_test\\.go"
 
-linters-settings:
-  gosec:
-    confidence: medium
-  govet:
-    check-shadowing: true
-  gocritic:
-    enabled-tags:
-      - performance
-      - style
-      - experimental
-    disabled-checks:
-      - hugeParam
-      - rangeValCopy
-      - emptyStringTest
+formatters:
+  enable:
+    - gofmt
+    - goimports
 
 issues:
-  exclude-rules:
-    - path: _test.*\.go
-      linters:
-        - gosec
-        - errcheck
-    - path: _test\.go\.disabled
-      linters:
-        - errcheck
-        - gosimple
-        - govet
-        - ineffassign
-        - staticcheck
-        - typecheck
-        - unused
   max-issues-per-linter: 0
   max-same-issues: 0
-  exclude-use-default: false
-  exclude-dirs:
-    - frontend/
-    - docs/
