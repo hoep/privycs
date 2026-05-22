@@ -87,6 +87,7 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 	db.QueryRowContext(r.Context(), countQuery, args...).Scan(&total)
 
 	// Query events
+	// #nosec G201 -- whereClause uses only $N placeholders; sortBy is allowlist-validated and sortOrder coerced to ASC/DESC
 	query := fmt.Sprintf(`
 		SELECT id, COALESCE(user_id, ''), COALESCE(email, ''), action, 
 			COALESCE(ip_address::text, ''), COALESCE(user_agent, ''), 

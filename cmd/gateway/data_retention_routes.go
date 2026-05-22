@@ -184,6 +184,7 @@ func (h *DataRetentionAPIHandler) handleGetJobHistory(w http.ResponseWriter, r *
 		argCount++
 	}
 
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	query += fmt.Sprintf(" ORDER BY start_time DESC LIMIT $%d", argCount)
 	args = append(args, limit)
 

@@ -139,6 +139,7 @@ func (r *OpenVPNClientsRepository) fetchClientsWithPagination(ctx context.Contex
 		return nil, 0, err
 	}
 
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	fullQuery := openvpnClientSelectQuery + qp.whereClause +
 		fmt.Sprintf(" ORDER BY oc.created_at DESC LIMIT $%d OFFSET $%d", qp.argIdx, qp.argIdx+1)
 	args := append(qp.args, filters.Limit, filters.Offset)

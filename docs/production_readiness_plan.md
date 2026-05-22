@@ -109,7 +109,7 @@ Gestaffeltes Vorgehen:
 - [x] **G115 (20) — erledigt (22. Mai 2026):** VICI-Encoder (`ipsec_vici_client.go`, 15×) auf bounds-checked Helfer (`viciKeyLenByte`/`viciValueLenBytes`) umgestellt — überlange Felder werden jetzt mit explizitem Fehler abgewiesen statt still zu wrappen (Schutz vor korrupten strongSwan-Frames); für gültige Eingaben byte-identisch. Restliche 5 (peerID-Hash ×2 = bewusste Bit-Reinterpretation, TCP-Tunnel-Framing ×2 = Guard + `#nosec`) erledigt.
 - [x] **G703 (12) — erledigt (22. Mai 2026):** Path-Traversal-Taint-Funde — 12× begründetes `// #nosec G703` (statische Pfade `config_ssh.go`, gateway-gelieferte Interface-Namen unter `/etc/wireguard`, bereits per `security.ValidateInterface` validierte sysfs-Pfade, trusted Konstruktor-Pfade). Keine Verhaltensänderung.
 - [ ] G402 (5) — deckt sich mit §0.3 (InsecureSkipVerify); dort behandelt
-- [ ] 244 MEDIUM analog — **in Arbeit** (244→165): G301/G302/G306/G505/G117 (26) + G304 (53) erledigt (22. Mai 2026) — Datei-/Verzeichnis-Rechte verschärft wo eindeutig sicher, File-Inclusion-Funde mit begründetem `// #nosec G304` (intern konstruierte Pfade). Offen: G204×135 (Subprocess), G202×22 + G201×7 (SQL — deckt sich mit §1.4)
+- [x] **244 MEDIUM — erledigt (22. Mai 2026):** alle MEDIUM-Funde triagiert → 0. Datei-/Verzeichnis-Rechte verschärft (G301/G302/G306 ×22), G505/G117 begründet (×5), G304 File-Inclusion (×53) + G204 Subprocess (×135) mit begründetem `// #nosec` (intern konstruierte Pfade / konstante Kommandos mit validierten Argumenten — die 8 Shell-/SQL-/PowerShell-Interpreter-Stellen einzeln geprüft), G201/G202 SQL (×29) triagiert (alle parametrisiert bzw. allowlist-validiert, kein echtes Injection-Risiko — siehe §1.4). gosec MEDIUM = 0 bestätigt, `go vet` grün, gofmt sauber.
 - [x] gosec-Lauf wiederholt (22. Mai 2026): HIGH **43 → 5** — die verbleibenden 5 sind ausschließlich G402 und werden in §0.3 abgeschlossen. G101/G115/G703-Scope vollständig. `go vet` grün.
 
 > **Hinweis:** 0.2 ist eine *kollaborative* Triage — die echten Funde (hartcodiertes DB-Passwort, InsecureSkipVerify-Entscheidungen) brauchen Eigentümer-Input, nicht nur Code-Edits.
@@ -199,9 +199,9 @@ ab Tag eins grün und vertrauenswürdig statt dauerhaft rot.
 
 ### 1.4 SQL-Concat-Flags triagieren (22× G202 + 5× G201)
 
-- [ ] Jede Stelle einzeln prüfen: echte Konkatenation von Benutzereingabe vs. Fehlmeldung/Konstante
-- [ ] Echte Risiken auf parametrisierte Queries umstellen
-- [ ] Ergebnis dokumentieren — Aussage "parametrisiert" belegen
+- [x] Jede Stelle einzeln geprüft (22. Mai 2026): 29 Funde (22× G202, 7× G201). Kategorien: Platzhalter-Index-Bau (`$%d` mit `args`-Bindung), reine Integer-Interpolation (`%d`/`Itoa` — kann keine Injection tragen), hartcodierte Tabellen-/Spaltennamen, allowlist-validierte bzw. switch-erzwungene `ORDER BY`/Identifier, datums-abgeleitete Partitionsnamen.
+- [x] Echte Risiken: **keine** — keine Stelle interpoliert ungeprüfte Benutzereingabe in SQL; alle Werte laufen bereits über parametrisierte Platzhalter oder sind validiert/konstant. Keine Umstellung nötig.
+- [x] Ergebnis dokumentiert: pro Stelle begründetes `// #nosec G201/G202` mit kategorie-genauer Begründung.
 
 > **Funktionserhalt:** Umgestellte Queries müssen dasselbe Resultat liefern — vorher/nachher gegen dieselben Daten verifizieren.
 
@@ -320,7 +320,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | ID | Maßnahme | Tier | Status | Notiz |
 |---|---|---|---|---|
 | 0.1 | Secrets-at-Rest | 0 | abgeschlossen | 0.1a–e komplett — alle `_encrypted`-Spalten verschlüsselt (Schreibpfade + Bestandsdaten-Backfill), unit- + live-verifiziert |
-| 0.2 | gosec HIGH/MEDIUM → 0 | 0 | in Arbeit | HIGH 43→5 (G101/G115/G703 erledigt; 5× G402 → §0.3); MEDIUM 244→165 (Datei-Rechte/G505/G117/G304 erledigt; G204×135/SQL×29 offen) |
+| 0.2 | gosec HIGH/MEDIUM → 0 | 0 | abgeschlossen | HIGH 43→5 (G101/G115/G703 erledigt; 5× G402 laut Plan → §0.3); MEDIUM 244→0 (komplett triagiert) |
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
 | 0.5 | JWT → httpOnly-Cookies | 0 | offen | Migration halbfertig |
@@ -328,7 +328,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | 1.1 | CI-Quality-Gate | 1 | abgeschlossen | CI-Workflow live + verifiziert; lokale Erzwingung via Pre-Push-Hook (scripts/ci-hard-gate.sh) |
 | 1.2 | Test-Coverage 80 % | 1 | offen | ~11 % Dateien getestet |
 | 1.3 | Unhandled Errors | 1 | offen | 786× G104 |
-| 1.4 | SQL-Concat-Triage | 1 | offen | 27 Flags |
+| 1.4 | SQL-Concat-Triage | 1 | abgeschlossen | 29 Funde geprüft — alle parametrisiert/validiert, kein echtes Risiko |
 | 2.1 | Toter Code: Entscheidung | 2 | abgeschlossen | 6 Pakete + refactor_services.py entfernt (committet e5d482bb); CLAUDE.md korrigiert; Docker/k8s-Cluster: Eigentümer-Entscheidung "behalten" |
 | 2.2 | Monolith entflechten | 2 | offen | 623 Dateien |
 | 2.3 | CLAUDE.md-Abgleich | 2 | offen | |

@@ -676,6 +676,7 @@ func (g *Gateway) getIPSecOverlayProviders(ctx context.Context, agentID, provide
 	}
 
 	// Add pagination
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	query += fmt.Sprintf(" ORDER BY p.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
 	args = append(args, limit, offset)
 
@@ -896,6 +897,7 @@ func (g *Gateway) getIPSecOverlayExits(ctx context.Context, filter *IPSecOverlay
 	}
 
 	// Add pagination
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	query += fmt.Sprintf(" ORDER BY e.weight DESC, e.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
 	args = append(args, filter.Limit, filter.Offset)
 

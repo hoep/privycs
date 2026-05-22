@@ -41,6 +41,7 @@ func (g *Gateway) HandleBandwidthHistory(w http.ResponseWriter, r *http.Request)
 
 	db := g.connectionPool.GetDB()
 
+	// #nosec G202 -- interval and table are hardcoded literals set by a validated switch (invalid range -> HTTP 400)
 	query := `SELECT date_trunc('` + interval + `', time) as bucket,
 		COALESCE(SUM(rx_bytes), 0) as rx,
 		COALESCE(SUM(tx_bytes), 0) as tx

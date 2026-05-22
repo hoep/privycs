@@ -83,6 +83,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderPeers(w http.Response
 	}
 
 	if countryCode != "" {
+		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query += " AND provider_country_code = $" + strconv.Itoa(argPos)
 		args = append(args, countryCode)
 		argPos++

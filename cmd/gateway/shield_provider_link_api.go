@@ -216,6 +216,7 @@ func (g *Gateway) HandleListShieldProviderLinks(w http.ResponseWriter, r *http.R
 		argNum++
 	}
 	if agentID != "" {
+		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query += fmt.Sprintf(" AND shield_agent_id = $%d", argNum)
 		args = append(args, agentID)
 		argNum++
@@ -297,6 +298,7 @@ func (g *Gateway) HandleListAvailableProviders(w http.ResponseWriter, r *http.Re
 		argNum++
 	}
 	if agentID != "" {
+		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query += fmt.Sprintf(" AND agent_id = $%d", argNum)
 		args = append(args, agentID)
 		argNum++

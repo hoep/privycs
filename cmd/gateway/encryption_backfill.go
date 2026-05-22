@@ -119,6 +119,7 @@ func (g *Gateway) runEncryptionBackfill(ctx context.Context, dryRun bool) (*back
 		// Read all rows up front so the iteration is stable across writes.
 		type rowKV struct{ id, val string }
 		var kvs []rowKV
+		// #nosec G201 -- table/column identifiers are hardcoded literals, not user input
 		sel := fmt.Sprintf("SELECT id::text, %s FROM %s WHERE %s IS NOT NULL AND %s <> ''",
 			c.valCol, c.table, c.valCol, c.valCol)
 		rs, err := db.QueryContext(ctx, sel)

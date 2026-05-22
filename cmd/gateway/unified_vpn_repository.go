@@ -94,6 +94,7 @@ func (r *UnifiedVPNRepository) ListInterfaces(ctx context.Context, filter Unifie
 		page = 1
 	}
 
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	baseQuery += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d OFFSET $%d", argIndex, argIndex+1)
 	args = append(args, pageSize, (page-1)*pageSize)
 
@@ -329,6 +330,7 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 		page = 1
 	}
 
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	baseQuery += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d OFFSET $%d", argIndex, argIndex+1)
 	args = append(args, pageSize, (page-1)*pageSize)
 
@@ -694,6 +696,7 @@ func (r *UnifiedVPNRepository) ListExitPoints(ctx context.Context, filter Unifie
 		page = 1
 	}
 
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	baseQuery += fmt.Sprintf(" ORDER BY country_code, exit_name LIMIT $%d OFFSET $%d", argIndex, argIndex+1)
 	args = append(args, pageSize, (page-1)*pageSize)
 

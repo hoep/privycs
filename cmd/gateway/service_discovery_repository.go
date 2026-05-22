@@ -197,6 +197,7 @@ func (r *ServiceDiscoveryRepository) ListServices(ctx context.Context, networkID
 		argIdx++
 	}
 	if search != "" {
+		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query += fmt.Sprintf(" AND (s.service_name ILIKE $%d OR s.dns_name ILIKE $%d OR s.description ILIKE $%d)", argIdx, argIdx, argIdx)
 		args = append(args, "%"+search+"%")
 		argIdx++

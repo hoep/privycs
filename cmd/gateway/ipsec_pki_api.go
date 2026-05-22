@@ -661,6 +661,7 @@ func (g *Gateway) getIPSecCAs(ctx context.Context, agentID string, limit, offset
 	}
 
 	// Add pagination
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	query += fmt.Sprintf(" ORDER BY ca.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
 	args = append(args, limit, offset)
 
@@ -824,6 +825,7 @@ func (g *Gateway) getIPSecCertificates(ctx context.Context, caID int, certType s
 	}
 
 	// Add pagination
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	query += fmt.Sprintf(" ORDER BY c.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
 	args = append(args, limit, offset)
 
@@ -952,6 +954,7 @@ func (g *Gateway) repointIPSecCertReferences(ctx context.Context, oldID, newID i
 		{"ipsec_interfaces", "remote_cert_id"},
 	}
 	for _, u := range updates {
+		// #nosec G201 -- table/column identifiers are hardcoded literals, not user input
 		query := fmt.Sprintf("UPDATE %s SET %s = $1 WHERE %s = $2", u.table, u.column, u.column)
 		if _, err := db.ExecContext(ctx, query, newID, oldID); err != nil {
 			return fmt.Errorf("repoint %s.%s: %w", u.table, u.column, err)

@@ -34,6 +34,7 @@ func ensureAgentLogsPartition(db *sql.DB, t time.Time) {
 	startDate := time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
 	endDate := startDate.AddDate(0, 1, 0)
 
+	// #nosec G201 -- partition name and FROM/TO bounds are derived from a time.Time, not user input
 	query := fmt.Sprintf(
 		`CREATE TABLE IF NOT EXISTS %s PARTITION OF agent_logs FOR VALUES FROM ('%s') TO ('%s')`,
 		tableName,

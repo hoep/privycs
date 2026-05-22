@@ -647,6 +647,7 @@ func (psm *PeerStatusManager) writeRegularPeerStatus(update *PeerStatusUpdate) {
 		args = append(args, update.PeerID)
 	} else {
 		// Fallback to public_key if PeerID not available (should be rare)
+		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query += ` WHERE public_key = $` + string(rune('0'+argIdx))
 		query += ` AND interface_id NOT IN (SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers')`
 		args = append(args, update.PublicKey)

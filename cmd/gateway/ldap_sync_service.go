@@ -396,6 +396,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 			args[i] = email
 		}
 
+		// #nosec G201 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query := fmt.Sprintf(
 			`UPDATE users SET is_active = false, updated_at = NOW() WHERE ldap_source = true AND is_active = true AND email NOT IN (%s)`,
 			strings.Join(placeholders, ","),

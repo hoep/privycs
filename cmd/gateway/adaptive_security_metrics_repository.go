@@ -128,6 +128,7 @@ func (r *AdaptiveSecurityMetricsRepository) queryRawMetrics(
 	}
 
 	if source != nil {
+		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 		query += fmt.Sprintf(" AND source = $%d", paramIdx)
 		params = append(params, *source)
 	}

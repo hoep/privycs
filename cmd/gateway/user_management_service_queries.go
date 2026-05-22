@@ -107,6 +107,7 @@ func (s *UserManagementService) GetUsers(ctx context.Context, params UserQueryPa
 
 	// Add pagination
 	offset := (params.Page - 1) * params.PageSize
+	// #nosec G202 -- only integer values are interpolated via %d; an int cannot carry SQL injection
 	query += fmt.Sprintf(` LIMIT %d OFFSET %d`, params.PageSize, offset)
 
 	// Execute query

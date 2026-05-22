@@ -238,6 +238,7 @@ func (h *OverlayHistoryAPIHandler) HandleGetOverlayEndpointHistory(w http.Respon
 	}
 
 	// Get entries
+	// #nosec G201 -- whereClause interpolates only an int (strconv.Itoa) and $N placeholders
 	query := fmt.Sprintf(`
 		SELECT
 			h.id,

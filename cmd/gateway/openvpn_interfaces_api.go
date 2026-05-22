@@ -989,6 +989,7 @@ func resolveAgentPublicEndpoints(ctx context.Context, db *sql.DB, agentIDs []str
 		args[i] = id
 	}
 
+	// #nosec G201 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
 	query := fmt.Sprintf(`
 		SELECT agent_id, public_ipv4, public_ipv6, public_fqdn, endpoint_preference
 		FROM agent_configurations
