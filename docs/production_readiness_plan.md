@@ -103,11 +103,15 @@ Gestaffeltes Vorgehen:
 
 ### 0.2 gosec HIGH + MEDIUM auf null bringen
 
-- [ ] 51 HIGH-Findings einzeln triagieren (G115 Integer-Overflow, G703 Path-Traversal, u.a.)
-- [ ] Echte Lücken fixen
-- [ ] Begründete Nicht-Lücken mit `#nosec`-Kommentar + Begründung dokumentieren (Audit-Trail)
-- [ ] 236 MEDIUM analog abarbeiten (v.a. G204 Subprocess, G304 File-Inclusion, G306 Datei-Permissions)
+**Frischer Scan (22. Mai 2026):** 43 HIGH (G115×20 Integer-Overflow, G703×12 Path-Traversal, G101×6 Hardcoded-Creds, G402×5 InsecureSkipVerify), 244 MEDIUM, 817 LOW.
+
+- [ ] **G101 (6) — Triage erledigt:** 5 false positives (`encryption_management_api.go:322` + `backup_mount_service.go:21` = Pfad-Konstanten mit „secret"/„credentials" im Namen; `cmd/agent/sysctl_optimizer_profiles.go` ×3 = Tuning-Profile) → `#nosec G101` mit Begründung ausstehend. **1 ECHTER Fund:** `config.go:231` `DatabaseURL` enthält das hartcodierte DB-Passwort `privycs_dev_pass` (= real genutztes Passwort, im Repo). **Eigentümer-Entscheidung nötig:** DB-Passwort rotieren + nur-aus-Env laden (CLAUDE.md Regel 2: kein Hardcoding). Nicht suppressbar, nicht überhastet fixbar.
+- [ ] G115 (20), G703 (12) einzeln triagieren — Fix oder begründetes `#nosec`
+- [ ] G402 (5) — deckt sich mit §0.3 (InsecureSkipVerify)
+- [ ] 244 MEDIUM analog (v.a. G204 Subprocess, G304 File-Inclusion, G306 Datei-Permissions)
 - [ ] gosec-Lauf wiederholen, Null HIGH bestätigen
+
+> **Hinweis:** 0.2 ist eine *kollaborative* Triage — die echten Funde (hartcodiertes DB-Passwort, InsecureSkipVerify-Entscheidungen) brauchen Eigentümer-Input, nicht nur Code-Edits.
 
 > **Funktionserhalt:** Jeder Fix wird auf Verhaltensneutralität geprüft — ein Subprocess-Call, eine Dateioperation darf danach exakt dasselbe tun. `#nosec` ändert nichts am Laufzeitpfad. Keine Funktion wird "wegoptimiert".
 
