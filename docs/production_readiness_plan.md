@@ -146,15 +146,22 @@ Die Migration ist halbfertig (`config/api.js:200` — "Fallback ... during migra
 
 Aktuell kein automatisches Gate — `release.yml` fährt keine Tests/Scans.
 
-- [ ] CI-Workflow: `make gateway` + `make agent` bei jedem Push/PR
-- [ ] CI: `go test` + Coverage-Report
-- [ ] CI: `gosec`
-- [ ] CI: `golangci-lint`
-- [ ] CI: Frontend-Build + `npm test`
-- [ ] CI: `govulncheck` + `npm audit`
-- [ ] Branch-Protection: Merge nur bei grünem Gate
+**Umgesetzt 22. Mai 2026** — `.github/workflows/ci.yml`, Trigger Push/PR auf `main`.
+**Hard/Soft-Design:** HARD-Jobs blockieren (als *required checks* zu markieren),
+SOFT-Jobs melden ihren Status, blockieren aber nicht (`continue-on-error`) — jeder
+wird auf HARD umgestellt, sobald der zugehörige Plan-Punkt grün ist. So ist das Gate
+ab Tag eins grün und vertrauenswürdig statt dauerhaft rot.
 
-> **Funktionserhalt:** Rein additiv — CI berührt keinen Laufzeitpfad. Bestehende Pre-Commit-Hooks bleiben unverändert (keine Quality-Gate-Anpassung ohne Freigabe).
+- [x] CI-Workflow: `make build-all` (alle 4 Binaries) + `go vet` + gofmt-Check — **HARD** (lokal verifiziert grün)
+- [x] CI: `make test-unit` — **SOFT** (bis Plan 1.2 die DB-Kopplung der Tests löst)
+- [x] CI: `gosec` — **SOFT** (bis Plan 0.2 die 51 HIGH-Findings auf null bringt)
+- [x] CI: `golangci-lint` — **SOFT** (bis Plan 1.3; Hinweis: `.golangci.yml` ist v1-Format — bei golangci-lint v2 ggf. `golangci-lint migrate` nötig)
+- [x] CI: Frontend-Build (`npm run build`) — **HARD**; `npm run test:unit` — **SOFT**
+- [x] CI: `govulncheck` + `npm audit` — **SOFT**
+- [ ] Erster CI-Lauf nach Push beobachten, HARD-Jobs als grün bestätigen
+- [ ] Branch-Protection: in den GitHub-Repo-Settings die Checks "Build, Vet, Format" + "Frontend Build" als *required* markieren (manueller Schritt — Check-Namen sind erst nach dem 1. Lauf wählbar)
+
+> **Funktionserhalt:** Rein additiv — CI berührt keinen Laufzeitpfad, der Workflow wird erst beim Push aktiv. Bestehende Pre-Commit-Hooks und `release.yml` bleiben unverändert (keine Quality-Gate-Anpassung ohne Freigabe).
 
 ### 1.2 Echte Test-Coverage messen und auf 80 % heben
 
@@ -197,7 +204,7 @@ Sechs `internal/`-Pakete ohne externen Importeur (verifiziert 22. Mai 2026 — 0
 - [x] Gruppe B: Eigentümer-Entscheidung "entfernen" + entfernt (22. Mai 2026)
 - [x] Gruppe C: Eigentümer-Entscheidung "entfernen" + entfernt (22. Mai 2026)
 - [x] `scripts/refactor_services.py` entfernt (unreferenziert, 22. Mai 2026)
-- [ ] `scripts/build-services.sh` + Makefile-Docker/k8s-Cluster (~15 Targets: `docker-build*`, `k8s-*`, `istio-install`, `deploy-*-k8s`; `services/` existiert nicht) — **separate Eigentümer-Entscheidung** über den Container-/k8s-Deployment-Pfad nötig
+- [x] `scripts/build-services.sh` + Docker/k8s/Helm/Istio-Makefile-Cluster: **Eigentümer-Entscheidung 22. Mai 2026 — behalten** als möglicher künftiger Container-/k8s-Pfad. Der Cluster ist verifiziert tot/stale (Docker nicht installiert, PostgreSQL als systemd-Dienst, referenzierte Pfade fehlen) — bleibt aber auf Eigentümer-Wunsch unverändert im Repo. Offener Folgepunkt bei künftiger Containerisierung: gegen die reale Gateway+Agent-Architektur neu schreiben.
 - [x] CLAUDE.md-Realitäts-Korrektur eingefügt (Abschnitt 2.2, Phase-2-Status, Backend-Architektur — 22. Mai 2026)
 
 **Ergebnis:** Alle 6 Pakete entfernt — 97 Dateien, 32.850 LOC. `make gateway` + `make agent` nach erzwungenem Rebuild grün, `go vet ./cmd/... ./internal/... ./pkg/...` exit 0. Verbleibend in `internal/`: nur die 6 live verdrahteten Pakete (agent, dataretention, overlay-service, validation, version, vpn-service).
@@ -300,11 +307,11 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
 | 0.5 | JWT → httpOnly-Cookies | 0 | offen | Migration halbfertig |
-| 1.1 | CI-Quality-Gate | 1 | offen | aktuell kein Gate |
+| 1.1 | CI-Quality-Gate | 1 | in Arbeit | ci.yml erstellt (hard/soft-Design); 1. CI-Lauf + Branch-Protection offen |
 | 1.2 | Test-Coverage 80 % | 1 | offen | ~11 % Dateien getestet |
 | 1.3 | Unhandled Errors | 1 | offen | 786× G104 |
 | 1.4 | SQL-Concat-Triage | 1 | offen | 27 Flags |
-| 2.1 | Toter Code: Entscheidung | 2 | in Arbeit | 6 Pakete + refactor_services.py entfernt; CLAUDE.md korrigiert; Docker/k8s-Makefile-Cluster offen |
+| 2.1 | Toter Code: Entscheidung | 2 | abgeschlossen | 6 Pakete + refactor_services.py entfernt (committet e5d482bb); CLAUDE.md korrigiert; Docker/k8s-Cluster: Eigentümer-Entscheidung "behalten" |
 | 2.2 | Monolith entflechten | 2 | offen | 623 Dateien |
 | 2.3 | CLAUDE.md-Abgleich | 2 | offen | |
 | 3.1 | Regressions-Harness | 3 | offen | |
