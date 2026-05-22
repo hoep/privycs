@@ -45,14 +45,20 @@ func (g *Gateway) decryptKeyMaterial(agentID, stored string) string {
 // that hold an *AgentKeyManager but not a *Gateway (e.g. config generators)
 // can use the same tolerant accessor. Nil-receiver-safe.
 func (km *AgentKeyManager) decryptKeyMaterial(agentID, stored string) string {
-	if stored == "" || looksLikePlaintextPEM(stored) {
+	if stored == "" || looksLikePlaintextPEM(stored) || km == nil {
 		return stored
 	}
-	if km != nil {
+	// Master-key envelope first: needs no DB access (the common case for
+	// gateway-encrypted key material). Agent-key envelopes — produced only
+	// by the cross-agent clone path — are tried next, and only when a DB
+	// handle is available, so a missing or down DB degrades gracefully
+	// instead of panicking. Order is irrelevant to correctness: a GCM
+	// ciphertext decrypts with exactly one key.
+	if dec, err := km.decryptKey(stored); err == nil {
+		return dec
+	}
+	if km.getDB != nil && km.getDB() != nil {
 		if dec, err := km.DecryptWithAnyAgentKey(agentID, stored); err == nil {
-			return dec
-		}
-		if dec, err := km.decryptKey(stored); err == nil {
 			return dec
 		}
 	}
