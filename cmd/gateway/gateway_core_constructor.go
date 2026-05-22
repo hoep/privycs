@@ -116,6 +116,10 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	}
 	agentKeyManager := NewAgentKeyManager(func() *sql.DB { return connectionPool.GetDB() }, masterKey)
 
+	// Wire the master-key crypto into the transparent EncryptedString type
+	// used for field encryption at rest (Production-Readiness Plan §0.1).
+	InitFieldEncryption(agentKeyManager)
+
 	// Initialize JWT manager for JWT secret rotation
 	jwtManager := NewJWTManager(config.JWTSecret, 15*time.Minute)
 

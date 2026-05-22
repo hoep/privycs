@@ -96,7 +96,8 @@ func (s *EmailService) GetSMTPConfiguration(ctx context.Context, configID string
 	`
 
 	var config SMTPConfiguration
-	var passwordEncrypted, encryptionKeyID string
+	var passwordEncrypted EncryptedString
+	var encryptionKeyID string
 	var createdBy, replyToEmail, testErrorMessage sql.NullString
 	var lastTestedAt sql.NullTime
 	var testStatus sql.NullString
@@ -119,9 +120,10 @@ func (s *EmailService) GetSMTPConfiguration(ctx context.Context, configID string
 		return nil, fmt.Errorf("failed to get SMTP configuration: %w", err)
 	}
 
-	// For now, use password as stored (TODO: implement proper encryption)
-	if passwordEncrypted != "" && passwordEncrypted != "ENCRYPTED_PLACEHOLDER" {
-		config.Password = passwordEncrypted
+	// password_encrypted is decrypted transparently by EncryptedString.Scan
+	// (tolerant — legacy plaintext rows pass through unchanged).
+	if pw := passwordEncrypted.String(); pw != "" && pw != "ENCRYPTED_PLACEHOLDER" {
+		config.Password = pw
 	}
 
 	if replyToEmail.Valid {
@@ -149,11 +151,9 @@ func (s *EmailService) CreateSMTPConfiguration(ctx context.Context, config *SMTP
 		return fmt.Errorf("name, smtp_host, and from_email are required")
 	}
 
-	// Encrypt password
-	var encryptedPassword, keyID string
-	// For now, store password as plain text (TODO: implement proper encryption)
+	// password_encrypted is encrypted transparently by EncryptedString.Value.
+	var keyID string
 	if config.Password != "" {
-		encryptedPassword = config.Password
 		keyID = "default-key"
 	}
 
@@ -204,7 +204,7 @@ func (s *EmailService) CreateSMTPConfiguration(ctx context.Context, config *SMTP
 
 	_, err := db.ExecContext(ctx, query,
 		config.ID, config.Name, config.SMTPHost, config.SMTPPort,
-		config.SecurityType, config.Username, encryptedPassword, keyID,
+		config.SecurityType, config.Username, EncryptedString(config.Password), keyID,
 		config.FromEmail, config.FromName, config.ReplyToEmail,
 		config.ConnectionTimeout, config.ReadTimeout, config.MaxConnections,
 		config.MaxEmailsPerHour, config.MaxEmailsPerDay, config.Enabled,
@@ -222,10 +222,11 @@ func (s *EmailService) CreateSMTPConfiguration(ctx context.Context, config *SMTP
 
 // UpdateSMTPConfiguration updates an existing SMTP configuration
 func (s *EmailService) UpdateSMTPConfiguration(ctx context.Context, configID string, updates *SMTPConfiguration, updatedByUserID string) error {
-	// For now, store password as plain text (TODO: implement proper encryption)
-	var encryptedPassword, keyID string
+	// password_encrypted is encrypted transparently by EncryptedString.Value.
+	var encryptedPassword EncryptedString
+	var keyID string
 	if updates.Password != "" {
-		encryptedPassword = updates.Password
+		encryptedPassword = EncryptedString(updates.Password)
 		keyID = "default-key"
 	}
 

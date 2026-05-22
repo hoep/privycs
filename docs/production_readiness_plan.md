@@ -85,7 +85,7 @@ Secrets-Klassen (bestimmen den Weg):
 **Audit-Ergebnis (22. Mai 2026):** Der Umfang ist **~41 `*_encrypted`-Spalten**, nicht 7 — die TODO-Kommentare markierten nur eine Teilmenge. Bestätigt Klartext per DB-Stichprobe: `smtp_configurations.password_encrypted`, `oauth_providers.client_secret_encrypted`. Bestätigt Envelope: WireGuard-Keys, IPSec-CA/Cert-Keys, `agent_encryption_keys`. Zwei vermeintliche Fundstellen gehören NICHT hierher: `wireguard_peer_create.go:277` ist kein Bug (WG-Peer-Keys sind master-key-verschlüsselt — nur Cleanliness-TODO), `openvpn_hooks_api.go:170` ist ein Auth-Bypass → eigenes Item §0.6 (erledigt).
 
 Gestaffeltes Vorgehen:
-- [ ] **0.1a Fundament** — transparenten `EncryptedString`-Typ bauen (`Valuer`/`Scanner`, intern `AgentKeyManager`/Master-Key) + toleranter Lesepfad; end-to-end bewiesen an `smtp_configurations.password_encrypted` (1 Zeile, via SMTP-Versand testbar)
+- [ ] **0.1a Fundament** (Code fertig, Runtime-Proof offen) — `EncryptedString`-Typ (`encrypted_string.go`: `Valuer`/`Scanner`, master-key-gestützt, toleranter Lesepfad) gebaut, 4 Unit-Tests grün (Round-trip, Klartext-/PEM-Toleranz, Passthrough ohne Manager, leer/nil); verdrahtet in Konstruktor (`InitFieldEncryption`) und `smtp_config.go` (Get/Create/Update); `go vet` grün. **Offen:** Runtime-Proof — Gateway-Rebuild + Restart, SMTP-Config-Update, DB-Spalte zeigt Envelope statt Klartext, SMTP-Versand weiter ok
 - [ ] **0.1b Vollklassifikation** — alle ~41 `_encrypted`-Spalten pro Stück einordnen: Envelope / Klartext / agentengebunden
 - [ ] **0.1c Rollout gateway-global** — `EncryptedString` über die Klartext-Config-Secrets (OAuth, IPSec-PSK/Username/Provider-Creds, LDAP-Bind, SMTP, `server_settings.backup_*`, `user_settings.*token*`)
 - [ ] **0.1d agentengebunden** — OpenVPN-CA/server/client-Keys via `EncryptWithAgentKey`
@@ -306,7 +306,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 
 | ID | Maßnahme | Tier | Status | Notiz |
 |---|---|---|---|---|
-| 0.1 | Secrets-at-Rest | 0 | in Arbeit | Audit fertig — ~41 _encrypted-Spalten, gestaffelt 0.1a-e |
+| 0.1 | Secrets-at-Rest | 0 | in Arbeit | 0.1a-Code fertig (EncryptedString + SMTP, unit-getestet); Runtime-Proof + 0.1b-e offen |
 | 0.2 | gosec HIGH/MEDIUM → 0 | 0 | offen | 51 HIGH, 236 MEDIUM |
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
