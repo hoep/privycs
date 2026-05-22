@@ -5196,7 +5196,7 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 ## v0.8.1.92 (2026-04-13)
 
 ### Legal Compliance: Impressum, Datenschutzerklaerung, DSGVO
-- Added Impressum page (`/docs/impressum`) compliant with Austrian ECG SS 5 and MedienG SS 25. Contains business name (Privycs eU), address, contact, business purpose, liability disclaimer, and EU online dispute resolution link. UID and Firmenbuchnummer placeholders marked for manual completion.
+- Added Impressum page (`/docs/impressum`) compliant with Austrian ECG SS 5 and MedienG SS 25. Contains the operator name (Privycs Maintainer), address, contact, business purpose and liability disclaimer.
 - Added Datenschutzerklaerung (`/docs/datenschutz`) compliant with DSGVO Art. 13/14. Documents: server logfiles (30-day retention), localStorage usage (theme preference only, no cookies), no tracking/analytics, no third-party services, Privycs platform data processing, data subject rights (Art. 15-21), complaint right with Austrian DSB, and security measures (TLS 1.3, Hetzner ISO 27001).
 - Added Legal section to documentation sidebar navigation in `docs.js`.
 - Added footer links to Impressum and Datenschutz on the landing page with copyright notice.

@@ -6,6 +6,7 @@ import { SunIcon, MoonIcon, Bars3Icon, XMarkIcon } from '@heroicons/vue/24/outli
 import { BookOpenIcon, CodeBracketIcon, CommandLineIcon, GlobeAltIcon } from '@heroicons/vue/24/outline'
 import { getGuideType } from './docs.js'
 import { headForPath } from './seo.js'
+import SiteFooter from './components/SiteFooter.vue'
 
 const route = useRoute()
 
@@ -160,6 +161,10 @@ onMounted(() => {
         @toggle-theme="toggleTheme"
       />
     </div>
+
+    <!-- Site-wide footer — Legal Notice / Privacy Policy + GitHub,
+         reachable from every page. -->
+    <SiteFooter />
 
     <!-- Cookie Consent Banner -->
     <Transition

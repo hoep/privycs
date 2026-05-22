@@ -7,6 +7,7 @@ Information pursuant to Art. 13 and 14 of the General Data Protection Regulation
 ## 1. Data Controller
 
 **Privycs Maintainer**
+Homesite 21, A-4550 Linz, Austria
 Email: support@privycs.com
 
 ---

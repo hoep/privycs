@@ -413,6 +413,15 @@ const others = computed(() =>
                 <ArrowLeftIcon class="w-5 h-5" /> All apps
               </router-link>
             </div>
+            <p class="text-sm text-text-secondary mb-8">
+              Free and open source —
+              <a
+                href="https://github.com/hoep/privycs-vpn"
+                target="_blank"
+                rel="noopener"
+                class="text-primary-600 dark:text-primary-400 font-medium hover:underline"
+              >view the source on GitHub</a>
+            </p>
             <div class="flex flex-wrap items-center justify-center gap-3">
               <span class="text-sm text-text-secondary">Other builds:</span>
               <router-link v-for="o in others" :key="o.slug" :to="`/app/${o.slug}`" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-text border border-border hover:bg-surface-hover hover:border-primary-500/30 rounded-lg transition-colors">

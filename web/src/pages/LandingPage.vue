@@ -530,28 +530,5 @@ const stats = [
         </div>
       </div>
     </section>
-
-    <!-- Footer -->
-    <footer class="border-t border-border bg-surface py-8">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div class="flex items-center gap-2">
-            <img src="/privycs.png" alt="" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 rounded" />
-            <span class="text-sm text-text-secondary">Privycs eU -- Secure. Private. Simple.</span>
-          </div>
-          <div class="flex items-center gap-6 text-sm text-text-secondary">
-            <router-link to="/docs/overview" class="hover:text-primary-700 transition-colors">Admin Guide</router-link>
-            <router-link to="/docs/tech-architecture" class="hover:text-primary-700 transition-colors">Tech Docs</router-link>
-            <router-link to="/docs/api-authentication" class="hover:text-primary-700 transition-colors">API Reference</router-link>
-            <router-link to="/docs/competitive-analysis" class="hover:text-primary-700 transition-colors">Compare</router-link>
-          </div>
-        </div>
-        <div class="flex items-center justify-center gap-6 mt-4 pt-4 border-t border-border text-xs text-text-secondary">
-          <router-link to="/docs/legal-notice" class="hover:text-primary-700 transition-colors">Legal Notice</router-link>
-          <router-link to="/docs/privacy" class="hover:text-primary-700 transition-colors">Privacy Policy</router-link>
-          <span>&copy; {{ new Date().getFullYear() }} Privycs eU</span>
-        </div>
-      </div>
-    </footer>
   </div>
 </template>

@@ -146,7 +146,7 @@ function jsonLdGraph(s, url, img) {
       name: SITE.name,
       url: SITE.url,
       logo: SITE.url + '/privycs.png',
-      sameAs: ['https://github.com/privycs'],
+      sameAs: ['https://github.com/hoep/privycs-vpn'],
     },
     {
       '@type': 'WebSite',

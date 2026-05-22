@@ -348,6 +348,15 @@ const soonPlatforms = computed(() => platforms.filter((p) => !p.to))
                 <BoltIcon class="w-5 h-5" /> See what it does
               </a>
             </div>
+            <p class="mt-6 text-sm text-text-secondary">
+              Free and open source —
+              <a
+                href="https://github.com/hoep/privycs-vpn"
+                target="_blank"
+                rel="noopener"
+                class="text-primary-600 dark:text-primary-400 font-medium hover:underline"
+              >view the source on GitHub</a>
+            </p>
           </div>
         </div>
       </div>
