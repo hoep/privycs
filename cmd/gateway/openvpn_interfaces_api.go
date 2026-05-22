@@ -399,8 +399,15 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				caID = &existingCA.ID
 				logger.Info("Reusing existing CA %d for interface %s", existingCA.ID, req.InterfaceName)
 			} else {
-				// Create new CA
-				encryptedCAKey := caKey // TODO: Implement proper encryption
+				// Create new CA -- encrypt the CA private key at rest.
+				// Reads go through decryptKeyMaterial, which tolerates both
+				// this master-key envelope and legacy plaintext PEM.
+				encryptedCAKey := caKey
+				if enc, encErr := g.agentKeyManager.EncryptKey(caKey); encErr == nil {
+					encryptedCAKey = enc
+				} else {
+					logger.Error("Failed to encrypt CA key for interface %s: %v", req.InterfaceName, encErr)
+				}
 
 				caReq := &CreateOpenVPNCARequest{
 					Name:           caName,
@@ -1346,11 +1353,20 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	caRepo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	caName := fmt.Sprintf("%s-CA", req.InterfaceName)
 
+	// Encrypt the CA private key at rest (reads use decryptKeyMaterial,
+	// which tolerates this envelope and legacy plaintext PEM alike).
+	encryptedCAKey := caKey
+	if enc, encErr := g.agentKeyManager.EncryptKey(caKey); encErr == nil {
+		encryptedCAKey = enc
+	} else {
+		logger.Error("Failed to encrypt CA key for interface %s: %v", req.InterfaceName, encErr)
+	}
+
 	caReq := &CreateOpenVPNCARequest{
 		Name:           caName,
 		AgentID:        req.AgentID,
 		CACert:         caCert,
-		CAKeyEncrypted: caKey, // Store plain for now - production should encrypt
+		CAKeyEncrypted: encryptedCAKey,
 		OVPNCAConfig: OVPNCAConfig{
 			KeySize:   4096,
 			Digest:    "sha256",

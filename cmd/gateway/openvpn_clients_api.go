@@ -270,18 +270,9 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Get CA key - check if it's plain PEM or encrypted
-	// If it starts with "-----BEGIN", it's plain PEM, otherwise try to decrypt
-	caKey := ca.CAKeyEncrypted
-	if !strings.HasPrefix(caKey, "-----BEGIN") {
-		decrypted, err := g.agentKeyManager.decryptKey(caKey)
-		if err != nil {
-			logger.Error("Failed to decrypt CA key: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "Failed to decrypt CA key", nil)
-			return
-		}
-		caKey = decrypted
-	}
+	// CA key: decrypted tolerantly -- handles plaintext PEM as well as
+	// master-key and agent-key envelopes (key_material.go).
+	caKey := g.decryptKeyMaterial(ca.AgentID, ca.CAKeyEncrypted)
 
 	clientType := req.ClientType
 	if clientType == "" {
@@ -1126,17 +1117,9 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 		return
 	}
 
-	// Get CA key - check if it's plain PEM or encrypted
-	caKey := ca.CAKeyEncrypted
-	if !strings.HasPrefix(caKey, "-----BEGIN") {
-		decrypted, err := g.agentKeyManager.decryptKey(caKey)
-		if err != nil {
-			logger.Error("Failed to decrypt CA key: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "Failed to decrypt CA key", nil)
-			return
-		}
-		caKey = decrypted
-	}
+	// CA key: decrypted tolerantly -- handles plaintext PEM as well as
+	// master-key and agent-key envelopes (key_material.go).
+	caKey := g.decryptKeyMaterial(ca.AgentID, ca.CAKeyEncrypted)
 
 	// Send certificate generation request to Agent (SYNCHRONOUS)
 	msg := GatewayMessage{
