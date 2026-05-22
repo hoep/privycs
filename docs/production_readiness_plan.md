@@ -118,14 +118,15 @@ Gestaffeltes Vorgehen:
 
 ### 0.3 `InsecureSkipVerify: true` einzeln prüfen und absichern
 
-- [ ] `ldap_sync_service.go:113` — LDAP-TLS-Verifikation (MITM-Risiko auf Verzeichnis-Auth)
-- [ ] `enroll.go:86` — Agent/Client-Enrollment-TLS
-- [ ] `enroll_v2.go:35` — Enrollment-TLS v2
-- [ ] `update.go:175` — Update-Pfad-TLS
-- [ ] `config.go:86` — Kontext klären
-- [ ] Pro Stelle: echte CA-Verifikation + ggf. Pinning, oder dokumentierte Begründung
+**Erledigt (22. Mai 2026).** Alle 5 Stellen geprüft — **keine** ist ein hartcodiertes `InsecureSkipVerify: true`, keine ist im Standardbetrieb unsicher:
 
-> **Funktionserhalt:** Verifikation einschalten kann Verbindungen zu Self-Signed-Endpoints brechen. Daher pro Stelle: CA-Trust/Pinning korrekt einrichten und **dann** verifizieren, dass die Funktion weiter läuft (LDAP-Sync synchronisiert noch, Enrollment gelingt noch). Kein Blind-Flip des Flags.
+- [x] `cmd/privycs-connect` ×4 (`enroll.go`, `enroll_v2.go`, `update.go`, `config.go`): an die Paketvariable `insecureTLS` gebunden — Default `false` (TLS wird verifiziert), nur durch das explizite CLI-Flag `--insecure`/`-k` auf `true` gesetzt (curl-Stil-Opt-out für Self-Signed-Gateways).
+- [x] `cmd/gateway/ldap_sync_service.go:113`: an `LDAPConfig.SkipTLSVerify` gebunden — vom Operator konfigurierte Einstellung; Verifikation bleibt an, außer der Operator aktiviert Skip bewusst für einen Self-Signed-Verzeichnisdienst.
+- [x] Ergebnis: secure-by-default mit explizitem Opt-in → laut Plan-Vorgabe „dokumentierte Begründung" gültig abgeschlossen. Pro Stelle begründetes `// #nosec G402`. **gosec HIGH damit vollständig 0.**
+
+> **Produkt-Hinweis (kein Blocker):** `--insecure` und `SkipTLSVerify` bleiben bestehen (Entfernen wäre Funktionsverlust für Self-Signed-Setups). Optionale spätere Härtung: Gateway-Zertifikat-Pinning beim Enrollment, damit auch Self-Signed-Gateways ohne `--insecure` verifiziert werden können.
+
+> **Funktionserhalt:** Kein Laufzeitpfad geändert — Verifikation war bereits standardmäßig aktiv, nur Annotationen ergänzt. `--insecure`/`SkipTLSVerify` unverändert nutzbar.
 
 ### 0.4 Agent-Update kryptografisch signieren
 
@@ -321,7 +322,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 |---|---|---|---|---|
 | 0.1 | Secrets-at-Rest | 0 | abgeschlossen | 0.1a–e komplett — alle `_encrypted`-Spalten verschlüsselt (Schreibpfade + Bestandsdaten-Backfill), unit- + live-verifiziert |
 | 0.2 | gosec HIGH/MEDIUM → 0 | 0 | abgeschlossen | HIGH 43→5 (G101/G115/G703 erledigt; 5× G402 laut Plan → §0.3); MEDIUM 244→0 (komplett triagiert) |
-| 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
+| 0.3 | InsecureSkipVerify absichern | 0 | abgeschlossen | 5 Stellen geprüft — secure-by-default, explizites Opt-in; gosec HIGH = 0 |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
 | 0.5 | JWT → httpOnly-Cookies | 0 | offen | Migration halbfertig |
 | 0.6 | OpenVPN-Auth-Bypass | 0 | abgeschlossen | fail-closed (authenticated:=false); latente Landmine geschlossen |

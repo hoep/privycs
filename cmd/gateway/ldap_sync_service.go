@@ -109,6 +109,7 @@ func connectLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 		return nil, fmt.Errorf("LDAP server URL is not configured")
 	}
 
+	// #nosec G402 -- bound to the admin-configured LDAPConfig.SkipTLSVerify; verification stays on unless the operator explicitly enables skip for a self-signed directory server
 	tlsConfig := &tls.Config{
 		InsecureSkipVerify: config.SkipTLSVerify,
 	}
