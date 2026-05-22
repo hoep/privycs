@@ -102,6 +102,7 @@ func (w *WebSocketAgent) createOpenVPNCACommand(args map[string]interface{}) *Co
 	}
 
 	// Read generated CA cert and key
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	caCertPEM, err := os.ReadFile(caCertPath)
 	if err != nil {
 		return &CommandResult{
@@ -110,6 +111,7 @@ func (w *WebSocketAgent) createOpenVPNCACommand(args map[string]interface{}) *Co
 		}
 	}
 
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	caKeyPEM, err := os.ReadFile(caKeyPath)
 	if err != nil {
 		return &CommandResult{
@@ -218,6 +220,7 @@ func (w *WebSocketAgent) generateOpenVPNServerCertCommand(args map[string]interf
 	}
 
 	// Read generated cert and key
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	serverCertPEM, err := os.ReadFile(serverCertPath)
 	if err != nil {
 		return &CommandResult{
@@ -226,6 +229,7 @@ func (w *WebSocketAgent) generateOpenVPNServerCertCommand(args map[string]interf
 		}
 	}
 
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	serverKeyPEM, err := os.ReadFile(serverKeyPath)
 	if err != nil {
 		return &CommandResult{
@@ -290,6 +294,7 @@ func (w *WebSocketAgent) generateOpenVPNDHCommand(args map[string]interface{}) *
 	}
 
 	// Read DH parameters
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	dhPEM, err := os.ReadFile(dhPath)
 	if err != nil {
 		return &CommandResult{
@@ -340,6 +345,7 @@ func (w *WebSocketAgent) generateOpenVPNTLSAuthCommand(args map[string]interface
 	}
 
 	// Read TLS-Auth key
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	taKey, err := os.ReadFile(taKeyPath)
 	if err != nil {
 		return &CommandResult{

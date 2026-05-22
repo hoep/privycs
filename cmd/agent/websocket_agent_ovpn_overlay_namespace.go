@@ -341,6 +341,7 @@ func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath
 	if len(existingPIDs) == 1 {
 		// Exactly one process - check if it matches our PID file
 		if _, err := os.Stat(pidPath); err == nil {
+			// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 			pidBytes, _ := os.ReadFile(pidPath)
 			if strings.TrimSpace(string(pidBytes)) == existingPIDs[0] {
 				logger.Info("OpenVPN %s already running in namespace %s (PID: %s)", exitName, namespace, existingPIDs[0])
@@ -404,6 +405,7 @@ func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath
 	// Verify PID file exists
 	if _, err := os.Stat(pidPath); os.IsNotExist(err) {
 		// Check log file for errors
+		// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 		logContent, _ := os.ReadFile(logPath)
 		return fmt.Errorf("openvpn failed to start, check log: %s", string(logContent))
 	}
@@ -447,6 +449,7 @@ func (w *WebSocketAgent) ovpnOverlayStopCommand(args map[string]interface{}) *Co
 // stopOpenVPNInNamespace stops OpenVPN daemon inside the namespace
 func (w *WebSocketAgent) stopOpenVPNInNamespace(namespace, exitName, pidPath string) error {
 	// Check PID file
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	pidBytes, err := os.ReadFile(pidPath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -676,6 +679,7 @@ func (w *WebSocketAgent) ovpnOverlayStatusCommand(args map[string]interface{}) *
 	if status["namespace_exists"].(bool) {
 		// Check OpenVPN process status
 		openvpnUp := false
+		// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 		if pidBytes, err := os.ReadFile(pidPath); err == nil {
 			pid := strings.TrimSpace(string(pidBytes))
 			if pid != "" {
@@ -690,6 +694,7 @@ func (w *WebSocketAgent) ovpnOverlayStatusCommand(args map[string]interface{}) *
 		status["tun_exists"] = tunCmd.Run() == nil
 
 		// Get last log lines if available
+		// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 		if logContent, err := os.ReadFile(logPath); err == nil {
 			lines := strings.Split(string(logContent), "\n")
 			if len(lines) > 10 {
@@ -1048,6 +1053,7 @@ func IsOvpnOverlayNamespaceRunning(exitName string) bool {
 // may not have permission to signal root-owned processes without sudo
 func IsOpenVPNRunningInNamespace(exitName string) bool {
 	pidPath := GetOvpnPidPath(exitName)
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	pidBytes, err := os.ReadFile(pidPath)
 	if err != nil {
 		return false
@@ -1284,6 +1290,7 @@ func CleanupOvpnOverlayNamespace(exitName string, exitID int) error {
 	logger.Info("Cleaning up OpenVPN overlay namespace resources for %s", exitName)
 
 	// Step 1: Stop OpenVPN if running
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	if pidBytes, err := os.ReadFile(pidPath); err == nil {
 		pid := strings.TrimSpace(string(pidBytes))
 		if pid != "" {

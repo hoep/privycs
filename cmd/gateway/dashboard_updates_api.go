@@ -229,6 +229,7 @@ func getLatestAgentVersion() string {
 		return ""
 	}
 	baseDir := filepath.Dir(filepath.Dir(exe)) // bin/ -> project root
+	// #nosec G304 -- gateway-internal file path, not unsanitized external input
 	data, err := os.ReadFile(filepath.Join(baseDir, ".version-agent"))
 	if err != nil {
 		// Fallback: try current working directory

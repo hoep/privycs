@@ -301,6 +301,7 @@ func CleanupOvpnOverlayNamespaceWithIPTables(exitName string, exitID int) error 
 	logger.Info("Full cleanup of OpenVPN overlay namespace %s (ID: %d) including iptables", exitName, exitID)
 
 	// Step 1: Stop OpenVPN if running
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	if pidBytes, err := os.ReadFile(pidPath); err == nil {
 		pid := strings.TrimSpace(string(pidBytes))
 		if pid != "" {

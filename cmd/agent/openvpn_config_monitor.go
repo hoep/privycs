@@ -260,6 +260,7 @@ func (m *OpenVPNConfigMonitor) syncConfigurations(configFiles []string) error {
 
 // parseConfigFile parses an OpenVPN server config file
 func (m *OpenVPNConfigMonitor) parseConfigFile(configPath string) (*OpenVPNInterfaceConfig, error) {
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	file, err := os.Open(configPath)
 	if err != nil {
 		// Try with sudo cat for root-owned files

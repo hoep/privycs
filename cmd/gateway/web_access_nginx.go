@@ -103,6 +103,7 @@ func loadCloudflareCredentials(db *sql.DB, baseDomain string) (apiToken, email s
 
 // readCertExpiry reads the expiry date from a PEM certificate file
 func readCertExpiry(certPath string) time.Time {
+	// #nosec G304 -- gateway-internal file path, not unsanitized external input
 	data, err := os.ReadFile(certPath)
 	if err != nil {
 		logger.Info("[WebAccess] Failed to read cert for expiry: %v", err)

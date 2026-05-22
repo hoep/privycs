@@ -194,6 +194,7 @@ func GetOvpnOverlayTrafficStats(exitID int) (*OvpnOverlayTrafficStats, error) {
 func readInterfaceStatistic(ifName string, statName string) (uint64, error) {
 	path := fmt.Sprintf("/sys/class/net/%s/statistics/%s", ifName, statName)
 
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return 0, err

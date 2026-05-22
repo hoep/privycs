@@ -23,6 +23,7 @@ func NewLogger(verbose bool) *Logger {
 func (l *Logger) EnableFileLogging(path string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	// #nosec G304 -- privycs-connect reads its own config/state/update file at an internal path
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to open log file %s: %v\n", path, err)

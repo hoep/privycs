@@ -500,6 +500,7 @@ func (d *DaemonState) cmdImportConfig(params json.RawMessage) *IPCResponse {
 func (d *DaemonState) cmdGetLogs() *IPCResponse {
 	// Return recent log entries from the log file
 	logPath := statePath("daemon.log")
+	// #nosec G304 -- privycs-connect reads its own config/state/update file at an internal path
 	data, err := os.ReadFile(logPath)
 	if err != nil {
 		return &IPCResponse{Success: true, Data: "no logs available"}

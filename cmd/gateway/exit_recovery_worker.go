@@ -267,6 +267,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 	// CRITICAL: Do NOT use "pkill -9 openvpn" as it kills ALL OpenVPN processes system-wide!
 	// (ip netns exec only isolates network namespace, NOT PID namespace)
 	pidFile := fmt.Sprintf("/var/run/openvpn-overlay-%s.pid", exitName)
+	// #nosec G304 -- gateway-internal file path, not unsanitized external input
 	if pidData, err := os.ReadFile(pidFile); err == nil {
 		pid := strings.TrimSpace(string(pidData))
 		if pid != "" {

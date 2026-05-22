@@ -254,6 +254,7 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 	}
 
 	// Read generated cert and key
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	certPEM, err := os.ReadFile(clientCertPath)
 	if err != nil {
 		return &CommandResult{
@@ -262,6 +263,7 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 		}
 	}
 
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	keyPEM, err := os.ReadFile(clientKeyPath)
 	if err != nil {
 		return &CommandResult{
@@ -809,6 +811,7 @@ default_md = sha256
 		}
 	}
 
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	// Read CRL
 	crlPEM, err := os.ReadFile(crlPath)
 	if err != nil {

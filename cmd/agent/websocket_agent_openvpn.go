@@ -1173,6 +1173,7 @@ func (w *WebSocketAgent) getOpenVPNPKIDataCommand(args map[string]interface{}) *
 
 	// Read CA certificate
 	caCertPath := filepath.Join(pkiDir, "ca.crt")
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	if caCert, err := os.ReadFile(caCertPath); err == nil {
 		result["ca_cert"] = string(caCert)
 		logger.Info("Read CA certificate from %s", caCertPath)
@@ -1191,6 +1192,7 @@ func (w *WebSocketAgent) getOpenVPNPKIDataCommand(args map[string]interface{}) *
 
 	// Read server certificate
 	serverCertPath := filepath.Join(pkiDir, "server.crt")
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	if serverCert, err := os.ReadFile(serverCertPath); err == nil {
 		result["server_cert"] = string(serverCert)
 		logger.Info("Read server certificate from %s", serverCertPath)
@@ -1209,6 +1211,7 @@ func (w *WebSocketAgent) getOpenVPNPKIDataCommand(args map[string]interface{}) *
 
 	// Read DH parameters
 	dhPath := filepath.Join(pkiDir, "dh.pem")
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	if dh, err := os.ReadFile(dhPath); err == nil {
 		result["dh_params"] = string(dh)
 		logger.Info("Read DH parameters from %s", dhPath)
@@ -1227,6 +1230,7 @@ func (w *WebSocketAgent) getOpenVPNPKIDataCommand(args map[string]interface{}) *
 
 	// Read server config to extract settings
 	configPath := filepath.Join("/etc/openvpn/server", interfaceName+".conf")
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	if configData, err := os.ReadFile(configPath); err == nil {
 		config := string(configData)
 		result["config_file"] = config

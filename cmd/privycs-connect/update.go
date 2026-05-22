@@ -107,6 +107,7 @@ func cmdUpdate(args []string) {
 	}
 
 	tmpPath := execPath + ".update"
+	// #nosec G304 -- privycs-connect reads its own config/state/update file at an internal path
 	// #nosec G302 -- the downloaded update file is an executable and must carry the execute bit
 	tmpFile, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0700)
 	if err != nil {

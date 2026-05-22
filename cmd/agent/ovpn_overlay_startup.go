@@ -409,6 +409,7 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	// Verify PID file exists
 	if _, err := os.Stat(pidPath); os.IsNotExist(err) {
 		// Check log file for errors
+		// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 		logContent, _ := os.ReadFile(logPath)
 		return fmt.Errorf("OpenVPN failed to start, check log: %s", string(logContent))
 	}

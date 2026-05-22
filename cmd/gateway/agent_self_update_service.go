@@ -68,9 +68,11 @@ func (g *Gateway) getLocalAgentVersion() (string, string) {
 	execPath, err := os.Executable()
 	if err == nil {
 		baseDir := filepath.Join(filepath.Dir(execPath), "..")
+		// #nosec G304 -- gateway-internal file path, not unsanitized external input
 		if data, err := os.ReadFile(filepath.Join(baseDir, ".version-agent")); err == nil {
 			agentVersion = strings.TrimSpace(string(data))
 		}
+		// #nosec G304 -- gateway-internal file path, not unsanitized external input
 		if data, err := os.ReadFile(filepath.Join(baseDir, ".build-number-agent")); err == nil {
 			agentBuild = strings.TrimSpace(string(data))
 		}
@@ -101,6 +103,7 @@ func (g *Gateway) getAgentBinaryChecksum() (string, int64, error) {
 	checksumCache.mutex.RUnlock()
 
 	// Recompute checksum
+	// #nosec G304 -- gateway-internal file path, not unsanitized external input
 	f, err := os.Open(agentPath)
 	if err != nil {
 		return "", 0, fmt.Errorf("failed to open agent binary: %w", err)

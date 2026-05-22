@@ -611,6 +611,7 @@ func (r *OvpnOverlayHealthRecovery) stopOpenVPN(exitName, pidPath string) {
 	configPath := GetOvpnConfigPath(exitName)
 
 	// Strategy 1: Kill via PID file (if it exists and PID is valid)
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	if pidBytes, err := os.ReadFile(pidPath); err == nil {
 		pid := strings.TrimSpace(string(pidBytes))
 		if pid != "" {

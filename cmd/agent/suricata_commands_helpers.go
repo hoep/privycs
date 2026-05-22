@@ -155,6 +155,7 @@ func getRulesetVersion() string {
 
 // countActiveRules counts active rules in the Suricata rules file
 func countActiveRules(path string) int {
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	f, err := os.Open(path)
 	if err != nil {
 		return 0

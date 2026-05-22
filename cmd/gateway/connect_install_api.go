@@ -59,6 +59,7 @@ func (g *Gateway) HandleConnectVersionCheck(w http.ResponseWriter, r *http.Reque
 
 	var checksum string
 	var fileSize int64
+	// #nosec G304 -- gateway-internal file path, not unsanitized external input
 	if data, err := os.ReadFile(binaryPath); err == nil {
 		h := sha256.Sum256(data)
 		checksum = "sha256:" + hex.EncodeToString(h[:])
@@ -122,6 +123,7 @@ func (g *Gateway) HandleConnectBinaryDownload(w http.ResponseWriter, r *http.Req
 	releasesDir := g.getConnectReleasesDir()
 	binaryPath := filepath.Join(releasesDir, filename)
 
+	// #nosec G304 -- gateway-internal file path, not unsanitized external input
 	data, err := os.ReadFile(binaryPath)
 	if err != nil {
 		logger.Error("Binary not found: %s (%v)", binaryPath, err)

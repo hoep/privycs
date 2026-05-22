@@ -115,6 +115,7 @@ func collectInterfaceStats(stats *FragmentationStats) {
 
 // readSysCounter reads a single integer counter from a sysfs file
 func readSysCounter(path string) int64 {
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return 0

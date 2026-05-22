@@ -64,6 +64,7 @@ func checkAndRollbackAfterCrash() bool {
 	previousPath := currentBinary + updatePreviousSuffix
 
 	// Check if marker file exists
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	markerData, err := os.ReadFile(markerPath)
 	if err != nil {
 		// No marker = no recent update, nothing to do

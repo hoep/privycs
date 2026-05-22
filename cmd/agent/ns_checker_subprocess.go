@@ -162,6 +162,7 @@ func nsCheckNamespace(namespace, address string, timeout time.Duration) (bool, f
 		defer origNS.Close()
 
 		nsPath := fmt.Sprintf("/var/run/netns/%s", namespace)
+		// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 		targetNS, err := os.Open(nsPath)
 		if err != nil {
 			ch <- result{false, 0}

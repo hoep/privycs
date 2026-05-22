@@ -33,6 +33,7 @@ type NATTraversalInfo struct {
 
 // LoadFromConfFile parses a WireGuard .conf file to extract the server endpoint
 func LoadFromConfFile(path string) (*ConnectionConfig, error) {
+	// #nosec G304 -- privycs-connect reads its own config/state/update file at an internal path
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open config file: %w", err)

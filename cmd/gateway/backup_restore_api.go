@@ -184,6 +184,7 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 		)
 
 		// Pipe pg_dump output through gzip to file
+		// #nosec G304 -- gateway-internal file path, not unsanitized external input
 		outFile, err := os.Create(backupPath)
 		if err != nil {
 			setOperationCompleted("backup_create", false, "", fmt.Sprintf("Failed to create backup file: %v", err))

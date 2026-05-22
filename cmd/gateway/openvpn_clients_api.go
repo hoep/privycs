@@ -23,6 +23,7 @@ import (
 // clears all server-level push directives including redirect-gateway.
 func readRedirectGatewayFromConfig(interfaceName string) string {
 	confPath := fmt.Sprintf("/etc/openvpn/server/%s.conf", interfaceName)
+	// #nosec G304 -- gateway-internal file path, not unsanitized external input
 	data, err := os.ReadFile(confPath)
 	if err != nil {
 		// File is root-owned, try with sudo

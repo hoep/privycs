@@ -411,6 +411,7 @@ func (m *OpenVPNManager) isProcessRunning(pid int) bool {
 }
 
 func (m *OpenVPNManager) parseStatusFile(path string, status *InstanceStatus) {
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return

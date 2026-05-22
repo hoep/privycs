@@ -338,6 +338,7 @@ func (w *WebSocketAgent) verifyOverlayRenamed(namespace, configPath string, peer
 
 // Helper to check if file content contains a pattern (for config validation)
 func fileContains(filePath, pattern string) bool {
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	data, err := os.ReadFile(filePath)
 	if err != nil {
 		return false
@@ -347,6 +348,7 @@ func fileContains(filePath, pattern string) bool {
 
 // extractEndpointFromConfig reads the VPN endpoint from a WireGuard config file
 func extractEndpointFromConfig(configPath string) string {
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		return ""
@@ -388,6 +390,7 @@ func calculateSubnetIndexFromPeerID(peerID int) int {
 // updateConfigInterfaceRefs updates interface name references inside a WireGuard config file
 // This is needed because PostUp/PreDown commands reference the interface name
 func updateConfigInterfaceRefs(configPath, oldName, newName string) error {
+	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		return fmt.Errorf("failed to read config: %w", err)

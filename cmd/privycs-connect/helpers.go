@@ -37,5 +37,6 @@ func writeFile(path string, data []byte) error {
 
 // readFile reads a file's contents
 func readFile(path string) ([]byte, error) {
+	// #nosec G304 -- privycs-connect reads its own config/state/update file at an internal path
 	return os.ReadFile(path)
 }
