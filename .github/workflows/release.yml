@@ -18,19 +18,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           # Notwendig, damit GoReleaser den Changelog aus der Git-Historie generieren kann
           fetch-depth: 0
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version: '1.24'
           cache: false  # Disable Go module cache to save Actions storage (370MB per run)
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '20'
           cache: ''  # Disable npm cache to save Actions storage
@@ -89,12 +89,31 @@ jobs:
             echo "ORIGINAL_TAG=${ORIGINAL_TAG}" >> $GITHUB_ENV
           fi
 
+      - name: Remove any pre-existing release for idempotent re-runs
+        run: |
+          # A re-pushed tag makes GoReleaser PATCH the already-published
+          # release and collide on tag_name (HTTP 422 already_exists) -- the
+          # cause of the v0.8.4.78 double-run failure. Deleting the release
+          # first (the git tag is kept) lets GoReleaser do a clean create.
+          if gh release delete "${SEMVER_TAG}" --yes 2>/dev/null; then
+            echo "Deleted pre-existing release ${SEMVER_TAG} -- re-run"
+          else
+            echo "No pre-existing release for ${SEMVER_TAG} -- first run"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v5
+        uses: goreleaser/goreleaser-action@v7
         with:
           # 'dist' ist der Standardordner, den GoReleaser für Artefakte verwendet
           distribution: goreleaser
-          version: latest
+          # goreleaser-action@v7 runs on Node 24 (required once GitHub drops
+          # Node 20) but defaults to GoReleaser v2, whose config schema differs
+          # from this v1 .goreleaser.yml. Pinning '~> v1' keeps the config and
+          # release behaviour byte-identical to the proven v0.8.4.x releases.
+          # A deliberate GoReleaser v2 migration can follow as its own task.
+          version: '~> v1'
           args: release --clean --skip=validate
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
