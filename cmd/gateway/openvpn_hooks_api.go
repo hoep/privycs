@@ -167,9 +167,11 @@ func (g *Gateway) HandleOpenVPNAuthHook(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// TODO: Implement actual password verification
-	// For now, accept any password for demonstration
-	authenticated := true
+	// Password authentication is not implemented. This deployment is
+	// certificate-based (openvpn_clients has no password column; no
+	// OpenVPN server config emits auth-user-pass-verify). Fail closed:
+	// never silently accept an unverified password.
+	authenticated := false
 
 	logger.Info("OpenVPN auth: user=%s, interface=%s, ip=%s, result=%v",
 		authReq.Username, authReq.InterfaceName, authReq.ClientIP, authenticated)

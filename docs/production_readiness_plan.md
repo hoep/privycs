@@ -73,7 +73,7 @@ Salt-Feld, nie ausgeführt). **Aber** sein eine gute Idee — Transparenz via
 `driver.Valuer`/`sql.Scanner` — wird übernommen: ein dünner `EncryptedString`-Typ,
 intern gestützt auf den **live** `AgentKeyManager`/Master-Key. Das ist kein viertes
 Krypto-System, sondern ein besseres Interface zum vorhandenen. Ziel: Verschlüsselung
-passiert automatisch an der DB-Grenze — Vergessen (die Ursache dieser 7 Bugs) wird
+passiert automatisch an der DB-Grenze — Vergessen (die Ursache dieser Bug-Klasse) wird
 strukturell unmöglich.
 
 Secrets-Klassen (bestimmen den Weg):
@@ -82,18 +82,14 @@ Secrets-Klassen (bestimmen den Weg):
 - **Agentengebunden** (WireGuard-Keys, OpenVPN-CA-Key pro Agent) → explizit über
   `AgentKeyManager.EncryptWithAgentKey` (Scanner kennt die `agentID` nicht).
 
-Aufgaben:
-- [ ] Transparenten `EncryptedString`-Typ bauen — `Valuer`/`Scanner`, intern `AgentKeyManager`/Master-Key
-- [ ] `smtp_config.go:122` — SMTP-Passwort verschlüsseln (transparenter Typ)
-- [ ] `smtp_config.go:154` — SMTP-Passwort verschlüsseln (transparenter Typ)
-- [ ] `smtp_config.go:225` — SMTP-Passwort verschlüsseln (transparenter Typ)
-- [ ] `oauth_provider_manager.go:169` — OAuth-Client-Secret verschlüsseln (transparenter Typ)
-- [ ] `ipsec_interfaces_api.go:1446` — IPSec-PSK verschlüsseln
-- [ ] `ipsec_overlay_api.go:743` — IPSec-Username verschlüsseln
-- [ ] `openvpn_interfaces_api.go:403` — OpenVPN-CA-Key verschlüsseln (agentengebunden)
-- [ ] `wireguard_peer_create.go:277` — Agent-Key-Encryption-Trennung sauber implementieren
-- [ ] `openvpn_hooks_api.go:170` — fehlende Passwort-Verifikation implementieren
-- [ ] Optionale, idempotente, wiederholbare Backfill-Migration für Bestandsdaten — erst auf DB-Kopie testen.
+**Audit-Ergebnis (22. Mai 2026):** Der Umfang ist **~41 `*_encrypted`-Spalten**, nicht 7 — die TODO-Kommentare markierten nur eine Teilmenge. Bestätigt Klartext per DB-Stichprobe: `smtp_configurations.password_encrypted`, `oauth_providers.client_secret_encrypted`. Bestätigt Envelope: WireGuard-Keys, IPSec-CA/Cert-Keys, `agent_encryption_keys`. Zwei vermeintliche Fundstellen gehören NICHT hierher: `wireguard_peer_create.go:277` ist kein Bug (WG-Peer-Keys sind master-key-verschlüsselt — nur Cleanliness-TODO), `openvpn_hooks_api.go:170` ist ein Auth-Bypass → eigenes Item §0.6 (erledigt).
+
+Gestaffeltes Vorgehen:
+- [ ] **0.1a Fundament** — transparenten `EncryptedString`-Typ bauen (`Valuer`/`Scanner`, intern `AgentKeyManager`/Master-Key) + toleranter Lesepfad; end-to-end bewiesen an `smtp_configurations.password_encrypted` (1 Zeile, via SMTP-Versand testbar)
+- [ ] **0.1b Vollklassifikation** — alle ~41 `_encrypted`-Spalten pro Stück einordnen: Envelope / Klartext / agentengebunden
+- [ ] **0.1c Rollout gateway-global** — `EncryptedString` über die Klartext-Config-Secrets (OAuth, IPSec-PSK/Username/Provider-Creds, LDAP-Bind, SMTP, `server_settings.backup_*`, `user_settings.*token*`)
+- [ ] **0.1d agentengebunden** — OpenVPN-CA/server/client-Keys via `EncryptWithAgentKey`
+- [ ] **0.1e Backfill-Migration** — idempotent, wiederholbar, Bestands-Klartext nachverschlüsseln; erst auf DB-Kopie
 
 > **Funktionserhalt:** Lesepfad bleibt **tolerant** — bestehende Klartext-Zeilen werden weiterhin korrekt gelesen (Decrypt-or-Passthrough, wie in `key_material.go`; der `Scanner` des neuen Typs übernimmt dieselbe Toleranz). Schreibpfad verschlüsselt neue Werte. Vor Abschluss: ein vor der Änderung gespeichertes Secret muss nach der Änderung weiterhin funktionieren (SMTP-Versand, IPSec-Verbindung, OAuth-Login real getestet). Spalten-Semantik nur nach Audit **aller** Konsumenten ändern.
 
@@ -137,6 +133,14 @@ Die Migration ist halbfertig (`config/api.js:200` — "Fallback ... during migra
 - [ ] `localStorage`-Token-Pfad entfernen, **nachdem** der Cookie-Pfad verifiziert ist
 
 > **Funktionserhalt:** Während der Migration akzeptiert das Backend **beides** (Cookie ODER Bearer-Header) — wie heute bereits codiert. localStorage-Pfad wird erst entfernt, wenn Login/Refresh/Logout über Cookies end-to-end verifiziert sind. Niemand wird ausgeloggt, kein API-Client bricht.
+
+### 0.6 OpenVPN-Auth-Bypass beseitigen (Audit-Fund 22. Mai 2026)
+
+`openvpn_hooks_api.go` `HandleOpenVPNAuthHook` setzte `authenticated := true` ("accept any password for demonstration"). Bewertung: **latente Landmine, kein Live-Loch** — alle OpenVPN-Interfaces sind `auth_type = certificate` (die Zeile ist unerreichbar), kein Server-Config emittiert `auth-user-pass-verify`, der Agent ruft `/hooks/auth` nie auf, und es gibt keine Passwort-Spalte in `openvpn_clients`. Aber: ein `authenticated := true` in einem Auth-Handler ist ein Audit-Rotflag und würde live, sobald `user-pass`-Auth aktiviert wird.
+
+- [x] Fail-closed: `authenticated := false` statt `true` (22. Mai 2026) — `go vet` grün
+
+> **Funktionserhalt:** Null Verhaltensänderung im Betrieb (Zeile für alle `certificate`-Interfaces unerreichbar, Hook von keinem OpenVPN-Server aufgerufen). Es wurde **kein** Passwort-Auth-Feature gebaut (bewusst kein Scope-Zuwachs — System ist zertifikatsbasiert). Kein Handler/Endpoint entfernt.
 
 ---
 
@@ -302,11 +306,12 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 
 | ID | Maßnahme | Tier | Status | Notiz |
 |---|---|---|---|---|
-| 0.1 | Secrets-at-Rest | 0 | offen | |
+| 0.1 | Secrets-at-Rest | 0 | in Arbeit | Audit fertig — ~41 _encrypted-Spalten, gestaffelt 0.1a-e |
 | 0.2 | gosec HIGH/MEDIUM → 0 | 0 | offen | 51 HIGH, 236 MEDIUM |
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
 | 0.5 | JWT → httpOnly-Cookies | 0 | offen | Migration halbfertig |
+| 0.6 | OpenVPN-Auth-Bypass | 0 | abgeschlossen | fail-closed (authenticated:=false); latente Landmine geschlossen |
 | 1.1 | CI-Quality-Gate | 1 | abgeschlossen | CI-Workflow live + verifiziert; lokale Erzwingung via Pre-Push-Hook (scripts/ci-hard-gate.sh) |
 | 1.2 | Test-Coverage 80 % | 1 | offen | ~11 % Dateien getestet |
 | 1.3 | Unhandled Errors | 1 | offen | 786× G104 |
