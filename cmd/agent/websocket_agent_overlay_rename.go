@@ -376,6 +376,7 @@ func extractEndpointFromConfig(configPath string) string {
 func calculateSubnetIndexFromPeerID(peerID int) int {
 	// Use Knuth's multiplicative hash to spread peer IDs evenly
 	const primeMult uint64 = 2654435761
+	// #nosec G115 -- peerID is a positive database primary key; the conversion is a deliberate bit reinterpretation feeding a deterministic hash
 	hash := uint64(peerID) * primeMult
 	hash ^= (hash >> 16)
 	uniqueIndex := int(hash % 9984)
@@ -404,6 +405,7 @@ func updateConfigInterfaceRefs(configPath, oldName, newName string) error {
 
 	// Write updated content back using sudo
 	tmpFile := configPath + ".tmp"
+	// #nosec G703 -- configPath is rooted at /etc/wireguard from a gateway-supplied interface name over an authenticated WebSocket
 	if err := os.WriteFile(tmpFile, []byte(updatedContent), 0600); err != nil {
 		return fmt.Errorf("failed to write temp file: %w", err)
 	}

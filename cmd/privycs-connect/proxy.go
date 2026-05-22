@@ -489,9 +489,14 @@ func (c *tcpTunnelConn) Read(b []byte) (int, error) {
 }
 
 func (c *tcpTunnelConn) Write(b []byte) (int, error) {
+	// The frame length is a 2-byte header; reject an oversized frame rather
+	// than silently truncating the length (mirrors the Read side's check).
+	if len(b) > 0xFFFF {
+		return 0, fmt.Errorf("frame too large: %d bytes", len(b))
+	}
 	// Write 2-byte length header + payload
 	header := make([]byte, 2)
-	binary.BigEndian.PutUint16(header, uint16(len(b)))
+	binary.BigEndian.PutUint16(header, uint16(len(b))) // #nosec G115 -- length bounded by the guard above
 
 	if _, err := c.tcpConn.Write(header); err != nil {
 		return 0, err

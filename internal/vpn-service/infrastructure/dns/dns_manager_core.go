@@ -291,6 +291,7 @@ func (m *DNSManager) backupOriginalConfig(ctx context.Context) error {
 	// Write backup file
 	backupFile := filepath.Join(m.backupPath, "resolv.conf.backup")
 	// DNS configuration backup - owner only for security
+	// #nosec G703 -- backupPath is a constructor-supplied trusted directory; the filename is constant
 	if err := os.WriteFile(backupFile, content, 0600); err != nil {
 		return fmt.Errorf("failed to write backup: %w", err)
 	}

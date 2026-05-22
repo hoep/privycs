@@ -71,6 +71,7 @@ func (ca *CertificateAuthority) updateIndexFile(serialNumber, commonName, status
 	// Write back to file
 	content := strings.Join(lines, "\n")
 	// CA index database - owner only for security
+	// #nosec G703 -- indexPath is constructed from the trusted caDir in NewCertificateAuthority
 	return os.WriteFile(ca.indexPath, []byte(content), 0600)
 }
 

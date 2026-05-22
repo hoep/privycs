@@ -18,6 +18,7 @@ func (so *SysctlOptimizer) getSmallScaleSettings() *UserProfileSettings {
 		ProfileName: "small_scale",
 		MinUsers:    0,
 		MaxUsers:    99,
+		// #nosec G101 -- sysctl kernel-tuning constants (buffer sizes, conntrack limits), not credentials
 		NetworkConfig: NetworkSettings{
 			// Light settings for <100 users - memory-friendly
 			NetCoreRmemDefault:      4194304,  // 4MB default receive buffer
@@ -96,6 +97,7 @@ func (so *SysctlOptimizer) getMediumScaleSettings() *UserProfileSettings {
 		ProfileName: "medium_scale",
 		MinUsers:    100,
 		MaxUsers:    500,
+		// #nosec G101 -- sysctl kernel-tuning constants (buffer sizes, conntrack limits), not credentials
 		NetworkConfig: NetworkSettings{
 			// Balanced settings for 100-500 users
 			NetCoreRmemDefault:      8388608,  // 8MB default receive buffer
@@ -175,6 +177,7 @@ func (so *SysctlOptimizer) getLargeScaleSettings() *UserProfileSettings {
 		ProfileName: "large_scale",
 		MinUsers:    501,
 		MaxUsers:    99999,
+		// #nosec G101 -- sysctl kernel-tuning constants (buffer sizes, conntrack limits), not credentials
 		NetworkConfig: NetworkSettings{
 			// High-performance settings for 500+ users
 			NetCoreRmemDefault:      8388608,   // 8MB default receive buffer

@@ -45,7 +45,34 @@ const (
 	VICIConnectTimeout = 5 * time.Second
 	VICIReadTimeout    = 30 * time.Second
 	VICIWriteTimeout   = 10 * time.Second
+
+	// VICI wire-format field-width limits. The protocol encodes a key/name
+	// length in a single byte, a value length in two big-endian bytes, and
+	// the total packet length in a four-byte prefix. Encoding a field that
+	// exceeds its width would silently wrap and hand strongSwan a corrupt
+	// frame, so the encoders reject it with an explicit error instead.
+	viciMaxKeyLen    = 0xFF       // one-byte length prefix
+	viciMaxValueLen  = 0xFFFF     // two-byte length prefix
+	viciMaxPacketLen = 0xFFFFFFFF // four-byte length prefix
 )
+
+// viciKeyLenByte returns the one-byte VICI length prefix for a key or name,
+// or an error if it does not fit the single-byte field.
+func viciKeyLenByte(s string) (byte, error) {
+	if len(s) > viciMaxKeyLen {
+		return 0, fmt.Errorf("vici: key/name length %d exceeds the 1-byte field", len(s))
+	}
+	return byte(len(s)), nil // #nosec G115 -- length bounded to <= 255 by the guard above
+}
+
+// viciValueLenBytes returns the two-byte big-endian VICI length prefix for a
+// value, or an error if it does not fit the two-byte field.
+func viciValueLenBytes(n int) ([]byte, error) {
+	if n < 0 || n > viciMaxValueLen {
+		return nil, fmt.Errorf("vici: value length %d exceeds the 2-byte field", n)
+	}
+	return []byte{byte(n >> 8), byte(n)}, nil // #nosec G115 -- length bounded to <= 65535 by the guard above
+}
 
 // VICIClient communicates with charon daemon via VICI protocol
 type VICIClient struct {
@@ -340,9 +367,19 @@ func (c *VICIClient) sendPacket(pktType uint8, name string, payload []byte) erro
 	nameBytes := []byte(name)
 	totalLen := 1 + 1 + len(nameBytes) + len(payload)
 
+	// Encode the one-byte name-length prefix (rejects an over-long name)
+	// and bound the four-byte packet-length prefix.
+	nameLen, err := viciKeyLenByte(name)
+	if err != nil {
+		return err
+	}
+	if totalLen < 0 || totalLen > viciMaxPacketLen {
+		return fmt.Errorf("vici: packet length %d exceeds the 4-byte field", totalLen)
+	}
+
 	// Write length (big-endian)
 	lenBuf := make([]byte, 4)
-	binary.BigEndian.PutUint32(lenBuf, uint32(totalLen))
+	binary.BigEndian.PutUint32(lenBuf, uint32(totalLen)) // #nosec G115 -- length bounded by the guard above
 	if _, err := c.conn.Write(lenBuf); err != nil {
 		return err
 	}
@@ -353,7 +390,7 @@ func (c *VICIClient) sendPacket(pktType uint8, name string, payload []byte) erro
 	}
 
 	// Write name length and name
-	if _, err := c.conn.Write([]byte{uint8(len(nameBytes))}); err != nil {
+	if _, err := c.conn.Write([]byte{nameLen}); err != nil {
 		return err
 	}
 	if len(nameBytes) > 0 {
@@ -425,44 +462,66 @@ func (c *VICIClient) encodeMessage(msg VICIMessage) ([]byte, error) {
 
 // encodeElement encodes a single element
 func (c *VICIClient) encodeElement(key string, value interface{}) ([]byte, error) {
+	// The key length is a single byte in every VICI element type.
+	keyLen, err := viciKeyLenByte(key)
+	if err != nil {
+		return nil, err
+	}
+
 	var buf []byte
 
 	switch v := value.(type) {
 	case string:
 		// Key-value pair
 		buf = append(buf, VICIKeyValue)
-		buf = append(buf, uint8(len(key)))
+		buf = append(buf, keyLen)
 		buf = append(buf, []byte(key)...)
 		valBytes := []byte(v)
-		buf = append(buf, byte(len(valBytes)>>8), byte(len(valBytes)))
+		valLen, err := viciValueLenBytes(len(valBytes))
+		if err != nil {
+			return nil, err
+		}
+		buf = append(buf, valLen...)
 		buf = append(buf, valBytes...)
 
 	case []byte:
 		// Binary key-value pair
 		buf = append(buf, VICIKeyValue)
-		buf = append(buf, uint8(len(key)))
+		buf = append(buf, keyLen)
 		buf = append(buf, []byte(key)...)
-		buf = append(buf, byte(len(v)>>8), byte(len(v)))
+		valLen, err := viciValueLenBytes(len(v))
+		if err != nil {
+			return nil, err
+		}
+		buf = append(buf, valLen...)
 		buf = append(buf, v...)
 
 	case int:
 		// Integer as string
 		valStr := fmt.Sprintf("%d", v)
 		buf = append(buf, VICIKeyValue)
-		buf = append(buf, uint8(len(key)))
+		buf = append(buf, keyLen)
 		buf = append(buf, []byte(key)...)
-		buf = append(buf, byte(len(valStr)>>8), byte(len(valStr)))
+		valLen, err := viciValueLenBytes(len(valStr))
+		if err != nil {
+			return nil, err
+		}
+		buf = append(buf, valLen...)
 		buf = append(buf, []byte(valStr)...)
 
 	case []string:
 		// List of strings
 		buf = append(buf, VICIListStart)
-		buf = append(buf, uint8(len(key)))
+		buf = append(buf, keyLen)
 		buf = append(buf, []byte(key)...)
 		for _, item := range v {
 			itemBytes := []byte(item)
+			itemLen, err := viciValueLenBytes(len(itemBytes))
+			if err != nil {
+				return nil, err
+			}
 			buf = append(buf, VICIListItem)
-			buf = append(buf, byte(len(itemBytes)>>8), byte(len(itemBytes)))
+			buf = append(buf, itemLen...)
 			buf = append(buf, itemBytes...)
 		}
 		buf = append(buf, VICIListEnd)
@@ -470,7 +529,7 @@ func (c *VICIClient) encodeElement(key string, value interface{}) ([]byte, error
 	case VICIMessage:
 		// Nested section
 		buf = append(buf, VICISectionStart)
-		buf = append(buf, uint8(len(key)))
+		buf = append(buf, keyLen)
 		buf = append(buf, []byte(key)...)
 		nested, err := c.encodeMessage(v)
 		if err != nil {
@@ -482,7 +541,7 @@ func (c *VICIClient) encodeElement(key string, value interface{}) ([]byte, error
 	case map[string]interface{}:
 		// Nested section (alternative type)
 		buf = append(buf, VICISectionStart)
-		buf = append(buf, uint8(len(key)))
+		buf = append(buf, keyLen)
 		buf = append(buf, []byte(key)...)
 		nested, err := c.encodeMessage(VICIMessage(v))
 		if err != nil {

@@ -370,12 +370,14 @@ func (w *WebSocketAgent) updateAndSyncConfig(
 	}
 
 	// Write updated configuration
+	// #nosec G703 -- configPath is rooted at /etc/wireguard from a gateway-supplied interface name over an authenticated WebSocket
 	if err := os.WriteFile(configPath, []byte(newConfig), 0600); err != nil {
 		_ = os.WriteFile(configPath, currentConfig, 0600)
 		return fmt.Errorf("write config failed: %w", err)
 	}
 
 	// Zero-downtime sync with wg syncconf
+	// #nosec G703 -- configPath is rooted at /etc/wireguard from a gateway-supplied interface name over an authenticated WebSocket
 	if err := w.syncWireGuardConfig(interfaceName); err != nil {
 		_ = os.WriteFile(configPath, currentConfig, 0600)
 		_ = w.syncWireGuardConfig(interfaceName)

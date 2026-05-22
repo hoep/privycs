@@ -195,6 +195,7 @@ func getInterfaceStatus(interfaceName string) string {
 	}
 	// Read sysfs directly (no shell)
 	path := fmt.Sprintf("/sys/class/net/%s/operstate", interfaceName)
+	// #nosec G703 -- interfaceName validated by security.ValidateInterface above
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return "down"
@@ -213,6 +214,7 @@ func getInterfaceSpeed(interfaceName string) int {
 	}
 	// Read sysfs directly (no shell)
 	path := fmt.Sprintf("/sys/class/net/%s/speed", interfaceName)
+	// #nosec G703 -- interfaceName validated by security.ValidateInterface above
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return 0

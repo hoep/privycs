@@ -59,6 +59,7 @@ func CalculateVethSubnet(peerID int) (string, string, string, string) {
 	const primeMult uint64 = 2654435761 // Knuth's multiplicative hash constant
 
 	// Hash the peer ID to get a well-distributed value
+	// #nosec G115 -- peerID is a positive database primary key; the conversion is a deliberate bit reinterpretation feeding a deterministic hash
 	hash := uint64(peerID) * primeMult
 	hash ^= (hash >> 16) // Mix high bits into low bits
 

@@ -223,12 +223,15 @@ func parseSecurityConfig(
 // loadEnvFallbackConfig creates fallback config from env vars
 func loadEnvFallbackConfig() *GatewayConfig {
 	config := &GatewayConfig{
-		Host:               "0.0.0.0",
-		Port:               443,
-		CertFile:           "./ssl/privycs.crt",
-		KeyFile:            "./ssl/privycs.key",
-		CAFile:             "./ssl/ca/privycs-root-ca.crt",
-		DatabaseURL:        "postgres://privycs:privycs_dev_pass@localhost:5432/privycs?sslmode=disable",
+		Host:     "0.0.0.0",
+		Port:     443,
+		CertFile: "./ssl/privycs.crt",
+		KeyFile:  "./ssl/privycs.key",
+		CAFile:   "./ssl/ca/privycs-root-ca.crt",
+		// Fallback URL carries no secret: the real password is injected at load
+		// time by applySecretOverrides (PRIVYCS_DB_PASSWORD) or replaced wholesale
+		// by applyEnvOverrides (DATABASE_URL). No credential in source — CLAUDE.md rule 2.
+		DatabaseURL:        "postgres://privycs@localhost:5432/privycs?sslmode=disable",
 		TLSEnabled:         true,
 		EnableMTLS:         true,
 		HeartbeatInterval:  60 * time.Second,

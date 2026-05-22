@@ -319,6 +319,7 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 }
 
 func saveMasterKeyToSecretsEnv(newKey string) error {
+	// #nosec G101 -- filesystem path to the secrets file, not a credential value
 	const secretsPath = "/etc/privycs/secrets.env"
 
 	content, err := os.ReadFile(secretsPath)

@@ -18,6 +18,7 @@ import (
 var validMountOptionsRe = regexp.MustCompile(`^[a-zA-Z0-9,=._/:-]+$`)
 
 const (
+	// #nosec G101 -- filesystem path to the credentials file, not a credential value
 	cifsCredentialsPath = "/etc/privycs/backup-cifs-credentials"
 	sftpKeyPath         = "/etc/privycs/backup-sftp-key"
 	fstabMarker         = "# privycs-backup-mount"

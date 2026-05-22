@@ -58,7 +58,7 @@ func extractDatabaseConfigFromURL(databaseURL string) (*DatabaseConfig, error) {
 	}
 
 	// Parse the URL (format: postgres://user:password@host:port/dbname?params)
-	// Example: postgres://privycs:privycs_dev_pass@localhost:5432/privycs?sslmode=disable
+	// Example: postgres://privycs:<password>@localhost:5432/privycs?sslmode=disable
 
 	// Remove postgres:// prefix
 	if !strings.HasPrefix(databaseURL, "postgres://") {

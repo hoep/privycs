@@ -239,6 +239,7 @@ func (t *TCPTunnelServer) handleConnection(tcpConn net.Conn) {
 
 			// Write length-prefixed frame to TCP
 			header := make([]byte, 2)
+			// #nosec G115 -- n is bounded by the 65535-byte UDP read buffer above
 			binary.BigEndian.PutUint16(header, uint16(n))
 
 			tcpConn.SetWriteDeadline(time.Now().Add(5 * time.Second))

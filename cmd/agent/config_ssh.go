@@ -220,6 +220,7 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 
 	// Backup original config
 	backupPath := configPath + ".backup"
+	// #nosec G703 -- configPath is the static /etc/ssh/sshd_config path
 	if err := os.WriteFile(backupPath, data, 0600); err != nil {
 		return fmt.Errorf("failed to create backup: %w", err)
 	}
@@ -249,6 +250,7 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 
 	// Write modified config
 	newConfig := strings.Join(lines, "\n")
+	// #nosec G703 -- configPath is the static /etc/ssh/sshd_config path
 	if err := os.WriteFile(configPath, []byte(newConfig), 0600); err != nil {
 		return fmt.Errorf("failed to write sshd_config: %w", err)
 	}
@@ -259,6 +261,7 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 	cmd := execCommand("sshd", "-t")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Rollback on error
+		// #nosec G703 -- configPath is the static /etc/ssh/sshd_config path
 		if rollbackErr := os.WriteFile(configPath, data, 0600); rollbackErr != nil {
 			logger.Error("Failed to rollback SSH config after validation failure: %v", rollbackErr)
 		}
@@ -272,6 +275,7 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 		cmd = execCommand("systemctl", "reload", "ssh")
 		if output2, err2 := cmd.CombinedOutput(); err2 != nil {
 			// Rollback on error
+			// #nosec G703 -- configPath is the static /etc/ssh/sshd_config path
 			if rollbackErr := os.WriteFile(configPath, data, 0600); rollbackErr != nil {
 				logger.Error("Failed to rollback SSH config after reload failure: %v", rollbackErr)
 			}

@@ -105,11 +105,12 @@ Gestaffeltes Vorgehen:
 
 **Frischer Scan (22. Mai 2026):** 43 HIGH (G115×20 Integer-Overflow, G703×12 Path-Traversal, G101×6 Hardcoded-Creds, G402×5 InsecureSkipVerify), 244 MEDIUM, 817 LOW.
 
-- [ ] **G101 (6) — Triage erledigt:** 5 false positives (`encryption_management_api.go:322` + `backup_mount_service.go:21` = Pfad-Konstanten mit „secret"/„credentials" im Namen; `cmd/agent/sysctl_optimizer_profiles.go` ×3 = Tuning-Profile) → `#nosec G101` mit Begründung ausstehend. **1 ECHTER Fund:** `config.go:231` `DatabaseURL` enthält das hartcodierte DB-Passwort `privycs_dev_pass` (= real genutztes Passwort, im Repo). **Eigentümer-Entscheidung nötig:** DB-Passwort rotieren + nur-aus-Env laden (CLAUDE.md Regel 2: kein Hardcoding). Nicht suppressbar, nicht überhastet fixbar.
-- [ ] G115 (20), G703 (12) einzeln triagieren — Fix oder begründetes `#nosec`
-- [ ] G402 (5) — deckt sich mit §0.3 (InsecureSkipVerify)
+- [x] **G101 (6) — erledigt (22. Mai 2026):** 5 false positives mit `// #nosec G101` + Begründung versehen (`encryption_management_api.go:322` + `backup_mount_service.go:21` = Pfad-Konstanten mit „secret"/„credentials" im Namen; `internal/vpn-service/infrastructure/performance/sysctl_optimizer_profiles.go` ×3 = sysctl-Tuning-Profile). **1 ECHTER Fund** `config.go:231`: das hartcodierte `privycs_dev_pass` war ein totes Fallback-Literal — das real genutzte DB-Passwort ist stark (24 Zeichen, gepflegt über `/settings/system`, liegt in `config/privycs.json`, **nicht** in git). Literal aus `config.go` entfernt + Beispiel-Kommentar in `gateway_core_utils.go` anonymisiert; Fallback-URL ist nun passwortlos, das echte Passwort wird zur Laufzeit via `applySecretOverrides`/`applyEnvOverrides` injiziert — **verhaltensneutral**, keine Passwort-Rotation nötig. gosec G101 = 0 bestätigt. (Nebenbefund Config-Hygiene: `cmd/gateway/config/privycs.json` trägt noch das stale `privycs_dev_pass` — kein gosec-Fund, separat zu bereinigen.)
+- [x] **G115 (20) — erledigt (22. Mai 2026):** VICI-Encoder (`ipsec_vici_client.go`, 15×) auf bounds-checked Helfer (`viciKeyLenByte`/`viciValueLenBytes`) umgestellt — überlange Felder werden jetzt mit explizitem Fehler abgewiesen statt still zu wrappen (Schutz vor korrupten strongSwan-Frames); für gültige Eingaben byte-identisch. Restliche 5 (peerID-Hash ×2 = bewusste Bit-Reinterpretation, TCP-Tunnel-Framing ×2 = Guard + `#nosec`) erledigt.
+- [x] **G703 (12) — erledigt (22. Mai 2026):** Path-Traversal-Taint-Funde — 12× begründetes `// #nosec G703` (statische Pfade `config_ssh.go`, gateway-gelieferte Interface-Namen unter `/etc/wireguard`, bereits per `security.ValidateInterface` validierte sysfs-Pfade, trusted Konstruktor-Pfade). Keine Verhaltensänderung.
+- [ ] G402 (5) — deckt sich mit §0.3 (InsecureSkipVerify); dort behandelt
 - [ ] 244 MEDIUM analog (v.a. G204 Subprocess, G304 File-Inclusion, G306 Datei-Permissions)
-- [ ] gosec-Lauf wiederholen, Null HIGH bestätigen
+- [x] gosec-Lauf wiederholt (22. Mai 2026): HIGH **43 → 5** — die verbleibenden 5 sind ausschließlich G402 und werden in §0.3 abgeschlossen. G101/G115/G703-Scope vollständig. `go vet` grün.
 
 > **Hinweis:** 0.2 ist eine *kollaborative* Triage — die echten Funde (hartcodiertes DB-Passwort, InsecureSkipVerify-Entscheidungen) brauchen Eigentümer-Input, nicht nur Code-Edits.
 
@@ -319,7 +320,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | ID | Maßnahme | Tier | Status | Notiz |
 |---|---|---|---|---|
 | 0.1 | Secrets-at-Rest | 0 | abgeschlossen | 0.1a–e komplett — alle `_encrypted`-Spalten verschlüsselt (Schreibpfade + Bestandsdaten-Backfill), unit- + live-verifiziert |
-| 0.2 | gosec HIGH/MEDIUM → 0 | 0 | offen | 51 HIGH, 236 MEDIUM |
+| 0.2 | gosec HIGH/MEDIUM → 0 | 0 | in Arbeit | HIGH 43→5 (G101/G115/G703 erledigt; 5× G402 → §0.3); 244 MEDIUM offen |
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
 | 0.5 | JWT → httpOnly-Cookies | 0 | offen | Migration halbfertig |
