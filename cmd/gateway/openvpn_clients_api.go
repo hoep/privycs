@@ -440,9 +440,16 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	issuedAt := time.Unix(int64(issuedAtUnix), 0)
 	expiresAt := time.Unix(int64(expiresAtUnix), 0)
 
+	// Encrypt the client private key at rest (reads via decryptKeyMaterial).
+	encKeyPEM := keyPEM
+	if enc, encErr := g.agentKeyManager.EncryptKey(keyPEM); encErr == nil {
+		encKeyPEM = enc
+	} else {
+		logger.Error("Failed to encrypt OpenVPN client key: %v", encErr)
+	}
 	err = clientRepo.UpdateCertificate(r.Context(), created.ID, &UpdateCertificateRequest{
 		CertificatePEM:      certPEM,
-		PrivateKeyEncrypted: keyPEM, // Store plain for now, should encrypt in production
+		PrivateKeyEncrypted: encKeyPEM,
 		CertificateCN:       req.ClientName,
 		CertificateSerial:   serialNumber,
 		Fingerprint:         fingerprint,
@@ -1186,6 +1193,12 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 	issuedAt := time.Unix(int64(issuedAtUnix), 0)
 	expiresAt := time.Unix(int64(expiresAtUnix), 0)
 
+	encKeyPEM := keyPEM
+	if enc, encErr := g.agentKeyManager.EncryptKey(keyPEM); encErr == nil {
+		encKeyPEM = enc
+	} else {
+		logger.Error("Failed to encrypt OpenVPN client key: %v", encErr)
+	}
 	certUpdate := &UpdateCertificateRequest{
 		CertificateCN:       client.ClientName,
 		CertificateSerial:   serialNumber,
@@ -1193,7 +1206,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 		IssuedAt:            issuedAt,
 		ExpiresAt:           expiresAt,
 		CertificatePEM:      certPEM,
-		PrivateKeyEncrypted: keyPEM,
+		PrivateKeyEncrypted: encKeyPEM,
 	}
 
 	if err := repo.UpdateCertificate(r.Context(), id, certUpdate); err != nil {

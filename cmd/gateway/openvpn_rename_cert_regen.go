@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -71,14 +70,8 @@ func (g *Gateway) regenerateOpenVPNClientCertForRename(ctx context.Context, clie
 		return fmt.Errorf("load CA %d: %w", *iface.CAID, err)
 	}
 
-	caKey := ca.CAKeyEncrypted
-	if !strings.HasPrefix(caKey, "-----BEGIN") {
-		decrypted, decErr := g.agentKeyManager.decryptKey(caKey)
-		if decErr != nil {
-			return fmt.Errorf("decrypt CA key: %w", decErr)
-		}
-		caKey = decrypted
-	}
+	// CA key: decrypted tolerantly (plaintext PEM, master-key or agent-key envelope).
+	caKey := g.decryptKeyMaterial(iface.AgentID, ca.CAKeyEncrypted)
 
 	msg := GatewayMessage{
 		Type:      "openvpn_create_client",
@@ -126,6 +119,13 @@ func (g *Gateway) regenerateOpenVPNClientCertForRename(ctx context.Context, clie
 		return fmt.Errorf("agent returned empty cert or key")
 	}
 
+	// Encrypt the client private key at rest (reads via decryptKeyMaterial).
+	encKeyPEM := keyPEM
+	if enc, encErr := g.agentKeyManager.EncryptKey(keyPEM); encErr == nil {
+		encKeyPEM = enc
+	} else {
+		logger.Error("Failed to encrypt OpenVPN client key: %v", encErr)
+	}
 	certUpdate := &UpdateCertificateRequest{
 		CertificateCN:       newClientName,
 		CertificateSerial:   serialNumber,
@@ -133,7 +133,7 @@ func (g *Gateway) regenerateOpenVPNClientCertForRename(ctx context.Context, clie
 		IssuedAt:            time.Unix(int64(issuedAtUnix), 0),
 		ExpiresAt:           time.Unix(int64(expiresAtUnix), 0),
 		CertificatePEM:      certPEM,
-		PrivateKeyEncrypted: keyPEM,
+		PrivateKeyEncrypted: encKeyPEM,
 	}
 
 	if err := repo.UpdateCertificate(ctx, clientID, certUpdate); err != nil {

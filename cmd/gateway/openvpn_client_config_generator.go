@@ -119,14 +119,9 @@ func (g *OpenVPNConfigGenerator) gatherConfigData(ctx context.Context, clientID 
 	}
 
 	if client.PrivateKeyEncrypted != nil && *client.PrivateKeyEncrypted != "" {
-		decryptedKey, err := g.agentKeyManager.decryptKey(*client.PrivateKeyEncrypted)
-		if err != nil {
-			logger.Warning("Failed to decrypt client private key: %v", err)
-			// Try without decryption - key might be stored in plain PEM for development
-			data.ClientKeyPEM = *client.PrivateKeyEncrypted
-		} else {
-			data.ClientKeyPEM = decryptedKey
-		}
+		// Tolerant decrypt: handles plaintext PEM plus master-key and
+		// agent-key envelopes (the latter from cloned clients).
+		data.ClientKeyPEM = g.agentKeyManager.decryptKeyMaterial(iface.AgentID, *client.PrivateKeyEncrypted)
 	}
 
 	// 6. Get TLS keys from interface

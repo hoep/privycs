@@ -38,14 +38,21 @@ func looksLikePlaintextPEM(s string) bool {
 // will not decrypt is returned as-is (legacy plaintext secret). It never
 // errors — the caller can always use the result directly.
 func (g *Gateway) decryptKeyMaterial(agentID, stored string) string {
+	return g.agentKeyManager.decryptKeyMaterial(agentID, stored)
+}
+
+// decryptKeyMaterial is the AgentKeyManager-level implementation so callers
+// that hold an *AgentKeyManager but not a *Gateway (e.g. config generators)
+// can use the same tolerant accessor. Nil-receiver-safe.
+func (km *AgentKeyManager) decryptKeyMaterial(agentID, stored string) string {
 	if stored == "" || looksLikePlaintextPEM(stored) {
 		return stored
 	}
-	if g.agentKeyManager != nil {
-		if dec, err := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, stored); err == nil {
+	if km != nil {
+		if dec, err := km.DecryptWithAnyAgentKey(agentID, stored); err == nil {
 			return dec
 		}
-		if dec, err := g.agentKeyManager.decryptKey(stored); err == nil {
+		if dec, err := km.decryptKey(stored); err == nil {
 			return dec
 		}
 	}
