@@ -57,6 +57,7 @@ func (c *NSCheckerClient) start() error {
 	}
 
 	// Start ourselves with --ns-checker flag via sudo
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", selfPath, "--ns-checker")
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

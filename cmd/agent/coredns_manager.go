@@ -256,6 +256,7 @@ func (m *CoreDNSManager) startWithSystemd() error {
 
 // startDirect starts CoreDNS as a direct process
 func (m *CoreDNSManager) startDirect() error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command(m.binaryPath, "-conf", m.configPath)
 	cmd.Dir = m.dataDir
 

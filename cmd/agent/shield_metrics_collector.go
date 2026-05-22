@@ -397,9 +397,11 @@ func (c *ShieldMetricsCollector) getActivePeers(ctx context.Context, interfaceNa
 	peers := []ShieldPeerData{}
 
 	// Try wg show dump first, fall back to awg show dump for AmneziaWG interfaces.
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "sudo", "wg", "show", interfaceName, "dump")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		awgCmd := exec.CommandContext(ctx, "sudo", "awg", "show", interfaceName, "dump")
 		output, err = awgCmd.CombinedOutput()
 		if err != nil {
@@ -555,6 +557,7 @@ func (c *ShieldMetricsCollector) getRoutingTableForIP(ctx context.Context, clien
 // getExitNamespaceFromTable extracts exit namespace from routing table
 func (c *ShieldMetricsCollector) getExitNamespaceFromTable(ctx context.Context, tableID string) (string, string, error) {
 	// Execute: ip route show table <tableID>
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "ip", "route", "show", "table", tableID)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -590,6 +593,7 @@ func (c *ShieldMetricsCollector) getExitNamespaceFromTable(ctx context.Context, 
 
 	// Get namespace from veth device
 	// Execute: ip -d link show <vethDevice>
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd = exec.CommandContext(ctx, "ip", "-d", "link", "show", vethDevice)
 	output, err = cmd.CombinedOutput()
 	if err != nil {
@@ -660,6 +664,7 @@ func (c *ShieldMetricsCollector) measureLatency(ctx context.Context, endpoint st
 	}
 
 	// Simple ping measurement
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "ping", "-c", "1", "-W", "1", ip)
 	output, err := cmd.CombinedOutput()
 	if err != nil {

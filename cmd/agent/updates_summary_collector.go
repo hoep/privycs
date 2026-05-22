@@ -155,6 +155,7 @@ func countAvailableUpdates(pm PackageManager) int {
 // getAptInstalledAndCandidate returns installed and candidate versions from apt-cache policy
 // This ensures consistent comparison (both from apt, same format)
 func getAptInstalledAndCandidate(pkg string) (installed, candidate string) {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("apt-cache", "policy", pkg)
 	output, err := cmd.CombinedOutput()
 	if err != nil {

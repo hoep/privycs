@@ -243,6 +243,7 @@ func getLatestAgentVersion() string {
 
 // gatewayAptVersions returns installed and candidate versions from apt-cache policy for a package
 func gatewayAptVersions(pkg string) (installed, candidate string) {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("apt-cache", "policy", pkg)
 	output, err := cmd.CombinedOutput()
 	if err != nil {

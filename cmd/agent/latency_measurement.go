@@ -43,6 +43,7 @@ func (c *WSMetricsCollector) parallelPingWithTimeout(peers []string) map[string]
 			defer pingCancel()
 
 			// Use ping with context
+			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 			cmd := exec.CommandContext(pingCtx, "ping", "-c", "1", "-W", "1", ip)
 			output, err := cmd.Output()
 
@@ -154,6 +155,7 @@ func (c *WSMetricsCollector) pingIP(ip string) float64 {
 	defer cancel()
 
 	// 1 second ping timeout - context will cancel earlier if needed
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "ping", "-c", "1", "-W", "1", ip)
 	output, err := cmd.Output()
 	if err != nil {

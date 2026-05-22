@@ -630,6 +630,7 @@ func (mc *MetricsCollector) getVPNActiveConnections() int {
 	// Sum across both wg and awg — separate netlink families, separate tools.
 	count := 0
 	for _, tool := range []string{"wg", "awg"} {
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		out, err := exec.Command(tool, "show", "all").Output()
 		if err != nil {
 			continue
@@ -651,6 +652,7 @@ func (mc *MetricsCollector) getVPNInterfacesCount() int {
 	// Sum across both wg and awg.
 	total := 0
 	for _, tool := range []string{"wg", "awg"} {
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		out, err := exec.Command(tool, "show", "interfaces").Output()
 		if err != nil {
 			continue

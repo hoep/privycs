@@ -123,6 +123,7 @@ func cleanLogDirectory(directory, pattern string, days int) (int, error) {
 		return 0, nil // Directory does not exist, nothing to clean
 	}
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "find", directory, "-name", pattern, "-mtime", fmt.Sprintf("+%d", days), "-delete")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -134,6 +135,7 @@ func cleanLogDirectory(directory, pattern string, days int) (int, error) {
 	// we count by running a dry-run equivalent before delete. For simplicity, we just
 	// report what we can from the command output.
 	// Instead, count files that would match before the next cleanup
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	countCmd := exec.Command("sudo", "find", directory, "-name", pattern, "-type", "f")
 	countOutput, _ := countCmd.CombinedOutput()
 	// The deleted count is not directly available; return 0 as a conservative estimate
@@ -146,6 +148,7 @@ func cleanLogDirectory(directory, pattern string, days int) (int, error) {
 // truncateFileIfOverSize truncates a file if it exceeds the maximum size
 func truncateFileIfOverSize(filePath string, maxBytes int64) (bool, error) {
 	// Check if file exists using sudo stat
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "stat", "--format=%s", filePath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -165,6 +168,7 @@ func truncateFileIfOverSize(filePath string, maxBytes int64) (bool, error) {
 	logger.Info("[DiskCleanup] Truncating %s (%.1f MB > %d MB limit)",
 		filePath, float64(size)/(1024*1024), maxBytes/(1024*1024))
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	truncCmd := exec.Command("sudo", "truncate", "-s", "0", filePath)
 	if output, err := truncCmd.CombinedOutput(); err != nil {
 		return false, fmt.Errorf("truncate failed: %v: %s", err, strings.TrimSpace(string(output)))
@@ -211,6 +215,7 @@ func cleanWebDeployBackups(keepCount int) (int, error) {
 	// Delete everything beyond the keep count
 	deleted := 0
 	for i := keepCount; i < len(entries); i++ {
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd := exec.Command("sudo", "rm", "-rf", entries[i].path)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Info("[DiskCleanup] Failed to remove %s: %v: %s", entries[i].path, err, strings.TrimSpace(string(output)))

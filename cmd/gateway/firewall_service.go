@@ -198,6 +198,7 @@ func (s *FirewallService) TestUserAccess(ctx context.Context, userID string, des
 // Private helper methods
 
 func (s *FirewallService) createChain(chainName string) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("iptables", "-N", chainName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -211,6 +212,7 @@ func (s *FirewallService) createChain(chainName string) error {
 }
 
 func (s *FirewallService) deleteChain(chainName string) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("iptables", "-X", chainName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -220,6 +222,7 @@ func (s *FirewallService) deleteChain(chainName string) error {
 }
 
 func (s *FirewallService) flushChain(chainName string) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("iptables", "-F", chainName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -229,6 +232,7 @@ func (s *FirewallService) flushChain(chainName string) error {
 }
 
 func (s *FirewallService) addJumpRule(chainName string) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("iptables", "-A", "FORWARD", "-j", chainName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -238,6 +242,7 @@ func (s *FirewallService) addJumpRule(chainName string) error {
 }
 
 func (s *FirewallService) removeJumpRule(chainName string) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("iptables", "-D", "FORWARD", "-j", chainName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -289,6 +294,7 @@ func (s *FirewallService) atomicSwapChains(oldChainName, newChainName string) er
 }
 
 func (s *FirewallService) renameChain(oldName, newName string) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("iptables", "-E", oldName, newName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {

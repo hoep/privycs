@@ -26,6 +26,7 @@ func (smc *SystemMetricsChecker) updateExternalLatency() {
 
 // pingHost tests connectivity to external host
 func (smc *SystemMetricsChecker) pingHost(host string) float64 {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("ping", "-c", "1", "-W", "2", host)
 	output, err := cmd.Output()
 	if err != nil {

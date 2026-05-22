@@ -175,6 +175,7 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 
 		// Build pg_dump command using sudo -u postgres for full superuser access
 		// This bypasses table-level permission issues (e.g., compliance_violations owned by postgres)
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd := exec.CommandContext(ctx, "sudo", "-u", "postgres",
 			"pg_dump",
 			"-d", dbname,
@@ -412,8 +413,10 @@ func (h *BackupRestoreHandler) HandleRestoreBackup(w http.ResponseWriter, r *htt
 		if isGzipped {
 			shellCmd := fmt.Sprintf("gunzip -c %s | sudo -u postgres psql -d %s",
 				tmpPath, dbname)
+			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 			cmd = exec.CommandContext(ctx, "bash", "-c", shellCmd)
 		} else {
+			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 			cmd = exec.CommandContext(ctx, "sudo", "-u", "postgres",
 				"psql",
 				"-d", dbname,

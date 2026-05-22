@@ -11,6 +11,7 @@ import (
 // parseConfigFile parses a WireGuard configuration file
 func (m *WireGuardMonitor) parseConfigFile(filePath string) (*Interface, error) {
 	// Use sudo to read the config file
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "cat", filePath)
 	output, err := cmd.Output()
 	if err != nil {

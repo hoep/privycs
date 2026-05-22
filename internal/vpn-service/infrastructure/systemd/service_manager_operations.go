@@ -10,6 +10,7 @@ import (
 func (sm *ServiceManager) EnableService(ctx context.Context, serviceName string) (*ServiceOperation, error) {
 	start := time.Now()
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "systemctl", "enable", serviceName)
 	output, err := cmd.CombinedOutput()
 
@@ -34,6 +35,7 @@ func (sm *ServiceManager) EnableService(ctx context.Context, serviceName string)
 func (sm *ServiceManager) DisableService(ctx context.Context, serviceName string) (*ServiceOperation, error) {
 	start := time.Now()
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "systemctl", "disable", serviceName)
 	output, err := cmd.CombinedOutput()
 
@@ -58,6 +60,7 @@ func (sm *ServiceManager) DisableService(ctx context.Context, serviceName string
 func (sm *ServiceManager) StartService(ctx context.Context, serviceName string) (*ServiceOperation, error) {
 	start := time.Now()
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "systemctl", "start", serviceName)
 	output, err := cmd.CombinedOutput()
 
@@ -85,6 +88,7 @@ func (sm *ServiceManager) StartService(ctx context.Context, serviceName string) 
 func (sm *ServiceManager) StopService(ctx context.Context, serviceName string) (*ServiceOperation, error) {
 	start := time.Now()
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "systemctl", "stop", serviceName)
 	output, err := cmd.CombinedOutput()
 
@@ -112,6 +116,7 @@ func (sm *ServiceManager) StopService(ctx context.Context, serviceName string) (
 func (sm *ServiceManager) RestartService(ctx context.Context, serviceName string) (*ServiceOperation, error) {
 	start := time.Now()
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "systemctl", "restart", serviceName)
 	output, err := cmd.CombinedOutput()
 
@@ -139,6 +144,7 @@ func (sm *ServiceManager) RestartService(ctx context.Context, serviceName string
 func (sm *ServiceManager) ReloadService(ctx context.Context, serviceName string) (*ServiceOperation, error) {
 	start := time.Now()
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "systemctl", "reload", serviceName)
 	output, err := cmd.CombinedOutput()
 

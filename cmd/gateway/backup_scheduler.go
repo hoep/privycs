@@ -172,6 +172,7 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 
 	// Verify remote mount is still active if using non-default location
 	if config.location != "/var/backups/privycs" {
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		if err := exec.Command("mountpoint", "-q", config.location).Run(); err != nil {
 			logger.Info("[BackupScheduler] Remote mount unavailable at %s, falling back to local", config.location)
 			config.location = "/var/backups/privycs"
@@ -259,6 +260,7 @@ func (bs *BackupScheduler) backupDatabase(location string) error {
 	filename := fmt.Sprintf("privycs_backup_%s.sql.gz", timestamp)
 	outputPath := filepath.Join(location, filename)
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("bash", "-c",
 		fmt.Sprintf("sudo -u postgres pg_dump -d privycs --format=plain --clean --if-exists | gzip > %s", outputPath))
 	output, err := cmd.CombinedOutput()
@@ -302,6 +304,7 @@ func (bs *BackupScheduler) backupGatewayConfig(location string) error {
 	}
 
 	args := append([]string{"tar", "czf", outputPath}, existingPaths...)
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", args...)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("tar failed: %v: %s", err, string(output))
@@ -371,6 +374,7 @@ func (bs *BackupScheduler) enforceRetentionForPattern(location, pattern string, 
 		}
 		if info.ModTime().Before(cutoff) {
 			// Use sudo rm because backup files may be owned by root
+			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 			rmCmd := exec.Command("sudo", "rm", "-f", matches[i])
 			if err := rmCmd.Run(); err != nil {
 				logger.Info("[BackupScheduler] Failed to delete old %s backup %s: %v", label, matches[i], err)

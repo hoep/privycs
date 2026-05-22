@@ -136,6 +136,7 @@ func (k *KillSwitch) applyLinux() {
 	}
 
 	for _, rule := range rules {
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		exec.Command("iptables", rule...).Run()
 	}
 }
@@ -193,6 +194,7 @@ New-NetFirewallRule -DisplayName "Privycs Kill Switch - Allow VPN Ports" -Direct
 New-NetFirewallRule -DisplayName "Privycs Kill Switch - Allow DHCP" -Direction Outbound -Action Allow -Protocol UDP -RemotePort 67,68 -Enabled True -Profile Any -Group "PrivycsKS"
 `, k.vpnIface)
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	exec.Command("powershell", "-Command", ps).Run()
 }
 

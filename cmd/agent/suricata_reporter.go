@@ -181,6 +181,7 @@ func (r *SuricataReporter) monitorEVELog() {
 // tailEVELog tails the EVE log file from last known position using sudo
 func (r *SuricataReporter) tailEVELog() error {
 	// Get current file size using sudo stat
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	statCmd := exec.Command("sudo", "stat", "-c", "%s", r.eveLogPath)
 	statOutput, err := statCmd.Output()
 	if err != nil {
@@ -211,6 +212,7 @@ func (r *SuricataReporter) tailEVELog() error {
 		startPos = 1
 	}
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	tailCmd := exec.Command("sudo", "tail", "-c", fmt.Sprintf("+%d", startPos), r.eveLogPath)
 	output, err := tailCmd.Output()
 	if err != nil {

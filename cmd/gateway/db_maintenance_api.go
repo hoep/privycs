@@ -702,6 +702,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 
 		// Execute pg_repack with sudo -u postgres (required for superuser access)
 		sudoArgs := append([]string{"-u", "postgres", "pg_repack"}, args...)
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd := exec.Command("sudo", sudoArgs...)
 		output, err := cmd.CombinedOutput()
 
@@ -786,6 +787,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 		startTime := time.Now()
 
 		// Execute via sudo -u postgres psql (required for owner privileges)
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd := exec.Command("sudo", "-u", "postgres", "psql", "-d", dbName, "-c", sqlCmd)
 		output, err := cmd.CombinedOutput()
 
@@ -1319,6 +1321,7 @@ func (w *ScheduledMaintenanceWorker) runMaintenance() {
 		var dbName string
 		w.db.QueryRowContext(context.Background(), `SELECT current_database()`).Scan(&dbName)
 
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd := exec.Command("sudo", "-u", "postgres", "psql", "-d", dbName, "-c",
 			fmt.Sprintf("REINDEX DATABASE CONCURRENTLY %s", dbName))
 		output, err := cmd.CombinedOutput()

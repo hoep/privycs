@@ -8,9 +8,11 @@ import (
 // isInterfaceActive checks if a WireGuard or AmneziaWG interface is active.
 // `wg show` and `awg show` use separate netlink families so we try both.
 func (m *WireGuardMonitor) isInterfaceActive(interfaceName string) bool {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	if exec.Command("sudo", "wg", "show", interfaceName).Run() == nil {
 		return true
 	}
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.Command("sudo", "awg", "show", interfaceName).Run() == nil
 }
 

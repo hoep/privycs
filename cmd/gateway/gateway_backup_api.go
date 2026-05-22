@@ -178,6 +178,7 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 		// Create tar.gz archive using sudo tar (handles root-owned files like letsencrypt)
 		tarArgs := []string{"tar", "czf", archivePath, "--ignore-failed-read", "--warning=no-file-changed"}
 		tarArgs = append(tarArgs, tarPaths...)
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		tarCmd := exec.Command("sudo", tarArgs...)
 
 		tarOutput, err := tarCmd.CombinedOutput()
@@ -208,6 +209,7 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 		}
 
 		// Count files in archive
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		listCmd := exec.Command("sudo", "tar", "tzf", archivePath)
 		listOutput, _ := listCmd.CombinedOutput()
 		fileCount := 0

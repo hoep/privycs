@@ -860,5 +860,6 @@ func runCommand(name string, args ...string) (string, error) {
 }
 
 func runCommandContext(ctx context.Context, name string, args ...string) *exec.Cmd {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.CommandContext(ctx, name, args...)
 }

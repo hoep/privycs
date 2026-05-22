@@ -43,6 +43,7 @@ func (o *OpenVPNProtocol) Up(ctx context.Context) error {
 	}
 
 	// Start openvpn as a background process
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	o.cmd = exec.CommandContext(ctx, "openvpn",
 		"--config", o.configPath,
 		"--daemon",

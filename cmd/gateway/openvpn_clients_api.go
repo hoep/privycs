@@ -27,6 +27,7 @@ func readRedirectGatewayFromConfig(interfaceName string) string {
 	data, err := os.ReadFile(confPath)
 	if err != nil {
 		// File is root-owned, try with sudo
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd := exec.Command("sudo", "cat", confPath)
 		output, execErr := cmd.Output()
 		if execErr != nil {

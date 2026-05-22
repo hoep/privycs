@@ -201,6 +201,7 @@ func (erw *ExitRecoveryWorker) recoverWireGuardExit(peerName, namespace string) 
 	// don't get stuck "config not found".
 	configPath := "/etc/wireguard/" + peerName + ".conf"
 	isAWG := false
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	checkCmd := exec.Command("sudo", "test", "-f", configPath)
 	if checkCmd.Run() != nil {
 		awgPath := "/etc/amnezia/amneziawg/" + peerName + ".conf"
@@ -248,6 +249,7 @@ func (erw *ExitRecoveryWorker) recoverWireGuardExit(peerName, namespace string) 
 
 	// Verify connectivity
 	time.Sleep(2 * time.Second)
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	pingCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "3", "8.8.8.8")
 	if err := pingCmd.Run(); err != nil {
 		logger.Info("[ExitRecoveryWorker] %s still not connected after restart", peerName)
@@ -271,6 +273,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 	if pidData, err := os.ReadFile(pidFile); err == nil {
 		pid := strings.TrimSpace(string(pidData))
 		if pid != "" {
+			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 			killCmd := exec.Command("sudo", "kill", "-9", pid)
 			if err := killCmd.Run(); err != nil {
 				logger.Info("[ExitRecoveryWorker] Failed to kill OpenVPN PID %s for %s: %v", pid, exitName, err)
@@ -281,6 +284,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 	} else {
 		// Fallback: use pkill with specific config pattern (safer than broad pkill)
 		// This matches only OpenVPN processes using this specific exit's config file
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		killCmd := exec.Command("sudo", "pkill", "-9", "-f", fmt.Sprintf("openvpn.*%s\\.(conf|ovpn)", exitName))
 		_ = killCmd.Run()
 		logger.Info("[ExitRecoveryWorker] No PID file found, used pattern-based kill for %s", exitName)
@@ -322,6 +326,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 	var startedSuccessfully bool
 	for _, configPath := range configLocations {
 		// Check if config exists
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		checkCmd := exec.Command("sudo", "test", "-f", configPath)
 		if checkCmd.Run() != nil {
 			continue
@@ -330,6 +335,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 		// Start OpenVPN with PID file for proper process management
 		pidFile := fmt.Sprintf("/var/run/openvpn-overlay-%s.pid", exitName)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		startCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace,
 			"openvpn", "--config", configPath, "--daemon", "--writepid", pidFile,
 			"--log", "/var/log/openvpn/"+exitName+".log")
@@ -355,6 +361,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 
 	// Verify connectivity with multiple attempts (TLS handshake timing can vary)
 	for attempt := 1; attempt <= 3; attempt++ {
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		pingCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "3", "8.8.8.8")
 		if err := pingCmd.Run(); err == nil {
 			logger.Info("[ExitRecoveryWorker] %s connectivity verified after OpenVPN restart (attempt %d)", exitName, attempt)

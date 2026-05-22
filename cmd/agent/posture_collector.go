@@ -390,6 +390,7 @@ func (c *PostureCollector) probeServiceActive(ctx context.Context, name string) 
 // probeCommandAvailable checks whether an executable is on PATH or in the
 // usual sbin locations. Absent binary is a legitimate "false", not an error.
 func (c *PostureCollector) probeCommandAvailable(ctx context.Context, name string) checkResult {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, "which", name)
 	if err := cmd.Run(); err == nil {
 		return checkResult{Value: "true"}

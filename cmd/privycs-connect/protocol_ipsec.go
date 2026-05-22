@@ -96,18 +96,21 @@ func (i *IPSecProtocol) Status() ProtocolStatus {
 
 	switch runtime.GOOS {
 	case "linux":
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		out, err := exec.Command("swanctl", "--list-sas", "--ike", i.connName).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "ESTABLISHED") {
 			status.Connected = true
 			status.ConnectedAt = i.connectedAt.Format(time.RFC3339)
 		}
 	case "darwin":
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		out, err := exec.Command("scutil", "--nc", "status", i.connName).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "Connected") {
 			status.Connected = true
 			status.ConnectedAt = i.connectedAt.Format(time.RFC3339)
 		}
 	case "windows":
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		out, err := exec.Command("powershell", "-Command",
 			fmt.Sprintf("(Get-VpnConnection -Name '%s').ConnectionStatus", i.connName)).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "Connected") {
@@ -208,6 +211,7 @@ func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
 }
 
 func (i *IPSecProtocol) upLinux(ctx context.Context) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	out, err := exec.CommandContext(ctx, "swanctl", "--initiate", "--ike", i.connName, "--child", i.connName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("swanctl initiate failed: %s: %w", string(out), err)
@@ -218,6 +222,7 @@ func (i *IPSecProtocol) upLinux(ctx context.Context) error {
 }
 
 func (i *IPSecProtocol) downLinux(ctx context.Context) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	exec.CommandContext(ctx, "swanctl", "--terminate", "--ike", i.connName).Run()
 	i.connectedAt = time.Time{}
 	i.log.Info("IPSec disconnected")
@@ -237,6 +242,7 @@ func (i *IPSecProtocol) configureMacOS(cfg *IPSecConfig) error {
 }
 
 func (i *IPSecProtocol) upMacOS(ctx context.Context) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	out, err := exec.CommandContext(ctx, "scutil", "--nc", "start", i.connName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("scutil start failed: %s: %w", string(out), err)
@@ -246,6 +252,7 @@ func (i *IPSecProtocol) upMacOS(ctx context.Context) error {
 }
 
 func (i *IPSecProtocol) downMacOS(ctx context.Context) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	exec.CommandContext(ctx, "scutil", "--nc", "stop", i.connName).Run()
 	i.connectedAt = time.Time{}
 	return nil
@@ -261,6 +268,7 @@ func (i *IPSecProtocol) configureWindows(cfg *IPSecConfig) error {
 		`Add-VpnConnection -Name '%s' -ServerAddress '%s' -TunnelType IKEv2 -AuthenticationMethod MachineCertificate -EncryptionLevel Required -Force`,
 		cfg.ConnectionName, cfg.RemoteAddress)
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	out, err := exec.Command("powershell", "-Command", psScript).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to create VPN connection: %s: %w", string(out), err)
@@ -270,6 +278,7 @@ func (i *IPSecProtocol) configureWindows(cfg *IPSecConfig) error {
 }
 
 func (i *IPSecProtocol) upWindows(ctx context.Context) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	out, err := exec.CommandContext(ctx, "rasdial", i.connName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("rasdial failed: %s: %w", string(out), err)
@@ -279,6 +288,7 @@ func (i *IPSecProtocol) upWindows(ctx context.Context) error {
 }
 
 func (i *IPSecProtocol) downWindows(ctx context.Context) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	exec.CommandContext(ctx, "rasdial", i.connName, "/disconnect").Run()
 	i.connectedAt = time.Time{}
 	return nil

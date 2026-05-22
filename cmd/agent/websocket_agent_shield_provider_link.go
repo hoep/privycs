@@ -349,6 +349,7 @@ func (w *WebSocketAgent) addShieldRoutingTable(p *ShieldProviderLinkParams) erro
 	}
 
 	// ip route add default via {namespace_veth_ip} dev {host_veth_dev} table {routing_table_base}
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "ip", "route", "add", "default",
 		"via", vethIP, "dev", vethDev, "table", fmt.Sprintf("%d", p.RoutingTableBase))
 	output, err := cmd.CombinedOutput()
@@ -366,6 +367,7 @@ func (w *WebSocketAgent) addShieldRoutingTable(p *ShieldProviderLinkParams) erro
 // addShieldIPRule adds ip rule for shield client subnet
 func (w *WebSocketAgent) addShieldIPRule(p *ShieldProviderLinkParams) error {
 	// ip rule add from {shield_client_subnet} lookup {routing_table_base} priority {priority}
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "ip", "rule", "add",
 		"from", p.ShieldClientSubnet,
 		"lookup", fmt.Sprintf("%d", p.RoutingTableBase),
@@ -386,6 +388,7 @@ func (w *WebSocketAgent) addShieldIPRule(p *ShieldProviderLinkParams) error {
 // addShieldNATMasquerade adds NAT MASQUERADE in provider namespace
 func (w *WebSocketAgent) addShieldNATMasquerade(p *ShieldProviderLinkParams) error {
 	// Check if rule exists first
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	checkCmd := exec.Command("sudo", "ip", "netns", "exec", p.ProviderNamespace,
 		"iptables", "-t", "nat", "-C", "POSTROUTING",
 		"-s", p.ShieldClientSubnet, "-o", p.ProviderTunnelDev, "-j", "MASQUERADE")
@@ -395,6 +398,7 @@ func (w *WebSocketAgent) addShieldNATMasquerade(p *ShieldProviderLinkParams) err
 	}
 
 	// Add rule
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "ip", "netns", "exec", p.ProviderNamespace,
 		"iptables", "-t", "nat", "-A", "POSTROUTING",
 		"-s", p.ShieldClientSubnet, "-o", p.ProviderTunnelDev, "-j", "MASQUERADE")
@@ -413,6 +417,7 @@ func (w *WebSocketAgent) addShieldReturnRoute(p *ShieldProviderLinkParams) error
 	// The host veth IP is typically the .1 address, NS side is .2
 	hostIP := strings.Split(p.ProviderVethHostIP, "/")[0]
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "ip", "netns", "exec", p.ProviderNamespace,
 		"ip", "route", "add", p.ShieldClientSubnet, "via", hostIP)
 	output, err := cmd.CombinedOutput()
@@ -429,6 +434,7 @@ func (w *WebSocketAgent) addShieldReturnRoute(p *ShieldProviderLinkParams) error
 
 // removeShieldIPRule removes ip rule for shield client subnet
 func (w *WebSocketAgent) removeShieldIPRule(subnet string, tableNum int) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "ip", "rule", "del", "from", subnet, "lookup", fmt.Sprintf("%d", tableNum))
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -442,6 +448,7 @@ func (w *WebSocketAgent) removeShieldIPRule(subnet string, tableNum int) error {
 
 // flushShieldRoutingTable flushes a routing table
 func (w *WebSocketAgent) flushShieldRoutingTable(tableNum int) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "ip", "route", "flush", "table", fmt.Sprintf("%d", tableNum))
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -455,6 +462,7 @@ func (w *WebSocketAgent) flushShieldRoutingTable(tableNum int) error {
 
 // removeShieldNATMasquerade removes NAT MASQUERADE from provider namespace
 func (w *WebSocketAgent) removeShieldNATMasquerade(namespace, subnet, tunnelDev string) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace,
 		"iptables", "-t", "nat", "-D", "POSTROUTING",
 		"-s", subnet, "-o", tunnelDev, "-j", "MASQUERADE")
@@ -470,6 +478,7 @@ func (w *WebSocketAgent) removeShieldNATMasquerade(namespace, subnet, tunnelDev 
 
 // removeShieldReturnRoute removes return route from provider namespace
 func (w *WebSocketAgent) removeShieldReturnRoute(namespace, subnet string) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace,
 		"ip", "route", "del", subnet)
 	output, err := cmd.CombinedOutput()
@@ -513,6 +522,7 @@ func (w *WebSocketAgent) addShieldBypassRule(shieldSubnet, destNetwork string) e
 	var cmd *exec.Cmd
 	if isDestIPv6 {
 		// IPv6: use ip -6 rule
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd = exec.Command("sudo", "ip", "-6", "rule", "add",
 			"from", shieldSubnet,
 			"to", destNetwork,
@@ -520,6 +530,7 @@ func (w *WebSocketAgent) addShieldBypassRule(shieldSubnet, destNetwork string) e
 			"priority", fmt.Sprintf("%d", shieldBypassRulePriority))
 	} else {
 		// IPv4: use standard ip rule
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd = exec.Command("sudo", "ip", "rule", "add",
 			"from", shieldSubnet,
 			"to", destNetwork,
@@ -579,6 +590,7 @@ func (w *WebSocketAgent) removeShieldBypassRules(shieldSubnet string) int {
 		}
 
 		if destNetwork != "" {
+			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 			delCmd := exec.Command("sudo", "ip", "rule", "del",
 				"from", shieldSubnet,
 				"to", destNetwork,

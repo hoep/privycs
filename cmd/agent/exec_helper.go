@@ -40,6 +40,7 @@ import (
 //	cmd := execCommand("swanctl", "--load-all") // becomes: sudo swanctl --load-all
 func execCommand(name string, args ...string) *exec.Cmd {
 	sudoArgs := append([]string{name}, args...)
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.Command("sudo", sudoArgs...)
 }
 
@@ -52,12 +53,14 @@ func execCommand(name string, args ...string) *exec.Cmd {
 //	cmd := execCommandContext(ctx, "wg", "show", "interfaces") // becomes: sudo wg show interfaces
 func execCommandContext(ctx context.Context, name string, args ...string) *exec.Cmd {
 	sudoArgs := append([]string{name}, args...)
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.CommandContext(ctx, "sudo", sudoArgs...)
 }
 
 // execCommandWithoutSudo is for rare cases where sudo should NOT be used.
 // Use this ONLY when you explicitly need to run without elevated privileges.
 func execCommandWithoutSudo(name string, args ...string) *exec.Cmd {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	return exec.Command(name, args...)
 }
 

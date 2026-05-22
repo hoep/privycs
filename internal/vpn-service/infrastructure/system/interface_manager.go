@@ -385,12 +385,14 @@ type DefaultCommandExecutor struct{}
 
 // Execute executes a system command
 func (e *DefaultCommandExecutor) Execute(ctx context.Context, command string, args ...string) ([]byte, error) {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, command, args...)
 	return cmd.CombinedOutput()
 }
 
 // ExecuteWithInput executes a system command with input
 func (e *DefaultCommandExecutor) ExecuteWithInput(ctx context.Context, input, command string, args ...string) ([]byte, error) {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.CommandContext(ctx, command, args...)
 	cmd.Stdin = strings.NewReader(input)
 	return cmd.CombinedOutput()

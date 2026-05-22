@@ -64,6 +64,7 @@ func (so *SysctlOptimizer) writeSysctlSection(sb *strings.Builder, settings map[
 
 // writeToFile writes content to a file
 func (so *SysctlOptimizer) writeToFile(filePath, content string) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "tee", filePath)
 	cmd.Stdin = strings.NewReader(content)
 	output, err := cmd.CombinedOutput()
@@ -75,6 +76,7 @@ func (so *SysctlOptimizer) writeToFile(filePath, content string) error {
 
 // ReloadSysctlConf reloads sysctl configuration from file
 func (so *SysctlOptimizer) ReloadSysctlConf(filePath string) error {
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	cmd := exec.Command("sudo", "sysctl", "-p", filePath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {

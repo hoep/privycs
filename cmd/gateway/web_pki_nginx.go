@@ -321,6 +321,7 @@ func mkdirWithSudo(path string) error {
 	// #nosec G301 -- general-purpose directory helper; web/PKI paths need 0755 traversal
 	if err := os.MkdirAll(path, 0755); err != nil {
 		// Try with sudo
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd := exec.Command("sudo", "mkdir", "-p", path)
 		return cmd.Run()
 	}
@@ -338,6 +339,7 @@ func writeFileWithSudo(path, content string, perm os.FileMode) error {
 			return fmt.Errorf("failed to write %s with sudo: %w", path, err)
 		}
 		// Set permissions
+		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		chmodCmd := exec.Command("sudo", "chmod", fmt.Sprintf("%o", perm), path)
 		chmodCmd.Run() // best effort
 	}

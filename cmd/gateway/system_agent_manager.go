@@ -728,6 +728,7 @@ func (sam *SystemAgentManager) syncWhitelistToLocalBouncerExcludeCIDRs(entries [
 		return fmt.Errorf("failed to write temp file: %w", err)
 	}
 
+	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	mvCmd := exec.Command("sudo", "mv", tempPath, bouncerConfig)
 	if err := mvCmd.Run(); err != nil {
 		return fmt.Errorf("failed to move bouncer config: %w", err)
