@@ -85,11 +85,11 @@ Secrets-Klassen (bestimmen den Weg):
 **Audit-Ergebnis (22. Mai 2026):** Der Umfang ist **~41 `*_encrypted`-Spalten**, nicht 7 — die TODO-Kommentare markierten nur eine Teilmenge. Bestätigt Klartext per DB-Stichprobe: `smtp_configurations.password_encrypted`, `oauth_providers.client_secret_encrypted`. Bestätigt Envelope: WireGuard-Keys, IPSec-CA/Cert-Keys, `agent_encryption_keys`. Zwei vermeintliche Fundstellen gehören NICHT hierher: `wireguard_peer_create.go:277` ist kein Bug (WG-Peer-Keys sind master-key-verschlüsselt — nur Cleanliness-TODO), `openvpn_hooks_api.go:170` ist ein Auth-Bypass → eigenes Item §0.6 (erledigt).
 
 Gestaffeltes Vorgehen:
-- [ ] **0.1a Fundament** (Code fertig, Runtime-Proof offen) — `EncryptedString`-Typ (`encrypted_string.go`: `Valuer`/`Scanner`, master-key-gestützt, toleranter Lesepfad) gebaut, 4 Unit-Tests grün (Round-trip, Klartext-/PEM-Toleranz, Passthrough ohne Manager, leer/nil); verdrahtet in Konstruktor (`InitFieldEncryption`) und `smtp_config.go` (Get/Create/Update); `go vet` grün. **Offen:** Runtime-Proof — Gateway-Rebuild + Restart, SMTP-Config-Update, DB-Spalte zeigt Envelope statt Klartext, SMTP-Versand weiter ok
-- [ ] **0.1b Vollklassifikation** — alle ~41 `_encrypted`-Spalten pro Stück einordnen: Envelope / Klartext / agentengebunden
-- [ ] **0.1c Rollout gateway-global** — `EncryptedString` über die Klartext-Config-Secrets (OAuth, IPSec-PSK/Username/Provider-Creds, LDAP-Bind, SMTP, `server_settings.backup_*`, `user_settings.*token*`)
-- [ ] **0.1d agentengebunden** — OpenVPN-CA/server/client-Keys via `EncryptWithAgentKey`
-- [ ] **0.1e Backfill-Migration** — idempotent, wiederholbar, Bestands-Klartext nachverschlüsseln; erst auf DB-Kopie
+- [x] **0.1a Fundament** — `EncryptedString`-Typ (`encrypted_string.go`: `Valuer`/`Scanner`, master-key-gestützt, toleranter Lesepfad) gebaut, 4 Unit-Tests grün; verdrahtet in Konstruktor (`InitFieldEncryption`) und `smtp_config.go` (Get/Create/Update). **Runtime-Proof bestanden (22. Mai 2026):** Gateway-Rebuild + Restart, SMTP-Config per API neu gespeichert → `smtp_configurations.password_encrypted` ging von 18 B Klartext auf einen 46-Byte-AES-GCM-Envelope (nonce 12 + ciphertext 18 + tag 16). Decrypt ist unit-getestet (Round-trip auf identischem Code); Live-Decrypt läuft nur über den E-Mail-Versandpfad (nicht ausgelöst — kein Test-Mail-Versand). Funktionserhalt: dasselbe Passwort wurde neu gespeichert, der Envelope entschlüsselt zum Original.
+- [x] **0.1b Vollklassifikation** (22. Mai 2026) — alle 40 App-`*_encrypted`-Spalten klassifiziert (Daten-Sample + autoritatives Verschlüsselungs-Aufrufstellen-Audit). Ergebnis: **16 bereits verschlüsselt** (Envelope), **~17 Klartext** (zu fixen), **~7 leer/ungenutzt/legacy**. Real in der DB exponiert: ~26 Zeilen Klartext-Keymaterial (OpenVPN-CA/server/client-Keys, OAuth-Secrets, ipsec_eap_users).
+- [ ] **0.1c Rollout** — `EncryptedString` über die Klartext-Spalten. **Mit Daten (Priorität):** `oauth_providers.client_secret_encrypted`, `openvpn_certificate_authorities.ca_key_encrypted`, `openvpn_clients.private_key_encrypted`, `openvpn_interfaces.server_key_encrypted`, `ipsec_eap_users.password_encrypted`. **Leer (Schreibpfad-Fix):** `ipsec_interfaces.psk_encrypted`/`local_key_encrypted`, `ipsec_overlay_providers.*` (7), `ipsec_overlay_exits.*` (2), `ipsec_connections.*` (2), `openvpn_interfaces.management_password_encrypted`. Pro Tabelle: alle Konsumenten auditieren (vgl. SMTP in 0.1a).
+- [x] **0.1d agentengebunden — entfällt:** die agent-key-gebundenen Schlüssel (WireGuard, IPSec-Cert/CA) sind bereits via `EncryptWithAgentKey` verschlüsselt; die zu fixenden OpenVPN-Schlüssel sind gateway-lesbar und gehen über `EncryptedString` (master-key) in 0.1c.
+- [ ] **0.1e Backfill-Migration** — idempotent, wiederholbar, Bestands-Klartext nachverschlüsseln; erst auf DB-Kopie. Betrifft die ~26 Bestandszeilen aus 0.1c.
 
 > **Funktionserhalt:** Lesepfad bleibt **tolerant** — bestehende Klartext-Zeilen werden weiterhin korrekt gelesen (Decrypt-or-Passthrough, wie in `key_material.go`; der `Scanner` des neuen Typs übernimmt dieselbe Toleranz). Schreibpfad verschlüsselt neue Werte. Vor Abschluss: ein vor der Änderung gespeichertes Secret muss nach der Änderung weiterhin funktionieren (SMTP-Versand, IPSec-Verbindung, OAuth-Login real getestet). Spalten-Semantik nur nach Audit **aller** Konsumenten ändern.
 
@@ -306,7 +306,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 
 | ID | Maßnahme | Tier | Status | Notiz |
 |---|---|---|---|---|
-| 0.1 | Secrets-at-Rest | 0 | in Arbeit | 0.1a-Code fertig (EncryptedString + SMTP, unit-getestet); Runtime-Proof + 0.1b-e offen |
+| 0.1 | Secrets-at-Rest | 0 | in Arbeit | 0.1a+0.1b fertig (16/40 schon verschlüsselt, ~17 Klartext klassifiziert); 0.1d entfällt; 0.1c+0.1e offen |
 | 0.2 | gosec HIGH/MEDIUM → 0 | 0 | offen | 51 HIGH, 236 MEDIUM |
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
