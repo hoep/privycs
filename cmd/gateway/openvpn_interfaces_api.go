@@ -472,7 +472,15 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		serverCertPtr = &serverCert
 	}
 	if serverKey != "" {
-		serverKeyPtr = &serverKey
+		// Encrypt the server private key at rest; migration/clone reads go
+		// through decryptKeyMaterial, which tolerates this envelope.
+		enc := serverKey
+		if e, encErr := g.agentKeyManager.EncryptKey(serverKey); encErr == nil {
+			enc = e
+		} else {
+			logger.Error("Failed to encrypt OpenVPN server key: %v", encErr)
+		}
+		serverKeyPtr = &enc
 	}
 
 	// Prepare overlay fields for overlay_clients role
@@ -512,7 +520,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			TLSAuthKey:         tlsAuthKeyPtr,
 			DHParams:           dhParamsPtr,
 			ServerCert:         serverCertPtr,
-			ServerKeyEncrypted: serverKeyPtr, // Plain PEM for now, should encrypt in production
+			ServerKeyEncrypted: serverKeyPtr,
 		},
 		OVPNInterfaceOverlay: OVPNInterfaceOverlay{
 			OverlayProviderInterfaceID: req.OverlayProviderInterfaceID,
@@ -1411,7 +1419,15 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		serverCertPtr = &serverCert
 	}
 	if serverKey != "" {
-		serverKeyPtr = &serverKey
+		// Encrypt the server private key at rest; migration/clone reads go
+		// through decryptKeyMaterial, which tolerates this envelope.
+		enc := serverKey
+		if e, encErr := g.agentKeyManager.EncryptKey(serverKey); encErr == nil {
+			enc = e
+		} else {
+			logger.Error("Failed to encrypt OpenVPN server key: %v", encErr)
+		}
+		serverKeyPtr = &enc
 	}
 	if dhParams != "" {
 		dhParamsPtr = &dhParams
