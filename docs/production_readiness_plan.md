@@ -94,7 +94,10 @@ Gestaffeltes Vorgehen:
   - [x] `ipsec_interfaces.psk_encrypted` — Write verschlüsselt (2281c034); `local_key_encrypted` ohne aktiven Write-Pfad.
   - [x] **IPSec-Overlay + connections** (22. Mai 2026) — `ipsec_overlay_providers.*` (7): Writes verschlüsselt (`encField`-Helper, Master-Key); kein Konsument — die `ipsec_overlay_activate`-Message trägt die Creds gar nicht (`// decrypted on agent side` ist ein Platzhalter, Feature unvollständig verdrahtet). `ipsec_overlay_exits.psk/eap` und `ipsec_connections.psk/eap`: **kein Klartext-Write-Pfad** — fehlen in den jeweiligen Create-INSERTs; Migration kopiert nur (`INSERT…SELECT`), Klon nutzt `reEncryptKeyMaterial`. Nichts zu fixen.
 - [x] **0.1d agentengebunden — entfällt:** die agent-key-gebundenen Schlüssel (WireGuard, IPSec-Cert/CA) sind bereits via `EncryptWithAgentKey` verschlüsselt; die zu fixenden OpenVPN-Schlüssel sind gateway-lesbar und gehen über `EncryptedString` (master-key) in 0.1c.
-- [ ] **0.1e Backfill-Migration** — idempotent, wiederholbar, Bestands-Klartext nachverschlüsseln; erst auf DB-Kopie. Betrifft die ~26 Bestandszeilen aus 0.1c.
+- [ ] **0.1e Backfill-Migration** — Bestands-Klartext (~24 Zeilen) nachverschlüsseln.
+  - [x] **Schritt 1 — Round-trip-Verifikation** (committet 42957639, 22. Mai 2026): `key_material_test.go` (3 Tests) + `encrypted_string_test.go` (4 Tests) — der `EncryptKey`→`decryptKeyMaterial`-Round-trip und die Klartext-/PEM-/Empty-/Nicht-Ciphertext-Toleranz sind verifiziert. Zugleich `decryptKeyMaterial` gegen DB-nil-Panic gehärtet (Master-Key zuerst, Agent-Key-Pfad nur bei vorhandenem DB-Handle).
+  - [ ] **Schritt 2 — selbst-verifizierende Backfill-Routine**: pro Zeile verschlüsseln → sofort zurücklesen → entschlüsseln → mit Original vergleichen; bei Abweichung abbrechen, ohne zu schreiben. Idempotent (bereits verschlüsselte Werte überspringen). Mechanismus noch zu wählen (Startup-Pass / `cmd`-Tool / Admin-Endpoint).
+  - [ ] **Schritt 3 — Test auf DB-Kopie, dann Live-Lauf** (Plan-Vorgabe).
 
 > **Funktionserhalt:** Lesepfad bleibt **tolerant** — bestehende Klartext-Zeilen werden weiterhin korrekt gelesen (Decrypt-or-Passthrough, wie in `key_material.go`; der `Scanner` des neuen Typs übernimmt dieselbe Toleranz). Schreibpfad verschlüsselt neue Werte. Vor Abschluss: ein vor der Änderung gespeichertes Secret muss nach der Änderung weiterhin funktionieren (SMTP-Versand, IPSec-Verbindung, OAuth-Login real getestet). Spalten-Semantik nur nach Audit **aller** Konsumenten ändern.
 
@@ -311,7 +314,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 
 | ID | Maßnahme | Tier | Status | Notiz |
 |---|---|---|---|---|
-| 0.1 | Secrets-at-Rest | 0 | in Arbeit | 0.1a–d abgeschlossen (alle Klartext-`_encrypted`-Spalten verschlüsselt); nur 0.1e Backfill-Migration offen |
+| 0.1 | Secrets-at-Rest | 0 | in Arbeit | 0.1a–d + 0.1e-Verifikation fertig (7 Krypto-Tests grün); nur 0.1e-Backfill (Schritt 2/3, Datenmigration) offen |
 | 0.2 | gosec HIGH/MEDIUM → 0 | 0 | offen | 51 HIGH, 236 MEDIUM |
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
