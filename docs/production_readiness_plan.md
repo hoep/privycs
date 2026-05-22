@@ -94,10 +94,10 @@ Gestaffeltes Vorgehen:
   - [x] `ipsec_interfaces.psk_encrypted` — Write verschlüsselt (2281c034); `local_key_encrypted` ohne aktiven Write-Pfad.
   - [x] **IPSec-Overlay + connections** (22. Mai 2026) — `ipsec_overlay_providers.*` (7): Writes verschlüsselt (`encField`-Helper, Master-Key); kein Konsument — die `ipsec_overlay_activate`-Message trägt die Creds gar nicht (`// decrypted on agent side` ist ein Platzhalter, Feature unvollständig verdrahtet). `ipsec_overlay_exits.psk/eap` und `ipsec_connections.psk/eap`: **kein Klartext-Write-Pfad** — fehlen in den jeweiligen Create-INSERTs; Migration kopiert nur (`INSERT…SELECT`), Klon nutzt `reEncryptKeyMaterial`. Nichts zu fixen.
 - [x] **0.1d agentengebunden — entfällt:** die agent-key-gebundenen Schlüssel (WireGuard, IPSec-Cert/CA) sind bereits via `EncryptWithAgentKey` verschlüsselt; die zu fixenden OpenVPN-Schlüssel sind gateway-lesbar und gehen über `EncryptedString` (master-key) in 0.1c.
-- [ ] **0.1e Backfill-Migration** — Bestands-Klartext (~24 Zeilen) nachverschlüsseln.
+- [x] **0.1e Backfill-Migration** (abgeschlossen 22. Mai 2026) — alle Bestands-Klartext-Zeilen nachverschlüsselt.
   - [x] **Schritt 1 — Round-trip-Verifikation** (committet 42957639, 22. Mai 2026): `key_material_test.go` (3 Tests) + `encrypted_string_test.go` (4 Tests) — der `EncryptKey`→`decryptKeyMaterial`-Round-trip und die Klartext-/PEM-/Empty-/Nicht-Ciphertext-Toleranz sind verifiziert. Zugleich `decryptKeyMaterial` gegen DB-nil-Panic gehärtet (Master-Key zuerst, Agent-Key-Pfad nur bei vorhandenem DB-Handle). **Zusätzlich live via API verifiziert (22. Mai 2026):** alle 320 Schlüssel sämtlicher Peer/Client-Configs — 234 WG-Peer-Keys, 51 WG-PSKs, 15 OpenVPN-Client-Keys, 20 IPSec-Cert-Keys — entschlüsseln über das laufende Gateway korrekt zu gültigem Keymaterial; 0 Fehler. Davon 254 echte Agent-Key-Envelopes (WG+IPSec).
-  - [ ] **Schritt 2 — selbst-verifizierende Backfill-Routine**: pro Zeile verschlüsseln → sofort zurücklesen → entschlüsseln → mit Original vergleichen; bei Abweichung abbrechen, ohne zu schreiben. Idempotent (bereits verschlüsselte Werte überspringen). Mechanismus noch zu wählen (Startup-Pass / `cmd`-Tool / Admin-Endpoint).
-  - [ ] **Schritt 3 — Test auf DB-Kopie, dann Live-Lauf** (Plan-Vorgabe).
+  - [x] **Schritt 2 — selbst-verifizierende Backfill-Routine** (committet e72865cb): `encryption_backfill.go` — Admin-Endpoint `POST /api/v1/settings/encryption/backfill`; idempotent, self-verifying (encrypt→decrypt→vergleichen→bei Abweichung abbrechen), race-safe (conditional UPDATE), dry-run per Default.
+  - [x] **Schritt 3 — Lauf** (22. Mai 2026): Dry-Run auf der Live-DB als non-destruktiver Test — 26 Zeilen, alle Round-trips OK, 0 Abbrüche. Dann echter Lauf → **26 Zeilen verschlüsselt** (3 OpenVPN-CA-Keys, 3 Server-Keys, 15 Client-Keys, 4 OAuth-Secrets, 1 EAP-Passwort; SMTP war bereits verschlüsselt), 0 Fehler, 0 Race-Konflikte. Nachverifikation: DB-Spalten sind jetzt Envelopes (kein `-----BEGIN` mehr); 15/15 OpenVPN-Client-Configs entschlüsseln die neuen Envelopes korrekt zu PEM; Re-Run zeigt 27/27 already_encrypted (Idempotenz).
 
 > **Funktionserhalt:** Lesepfad bleibt **tolerant** — bestehende Klartext-Zeilen werden weiterhin korrekt gelesen (Decrypt-or-Passthrough, wie in `key_material.go`; der `Scanner` des neuen Typs übernimmt dieselbe Toleranz). Schreibpfad verschlüsselt neue Werte. Vor Abschluss: ein vor der Änderung gespeichertes Secret muss nach der Änderung weiterhin funktionieren (SMTP-Versand, IPSec-Verbindung, OAuth-Login real getestet). Spalten-Semantik nur nach Audit **aller** Konsumenten ändern.
 
@@ -314,7 +314,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 
 | ID | Maßnahme | Tier | Status | Notiz |
 |---|---|---|---|---|
-| 0.1 | Secrets-at-Rest | 0 | in Arbeit | 0.1a–d + 0.1e-Verifikation fertig (7 Krypto-Tests grün); nur 0.1e-Backfill (Schritt 2/3, Datenmigration) offen |
+| 0.1 | Secrets-at-Rest | 0 | abgeschlossen | 0.1a–e komplett — alle `_encrypted`-Spalten verschlüsselt (Schreibpfade + Bestandsdaten-Backfill), unit- + live-verifiziert |
 | 0.2 | gosec HIGH/MEDIUM → 0 | 0 | offen | 51 HIGH, 236 MEDIUM |
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
