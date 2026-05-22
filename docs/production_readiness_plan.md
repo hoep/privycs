@@ -155,11 +155,11 @@ ab Tag eins grün und vertrauenswürdig statt dauerhaft rot.
 - [x] CI-Workflow: `make build-all` (alle 4 Binaries) + `go vet` + gofmt-Check — **HARD** (lokal verifiziert grün)
 - [x] CI: `make test-unit` — **SOFT** (bis Plan 1.2 die DB-Kopplung der Tests löst)
 - [x] CI: `gosec` — **SOFT** (bis Plan 0.2 die 51 HIGH-Findings auf null bringt)
-- [x] CI: `golangci-lint` — **SOFT** (bis Plan 1.3; Hinweis: `.golangci.yml` ist v1-Format — bei golangci-lint v2 ggf. `golangci-lint migrate` nötig)
+- [x] CI: `golangci-lint` — **SOFT** (1. Lauf: scheitert bereits an ungültiger `.golangci.yml` — golangci-lint v1.64.8 lehnt `skip-dirs`, `skip-files`, `linters-settings.govet.check-shadowing` ab; Config-Fix ist Voraussetzung für Plan 1.3)
 - [x] CI: Frontend-Build (`npm run build`) — **HARD**; `npm run test:unit` — **SOFT**
 - [x] CI: `govulncheck` + `npm audit` — **SOFT**
-- [ ] Erster CI-Lauf nach Push beobachten, HARD-Jobs als grün bestätigen
-- [ ] Branch-Protection: in den GitHub-Repo-Settings die Checks "Build, Vet, Format" + "Frontend Build" als *required* markieren (manueller Schritt — Check-Namen sind erst nach dem 1. Lauf wählbar)
+- [x] Erster CI-Lauf (Run 26277533914, 22. Mai 2026): beide **HARD-Jobs grün** (Build/Vet/Format + Frontend Build); SOFT-Jobs rot wie erwartet, blockieren nicht — Gate funktioniert wie entworfen
+- [x] Branch-Protection: server-seitig durch den GitHub-Plan blockiert (privates Repo, Free-Tier — HTTP 403 "Upgrade to GitHub Pro"). **Eigentümer-Entscheidung 22. Mai 2026: lokaler Pre-Push-Hook** statt GitHub Pro. Umgesetzt: `scripts/ci-hard-gate.sh` (versioniert) führt `make build-all` + `go vet` + gofmt-Check aus und ist als `.git/hooks/pre-push` installiert (dünner `exec`-Wrapper auf das Script — auf einem frischen Clone analog zum projekteigenen `.git/hooks/pre-commit` neu anzulegen). Blockiert rote Pushes lokal. `make build-all` bumpt Build-Nummern — das Script snapshottet/restauriert `.build-number-*`, ein Push lässt sie unverändert. GitHub Pro für server-seitige Erzwingung bleibt optionale spätere Aufrüstung.
 
 > **Funktionserhalt:** Rein additiv — CI berührt keinen Laufzeitpfad, der Workflow wird erst beim Push aktiv. Bestehende Pre-Commit-Hooks und `release.yml` bleiben unverändert (keine Quality-Gate-Anpassung ohne Freigabe).
 
@@ -307,7 +307,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
 | 0.5 | JWT → httpOnly-Cookies | 0 | offen | Migration halbfertig |
-| 1.1 | CI-Quality-Gate | 1 | in Arbeit | ci.yml erstellt (hard/soft-Design); 1. CI-Lauf + Branch-Protection offen |
+| 1.1 | CI-Quality-Gate | 1 | abgeschlossen | CI-Workflow live + verifiziert; lokale Erzwingung via Pre-Push-Hook (scripts/ci-hard-gate.sh) |
 | 1.2 | Test-Coverage 80 % | 1 | offen | ~11 % Dateien getestet |
 | 1.3 | Unhandled Errors | 1 | offen | 786× G104 |
 | 1.4 | SQL-Concat-Triage | 1 | offen | 27 Flags |
