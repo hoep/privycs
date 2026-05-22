@@ -1440,10 +1440,15 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 		) RETURNING id, created_at, updated_at
 	`
 
-	// Encrypt PSK if provided
+	// Encrypt PSK if provided (reads go through decryptKeyMaterial, tolerant).
 	var pskEncrypted *string
 	if req.PSK != nil && *req.PSK != "" {
-		enc := *req.PSK // TODO: Implement proper encryption
+		enc := *req.PSK
+		if e, encErr := g.agentKeyManager.EncryptKey(*req.PSK); encErr == nil {
+			enc = e
+		} else {
+			logger.Error("Failed to encrypt IPSec PSK: %v", encErr)
+		}
 		pskEncrypted = &enc
 	}
 
