@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import ProtocolLogo from '../components/ProtocolLogo.vue'
+import IconGithub from '../components/IconGithub.vue'
 import { SunIcon, MoonIcon } from '@heroicons/vue/24/outline'
 import {
   ShieldCheckIcon,
@@ -414,13 +415,16 @@ const others = computed(() =>
               </router-link>
             </div>
             <p class="text-sm text-text-secondary mb-8">
-              Free and open source —
+              Open source —
               <a
                 href="https://github.com/hoep/privycs-vpn"
                 target="_blank"
                 rel="noopener"
-                class="text-primary-600 dark:text-primary-400 font-medium hover:underline"
-              >view the source on GitHub</a>
+                class="inline-flex items-center gap-1 align-middle text-primary-600 dark:text-primary-400 font-medium hover:underline"
+              >
+                <IconGithub class="w-4 h-4" />
+                view the source on GitHub
+              </a>
             </p>
             <div class="flex flex-wrap items-center justify-center gap-3">
               <span class="text-sm text-text-secondary">Other builds:</span>

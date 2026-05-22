@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import ProtocolLogo from '../components/ProtocolLogo.vue'
+import IconGithub from '../components/IconGithub.vue'
 import { SunIcon, MoonIcon } from '@heroicons/vue/24/outline'
 import {
   ShieldCheckIcon,
@@ -349,13 +350,16 @@ const soonPlatforms = computed(() => platforms.filter((p) => !p.to))
               </a>
             </div>
             <p class="mt-6 text-sm text-text-secondary">
-              Free and open source —
+              Open source —
               <a
                 href="https://github.com/hoep/privycs-vpn"
                 target="_blank"
                 rel="noopener"
-                class="text-primary-600 dark:text-primary-400 font-medium hover:underline"
-              >view the source on GitHub</a>
+                class="inline-flex items-center gap-1 align-middle text-primary-600 dark:text-primary-400 font-medium hover:underline"
+              >
+                <IconGithub class="w-4 h-4" />
+                view the source on GitHub
+              </a>
             </p>
           </div>
         </div>
