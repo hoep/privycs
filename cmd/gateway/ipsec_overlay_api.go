@@ -737,28 +737,25 @@ func (g *Gateway) getIPSecOverlayProviderByID(ctx context.Context, id int) (*IPS
 func (g *Gateway) createIPSecOverlayProvider(ctx context.Context, req *CreateIPSecOverlayProviderRequest) (*IPSecOverlayProvider, error) {
 	db := g.dbManager.GetDB()
 
-	// Encrypt credentials
-	var usernameEnc, passwordEnc, pskEnc, certEnc, keyEnc *string
-	if req.Username != nil && *req.Username != "" {
-		enc := *req.Username // TODO: Implement proper encryption
-		usernameEnc = &enc
+	// Encrypt credentials at rest with the master key. encField returns nil
+	// for an empty input so the column stays NULL.
+	encField := func(v *string) *string {
+		if v == nil || *v == "" {
+			return nil
+		}
+		enc := *v
+		if e, err := g.agentKeyManager.EncryptKey(*v); err == nil {
+			enc = e
+		} else {
+			logger.Error("Failed to encrypt IPSec overlay provider credential: %v", err)
+		}
+		return &enc
 	}
-	if req.Password != nil && *req.Password != "" {
-		enc := *req.Password
-		passwordEnc = &enc
-	}
-	if req.PSK != nil && *req.PSK != "" {
-		enc := *req.PSK
-		pskEnc = &enc
-	}
-	if req.Certificate != nil && *req.Certificate != "" {
-		enc := *req.Certificate
-		certEnc = &enc
-	}
-	if req.PrivateKey != nil && *req.PrivateKey != "" {
-		enc := *req.PrivateKey
-		keyEnc = &enc
-	}
+	usernameEnc := encField(req.Username)
+	passwordEnc := encField(req.Password)
+	pskEnc := encField(req.PSK)
+	certEnc := encField(req.Certificate)
+	keyEnc := encField(req.PrivateKey)
 
 	query := `
 		INSERT INTO ipsec_overlay_providers (

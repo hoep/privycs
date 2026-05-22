@@ -87,12 +87,12 @@ Secrets-Klassen (bestimmen den Weg):
 Gestaffeltes Vorgehen:
 - [x] **0.1a Fundament** — `EncryptedString`-Typ (`encrypted_string.go`: `Valuer`/`Scanner`, master-key-gestützt, toleranter Lesepfad) gebaut, 4 Unit-Tests grün; verdrahtet in Konstruktor (`InitFieldEncryption`) und `smtp_config.go` (Get/Create/Update). **Runtime-Proof bestanden (22. Mai 2026):** Gateway-Rebuild + Restart, SMTP-Config per API neu gespeichert → `smtp_configurations.password_encrypted` ging von 18 B Klartext auf einen 46-Byte-AES-GCM-Envelope (nonce 12 + ciphertext 18 + tag 16). Decrypt ist unit-getestet (Round-trip auf identischem Code); Live-Decrypt läuft nur über den E-Mail-Versandpfad (nicht ausgelöst — kein Test-Mail-Versand). Funktionserhalt: dasselbe Passwort wurde neu gespeichert, der Envelope entschlüsselt zum Original.
 - [x] **0.1b Vollklassifikation** (22. Mai 2026) — alle 40 App-`*_encrypted`-Spalten klassifiziert (Daten-Sample + autoritatives Verschlüsselungs-Aufrufstellen-Audit). Ergebnis: **16 bereits verschlüsselt** (Envelope), **~17 Klartext** (zu fixen), **~7 leer/ungenutzt/legacy**. Real in der DB exponiert: ~26 Zeilen Klartext-Keymaterial (OpenVPN-CA/server/client-Keys, OAuth-Secrets, ipsec_eap_users).
-- [ ] **0.1c Rollout** — `EncryptedString` über die Klartext-Spalten, Tabelle für Tabelle (pro Tabelle: alle Konsumenten auditieren, vgl. SMTP in 0.1a).
+- [x] **0.1c Rollout** (abgeschlossen 22. Mai 2026) — `EncryptedString` / Master-Key-Verschlüsselung über alle Klartext-Spalten, Tabelle für Tabelle (pro Tabelle alle Konsumenten auditiert, vgl. SMTP in 0.1a).
   - [x] `ipsec_eap_users.password_encrypted` — committet 679dd3f3 (22. Mai 2026)
   - [x] `oauth_providers.client_secret_encrypted` — committet 679dd3f3 (22. Mai 2026)
   - [x] **OpenVPN-Schlüssel-Gruppe** (22. Mai 2026) — `ca_key_encrypted` (1ebe3038), `server_key_encrypted` (99044881), `openvpn_clients.private_key_encrypted` (7eea7e43); alle Reads über `decryptKeyMaterial` (auf `*AgentKeyManager` refaktoriert, damit auch Nicht-`*Gateway`-Caller wie `OpenVPNConfigGenerator` es nutzen). `management_password_encrypted` ohne aktiven Write-Pfad.
   - [x] `ipsec_interfaces.psk_encrypted` — Write verschlüsselt (2281c034); `local_key_encrypted` ohne aktiven Write-Pfad.
-  - [ ] **IPSec-Overlay + connections** — ALLE Spalten leer (0 Zeilen, null aktuelle Exposition): `ipsec_overlay_providers.*` (7), `ipsec_overlay_exits.*` (2), `ipsec_connections.*` (2). Erfordert gepaarte Write-Verschlüsselung + Konsumenten-Audit (Cred-Pfad zum Agent, ~`ipsec_overlay_api.go:484`) — fokussierter Abschluss, damit kein Halb-Zustand die Overlay-Funktion bricht.
+  - [x] **IPSec-Overlay + connections** (22. Mai 2026) — `ipsec_overlay_providers.*` (7): Writes verschlüsselt (`encField`-Helper, Master-Key); kein Konsument — die `ipsec_overlay_activate`-Message trägt die Creds gar nicht (`// decrypted on agent side` ist ein Platzhalter, Feature unvollständig verdrahtet). `ipsec_overlay_exits.psk/eap` und `ipsec_connections.psk/eap`: **kein Klartext-Write-Pfad** — fehlen in den jeweiligen Create-INSERTs; Migration kopiert nur (`INSERT…SELECT`), Klon nutzt `reEncryptKeyMaterial`. Nichts zu fixen.
 - [x] **0.1d agentengebunden — entfällt:** die agent-key-gebundenen Schlüssel (WireGuard, IPSec-Cert/CA) sind bereits via `EncryptWithAgentKey` verschlüsselt; die zu fixenden OpenVPN-Schlüssel sind gateway-lesbar und gehen über `EncryptedString` (master-key) in 0.1c.
 - [ ] **0.1e Backfill-Migration** — idempotent, wiederholbar, Bestands-Klartext nachverschlüsseln; erst auf DB-Kopie. Betrifft die ~26 Bestandszeilen aus 0.1c.
 
@@ -311,7 +311,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 
 | ID | Maßnahme | Tier | Status | Notiz |
 |---|---|---|---|---|
-| 0.1 | Secrets-at-Rest | 0 | in Arbeit | 0.1c: alle Spalten mit echten Daten verschlüsselt (OpenVPN-Keys, OAuth, EAP, IPSec-PSK); leere Overlay/connections-Spalten + 0.1e offen |
+| 0.1 | Secrets-at-Rest | 0 | in Arbeit | 0.1a–d abgeschlossen (alle Klartext-`_encrypted`-Spalten verschlüsselt); nur 0.1e Backfill-Migration offen |
 | 0.2 | gosec HIGH/MEDIUM → 0 | 0 | offen | 51 HIGH, 236 MEDIUM |
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
