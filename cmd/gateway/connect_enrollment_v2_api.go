@@ -259,6 +259,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
+	// #nosec G117 -- enrollment intentionally returns the connect token to the enrolling client
 	json.NewEncoder(w).Encode(resp)
 
 	logger.Info("Connect v2 enrollment complete: peer=%d protocols=%v hostname=%s", peerID, availableProtocols, req.Hostname)

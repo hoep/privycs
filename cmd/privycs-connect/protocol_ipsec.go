@@ -149,15 +149,15 @@ func (i *IPSecProtocol) Configure(cfg []byte) error {
 func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
 	// Write certificates
 	certDir := "/etc/swanctl"
-	os.MkdirAll(certDir+"/x509ca", 0755)
-	os.MkdirAll(certDir+"/x509", 0755)
-	os.MkdirAll(certDir+"/private", 0755)
+	os.MkdirAll(certDir+"/x509ca", 0750)
+	os.MkdirAll(certDir+"/x509", 0750)
+	os.MkdirAll(certDir+"/private", 0700)
 
 	if cfg.CACertPEM != "" {
-		os.WriteFile(certDir+"/x509ca/privycs-ca.pem", []byte(cfg.CACertPEM), 0644)
+		os.WriteFile(certDir+"/x509ca/privycs-ca.pem", []byte(cfg.CACertPEM), 0600)
 	}
 	if cfg.ClientCertPEM != "" {
-		os.WriteFile(certDir+"/x509/privycs-client.pem", []byte(cfg.ClientCertPEM), 0644)
+		os.WriteFile(certDir+"/x509/privycs-client.pem", []byte(cfg.ClientCertPEM), 0600)
 	}
 	if cfg.ClientKeyPEM != "" {
 		os.WriteFile(certDir+"/private/privycs-client.pem", []byte(cfg.ClientKeyPEM), 0600)
@@ -196,8 +196,8 @@ func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
 		cfg.ConnectionName, cfg.ESPProposals, cfg.IKEProposals)
 
 	confPath := certDir + "/conf.d/privycs-connect.conf"
-	os.MkdirAll(certDir+"/conf.d", 0755)
-	if err := os.WriteFile(confPath, []byte(swanctlConf), 0644); err != nil {
+	os.MkdirAll(certDir+"/conf.d", 0750)
+	if err := os.WriteFile(confPath, []byte(swanctlConf), 0600); err != nil {
 		return fmt.Errorf("failed to write swanctl config: %w", err)
 	}
 

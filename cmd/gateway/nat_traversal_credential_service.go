@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- HMAC-SHA1 is mandated by STUN/TURN (RFC 5389/8489) for MESSAGE-INTEGRITY
 	"encoding/base64"
 	"fmt"
 	"time"

@@ -71,6 +71,7 @@ func serviceInstall(log *Logger) error {
 	ensureResolvconf(log)
 
 	unit := generateServiceUnit()
+	// #nosec G306 -- systemd unit file is non-secret and conventionally 0644
 	if err := os.WriteFile(serviceUnitPath, []byte(unit), 0644); err != nil {
 		return fmt.Errorf("failed to write service file: %w", err)
 	}

@@ -318,6 +318,7 @@ server {
 
 // mkdirWithSudo creates a directory with sudo if needed
 func mkdirWithSudo(path string) error {
+	// #nosec G301 -- general-purpose directory helper; web/PKI paths need 0755 traversal
 	if err := os.MkdirAll(path, 0755); err != nil {
 		// Try with sudo
 		cmd := exec.Command("sudo", "mkdir", "-p", path)

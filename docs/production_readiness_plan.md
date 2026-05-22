@@ -109,7 +109,7 @@ Gestaffeltes Vorgehen:
 - [x] **G115 (20) — erledigt (22. Mai 2026):** VICI-Encoder (`ipsec_vici_client.go`, 15×) auf bounds-checked Helfer (`viciKeyLenByte`/`viciValueLenBytes`) umgestellt — überlange Felder werden jetzt mit explizitem Fehler abgewiesen statt still zu wrappen (Schutz vor korrupten strongSwan-Frames); für gültige Eingaben byte-identisch. Restliche 5 (peerID-Hash ×2 = bewusste Bit-Reinterpretation, TCP-Tunnel-Framing ×2 = Guard + `#nosec`) erledigt.
 - [x] **G703 (12) — erledigt (22. Mai 2026):** Path-Traversal-Taint-Funde — 12× begründetes `// #nosec G703` (statische Pfade `config_ssh.go`, gateway-gelieferte Interface-Namen unter `/etc/wireguard`, bereits per `security.ValidateInterface` validierte sysfs-Pfade, trusted Konstruktor-Pfade). Keine Verhaltensänderung.
 - [ ] G402 (5) — deckt sich mit §0.3 (InsecureSkipVerify); dort behandelt
-- [ ] 244 MEDIUM analog (v.a. G204 Subprocess, G304 File-Inclusion, G306 Datei-Permissions)
+- [ ] 244 MEDIUM analog — **in Arbeit**: G301/G302/G306/G505/G117 (26) erledigt (22. Mai 2026) — Datei-/Verzeichnis-Rechte verschärft wo eindeutig sicher, sonst begründetes `// #nosec`. Offen: G204×135 (Subprocess), G304×53 (File-Inclusion), G202×22 + G201×7 (SQL — deckt sich mit §1.4)
 - [x] gosec-Lauf wiederholt (22. Mai 2026): HIGH **43 → 5** — die verbleibenden 5 sind ausschließlich G402 und werden in §0.3 abgeschlossen. G101/G115/G703-Scope vollständig. `go vet` grün.
 
 > **Hinweis:** 0.2 ist eine *kollaborative* Triage — die echten Funde (hartcodiertes DB-Passwort, InsecureSkipVerify-Entscheidungen) brauchen Eigentümer-Input, nicht nur Code-Edits.
@@ -320,7 +320,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | ID | Maßnahme | Tier | Status | Notiz |
 |---|---|---|---|---|
 | 0.1 | Secrets-at-Rest | 0 | abgeschlossen | 0.1a–e komplett — alle `_encrypted`-Spalten verschlüsselt (Schreibpfade + Bestandsdaten-Backfill), unit- + live-verifiziert |
-| 0.2 | gosec HIGH/MEDIUM → 0 | 0 | in Arbeit | HIGH 43→5 (G101/G115/G703 erledigt; 5× G402 → §0.3); 244 MEDIUM offen |
+| 0.2 | gosec HIGH/MEDIUM → 0 | 0 | in Arbeit | HIGH 43→5 (G101/G115/G703 erledigt; 5× G402 → §0.3); MEDIUM 244→218 (Datei-Rechte/G505/G117 erledigt; G204×135/G304×53/SQL×29 offen) |
 | 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
 | 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
 | 0.5 | JWT → httpOnly-Cookies | 0 | offen | Migration halbfertig |

@@ -180,6 +180,7 @@ func (m *CoreDNSManager) EnsureDirectories() error {
 	}
 
 	for _, dir := range dirs {
+		// #nosec G301 -- CoreDNS config/log directories must be traversable by the coredns service
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			// Try with sudo
 			cmd := execCommand("mkdir", "-p", dir)

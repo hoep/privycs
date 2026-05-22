@@ -486,7 +486,7 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 
-			if err := os.WriteFile(dst, fileData, 0644); err != nil {
+			if err := os.WriteFile(dst, fileData, 0600); err != nil {
 				logger.Info("[BackupMount] Failed to write %s to remote: %v", name, err)
 				failed++
 				continue

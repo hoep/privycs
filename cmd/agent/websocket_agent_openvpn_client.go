@@ -330,6 +330,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 
 	// CCD directory path
 	ccdDir := filepath.Join(openVPNServerConfigDir, interfaceName, "ccd")
+	// #nosec G301 -- OpenVPN CCD directory must be readable by the openvpn process
 	if err := os.MkdirAll(ccdDir, 0755); err != nil {
 		return &CommandResult{
 			Success: false,

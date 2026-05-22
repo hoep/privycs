@@ -56,7 +56,7 @@ func stateDir() string {
 			return sysDir
 		}
 		// Try to create it (works if running as root/sudo)
-		if err := os.MkdirAll(sysDir, 0755); err == nil {
+		if err := os.MkdirAll(sysDir, 0700); err == nil {
 			return sysDir
 		}
 		// Fallback: use SUDO_USER's home if running under sudo
@@ -72,7 +72,7 @@ func stateDir() string {
 func ensureStateDir() error {
 	dir := stateDir()
 	if runtime.GOOS == "windows" {
-		return os.MkdirAll(dir, 0755)
+		return os.MkdirAll(dir, 0700)
 	}
 	// System dir (/etc/privycs/connect): root-owned, readable by root only
 	// Home dir (~/.privycs): user-owned, private
@@ -89,6 +89,7 @@ func SaveState(s *ConnectState) error {
 	if err := ensureStateDir(); err != nil {
 		return fmt.Errorf("failed to create state dir: %w", err)
 	}
+	// #nosec G117 -- the local state file intentionally persists the connect token so the client can reconnect
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err

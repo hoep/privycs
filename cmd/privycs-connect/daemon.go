@@ -173,6 +173,7 @@ func (d *DaemonState) startIPCListener() (net.Listener, error) {
 		return nil, err
 	}
 	// Allow non-root users (the GUI app) to connect
+	// #nosec G302 -- the IPC socket must be 0666 so the unprivileged GUI can reach the root daemon
 	os.Chmod(unixSocketPath, 0666)
 	return listener, nil
 }

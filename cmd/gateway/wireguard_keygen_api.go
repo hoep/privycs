@@ -56,6 +56,7 @@ func (g *Gateway) HandleGenerateKeyPair(w http.ResponseWriter, r *http.Request) 
 	logger.Info("Generated WireGuard key pair")
 
 	w.Header().Set("Content-Type", "application/json")
+	// #nosec G117 -- this endpoint's purpose is to return the freshly generated key pair to the authenticated caller
 	_ = json.NewEncoder(w).Encode(KeyPairResponse{
 		PrivateKey: privateKey,
 		PublicKey:  publicKey,

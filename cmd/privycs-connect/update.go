@@ -107,6 +107,7 @@ func cmdUpdate(args []string) {
 	}
 
 	tmpPath := execPath + ".update"
+	// #nosec G302 -- the downloaded update file is an executable and must carry the execute bit
 	tmpFile, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0700)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Cannot create temp file: %v\n", err)

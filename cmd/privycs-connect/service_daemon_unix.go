@@ -127,6 +127,7 @@ LimitNOFILE=65536
 WantedBy=multi-user.target
 `, binPath)
 
+	// #nosec G306 -- systemd unit file is non-secret and conventionally 0644
 	if err := os.WriteFile(daemonSystemdPath, []byte(unit), 0644); err != nil {
 		return fmt.Errorf("failed to write service file: %w", err)
 	}
@@ -181,6 +182,7 @@ func daemonInstallMacOS(log *Logger) error {
 </plist>
 `, binPath)
 
+	// #nosec G306 -- launchd plist is non-secret and conventionally 0644
 	if err := os.WriteFile(daemonLaunchdPath, []byte(plist), 0644); err != nil {
 		return fmt.Errorf("failed to write plist: %w", err)
 	}

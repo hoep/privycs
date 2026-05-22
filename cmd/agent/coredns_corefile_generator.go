@@ -384,6 +384,7 @@ func (m *CoreDNSManager) WriteCorefile(config *CoreDNSConfig) error {
 
 	// Write to temporary file first
 	tmpPath := m.configPath + ".tmp"
+	// #nosec G306 -- CoreDNS Corefile is non-secret config; the coredns service must read it
 	if err := os.WriteFile(tmpPath, []byte(content), 0644); err != nil {
 		// Try with sudo
 		cmd := execCommand("tee", tmpPath)
@@ -560,6 +561,7 @@ func (m *CoreDNSManager) WriteServiceDiscoveryZoneFile(domainSuffix string, glob
 	}
 
 	// Write zone file
+	// #nosec G306 -- CoreDNS zone file is non-secret DNS data; the coredns service must read it
 	if err := os.WriteFile(zoneFilePath, []byte(content), 0644); err != nil {
 		// Try with sudo
 		cmd := execCommand("tee", zoneFilePath)

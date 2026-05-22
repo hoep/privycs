@@ -115,7 +115,7 @@ func checkAndRollbackAfterCrash() bool {
 
 	// Write a rollback indicator file so the next startup can report it to the gateway
 	rollbackIndicatorPath := currentBinary + ".rollback-pending"
-	_ = os.WriteFile(rollbackIndicatorPath, []byte(fmt.Sprintf("%d", time.Now().Unix())), 0644)
+	_ = os.WriteFile(rollbackIndicatorPath, []byte(fmt.Sprintf("%d", time.Now().Unix())), 0600)
 
 	return true
 }
@@ -135,7 +135,7 @@ func createUpdateMarker() error {
 
 	markerPath := currentBinary + updateMarkerSuffix
 	data := []byte(fmt.Sprintf("%d", time.Now().Unix()))
-	if err := os.WriteFile(markerPath, data, 0644); err != nil {
+	if err := os.WriteFile(markerPath, data, 0600); err != nil {
 		return fmt.Errorf("failed to write update marker: %w", err)
 	}
 
