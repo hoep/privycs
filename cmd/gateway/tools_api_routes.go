@@ -171,6 +171,12 @@ func (g *Gateway) registerToolsRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleReReadKeysFromAgents))))).Methods("POST", "OPTIONS")
 
+	router.HandleFunc("/api/v1/settings/encryption/backfill",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleEncryptionBackfill))))).Methods("POST", "OPTIONS")
+
 	// MTU Discovery
 	router.HandleFunc("/api/v1/tools/mtu-discovery/{agent_id}/start",
 		authMiddleware.CORSMiddleware(
