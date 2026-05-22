@@ -130,7 +130,8 @@ func (s *OAuthProviderService) GetProvider(providerID string) (*OAuthProvider, e
 	`
 
 	var provider OAuthProvider
-	var clientSecretEncrypted, encryptionKeyID, scopesJSON, additionalParamsJSON string
+	var clientSecretEncrypted EncryptedString
+	var encryptionKeyID, scopesJSON, additionalParamsJSON string
 	var iconURL, iconDarkURL, createdBy sql.NullString
 	var buttonTextColor, buttonTextColorDark sql.NullString
 
@@ -166,9 +167,9 @@ func (s *OAuthProviderService) GetProvider(providerID string) (*OAuthProvider, e
 		return nil, fmt.Errorf("failed to get OAuth provider: %w", err)
 	}
 
-	// For now, use client secret as stored (TODO: implement proper encryption)
-	if clientSecretEncrypted != "ENCRYPTED_PLACEHOLDER" && clientSecretEncrypted != "" {
-		provider.ClientSecret = clientSecretEncrypted
+	// client_secret_encrypted decrypted transparently (tolerant of legacy plaintext)
+	if cs := clientSecretEncrypted.String(); cs != "ENCRYPTED_PLACEHOLDER" && cs != "" {
+		provider.ClientSecret = cs
 	}
 
 	// Parse JSON fields
@@ -279,7 +280,7 @@ func (s *OAuthProviderService) CreateProvider(provider *OAuthProvider, createdBy
 
 	_, err = db.ExecContext(context.Background(), query,
 		provider.ID, provider.Name, provider.ProviderType, provider.ClientID,
-		encryptedSecret, keyID, provider.AuthURL, provider.TokenURL, provider.UserInfoURL,
+		EncryptedString(encryptedSecret), keyID, provider.AuthURL, provider.TokenURL, provider.UserInfoURL,
 		string(scopesJSON), string(additionalParamsJSON),
 		provider.ButtonText, provider.ButtonColor, provider.ButtonOpacity,
 		provider.ButtonTextColor, provider.ButtonTextColorDark,
@@ -316,7 +317,7 @@ func buildUpdateQuery(providerID string, updates *OAuthProvider, encryptedSecret
 		`
 		args := []interface{}{
 			providerID, updates.Name, updates.ProviderType, updates.ClientID,
-			encryptedSecret, keyID, updates.AuthURL, updates.TokenURL, updates.UserInfoURL,
+			EncryptedString(encryptedSecret), keyID, updates.AuthURL, updates.TokenURL, updates.UserInfoURL,
 			string(scopesJSON), string(additionalParamsJSON), updates.ButtonText, updates.ButtonColor,
 			updates.ButtonOpacity, updates.ButtonTextColor, updates.ButtonTextColorDark,
 			updates.IconURL, updates.IconDarkURL, updates.DisplayOrder,

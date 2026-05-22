@@ -2029,10 +2029,13 @@ func (g *Gateway) getIPSecEAPUsers(ctx context.Context, interfaceID int) []IPSec
 	var users []IPSecEAPUser
 	for rows.Next() {
 		var u IPSecEAPUser
-		if err := rows.Scan(&u.ID, &u.InterfaceID, &u.Username, &u.PasswordEncrypted, &u.Enabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
+		var pw EncryptedString
+		if err := rows.Scan(&u.ID, &u.InterfaceID, &u.Username, &pw, &u.Enabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
 			logger.Warning("Failed to scan EAP user row: %v", err)
 			continue
 		}
+		// password_encrypted decrypted transparently (tolerant of legacy plaintext)
+		u.PasswordEncrypted = pw.String()
 		users = append(users, u)
 	}
 	return users
@@ -2147,7 +2150,7 @@ func (g *Gateway) HandleCreateIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 		INSERT INTO ipsec_eap_users (interface_id, username, password_encrypted, enabled)
 		VALUES ($1, $2, $3, true)
 		RETURNING id
-	`, interfaceID, req.Username, req.Password).Scan(&userID)
+	`, interfaceID, req.Username, EncryptedString(req.Password)).Scan(&userID)
 	if err != nil {
 		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
 			respondWithError(w, http.StatusConflict, fmt.Sprintf("User '%s' already exists for this interface", req.Username), nil)
