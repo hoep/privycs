@@ -3,42 +3,29 @@
 # CI Hard Gate -- local pre-push enforcement.
 # Production-Readiness Plan, Massnahme 1.1 (see docs/production_readiness_plan.md).
 #
-# Mirrors the HARD jobs of .github/workflows/ci.yml. It blocks a push when the
-# build, `go vet`, or the gofmt check fails. Server-side branch protection is
-# unavailable on the current GitHub plan (private repo, Free tier), so this
-# hook is the local enforcement layer for the CI quality gate.
+# Side-effect-free verification run before every push: it compiles and
+# type-checks every package and checks formatting, and blocks the push when
+# either fails. Server-side branch protection is unavailable on the current
+# GitHub plan (private repo, Free tier), so this hook is the local
+# enforcement layer.
 #
-# Wired in via .pre-commit-config.yaml as a pre-push stage hook.
+# It deliberately does NOT run `make build-all`: the agent/gateway make
+# targets publish binaries to /var/www/privycs/downloads (the agent
+# auto-update source) via sudo -- side effects a verification hook must
+# never have. `go vet ./...` compiles and type-checks every package, which
+# catches build breakage without producing or publishing anything. The CI
+# workflow (.github/workflows/ci.yml) still runs the full `make build-all`
+# server-side, where the downloads directory does not exist.
+#
+# Wired in via .git/hooks/pre-push.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-# `make build-all` increments the .build-number-* files (via
-# scripts/increment-build-number.sh). This hook only VERIFIES the build, so
-# that bump is an unwanted side effect -- snapshot the files and restore them
-# on exit (success or failure) so a push never leaves them dirty.
-snapshot_dir="$(mktemp -d)"
-bn_files="$(ls .build-number-* 2>/dev/null || true)"
-for f in $bn_files; do
-  cp -- "$f" "$snapshot_dir/"
-done
-restore_build_numbers() {
-  for f in $bn_files; do
-    if [ -f "$snapshot_dir/$(basename -- "$f")" ]; then
-      cp -- "$snapshot_dir/$(basename -- "$f")" "$f"
-    fi
-  done
-  rm -rf "$snapshot_dir"
-}
-trap restore_build_numbers EXIT
-
-echo "[ci-hard-gate] 1/3 make build-all ..."
-make build-all
-
-echo "[ci-hard-gate] 2/3 go vet ./... ..."
+echo "[ci-hard-gate] 1/2 go vet ./... ..."
 go vet ./...
 
-echo "[ci-hard-gate] 3/3 gofmt check ..."
+echo "[ci-hard-gate] 2/2 gofmt check ..."
 unformatted="$(gofmt -l cmd internal pkg)"
 if [ -n "$unformatted" ]; then
   echo "[ci-hard-gate] FAIL -- these files are not gofmt-clean:" >&2
@@ -47,4 +34,4 @@ if [ -n "$unformatted" ]; then
   exit 1
 fi
 
-echo "[ci-hard-gate] PASS -- build, vet and gofmt all green"
+echo "[ci-hard-gate] PASS -- go vet and gofmt clean"
