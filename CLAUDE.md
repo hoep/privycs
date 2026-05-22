@@ -152,6 +152,9 @@ git commit -n -m "feat: implement feature"
 - **Audit Logging** - ALLE sicherheitsrelevanten Aktionen MÜSSEN geloggt werden
 
 #### 2.2 ARCHITEKTUR - MICROSERVICES EXCELLENCE
+
+> **REALITÄTS-KORREKTUR (22. Mai 2026):** Die unten beschriebene 8-Microservices-Architektur wurde NICHT umgesetzt. Das laufende System ist ein monolithischer `cmd/gateway` (HTTP + WebSocket-Hub) plus `cmd/agent`. Verdrahtete Clean-Architecture-Anteile: `internal/vpn-service` und `internal/overlay-service`. Die separat gerüsteten Pakete (user-service, security-service, monitoring-service, theme-service, encryption, database) waren nie verdrahtet und wurden am 22. Mai 2026 entfernt (32.850 LOC). Kein gRPC, kein NATS, kein "Database per Service" — der folgende Abschnitt beschreibt das ursprüngliche SPECIFICATION.md-Ziel, nicht den Ist-Zustand. Details: `docs/production_readiness_plan.md` §2.1.
+
 - **8 Microservices** gemäß SPECIFICATION.md:
   - api-gateway (Zentraler Entry Point)
   - user-service (Authentication, MFA, User Management)
@@ -346,6 +349,9 @@ Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivi
 - 63% Kosteneinsparung vs Enterprise Baseline (292 vs 800 USD/month)
 
 **PHASE 2 CLEAN ARCHITECTURE MICROSERVICES: FULLY COMPLETED ✅**
+
+> **REALITÄTS-KORREKTUR (22. Mai 2026):** Diese "FULLY COMPLETED"-Meldung war unzutreffend. Die unten gelisteten Microservices (USER-001, SEC-002, MON-001, ANA-001 u.a.) waren reines Clean-Architecture-Gerüst — kompiliert, aber in KEIN Binary verdrahtet (0 Importeure). Nach Eigentümer-Entscheidung am 22. Mai 2026 entfernt. Begründung: `docs/production_readiness_plan.md` §2.1.
+
 - ARCH-001: Clean Architecture foundation for api-gateway service COMPLETED ✅
 - ARCH-002: Complete Use Cases layer with business logic orchestration COMPLETED ✅
 - ARCH-003: Infrastructure layer with PostgreSQL, gRPC, NATS integrations COMPLETED ✅
@@ -461,7 +467,7 @@ Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivi
 - GitHub Actions workflows - All operational, zero failures
 
 **BACKEND ARCHITECTURE (Clean Architecture Foundation):**
-- 8 Microservices mit Clean Architecture structure
+- 8 Microservices-Gerüst (Stand Aug 2025) — nie verdrahtet, am 22. Mai 2026 entfernt; siehe Realitäts-Korrektur in Abschnitt 2.2
 - Domain entities, repositories, use cases implemented
 - OpenAPI 3.1 specifications
 - Compliance frameworks (GDPR, SOC2, ISO27001)

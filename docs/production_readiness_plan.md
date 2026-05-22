@@ -1,0 +1,318 @@
+# Privycs Production-Readiness — Arbeitsplan
+
+**Erstellt:** 22. Mai 2026
+**Basis:** Code-gegründete Verifikation (Build, gosec-Scan, CI-Infrastruktur, Test-Landschaft, Secrets-Pfade)
+**Status:** AKTIV — lebendes Dokument, Fortschritt in §8 nachverfolgt
+**Ziel:** Privycs von "funktioniert" zu "enterprise-reif, besteht externe Sicherheits- und Compliance-Audits"
+
+---
+
+## 0. LEITPRINZIP: FUNKTIONSERHALT (NICHT VERHANDELBAR)
+
+> **Keine Maßnahme dieses Plans darf bestehende Funktionalität entfernen oder brechen.**
+> Dieser Plan härtet, testet und reorganisiert — er entfernt keine Features.
+
+### 0.1 Absolute Schutzregeln (aus CLAUDE.md Regel 0)
+
+- **NIEMALS** HTTP-Handler, API-Endpoints oder Service-Funktionen entfernen.
+- **NIEMALS** Business-Logik, Deployment-Logik, Konfigurations- oder Status-Tracking-Logik löschen.
+- **REFACTORING** heißt: Code splitten und reorganisieren — **Funktionalität bleibt 1:1 erhalten**.
+- **JEDE** Entfernung von Code (auch vermeintlich toter Code) erfordert **explizite, schriftliche Freigabe** des Eigentümers.
+- Quality-Gates / Pre-Commit-Limits werden **nicht** ohne explizite Freigabe verändert (CLAUDE.md Regel 3).
+
+### 0.2 Funktionserhalt-Mechanismen (verpflichtend pro Maßnahme)
+
+1. **Characterization Tests zuerst.** Vor jedem Refactor an bestehendem Code: Tests schreiben, die das *aktuelle* Verhalten festschreiben. Refactor. Tests müssen weiter grün sein.
+2. **Vorher/Nachher-Verifikation.** Der betroffene Feature-Pfad wird vor und nach der Änderung end-to-end getestet — identisches Verhalten ist Pflicht.
+3. **Additiv vor invasiv.** Neue Sicherheits-/Test-/CI-Schichten werden hinzugefügt, nicht durch Umbau bestehender Pfade erkauft.
+4. **Rückwärtskompatibilität bei Datenänderungen.** Secrets-Migrationen müssen bestehende gespeicherte Werte weiter lesbar halten (tolerante Lese-Accessoren). Kein Spalten-Semantikwechsel ohne Audit *aller* Konsumenten.
+5. **Phasenweise Rollouts.** Änderungen, die Agent oder Clients betreffen, werden so gestaffelt, dass alte und neue Version koexistieren — die Flotte wird nie zerrissen.
+6. **Reversibilität.** Vor dem Entfernen von Code: Git-Tag/Branch als Wiederherstellungspunkt.
+
+### 0.3 Definition of Done (gilt für JEDE Aufgabe)
+
+- [ ] `make gateway && make agent` bauen grün (bzw. Frontend-Build grün)
+- [ ] Alle bestehenden Tests grün
+- [ ] Funktionale Verifikation: betroffener Feature-Pfad end-to-end geprüft, Verhalten unverändert
+- [ ] Kein Handler / Endpoint / Service entfernt (außer mit dokumentierter Freigabe)
+- [ ] Pre-Commit-Hooks bestehen — **ohne** `--no-verify`
+- [ ] Commit-Message konventionskonform: keine Emojis, keine Marketing-Begriffe, keine personenbezogenen Daten
+
+---
+
+## 1. EVIDENZBASIS (verifiziert am 22. Mai 2026)
+
+| Befund | Messung |
+|---|---|
+| Build-Status | `make gateway` + `make agent` grün, `go vet` grün |
+| gosec-Findings | 1073 gesamt — **51 HIGH, 236 MEDIUM, 786 LOW** |
+| CLAUDE.md-Vorgabe "Zero HIGH/CRITICAL" | nicht erfüllt |
+| Test-Dateien | 63 / 623 Gateway-Dateien, 25 / 163 Agent-Dateien (~11 %) |
+| CI-Quality-Gate | nur 1 Workflow (`release.yml`) — kein Test/Scan in CI |
+| Pre-Commit-Gates | vorhanden (go-vet, gosec, coverage, cyclo, theme-tokens) — nur lokal |
+| Secret-Encryption-TODOs | ≥7 Stellen Klartext in `_encrypted`-Spalten |
+| Toter `internal/`-Code | ~33.000 LOC, 6 Pakete, 0 Importeure |
+| Migrationen | 131 |
+
+---
+
+## TIER 0 — SICHERHEITS-BLOCKER
+
+*Vor jeder Enterprise-/SOC-2-/ISO-Aussage abzuschließen.*
+
+### 0.1 Secrets-at-Rest: Klartext in `_encrypted`-Spalten beseitigen
+
+Spaltennamen suggerieren Verschlüsselung, der Code speichert Klartext.
+
+**Krypto-Strategie (nach Vergleich tot vs. live, 22. Mai 2026):**
+Der live `AgentKeyManager` ist das überlegene *Schlüsselmodell* (Zwei-Stufen KEK/DEK,
+Per-Agent-Isolation, versionierte Rotation, Audit-Trail, Master-Key nicht auf Disk)
+und bleibt der Krypto-Kern. Der tote `internal/encryption`-Code wird **nicht**
+übernommen (ein globaler Schlüssel, Key-File auf Disk, dekoratives ungenutztes
+Salt-Feld, nie ausgeführt). **Aber** sein eine gute Idee — Transparenz via
+`driver.Valuer`/`sql.Scanner` — wird übernommen: ein dünner `EncryptedString`-Typ,
+intern gestützt auf den **live** `AgentKeyManager`/Master-Key. Das ist kein viertes
+Krypto-System, sondern ein besseres Interface zum vorhandenen. Ziel: Verschlüsselung
+passiert automatisch an der DB-Grenze — Vergessen (die Ursache dieser 7 Bugs) wird
+strukturell unmöglich.
+
+Secrets-Klassen (bestimmen den Weg):
+- **Gateway-global** (SMTP-Passwort, OAuth-Secret, ggf. IPSec-PSK) → transparenter
+  `EncryptedString`-Typ, master-key-gestützt.
+- **Agentengebunden** (WireGuard-Keys, OpenVPN-CA-Key pro Agent) → explizit über
+  `AgentKeyManager.EncryptWithAgentKey` (Scanner kennt die `agentID` nicht).
+
+Aufgaben:
+- [ ] Transparenten `EncryptedString`-Typ bauen — `Valuer`/`Scanner`, intern `AgentKeyManager`/Master-Key
+- [ ] `smtp_config.go:122` — SMTP-Passwort verschlüsseln (transparenter Typ)
+- [ ] `smtp_config.go:154` — SMTP-Passwort verschlüsseln (transparenter Typ)
+- [ ] `smtp_config.go:225` — SMTP-Passwort verschlüsseln (transparenter Typ)
+- [ ] `oauth_provider_manager.go:169` — OAuth-Client-Secret verschlüsseln (transparenter Typ)
+- [ ] `ipsec_interfaces_api.go:1446` — IPSec-PSK verschlüsseln
+- [ ] `ipsec_overlay_api.go:743` — IPSec-Username verschlüsseln
+- [ ] `openvpn_interfaces_api.go:403` — OpenVPN-CA-Key verschlüsseln (agentengebunden)
+- [ ] `wireguard_peer_create.go:277` — Agent-Key-Encryption-Trennung sauber implementieren
+- [ ] `openvpn_hooks_api.go:170` — fehlende Passwort-Verifikation implementieren
+- [ ] Optionale, idempotente, wiederholbare Backfill-Migration für Bestandsdaten — erst auf DB-Kopie testen.
+
+> **Funktionserhalt:** Lesepfad bleibt **tolerant** — bestehende Klartext-Zeilen werden weiterhin korrekt gelesen (Decrypt-or-Passthrough, wie in `key_material.go`; der `Scanner` des neuen Typs übernimmt dieselbe Toleranz). Schreibpfad verschlüsselt neue Werte. Vor Abschluss: ein vor der Änderung gespeichertes Secret muss nach der Änderung weiterhin funktionieren (SMTP-Versand, IPSec-Verbindung, OAuth-Login real getestet). Spalten-Semantik nur nach Audit **aller** Konsumenten ändern.
+
+### 0.2 gosec HIGH + MEDIUM auf null bringen
+
+- [ ] 51 HIGH-Findings einzeln triagieren (G115 Integer-Overflow, G703 Path-Traversal, u.a.)
+- [ ] Echte Lücken fixen
+- [ ] Begründete Nicht-Lücken mit `#nosec`-Kommentar + Begründung dokumentieren (Audit-Trail)
+- [ ] 236 MEDIUM analog abarbeiten (v.a. G204 Subprocess, G304 File-Inclusion, G306 Datei-Permissions)
+- [ ] gosec-Lauf wiederholen, Null HIGH bestätigen
+
+> **Funktionserhalt:** Jeder Fix wird auf Verhaltensneutralität geprüft — ein Subprocess-Call, eine Dateioperation darf danach exakt dasselbe tun. `#nosec` ändert nichts am Laufzeitpfad. Keine Funktion wird "wegoptimiert".
+
+### 0.3 `InsecureSkipVerify: true` einzeln prüfen und absichern
+
+- [ ] `ldap_sync_service.go:113` — LDAP-TLS-Verifikation (MITM-Risiko auf Verzeichnis-Auth)
+- [ ] `enroll.go:86` — Agent/Client-Enrollment-TLS
+- [ ] `enroll_v2.go:35` — Enrollment-TLS v2
+- [ ] `update.go:175` — Update-Pfad-TLS
+- [ ] `config.go:86` — Kontext klären
+- [ ] Pro Stelle: echte CA-Verifikation + ggf. Pinning, oder dokumentierte Begründung
+
+> **Funktionserhalt:** Verifikation einschalten kann Verbindungen zu Self-Signed-Endpoints brechen. Daher pro Stelle: CA-Trust/Pinning korrekt einrichten und **dann** verifizieren, dass die Funktion weiter läuft (LDAP-Sync synchronisiert noch, Enrollment gelingt noch). Kein Blind-Flip des Flags.
+
+### 0.4 Agent-Update kryptografisch signieren
+
+`agent_self_update.go` verifiziert bereits SHA-256 — aber die Prüfsumme kommt über denselben Kanal wie das Binary, schützt also nur gegen Korruption, nicht gegen ein bösartiges Update.
+
+- [ ] Gateway signiert das Agent-Binary (privater Schlüssel)
+- [ ] Agent verifiziert gegen gepinnten Public Key
+- [ ] SHA-256-Prüfung bleibt zusätzlich erhalten
+
+> **Funktionserhalt:** Phasenweiser Rollout — Agents akzeptieren während der Übergangsphase signiert **oder** unsigniert, Enforcement erst, wenn die ganze Flotte die neue Version fährt. Die Auto-Update-Funktion selbst bleibt unverändert nutzbar.
+
+### 0.5 JWT-Token-Migration zu `httpOnly`-Cookies abschließen
+
+Die Migration ist halbfertig (`config/api.js:200` — "Fallback ... during migration").
+
+- [ ] Server setzt JWT als `httpOnly`, `Secure`, `SameSite=Strict`-Cookie
+- [ ] Frontend vollständig auf Cookie umstellen (`config/api.js`, `sslConfigApi.js`)
+- [ ] `localStorage`-Token-Pfad entfernen, **nachdem** der Cookie-Pfad verifiziert ist
+
+> **Funktionserhalt:** Während der Migration akzeptiert das Backend **beides** (Cookie ODER Bearer-Header) — wie heute bereits codiert. localStorage-Pfad wird erst entfernt, wenn Login/Refresh/Logout über Cookies end-to-end verifiziert sind. Niemand wird ausgeloggt, kein API-Client bricht.
+
+---
+
+## TIER 1 — QUALITY-GATES & AUDIT-FÄHIGKEIT
+
+### 1.1 CI-Quality-Gate aufbauen
+
+Aktuell kein automatisches Gate — `release.yml` fährt keine Tests/Scans.
+
+- [ ] CI-Workflow: `make gateway` + `make agent` bei jedem Push/PR
+- [ ] CI: `go test` + Coverage-Report
+- [ ] CI: `gosec`
+- [ ] CI: `golangci-lint`
+- [ ] CI: Frontend-Build + `npm test`
+- [ ] CI: `govulncheck` + `npm audit`
+- [ ] Branch-Protection: Merge nur bei grünem Gate
+
+> **Funktionserhalt:** Rein additiv — CI berührt keinen Laufzeitpfad. Bestehende Pre-Commit-Hooks bleiben unverändert (keine Quality-Gate-Anpassung ohne Freigabe).
+
+### 1.2 Echte Test-Coverage messen und auf 80 % heben
+
+- [ ] Globale Coverage messen (`go test -coverprofile`) — Ist-Stand dokumentieren
+- [ ] DB-Kopplung auflösen: Repository-Interfaces einführen, damit Tests ohne PostgreSQL laufen
+- [ ] Fehlende Tests ergänzen: Handler, Config-Generatoren, Routing-Logik
+- [ ] `ssl_certificate_handlers_test.go` mit Mocks entkoppeln
+- [ ] 80 %+ erreichen
+
+> **Funktionserhalt:** Repository-Interfaces sind ein **behavior-preserving Refactor** — die konkrete Implementierung behält exakt dieselben SQL-Queries. Characterization Tests werden **vor** dem Interface-Schnitt geschrieben und müssen danach grün bleiben. Keine Handler-Signatur ändert sich nach außen.
+
+### 1.3 Unhandled Errors aufräumen (786× G104)
+
+- [ ] `golangci-lint` mit `errcheck` aktivieren
+- [ ] Fehler behandeln oder bewusst mit `_ =` + Kommentar annotieren
+
+> **Funktionserhalt:** Wo ein Fehler bisher still ignoriert wurde und nun behandelt wird: sicherstellen, dass die neue Behandlung keinen funktionierenden Pfad in einen Fehlerpfad umlenkt. Im Zweifel zunächst nur loggen, nicht abbrechen.
+
+### 1.4 SQL-Concat-Flags triagieren (22× G202 + 5× G201)
+
+- [ ] Jede Stelle einzeln prüfen: echte Konkatenation von Benutzereingabe vs. Fehlmeldung/Konstante
+- [ ] Echte Risiken auf parametrisierte Queries umstellen
+- [ ] Ergebnis dokumentieren — Aussage "parametrisiert" belegen
+
+> **Funktionserhalt:** Umgestellte Queries müssen dasselbe Resultat liefern — vorher/nachher gegen dieselben Daten verifizieren.
+
+---
+
+## TIER 2 — ARCHITEKTUR & WARTBARKEIT
+
+### 2.1 Entscheidung über ~33.000 LOC toten Code
+
+Sechs `internal/`-Pakete ohne externen Importeur (verifiziert 22. Mai 2026 — 0 Live-Abhängigkeiten), in drei Entscheidungsgruppen:
+
+- **Gruppe A — `internal/encryption` (1.011) + `internal/database` (396):** vom live `AgentKeyManager` überholt (siehe §0.1). **ENTFERNT 22. Mai 2026** — beide Binaries nach erzwungenem Rebuild grün. Noch nicht committet.
+- **Gruppe B — `internal/theme-service` (797) + `internal/monitoring-service` (724):** kleines verwaistes Gerüst, kein Wiring; Live-System löst Theme/Monitoring anderswo.
+- **Gruppe C — `internal/user-service` (20.292 LOC, 26 Tests) + `internal/security-service` (9.630 LOC, 9 Tests):** substanzielle, getestete Clean-Architecture-Implementierungen ohne Wiring — Eigentümer-Entscheidung: künftiger Migrationspfad oder verworfen.
+
+- [x] Gruppe A geprüft + entfernt (22. Mai 2026)
+- [x] Gruppe B: Eigentümer-Entscheidung "entfernen" + entfernt (22. Mai 2026)
+- [x] Gruppe C: Eigentümer-Entscheidung "entfernen" + entfernt (22. Mai 2026)
+- [x] `scripts/refactor_services.py` entfernt (unreferenziert, 22. Mai 2026)
+- [ ] `scripts/build-services.sh` + Makefile-Docker/k8s-Cluster (~15 Targets: `docker-build*`, `k8s-*`, `istio-install`, `deploy-*-k8s`; `services/` existiert nicht) — **separate Eigentümer-Entscheidung** über den Container-/k8s-Deployment-Pfad nötig
+- [x] CLAUDE.md-Realitäts-Korrektur eingefügt (Abschnitt 2.2, Phase-2-Status, Backend-Architektur — 22. Mai 2026)
+
+**Ergebnis:** Alle 6 Pakete entfernt — 97 Dateien, 32.850 LOC. `make gateway` + `make agent` nach erzwungenem Rebuild grün, `go vet ./cmd/... ./internal/... ./pkg/...` exit 0. Verbleibend in `internal/`: nur die 6 live verdrahteten Pakete (agent, dataretention, overlay-service, validation, version, vpn-service).
+
+> **Funktionserhalt:** Dieser Code ist in keinem Binary — Entfernen ändert das Laufzeitverhalten nicht. Verifiziert vor jeder Entfernung: 0 externe Importeur, kein `package main`, keine Build-/CI-Referenz, Build nach Entfernung grün (erzwungener Rebuild). Reversibilität: Git-History — solange nicht committet `git checkout -- <pfad>`, danach `git revert`. Keine Entfernung ohne explizite Freigabe (CLAUDE.md Regel 0).
+
+### 2.2 `cmd/gateway`-Monolith schrittweise entflechten
+
+623 flache Dateien, 5 davon >2000 Zeilen.
+
+- [ ] Domänen-Schnitte definieren (`/internal/gateway/{auth,ipsec,openvpn,wireguard,firewall,...}`)
+- [ ] Pro Domäne: Characterization Tests schreiben
+- [ ] Dateien **verschieben** und Packages bilden — Code nicht neu schreiben
+- [ ] Nach jeder Domäne: Build + Tests grün
+- [ ] Größte Dateien zuletzt, einzeln, mit besonderer Sorgfalt
+
+> **Funktionserhalt:** Dies ist explizit "Code splitten und reorganisieren — Funktionalität beibehalten" (CLAUDE.md). Kein Big-Bang. Eine Domäne pro Schritt, jeweils mit grünem Build + grünen Tests abgeschlossen. Keine Handler-Logik wird umgeschrieben, nur verschoben. Kein Endpoint verschwindet.
+
+### 2.3 CLAUDE.md mit der Realität abgleichen
+
+- [ ] Aussagen prüfen: "8 Microservices", "15+ Security-Tools CI-Pipeline"
+- [ ] Dokumentation auf den verifizierten Ist-Stand korrigieren
+
+> **Funktionserhalt:** Reine Doku-Korrektur, kein Code betroffen.
+
+---
+
+## TIER 3 — OPERATIVE PRODUKTIONSREIFE
+
+### 3.1 Regressions-Harness für die VPN-Datenebene
+
+Wiederkehrende Fehlerklassen: Exit-Namespace-Return-Routes, SetNamespace-Race, strongSwan-Split-Brain, IPSec-CA-NULL-Crash.
+
+- [ ] Automatisiertes Szenario-Harness: Namespaces, xfrm, Cross-Protokoll-Routing
+- [ ] Bekannte Fehlerklassen als Regressionstests abbilden
+- [ ] In CI vor jedem Release ausführen
+
+> **Funktionserhalt:** Rein additiv (Tests).
+
+### 3.2 Observability im Betrieb verifizieren
+
+- [ ] Prüfen, ob APM / OpenTelemetry-Tracing / zentrale Log-Aggregation deployed sind
+- [ ] Alerting einrichten/verifizieren (Erkennung vor dem Kunden)
+
+### 3.3 HA & Single-Points-of-Failure
+
+- [ ] Gateway-SPOF-Analyse
+- [ ] DB-HA / Read-Replica prüfen
+- [ ] Backup **und Restore** real testen
+- [ ] RTO/RPO-Drills (< 4 h / < 1 h laut CLAUDE.md)
+
+### 3.4 Gestaffeltes Agent-Rollout (Canary)
+
+- [ ] Ring-/Canary-Gruppen für Agent-Updates
+- [ ] Verifikation auf kleiner Gruppe vor globalem Rollout
+
+> **Funktionserhalt:** Erweitert den bestehenden Auto-Update-Mechanismus, ersetzt ihn nicht. Default-Verhalten ohne Gruppen-Konfiguration bleibt wie heute.
+
+### 3.5 DB-Migrations-Sicherheit
+
+- [ ] Rollback-Pfade für die 131 Migrationen prüfen
+- [ ] Migrationen vor Prod auf DB-Kopie testen (Pipeline-Schritt)
+
+### 3.6 Lasttest
+
+- [ ] Batcher-Zahlen (50/500 ms, 100/1 s) unter realer Last validieren
+- [ ] 1000+ gleichzeitige Clients (CLAUDE.md-Vorgabe)
+
+---
+
+## TIER 4 — AUDIT- & COMPLIANCE-FORMALIA
+
+- [ ] Drittanbieter-Pentest (externe Messlatte für SOC 2 / ISO 27001)
+- [ ] SOC-2/ISO-Evidenz: Access-Reviews, lückenloses Audit-Logging, geübte Incident-Response
+- [ ] GDPR: Data-Subject-Rights-API + Retention real durchsetzen und testen
+- [ ] Dependency-Scanning dauerhaft in CI (`govulncheck`, `npm audit`)
+
+---
+
+## 7. SEQUENZIERUNG & MEILENSTEINE
+
+| Meilenstein | Inhalt | Vorbedingung |
+|---|---|---|
+| **M1 — Sicher** | Tier 0 vollständig | — |
+| **M2 — Geprüft** | Tier 1 vollständig (CI-Gate ab sofort, parallel zu M1) | — |
+| **M3 — Sauber** | Tier 2 (2.1-Entscheidung früh, 2.2 inkrementell) | M2 (CI schützt den Refactor) |
+| **M4 — Betriebsfest** | Tier 3 | M1 |
+| **M5 — Auditierbar** | Tier 4 | M1–M4 |
+
+Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede weitere Änderung. Dann **Tier 0** der Reihe nach. Tier 2.2 (Monolith) erst, wenn CI + Coverage als Sicherheitsnetz stehen.
+
+---
+
+## 8. FORTSCHRITTS-TRACKING
+
+| ID | Maßnahme | Tier | Status | Notiz |
+|---|---|---|---|---|
+| 0.1 | Secrets-at-Rest | 0 | offen | |
+| 0.2 | gosec HIGH/MEDIUM → 0 | 0 | offen | 51 HIGH, 236 MEDIUM |
+| 0.3 | InsecureSkipVerify absichern | 0 | offen | 5 Stellen |
+| 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
+| 0.5 | JWT → httpOnly-Cookies | 0 | offen | Migration halbfertig |
+| 1.1 | CI-Quality-Gate | 1 | offen | aktuell kein Gate |
+| 1.2 | Test-Coverage 80 % | 1 | offen | ~11 % Dateien getestet |
+| 1.3 | Unhandled Errors | 1 | offen | 786× G104 |
+| 1.4 | SQL-Concat-Triage | 1 | offen | 27 Flags |
+| 2.1 | Toter Code: Entscheidung | 2 | in Arbeit | 6 Pakete + refactor_services.py entfernt; CLAUDE.md korrigiert; Docker/k8s-Makefile-Cluster offen |
+| 2.2 | Monolith entflechten | 2 | offen | 623 Dateien |
+| 2.3 | CLAUDE.md-Abgleich | 2 | offen | |
+| 3.1 | Regressions-Harness | 3 | offen | |
+| 3.2 | Observability verifizieren | 3 | offen | |
+| 3.3 | HA / SPOF | 3 | offen | |
+| 3.4 | Canary-Rollout | 3 | offen | |
+| 3.5 | Migrations-Sicherheit | 3 | offen | 131 Migrationen |
+| 3.6 | Lasttest | 3 | offen | |
+| 4.x | Audit-Formalia | 4 | offen | |
+
+**Legende:** offen · in Arbeit · in Review · abgeschlossen
