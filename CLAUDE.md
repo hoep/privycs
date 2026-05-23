@@ -338,6 +338,12 @@ Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivi
 ### **AKTUELLER STATUS (27. August 2025)**
 
 **PHASE 1 FOUNDATION: FULLY COMPLETED ✅**
+
+> **REALITÄTS-KORREKTUR (23. Mai 2026):** Die folgenden Phase-1-Behauptungen sind historische Momentaufnahmen (August 2025) und stimmen so nicht mit dem heutigen Ist-Stand überein:
+> - **"A+ Security Grade mit 95 % GDPR Compliance erreicht"** — beides nicht extern auditiert. Real laufendes Security-Hardening: `docs/production_readiness_plan.md` (Tier 0 abgeschlossen 22.–23. Mai 2026: Secrets-at-Rest, gosec HIGH/MEDIUM = 0, InsecureSkipVerify dokumentiert, Agent-Update-Signierung Transition-Mode, JWT httpOnly-Cookies Server-seitig). Externer Pentest steht aus (Plan §4).
+> - **"Enterprise CI/CD Pipeline OPERATIONAL: 15+ security tools, SAST/DAST, blue-green deployments"** — die heute aktive `.github/workflows/ci.yml` (Plan §1.1, 22. Mai 2026) fährt `make build-all` + `go vet` + gofmt + `gosec` + `govulncheck` + `golangci-lint` (v2-Config) + `npm audit` + Frontend-Build/Tests. Kein SAST/DAST-Tooling, kein Blue-Green — diese Behauptungen sind aspirational, nicht implementiert. Action-Versionen alle auf Node-24-tauglich (`@v6`/`@v7`/`@v9`, GoReleaser v1 gepinnt).
+> - **"INFRA-001 Terraform Foundation"** und **"Kosteneinsparung 292 vs 800 USD/month"** — der Live-Stack ist gateway + agent + systemd PostgreSQL; weder Terraform noch das Container/k8s-Gerüst sind verdrahtet (`docs/production_readiness_plan.md` §2.1, Eigentümer-Entscheidung „behalten als potenzieller k8s-Pfad").
+
 - REPO-002: GitHub Branch Protection Strategy COMPLETED ✅
 - INFRA-001: Terraform Infrastructure Foundation COMPLETED ✅
 - CICD-001: GitHub Actions CI/CD Pipeline COMPLETED ✅

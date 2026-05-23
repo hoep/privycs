@@ -244,8 +244,7 @@ Sechs `internal/`-Pakete ohne externen Importeur (verifiziert 22. Mai 2026 — 0
 
 ### 2.3 CLAUDE.md mit der Realität abgleichen
 
-- [ ] Aussagen prüfen: "8 Microservices", "15+ Security-Tools CI-Pipeline"
-- [ ] Dokumentation auf den verifizierten Ist-Stand korrigieren
+- [x] **Aussagen geprüft + korrigiert (23. Mai 2026):** CLAUDE.md trägt jetzt drei REALITÄTS-KORREKTUR-Blöcke (8-Microservices-Architektur in §2.2 + Phase-2-„FULLY COMPLETED"-Liste seit der 2.1-Bereinigung am 22. Mai 2026, plus eine neue Phase-1-Korrektur: „A+ Security Grade / 95 % GDPR" sind nicht extern auditiert — real laufendes Hardening = Plan-Tier 0; „15+ security tools, SAST/DAST, blue-green" sind aspirational — die heute aktive ci.yml fährt make build-all + go vet + gofmt + gosec + govulncheck + golangci-lint + npm audit + Frontend-Build, kein SAST/DAST, kein Blue-Green; Terraform-„Foundation" und Kosteneinsparungs-Zahlen sind nicht verdrahtet/auditiert). ABSOLUTE REGELN bleiben verbindlich; Historie ist als Historie markiert.
 
 > **Funktionserhalt:** Reine Doku-Korrektur, kein Code betroffen.
 
@@ -333,7 +332,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | 1.4 | SQL-Concat-Triage | 1 | abgeschlossen | 29 Funde geprüft — alle parametrisiert/validiert, kein echtes Risiko |
 | 2.1 | Toter Code: Entscheidung | 2 | abgeschlossen | 6 Pakete + refactor_services.py entfernt (committet e5d482bb); CLAUDE.md korrigiert; Docker/k8s-Cluster: Eigentümer-Entscheidung "behalten" |
 | 2.2 | Monolith entflechten | 2 | offen | 623 Dateien |
-| 2.3 | CLAUDE.md-Abgleich | 2 | offen | |
+| 2.3 | CLAUDE.md-Abgleich | 2 | abgeschlossen | 3 REALITÄTS-KORREKTUR-Blöcke (Phase 1 / §2.2 / Phase 2); aspirational vs. implementiert klar getrennt |
 | 3.1 | Regressions-Harness | 3 | offen | |
 | 3.2 | Observability verifizieren | 3 | offen | |
 | 3.3 | HA / SPOF | 3 | offen | |
