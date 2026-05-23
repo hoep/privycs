@@ -44,7 +44,12 @@ func (h *PrometheusMetricsHandler) writeGatewayInfo(b *strings.Builder) {
 	info := version.GetInfo()
 	writeHelp(b, "privycs_build_info", "Build information for the Privycs gateway")
 	writeType(b, "privycs_build_info", "gauge")
-	fmt.Fprintf(b, "privycs_build_info{version=%q} 1\n", info)
+	// Conventional Prometheus build_info pattern: each component as its own
+	// label, value always 1. Previously this was a single %q on the Info
+	// struct, which Go formatted as `{"v1" "v2" "v3"}` -- not valid
+	// Prometheus label syntax and made the whole scrape fail to parse.
+	fmt.Fprintf(b, "privycs_build_info{version=%q,build=%q,commit=%q,build_time=%q,go_version=%q,platform=%q} 1\n",
+		info.Version, info.BuildNumber, info.GitCommit, info.BuildTime, info.GoVersion, info.Platform)
 
 	writeHelp(b, "privycs_gateway_up", "Whether the gateway is running (always 1)")
 	writeType(b, "privycs_gateway_up", "gauge")

@@ -264,6 +264,7 @@ Wiederkehrende Fehlerklassen: Exit-Namespace-Return-Routes, SetNamespace-Race, s
 
 ### 3.2 Observability im Betrieb verifizieren
 
+- [x] **Prometheus deployed (23. Mai 2026):** Prometheus 2.53.3 als systemd-Service installiert, `/etc/prometheus/prometheus.yml` mit Scrape-Job `privycs-gateway → localhost:8090/metrics` (alle 15 s). Live-Queries grün: `privycs_gateway_up`, `privycs_agents_connected` (=3), `privycs_users_total` (=70), `privycs_gateway_uptime_seconds`. Web-UI: `http://localhost:9090`. **Nebenbei einen echten Bug im Privycs-Exporter behoben:** `privycs_build_info` hatte das `version.Info`-Struct via Go `%q` formatiert → `version={"v" "b" "c" ...}` → invalid Prometheus label syntax → ganzer Scrape failed. Jetzt als konventionelles `privycs_build_info{version,build,commit,build_time,go_version,platform} 1` mit separaten Labels (`cmd/gateway/prometheus_metrics.go`).
 - [x] **Observability-Bestandsaufnahme (23. Mai 2026)** — verifiziert direkt am laufenden System:
   - **Prometheus-Endpunkt vorhanden:** `GET /metrics` (handler `PrometheusMetricsHandler` in `cmd/gateway/gateway_core_routes_public.go`) liefert **Prometheus-Exposition-Format** mit echten Business-Metriken: `privycs_build_info`, `privycs_gateway_up`, `privycs_gateway_uptime_seconds`, `privycs_agents_connected`/`_total`, `privycs_users_total`/`_connected`, etc. Hand-instrumentiert (kein `github.com/prometheus/client_golang`-Import), aber Format-kompatibel.
   - **Kein Prometheus-Server / Scraper:** Endpoint wird nirgends abgeholt — Metriken existieren, werden aber nicht persistiert/historisiert/grafisch dargestellt.
@@ -340,7 +341,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | 2.2 | Monolith entflechten | 2 | offen | 623 Dateien |
 | 2.3 | CLAUDE.md-Abgleich | 2 | abgeschlossen | 3 REALITÄTS-KORREKTUR-Blöcke (Phase 1 / §2.2 / Phase 2); aspirational vs. implementiert klar getrennt |
 | 3.1 | Regressions-Harness | 3 | offen | |
-| 3.2 | Observability verifizieren | 3 | in Arbeit | Bestand dokumentiert: Prometheus-Endpoint vorhanden aber ungescrapt; kein Tracing, keine Log-Aggregation, kein SRE-Alerting. Konkrete Deploy-/Tooling-Entscheidungen offen |
+| 3.2 | Observability verifizieren | 3 | in Arbeit | Prometheus deployed + Exporter-Bug fix (build_info-Label-Syntax); Tracing / Log-Aggregation / SRE-Alerting / Grafana noch offen |
 | 3.3 | HA / SPOF | 3 | offen | |
 | 3.4 | Canary-Rollout | 3 | offen | |
 | 3.5 | Migrations-Sicherheit | 3 | abgeschlossen | Squash zu `000_baseline_2026_05_23.up.sql` (Live-pg_dump, 263 Tabellen), 131 Vorgänger nach `migrations/historical/`, golang-migrate-Konvention, `scripts/migrate.sh` weiter nutzbar (`force 0` für Bestandsinstall); CI-Job applies 1 statt 123 Dateien |
