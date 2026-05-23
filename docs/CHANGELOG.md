@@ -4,7 +4,39 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.1 (2026-05-23) -- Current Release
+## v0.9.0.2 (2026-05-23) -- Current Release
+
+### Security: cookie-first auth + enforced agent-update signatures
+
+Two small follow-ups that complete the v0.9.0.1 hardening foundations.
+No user-facing behaviour change.
+
+**Browser auth: cookie-first via the csrf-token signal (plan 0.5).**
+The frontend's central API client (`config/api.js`) now uses the
+JS-readable `csrf-token` cookie as the signal that the current
+session already lives on the HttpOnly auth-token cookie path. When
+that signal is present, the Bearer header is no longer attached --
+the request authenticates by cookie only. The localStorage Bearer
+fallback stays for pre-cookie-migration sessions, so **nobody is
+logged out** by the change. After all active sessions have rotated
+onto cookies, the localStorage path (and the ~30 view-level direct
+fetches that still read from it) can be removed.
+
+**Agent updates: signing enforcement turned on (plan 0.4).**
+With the entire connected fleet on v0.9.0.1 (which embeds the
+gateway's Ed25519 public key at build time), the `verify-and-log-only`
+transition is closed. From v0.9.0.2 onwards, agents that ship with an
+embedded pubkey REQUIRE a valid Ed25519 signature on every binary
+update -- a missing, malformed or non-verifying signature aborts the
+install. The SHA-256 check remains as a second integrity layer.
+Legacy builds without an embedded pubkey continue to install via
+SHA-256 only (they have no key to enforce against).
+
+Agent update required (agents auto-update). No schema change.
+
+---
+
+## v0.9.0.1 (2026-05-23)
 
 ### Production-readiness hardening (security + code quality)
 

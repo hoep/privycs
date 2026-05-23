@@ -196,11 +196,16 @@ export const apiRequest = async (url, options = {}) => {
       }
     }
 
-    // Authentication: prefer httpOnly cookies (automatic via credentials: 'include')
-    // Fallback: Bearer token from localStorage for backward compatibility during migration
-    const token = localStorage.getItem('auth-token')
-
-    // Read CSRF token from cookie for state-changing requests (double-submit pattern)
+    // Authentication strategy (plan 0.5):
+    //   - Cookie path (HttpOnly auth-token): automatic via credentials: 'include'.
+    //   - csrf-token cookie (NOT HttpOnly) is set alongside auth-token by every
+    //     login/refresh and is a reliable JS-readable signal that this browser
+    //     session already lives on the cookie path.
+    //   - The legacy Bearer header (from localStorage) is attached ONLY when the
+    //     csrf-token signal is ABSENT -- i.e. for pre-cookie-migration sessions
+    //     that still need the fallback. After all active sessions have rotated
+    //     onto cookies, this fallback (and every other
+    //     `localStorage.getItem('auth-token')` in the codebase) can go.
     const csrfToken = document.cookie.split('; ')
       .find(row => row.startsWith('csrf-token='))
       ?.split('=')[1] || ''
@@ -212,8 +217,12 @@ export const apiRequest = async (url, options = {}) => {
       ...options.headers
     }
 
-    if (token) {
-      headers.Authorization = `Bearer ${token}`
+    // Legacy Bearer fallback: only for sessions that pre-date the cookie migration.
+    if (!csrfToken) {
+      const token = localStorage.getItem('auth-token')
+      if (token) {
+        headers.Authorization = `Bearer ${token}`
+      }
     }
 
     // Merge options but ensure headers are not overwritten

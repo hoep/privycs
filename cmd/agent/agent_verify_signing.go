@@ -21,6 +21,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/hex"
+	"fmt"
 	"os"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -32,40 +33,54 @@ import (
 var agentSigningPubKeyHex string
 
 // verifyAgentBinarySignature checks the gateway's Ed25519 signature against
-// the downloaded binary at binaryPath. Result is logged; the function never
-// returns an error and never blocks the update (transition mode).
-func verifyAgentBinarySignature(binaryPath, sigB64 string) {
-	switch {
-	case sigB64 == "" && agentSigningPubKeyHex == "":
-		logger.Info("[AgentSign] no signature in update message and no embedded pubkey -- transition mode, accepting")
-		return
-	case sigB64 == "":
-		logger.Warning("[AgentSign] no signature in update message (gateway not signing yet?) -- transition mode, accepting")
-		return
-	case agentSigningPubKeyHex == "":
-		logger.Info("[AgentSign] signature provided but this agent build has no embedded pubkey -- transition mode, skipping verification")
-		return
+// the downloaded binary at binaryPath. Plan 0.4 ENFORCE mode (since v0.9.0.2):
+//
+//   - Agents built WITHOUT an embedded pubkey (legacy v0.9.0.0 and earlier)
+//     skip verification with an info log. Enforcement cannot apply -- they
+//     have no key to verify against. These agents continue to install via
+//     SHA-256 only, exactly as before signing was wired up.
+//
+//   - Agents WITH an embedded pubkey require a valid signature on every
+//     update. Missing, malformed, or non-verifying signature -> the
+//     function returns an error and the caller aborts the install. The
+//     gateway must sign every published binary (which it does: see
+//     cmd/gateway/agent_signing.go lazy-init + cached signing).
+func verifyAgentBinarySignature(binaryPath, sigB64 string) error {
+	// Legacy build without an embedded pubkey: no enforcement possible.
+	if agentSigningPubKeyHex == "" {
+		if sigB64 == "" {
+			logger.Info("[AgentSign] no signature and no embedded pubkey -- legacy agent build, skipping verification (SHA-256 still applies)")
+		} else {
+			logger.Info("[AgentSign] signature provided but this agent build has no embedded pubkey -- legacy build, skipping verification")
+		}
+		return nil
 	}
 
+	// Signing-capable build: enforce.
+	if sigB64 == "" {
+		logger.Error("[AgentSign] update has NO signature but this agent enforces signing -- rejecting install")
+		return fmt.Errorf("agent-update lacks an Ed25519 signature (this agent enforces signing; gateway misconfigured?)")
+	}
 	pub, err := hex.DecodeString(agentSigningPubKeyHex)
 	if err != nil || len(pub) != ed25519.PublicKeySize {
-		logger.Warning("[AgentSign] embedded pubkey is not a valid Ed25519 key (%d bytes, err=%v) -- transition mode, skipping verification", len(pub), err)
-		return
+		logger.Error("[AgentSign] embedded pubkey is invalid (%d bytes, err=%v) -- rejecting for safety", len(pub), err)
+		return fmt.Errorf("embedded agent-signing pubkey is invalid (%d bytes)", len(pub))
 	}
 	sig, err := base64.StdEncoding.DecodeString(sigB64)
 	if err != nil || len(sig) != ed25519.SignatureSize {
-		logger.Warning("[AgentSign] update message carries an invalid Ed25519 signature (%d bytes, err=%v) -- transition mode, accepting (would block in enforce mode)", len(sig), err)
-		return
+		logger.Error("[AgentSign] update signature is malformed (%d bytes, err=%v) -- rejecting", len(sig), err)
+		return fmt.Errorf("update signature is malformed (%d bytes)", len(sig))
 	}
 	// #nosec G304 -- binaryPath is the just-downloaded agent-update temp file managed by this process
 	data, err := os.ReadFile(binaryPath)
 	if err != nil {
-		logger.Warning("[AgentSign] read binary for signature verification failed: %v -- transition mode, accepting", err)
-		return
+		logger.Error("[AgentSign] read binary for verification failed: %v -- rejecting", err)
+		return fmt.Errorf("read update binary for signature verification: %w", err)
 	}
 	if !ed25519.Verify(ed25519.PublicKey(pub), data, sig) {
-		logger.Warning("[AgentSign] SIGNATURE INVALID -- transition mode, accepting (would block in enforce mode); investigate the gateway's signing key configuration")
-		return
+		logger.Error("[AgentSign] SIGNATURE INVALID against the pinned gateway pubkey -- rejecting install")
+		return fmt.Errorf("update signature does not verify against the pinned gateway pubkey")
 	}
 	logger.Info("[AgentSign] Ed25519 signature verified against the pinned gateway pubkey")
+	return nil
 }

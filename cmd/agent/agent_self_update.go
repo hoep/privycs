@@ -510,9 +510,13 @@ func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum st
 	}
 	logger.Info("Checksum verified: %s", actualChecksum)
 
-	// Plan 0.4 transition mode: verify the Ed25519 signature if present and
-	// the agent build pins a pubkey. Log-only -- never blocks the install.
-	verifyAgentBinarySignature(tmpPath, signature)
+	// Plan 0.4 ENFORCE mode: verify the Ed25519 signature against the
+	// embedded pinned gateway pubkey. Legacy builds (no embedded pubkey)
+	// skip verification with an info log; signing-capable builds reject
+	// any update without a valid signature.
+	if err := verifyAgentBinarySignature(tmpPath, signature); err != nil {
+		return fmt.Errorf("agent-update signature verification failed: %w", err)
+	}
 
 	// Verify file size if provided
 	if expectedSize > 0 && written != expectedSize {
