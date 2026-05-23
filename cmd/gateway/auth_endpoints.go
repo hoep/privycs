@@ -160,13 +160,24 @@ func (ae *AuthEndpoints) HandleRefreshToken(w http.ResponseWriter, r *http.Reque
 		RefreshToken string `json:"refresh_token"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&refreshReq); err != nil {
-		ae.sendBadRequest(w, "Invalid JSON format")
-		return
+	// Body is optional during the cookie migration (plan 0.5) -- a missing or
+	// empty body is fine if the refresh-token cookie is present.
+	if r.ContentLength > 0 {
+		if err := json.NewDecoder(r.Body).Decode(&refreshReq); err != nil {
+			ae.sendBadRequest(w, "Invalid JSON format")
+			return
+		}
+	}
+
+	// Fallback: read refresh-token from the httpOnly cookie that HandleLogin sets.
+	if refreshReq.RefreshToken == "" {
+		if cookie, err := r.Cookie("refresh-token"); err == nil && cookie.Value != "" {
+			refreshReq.RefreshToken = cookie.Value
+		}
 	}
 
 	if refreshReq.RefreshToken == "" {
-		ae.sendBadRequest(w, "Refresh token is required")
+		ae.sendBadRequest(w, "Refresh token is required (body refresh_token field or refresh-token cookie)")
 		return
 	}
 
@@ -180,6 +191,34 @@ func (ae *AuthEndpoints) HandleRefreshToken(w http.ResponseWriter, r *http.Reque
 		logger.Info("Token refresh error: %v", err)
 		ae.sendUnauthorized(w, "Invalid refresh token")
 		return
+	}
+
+	// Rotate httpOnly cookies on successful refresh (plan 0.5).
+	if loginResp.Success && loginResp.Token != "" {
+		cookieDomain := ae.getCookieDomain(r)
+		isSecure := r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+		http.SetCookie(w, &http.Cookie{
+			Name:     "auth-token",
+			Value:    loginResp.Token,
+			Domain:   cookieDomain,
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   isSecure,
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   86400,
+		})
+		if loginResp.RefreshToken != "" {
+			http.SetCookie(w, &http.Cookie{
+				Name:     "refresh-token",
+				Value:    loginResp.RefreshToken,
+				Domain:   cookieDomain,
+				Path:     "/api/v1/auth/refresh",
+				HttpOnly: true,
+				Secure:   isSecure,
+				SameSite: http.SameSiteStrictMode,
+				MaxAge:   604800,
+			})
+		}
 	}
 
 	// Return refresh response

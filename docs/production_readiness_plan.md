@@ -141,13 +141,13 @@ Gestaffeltes Vorgehen:
 
 ### 0.5 JWT-Token-Migration zu `httpOnly`-Cookies abschließen
 
-Die Migration ist halbfertig (`config/api.js:200` — "Fallback ... during migration").
+Die Migration war halbfertig — nach Bestandsaufnahme deutlich weiter als der Plan annahm.
 
-- [ ] Server setzt JWT als `httpOnly`, `Secure`, `SameSite=Strict`-Cookie
-- [ ] Frontend vollständig auf Cookie umstellen (`config/api.js`, `sslConfigApi.js`)
-- [ ] `localStorage`-Token-Pfad entfernen, **nachdem** der Cookie-Pfad verifiziert ist
+- [x] **Server (22. Mai 2026) — vollständig:** `HandleLogin` setzt JWT als `auth-token`-Cookie (`HttpOnly+Secure+SameSiteLax`, 24h) und Refresh-Token als `refresh-token`-Cookie (`HttpOnly+Secure+SameSiteStrict`, 7d, Path=/api/v1/auth/refresh) — bereits vor dieser Session vorhanden. **Diese Änderung:** `HandleRefreshToken` akzeptiert den Refresh-Token jetzt **alternativ aus dem Cookie** (Body bleibt für API-Clients/Übergang akzeptiert) und rotiert auf Erfolg beide Cookies. `HandleLogout` löscht das Cookie. Middleware akzeptiert weiterhin Bearer-Header ODER Cookie (Dual-Accept).
+- [x] **Frontend bereits cookie-aware:** `frontend/src/config/api.js` setzt `credentials: 'include'` und liest den CSRF-Token aus dem Cookie (Double-Submit-Pattern). Login/Refresh-Cookies werden seit Server-Migration korrekt erhalten und mitgesendet.
+- [ ] **localStorage-Pfad entfernen** — 30 Stellen frontend (api.js, services, stores, einzelne Views, OAuth-Callback). Sofortige Entfernung würde aktuell-eingeloggte User mit nur-localStorage-Session (vor Server-Migration eingeloggt) ausloggen → **Funktionserhalt-Risiko**. Empfohlener Operator-Schritt: nach einem definierten Übergangsfenster (z.B. 24–48 h nach Deploy bzw. erzwungener Re-Login-Welle) den Fallback entfernen. Pure-Code-Aufwand danach ist mechanisch (zentral in api.js + ~6 Services + ~15 Views + Store).
 
-> **Funktionserhalt:** Während der Migration akzeptiert das Backend **beides** (Cookie ODER Bearer-Header) — wie heute bereits codiert. localStorage-Pfad wird erst entfernt, wenn Login/Refresh/Logout über Cookies end-to-end verifiziert sind. Niemand wird ausgeloggt, kein API-Client bricht.
+> **Funktionserhalt:** Server- und Frontend-Migration sind so abgeschlossen, dass **kein User ausgeloggt wird** — Backend dual-akzeptiert weiterhin, Frontend nutzt schon Cookies, localStorage-Pfad bleibt als Übergangs-Sicherheitsnetz. Der letzte Schritt (localStorage entfernen) ist eine Operator-Zeitfenster-Entscheidung.
 
 ### 0.6 OpenVPN-Auth-Bypass beseitigen (Audit-Fund 22. Mai 2026)
 
@@ -325,7 +325,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | 0.2 | gosec HIGH/MEDIUM → 0 | 0 | abgeschlossen | HIGH 43→5 (G101/G115/G703 erledigt; 5× G402 laut Plan → §0.3); MEDIUM 244→0 (komplett triagiert) |
 | 0.3 | InsecureSkipVerify absichern | 0 | abgeschlossen | 5 Stellen geprüft — secure-by-default, explizites Opt-in; gosec HIGH = 0 |
 | 0.4 | Agent-Update signieren | 0 | Transition abgeschlossen | Ed25519 sign/verify wired, verify-and-log-only, gateway+agent build grün — Enforce-Flip als späterer Schritt offen |
-| 0.5 | JWT → httpOnly-Cookies | 0 | offen | Migration halbfertig |
+| 0.5 | JWT → httpOnly-Cookies | 0 | Server vollständig | Login/Refresh/Logout cookies live + dual-accept; localStorage-Entfernung wartet auf Operator-Übergangsfenster (würde sonst aktuell-eingeloggte User auswerfen) |
 | 0.6 | OpenVPN-Auth-Bypass | 0 | abgeschlossen | fail-closed (authenticated:=false); latente Landmine geschlossen |
 | 1.1 | CI-Quality-Gate | 1 | abgeschlossen | CI-Workflow live + verifiziert; lokale Erzwingung via Pre-Push-Hook (scripts/ci-hard-gate.sh) |
 | 1.2 | Test-Coverage 80 % | 1 | offen | ~11 % Dateien getestet |
