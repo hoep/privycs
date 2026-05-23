@@ -286,6 +286,7 @@ func (am *AuthMiddleware) CORSMiddleware(next http.HandlerFunc) http.HandlerFunc
 var rateLimitBuckets sync.Map // map[string]*rateBucket
 
 type rateBucket struct {
+	mu      sync.Mutex
 	count   int
 	resetAt time.Time
 }
@@ -314,14 +315,23 @@ func (am *AuthMiddleware) rateLimitHandler(next http.HandlerFunc, maxReqs int, w
 		val, _ := rateLimitBuckets.LoadOrStore(ip, &rateBucket{count: 0, resetAt: now.Add(window)})
 		bucket := val.(*rateBucket)
 
+		// All reads and writes of count/resetAt happen under bucket.mu.
+		// sync.Map protects the map's identity layer but not the per-bucket
+		// fields, which are read and written by every request from a given
+		// IP. Without this lock the race detector trips immediately, and in
+		// production the count++ would lose updates under load.
+		bucket.mu.Lock()
 		if now.After(bucket.resetAt) {
 			bucket.count = 0
 			bucket.resetAt = now.Add(window)
 		}
-
 		bucket.count++
-		if bucket.count > maxReqs {
-			w.Header().Set("Retry-After", fmt.Sprintf("%d", int(bucket.resetAt.Sub(now).Seconds())))
+		over := bucket.count > maxReqs
+		retryAfter := int(bucket.resetAt.Sub(now).Seconds())
+		bucket.mu.Unlock()
+
+		if over {
+			w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfter))
 			respondWithError(w, http.StatusTooManyRequests, "Rate limit exceeded", nil)
 			return
 		}
