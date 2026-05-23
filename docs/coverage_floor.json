@@ -7,7 +7,7 @@
     "tolerance_pp": "0.5 above 5% threshold; 0.0 below",
     "enforcement": "CI compares per-package coverage to this floor; fails if measured < floor",
     "total_baseline_pct": 8.6,
-    "package_count": 49
+    "package_count": 50
   },
   "packages": {
     "github.com/hoep/privycs/cmd/agent": 5.0,
@@ -58,6 +58,7 @@
     "github.com/hoep/privycs/pkg/proto/security/v1": 0.0,
     "github.com/hoep/privycs/pkg/proto/user/v1": 0.0,
     "github.com/hoep/privycs/pkg/proto/worker/v1": 0.0,
-    "github.com/hoep/privycs/pkg/security": 87.6
+    "github.com/hoep/privycs/pkg/security": 87.6,
+    "github.com/hoep/privycs/pkg/testutil": 77.9
   }
 }

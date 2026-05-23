@@ -96,15 +96,25 @@ Die Testlaufkette muss erstmal grün sein, sonst ist jede Coverage-Zahl Müll.
 
 Vor dem Mass-Writing brauchen wir wiederverwendbare Bausteine.
 
+**Erste Lieferung (commit ab Phase B):** `pkg/testutil` neu angelegt. Bewusst nicht im `internal/`-Baum, damit cmd/agent + cmd/gateway + pkg/* importieren können.
+
+- [x] **`testutil.CommandRunner`** — Interface (Run, RunCombined) plus
+  `testutil.OSCommandRunner` (Produktiv-Impl, exec.CommandContext) und
+  `testutil.FakeCommandRunner` (FIFO-Stub-Queue, History-Recording, FailOpen-
+  Modus, threadsicher). Zero call-site migration -- Phase D-F-Tests akzeptieren
+  die Interface direkt. Coverage 78.4 % aus eigenen Tests.
+- [x] **`testutil.NewSQLMock(t)` / `NewSQLMockExact(t)`** — go-sqlmock-Wrapper
+  mit `t.Cleanup`-Hook und `QueryMatcherRegexp` als Default (das einzig
+  brauchbare Default für eine Codebase, die SQL dynamisch baut). Plus
+  `MustQuoteIdent` für gemischte-Case-Bezeichner.
 - [ ] **Repository-Interfaces** für die 6 Top-Domänen anlegen (`AgentRepository`, `IPSecRepository`, `OpenVPNRepository`, `WireGuardRepository`, `UserRepository`, `OverlayRepository`) — leer, nur die Signaturen, plus eine `*sqlImpl`-Struktur, die `*sql.DB` wrappt. Noch keine Migration der Call-Sites.
-- [ ] **Test-Helpers** (im selben Package, kein zentraler `testutil`):
+- [ ] **Domain-spezifische Helpers** im jeweiligen Package:
   - `newFakeAgent(t, opts...) *AgentConnection` — in-memory Agent-Stub
-  - `newGatewayForTest(t) *Gateway` — Gateway mit allen Sub-Components als nil/fake, ready für isolierte Method-Tests
-  - `mustEncryptKey(t, km, plain) string` — Convenience für die §0.1-Verschlüsselungspfade
+  - `newGatewayForTest(t) *Gateway` — Gateway mit allen Sub-Components als nil/fake
+  - `mustEncryptKey(t, km, plain) string` — §0.1-Verschlüsselungspfade
   - `tlsCertPair(t) (certPEM, keyPEM string)` — Ed25519/EC für PKI-Tests
-- [ ] **sqlmock-Pattern dokumentieren** — eine Referenz-Test-Datei (z.B. `agent_repository_test.go`) als „so machen wir das" zeigen
 - [ ] **httptest-Pattern dokumentieren** — eine Referenz für Handler-Tests
-- [ ] **`exec.Command`-Mock** — interface `commandRunner` in `pkg/exec/runner.go` einführen, default `osRunner`, Fake `recordingRunner` für Tests. Migrationspfad: `cmd/agent/exec_helper.go::execCommand` ruft den Runner.
+- [ ] **Migration `cmd/agent/exec_helper.go`** auf `testutil.CommandRunner` — opt-in, keine Bulk-Refactoring-Welle.
 
 **Acceptance:** 1 Referenz-Test pro Pattern (Repository, Handler, Command-Runner) grün; Test-Helpers in mindestens 2 Tests genutzt; Repository-Interfaces compilieren (auch wenn noch nicht genutzt).
 
