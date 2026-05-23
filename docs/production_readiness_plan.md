@@ -283,8 +283,8 @@ Wiederkehrende Fehlerklassen: Exit-Namespace-Return-Routes, SetNamespace-Race, s
 
 ### 3.5 DB-Migrations-Sicherheit
 
-- [ ] Rollback-Pfade für die 131 Migrationen prüfen
-- [ ] Migrationen vor Prod auf DB-Kopie testen (Pipeline-Schritt)
+- [~] **Rollback-Pfade survey (23. Mai 2026):** 133 SQL-Dateien in `migrations/` mit **zwei kollidierenden Konventionen**: 8× `000xxx_*.up.sql/.down.sql` (golang-migrate-Konvention) + 125× `<num>_<name>.sql` (neuere Form, **ohne** Down-Files). `scripts/migrate.sh` ruft den `golang-migrate`-CLI auf — der erkennt nur die 8 alten Dateien. Die 125+ neueren Migrationen werden faktisch außerhalb des `scripts/migrate.sh`-Pfads angewendet (vermutlich manuell per `psql -f`) und haben **keinen Rollback-Pfad** außer PITR-Recovery. **Eigentümer-Entscheidung offen:** entweder die 125 neueren Migrationen auf golang-migrate-Konvention bringen (Rename + `.down.sql` ergänzen), oder eine zweite Tooling-Schiene dokumentieren und `scripts/migrate.sh` darauf erweitern. Pre-Prod-Rollback-Strategie sollte explizit dokumentiert werden (PITR vs. Down-Migrations).
+- [x] **Migrationen vor Prod auf DB-Kopie testen (CI-Step, 23. Mai 2026):** Neuer non-blocking `migrations`-Job in `.github/workflows/ci.yml` startet einen frischen `postgres:16` als Service und wendet alle UP-Migrationen in `sort -V`-Reihenfolge an (`.down.sql` übersprungen, `cleanup_ufw_data.sql` als letztes), `ON_ERROR_STOP=1` — schlägt fehl, wenn eine Migration nicht sauber gegen die leere DB läuft. Zusätzlich verifiziert die Job, dass nach allen Migrationen Tabellen im `public`-Schema existieren. Soft-Gate bis die Konventions-Aufspaltung in 3.5.1 geklärt ist.
 
 ### 3.6 Lasttest
 
@@ -298,7 +298,7 @@ Wiederkehrende Fehlerklassen: Exit-Namespace-Return-Routes, SetNamespace-Race, s
 - [ ] Drittanbieter-Pentest (externe Messlatte für SOC 2 / ISO 27001)
 - [ ] SOC-2/ISO-Evidenz: Access-Reviews, lückenloses Audit-Logging, geübte Incident-Response
 - [ ] GDPR: Data-Subject-Rights-API + Retention real durchsetzen und testen
-- [ ] Dependency-Scanning dauerhaft in CI (`govulncheck`, `npm audit`)
+- [x] **Dependency-Scanning dauerhaft in CI** (abgeschlossen via §1.1, 22. Mai 2026): `govulncheck` (Go-Modul-Vulns) und `npm audit --audit-level=high` (Frontend) laufen in der `security`/`frontend`-Jobs von `.github/workflows/ci.yml` bei jedem Push/PR auf `main`. Aktuell als SOFT-Gate (`continue-on-error: true`) bis Befunde durchgearbeitet sind — der Scan läuft und meldet, blockiert noch nicht.
 
 ---
 
@@ -337,8 +337,8 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | 3.2 | Observability verifizieren | 3 | offen | |
 | 3.3 | HA / SPOF | 3 | offen | |
 | 3.4 | Canary-Rollout | 3 | offen | |
-| 3.5 | Migrations-Sicherheit | 3 | offen | 131 Migrationen |
+| 3.5 | Migrations-Sicherheit | 3 | in Arbeit | CI-Step für frische DB-Anwendung der 133 Migrationen aktiv (non-blocking, §3.5); Rollback-/Naming-Aufspaltung (8 golang-migrate vs 125 plain SQL) als Eigentümer-Entscheidung offen |
 | 3.6 | Lasttest | 3 | offen | |
-| 4.x | Audit-Formalia | 4 | offen | |
+| 4.x | Audit-Formalia | 4 | teilweise | 4.4 Dep-Scanning live via §1.1 (govulncheck + npm audit); 4.1 externer Pentest, 4.2 SOC-2/ISO-Evidenz, 4.3 GDPR-DSR offen |
 
 **Legende:** offen · in Arbeit · in Review · abgeschlossen

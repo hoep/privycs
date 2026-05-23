@@ -139,3 +139,55 @@ jobs:
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
           govulncheck ./...
+
+  migrations:
+    name: DB Migrations apply cleanly (non-blocking -- plan 3.5)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: privycs
+          POSTGRES_PASSWORD: ci_test_pass
+          POSTGRES_DB: privycs_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Apply all SQL migrations in order against a fresh DB
+        env:
+          PGPASSWORD: ci_test_pass
+        run: |
+          # Two naming conventions are present in migrations/:
+          #   - 000024_*.up.sql / 000024_*.down.sql (golang-migrate, 8 files)
+          #   - 136_*.sql, 137_*.sql ...            (newer convention, 125+)
+          # .down.sql files are intentionally skipped (rollback scope).
+          # cleanup_ufw_data.sql has no number prefix and naturally sorts last
+          # under -V (a data-only cleanup, appropriate to apply at the end).
+          set -e
+          files=$(ls migrations/*.sql | grep -v '\.down\.sql$' | sort -V)
+          echo "Will apply $(echo "$files" | wc -l) migration(s)."
+          echo "$files" | while read f; do
+            echo "  -> $f"
+            psql -h localhost -U privycs -d privycs_test \
+              -v ON_ERROR_STOP=1 -f "$f" >/dev/null || {
+                echo "FAILED at: $f"
+                exit 1
+              }
+          done
+          echo "All migrations applied successfully against fresh PostgreSQL 16."
+      - name: Verify table count
+        env:
+          PGPASSWORD: ci_test_pass
+        run: |
+          n=$(psql -h localhost -U privycs -d privycs_test -tAc \
+              "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public'")
+          echo "Public tables after migrations: $n"
+          test "$n" -gt 0 || { echo "No tables created -- migrations did not apply"; exit 1; }
