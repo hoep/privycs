@@ -17,7 +17,7 @@
     "github.com/hoep/privycs/cmd/agent/infrastructure/vpn": 56.7,
     "github.com/hoep/privycs/cmd/agent/infrastructure/wireguard": 58.7,
     "github.com/hoep/privycs/cmd/doh-proxy": 63.8,
-    "github.com/hoep/privycs/cmd/gateway": 7.9,
+    "github.com/hoep/privycs/cmd/gateway": 8.2,
     "github.com/hoep/privycs/cmd/gateway/workers": 22.2,
     "github.com/hoep/privycs/internal/agent/command": 82.6,
     "github.com/hoep/privycs/internal/agent/config": 19.9,
