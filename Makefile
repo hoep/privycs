@@ -370,6 +370,9 @@ test-unit: ## Run unit tests only
 test-integration: ## Run integration tests only
 	go test -v -run Integration -race ./...
 
+test-coverage-floor: ## Phase H ratchet -- fail if any package regressed below docs/coverage_floor.json
+	@./scripts/check_coverage_floor.sh
+
 benchmark: ## Run benchmarks
 	go test -bench=. -benchmem ./...
 

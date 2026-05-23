@@ -1,0 +1,66 @@
+# Coverage Baseline -- 2026-05-23 (Phase B of docs/test_coverage_plan.md)
+# Source: go test -short -coverprofile -covermode=atomic ./...
+# Total: 8.6% statements across the project
+# Format: <package> <coverage%>
+#
+# Packages excluded from CI floor enforcement (see coverage_floor.json):
+#   * Anything under frontend/ (npm-managed Go bits, not our code)
+#   * cmd/test_geo, cmd/hashgen (developer scripts)
+#
+github.com/hoep/privycs/internal/version                                       100.0%
+github.com/hoep/privycs/internal/validation                                     98.9%
+github.com/hoep/privycs/internal/agent/domain/entities                          95.7%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/adapters            88.8%
+github.com/hoep/privycs/pkg/security                                            88.1%
+github.com/hoep/privycs/cmd/agent/infrastructure/timeseries                     80.0%
+github.com/hoep/privycs/internal/dataretention/domain/entities                  78.9%
+github.com/hoep/privycs/internal/vpn-service/domain/entities                    74.5%
+github.com/hoep/privycs/cmd/agent/infrastructure/wireguard                      59.2%
+github.com/hoep/privycs/cmd/agent/infrastructure/vpn                            57.2%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/systemd             53.5%
+github.com/hoep/privycs/pkg/config                                              51.3%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/config              47.1%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/monitoring          39.2%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/openvpn             36.5%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/system              36.5%
+github.com/hoep/privycs/internal/vpn-service/application/usecases               35.8%
+github.com/hoep/privycs/pkg/logger                                              32.2%
+github.com/hoep/privycs/internal/overlay-service/infrastructure/parser          28.6%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/networking          25.3%
+github.com/hoep/privycs/internal/dataretention/application/usecases             24.4%
+github.com/hoep/privycs/cmd/gateway/workers                                     22.7%
+github.com/hoep/privycs/internal/agent/config                                   20.4%
+github.com/hoep/privycs/internal/vpn-service/test_helpers                       19.4%
+github.com/hoep/privycs/internal/agent/metrics                                  19.2%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/advanced            18.9%
+github.com/hoep/privycs/internal/agent/command                                  16.9%
+github.com/hoep/privycs/internal/agent/connection                                6.2%
+github.com/hoep/privycs/cmd/agent                                                5.5%
+github.com/hoep/privycs/cmd/gateway                                              5.1%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/dns                  0.5%
+github.com/hoep/privycs/cmd/agent/infrastructure/openvpn                         0.0%
+github.com/hoep/privycs/cmd/doh-proxy                                            0.0%
+github.com/hoep/privycs/cmd/hashgen                                              0.0%
+github.com/hoep/privycs/cmd/privycs-connect                                      0.0%
+github.com/hoep/privycs/cmd/test_geo                                             0.0%
+github.com/hoep/privycs/frontend/node_modules/flatted/golang/pkg/flatted         0.0%
+github.com/hoep/privycs/internal/dataretention/application/services              0.0%
+github.com/hoep/privycs/internal/dataretention/domain/repositories               0.0%
+github.com/hoep/privycs/internal/dataretention/infrastructure/persistence        0.0%
+github.com/hoep/privycs/internal/dataretention/interfaces/http                   0.0%
+github.com/hoep/privycs/internal/overlay-service/application/services            0.0%
+github.com/hoep/privycs/internal/overlay-service/application/use_cases           0.0%
+github.com/hoep/privycs/internal/overlay-service/domain/entities                 0.0%
+github.com/hoep/privycs/internal/overlay-service/domain/value_objects            0.0%
+github.com/hoep/privycs/internal/overlay-service/infrastructure/config           0.0%
+github.com/hoep/privycs/internal/overlay-service/infrastructure/persistence      0.0%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/performance          0.0%
+github.com/hoep/privycs/internal/vpn-service/infrastructure/wireguard            0.0%
+github.com/hoep/privycs/pkg/proto/common/v1                                      0.0%
+github.com/hoep/privycs/pkg/proto/security/v1                                    0.0%
+github.com/hoep/privycs/pkg/proto/user/v1                                        0.0%
+github.com/hoep/privycs/pkg/proto/worker/v1                                      0.0%
+
+# Packages with measurable coverage: 31
+# Packages at 0%: 22
+# Median (non-zero): 36.5%
