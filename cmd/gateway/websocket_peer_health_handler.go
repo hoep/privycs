@@ -116,16 +116,16 @@ func queryCurrentHealthStatus(ctx context.Context, db *sql.DB, exitType, peerNam
 			  )
 		`, peerName, agentID).Scan(&status)
 		if err != nil && peerID > 0 {
-			db.QueryRowContext(ctx, `
+			_ = db.QueryRowContext(ctx, `
 				SELECT COALESCE(health_status, 'unknown') FROM wireguard_peers WHERE id = $1
 			`, peerID).Scan(&status)
 		}
 	case "openvpn":
-		db.QueryRowContext(ctx, `
+		_ = db.QueryRowContext(ctx, `
 			SELECT COALESCE(health_status, 'unknown') FROM openvpn_overlay_exits WHERE exit_name = $1
 		`, peerName).Scan(&status)
 	case "ipsec":
-		db.QueryRowContext(ctx, `
+		_ = db.QueryRowContext(ctx, `
 			SELECT COALESCE(health_status, 'unknown') FROM ipsec_overlay_exits WHERE exit_name = $1
 		`, peerName).Scan(&status)
 	}

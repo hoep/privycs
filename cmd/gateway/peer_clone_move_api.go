@@ -78,7 +78,7 @@ func (g *Gateway) HandlePeerCloneMovePreview(w http.ResponseWriter, r *http.Requ
 
 		// Check duplicate public key
 		var existingCount int
-		db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
+		_ = db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
 			target.ID, src.PublicKey).Scan(&existingCount)
 		if existingCount > 0 {
 			items = append(items, previewItem{
@@ -146,7 +146,7 @@ func (g *Gateway) HandlePeerCloneMovePreview(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"mode":             req.Mode,
 		"target_interface": target.InterfaceName,
 		"target_agent":     target.AgentID,
@@ -182,7 +182,7 @@ func (g *Gateway) HandlePeerCloneMoveExecute(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 // executePeerCloneMoveWithReassign wraps executePeerCloneMove with IP reassignment support
@@ -309,7 +309,7 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 
 	// Check duplicate public key
 	var existingCount int
-	db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
+	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
 		target.ID, src.PublicKey).Scan(&existingCount)
 	if existingCount > 0 {
 		result.Status = "error"
@@ -500,7 +500,7 @@ func (g *Gateway) handleNonWGPreview(ctx context.Context, w http.ResponseWriter,
 				item.TargetIP = src.AssignedIP
 				item.SourceAgent = src.AgentID
 				var cnt int
-				db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND client_name = $2`,
+				_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND client_name = $2`,
 					target.ID, src.ClientName).Scan(&cnt)
 				if cnt > 0 {
 					item.Status = "error"
@@ -520,7 +520,7 @@ func (g *Gateway) handleNonWGPreview(ctx context.Context, w http.ResponseWriter,
 				item.TargetIP = src.VirtualIP
 				item.SourceAgent = src.AgentID
 				var cnt int
-				db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
+				_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
 					target.ID, src.ConnectionName).Scan(&cnt)
 				if cnt > 0 {
 					item.Status = "error"
@@ -535,7 +535,7 @@ func (g *Gateway) handleNonWGPreview(ctx context.Context, w http.ResponseWriter,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"mode":             req.Mode,
 		"protocol":         req.Protocol,
 		"target_interface": target.InterfaceName,

@@ -178,7 +178,7 @@ func (h *WebAccessAPIHandler) HandleTriggerHealthCheck(w http.ResponseWriter, r 
 	}
 	// Record in health history
 	db := h.gateway.connectionPool.GetDB()
-	db.ExecContext(r.Context(), `INSERT INTO web_access_health_history (resource_id, status, response_ms, error_message) VALUES ($1, $2, $3, $4)`,
+	_, _ = db.ExecContext(r.Context(), `INSERT INTO web_access_health_history (resource_id, status, response_ms, error_message) VALUES ($1, $2, $3, $4)`,
 		id, status, responseMs, errMsg)
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
@@ -284,7 +284,7 @@ func (h *WebAccessAPIHandler) HandleDeleteDomain(w http.ResponseWriter, r *http.
 	}
 
 	// Remove nginx config before deleting domain
-	removeNginxWebAccessConfig(domain.BaseDomain)
+	_ = removeNginxWebAccessConfig(domain.BaseDomain)
 
 	if err := h.repo.DeleteDomain(r.Context(), id); err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to delete domain: "+err.Error())
@@ -415,7 +415,7 @@ func (h *WebAccessAPIHandler) HandleGetHealthHistory(w http.ResponseWriter, r *h
 	for rows.Next() {
 		var e HealthEntry
 		var checkedAt time.Time
-		rows.Scan(&e.Status, &e.ResponseMs, &e.Error, &checkedAt)
+		_ = rows.Scan(&e.Status, &e.ResponseMs, &e.Error, &checkedAt)
 		e.CheckedAt = checkedAt.Format(time.RFC3339)
 		entries = append(entries, e)
 	}

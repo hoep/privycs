@@ -55,7 +55,7 @@ func (w *WireGuardProtocol) Up(ctx context.Context) error {
 	// Regenerate config from enrolled state
 	cfg, err := LoadEnrolledConfig()
 	if err == nil && w.confPath != "" {
-		WriteWireGuardConf(cfg, w.confPath)
+		_ = WriteWireGuardConf(cfg, w.confPath)
 	}
 
 	ensureResolvconf(w.log)
@@ -149,6 +149,6 @@ func parseBytes(s string) int64 {
 	}
 
 	var val float64
-	fmt.Sscan(s, &val)
+	_, _ = fmt.Sscan(s, &val)
 	return int64(val * float64(multiplier))
 }

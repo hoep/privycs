@@ -134,11 +134,11 @@ func loadAutoConnectConfig() *AutoConnectConfig {
 		return nil
 	}
 	var cfg AutoConnectConfig
-	json.Unmarshal(data, &cfg)
+	_ = json.Unmarshal(data, &cfg)
 	return &cfg
 }
 
 func saveAutoConnectConfig(cfg *AutoConnectConfig) {
 	data, _ := json.MarshalIndent(cfg, "", "  ")
-	os.WriteFile(statePath("autoconnect.json"), data, 0600)
+	_ = os.WriteFile(statePath("autoconnect.json"), data, 0600)
 }

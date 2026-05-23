@@ -274,7 +274,7 @@ func (c *OpenVPNMetricsCollector) detectClientEvents(iface *OpenVPNInterfaceStat
 
 // sendClientConnectEvent sends openvpn_client_connect event to Gateway
 func (c *OpenVPNMetricsCollector) sendClientConnectEvent(interfaceName string, client *OpenVPNClientSnapshot) {
-	c.agent.SendMessage(GatewayMessage{
+	_ = c.agent.SendMessage(GatewayMessage{
 		Type: "openvpn_client_connect",
 		Data: map[string]interface{}{
 			"interface_name":  interfaceName,
@@ -291,7 +291,7 @@ func (c *OpenVPNMetricsCollector) sendClientConnectEvent(interfaceName string, c
 
 // sendClientDisconnectEvent sends openvpn_client_disconnect event to Gateway
 func (c *OpenVPNMetricsCollector) sendClientDisconnectEvent(interfaceName string, client *OpenVPNClientSnapshot) {
-	c.agent.SendMessage(GatewayMessage{
+	_ = c.agent.SendMessage(GatewayMessage{
 		Type: "openvpn_client_disconnect",
 		Data: map[string]interface{}{
 			"interface_name":  interfaceName,
@@ -308,7 +308,7 @@ func (c *OpenVPNMetricsCollector) sendClientDisconnectEvent(interfaceName string
 // sendClientIPChangedEvent sends openvpn_client_ip_changed event to Gateway
 // when an existing client's public IP changes (e.g., border crossing)
 func (c *OpenVPNMetricsCollector) sendClientIPChangedEvent(interfaceName string, client *OpenVPNClientSnapshot, previousIP string) {
-	c.agent.SendMessage(GatewayMessage{
+	_ = c.agent.SendMessage(GatewayMessage{
 		Type: "openvpn_client_ip_changed",
 		Data: map[string]interface{}{
 			"interface_name":  interfaceName,
@@ -466,7 +466,7 @@ func (c *OpenVPNMetricsCollector) sendMetrics(interfaceName string, status *Open
 	}
 
 	// Send openvpn_client_stats message to Gateway
-	c.agent.SendMessage(GatewayMessage{
+	_ = c.agent.SendMessage(GatewayMessage{
 		Type: "openvpn_client_stats",
 		Data: map[string]interface{}{
 			"interface_name":      interfaceName,

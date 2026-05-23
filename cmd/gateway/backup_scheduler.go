@@ -180,7 +180,7 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 	}
 
 	// Ensure backup directory exists
-	os.MkdirAll(config.location, 0750)
+	_ = os.MkdirAll(config.location, 0750)
 
 	// 1. Database backup
 	if config.includeDB {
@@ -392,7 +392,7 @@ func (bs *BackupScheduler) enforceRetentionForPattern(location, pattern string, 
 
 func (bs *BackupScheduler) updateStatus(status, errMsg string) {
 	db := bs.gateway.connectionPool.GetDB()
-	db.ExecContext(context.Background(), `UPDATE server_settings SET backup_last_run = NOW(), backup_last_status = $1, backup_last_error = $2 WHERE id = 1`,
+	_, _ = db.ExecContext(context.Background(), `UPDATE server_settings SET backup_last_run = NOW(), backup_last_status = $1, backup_last_error = $2 WHERE id = 1`,
 		status, errMsg)
 }
 

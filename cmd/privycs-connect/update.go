@@ -118,10 +118,10 @@ func cmdUpdate(args []string) {
 	hasher := sha256.New()
 	writer := io.MultiWriter(tmpFile, hasher)
 	written, err := io.Copy(writer, resp2.Body)
-	tmpFile.Close()
+	_ = tmpFile.Close()
 
 	if err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		fmt.Fprintf(os.Stderr, "Error: Download interrupted: %v\n", err)
 		os.Exit(1)
 	}
@@ -132,12 +132,12 @@ func cmdUpdate(args []string) {
 	// Refuse to install if server did not provide a checksum (prevents MITM stripping)
 	downloadChecksum := "sha256:" + hex.EncodeToString(hasher.Sum(nil))
 	if versionInfo.Checksum == "" {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		fmt.Fprintf(os.Stderr, "Error: Server did not provide a checksum — refusing to install unverified binary\n")
 		os.Exit(1)
 	}
 	if versionInfo.Checksum != downloadChecksum {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		fmt.Fprintf(os.Stderr, "Error: Checksum mismatch!\n  Expected: %s\n  Got:      %s\n", versionInfo.Checksum, downloadChecksum)
 		os.Exit(1)
 	}
@@ -145,23 +145,23 @@ func cmdUpdate(args []string) {
 
 	// Step 4: Replace binary (atomic rename)
 	backupPath := execPath + ".old"
-	os.Remove(backupPath) // Remove old backup if exists
+	_ = os.Remove(backupPath) // Remove old backup if exists
 
 	if err := os.Rename(execPath, backupPath); err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		fmt.Fprintf(os.Stderr, "Error: Cannot backup current binary: %v\n", err)
 		os.Exit(1)
 	}
 
 	if err := os.Rename(tmpPath, execPath); err != nil {
 		// Rollback
-		os.Rename(backupPath, execPath)
+		_ = os.Rename(backupPath, execPath)
 		fmt.Fprintf(os.Stderr, "Error: Cannot install new binary: %v\n", err)
 		os.Exit(1)
 	}
 
 	// Cleanup backup
-	os.Remove(backupPath)
+	_ = os.Remove(backupPath)
 
 	fmt.Printf("\nUpdated successfully: v%s -> v%s\n",
 		version.Version, versionInfo.GatewayVersion)

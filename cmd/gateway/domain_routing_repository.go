@@ -1173,12 +1173,12 @@ func (r *DomainRoutingRepository) GetEnabledGroupsForAgent(ctx context.Context, 
 			var rule DomainRoutingRule
 			if err := ruleRows.Scan(&rule.ID, &rule.GroupID, &rule.DomainPattern,
 				&rule.RuleType, &rule.Enabled, &rule.CreatedAt); err != nil {
-				ruleRows.Close()
+				_ = ruleRows.Close()
 				return nil, fmt.Errorf("failed to scan rule: %w", err)
 			}
 			rules = append(rules, rule)
 		}
-		ruleRows.Close()
+		_ = ruleRows.Close()
 		groups[i].Rules = rules
 	}
 

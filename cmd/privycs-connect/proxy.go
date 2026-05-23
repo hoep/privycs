@@ -137,26 +137,26 @@ func (p *Proxy) tryDirect(ctx context.Context) (net.Conn, error) {
 	// Send a WireGuard handshake initiation probe (first byte 0x01 = type 1)
 	// and wait for any response to confirm reachability
 	probe := []byte{0x01, 0x00, 0x00, 0x00} // Minimal invalid handshake (will be rejected but proves UDP works)
-	conn.SetWriteDeadline(time.Now().Add(p.cfg.Timeout))
+	_ = conn.SetWriteDeadline(time.Now().Add(p.cfg.Timeout))
 	if _, err := conn.Write(probe); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, fmt.Errorf("write failed: %w", err)
 	}
 
 	// Wait for any response (WireGuard will respond with cookie reply or nothing)
-	conn.SetReadDeadline(time.Now().Add(p.cfg.Timeout))
+	_ = conn.SetReadDeadline(time.Now().Add(p.cfg.Timeout))
 	buf := make([]byte, 256)
 	_, err = conn.Read(buf)
 	if err != nil {
 		// No response doesn't necessarily mean failure for UDP
 		// but we treat timeout as "unreachable behind NAT"
-		conn.Close()
+		_ = conn.Close()
 		return nil, fmt.Errorf("no response (likely behind restrictive NAT)")
 	}
 
 	// Reset deadlines for normal operation
-	conn.SetReadDeadline(time.Time{})
-	conn.SetWriteDeadline(time.Time{})
+	_ = conn.SetReadDeadline(time.Time{})
+	_ = conn.SetWriteDeadline(time.Time{})
 
 	return conn, nil
 }
@@ -174,7 +174,7 @@ func (p *Proxy) trySTUN(ctx context.Context) (net.Conn, error) {
 
 	stunClient, err := stun.NewClient(conn)
 	if err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, fmt.Errorf("failed to create STUN client: %w", err)
 	}
 
@@ -191,10 +191,10 @@ func (p *Proxy) trySTUN(ctx context.Context) (net.Conn, error) {
 			stunErr = err
 		}
 	}); err != nil {
-		stunClient.Close()
+		_ = stunClient.Close()
 		return nil, fmt.Errorf("STUN request failed: %w", err)
 	}
-	stunClient.Close()
+	_ = stunClient.Close()
 
 	if stunErr != nil {
 		return nil, fmt.Errorf("STUN binding failed: %w", stunErr)
@@ -212,18 +212,18 @@ func (p *Proxy) trySTUN(ctx context.Context) (net.Conn, error) {
 
 	// Test reachability with a probe
 	probe := []byte{0x01, 0x00, 0x00, 0x00}
-	directConn.SetWriteDeadline(time.Now().Add(p.cfg.Timeout))
-	directConn.Write(probe)
+	_ = directConn.SetWriteDeadline(time.Now().Add(p.cfg.Timeout))
+	_, _ = directConn.Write(probe)
 
-	directConn.SetReadDeadline(time.Now().Add(p.cfg.Timeout))
+	_ = directConn.SetReadDeadline(time.Now().Add(p.cfg.Timeout))
 	buf := make([]byte, 256)
 	if _, err := directConn.Read(buf); err != nil {
-		directConn.Close()
+		_ = directConn.Close()
 		return nil, fmt.Errorf("STUN-assisted connection failed (symmetric NAT likely)")
 	}
 
-	directConn.SetReadDeadline(time.Time{})
-	directConn.SetWriteDeadline(time.Time{})
+	_ = directConn.SetReadDeadline(time.Time{})
+	_ = directConn.SetWriteDeadline(time.Time{})
 
 	return directConn, nil
 }
@@ -249,7 +249,7 @@ func (p *Proxy) tryTURN(ctx context.Context) (net.Conn, error) {
 
 	client, err := turn.NewClient(turnCfg)
 	if err != nil {
-		turnConn.Close()
+		_ = turnConn.Close()
 		return nil, fmt.Errorf("failed to create TURN client: %w", err)
 	}
 
@@ -270,7 +270,7 @@ func (p *Proxy) tryTURN(ctx context.Context) (net.Conn, error) {
 	// Resolve the server endpoint
 	serverAddr, err := net.ResolveUDPAddr("udp4", p.cfg.ServerEndpoint)
 	if err != nil {
-		relayConn.Close()
+		_ = relayConn.Close()
 		client.Close()
 		return nil, fmt.Errorf("failed to resolve server endpoint: %w", err)
 	}
@@ -339,7 +339,7 @@ func (p *Proxy) forward(ctx context.Context, local net.PacketConn, remote net.Co
 			default:
 			}
 
-			local.SetReadDeadline(time.Now().Add(30 * time.Second))
+			_ = local.SetReadDeadline(time.Now().Add(30 * time.Second))
 			n, addr, err := local.ReadFrom(buf)
 			if err != nil {
 				if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
@@ -354,7 +354,7 @@ func (p *Proxy) forward(ctx context.Context, local net.PacketConn, remote net.Co
 			clientAddr = addr
 			clientAddrMu.Unlock()
 
-			remote.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			_ = remote.SetWriteDeadline(time.Now().Add(10 * time.Second))
 			if _, err := remote.Write(buf[:n]); err != nil {
 				errCh <- fmt.Errorf("remote write error: %w", err)
 				return
@@ -376,7 +376,7 @@ func (p *Proxy) forward(ctx context.Context, local net.PacketConn, remote net.Co
 			default:
 			}
 
-			remote.SetReadDeadline(time.Now().Add(120 * time.Second))
+			_ = remote.SetReadDeadline(time.Now().Add(120 * time.Second))
 			n, err := remote.Read(buf)
 			if err != nil {
 				if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
@@ -394,7 +394,7 @@ func (p *Proxy) forward(ctx context.Context, local net.PacketConn, remote net.Co
 				continue // No client connected yet
 			}
 
-			local.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			_ = local.SetWriteDeadline(time.Now().Add(10 * time.Second))
 			if _, err := local.WriteTo(buf[:n], dst); err != nil {
 				errCh <- fmt.Errorf("local write error: %w", err)
 				return
@@ -407,10 +407,10 @@ func (p *Proxy) forward(ctx context.Context, local net.PacketConn, remote net.Co
 
 	select {
 	case <-ctx.Done():
-		remote.Close()
+		_ = remote.Close()
 		return nil
 	case err := <-errCh:
-		remote.Close()
+		_ = remote.Close()
 		return err
 	}
 }
@@ -437,7 +437,7 @@ func (c *turnRelayConn) Write(b []byte) (int, error) {
 }
 
 func (c *turnRelayConn) Close() error {
-	c.relayConn.Close()
+	_ = c.relayConn.Close()
 	c.client.Close()
 	return nil
 }

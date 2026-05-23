@@ -666,7 +666,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 	}
 	defer func() {
 		if p := recover(); p != nil {
-			tx.Rollback()
+			_ = tx.Rollback()
 		}
 	}()
 
@@ -678,7 +678,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 			latency_ms, last_handshake_seconds_ago, connected_peers, total_peers, packet_loss_percent
 		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`)
 		if err != nil {
-			tx.Rollback()
+			_ = tx.Rollback()
 			return fmt.Errorf("failed to prepare INSERT statement: %w", err)
 		}
 
@@ -691,7 +691,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				logger.Warning("INSERT failed for interface %s: %v", row.interfaceName, err)
 			}
 		}
-		stmt.Close()
+		_ = stmt.Close()
 	}
 
 	// Phase 3: Batch peer status UPDATEs with prepared statement in same transaction
@@ -706,7 +706,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 			WHERE public_key = $5
 			AND interface_id IN (SELECT id FROM wireguard_interfaces WHERE interface_name = $6)`)
 		if err != nil {
-			tx.Rollback()
+			_ = tx.Rollback()
 			return fmt.Errorf("failed to prepare UPDATE statement: %w", err)
 		}
 
@@ -727,7 +727,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				}
 			}
 		}
-		updateStmt.Close()
+		_ = updateStmt.Close()
 	}
 
 	if err := tx.Commit(); err != nil {

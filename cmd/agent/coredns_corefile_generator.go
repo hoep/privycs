@@ -396,7 +396,7 @@ func (m *CoreDNSManager) WriteCorefile(config *CoreDNSConfig) error {
 
 	// Validate the config
 	if err := m.validateCorefile(tmpPath); err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return fmt.Errorf("invalid Corefile: %w", err)
 	}
 
@@ -678,13 +678,13 @@ func (m *CoreDNSManager) copyDoTCerts(srcDir, dstDir string) {
 				logger.Warning("Failed to write fullchain cert: %v", writeErr)
 				// Fallback: copy cert only
 				cpCmd := execCommand("cp", certSrc, fullchainDst)
-				cpCmd.CombinedOutput()
+				_, _ = cpCmd.CombinedOutput()
 			}
 		} else {
 			logger.Warning("Failed to read cert/chain files: cert=%v chain=%v", certErr, chainErr)
 			// Fallback: copy cert only
 			cpCmd := execCommand("cp", certSrc, fullchainDst)
-			cpCmd.CombinedOutput()
+			_, _ = cpCmd.CombinedOutput()
 		}
 	} else {
 		// No chain file, copy cert only

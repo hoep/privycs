@@ -133,7 +133,7 @@ func (h *WebPKIAPIHandler) HandleTrustPackageDownload(w http.ResponseWriter, r *
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+filename+"\"")
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(data)))
-	w.Write(data)
+	_, _ = w.Write(data)
 
 	logger.Info("Web PKI: served %s trust package (%d bytes)", platform, len(data))
 }
@@ -148,7 +148,7 @@ func (h *WebPKIAPIHandler) HandleWebCAStatus(w http.ResponseWriter, r *http.Requ
 		logger.Error("Web PKI: failed to get CA status: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"error":   "Failed to retrieve Web CA status",
 		})
@@ -157,7 +157,7 @@ func (h *WebPKIAPIHandler) HandleWebCAStatus(w http.ResponseWriter, r *http.Requ
 
 	if ca == nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success":   true,
 			"ca_exists": false,
 			"message":   "No Web CA exists yet. It will be created when you save DNS settings.",
@@ -182,7 +182,7 @@ func (h *WebPKIAPIHandler) HandleWebCAStatus(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":   true,
 		"ca_exists": true,
 		"ca": map[string]interface{}{

@@ -1032,7 +1032,7 @@ func (w *WebSocketAgent) reportLearnedIPsToGateway() {
 		}
 	}
 
-	w.sendMessage(GatewayMessage{
+	_ = w.sendMessage(GatewayMessage{
 		Type:      "domain_routing_learned_ips",
 		AgentID:   w.config.AgentID,
 		Timestamp: time.Now(),
@@ -1105,7 +1105,7 @@ func (w *WebSocketAgent) proactiveResolve() {
 	for _, domains := range domainsByIpset {
 		for _, domain := range domains {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			resolver.LookupHost(ctx, domain) // Result doesn't matter -- dnsmasq populates ipset
+			_, _ = resolver.LookupHost(ctx, domain) // Result doesn't matter -- dnsmasq populates ipset
 			cancel()
 		}
 	}
@@ -2412,7 +2412,7 @@ func (w *WebSocketAgent) ensureDNSFirewallProtection() {
 		}
 		args = append(args, "-j", r.action)
 		cmd := execCommand(args[0], args[1:]...)
-		cmd.Run() // ignore errors (IPv6 may not be configured)
+		_ = cmd.Run() // ignore errors (IPv6 may not be configured)
 	}
 
 	for _, r := range rules {
@@ -2494,7 +2494,7 @@ func ensureDnsmasqFDLimit() {
 	logger.Info("Setting dnsmasq LimitNOFILE=65535 (preventing FD exhaustion with many VETH interfaces)")
 
 	// Create override directory
-	mkdirWithSudo(overrideDir, 0755)
+	_ = mkdirWithSudo(overrideDir, 0755)
 
 	// Write override file
 	if err := writeFileWithSudo(overridePath, []byte(desiredContent), 0644); err != nil {

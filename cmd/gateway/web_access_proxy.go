@@ -176,7 +176,7 @@ func (h *WebAccessProxyHandler) buildLoginURL(redirectURL string) string {
 	fqdn := ""
 	if h.gateway.connectionPool != nil {
 		db := h.gateway.connectionPool.GetDB()
-		db.QueryRowContext(context.Background(), `SELECT public_fqdn FROM agent_configurations
+		_ = db.QueryRowContext(context.Background(), `SELECT public_fqdn FROM agent_configurations
 			WHERE public_fqdn IS NOT NULL AND public_fqdn != ''
 			ORDER BY agent_id ASC LIMIT 1`).Scan(&fqdn)
 	}

@@ -170,7 +170,7 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 					return
 				}
 				decompressed, readErr := io.ReadAll(gz)
-				gz.Close()
+				_ = gz.Close()
 				if readErr != nil {
 					logger.Warning("Failed to read decompressed from agent %s: %v", agentRef.ID, readErr)
 					return

@@ -360,7 +360,7 @@ func (c *VICIClient) streamingRequest(cmd string, msg VICIMessage) ([]VICIMessag
 
 // sendPacket sends a VICI packet
 func (c *VICIClient) sendPacket(pktType uint8, name string, payload []byte) error {
-	c.conn.SetWriteDeadline(time.Now().Add(VICIWriteTimeout))
+	_ = c.conn.SetWriteDeadline(time.Now().Add(VICIWriteTimeout))
 
 	// Calculate total length
 	// Format: [length:4][type:1][name_len:1][name:N][payload:M]
@@ -411,7 +411,7 @@ func (c *VICIClient) sendPacket(pktType uint8, name string, payload []byte) erro
 
 // readPacket reads a VICI packet
 func (c *VICIClient) readPacket() (pktType uint8, name string, payload []byte, err error) {
-	c.conn.SetReadDeadline(time.Now().Add(VICIReadTimeout))
+	_ = c.conn.SetReadDeadline(time.Now().Add(VICIReadTimeout))
 
 	// Read length
 	lenBuf := make([]byte, 4)
@@ -738,7 +738,7 @@ func (c *VICIClient) Reconnect() error {
 	defer c.mu.Unlock()
 
 	if c.conn != nil {
-		c.conn.Close()
+		_ = c.conn.Close()
 	}
 
 	conn, err := net.DialTimeout("unix", c.socketPath, VICIConnectTimeout)
@@ -757,10 +757,10 @@ func GetSAStats(sa VICIMessage) (bytesIn, bytesOut int64, established bool) {
 	}
 
 	if bi, ok := sa["bytes-in"].(string); ok {
-		fmt.Sscanf(bi, "%d", &bytesIn)
+		_, _ = fmt.Sscanf(bi, "%d", &bytesIn)
 	}
 	if bo, ok := sa["bytes-out"].(string); ok {
-		fmt.Sscanf(bo, "%d", &bytesOut)
+		_, _ = fmt.Sscanf(bo, "%d", &bytesOut)
 	}
 
 	return bytesIn, bytesOut, established

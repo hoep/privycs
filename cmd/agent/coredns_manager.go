@@ -240,7 +240,7 @@ func (m *CoreDNSManager) startWithSystemd() error {
 
 	// Enable service
 	cmd := execCommand("systemctl", "enable", "coredns")
-	cmd.CombinedOutput() // Ignore error - service might not exist yet
+	_, _ = cmd.CombinedOutput() // Ignore error - service might not exist yet
 
 	// Start service
 	cmd = execCommand("systemctl", "start", "coredns")
@@ -270,7 +270,7 @@ func (m *CoreDNSManager) startDirect() error {
 
 	// Start goroutine to wait for process exit
 	go func() {
-		cmd.Wait()
+		_ = cmd.Wait()
 		m.mutex.Lock()
 		m.isRunning = false
 		m.process = nil

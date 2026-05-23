@@ -52,7 +52,7 @@ func (g *Gateway) HandleDashboardGeo(w http.ResponseWriter, r *http.Request) {
 	agentIPs := map[string]string{}
 	for rows.Next() {
 		var id, ipv4, fqdn string
-		rows.Scan(&id, &ipv4, &fqdn)
+		_ = rows.Scan(&id, &ipv4, &fqdn)
 		if ipv4 != "" {
 			agentIPs[id] = ipv4
 		}

@@ -273,7 +273,7 @@ func (km *AgentKeyManager) DecryptWithAnyAgentKey(agentID string, encryptedData 
 		// Try to decrypt data with this agent key
 		agentKeyBytes := make([]byte, 32)
 		for i := 0; i < 32; i++ {
-			fmt.Sscanf(agentKey[i*2:i*2+2], "%02x", &agentKeyBytes[i])
+			_, _ = fmt.Sscanf(agentKey[i*2:i*2+2], "%02x", &agentKeyBytes[i])
 		}
 
 		ciphertext, err := base64.StdEncoding.DecodeString(encryptedData)

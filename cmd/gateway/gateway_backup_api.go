@@ -187,9 +187,9 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 			// tar exit code 1 = warnings (non-fatal), exit code 2 = fatal
 			if strings.Contains(outputStr, "Exiting with failure status") {
 				setOperationCompleted("gateway_backup_create", false, "", fmt.Sprintf("tar failed: %v - %s", err, outputStr))
-				os.Remove(archivePath)
+				_ = os.Remove(archivePath)
 				if crontabPath != "" {
-					os.Remove(crontabPath)
+					_ = os.Remove(crontabPath)
 				}
 				return
 			}
@@ -198,7 +198,7 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 
 		// Clean up temp crontab file
 		if crontabPath != "" {
-			os.Remove(crontabPath)
+			_ = os.Remove(crontabPath)
 		}
 
 		// Get archive info

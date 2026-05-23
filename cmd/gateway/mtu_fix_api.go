@@ -37,11 +37,11 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 		for wgRows.Next() {
 			var name, role string
 			var mtu int
-			wgRows.Scan(&name, &role, &mtu)
+			_ = wgRows.Scan(&name, &role, &mtu)
 			rec := calculateMTURecommendation(name, role, mtu, "wireguard")
 			recs = append(recs, rec)
 		}
-		wgRows.Close()
+		_ = wgRows.Close()
 	}
 
 	// OpenVPN interfaces
@@ -49,7 +49,7 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 	if err == nil {
 		for ovpnRows.Next() {
 			var name, role string
-			ovpnRows.Scan(&name, &role)
+			_ = ovpnRows.Scan(&name, &role)
 			mtu := 1420
 			if role == "overlay_clients" {
 				mtu = 1320
@@ -57,7 +57,7 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 			rec := calculateMTURecommendation(name, role, mtu, "openvpn")
 			recs = append(recs, rec)
 		}
-		ovpnRows.Close()
+		_ = ovpnRows.Close()
 	}
 
 	// IPSec interfaces
@@ -65,7 +65,7 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 	if err == nil {
 		for ipsecRows.Next() {
 			var name, role string
-			ipsecRows.Scan(&name, &role)
+			_ = ipsecRows.Scan(&name, &role)
 			mtu := 1400
 			if role == "overlay_clients" {
 				mtu = 1320
@@ -73,11 +73,11 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 			rec := calculateMTURecommendation(name, role, mtu, "ipsec")
 			recs = append(recs, rec)
 		}
-		ipsecRows.Close()
+		_ = ipsecRows.Close()
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":         true,
 		"recommendations": recs,
 	})
@@ -201,7 +201,7 @@ func (g *Gateway) HandleFixMTU(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":       true,
 		"db_updated":    true,
 		"agent_applied": agentSuccess,

@@ -50,7 +50,7 @@ func (g *Gateway) processOneOpenVPNClient(
 
 	// 2. Check if client name already exists on target interface
 	var existingCount int
-	db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND client_name = $2`,
+	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND client_name = $2`,
 		target.ID, src.ClientName).Scan(&existingCount)
 	if existingCount > 0 {
 		result.Status = "error"
@@ -130,7 +130,7 @@ func (g *Gateway) processOneOpenVPNClient(
 		for k, v := range g.buildOpenVPNCCDIPv6Fields(ctx, target.ID, src.AssignedIP) {
 			ccd[k] = v
 		}
-		g.SendCommandAndWait(target.AgentID, "openvpn_update_client_ccd", ccd, 15*time.Second)
+		_, _ = g.SendCommandAndWait(target.AgentID, "openvpn_update_client_ccd", ccd, 15*time.Second)
 	}
 
 	// 7. If move: remove from source
@@ -176,7 +176,7 @@ func (g *Gateway) copyOpenVPNClientRoutingRule(ctx context.Context, db *sql.DB, 
 		srcClientID,
 	).Scan(&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference)
 	if err == nil {
-		db.ExecContext(ctx, `
+		_, _ = db.ExecContext(ctx, `
 			INSERT INTO peer_routing_rules
 				(server_interface_id, openvpn_client_id, routing_policy, round_robin_region,
 				 round_robin_interval_seconds, client_protocol, exit_protocol, protocol_preference,
@@ -190,13 +190,13 @@ func (g *Gateway) copyOpenVPNClientRoutingRule(ctx context.Context, db *sql.DB, 
 }
 
 func (g *Gateway) removeOpenVPNClientFromSource(ctx context.Context, db *sql.DB, clientID int, src *openvpnClientSource) {
-	g.SendCommandAndWait(src.AgentID, "openvpn_delete_client", map[string]interface{}{
+	_, _ = g.SendCommandAndWait(src.AgentID, "openvpn_delete_client", map[string]interface{}{
 		"interface_name": src.InterfaceName,
 		"client_name":    src.ClientName,
 		"client_id":      clientID,
 	}, 15*time.Second)
 
-	db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1`, clientID)
-	db.ExecContext(ctx, `DELETE FROM openvpn_clients WHERE id = $1`, clientID)
+	_, _ = db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1`, clientID)
+	_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_clients WHERE id = $1`, clientID)
 	logger.Info("[PeerCloneMove] Removed source OpenVPN client %d from %s", clientID, src.InterfaceName)
 }

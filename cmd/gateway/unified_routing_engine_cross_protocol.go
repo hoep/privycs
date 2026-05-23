@@ -187,7 +187,7 @@ func (e *UnifiedRoutingEngine) selectExitFromPoolForClient(
 
 	// Convert UnifiedPoolExit to UnifiedExitSelection
 	exitID := 0
-	fmt.Sscanf(selected.ExitID, "%d", &exitID)
+	_, _ = fmt.Sscanf(selected.ExitID, "%d", &exitID)
 
 	return &UnifiedExitSelection{
 		ExitID:          exitID,
@@ -216,14 +216,14 @@ func (e *UnifiedRoutingEngine) getClientCountryForCrossProtocol(ctx context.Cont
 	var storedCountry sql.NullString
 
 	if clientProtocol == ClientProtocolWireGuard {
-		db.QueryRowContext(ctx, `
+		_ = db.QueryRowContext(ctx, `
 			SELECT last_seen_ip::text, client_country_code
 			FROM wireguard_peers
 			WHERE id = $1
 		`, clientID).Scan(&lastSeenIP, &storedCountry)
 	} else {
 		// For OpenVPN, get from overlay_client_peers or extract from real_address
-		db.QueryRowContext(ctx, `
+		_ = db.QueryRowContext(ctx, `
 			SELECT split_part(c.real_address::text, '/', 1), COALESCE(ocp.client_country_code, '')
 			FROM openvpn_clients c
 			LEFT JOIN openvpn_overlay_client_peers ocp ON c.id = ocp.openvpn_client_id

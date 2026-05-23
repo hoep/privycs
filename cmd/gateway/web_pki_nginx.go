@@ -341,7 +341,7 @@ func writeFileWithSudo(path, content string, perm os.FileMode) error {
 		// Set permissions
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		chmodCmd := exec.Command("sudo", "chmod", fmt.Sprintf("%o", perm), path)
-		chmodCmd.Run() // best effort
+		_ = chmodCmd.Run() // best effort
 	}
 	return nil
 }

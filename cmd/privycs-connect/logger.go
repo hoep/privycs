@@ -37,7 +37,7 @@ func (l *Logger) Close() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.logFile != nil {
-		l.logFile.Close()
+		_ = l.logFile.Close()
 		l.logFile = nil
 	}
 }
@@ -54,7 +54,7 @@ func (l *Logger) write(level, format string, args ...interface{}) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.logFile != nil {
-		l.logFile.WriteString(line)
+		_, _ = l.logFile.WriteString(line)
 	}
 }
 

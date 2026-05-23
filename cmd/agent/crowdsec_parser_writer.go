@@ -146,10 +146,10 @@ func (w *CrowdSecParserWriter) writeParserFile(content string) error {
 	defer os.Remove(tempPath) // Cleanup temp file
 
 	if _, err := tmpFile.WriteString(content); err != nil {
-		tmpFile.Close()
+		_ = tmpFile.Close()
 		return fmt.Errorf("write temp file failed: %w", err)
 	}
-	tmpFile.Close()
+	_ = tmpFile.Close()
 
 	// Use sudo to move file to CrowdSec parser directory
 	// #nosec G204 -- tempPath and w.parserPath are validated internal paths

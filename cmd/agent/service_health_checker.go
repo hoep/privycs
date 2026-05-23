@@ -131,7 +131,7 @@ func checkTCP(ip string, port int, timeout time.Duration) error {
 	if err != nil {
 		return fmt.Errorf("TCP connect failed: %w", err)
 	}
-	conn.Close()
+	_ = conn.Close()
 	return nil
 }
 

@@ -89,7 +89,7 @@ func (t *TCPTunnelServer) Stop() error {
 	}
 
 	close(t.stopCh)
-	t.listener.Close()
+	_ = t.listener.Close()
 	t.running = false
 
 	// Wait for active connections to finish (with timeout)
@@ -183,7 +183,7 @@ func (t *TCPTunnelServer) handleConnection(tcpConn net.Conn) {
 			}
 
 			// Read 2-byte length header
-			tcpConn.SetReadDeadline(time.Now().Add(120 * time.Second))
+			_ = tcpConn.SetReadDeadline(time.Now().Add(120 * time.Second))
 			_, err := io.ReadFull(tcpConn, buf[:2])
 			if err != nil {
 				if err != io.EOF {
@@ -206,7 +206,7 @@ func (t *TCPTunnelServer) handleConnection(tcpConn net.Conn) {
 			}
 
 			// Forward to WireGuard as raw UDP
-			udpConn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			_ = udpConn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 			if _, err := udpConn.Write(buf[2 : 2+length]); err != nil {
 				logger.Debug("TCP tunnel: UDP write error: %v", err)
 				return
@@ -227,7 +227,7 @@ func (t *TCPTunnelServer) handleConnection(tcpConn net.Conn) {
 			default:
 			}
 
-			udpConn.SetReadDeadline(time.Now().Add(120 * time.Second))
+			_ = udpConn.SetReadDeadline(time.Now().Add(120 * time.Second))
 			n, err := udpConn.Read(buf)
 			if err != nil {
 				if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
@@ -242,7 +242,7 @@ func (t *TCPTunnelServer) handleConnection(tcpConn net.Conn) {
 			// #nosec G115 -- n is bounded by the 65535-byte UDP read buffer above
 			binary.BigEndian.PutUint16(header, uint16(n))
 
-			tcpConn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			_ = tcpConn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 			if _, err := tcpConn.Write(header); err != nil {
 				logger.Debug("TCP tunnel: TCP write header error: %v", err)
 				return
@@ -302,7 +302,7 @@ func (w *WebSocketAgent) handleTCPTunnelsSync(msg GatewayMessage) {
 	for port, server := range w.tcpTunnelServers {
 		if _, exists := desired[port]; !exists {
 			logger.Info("TCP tunnels sync: stopping tunnel on TCP port %d", port)
-			server.Stop()
+			_ = server.Stop()
 			delete(w.tcpTunnelServers, port)
 		}
 	}
@@ -315,7 +315,7 @@ func (w *WebSocketAgent) handleTCPTunnelsSync(msg GatewayMessage) {
 			continue
 		}
 		if running {
-			existing.Stop()
+			_ = existing.Stop()
 		}
 
 		server := NewTCPTunnelServer(tcpPort, wgPort)
@@ -356,7 +356,7 @@ func (w *WebSocketAgent) handleTCPTunnelConfigSync(msg GatewayMessage) {
 
 		if w.tcpTunnelServer != nil && w.tcpTunnelServer.IsRunning() {
 			// Already running - stop and restart with new config
-			w.tcpTunnelServer.Stop()
+			_ = w.tcpTunnelServer.Stop()
 		}
 
 		server := NewTCPTunnelServer(port, wgPort)
@@ -367,7 +367,7 @@ func (w *WebSocketAgent) handleTCPTunnelConfigSync(msg GatewayMessage) {
 		w.tcpTunnelServer = server
 	} else {
 		if w.tcpTunnelServer != nil && w.tcpTunnelServer.IsRunning() {
-			w.tcpTunnelServer.Stop()
+			_ = w.tcpTunnelServer.Stop()
 			w.tcpTunnelServer = nil
 		}
 	}

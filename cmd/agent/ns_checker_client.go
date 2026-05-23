@@ -65,12 +65,12 @@ func (c *NSCheckerClient) start() error {
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		stdin.Close()
+		_ = stdin.Close()
 		return fmt.Errorf("stdout pipe: %w", err)
 	}
 
 	if err := cmd.Start(); err != nil {
-		stdin.Close()
+		_ = stdin.Close()
 		return fmt.Errorf("start ns-checker subprocess: %w", err)
 	}
 
@@ -98,11 +98,11 @@ func (c *NSCheckerClient) start() error {
 // stopLocked terminates the subprocess. Caller must hold c.mu.
 func (c *NSCheckerClient) stopLocked() {
 	if c.stdin != nil {
-		c.stdin.Close()
+		_ = c.stdin.Close()
 	}
 	if c.cmd != nil && c.cmd.Process != nil {
-		c.cmd.Process.Kill()
-		c.cmd.Wait()
+		_ = c.cmd.Process.Kill()
+		_ = c.cmd.Wait()
 	}
 	c.running = false
 	c.cmd = nil
@@ -154,7 +154,7 @@ func (c *NSCheckerClient) Check(namespace, address string, timeout time.Duration
 
 	if !c.stdout.Scan() {
 		logger.Warning("[NSChecker] Read failed, restarting subprocess")
-		c.restartLocked()
+		_ = c.restartLocked()
 		return fallbackExecCheck(namespace, address, timeout)
 	}
 

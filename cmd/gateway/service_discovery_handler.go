@@ -60,7 +60,7 @@ func (g *Gateway) handleListServices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"services": services,
 		"total":    len(services),
 	})
@@ -142,7 +142,7 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"id":      id,
 		"message": "Service created successfully",
 	})
@@ -168,7 +168,7 @@ func (g *Gateway) handleGetService(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(svc)
+	_ = json.NewEncoder(w).Encode(svc)
 }
 
 // handleUpdateService updates a service
@@ -217,7 +217,7 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 	go g.rebuildWebPKINginx()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"message": "Service updated successfully",
 	})
 }
@@ -247,7 +247,7 @@ func (g *Gateway) handleDeleteService(w http.ResponseWriter, r *http.Request) {
 	go g.rebuildWebPKINginx()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"message": "Service deleted successfully",
 	})
 }
@@ -266,7 +266,7 @@ func (g *Gateway) handleServiceDashboard(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(stats)
+	_ = json.NewEncoder(w).Encode(stats)
 }
 
 // handleTriggerHealthCheck triggers immediate health check via agent WebSocket
@@ -292,7 +292,7 @@ func (g *Gateway) handleTriggerHealthCheck(w http.ResponseWriter, r *http.Reques
 	g.triggerHealthCheckForService(svc)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"message": "Health check triggered",
 	})
 }
@@ -325,7 +325,7 @@ func (g *Gateway) handleServiceHealthHistory(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"history": history,
 		"total":   len(history),
 	})
@@ -348,7 +348,7 @@ func (g *Gateway) handleNetworkServices(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"services": services,
 		"total":    len(services),
 	})

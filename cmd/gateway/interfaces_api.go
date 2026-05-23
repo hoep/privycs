@@ -597,7 +597,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	} else {
 		logger.Info("Interface %s stored in database with role=%s, mode=%s, obfuscation=%v", req.InterfaceName, req.InterfaceRole, req.InterfaceMode, req.ObfuscationEnabled)
 		// Set autostart=true for all new interfaces
-		g.dbManager.GetDB().ExecContext(r.Context(), `UPDATE wireguard_interfaces SET autostart = true WHERE agent_id = $1 AND interface_name = $2`, req.AgentID, req.InterfaceName)
+		_, _ = g.dbManager.GetDB().ExecContext(r.Context(), `UPDATE wireguard_interfaces SET autostart = true WHERE agent_id = $1 AND interface_name = $2`, req.AgentID, req.InterfaceName)
 	}
 
 	// For overlay_clients role, we need to update the overlay fields and create Shield-Provider Link

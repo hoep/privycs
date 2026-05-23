@@ -123,7 +123,7 @@ func (h *SystemUpdatesAPIHandler) HandleCheckUpdates(w http.ResponseWriter, r *h
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleUpgrade performs system upgrade with streaming output (local execution)
@@ -216,7 +216,7 @@ func (h *SystemUpdatesAPIHandler) HandleUpgrade(w http.ResponseWriter, r *http.R
 		sendStreamLine(w, flusher, "success", "System upgrade completed successfully!")
 		sendStreamComplete(w, flusher, true, "")
 	case <-time.After(30 * time.Minute):
-		cmd.Process.Kill()
+		_ = cmd.Process.Kill()
 		sendStreamLine(w, flusher, "error", "Upgrade timed out after 30 minutes")
 		sendStreamComplete(w, flusher, false, "Upgrade timed out")
 	}
@@ -230,7 +230,7 @@ func sendStreamLine(w http.ResponseWriter, flusher http.Flusher, lineType, text 
 		"type":      lineType,
 		"timestamp": time.Now().Format(time.RFC3339),
 	}
-	json.NewEncoder(w).Encode(data)
+	_ = json.NewEncoder(w).Encode(data)
 	flusher.Flush()
 }
 
@@ -241,7 +241,7 @@ func sendStreamComplete(w http.ResponseWriter, flusher http.Flusher, success boo
 		"error":     errorMsg,
 		"timestamp": time.Now().Format(time.RFC3339),
 	}
-	json.NewEncoder(w).Encode(data)
+	_ = json.NewEncoder(w).Encode(data)
 	flusher.Flush()
 }
 

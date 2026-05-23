@@ -219,7 +219,7 @@ func (h *MTUFragmentationHandler) HandleGetMTUWarnings(w http.ResponseWriter, r 
 	h.fragStatsMu.RUnlock()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":       true,
 		"warnings":      warnings,
 		"warning_count": len(warnings),
@@ -284,7 +284,7 @@ func (h *MTUFragmentationHandler) HandleGetPeerMTUStatus(w http.ResponseWriter, 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(result)
+	_ = json.NewEncoder(w).Encode(result)
 }
 
 // calculateRecommendedMTU returns the recommended client MTU for a given interface role (WireGuard default)
@@ -340,7 +340,7 @@ func (g *Gateway) enrichOpenVPNMtuWarnings(ctx context.Context, clients []OpenVP
 	for rows.Next() {
 		var id int
 		var role, agentID string
-		rows.Scan(&id, &role, &agentID)
+		_ = rows.Scan(&id, &role, &agentID)
 		overlayIfaces[id] = ifInfo{role, agentID}
 	}
 
@@ -393,7 +393,7 @@ func (g *Gateway) enrichIPSecConnectionMtuWarnings(ctx context.Context, connecti
 	for rows.Next() {
 		var id int
 		var role, agentID string
-		rows.Scan(&id, &role, &agentID)
+		_ = rows.Scan(&id, &role, &agentID)
 		overlayIfaces[id] = ifInfo{role, agentID}
 	}
 
@@ -433,7 +433,7 @@ func (g *Gateway) enrichIPSecMtuWarnings(ctx context.Context, connections []map[
 	for rows.Next() {
 		var id int
 		var role, agentID string
-		rows.Scan(&id, &role, &agentID)
+		_ = rows.Scan(&id, &role, &agentID)
 		overlayIfaces[id] = ifInfo{role, agentID}
 	}
 
@@ -547,7 +547,7 @@ func (g *Gateway) handleGetFragmentationAnalytics(w http.ResponseWriter, r *http
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":     true,
 		"data":        dataPoints,
 		"data_points": len(dataPoints),
@@ -648,7 +648,7 @@ func (g *Gateway) buildTunDeviceNameMap(ctx context.Context, db *sql.DB, agentID
 func respondError(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": false,
 		"error":   message,
 	})

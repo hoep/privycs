@@ -366,7 +366,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(overview)
+	_ = json.NewEncoder(w).Encode(overview)
 }
 
 // HandleGetAutovacuumConfig returns current autovacuum configuration
@@ -415,34 +415,34 @@ func (h *DBMaintenanceAPIHandler) HandleGetAutovacuumConfig(w http.ResponseWrite
 		case "autovacuum":
 			config.Enabled = setting == "on"
 		case "autovacuum_vacuum_threshold":
-			fmt.Sscanf(setting, "%d", &config.AutovacuumVacuumThreshold)
+			_, _ = fmt.Sscanf(setting, "%d", &config.AutovacuumVacuumThreshold)
 		case "autovacuum_vacuum_scale_factor":
-			fmt.Sscanf(setting, "%f", &config.AutovacuumVacuumScaleFactor)
+			_, _ = fmt.Sscanf(setting, "%f", &config.AutovacuumVacuumScaleFactor)
 		case "autovacuum_vacuum_cost_delay":
-			fmt.Sscanf(setting, "%d", &config.VacuumCostDelay)
+			_, _ = fmt.Sscanf(setting, "%d", &config.VacuumCostDelay)
 		case "autovacuum_vacuum_cost_limit":
-			fmt.Sscanf(setting, "%d", &config.VacuumCostLimit)
+			_, _ = fmt.Sscanf(setting, "%d", &config.VacuumCostLimit)
 		case "autovacuum_analyze_threshold":
-			fmt.Sscanf(setting, "%d", &config.AutovacuumAnalyzeThreshold)
+			_, _ = fmt.Sscanf(setting, "%d", &config.AutovacuumAnalyzeThreshold)
 		case "autovacuum_analyze_scale_factor":
-			fmt.Sscanf(setting, "%f", &config.AutovacuumAnalyzeScaleFactor)
+			_, _ = fmt.Sscanf(setting, "%f", &config.AutovacuumAnalyzeScaleFactor)
 		case "autovacuum_freeze_max_age":
-			fmt.Sscanf(setting, "%d", &config.FreezeMaxAge)
+			_, _ = fmt.Sscanf(setting, "%d", &config.FreezeMaxAge)
 		case "autovacuum_multixact_freeze_max_age":
-			fmt.Sscanf(setting, "%d", &config.MultixactFreezeMaxAge)
+			_, _ = fmt.Sscanf(setting, "%d", &config.MultixactFreezeMaxAge)
 		case "autovacuum_naptime":
-			fmt.Sscanf(setting, "%d", &config.AutovacuumNaptime)
+			_, _ = fmt.Sscanf(setting, "%d", &config.AutovacuumNaptime)
 		case "autovacuum_max_workers":
-			fmt.Sscanf(setting, "%d", &config.MaxWorkers)
+			_, _ = fmt.Sscanf(setting, "%d", &config.MaxWorkers)
 		case "autovacuum_work_mem":
-			fmt.Sscanf(setting, "%d", &config.WorkMem)
+			_, _ = fmt.Sscanf(setting, "%d", &config.WorkMem)
 		case "maintenance_work_mem":
 			config.MaintenanceWorkMem = setting
 		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(config)
+	_ = json.NewEncoder(w).Encode(config)
 }
 
 // HandleUpdateAutovacuumConfig updates autovacuum configuration using ALTER SYSTEM
@@ -525,7 +525,7 @@ func (h *DBMaintenanceAPIHandler) HandleUpdateAutovacuumConfig(w http.ResponseWr
 		logger.Error("Failed to update some autovacuum settings: %v", errors)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusPartialContent)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"message": "Some settings could not be updated",
 			"errors":  errors,
@@ -535,7 +535,7 @@ func (h *DBMaintenanceAPIHandler) HandleUpdateAutovacuumConfig(w http.ResponseWr
 
 	logger.Info("Autovacuum configuration updated successfully")
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Autovacuum configuration updated and reloaded",
 	})
@@ -565,7 +565,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http
 	ops := getRunningOperations()
 	if op, exists := ops[opKey]; exists && op.Status == "running" {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success":   false,
 			"message":   "VACUUM is already running",
 			"operation": op,
@@ -629,7 +629,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http
 
 	// Return immediately with operation ID
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":      true,
 		"message":      fmt.Sprintf("%s started in background", opName),
 		"operation_id": opID,
@@ -650,7 +650,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 	ops := getRunningOperations()
 	if op, exists := ops["repack"]; exists && op.Status == "running" {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success":   false,
 			"message":   "pg_repack is already running",
 			"operation": op,
@@ -674,7 +674,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 
 	// Get database name
 	var dbName string
-	db.QueryRowContext(r.Context(), `SELECT current_database()`).Scan(&dbName)
+	_ = db.QueryRowContext(r.Context(), `SELECT current_database()`).Scan(&dbName)
 
 	// Build pg_repack command
 	args := []string{"-d", dbName}
@@ -721,7 +721,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 
 	// Return immediately with operation ID
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":      true,
 		"message":      "pg_repack started in background",
 		"operation_id": opID,
@@ -734,7 +734,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetMaintenanceOperations(w http.Response
 	ops := getRunningOperations()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"operations": ops,
 	})
 }
@@ -752,7 +752,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 	ops := getRunningOperations()
 	if op, exists := ops["reindex"]; exists && op.Status == "running" {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success":   false,
 			"message":   "REINDEX is already running",
 			"operation": op,
@@ -764,7 +764,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 
 	// Get current database name
 	var dbName string
-	db.QueryRowContext(r.Context(), `SELECT current_database()`).Scan(&dbName)
+	_ = db.QueryRowContext(r.Context(), `SELECT current_database()`).Scan(&dbName)
 
 	var sqlCmd string
 	if tableName != "" {
@@ -806,7 +806,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 
 	// Return immediately with operation ID
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":      true,
 		"message":      "REINDEX started in background",
 		"operation_id": opID,
@@ -876,7 +876,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetPgRepackStatus(w http.ResponseWriter,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(status)
+	_ = json.NewEncoder(w).Encode(status)
 }
 
 // HandleInstallPgRepack attempts to install pg_repack
@@ -894,14 +894,14 @@ func (h *DBMaintenanceAPIHandler) HandleInstallPgRepack(w http.ResponseWriter, r
 
 	// First check if extension is already created
 	var extCount int
-	db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&extCount)
+	_ = db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&extCount)
 	if extCount > 0 {
 		result.Success = true
 		result.Message = "pg_repack extension already installed"
 		result.CompletedAt = time.Now()
 		result.DurationMs = result.CompletedAt.Sub(result.StartedAt).Milliseconds()
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(result)
+		_ = json.NewEncoder(w).Encode(result)
 		return
 	}
 
@@ -914,7 +914,7 @@ func (h *DBMaintenanceAPIHandler) HandleInstallPgRepack(w http.ResponseWriter, r
 		result.CompletedAt = time.Now()
 		result.DurationMs = result.CompletedAt.Sub(result.StartedAt).Milliseconds()
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(result)
+		_ = json.NewEncoder(w).Encode(result)
 		return
 	}
 
@@ -935,7 +935,7 @@ func (h *DBMaintenanceAPIHandler) HandleInstallPgRepack(w http.ResponseWriter, r
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(result)
+	_ = json.NewEncoder(w).Encode(result)
 }
 
 // HandleRunAnalyze executes ANALYZE to update statistics
@@ -950,7 +950,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *htt
 	ops := getRunningOperations()
 	if op, exists := ops["analyze"]; exists && op.Status == "running" {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success":   false,
 			"message":   "ANALYZE is already running",
 			"operation": op,
@@ -995,7 +995,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *htt
 
 	// Return immediately with operation ID
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":      true,
 		"message":      "ANALYZE started in background",
 		"operation_id": opID,
@@ -1319,7 +1319,7 @@ func (w *ScheduledMaintenanceWorker) runMaintenance() {
 	if reindex {
 		logger.Info("Scheduled maintenance: Running REINDEX CONCURRENTLY")
 		var dbName string
-		w.db.QueryRowContext(context.Background(), `SELECT current_database()`).Scan(&dbName)
+		_ = w.db.QueryRowContext(context.Background(), `SELECT current_database()`).Scan(&dbName)
 
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		cmd := exec.Command("sudo", "-u", "postgres", "psql", "-d", dbName, "-c",
@@ -1391,7 +1391,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetScheduledConfig(w http.ResponseWriter
 	cfg := worker.GetConfig()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(cfg)
+	_ = json.NewEncoder(w).Encode(cfg)
 }
 
 // HandleUpdateScheduledConfig updates the scheduled maintenance configuration
@@ -1415,7 +1415,7 @@ func (h *DBMaintenanceAPIHandler) HandleUpdateScheduledConfig(w http.ResponseWri
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Scheduled maintenance configuration updated",
 		"config":  worker.GetConfig(),
@@ -1429,7 +1429,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunScheduledNow(w http.ResponseWriter, r
 	go worker.runMaintenance()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Scheduled maintenance started in background",
 	})

@@ -444,7 +444,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	w.Header().Set("Content-Type", "application/x-apple-aspen-config")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(profileData)))
-	w.Write(profileData)
+	_, _ = w.Write(profileData)
 }
 
 // HandleDownloadIPSecAndroidProfile generates and downloads an Android .sswan file.
@@ -577,7 +577,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	w.Header().Set("Content-Type", "application/vnd.strongswan.profile")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(profileData)))
-	w.Write(profileData)
+	_, _ = w.Write(profileData)
 }
 
 // HandleDownloadIPSecLinuxProfile generates and downloads a Linux shell script (.sh)
@@ -648,7 +648,7 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 	w.Header().Set("Content-Type", "application/x-shellscript")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
-	w.Write(scriptData)
+	_, _ = w.Write(scriptData)
 }
 
 // HandleDownloadIPSecPKCS12 generates and downloads a PKCS#12 (.p12) bundle.
@@ -682,7 +682,7 @@ func (g *Gateway) HandleDownloadIPSecPKCS12(w http.ResponseWriter, r *http.Reque
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(p12Data)))
 	w.Header().Set("X-PKCS12-Password", p12Password)
-	w.Write(p12Data)
+	_, _ = w.Write(p12Data)
 }
 
 // HandleDownloadIPSecWindowsProfile generates and downloads a Windows PowerShell
@@ -765,7 +765,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
-	w.Write(scriptData)
+	_, _ = w.Write(scriptData)
 }
 
 // HandleDownloadIPSecWindowsEAPProfile generates and downloads a Windows PowerShell
@@ -866,7 +866,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
-	w.Write(scriptData)
+	_, _ = w.Write(scriptData)
 }
 
 // ============================================================================

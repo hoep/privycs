@@ -229,7 +229,7 @@ func (g *Gateway) HandleM365Endpoints(w http.ResponseWriter, r *http.Request) {
 		logger.Error("Failed to fetch M365 endpoints: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(M365EndpointsResponse{
+		_ = json.NewEncoder(w).Encode(M365EndpointsResponse{
 			Success:   false,
 			Error:     fmt.Sprintf("Failed to fetch Microsoft 365 endpoints: %v", err),
 			FetchedAt: time.Now().UTC().Format(time.RFC3339),
@@ -243,7 +243,7 @@ func (g *Gateway) HandleM365Endpoints(w http.ResponseWriter, r *http.Request) {
 		logger.Error("Failed to read M365 endpoints response: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(M365EndpointsResponse{
+		_ = json.NewEncoder(w).Encode(M365EndpointsResponse{
 			Success:   false,
 			Error:     fmt.Sprintf("Failed to read response: %v", err),
 			FetchedAt: time.Now().UTC().Format(time.RFC3339),
@@ -257,7 +257,7 @@ func (g *Gateway) HandleM365Endpoints(w http.ResponseWriter, r *http.Request) {
 		logger.Error("Failed to parse M365 endpoints: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(M365EndpointsResponse{
+		_ = json.NewEncoder(w).Encode(M365EndpointsResponse{
 			Success:   false,
 			Error:     fmt.Sprintf("Failed to parse endpoints: %v", err),
 			FetchedAt: time.Now().UTC().Format(time.RFC3339),
@@ -327,7 +327,7 @@ func (g *Gateway) HandleM365Endpoints(w http.ResponseWriter, r *http.Request) {
 
 	// Return aggregated response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(M365EndpointsResponse{
+	_ = json.NewEncoder(w).Encode(M365EndpointsResponse{
 		Success:    true,
 		Endpoints:  endpoints,
 		Services:   servicesMap,
@@ -357,7 +357,7 @@ func (g *Gateway) HandleM365EndpointsByService(w http.ResponseWriter, r *http.Re
 	if !validServices[service] {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Invalid service: %s. Valid services: exchange, sharepoint, teams, common, all, optimize, allow, default", service),
 		})
@@ -378,7 +378,7 @@ func (g *Gateway) HandleM365EndpointsByService(w http.ResponseWriter, r *http.Re
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to fetch endpoints: %v", err),
 		})
@@ -390,7 +390,7 @@ func (g *Gateway) HandleM365EndpointsByService(w http.ResponseWriter, r *http.Re
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to read response: %v", err),
 		})
@@ -401,7 +401,7 @@ func (g *Gateway) HandleM365EndpointsByService(w http.ResponseWriter, r *http.Re
 	if err := json.Unmarshal(body, &endpoints); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to parse endpoints: %v", err),
 		})
@@ -445,7 +445,7 @@ func (g *Gateway) HandleM365EndpointsByService(w http.ResponseWriter, r *http.Re
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":    true,
 		"service":    service,
 		"ipv4_cidrs": ipv4CIDRs,
@@ -494,7 +494,7 @@ func (g *Gateway) HandleAWSIPRanges(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "aws", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "aws", Error: err.Error()})
 		return
 	}
 	defer resp.Body.Close()
@@ -503,7 +503,7 @@ func (g *Gateway) HandleAWSIPRanges(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(resp.Body).Decode(&awsRanges); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "aws", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "aws", Error: err.Error()})
 		return
 	}
 
@@ -528,7 +528,7 @@ func (g *Gateway) HandleAWSIPRanges(w http.ResponseWriter, r *http.Request) {
 
 	all := append(ipv4, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(CloudIPRangeResponse{
+	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
 		Provider:  "aws",
 		IPv4CIDRs: ipv4,
@@ -548,7 +548,7 @@ func (g *Gateway) HandleAWSIPRangesByService(w http.ResponseWriter, r *http.Requ
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "aws", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "aws", Error: err.Error()})
 		return
 	}
 	defer resp.Body.Close()
@@ -557,7 +557,7 @@ func (g *Gateway) HandleAWSIPRangesByService(w http.ResponseWriter, r *http.Requ
 	if err := json.NewDecoder(resp.Body).Decode(&awsRanges); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "aws", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "aws", Error: err.Error()})
 		return
 	}
 
@@ -585,7 +585,7 @@ func (g *Gateway) HandleAWSIPRangesByService(w http.ResponseWriter, r *http.Requ
 
 	all := append(ipv4, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(CloudIPRangeResponse{
+	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
 		Provider:  "aws",
 		Service:   service,
@@ -635,7 +635,7 @@ func (g *Gateway) HandleGoogleIPRanges(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "google", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "google", Error: err.Error()})
 		return
 	}
 	defer resp.Body.Close()
@@ -644,7 +644,7 @@ func (g *Gateway) HandleGoogleIPRanges(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(resp.Body).Decode(&googleRanges); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "google", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "google", Error: err.Error()})
 		return
 	}
 
@@ -660,7 +660,7 @@ func (g *Gateway) HandleGoogleIPRanges(w http.ResponseWriter, r *http.Request) {
 
 	all := append(ipv4, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(CloudIPRangeResponse{
+	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
 		Provider:  "google",
 		Service:   rangeType,
@@ -688,7 +688,7 @@ func (g *Gateway) HandleCloudflareIPRanges(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "cloudflare", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "cloudflare", Error: err.Error()})
 		return
 	}
 	defer respV4.Body.Close()
@@ -701,7 +701,7 @@ func (g *Gateway) HandleCloudflareIPRanges(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "cloudflare", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "cloudflare", Error: err.Error()})
 		return
 	}
 	defer respV6.Body.Close()
@@ -711,7 +711,7 @@ func (g *Gateway) HandleCloudflareIPRanges(w http.ResponseWriter, r *http.Reques
 
 	all := append(ipv4, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(CloudIPRangeResponse{
+	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
 		Provider:  "cloudflare",
 		IPv4CIDRs: ipv4,
@@ -733,7 +733,7 @@ func (g *Gateway) HandleZoomIPRanges(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "zoom", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "zoom", Error: err.Error()})
 		return
 	}
 	defer resp.Body.Close()
@@ -756,7 +756,7 @@ func (g *Gateway) HandleZoomIPRanges(w http.ResponseWriter, r *http.Request) {
 
 	all := append(ipv4, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(CloudIPRangeResponse{
+	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
 		Provider:  "zoom",
 		IPv4CIDRs: ipv4,
@@ -797,7 +797,7 @@ func (g *Gateway) HandleGitHubIPRanges(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "github", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "github", Error: err.Error()})
 		return
 	}
 	defer resp.Body.Close()
@@ -806,7 +806,7 @@ func (g *Gateway) HandleGitHubIPRanges(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(resp.Body).Decode(&meta); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "github", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "github", Error: err.Error()})
 		return
 	}
 
@@ -845,7 +845,7 @@ func (g *Gateway) HandleGitHubIPRanges(w http.ResponseWriter, r *http.Request) {
 
 	all := append(ipv4, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(CloudIPRangeResponse{
+	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
 		Provider:  "github",
 		IPv4CIDRs: ipv4,
@@ -868,7 +868,7 @@ func (g *Gateway) HandleNetflixIPRanges(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "netflix", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "netflix", Error: err.Error()})
 		return
 	}
 	defer resp.Body.Close()
@@ -900,7 +900,7 @@ func (g *Gateway) HandleNetflixIPRanges(w http.ResponseWriter, r *http.Request) 
 
 	all := append(ipv4, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(CloudIPRangeResponse{
+	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
 		Provider:  "netflix",
 		IPv4CIDRs: ipv4,
@@ -973,7 +973,7 @@ func (g *Gateway) HandleAkamaiIPRanges(w http.ResponseWriter, r *http.Request) {
 
 	all := append(ipv4, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(CloudIPRangeResponse{
+	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
 		Provider:  "akamai",
 		Service:   "Site Shield (curated)",
@@ -997,7 +997,7 @@ func (g *Gateway) HandleFastlyIPRanges(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "fastly", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "fastly", Error: err.Error()})
 		return
 	}
 	defer resp.Body.Close()
@@ -1010,13 +1010,13 @@ func (g *Gateway) HandleFastlyIPRanges(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(resp.Body).Decode(&fastlyResp); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "fastly", Error: err.Error()})
+		_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{Success: false, Provider: "fastly", Error: err.Error()})
 		return
 	}
 
 	all := append(fastlyResp.Addresses, fastlyResp.IPv6Addresses...)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(CloudIPRangeResponse{
+	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
 		Provider:  "fastly",
 		IPv4CIDRs: fastlyResp.Addresses,
@@ -1058,7 +1058,7 @@ func (g *Gateway) HandleAppleIPRanges(w http.ResponseWriter, r *http.Request) {
 
 	all := append(ipv4, ipv6...)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(CloudIPRangeResponse{
+	_ = json.NewEncoder(w).Encode(CloudIPRangeResponse{
 		Success:   true,
 		Provider:  "apple",
 		Service:   "Apple CDN (curated)",

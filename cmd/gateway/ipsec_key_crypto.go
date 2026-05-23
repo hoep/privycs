@@ -105,7 +105,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 				list = append(list, x)
 			}
 		}
-		rows.Close()
+		_ = rows.Close()
 		for _, x := range list {
 			if x.key == "" || !ipsecLooksLikePEM(x.key) {
 				continue
@@ -134,7 +134,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 				list = append(list, x)
 			}
 		}
-		rows.Close()
+		_ = rows.Close()
 		for _, x := range list {
 			if x.key == "" || !ipsecLooksLikePEM(x.key) {
 				continue

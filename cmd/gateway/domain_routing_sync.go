@@ -76,10 +76,10 @@ func (g *Gateway) syncDomainRoutingToAgent(agentID string) {
 		// Load learned IPs from DB for instant ip rule creation on agent
 		var learnedIPs []string
 		var learnedJSON sql.NullString
-		g.dbManager.GetDB().QueryRowContext(ctx,
+		_ = g.dbManager.GetDB().QueryRowContext(ctx,
 			`SELECT learned_ips FROM domain_routing_groups WHERE id = $1`, group.ID).Scan(&learnedJSON)
 		if learnedJSON.Valid && learnedJSON.String != "" && learnedJSON.String != "[]" {
-			json.Unmarshal([]byte(learnedJSON.String), &learnedIPs)
+			_ = json.Unmarshal([]byte(learnedJSON.String), &learnedIPs)
 		}
 
 		// fwmark = 0x1000 + group_id, table = 500 + group_id

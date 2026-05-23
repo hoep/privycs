@@ -149,7 +149,7 @@ func (w *WebSocketAgent) handleAgentBackupCreate(data map[string]interface{}) {
 	statCmd := execCommand("stat", "--printf=%s", archivePath)
 	statOutput, _ := statCmd.CombinedOutput()
 	var sizeBytes int64
-	fmt.Sscanf(strings.TrimSpace(string(statOutput)), "%d", &sizeBytes)
+	_, _ = fmt.Sscanf(strings.TrimSpace(string(statOutput)), "%d", &sizeBytes)
 
 	logger.Info("[AgentBackup] Created %s with %d files (%d bytes)", filename, len(backedUpFiles), sizeBytes)
 
@@ -207,8 +207,8 @@ func (w *WebSocketAgent) handleAgentBackupList(data map[string]interface{}) {
 
 		var sizeBytes int64
 		var modEpoch int64
-		fmt.Sscanf(lines[0], "%d", &sizeBytes)
-		fmt.Sscanf(lines[1], "%d", &modEpoch)
+		_, _ = fmt.Sscanf(lines[0], "%d", &sizeBytes)
+		_, _ = fmt.Sscanf(lines[1], "%d", &modEpoch)
 
 		createdAt := time.Unix(modEpoch, 0)
 
@@ -525,7 +525,7 @@ func (w *WebSocketAgent) sendAgentBackupStatus(status, message string, metadata 
 		}
 	}
 
-	w.sendMessage(GatewayMessage{
+	_ = w.sendMessage(GatewayMessage{
 		Type:      "agent_backup_status",
 		AgentID:   w.config.AgentID,
 		Timestamp: time.Now(),
@@ -545,7 +545,7 @@ func (w *WebSocketAgent) sendAgentBackupResponse(requestID, msgType string, succ
 		}
 	}
 
-	w.sendMessage(GatewayMessage{
+	_ = w.sendMessage(GatewayMessage{
 		Type:      msgType,
 		AgentID:   w.config.AgentID,
 		Timestamp: time.Now(),

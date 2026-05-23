@@ -224,14 +224,14 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 	for wgRows.Next() {
 		var wgIP, allowed string
 		if err := wgRows.Scan(&wgIP, &allowed); err != nil {
-			wgRows.Close()
+			_ = wgRows.Close()
 			logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (wg scan: %v)", agentID, err)
 			return
 		}
 		add(wgIP)
 		add(allowed)
 	}
-	wgRows.Close()
+	_ = wgRows.Close()
 
 	// OpenVPN client addresses. Over-include every address-bearing
 	// column: over-inclusion only ever leaves an orphan in place
@@ -257,7 +257,7 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 	for ovpnRows.Next() {
 		var a, b, c, d, e, f string
 		if err := ovpnRows.Scan(&a, &b, &c, &d, &e, &f); err != nil {
-			ovpnRows.Close()
+			_ = ovpnRows.Close()
 			logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (ovpn scan: %v)", agentID, err)
 			return
 		}
@@ -268,7 +268,7 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 		add(e)
 		add(f)
 	}
-	ovpnRows.Close()
+	_ = ovpnRows.Close()
 
 	if len(valid) == 0 {
 		// No clients at all on this agent -> nothing authoritative to
@@ -405,7 +405,7 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 		tableName := fmt.Sprintf("overlay_client_%d", peerID+100)
 		state.wgLiveTableNames[tableName] = struct{}{}
 	}
-	wgRows.Close()
+	_ = wgRows.Close()
 	if err := wgRows.Err(); err != nil {
 		logger.Warning("[OverlayCleanupWorker] wireguard_peers row iteration error: %v", err)
 	}
@@ -437,7 +437,7 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 		tableName := fmt.Sprintf("xproto_client_%d", clientID+5000)
 		state.ovpnLiveTableNames[tableName] = struct{}{}
 	}
-	ovpnRows.Close()
+	_ = ovpnRows.Close()
 	if err := ovpnRows.Err(); err != nil {
 		logger.Warning("[OverlayCleanupWorker] openvpn_clients row iteration error: %v", err)
 	}
@@ -464,7 +464,7 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 		tableName := fmt.Sprintf("xproto_client_%d", connID+300)
 		state.ipsecTableNames[tableName] = struct{}{}
 	}
-	ipsecRows.Close()
+	_ = ipsecRows.Close()
 	if err := ipsecRows.Err(); err != nil {
 		logger.Warning("[OverlayCleanupWorker] ipsec_connections row iteration error: %v", err)
 	}

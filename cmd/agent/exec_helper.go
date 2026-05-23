@@ -84,11 +84,11 @@ func writeFileWithSudo(path string, data []byte, perm os.FileMode) error {
 	}
 	tmpFile := tmpFileHandle.Name()
 	if _, err := tmpFileHandle.Write(data); err != nil {
-		tmpFileHandle.Close()
-		os.Remove(tmpFile)
+		_ = tmpFileHandle.Close()
+		_ = os.Remove(tmpFile)
 		return fmt.Errorf("failed to write temp file: %w", err)
 	}
-	tmpFileHandle.Close()
+	_ = tmpFileHandle.Close()
 	// Clean up temp file on any error path
 	defer os.Remove(tmpFile)
 

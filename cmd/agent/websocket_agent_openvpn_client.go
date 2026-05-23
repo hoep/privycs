@@ -788,8 +788,8 @@ default_md = sha256
 	}
 
 	// Create empty index and serial files
-	os.WriteFile(indexPath, []byte(""), 0600)
-	os.WriteFile(serialPath, []byte("01\n"), 0600)
+	_ = os.WriteFile(indexPath, []byte(""), 0600)
+	_ = os.WriteFile(serialPath, []byte("01\n"), 0600)
 
 	// Revoke certificate
 	cmd := execCommand("openssl", "ca", "-config", opensslConfPath,
@@ -878,7 +878,7 @@ func (w *WebSocketAgent) disconnectOpenVPNClientCommand(args map[string]interfac
 	defer conn.Close()
 
 	killCmd := fmt.Sprintf("kill %s\n", commonName)
-	conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	if _, err := conn.Write([]byte(killCmd)); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -887,7 +887,7 @@ func (w *WebSocketAgent) disconnectOpenVPNClientCommand(args map[string]interfac
 	}
 
 	// Read response (brief wait for acknowledgment)
-	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	buf := make([]byte, 4096)
 	n, _ := conn.Read(buf) // Ignore read errors — command may have already taken effect
 	output := buf[:n]
@@ -1057,13 +1057,13 @@ func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *C
 	defer os.Remove(tmpPath)
 
 	if _, err := tmpFile.WriteString(crlPEM); err != nil {
-		tmpFile.Close()
+		_ = tmpFile.Close()
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to write CRL to temp: %v", err),
 		}
 	}
-	tmpFile.Close()
+	_ = tmpFile.Close()
 
 	// Move with sudo
 	cmd = execCommand("mv", tmpPath, crlPath)
@@ -1076,7 +1076,7 @@ func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *C
 
 	// Set permissions with sudo
 	cmd = execCommand("chmod", "644", crlPath)
-	cmd.Run()
+	_ = cmd.Run()
 
 	logger.Info("CRL updated for interface %s at %s", interfaceName, crlPath)
 

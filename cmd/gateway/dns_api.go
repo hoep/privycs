@@ -197,7 +197,7 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 	// Re-encode remaining fields for CoreDNS config update
 	reqJSON, _ := json.Marshal(rawReq)
 	var req UpdateDNSConfigRequest
-	json.Unmarshal(reqJSON, &req)
+	_ = json.Unmarshal(reqJSON, &req)
 
 	updatedBy := getDNSUserFromContext(r)
 
@@ -225,7 +225,7 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 			// Look up agent's own IP and set it as the DNS server
 			// Try agent_public_ip first, fall back to the agent's internal IP from connected agents
 			var agentIP sql.NullString
-			h.getDB().QueryRowContext(ctx,
+			_ = h.getDB().QueryRowContext(ctx,
 				`SELECT agent_public_ip FROM agent_configurations WHERE agent_id = $1`,
 				agentID).Scan(&agentIP)
 			if agentIP.Valid && agentIP.String != "" {
@@ -245,7 +245,7 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 				// Final fallback: try wireguard_interfaces address for this agent
 				if customDNSPrimary == "" {
 					var wgAddr sql.NullString
-					h.getDB().QueryRowContext(ctx,
+					_ = h.getDB().QueryRowContext(ctx,
 						`SELECT address FROM wireguard_interfaces
 						 WHERE agent_id = $1 AND status = 'active'
 						 ORDER BY interface_name LIMIT 1`,
@@ -355,7 +355,7 @@ func (h *DNSAPIHandler) HandleSyncDNSConfig(w http.ResponseWriter, r *http.Reque
 	// Check DNS server mode - only push CoreDNS config if mode is "privycs"
 	// For "custom" mode, CoreDNS is not needed - just update the DNS server addresses
 	var dnsMode string
-	h.getDB().QueryRowContext(ctx,
+	_ = h.getDB().QueryRowContext(ctx,
 		`SELECT COALESCE(dns_server_mode, 'custom') FROM agent_configurations WHERE agent_id = $1`,
 		agentID).Scan(&dnsMode)
 
@@ -487,7 +487,7 @@ func (h *DNSAPIHandler) writeJSON(w http.ResponseWriter, data interface{}) {
 func (h *DNSAPIHandler) writeError(w http.ResponseWriter, message string, statusCode int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": false,
 		"error":   message,
 	})

@@ -29,7 +29,7 @@ func generateWildcardCertWithGateway(g *Gateway, baseDomain string) (certPath, k
 	// Write temporary cloudflare.ini (same pattern as ssl_certificate_helpers.go)
 	sslConfig := getDefaultSSLConfig()
 	configDir := sslConfig.ConfigPath
-	os.MkdirAll(configDir, 0700)
+	_ = os.MkdirAll(configDir, 0700)
 	cloudflareIniPath := filepath.Join(configDir, "cloudflare.ini")
 
 	cloudflareContent := fmt.Sprintf("dns_cloudflare_api_token = %s\n", apiToken)
@@ -196,7 +196,7 @@ server {
 
 	// Create symlink in sites-enabled using sudo
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	exec.Command("sudo", "rm", "-f", enabledPath).Run()
+	_ = exec.Command("sudo", "rm", "-f", enabledPath).Run()
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	if output, err := exec.Command("sudo", "ln", "-s", confPath, enabledPath).CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to create symlink: %v\nOutput: %s", err, string(output))
@@ -206,7 +206,7 @@ server {
 	testCmd := exec.Command("sudo", "nginx", "-t")
 	if output, err := testCmd.CombinedOutput(); err != nil {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		exec.Command("sudo", "rm", "-f", enabledPath).Run()
+		_ = exec.Command("sudo", "rm", "-f", enabledPath).Run()
 		return fmt.Errorf("nginx config test failed: %v\nOutput: %s", err, string(output))
 	}
 
@@ -227,9 +227,9 @@ func removeNginxWebAccessConfig(baseDomain string) error {
 	enabledPath := filepath.Join("/etc/nginx/sites-enabled", confName)
 
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	exec.Command("sudo", "rm", "-f", enabledPath).Run()
+	_ = exec.Command("sudo", "rm", "-f", enabledPath).Run()
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	exec.Command("sudo", "rm", "-f", confPath).Run()
+	_ = exec.Command("sudo", "rm", "-f", confPath).Run()
 
 	// Reload nginx after removing config
 	reloadCmd := exec.Command("sudo", "systemctl", "reload", "nginx")

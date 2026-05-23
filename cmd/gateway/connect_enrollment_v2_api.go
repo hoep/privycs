@@ -260,7 +260,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	// #nosec G117 -- enrollment intentionally returns the connect token to the enrolling client
-	json.NewEncoder(w).Encode(resp)
+	_ = json.NewEncoder(w).Encode(resp)
 
 	logger.Info("Connect v2 enrollment complete: peer=%d protocols=%v hostname=%s", peerID, availableProtocols, req.Hostname)
 }
@@ -337,7 +337,7 @@ func (g *Gateway) HandleConnectGetConfig(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 // HandleConnectEnrollQR generates a QR code for enrollment
@@ -436,7 +436,7 @@ func (g *Gateway) HandleConnectEnrollQR(w http.ResponseWriter, r *http.Request) 
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(resp)
+	_ = json.NewEncoder(w).Encode(resp)
 
 	logger.Info("Connect QR enrollment token created: label=%s url=%s", req.Label, enrollURL)
 }
@@ -534,7 +534,7 @@ func (g *Gateway) HandleConnectGetGateways(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(gateways)
+	_ = json.NewEncoder(w).Encode(gateways)
 }
 
 // ============================================================================
@@ -548,7 +548,7 @@ func (g *Gateway) detectAvailableProtocols(ctx context.Context, agentID string) 
 
 	// Check for OpenVPN interfaces
 	var ovpnCount int
-	db.QueryRowContext(ctx, `
+	_ = db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM openvpn_interfaces
 		WHERE agent_id = $1 AND is_enabled = true
 	`, agentID).Scan(&ovpnCount)
@@ -558,7 +558,7 @@ func (g *Gateway) detectAvailableProtocols(ctx context.Context, agentID string) 
 
 	// Check for IPSec interfaces
 	var ipsecCount int
-	db.QueryRowContext(ctx, `
+	_ = db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM ipsec_interfaces
 		WHERE agent_id = $1 AND is_enabled = true
 	`, agentID).Scan(&ipsecCount)
@@ -669,7 +669,7 @@ func (g *Gateway) provisionConnectIPSec(ctx context.Context, agentID, connName s
 
 	// Load certificate data if available
 	var caCertPEM, clientCertPEM, clientKeyPEM string
-	db.QueryRowContext(ctx, `
+	_ = db.QueryRowContext(ctx, `
 		SELECT COALESCE(c.ca_cert_pem, ''), COALESCE(conn.certificate_pem, ''),
 		       COALESCE(conn.private_key_encrypted, '')
 		FROM ipsec_connections conn

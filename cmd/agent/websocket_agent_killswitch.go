@@ -172,7 +172,7 @@ func (w *WebSocketAgent) applyKillSwitchRules(allowedIPs []string) error {
 func (w *WebSocketAgent) applyKillSwitchRulesFallback(allowedIPs []string) error {
 	// Flush existing rules
 	cmd := execCommand("iptables", "-F", privycsKillSwitchChain)
-	cmd.Run() // Ignore error - chain might be empty
+	_ = cmd.Run() // Ignore error - chain might be empty
 
 	// Allow loopback
 	cmd = execCommand("iptables", "-A", privycsKillSwitchChain, "-o", "lo", "-j", "RETURN")
@@ -188,13 +188,13 @@ func (w *WebSocketAgent) applyKillSwitchRulesFallback(allowedIPs []string) error
 
 	// Allow DNS
 	cmd = execCommand("iptables", "-A", privycsKillSwitchChain, "-p", "udp", "--dport", "53", "-j", "RETURN")
-	cmd.Run()
+	_ = cmd.Run()
 	cmd = execCommand("iptables", "-A", privycsKillSwitchChain, "-p", "tcp", "--dport", "53", "-j", "RETURN")
-	cmd.Run()
+	_ = cmd.Run()
 
 	// Allow DHCP
 	cmd = execCommand("iptables", "-A", privycsKillSwitchChain, "-p", "udp", "--dport", "67:68", "-j", "RETURN")
-	cmd.Run()
+	_ = cmd.Run()
 
 	// Allow VPN server IPs
 	for _, ip := range allowedIPs {
@@ -207,13 +207,13 @@ func (w *WebSocketAgent) applyKillSwitchRulesFallback(allowedIPs []string) error
 			ip = parts[0]
 		}
 		cmd = execCommand("iptables", "-A", privycsKillSwitchChain, "-d", ip, "-j", "RETURN")
-		cmd.Run()
+		_ = cmd.Run()
 	}
 
 	// Allow VPN tunnel interfaces
 	for _, iface := range []string{"wg+", "tun+", "xfrm+"} {
 		cmd = execCommand("iptables", "-A", privycsKillSwitchChain, "-o", iface, "-j", "RETURN")
-		cmd.Run()
+		_ = cmd.Run()
 	}
 
 	// DROP everything else
@@ -229,11 +229,11 @@ func (w *WebSocketAgent) applyKillSwitchRulesFallback(allowedIPs []string) error
 func (w *WebSocketAgent) removeKillSwitchRules() error {
 	// Remove reference from OUTPUT chain
 	cmd := execCommand("iptables", "-D", "OUTPUT", "-j", privycsKillSwitchChain)
-	cmd.Run() // Ignore error - might not exist
+	_ = cmd.Run() // Ignore error - might not exist
 
 	// Flush chain rules
 	cmd = execCommand("iptables", "-F", privycsKillSwitchChain)
-	cmd.Run()
+	_ = cmd.Run()
 
 	// Delete chain
 	cmd = execCommand("iptables", "-X", privycsKillSwitchChain)
@@ -249,7 +249,7 @@ func (w *WebSocketAgent) removeKillSwitchRules() error {
 
 // sendKillSwitchResponse sends a kill switch status response to the gateway
 func (w *WebSocketAgent) sendKillSwitchResponse(status, message string) {
-	w.sendMessage(GatewayMessage{
+	_ = w.sendMessage(GatewayMessage{
 		Type: "killswitch_status",
 		Data: map[string]interface{}{
 			"status":  status,

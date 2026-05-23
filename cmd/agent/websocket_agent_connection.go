@@ -541,8 +541,8 @@ func (w *WebSocketAgent) sendMessageBulk(msg GatewayMessage) error {
 	// Gzip compress for large payloads
 	var buf bytes.Buffer
 	gz, _ := gzip.NewWriterLevel(&buf, gzip.BestSpeed) // BestSpeed for minimal CPU overhead
-	gz.Write(data)
-	gz.Close()
+	_, _ = gz.Write(data)
+	_ = gz.Close()
 
 	compressed := buf.Bytes()
 	logger.Debug("sendMessageBulk: %d bytes -> %d bytes (%.0f%% reduction)",

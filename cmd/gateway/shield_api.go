@@ -306,7 +306,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 
 	logger.Info("API Request: GET /api/v1/vpn/overlay/active-shields | Shields: %d", len(shields))
 }
@@ -383,7 +383,7 @@ func (g *Gateway) HandleGetShieldDetails(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleChangeShieldExit changes the exit point for a specific overlay client
@@ -449,7 +449,7 @@ func (g *Gateway) HandleChangeShieldExit(w http.ResponseWriter, r *http.Request)
 
 	// Trigger routing update on agent
 	peerIDInt := 0
-	fmt.Sscanf(peerID, "%d", &peerIDInt)
+	_, _ = fmt.Sscanf(peerID, "%d", &peerIDInt)
 	g.triggerRoutingUpdate(ctx, peerIDInt, req.NewExitPeerID, interfaceID)
 
 	logger.Info("Shield exit changed: peer=%s, new_exit=%s (ID=%d), reason=%s",
@@ -463,7 +463,7 @@ func (g *Gateway) HandleChangeShieldExit(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleGetExitPoints returns available VPN exit points
@@ -642,7 +642,7 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 
 	logger.Info("API Request: GET /api/v1/vpn/overlay/exit-points | Count: %d", len(exitPoints))
 }

@@ -56,7 +56,7 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 	if suffixesRaw, ok := msg.Data["domain_suffixes"]; ok && suffixesRaw != nil {
 		suffixesJSON, err := json.Marshal(suffixesRaw)
 		if err == nil {
-			json.Unmarshal(suffixesJSON, &domainSuffixes)
+			_ = json.Unmarshal(suffixesJSON, &domainSuffixes)
 		}
 	}
 	if len(domainSuffixes) == 0 {
@@ -68,7 +68,7 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 	if globalRecordsRaw, ok := msg.Data["global_internal_records"]; ok && globalRecordsRaw != nil {
 		globalJSON, err := json.Marshal(globalRecordsRaw)
 		if err == nil {
-			json.Unmarshal(globalJSON, &globalRecords)
+			_ = json.Unmarshal(globalJSON, &globalRecords)
 		}
 	}
 

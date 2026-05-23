@@ -239,7 +239,7 @@ func generateDHParams(paths PKIPaths) error {
 		return fmt.Errorf("failed to create temp file for DH params: %v", tmpErr)
 	}
 	tmpFile := tmpFileHandle.Name()
-	tmpFileHandle.Close()
+	_ = tmpFileHandle.Close()
 	defer os.Remove(tmpFile)
 	cmd := execCommand("openssl", "dhparam", "-out", tmpFile, "2048")
 	if err := cmd.Run(); err != nil {
@@ -272,7 +272,7 @@ func generateTLSAuthKey(paths PKIPaths) error {
 		return fmt.Errorf("failed to create temp file for TLS-Auth key: %v", taTmpErr)
 	}
 	tmpFile := taTmpHandle.Name()
-	taTmpHandle.Close()
+	_ = taTmpHandle.Close()
 	defer os.Remove(tmpFile)
 	cmd := execCommand("openvpn", "--genkey", "secret", tmpFile)
 	if err := cmd.Run(); err != nil {

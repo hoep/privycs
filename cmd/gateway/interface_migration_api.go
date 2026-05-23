@@ -23,7 +23,7 @@ func (g *Gateway) HandleMigrationPreview(w http.ResponseWriter, r *http.Request)
 		logger.Info("[MigrationAPI] Preview failed: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"message": err.Error(),
 		})
@@ -31,7 +31,7 @@ func (g *Gateway) HandleMigrationPreview(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"preview": preview,
 	})
@@ -57,7 +57,7 @@ func (g *Gateway) HandleMigrationExecute(w http.ResponseWriter, r *http.Request)
 		logger.Info("[MigrationAPI] Execute failed: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"message": err.Error(),
 		})
@@ -68,7 +68,7 @@ func (g *Gateway) HandleMigrationExecute(w http.ResponseWriter, r *http.Request)
 		job.ID, req.Mode, req.Protocol, req.SourceAgentID, req.TargetAgentID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"job":     job,
 	})
@@ -83,7 +83,7 @@ func (g *Gateway) HandleMigrationJobs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"jobs":    jobs,
 	})
@@ -101,7 +101,7 @@ func (g *Gateway) HandleMigrationJobStatus(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"job":     job,
 	})
@@ -116,7 +116,7 @@ func (g *Gateway) HandleMigrationRollback(w http.ResponseWriter, r *http.Request
 		logger.Info("[MigrationAPI] Rollback failed for job %s: %v", jobID, err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"message": err.Error(),
 		})
@@ -124,7 +124,7 @@ func (g *Gateway) HandleMigrationRollback(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Migration rolled back successfully",
 	})
@@ -167,7 +167,7 @@ func (g *Gateway) HandleMigrationRedeploy(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Interface redeployed to agent successfully",
 	})
@@ -210,7 +210,7 @@ func (g *Gateway) HandleMigrationCancel(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Migration job deleted",
 	})

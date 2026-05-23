@@ -26,12 +26,12 @@ func (g *Gateway) HandleGetEncryptionStatus(w http.ResponseWriter, r *http.Reque
 	// Count encrypted fields in DB
 	db := g.connectionPool.GetDB()
 	var pskCount, privKeyCount, agentKeyCount int
-	db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM wireguard_peers WHERE preshared_key_encrypted IS NOT NULL AND preshared_key_encrypted <> ''").Scan(&pskCount)
-	db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM wireguard_peers WHERE private_key_encrypted IS NOT NULL AND private_key_encrypted <> ''").Scan(&privKeyCount)
-	db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM agent_encryption_keys WHERE is_active = true").Scan(&agentKeyCount)
+	_ = db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM wireguard_peers WHERE preshared_key_encrypted IS NOT NULL AND preshared_key_encrypted <> ''").Scan(&pskCount)
+	_ = db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM wireguard_peers WHERE private_key_encrypted IS NOT NULL AND private_key_encrypted <> ''").Scan(&privKeyCount)
+	_ = db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM agent_encryption_keys WHERE is_active = true").Scan(&agentKeyCount)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":        true,
 		"key_length":     len(keyHex),
 		"key_masked":     masked,
@@ -61,7 +61,7 @@ func (g *Gateway) HandleGenerateKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"key":     hex.EncodeToString(b),
 		"length":  64,
@@ -110,10 +110,10 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 	if err == nil {
 		for privRows.Next() {
 			var r encRow
-			privRows.Scan(&r.id, &r.encrypted)
+			_ = privRows.Scan(&r.id, &r.encrypted)
 			privKeys = append(privKeys, r)
 		}
-		privRows.Close()
+		_ = privRows.Close()
 	}
 
 	// Read PSKs
@@ -122,10 +122,10 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 	if err == nil {
 		for pskRows.Next() {
 			var r encRow
-			pskRows.Scan(&r.id, &r.encrypted)
+			_ = pskRows.Scan(&r.id, &r.encrypted)
 			pskKeys = append(pskKeys, r)
 		}
-		pskRows.Close()
+		_ = pskRows.Close()
 	}
 
 	// Read agent keys
@@ -134,10 +134,10 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 	if err == nil {
 		for agentRows.Next() {
 			var r encRow
-			agentRows.Scan(&r.id, &r.encrypted)
+			_ = agentRows.Scan(&r.id, &r.encrypted)
 			agentKeys = append(agentKeys, r)
 		}
-		agentRows.Close()
+		_ = agentRows.Close()
 	}
 
 	logger.Info("[Encryption] Read %d private keys, %d PSKs, %d agent keys for re-encryption",
@@ -200,7 +200,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := tx.Commit(); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		respondWithError(w, http.StatusInternalServerError, "Transaction failed", err)
 		return
 	}
@@ -217,7 +217,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 	logger.Info("[Encryption] Master key rotated: %d fields re-encrypted, %d errors", reencrypted, len(errors))
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":     true,
 		"reencrypted": reencrypted,
 		"errors":      errors,
@@ -250,10 +250,10 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 	var ifaces []ifaceInfo
 	for rows.Next() {
 		var info ifaceInfo
-		rows.Scan(&info.Name, &info.AgentID)
+		_ = rows.Scan(&info.Name, &info.AgentID)
 		ifaces = append(ifaces, info)
 	}
-	rows.Close()
+	_ = rows.Close()
 
 	updated := 0
 	errors := []string{}
@@ -310,7 +310,7 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 	logger.Info("[Encryption] Re-read complete: %d PSKs updated, %d errors", updated, len(errors))
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":     true,
 		"updated":     updated,
 		"errors":      errors,

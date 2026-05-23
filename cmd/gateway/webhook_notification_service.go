@@ -125,7 +125,7 @@ func (s *WebhookService) getUserConfig(userID string) (*WebhookConfig, error) {
 		config.Secret = secret.String
 	}
 	if notifJSON != nil {
-		json.Unmarshal(notifJSON, &config.Notifications)
+		_ = json.Unmarshal(notifJSON, &config.Notifications)
 	}
 	return config, nil
 }

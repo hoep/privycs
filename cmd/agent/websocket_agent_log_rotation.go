@@ -110,8 +110,8 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 	} else if config.CrowdSec != nil && !config.CrowdSec.Enabled {
 		// Remove config and hourly cron if disabled
 		configFile := filepath.Join(LogrotateDir, "crowdsec")
-		execCommand("rm", "-f", configFile).Run()
-		execCommand("rm", "-f", "/etc/cron.hourly/crowdsec-logrotate").Run()
+		_ = execCommand("rm", "-f", configFile).Run()
+		_ = execCommand("rm", "-f", "/etc/cron.hourly/crowdsec-logrotate").Run()
 		logger.Info("CrowdSec log rotation config removed (disabled)")
 	}
 
@@ -129,8 +129,8 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 	} else if config.Suricata != nil && !config.Suricata.Enabled {
 		// Remove config and hourly cron if disabled
 		configFile := filepath.Join(LogrotateDir, "suricata")
-		execCommand("rm", "-f", configFile).Run()
-		execCommand("rm", "-f", "/etc/cron.hourly/suricata-logrotate").Run()
+		_ = execCommand("rm", "-f", configFile).Run()
+		_ = execCommand("rm", "-f", "/etc/cron.hourly/suricata-logrotate").Run()
 		logger.Info("Suricata log rotation config removed (disabled)")
 	}
 
@@ -149,8 +149,8 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 		}
 	} else if config.Privycs != nil && !config.Privycs.Enabled {
 		configFile := filepath.Join(LogrotateDir, "privycs-agent")
-		execCommand("rm", "-f", configFile).Run()
-		execCommand("rm", "-f", "/etc/cron.hourly/privycs-agent-logrotate").Run()
+		_ = execCommand("rm", "-f", configFile).Run()
+		_ = execCommand("rm", "-f", "/etc/cron.hourly/privycs-agent-logrotate").Run()
 		logger.Info("Privycs agent log rotation config removed (disabled)")
 	}
 
@@ -205,7 +205,7 @@ func (w *WebSocketAgent) applyLogRotateConfig(serviceName string, config *LogRot
 	// Validate configuration with logrotate -d using sudo
 	if err := w.validateLogrotateConfig(configFile); err != nil {
 		// Remove invalid config file using sudo
-		execCommand("rm", "-f", configFile).Run()
+		_ = execCommand("rm", "-f", configFile).Run()
 		return "", fmt.Errorf("logrotate validation failed: %w", err)
 	}
 

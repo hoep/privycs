@@ -331,7 +331,7 @@ func (m *OpenVPNManager) stopDirect(instance *Instance) *CommandResult {
 
 	// Clean up PID file
 	pidFile := filepath.Join("/var/run/openvpn", fmt.Sprintf("%s.pid", instance.Name))
-	os.Remove(pidFile)
+	_ = os.Remove(pidFile)
 
 	return &CommandResult{Success: true}
 }

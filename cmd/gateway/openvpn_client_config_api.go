@@ -62,7 +62,7 @@ func (g *Gateway) HandleDownloadOpenVPNClientConfig(w http.ResponseWriter, r *ht
 
 	w.Header().Set("Content-Type", "application/x-openvpn-profile")
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+client.ClientName+".ovpn\"")
-	w.Write([]byte(config))
+	_, _ = w.Write([]byte(config))
 }
 
 // HandleGetOpenVPNClientQRCode generates a QR code for mobile client setup.
@@ -299,7 +299,7 @@ func (g *Gateway) HandleRegenerateOpenVPNInterfaceConfigs(w http.ResponseWriter,
 
 	// Get count of affected clients
 	var count int
-	g.dbManager.GetDB().QueryRowContext(r.Context(), "SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND certificate_revoked = false", id).Scan(&count)
+	_ = g.dbManager.GetDB().QueryRowContext(r.Context(), "SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND certificate_revoked = false", id).Scan(&count)
 
 	g.respondJSON(w, map[string]interface{}{
 		"success":         true,

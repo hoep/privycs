@@ -143,8 +143,8 @@ func HasEnrollment() bool {
 
 // ClearState removes all enrollment state
 func ClearState() error {
-	os.Remove(statePath("connect.json"))
-	os.Remove(statePath("wg-config.json"))
-	os.Remove(statePath("privycs0.conf"))
+	_ = os.Remove(statePath("connect.json"))
+	_ = os.Remove(statePath("wg-config.json"))
+	_ = os.Remove(statePath("privycs0.conf"))
 	return nil
 }

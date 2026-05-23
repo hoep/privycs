@@ -93,7 +93,7 @@ func handleDNSQuery(w http.ResponseWriter, r *http.Request, upstream string) {
 	}
 	defer conn.Close()
 
-	conn.SetDeadline(time.Now().Add(dnsUDPTimeout))
+	_ = conn.SetDeadline(time.Now().Add(dnsUDPTimeout))
 
 	if _, err := conn.Write(dnsQuery); err != nil {
 		log.Printf("failed to send query to upstream: %v", err)
@@ -112,5 +112,5 @@ func handleDNSQuery(w http.ResponseWriter, r *http.Request, upstream string) {
 	w.Header().Set("Content-Type", dnsMessageContentType)
 	w.Header().Set("Cache-Control", "no-cache, no-store")
 	w.WriteHeader(http.StatusOK)
-	w.Write(response[:n])
+	_, _ = w.Write(response[:n])
 }

@@ -67,7 +67,7 @@ func (h *GlobalDNSSettingsAPIHandler) HandleGetGlobalDNSSettings(w http.Response
 		logger.Error("Failed to get global DNS settings: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"error":   "Failed to retrieve DNS settings",
 		})
@@ -75,7 +75,7 @@ func (h *GlobalDNSSettingsAPIHandler) HandleGetGlobalDNSSettings(w http.Response
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":  true,
 		"settings": settings,
 	})
@@ -90,7 +90,7 @@ func (h *GlobalDNSSettingsAPIHandler) HandleUpdateGlobalDNSSettings(w http.Respo
 	if err := json.NewDecoder(r.Body).Decode(&settings); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"error":   "Invalid request body: " + err.Error(),
 		})
@@ -106,7 +106,7 @@ func (h *GlobalDNSSettingsAPIHandler) HandleUpdateGlobalDNSSettings(w http.Respo
 		logger.Error("Failed to update global DNS settings: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"error":   err.Error(),
 		})
@@ -136,7 +136,7 @@ func (h *GlobalDNSSettingsAPIHandler) HandleUpdateGlobalDNSSettings(w http.Respo
 	go h.gateway.rebuildWebPKINginx()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "DNS settings updated successfully",
 	})

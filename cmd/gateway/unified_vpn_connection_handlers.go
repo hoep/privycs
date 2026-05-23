@@ -574,7 +574,7 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 		// on the next list fetch — the "delete does nothing" symptom.
 		// Same pattern as the ipsec branch below.
 		db := g.dbManager.GetDB()
-		db.ExecContext(ctx, "DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1", id)
+		_, _ = db.ExecContext(ctx, "DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1", id)
 		if _, dbErr := db.ExecContext(ctx, "DELETE FROM openvpn_clients WHERE id = $1", id); dbErr != nil {
 			logger.Error("HandleDeleteUnifiedConnection DB delete (openvpn): %v", dbErr)
 		}
@@ -735,7 +735,7 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 			// here too, same as the ipsec branch.
 			if cmdErr == nil {
 				db := g.dbManager.GetDB()
-				db.ExecContext(ctx, "DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1", connRef.ID)
+				_, _ = db.ExecContext(ctx, "DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1", connRef.ID)
 				if _, dbErr := db.ExecContext(ctx,
 					"DELETE FROM openvpn_clients WHERE id = $1", connRef.ID); dbErr != nil {
 					logger.Error("HandleBulkDeleteUnifiedConnections DB delete (openvpn): %v", dbErr)
@@ -775,7 +775,7 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"total":   len(req.ConnectionIDs),
 		"success": successCount,
 		"failed":  len(req.ConnectionIDs) - successCount,

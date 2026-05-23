@@ -108,7 +108,7 @@ func (s *NATTraversalServer) Start() error {
 	// Create TCP listener (TURN-TCP fallback)
 	tcpListener, err := net.Listen("tcp4", listenAddr)
 	if err != nil {
-		udpListener.Close()
+		_ = udpListener.Close()
 		return fmt.Errorf("failed to create TCP listener on %s: %w", listenAddr, err)
 	}
 	s.tcpListener = tcpListener
@@ -121,16 +121,16 @@ func (s *NATTraversalServer) Start() error {
 
 	parsedIP := net.ParseIP(relayIP)
 	if parsedIP == nil {
-		udpListener.Close()
-		tcpListener.Close()
+		_ = udpListener.Close()
+		_ = tcpListener.Close()
 		return fmt.Errorf("invalid TURN external IP: %s", relayIP)
 	}
 
 	// Get the shared secret for credential validation
 	sharedSecret, err := s.credSvc.GetSharedSecret(context.Background())
 	if err != nil {
-		udpListener.Close()
-		tcpListener.Close()
+		_ = udpListener.Close()
+		_ = tcpListener.Close()
 		return fmt.Errorf("failed to get TURN shared secret: %w", err)
 	}
 
@@ -188,8 +188,8 @@ func (s *NATTraversalServer) Start() error {
 
 	turnServer, err := turn.NewServer(serverConfig)
 	if err != nil {
-		udpListener.Close()
-		tcpListener.Close()
+		_ = udpListener.Close()
+		_ = tcpListener.Close()
 		return fmt.Errorf("failed to create TURN server: %w", err)
 	}
 

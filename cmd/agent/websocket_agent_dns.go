@@ -381,7 +381,7 @@ func parseMetricValue(line string) float64 {
 
 	valueStr := line[lastSpace+1:]
 	var val float64
-	fmt.Sscanf(valueStr, "%f", &val)
+	_, _ = fmt.Sscanf(valueStr, "%f", &val)
 	return val
 }
 

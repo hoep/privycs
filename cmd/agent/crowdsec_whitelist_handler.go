@@ -373,9 +373,9 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 		return fmt.Errorf("failed to create temp file: %w", err)
 	}
 	tempPath := tmpFile.Name()
-	tmpFile.Close()
+	_ = tmpFile.Close()
 	if err := writeFileWithSudo(tempPath, []byte(newContent), 0600); err != nil {
-		os.Remove(tempPath)
+		_ = os.Remove(tempPath)
 		return fmt.Errorf("failed to write temp file: %w", err)
 	}
 

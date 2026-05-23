@@ -100,7 +100,7 @@ func (c *OpenVPNManagementClient) Connect() error {
 	// Read welcome banner
 	banner, err := c.reader.ReadString('\n')
 	if err != nil {
-		c.conn.Close()
+		_ = c.conn.Close()
 		return fmt.Errorf("failed to read banner: %v", err)
 	}
 
@@ -109,19 +109,19 @@ func (c *OpenVPNManagementClient) Connect() error {
 	// Authenticate if password is set
 	if c.password != "" {
 		if _, err := c.conn.Write([]byte(c.password + "\n")); err != nil {
-			c.conn.Close()
+			_ = c.conn.Close()
 			return fmt.Errorf("failed to send password: %v", err)
 		}
 
 		// Read auth response
 		response, err := c.reader.ReadString('\n')
 		if err != nil {
-			c.conn.Close()
+			_ = c.conn.Close()
 			return fmt.Errorf("failed to read auth response: %v", err)
 		}
 
 		if !strings.Contains(response, "SUCCESS") {
-			c.conn.Close()
+			_ = c.conn.Close()
 			return fmt.Errorf("authentication failed: %s", response)
 		}
 	}
@@ -140,7 +140,7 @@ func (c *OpenVPNManagementClient) Close() error {
 
 	if c.conn != nil {
 		// Send quit command
-		c.conn.Write([]byte("quit\n"))
+		_, _ = c.conn.Write([]byte("quit\n"))
 		return c.conn.Close()
 	}
 
@@ -229,9 +229,9 @@ func (c *OpenVPNManagementClient) GetStatus() (*OpenVPNStatus, error) {
 					VirtualAddress: parts[3],
 				}
 				// Parse numeric fields - note: parts[4] is Virtual IPv6 (often empty)
-				fmt.Sscanf(parts[5], "%d", &client.BytesReceived)
-				fmt.Sscanf(parts[6], "%d", &client.BytesSent)
-				fmt.Sscanf(parts[8], "%d", &client.ConnectedSince) // Use time_t format
+				_, _ = fmt.Sscanf(parts[5], "%d", &client.BytesReceived)
+				_, _ = fmt.Sscanf(parts[6], "%d", &client.BytesSent)
+				_, _ = fmt.Sscanf(parts[8], "%d", &client.ConnectedSince) // Use time_t format
 
 				status.Clients = append(status.Clients, client)
 			}
@@ -245,7 +245,7 @@ func (c *OpenVPNManagementClient) GetStatus() (*OpenVPNStatus, error) {
 					CommonName:     parts[2],
 					RealAddress:    parts[3],
 				}
-				fmt.Sscanf(parts[5], "%d", &route.LastRef) // Use time_t format
+				_, _ = fmt.Sscanf(parts[5], "%d", &route.LastRef) // Use time_t format
 
 				status.Routes = append(status.Routes, route)
 			}
@@ -312,11 +312,11 @@ func (c *OpenVPNManagementClient) GetLoadStats() (*LoadStats, error) {
 		for _, part := range parts {
 			part = strings.TrimSpace(part)
 			if strings.HasPrefix(part, "nclients=") {
-				fmt.Sscanf(part, "nclients=%d", &stats.NumClients)
+				_, _ = fmt.Sscanf(part, "nclients=%d", &stats.NumClients)
 			} else if strings.HasPrefix(part, "bytesin=") {
-				fmt.Sscanf(part, "bytesin=%d", &stats.BytesIn)
+				_, _ = fmt.Sscanf(part, "bytesin=%d", &stats.BytesIn)
 			} else if strings.HasPrefix(part, "bytesout=") {
-				fmt.Sscanf(part, "bytesout=%d", &stats.BytesOut)
+				_, _ = fmt.Sscanf(part, "bytesout=%d", &stats.BytesOut)
 			}
 		}
 	}

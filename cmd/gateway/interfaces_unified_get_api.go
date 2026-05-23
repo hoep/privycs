@@ -196,7 +196,7 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			}
 
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(iface)
+			_ = json.NewEncoder(w).Encode(iface)
 			return
 		}
 	}
@@ -239,7 +239,7 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			iface.OverlayRoutingPolicy = opol.String
 			iface.Status = status.String
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(iface)
+			_ = json.NewEncoder(w).Encode(iface)
 			return
 		}
 		if err != sql.ErrNoRows {
@@ -290,7 +290,7 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			iface.OverlayProviderVPNType = opvpn.String
 			iface.OverlayRoutingPolicy = opolicy.String
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(iface)
+			_ = json.NewEncoder(w).Encode(iface)
 			return
 		}
 	}

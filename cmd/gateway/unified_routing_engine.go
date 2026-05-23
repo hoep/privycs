@@ -1193,7 +1193,7 @@ func (e *UnifiedRoutingEngine) selectExitFromUnifiedPool(
 
 	// Convert to UnifiedExitSelection
 	exitID := 0
-	fmt.Sscanf(selected.ExitID, "%d", &exitID)
+	_, _ = fmt.Sscanf(selected.ExitID, "%d", &exitID)
 
 	return &UnifiedExitSelection{
 		ExitID:          exitID,

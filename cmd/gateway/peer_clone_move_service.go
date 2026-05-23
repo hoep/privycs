@@ -168,7 +168,7 @@ func (g *Gateway) processOnePeer(
 
 	// 2. Check if public key already exists on target interface
 	var existingCount int
-	db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
+	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
 		target.ID, src.PublicKey).Scan(&existingCount)
 	if existingCount > 0 {
 		result.Status = "error"
@@ -401,7 +401,7 @@ func (g *Gateway) collectUsedIPs(ctx context.Context, db *sql.DB, interfaceID in
 
 	for rows.Next() {
 		var allowedIPs string
-		rows.Scan(&allowedIPs)
+		_ = rows.Scan(&allowedIPs)
 		for _, ip := range strings.Split(allowedIPs, ",") {
 			ip = strings.TrimSpace(ip)
 			if ip == "" {
@@ -574,7 +574,7 @@ func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID
 
 	// Copy connect client credentials (generate new JWT secret)
 	var hasCredentials bool
-	db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM connect_client_credentials WHERE peer_id = $1)`, srcPeerID).Scan(&hasCredentials)
+	_ = db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM connect_client_credentials WHERE peer_id = $1)`, srcPeerID).Scan(&hasCredentials)
 	if hasCredentials {
 		newSecret := make([]byte, 32)
 		rand.Read(newSecret)
@@ -604,9 +604,9 @@ func (g *Gateway) removePeerFromSource(ctx context.Context, db *sql.DB, peerID i
 	}
 
 	// 2. Remove related data from DB
-	db.ExecContext(ctx, `DELETE FROM peer_bypass_networks WHERE peer_id = $1`, peerID)
-	db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE peer_id = $1`, peerID)
-	db.ExecContext(ctx, `DELETE FROM connect_client_credentials WHERE peer_id = $1`, peerID)
+	_, _ = db.ExecContext(ctx, `DELETE FROM peer_bypass_networks WHERE peer_id = $1`, peerID)
+	_, _ = db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE peer_id = $1`, peerID)
+	_, _ = db.ExecContext(ctx, `DELETE FROM connect_client_credentials WHERE peer_id = $1`, peerID)
 
 	// 3. Remove peer record
 	_, err = db.ExecContext(ctx, `DELETE FROM wireguard_peers WHERE id = $1`, peerID)

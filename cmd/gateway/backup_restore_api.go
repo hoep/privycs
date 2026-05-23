@@ -206,13 +206,13 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 		if err := cmd.Run(); err != nil {
 			setOperationCompleted("backup_create", false, "", fmt.Sprintf("pg_dump failed: %v - %s", err, stderr.String()))
 			// Clean up failed backup file
-			os.Remove(backupPath)
+			_ = os.Remove(backupPath)
 			return
 		}
 
 		// Ensure gzip is flushed
-		gzWriter.Close()
-		outFile.Close()
+		_ = gzWriter.Close()
+		_ = outFile.Close()
 
 		// Get file size
 		info, _ := os.Stat(backupPath)
@@ -382,12 +382,12 @@ func (h *BackupRestoreHandler) HandleRestoreBackup(w http.ResponseWriter, r *htt
 	tmpPath := tmpFile.Name()
 
 	if _, err := io.Copy(tmpFile, file); err != nil {
-		tmpFile.Close()
-		os.Remove(tmpPath)
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpPath)
 		respondWithError(w, http.StatusInternalServerError, "Failed to save upload", err)
 		return
 	}
-	tmpFile.Close()
+	_ = tmpFile.Close()
 
 	isGzipped := strings.HasSuffix(header.Filename, ".sql.gz")
 

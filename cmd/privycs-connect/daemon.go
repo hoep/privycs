@@ -78,7 +78,7 @@ func RunDaemon(log *Logger) error {
 	pm := NewProtocolManager(log)
 
 	// Enable file logging for the daemon
-	ensureStateDir()
+	_ = ensureStateDir()
 	log.EnableFileLogging(statePath("daemon.log"))
 	defer log.Close()
 
@@ -113,7 +113,7 @@ func RunDaemon(log *Logger) error {
 	if activeProto == "" {
 		activeProto = "wireguard"
 	}
-	pm.SetActive(activeProto)
+	_ = pm.SetActive(activeProto)
 
 	// Start IPC listener
 	listener, err := daemon.startIPCListener()
@@ -128,7 +128,7 @@ func RunDaemon(log *Logger) error {
 	if acConfig != nil && acConfig.Enabled {
 		daemon.autoConnect.Start(acConfig, func() {
 			log.Info("Auto-connect triggered")
-			daemon.protocolManager.Connect(context.Background())
+			_ = daemon.protocolManager.Connect(context.Background())
 		})
 	}
 
@@ -144,11 +144,11 @@ func RunDaemon(log *Logger) error {
 		log.Info("Shutdown signal received")
 		cancel()
 		// Cleanup
-		daemon.protocolManager.Disconnect(context.Background())
+		_ = daemon.protocolManager.Disconnect(context.Background())
 		daemon.killSwitch.Disable()
 		daemon.autoConnect.Stop()
 		for _, l := range daemon.listeners {
-			l.Close()
+			_ = l.Close()
 		}
 	}()
 
@@ -167,14 +167,14 @@ func (d *DaemonState) startIPCListener() (net.Listener, error) {
 	}
 
 	// Unix socket
-	os.Remove(unixSocketPath) // Remove stale socket
+	_ = os.Remove(unixSocketPath) // Remove stale socket
 	listener, err := net.Listen("unix", unixSocketPath)
 	if err != nil {
 		return nil, err
 	}
 	// Allow non-root users (the GUI app) to connect
 	// #nosec G302 -- the IPC socket must be 0666 so the unprivileged GUI can reach the root daemon
-	os.Chmod(unixSocketPath, 0666)
+	_ = os.Chmod(unixSocketPath, 0666)
 	return listener, nil
 }
 
@@ -198,7 +198,7 @@ func (d *DaemonState) acceptConnections(ctx context.Context, listener net.Listen
 // handleConnection processes a single IPC connection
 func (d *DaemonState) handleConnection(ctx context.Context, conn net.Conn) {
 	defer conn.Close()
-	conn.SetDeadline(time.Now().Add(30 * time.Second))
+	_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
 
 	decoder := json.NewDecoder(conn)
 	encoder := json.NewEncoder(conn)
@@ -219,7 +219,7 @@ func (d *DaemonState) handleConnection(ctx context.Context, conn net.Conn) {
 		}
 
 		// Reset deadline for next command
-		conn.SetDeadline(time.Now().Add(30 * time.Second))
+		_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
 	}
 }
 
@@ -289,9 +289,9 @@ func (d *DaemonState) cmdConnect(ctx context.Context, params json.RawMessage) *I
 		var p struct {
 			Protocol string `json:"protocol"`
 		}
-		json.Unmarshal(params, &p)
+		_ = json.Unmarshal(params, &p)
 		if p.Protocol != "" {
-			d.protocolManager.SetActive(p.Protocol)
+			_ = d.protocolManager.SetActive(p.Protocol)
 			saveActiveProtocol(p.Protocol)
 		}
 	}
@@ -308,7 +308,7 @@ func (d *DaemonState) cmdConnect(ctx context.Context, params json.RawMessage) *I
 	// Update state
 	if d.enrollment != nil {
 		d.enrollment.LastConnect = time.Now()
-		SaveState(d.enrollment)
+		_ = SaveState(d.enrollment)
 	}
 
 	return &IPCResponse{Success: true, Data: d.protocolManager.Status()}
@@ -384,7 +384,7 @@ func (d *DaemonState) cmdUnenroll(ctx context.Context) *IPCResponse {
 	defer d.mu.Unlock()
 
 	// Disconnect first
-	d.protocolManager.Disconnect(ctx)
+	_ = d.protocolManager.Disconnect(ctx)
 	d.killSwitch.Disable()
 
 	if err := ClearState(); err != nil {
@@ -425,7 +425,7 @@ func (d *DaemonState) cmdAutoConnect(params json.RawMessage) *IPCResponse {
 	if cfg.Enabled {
 		d.autoConnect.Start(&cfg, func() {
 			d.log.Info("Auto-connect triggered")
-			d.protocolManager.Connect(context.Background())
+			_ = d.protocolManager.Connect(context.Background())
 		})
 	} else {
 		d.autoConnect.Stop()
@@ -464,7 +464,7 @@ func (d *DaemonState) cmdImportConfig(params json.RawMessage) *IPCResponse {
 		if err := os.WriteFile(confPath, []byte(p.Content), 0600); err != nil {
 			return &IPCResponse{Error: fmt.Sprintf("failed to write config: %v", err)}
 		}
-		d.protocolManager.SetActive("wireguard")
+		_ = d.protocolManager.SetActive("wireguard")
 		saveActiveProtocol("wireguard")
 		d.log.Info("WireGuard config imported from %s (%d bytes)", p.Filename, len(p.Content))
 
@@ -473,7 +473,7 @@ func (d *DaemonState) cmdImportConfig(params json.RawMessage) *IPCResponse {
 		if err := os.WriteFile(ovpnPath, []byte(p.Content), 0600); err != nil {
 			return &IPCResponse{Error: fmt.Sprintf("failed to write config: %v", err)}
 		}
-		d.protocolManager.SetActive("openvpn")
+		_ = d.protocolManager.SetActive("openvpn")
 		saveActiveProtocol("openvpn")
 		d.log.Info("OpenVPN config imported from %s (%d bytes)", p.Filename, len(p.Content))
 
@@ -486,7 +486,7 @@ func (d *DaemonState) cmdImportConfig(params json.RawMessage) *IPCResponse {
 		InterfName: "privycs0",
 		EnrolledAt: time.Now(),
 	}
-	SaveState(state)
+	_ = SaveState(state)
 	d.enrollment = state
 	d.log.Info("Enrollment state created for imported config")
 
@@ -538,7 +538,7 @@ func loadActiveProtocol() string {
 }
 
 func saveActiveProtocol(proto string) {
-	os.WriteFile(statePath("active-protocol"), []byte(proto), 0600)
+	_ = os.WriteFile(statePath("active-protocol"), []byte(proto), 0600)
 }
 
 func splitLines(s string) []string {

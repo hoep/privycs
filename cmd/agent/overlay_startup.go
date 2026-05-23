@@ -703,17 +703,17 @@ func (m *OverlayStartupManager) destroyNamespace(peerName string) {
 
 	// Stop WireGuard in namespace
 	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
-	execCommand("ip", "netns", "exec", namespace, "wg-quick", "down", configPath).Run()
+	_ = execCommand("ip", "netns", "exec", namespace, "wg-quick", "down", configPath).Run()
 
 	// Delete namespace (removes interfaces inside)
-	execCommand("ip", "netns", "delete", namespace).Run()
+	_ = execCommand("ip", "netns", "delete", namespace).Run()
 
 	// Remove host-side veth (both old and new naming)
 	if entry, ok := m.state.GetNamespace(peerName); ok {
-		execCommand("ip", "link", "del", fmt.Sprintf("v0-%d", entry.PeerID)).Run()
+		_ = execCommand("ip", "link", "del", fmt.Sprintf("v0-%d", entry.PeerID)).Run()
 		entry.Status = "inactive"
 	}
-	execCommand("ip", "link", "del", vethHostPrefix+peerName).Run()
+	_ = execCommand("ip", "link", "del", vethHostPrefix+peerName).Run()
 
 	// DO NOT delete config file — it will be reused on restart
 	logger.Info("Namespace %s destroyed (config file preserved for restart)", peerName)

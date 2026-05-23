@@ -72,7 +72,7 @@ func enrollWithGateway(config *PrivycsConfig) error {
 	logger.Info("Enrollment request sent, waiting for response...")
 
 	// Wait for enrollment result
-	conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+	_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
 	var response GatewayMessage
 	if err := conn.ReadJSON(&response); err != nil {
 		return fmt.Errorf("failed to read enrollment response: %w", err)

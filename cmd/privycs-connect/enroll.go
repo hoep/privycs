@@ -326,7 +326,7 @@ func toParent16(cidr string) string {
 		return ""
 	}
 	prefix := 0
-	fmt.Sscan(parts[1], &prefix)
+	_, _ = fmt.Sscan(parts[1], &prefix)
 	if prefix <= 16 {
 		return "" // Already /16 or broader, no need for parent
 	}

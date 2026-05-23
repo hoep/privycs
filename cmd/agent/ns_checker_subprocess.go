@@ -186,7 +186,7 @@ func nsCheckNamespace(namespace, address string, timeout time.Duration) (bool, f
 			ch <- result{false, elapsed}
 			return
 		}
-		conn.Close()
+		_ = conn.Close()
 		ch <- result{true, elapsed}
 	}()
 

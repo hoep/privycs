@@ -142,7 +142,7 @@ func connectLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 		}
 		if config.UseTLS {
 			if err := conn.StartTLS(tlsConfig); err != nil {
-				conn.Close()
+				_ = conn.Close()
 				return nil, fmt.Errorf("StartTLS failed: %w", err)
 			}
 		}
@@ -161,7 +161,7 @@ func connectLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 	// Bind with service account credentials
 	if config.BindDN != "" && config.BindPassword != "" {
 		if err := conn.Bind(config.BindDN, config.BindPassword); err != nil {
-			conn.Close()
+			_ = conn.Close()
 			return nil, fmt.Errorf("LDAP bind failed: %w", err)
 		}
 	}
@@ -236,11 +236,11 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 	db := g.connectionPool.GetDB()
 
 	// Mark sync as running
-	db.ExecContext(ctx, `UPDATE ldap_configurations SET sync_running = true, updated_at = NOW() WHERE id = 1`)
+	_, _ = db.ExecContext(ctx, `UPDATE ldap_configurations SET sync_running = true, updated_at = NOW() WHERE id = 1`)
 
 	// Ensure sync_running is cleared on exit
 	defer func() {
-		db.ExecContext(ctx, `UPDATE ldap_configurations SET sync_running = false, updated_at = NOW() WHERE id = 1`)
+		_, _ = db.ExecContext(ctx, `UPDATE ldap_configurations SET sync_running = false, updated_at = NOW() WHERE id = 1`)
 	}()
 
 	conn, err := connectLDAP(config)
@@ -316,7 +316,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 			counter := 1
 			for {
 				var count int
-				db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
+				_ = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
 				if count == 0 {
 					break
 				}
@@ -439,7 +439,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 
 // updateSyncStatus updates the last sync status in the database
 func updateSyncStatus(ctx context.Context, db *sql.DB, resultText, errorText string) {
-	db.ExecContext(ctx, `
+	_, _ = db.ExecContext(ctx, `
 		UPDATE ldap_configurations
 		SET last_sync_at = NOW(), last_sync_result = $1, last_sync_error = $2, updated_at = NOW()
 		WHERE id = 1

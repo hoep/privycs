@@ -66,7 +66,7 @@ func ensureOpenVPNClientIPv6Backfill(db *sql.DB) {
 		}
 		pending = append(pending, r)
 	}
-	rows.Close()
+	_ = rows.Close()
 
 	if len(pending) == 0 {
 		return

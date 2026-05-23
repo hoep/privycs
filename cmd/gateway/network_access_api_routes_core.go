@@ -386,7 +386,7 @@ func respondWithError(w http.ResponseWriter, code int, message string, err error
 func (h *NetworkAccessAPIHandler) TriggerSyncAll(w http.ResponseWriter, r *http.Request) {
 	h.triggerAccessSync()
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Network access sync triggered",
 	})

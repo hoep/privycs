@@ -521,14 +521,14 @@ func (w *WebSocketAgent) ensureVPNSubnetForwarding() {
 		checkCmd := execCommand("ip6tables", "-C", "FORWARD", "-s", cidr, "-o", extIface, "-j", "ACCEPT")
 		if checkCmd.Run() != nil {
 			insertCmd := execCommand("ip6tables", "-I", "FORWARD", "1", "-s", cidr, "-o", extIface, "-j", "ACCEPT")
-			insertCmd.Run()
+			_ = insertCmd.Run()
 		}
 
 		// IPv6 MASQUERADE
 		checkNat := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING", "-s", cidr, "-o", extIface, "-j", "MASQUERADE")
 		if checkNat.Run() != nil {
 			insertNat := execCommand("ip6tables", "-t", "nat", "-A", "POSTROUTING", "-s", cidr, "-o", extIface, "-j", "MASQUERADE")
-			insertNat.Run()
+			_ = insertNat.Run()
 		}
 	}
 
@@ -710,7 +710,7 @@ func (w *WebSocketAgent) applyNetworkAccessRulesFallback(ruleLines []string) err
 func (w *WebSocketAgent) ensureAccessChain() {
 	// IPv4: Create chain and insert into FORWARD
 	createCmd := execCommand("iptables", "-N", privycsAccessChain)
-	createCmd.Run() // ignore "Chain already exists" error
+	_ = createCmd.Run() // ignore "Chain already exists" error
 
 	checkCmd := execCommand("iptables", "-C", "FORWARD", "-j", privycsAccessChain)
 	if checkCmd.Run() != nil {
@@ -725,7 +725,7 @@ func (w *WebSocketAgent) ensureAccessChain() {
 
 	// IPv6: Create chain and insert into FORWARD (mirrors IPv4 for dual-stack)
 	createCmd6 := execCommand("ip6tables", "-N", privycsAccessChain)
-	createCmd6.Run() // ignore "Chain already exists" error
+	_ = createCmd6.Run() // ignore "Chain already exists" error
 
 	checkCmd6 := execCommand("ip6tables", "-C", "FORWARD", "-j", privycsAccessChain)
 	if checkCmd6.Run() != nil {

@@ -384,7 +384,7 @@ func (h *AgentBackupHandler) HandleDownloadAgentBackup(w http.ResponseWriter, r 
 		w.Header().Set("Content-Type", "application/gzip")
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", name))
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(fileData)))
-		w.Write(fileData)
+		_, _ = w.Write(fileData)
 
 	case <-time.After(120 * time.Second):
 		respondWithError(w, http.StatusGatewayTimeout, "Agent did not respond in time", nil)

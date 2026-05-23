@@ -74,7 +74,7 @@ func checkAndRollbackAfterCrash() bool {
 	// Check if previous binary exists
 	if _, err := os.Stat(previousPath); os.IsNotExist(err) {
 		// No backup to rollback to - remove stale marker
-		os.Remove(markerPath)
+		_ = os.Remove(markerPath)
 		return false
 	}
 
@@ -82,7 +82,7 @@ func checkAndRollbackAfterCrash() bool {
 	markerTimestamp, err := strconv.ParseInt(strings.TrimSpace(string(markerData)), 10, 64)
 	if err != nil {
 		// Corrupt marker - remove it
-		os.Remove(markerPath)
+		_ = os.Remove(markerPath)
 		return false
 	}
 
@@ -94,8 +94,8 @@ func checkAndRollbackAfterCrash() bool {
 	if markerAge > rollbackGracePeriod {
 		logger.Info("Update marker found but aged %v (> %v) - assuming previous update was healthy, cleaning up",
 			markerAge.Round(time.Second), rollbackGracePeriod)
-		os.Remove(markerPath)
-		os.Remove(previousPath)
+		_ = os.Remove(markerPath)
+		_ = os.Remove(previousPath)
 		return false
 	}
 
@@ -110,7 +110,7 @@ func checkAndRollbackAfterCrash() bool {
 	}
 
 	// Remove the marker so we do not loop
-	os.Remove(markerPath)
+	_ = os.Remove(markerPath)
 
 	logger.Warning("ROLLBACK: Previous binary restored at %s. Exiting for systemd restart with rolled-back binary.", currentBinary)
 
@@ -185,7 +185,7 @@ func removeRollbackIndicator() {
 		return
 	}
 	currentBinary, _ = filepath.EvalSymlinks(currentBinary)
-	os.Remove(currentBinary + ".rollback-pending")
+	_ = os.Remove(currentBinary + ".rollback-pending")
 }
 
 // removeUpdateMarker removes the update marker, confirming the update is healthy.
@@ -446,8 +446,8 @@ func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum st
 	tmpPath := tmpFile.Name()
 	defer func() {
 		// Clean up temp file on any error
-		tmpFile.Close()
-		os.Remove(tmpPath)
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpPath)
 	}()
 
 	// Configure HTTP client with TLS settings matching the WebSocket connection

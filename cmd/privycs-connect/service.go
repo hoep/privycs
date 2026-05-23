@@ -94,14 +94,14 @@ func serviceUninstall(log *Logger) error {
 	}
 
 	// Stop and disable first
-	exec.Command("systemctl", "stop", serviceUnitName).Run()
-	exec.Command("systemctl", "disable", serviceUnitName).Run()
+	_ = exec.Command("systemctl", "stop", serviceUnitName).Run()
+	_ = exec.Command("systemctl", "disable", serviceUnitName).Run()
 
 	if err := os.Remove(serviceUnitPath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to remove service file: %w", err)
 	}
 
-	exec.Command("systemctl", "daemon-reload").Run()
+	_ = exec.Command("systemctl", "daemon-reload").Run()
 
 	log.Info("Service removed")
 	return nil
@@ -186,7 +186,7 @@ func serviceStatus(log *Logger) {
 	cmd := exec.Command("systemctl", "status", serviceUnitName, "--no-pager")
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	cmd.Run() // Ignore exit code (systemctl status returns non-zero when stopped)
+	_ = cmd.Run() // Ignore exit code (systemctl status returns non-zero when stopped)
 }
 
 // ensureResolvconf checks for resolvconf and installs it if missing

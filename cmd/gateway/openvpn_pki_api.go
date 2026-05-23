@@ -488,7 +488,7 @@ func (g *Gateway) HandleGetOpenVPNCRL(w http.ResponseWriter, r *http.Request) {
 	if format == "pem" {
 		w.Header().Set("Content-Type", "application/x-pem-file")
 		w.Header().Set("Content-Disposition", "attachment; filename=\""+ca.CommonName+".crl\"")
-		w.Write([]byte(*ca.CRL))
+		_, _ = w.Write([]byte(*ca.CRL))
 		return
 	}
 

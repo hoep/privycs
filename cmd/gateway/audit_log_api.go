@@ -84,7 +84,7 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 	// Count total
 	var total int
 	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM auth_audit_log WHERE %s", whereClause)
-	db.QueryRowContext(r.Context(), countQuery, args...).Scan(&total)
+	_ = db.QueryRowContext(r.Context(), countQuery, args...).Scan(&total)
 
 	// Query events
 	// #nosec G201 -- whereClause uses only $N placeholders; sortBy is allowlist-validated and sortOrder coerced to ASC/DESC
@@ -145,7 +145,7 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"events":  events,
 		"total":   total,
@@ -187,7 +187,7 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 	whereClause := strings.Join(where, " AND ")
 
 	var total, successCount, failCount int
-	db.QueryRowContext(r.Context(), fmt.Sprintf("SELECT COUNT(*), COALESCE(SUM(CASE WHEN success THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN NOT success THEN 1 ELSE 0 END),0) FROM auth_audit_log WHERE %s", whereClause), args...).Scan(&total, &successCount, &failCount)
+	_ = db.QueryRowContext(r.Context(), fmt.Sprintf("SELECT COUNT(*), COALESCE(SUM(CASE WHEN success THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN NOT success THEN 1 ELSE 0 END),0) FROM auth_audit_log WHERE %s", whereClause), args...).Scan(&total, &successCount, &failCount)
 
 	// By event type (always unfiltered by event_type so dropdown stays complete)
 	typeArgs := []interface{}{args[0]} // only time filter
@@ -197,10 +197,10 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 		for typeRows.Next() {
 			var t string
 			var c int
-			typeRows.Scan(&t, &c)
+			_ = typeRows.Scan(&t, &c)
 			byType[t] = c
 		}
-		typeRows.Close()
+		_ = typeRows.Close()
 	}
 
 	// Recent failures (with filters)
@@ -211,16 +211,16 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 		for failRows.Next() {
 			var email, ip, errMsg string
 			var at time.Time
-			failRows.Scan(&email, &ip, &errMsg, &at)
+			_ = failRows.Scan(&email, &ip, &errMsg, &at)
 			failures = append(failures, map[string]interface{}{
 				"email": email, "ip_address": ip, "error": errMsg, "created_at": at,
 			})
 		}
-		failRows.Close()
+		_ = failRows.Close()
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":         true,
 		"total":           total,
 		"success_count":   successCount,
@@ -254,7 +254,7 @@ func (g *Gateway) HandleExportAuditLog(w http.ResponseWriter, r *http.Request) {
 		var id, userID, email, action, eventType, ip, errMsg string
 		var success bool
 		var createdAt time.Time
-		rows.Scan(&id, &userID, &email, &action, &eventType, &ip, &success, &errMsg, &createdAt)
+		_ = rows.Scan(&id, &userID, &email, &action, &eventType, &ip, &success, &errMsg, &createdAt)
 		fmt.Fprintf(w, "%s,%s,%s,%s,%s,%s,%t,%s,%s\n",
 			id, userID, email, action, eventType, ip, success,
 			strings.ReplaceAll(errMsg, ",", ";"), createdAt.Format(time.RFC3339))

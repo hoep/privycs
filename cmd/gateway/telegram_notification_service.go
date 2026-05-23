@@ -132,7 +132,7 @@ func (s *TelegramService) getUserConfig(ctx context.Context, userID string) (*Te
 		}
 	}
 	if notifJSON != nil {
-		json.Unmarshal(notifJSON, &config.Notifications)
+		_ = json.Unmarshal(notifJSON, &config.Notifications)
 	}
 	return config, nil
 }

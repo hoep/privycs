@@ -72,7 +72,7 @@ func (h *ExitPoolHandler) respondJSON(w http.ResponseWriter, data interface{}) {
 func (h *ExitPoolHandler) respondError(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{
+	_ = json.NewEncoder(w).Encode(map[string]string{
 		"error": message,
 	})
 }
@@ -411,10 +411,10 @@ func (h *ExitPoolHandler) AddPoolMember(w http.ResponseWriter, r *http.Request) 
 	// Set optional fields
 	member.SetExitMetadata(req.ExitName, req.CountryCode, req.City, req.Endpoint)
 	if req.Weight > 0 {
-		member.SetWeight(req.Weight)
+		_ = member.SetWeight(req.Weight)
 	}
 	if req.Priority > 0 {
-		member.SetPriority(req.Priority)
+		_ = member.SetPriority(req.Priority)
 	}
 
 	if err := h.repository.AddMember(ctx, member); err != nil {
@@ -621,16 +621,16 @@ func (h *ExitPoolHandler) CreateAssignment(w http.ResponseWriter, r *http.Reques
 
 	// Set optional fields
 	if req.Priority > 0 {
-		assignment.SetPriority(req.Priority)
+		_ = assignment.SetPriority(req.Priority)
 	}
 	if req.Weight > 0 {
-		assignment.SetWeight(req.Weight)
+		_ = assignment.SetWeight(req.Weight)
 	}
 	if req.TrafficPercent > 0 {
-		assignment.SetTrafficPercent(req.TrafficPercent)
+		_ = assignment.SetTrafficPercent(req.TrafficPercent)
 	}
 	if len(req.MatchSourceNets) > 0 || len(req.MatchDestNets) > 0 || len(req.MatchProtocols) > 0 {
-		assignment.SetMatchRules(req.MatchSourceNets, req.MatchDestNets, req.MatchProtocols, req.MatchDescription)
+		_ = assignment.SetMatchRules(req.MatchSourceNets, req.MatchDestNets, req.MatchProtocols, req.MatchDescription)
 	}
 
 	if err := h.repository.AssignInterface(ctx, assignment); err != nil {

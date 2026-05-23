@@ -301,7 +301,7 @@ func renameNamespace(oldNamespace, newNamespace string) error {
 func startWgInNamespace(namespace, interfaceName string) error {
 	// First, ensure the namespace has lo up
 	loCmd := execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up")
-	loCmd.Run() // Ignore errors - may already be up
+	_ = loCmd.Run() // Ignore errors - may already be up
 
 	// sudo ip netns exec ns-PEER wg-quick up PEER
 	cmd := execCommand("ip", "netns", "exec", namespace, "wg-quick", "up", interfaceName)
@@ -417,7 +417,7 @@ func updateConfigInterfaceRefs(configPath, oldName, newName string) error {
 	cmd := execCommand("mv", tmpFile, configPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		os.Remove(tmpFile)
+		_ = os.Remove(tmpFile)
 		return fmt.Errorf("failed to move config: %v (output: %s)", err, string(output))
 	}
 

@@ -122,7 +122,7 @@ func (m *CloudflareDNSManager) detectServerIPs() (ipv4, ipv6 string, err error) 
 		WHERE public_ipv4 IS NOT NULL AND public_ipv4 != ''
 		ORDER BY agent_id ASC LIMIT 1
 	`)
-	row.Scan(&ipv4, &ipv6)
+	_ = row.Scan(&ipv4, &ipv6)
 
 	// Fallback to network interfaces if DB has no data
 	if ipv4 == "" {

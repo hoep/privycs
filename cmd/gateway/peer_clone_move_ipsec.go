@@ -57,7 +57,7 @@ func (g *Gateway) processOneIPSecConnection(
 
 	// Check if connection name exists on target
 	var existingCount int
-	db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
+	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
 		target.ID, src.ConnectionName).Scan(&existingCount)
 	if existingCount > 0 {
 		result.Status = "error"
@@ -106,7 +106,7 @@ func (g *Gateway) processOneIPSecConnection(
 	var newRemoteCertID interface{} // NULL unless mirrored
 	if src.RemoteCertID != 0 {
 		var tgtCAID sql.NullInt64
-		db.QueryRowContext(ctx, `SELECT ca_id FROM ipsec_interfaces WHERE id = $1`, target.ID).Scan(&tgtCAID)
+		_ = db.QueryRowContext(ctx, `SELECT ca_id FROM ipsec_interfaces WHERE id = $1`, target.ID).Scan(&tgtCAID)
 		if tgtCAID.Valid && tgtCAID.Int64 != 0 {
 			rid, certPEM, keyPEM, _, cn, cerr := g.cloneIPSecCertUnderCA(ctx, db, src.RemoteCertID, int(tgtCAID.Int64))
 			if cerr != nil {
@@ -154,7 +154,7 @@ func (g *Gateway) processOneIPSecConnection(
 	g.copyIPSecRoutingRule(ctx, db, connID, newConnID, target.ID)
 
 	// Copy bypass networks
-	db.ExecContext(ctx, `
+	_, _ = db.ExecContext(ctx, `
 		INSERT INTO ipsec_bypass_networks (connection_id, network, description, enabled, priority, created_at, updated_at)
 		SELECT $1, network, description, enabled, priority, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM ipsec_bypass_networks WHERE connection_id = $2
@@ -209,7 +209,7 @@ func (g *Gateway) copyIPSecRoutingRule(ctx context.Context, db *sql.DB, srcConnI
 		srcConnID,
 	).Scan(&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference)
 	if err == nil {
-		db.ExecContext(ctx, `
+		_, _ = db.ExecContext(ctx, `
 			INSERT INTO peer_routing_rules
 				(server_interface_id, ipsec_connection_id, routing_policy, round_robin_region,
 				 round_robin_interval_seconds, client_protocol, exit_protocol, protocol_preference,
@@ -223,16 +223,16 @@ func (g *Gateway) copyIPSecRoutingRule(ctx context.Context, db *sql.DB, srcConnI
 }
 
 func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.DB, connID int, src *ipsecConnectionSource) {
-	g.SendCommandAndWait(src.AgentID, "ipsec_remove_connection", map[string]interface{}{
+	_, _ = g.SendCommandAndWait(src.AgentID, "ipsec_remove_connection", map[string]interface{}{
 		"interface_name":  src.InterfaceName,
 		"interface_id":    src.InterfaceID,
 		"connection_name": src.ConnectionName,
 		"connection_id":   connID,
 	}, 15*time.Second)
 
-	db.ExecContext(ctx, `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1`, connID)
-	db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE ipsec_connection_id = $1`, connID)
-	db.ExecContext(ctx, `DELETE FROM ipsec_connections WHERE id = $1`, connID)
+	_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1`, connID)
+	_, _ = db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE ipsec_connection_id = $1`, connID)
+	_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_connections WHERE id = $1`, connID)
 	logger.Info("[PeerCloneMove] Removed source IPSec connection %d from %s", connID, src.InterfaceName)
 }
 
@@ -264,7 +264,7 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 			list = append(list, c)
 		}
 	}
-	rows.Close()
+	_ = rows.Close()
 
 	for _, c := range list {
 		// reEncryptKeyMaterial returns the value unchanged for a
@@ -273,12 +273,12 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 		// it actually changed.
 		if c.psk != "" {
 			if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, c.psk); re != c.psk {
-				db.ExecContext(ctx, `UPDATE ipsec_connections SET psk_encrypted = $1 WHERE id = $2`, re, c.id)
+				_, _ = db.ExecContext(ctx, `UPDATE ipsec_connections SET psk_encrypted = $1 WHERE id = $2`, re, c.id)
 			}
 		}
 		if c.eap != "" {
 			if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, c.eap); re != c.eap {
-				db.ExecContext(ctx, `UPDATE ipsec_connections SET eap_password_encrypted = $1 WHERE id = $2`, re, c.id)
+				_, _ = db.ExecContext(ctx, `UPDATE ipsec_connections SET eap_password_encrypted = $1 WHERE id = $2`, re, c.id)
 			}
 		}
 	}

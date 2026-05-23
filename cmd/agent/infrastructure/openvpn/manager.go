@@ -181,7 +181,7 @@ func (m *OpenVPNManager) DeleteInstance(name string) *CommandResult {
 
 	// Remove config file
 	if instance.ConfigFilePath != "" {
-		os.Remove(instance.ConfigFilePath)
+		_ = os.Remove(instance.ConfigFilePath)
 	}
 
 	// Remove from tracking

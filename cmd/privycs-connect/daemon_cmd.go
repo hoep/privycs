@@ -13,7 +13,7 @@ import (
 func cmdDaemonStart(args []string) {
 	fs := flag.NewFlagSet("daemon", flag.ExitOnError)
 	verbose := fs.Bool("verbose", false, "Verbose output")
-	fs.Parse(args)
+	_ = fs.Parse(args)
 
 	log := NewLogger(*verbose)
 
@@ -50,7 +50,7 @@ func cmdDaemonService(args []string) {
 		err = daemonServiceInstall(log)
 		if err == nil {
 			// Auto-start after install
-			daemonServiceStart(log)
+			_ = daemonServiceStart(log)
 		}
 	case "uninstall":
 		err = daemonServiceUninstall(log)

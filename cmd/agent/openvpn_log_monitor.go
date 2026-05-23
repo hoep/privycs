@@ -530,7 +530,7 @@ func (m *OpenVPNLogMonitor) Stop() {
 	close(m.stopCh)
 
 	if m.tailCmd != nil && m.tailCmd.Process != nil {
-		m.tailCmd.Process.Kill()
+		_ = m.tailCmd.Process.Kill()
 	}
 }
 
@@ -889,7 +889,7 @@ func (m *OpenVPNLogMonitor) detectAuthFailure(line string) bool {
 		realAddress := m.extractRealAddress(line)
 
 		// Send event to Gateway
-		m.agent.SendMessage(GatewayMessage{
+		_ = m.agent.SendMessage(GatewayMessage{
 			Type: "openvpn_error",
 			Data: map[string]interface{}{
 				"interface_name": interfaceName,
@@ -915,7 +915,7 @@ func (m *OpenVPNLogMonitor) detectTLSError(line string) bool {
 		realAddress := m.extractRealAddress(line)
 
 		// Send event to Gateway
-		m.agent.SendMessage(GatewayMessage{
+		_ = m.agent.SendMessage(GatewayMessage{
 			Type: "openvpn_error",
 			Data: map[string]interface{}{
 				"interface_name": interfaceName,

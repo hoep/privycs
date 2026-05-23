@@ -125,13 +125,13 @@ func (g *Gateway) cloneIPSecCertUnderCA(ctx context.Context, db *sql.DB, srcCert
 
 	var existing int
 	if fp != "" {
-		db.QueryRowContext(ctx, `
+		_ = db.QueryRowContext(ctx, `
 			SELECT id FROM ipsec_certificates
 			WHERE ca_id = $1 AND fingerprint_sha256 = $2 LIMIT 1`,
 			newCAID, fp).Scan(&existing)
 	}
 	if existing == 0 {
-		db.QueryRowContext(ctx, `
+		_ = db.QueryRowContext(ctx, `
 			SELECT id FROM ipsec_certificates
 			WHERE ca_id = $1 AND certificate_pem = $2 LIMIT 1`,
 			newCAID, certPEM).Scan(&existing)
@@ -217,7 +217,7 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 			refs = append(refs, c)
 		}
 	}
-	rows.Close()
+	_ = rows.Close()
 	for _, c := range refs {
 		id, certPEM, keyPEM, _, cn, cerr := g.cloneIPSecCertUnderCA(ctx, db, c.oldCert, newCAID)
 		if cerr != nil {
@@ -225,7 +225,7 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 			continue
 		}
 		_ = g.deployIPSecCertToAgent(targetAgentID, id, cn, certPEM, keyPEM)
-		db.ExecContext(ctx, `UPDATE ipsec_connections SET remote_cert_id = $1 WHERE id = $2`, id, c.connID)
+		_, _ = db.ExecContext(ctx, `UPDATE ipsec_connections SET remote_cert_id = $1 WHERE id = $2`, id, c.connID)
 	}
 	return nil
 }

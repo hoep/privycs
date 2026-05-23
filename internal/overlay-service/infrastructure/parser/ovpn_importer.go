@@ -146,7 +146,7 @@ func (i *Importer) ImportZip(zipContent []byte, providerName string, providerTyp
 		}
 
 		content, err := io.ReadAll(rc)
-		rc.Close()
+		_ = rc.Close()
 		if err != nil {
 			result.Results = append(result.Results, ImportResult{
 				FileName: file.Name,

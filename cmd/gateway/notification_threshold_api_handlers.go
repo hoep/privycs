@@ -83,7 +83,7 @@ func (api *NotificationThresholdAPI) GetThresholds(w http.ResponseWriter, r *htt
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(thresholds)
+	_ = json.NewEncoder(w).Encode(thresholds)
 }
 
 // UpdateThresholds updates the user's notification thresholds
@@ -123,7 +123,7 @@ func (api *NotificationThresholdAPI) UpdateThresholds(w http.ResponseWriter, r *
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(updated)
+	_ = json.NewEncoder(w).Encode(updated)
 }
 
 // GetPresets returns available notification presets
@@ -141,7 +141,7 @@ func (api *NotificationThresholdAPI) GetPresets(w http.ResponseWriter, r *http.R
 	presets := api.thresholdService.GetPresets()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"presets": presets,
 	})
 }
@@ -194,7 +194,7 @@ func (api *NotificationThresholdAPI) ApplyPreset(w http.ResponseWriter, r *http.
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(thresholds)
+	_ = json.NewEncoder(w).Encode(thresholds)
 }
 
 // ResetToDefaults resets user thresholds to balanced defaults
@@ -223,7 +223,7 @@ func (api *NotificationThresholdAPI) ResetToDefaults(w http.ResponseWriter, r *h
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(thresholds)
+	_ = json.NewEncoder(w).Encode(thresholds)
 }
 
 // validateThresholds validates threshold values

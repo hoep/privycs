@@ -152,18 +152,18 @@ func (i *IPSecProtocol) Configure(cfg []byte) error {
 func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
 	// Write certificates
 	certDir := "/etc/swanctl"
-	os.MkdirAll(certDir+"/x509ca", 0750)
-	os.MkdirAll(certDir+"/x509", 0750)
-	os.MkdirAll(certDir+"/private", 0700)
+	_ = os.MkdirAll(certDir+"/x509ca", 0750)
+	_ = os.MkdirAll(certDir+"/x509", 0750)
+	_ = os.MkdirAll(certDir+"/private", 0700)
 
 	if cfg.CACertPEM != "" {
-		os.WriteFile(certDir+"/x509ca/privycs-ca.pem", []byte(cfg.CACertPEM), 0600)
+		_ = os.WriteFile(certDir+"/x509ca/privycs-ca.pem", []byte(cfg.CACertPEM), 0600)
 	}
 	if cfg.ClientCertPEM != "" {
-		os.WriteFile(certDir+"/x509/privycs-client.pem", []byte(cfg.ClientCertPEM), 0600)
+		_ = os.WriteFile(certDir+"/x509/privycs-client.pem", []byte(cfg.ClientCertPEM), 0600)
 	}
 	if cfg.ClientKeyPEM != "" {
-		os.WriteFile(certDir+"/private/privycs-client.pem", []byte(cfg.ClientKeyPEM), 0600)
+		_ = os.WriteFile(certDir+"/private/privycs-client.pem", []byte(cfg.ClientKeyPEM), 0600)
 	}
 
 	// Write swanctl.conf
@@ -199,13 +199,13 @@ func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
 		cfg.ConnectionName, cfg.ESPProposals, cfg.IKEProposals)
 
 	confPath := certDir + "/conf.d/privycs-connect.conf"
-	os.MkdirAll(certDir+"/conf.d", 0750)
+	_ = os.MkdirAll(certDir+"/conf.d", 0750)
 	if err := os.WriteFile(confPath, []byte(swanctlConf), 0600); err != nil {
 		return fmt.Errorf("failed to write swanctl config: %w", err)
 	}
 
 	// Reload swanctl
-	exec.Command("swanctl", "--load-all").Run()
+	_ = exec.Command("swanctl", "--load-all").Run()
 	i.log.Info("IPSec config written: %s", confPath)
 	return nil
 }
@@ -223,7 +223,7 @@ func (i *IPSecProtocol) upLinux(ctx context.Context) error {
 
 func (i *IPSecProtocol) downLinux(ctx context.Context) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	exec.CommandContext(ctx, "swanctl", "--terminate", "--ike", i.connName).Run()
+	_ = exec.CommandContext(ctx, "swanctl", "--terminate", "--ike", i.connName).Run()
 	i.connectedAt = time.Time{}
 	i.log.Info("IPSec disconnected")
 	return nil
@@ -253,7 +253,7 @@ func (i *IPSecProtocol) upMacOS(ctx context.Context) error {
 
 func (i *IPSecProtocol) downMacOS(ctx context.Context) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	exec.CommandContext(ctx, "scutil", "--nc", "stop", i.connName).Run()
+	_ = exec.CommandContext(ctx, "scutil", "--nc", "stop", i.connName).Run()
 	i.connectedAt = time.Time{}
 	return nil
 }
@@ -289,7 +289,7 @@ func (i *IPSecProtocol) upWindows(ctx context.Context) error {
 
 func (i *IPSecProtocol) downWindows(ctx context.Context) error {
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	exec.CommandContext(ctx, "rasdial", i.connName, "/disconnect").Run()
+	_ = exec.CommandContext(ctx, "rasdial", i.connName, "/disconnect").Run()
 	i.connectedAt = time.Time{}
 	return nil
 }

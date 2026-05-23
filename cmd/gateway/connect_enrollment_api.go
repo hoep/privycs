@@ -90,7 +90,7 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 	logger.Info("Connect enrollment token created: label=%s interface=%d max_uses=%d", req.Label, req.InterfaceID, req.MaxUses)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(token)
+	_ = json.NewEncoder(w).Encode(token)
 }
 
 // HandleGetConnectEnrollmentTokens lists enrollment tokens
@@ -114,7 +114,7 @@ func (g *Gateway) HandleGetConnectEnrollmentTokens(w http.ResponseWriter, r *htt
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(tokens)
+	_ = json.NewEncoder(w).Encode(tokens)
 }
 
 // HandleRevokeConnectEnrollmentToken revokes or permanently deletes a token
@@ -369,7 +369,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	// #nosec G117 -- enrollment intentionally returns the connect token to the enrolling client
-	json.NewEncoder(w).Encode(resp)
+	_ = json.NewEncoder(w).Encode(resp)
 
 	logger.Info("Connect enrollment complete: peer=%d hostname=%s endpoint=%s:%d", peerID, req.Hostname, serverEndpoint, listenPort)
 }
@@ -410,7 +410,7 @@ func (g *Gateway) HandleConnectRefresh(w http.ResponseWriter, r *http.Request) {
 	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(ConnectRefreshResponse{NATInfo: natInfo})
+	_ = json.NewEncoder(w).Encode(ConnectRefreshResponse{NATInfo: natInfo})
 }
 
 // ============================================================================
@@ -480,7 +480,7 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 func (g *Gateway) resolveServerEndpoint(ctx context.Context, agentID string, r *http.Request) string {
 	db := g.dbManager.GetDB()
 	var fqdn, ipv4 string
-	db.QueryRowContext(ctx, `
+	_ = db.QueryRowContext(ctx, `
 		SELECT COALESCE(public_fqdn, ''), COALESCE(public_ipv4, '')
 		FROM agent_configurations WHERE agent_id = $1
 	`, agentID).Scan(&fqdn, &ipv4)
@@ -506,7 +506,7 @@ func (g *Gateway) resolveDNS(ctx context.Context, agentID, override string) stri
 	}
 	db := g.dbManager.GetDB()
 	var primary, secondary string
-	db.QueryRowContext(ctx, `
+	_ = db.QueryRowContext(ctx, `
 		SELECT COALESCE(dns_ipv4_primary, ''), COALESCE(dns_ipv4_secondary, '')
 		FROM agent_configurations WHERE agent_id = $1
 	`, agentID).Scan(&primary, &secondary)

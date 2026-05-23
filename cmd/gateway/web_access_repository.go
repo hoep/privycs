@@ -124,7 +124,7 @@ func (r *WebAccessRepository) RefreshCache() {
 		}
 
 		if len(customHeadersJSON) > 0 {
-			json.Unmarshal(customHeadersJSON, &res.CustomHeaders)
+			_ = json.Unmarshal(customHeadersJSON, &res.CustomHeaders)
 		}
 		if res.CustomHeaders == nil {
 			res.CustomHeaders = make(map[string]string)
@@ -488,7 +488,7 @@ func (r *WebAccessRepository) scanResources(rows *sql.Rows) ([]WebAccessResource
 		}
 
 		if len(customHeadersJSON) > 0 {
-			json.Unmarshal(customHeadersJSON, &res.CustomHeaders)
+			_ = json.Unmarshal(customHeadersJSON, &res.CustomHeaders)
 		}
 		if res.CustomHeaders == nil {
 			res.CustomHeaders = make(map[string]string)

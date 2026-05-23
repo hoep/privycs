@@ -27,7 +27,7 @@ func (g *Gateway) HandleGetNATTraversalConfig(w http.ResponseWriter, r *http.Req
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(cfg)
+	_ = json.NewEncoder(w).Encode(cfg)
 }
 
 // HandleUpdateNATTraversalConfig updates the global STUN/TURN configuration
@@ -73,7 +73,7 @@ func (g *Gateway) HandleUpdateNATTraversalConfig(w http.ResponseWriter, r *http.
 
 	logger.Info("NAT traversal config updated: STUN=%v TURN=%v", cfg.STUNEnabled, cfg.TURNEnabled)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(cfg)
+	_ = json.NewEncoder(w).Encode(cfg)
 }
 
 // HandleGetNATTraversalStatus returns STUN/TURN server runtime status
@@ -102,7 +102,7 @@ func (g *Gateway) HandleGetNATTraversalStatus(w http.ResponseWriter, r *http.Req
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(status)
+	_ = json.NewEncoder(w).Encode(status)
 }
 
 // HandleGenerateTURNCredential creates a time-limited TURN credential
@@ -135,7 +135,7 @@ func (g *Gateway) HandleGenerateTURNCredential(w http.ResponseWriter, r *http.Re
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(cred)
+	_ = json.NewEncoder(w).Encode(cred)
 }
 
 // HandleGetNATTraversalSessions lists active relay sessions
@@ -156,7 +156,7 @@ func (g *Gateway) HandleGetNATTraversalSessions(w http.ResponseWriter, r *http.R
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"sessions": sessions,
 		"count":    len(sessions),
 	})
@@ -181,7 +181,7 @@ func (g *Gateway) HandleDeleteNATTraversalSession(w http.ResponseWriter, r *http
 	// TODO: If TURN server tracks allocations, also revoke the allocation
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "closed"})
+	_ = json.NewEncoder(w).Encode(map[string]string{"status": "closed"})
 }
 
 // ============================================================================
@@ -201,7 +201,7 @@ func (g *Gateway) HandleGetAgentTCPTunnelConfig(w http.ResponseWriter, r *http.R
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(cfg)
+	_ = json.NewEncoder(w).Encode(cfg)
 }
 
 // HandleUpdateAgentTCPTunnelConfig updates TCP tunnel config for an agent
@@ -234,7 +234,7 @@ func (g *Gateway) HandleUpdateAgentTCPTunnelConfig(w http.ResponseWriter, r *htt
 
 	logger.Info("TCP tunnel config updated for agent %s: enabled=%v port=%d", agentID, cfg.TCPTunnelEnabled, cfg.TCPTunnelPort)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(cfg)
+	_ = json.NewEncoder(w).Encode(cfg)
 }
 
 // pushTCPTunnelConfigToAgent sends TCP tunnel config to agent via WebSocket
@@ -281,7 +281,7 @@ func (g *Gateway) HandleGetTCPTunnels(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(tunnels)
+	_ = json.NewEncoder(w).Encode(tunnels)
 }
 
 // HandleCreateTCPTunnel creates a new TCP tunnel for a WireGuard interface
@@ -348,7 +348,7 @@ func (g *Gateway) HandleCreateTCPTunnel(w http.ResponseWriter, r *http.Request) 
 	logger.Info("TCP tunnel created for agent %s: interface %s (:%d) -> TCP :%d", agentID, ifName, listenPort, tcpPort)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(tunnel)
+	_ = json.NewEncoder(w).Encode(tunnel)
 }
 
 // HandleUpdateTCPTunnel toggles a TCP tunnel enabled/disabled
@@ -357,7 +357,7 @@ func (g *Gateway) HandleUpdateTCPTunnel(w http.ResponseWriter, r *http.Request) 
 	ctx := r.Context()
 	idStr := mux.Vars(r)["id"]
 	id := 0
-	fmt.Sscan(idStr, &id)
+	_, _ = fmt.Sscan(idStr, &id)
 
 	var req struct {
 		Enabled *bool `json:"enabled,omitempty"`
@@ -381,13 +381,13 @@ func (g *Gateway) HandleUpdateTCPTunnel(w http.ResponseWriter, r *http.Request) 
 	// Find agent_id for this tunnel to push config
 	db := g.dbManager.GetDB()
 	var agentID string
-	db.QueryRowContext(ctx, `SELECT agent_id FROM tcp_tunnels WHERE id = $1`, id).Scan(&agentID)
+	_ = db.QueryRowContext(ctx, `SELECT agent_id FROM tcp_tunnels WHERE id = $1`, id).Scan(&agentID)
 	if agentID != "" {
 		g.pushTCPTunnelsToAgent(agentID)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
 }
 
 // HandleDeleteTCPTunnel removes a TCP tunnel
@@ -396,12 +396,12 @@ func (g *Gateway) HandleDeleteTCPTunnel(w http.ResponseWriter, r *http.Request) 
 	ctx := r.Context()
 	idStr := mux.Vars(r)["id"]
 	id := 0
-	fmt.Sscan(idStr, &id)
+	_, _ = fmt.Sscan(idStr, &id)
 
 	// Find agent_id before deletion
 	db := g.dbManager.GetDB()
 	var agentID string
-	db.QueryRowContext(ctx, `SELECT agent_id FROM tcp_tunnels WHERE id = $1`, id).Scan(&agentID)
+	_ = db.QueryRowContext(ctx, `SELECT agent_id FROM tcp_tunnels WHERE id = $1`, id).Scan(&agentID)
 
 	if err := g.DeleteTCPTunnel(ctx, id); err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete TCP tunnel", nil)

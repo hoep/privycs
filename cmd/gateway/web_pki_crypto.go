@@ -256,7 +256,7 @@ func GetOrCreateWebCertForSuffix(ctx context.Context, db *sql.DB, ca *WebCA, suf
 		}
 		logger.Info("Web cert for %s expiring soon, regenerating", suffix)
 		// Delete old cert, fall through to regenerate
-		db.ExecContext(ctx, `DELETE FROM web_pki_certificates WHERE id = $1`, cert.ID)
+		_, _ = db.ExecContext(ctx, `DELETE FROM web_pki_certificates WHERE id = $1`, cert.ID)
 	} else if err != sql.ErrNoRows {
 		return nil, fmt.Errorf("failed to query web cert for %s: %w", suffix, err)
 	}

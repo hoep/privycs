@@ -159,7 +159,7 @@ func (g *Gateway) handleListMyConfigs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 
 	logger.Info("[MyConfigs] Listed %d configs for user %s (%s)", len(configs), claims.Email, userID)
 }
@@ -287,7 +287,7 @@ func (g *Gateway) downloadMyOpenVPNConfig(ctx context.Context, w http.ResponseWr
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 
 	logger.Info("[MyConfigs] Downloaded OpenVPN config for client %s (user %s)", client.ClientName, userID)
 }

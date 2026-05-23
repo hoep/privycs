@@ -85,7 +85,7 @@ func (w *WebSocketAgent) handleMTUDiscovery(data map[string]interface{}) {
 	}
 
 	// Send completion
-	w.sendMessage(GatewayMessage{
+	_ = w.sendMessage(GatewayMessage{
 		Type: "mtu_discovery_complete",
 		Data: map[string]interface{}{
 			"request_id": req.RequestID,
@@ -120,8 +120,8 @@ func (w *WebSocketAgent) discoverMTU(requestID string, target MTUDiscoveryTarget
 			Error:         "Peer not reachable (offline or no handshake)",
 		})
 		var resultMap map[string]interface{}
-		json.Unmarshal(resultData, &resultMap)
-		w.sendMessage(GatewayMessage{
+		_ = json.Unmarshal(resultData, &resultMap)
+		_ = w.sendMessage(GatewayMessage{
 			Type: "mtu_discovery_result",
 			Data: resultMap,
 		})
@@ -164,8 +164,8 @@ func (w *WebSocketAgent) discoverMTU(requestID string, target MTUDiscoveryTarget
 			Message:    fmt.Sprintf("Testing %d... %s", mid, map[bool]string{true: "OK", false: "Fragmented"}[success]),
 		})
 		var progressMap map[string]interface{}
-		json.Unmarshal(progressData, &progressMap)
-		w.sendMessage(GatewayMessage{
+		_ = json.Unmarshal(progressData, &progressMap)
+		_ = w.sendMessage(GatewayMessage{
 			Type: "mtu_discovery_progress",
 			Data: progressMap,
 		})
@@ -202,8 +202,8 @@ func (w *WebSocketAgent) discoverMTU(requestID string, target MTUDiscoveryTarget
 		Duration:      duration,
 	})
 	var resultMap map[string]interface{}
-	json.Unmarshal(resultData, &resultMap)
-	w.sendMessage(GatewayMessage{
+	_ = json.Unmarshal(resultData, &resultMap)
+	_ = w.sendMessage(GatewayMessage{
 		Type: "mtu_discovery_result",
 		Data: resultMap,
 	})
@@ -264,7 +264,7 @@ func (w *WebSocketAgent) handleReadWireGuardPresharedKeys(msg GatewayMessage) {
 	output, err := wgShowInterface("", interfaceName, "preshared-keys")
 	if err != nil {
 		logger.Error("Failed to read PSKs from %s: %v", interfaceName, err)
-		w.sendMessage(GatewayMessage{
+		_ = w.sendMessage(GatewayMessage{
 			Type:      "response",
 			RequestID: msg.RequestID,
 			Data: map[string]interface{}{
@@ -284,7 +284,7 @@ func (w *WebSocketAgent) handleReadWireGuardPresharedKeys(msg GatewayMessage) {
 	}
 
 	logger.Info("Read %d PSKs from %s", len(pskMap), interfaceName)
-	w.sendMessage(GatewayMessage{
+	_ = w.sendMessage(GatewayMessage{
 		Type:      "response",
 		RequestID: msg.RequestID,
 		Data: map[string]interface{}{
@@ -421,7 +421,7 @@ func (w *WebSocketAgent) updateInterfaceMTU(args map[string]interface{}) *Comman
 		quickBin = "awg-quick"
 	}
 	downCmd := execCommand(quickBin, "down", interfaceName)
-	downCmd.Run() // Ignore error if not running
+	_ = downCmd.Run() // Ignore error if not running
 
 	upCmd := execCommand(quickBin, "up", interfaceName)
 	upOutput, upErr := upCmd.CombinedOutput()

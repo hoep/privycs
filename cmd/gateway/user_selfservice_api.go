@@ -26,7 +26,7 @@ func (g *Gateway) HandleSelfProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"profile": map[string]interface{}{
 			"id":         user.ID,
@@ -70,7 +70,7 @@ func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Profile updated"})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Profile updated"})
 }
 
 // HandleSelfChangePassword changes the authenticated user's password
@@ -129,7 +129,7 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Password changed successfully"})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Password changed successfully"})
 }
 
 // HandleSelfDevices returns VPN peers/connections owned by the authenticated user
@@ -206,7 +206,7 @@ func (g *Gateway) HandleSelfDevices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"devices": devices,
 	})
@@ -259,7 +259,7 @@ func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Device removed"})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Device removed"})
 }
 
 // HandleSelfSessions returns active sessions for the authenticated user
@@ -299,7 +299,7 @@ func (g *Gateway) HandleSelfSessions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":  true,
 		"sessions": sessions,
 	})
@@ -330,7 +330,7 @@ func (g *Gateway) HandleSelfRevokeSession(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Session revoked"})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Session revoked"})
 }
 
 // HandleSelfDeviceConfig returns the WireGuard config for a device owned by the user
@@ -425,7 +425,7 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 	config += "PersistentKeepalive = 25\n"
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"config":  config,
 		"name":    peerName,

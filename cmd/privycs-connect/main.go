@@ -110,7 +110,7 @@ func printUsage() {
 func cmdEnroll(args []string) {
 	fs := flag.NewFlagSet("enroll", flag.ExitOnError)
 	verbose := fs.Bool("verbose", false, "Verbose output")
-	fs.Parse(args)
+	_ = fs.Parse(args)
 
 	remaining := fs.Args()
 	if len(remaining) < 2 {
@@ -146,7 +146,7 @@ func cmdUp(args []string) {
 	fs := flag.NewFlagSet("up", flag.ExitOnError)
 	verbose := fs.Bool("verbose", false, "Verbose output")
 	useProxy := fs.Bool("proxy", false, "Use NAT traversal proxy instead of direct WireGuard")
-	fs.Parse(args)
+	_ = fs.Parse(args)
 
 	log := NewLogger(*verbose)
 
@@ -195,7 +195,7 @@ func cmdUp(args []string) {
 
 	// Update last connect time
 	state.LastConnect = time.Now()
-	SaveState(state)
+	_ = SaveState(state)
 
 	log.Info("Connected to %s", cfg.Peer.Endpoint)
 	log.Info("VPN address: %s", cfg.Interface.Address)
@@ -208,7 +208,7 @@ func cmdUp(args []string) {
 func cmdDown(args []string) {
 	fs := flag.NewFlagSet("down", flag.ExitOnError)
 	verbose := fs.Bool("verbose", false, "Verbose output")
-	fs.Parse(args)
+	_ = fs.Parse(args)
 
 	log := NewLogger(*verbose)
 
@@ -302,7 +302,7 @@ func cmdStatus(args []string) {
 func cmdUnenroll(args []string) {
 	fs := flag.NewFlagSet("unenroll", flag.ExitOnError)
 	verbose := fs.Bool("verbose", false, "Verbose output")
-	fs.Parse(args)
+	_ = fs.Parse(args)
 
 	log := NewLogger(*verbose)
 
@@ -315,7 +315,7 @@ func cmdUnenroll(args []string) {
 	state, _ := LoadState()
 	if state != nil {
 		confPath := statePath("privycs0.conf")
-		WireGuardDown(confPath, state.InterfName, log)
+		_ = WireGuardDown(confPath, state.InterfName, log)
 	}
 
 	if err := ClearState(); err != nil {
@@ -375,7 +375,7 @@ func cmdProxy(args []string) {
 	localPort := fs.Int("port", 51821, "Local UDP proxy port")
 	timeout := fs.Int("timeout", 5, "Connection attempt timeout in seconds")
 	verbose := fs.Bool("verbose", false, "Verbose logging")
-	fs.Parse(args)
+	_ = fs.Parse(args)
 
 	if *configFile == "" && (*gatewayURL == "" || *peerID == "") {
 		fmt.Fprintf(os.Stderr, "Usage: privycs-connect proxy -config peer.conf\n")
@@ -431,7 +431,7 @@ func runWithProxy(cfg *EnrolledConfig, state *ConnectState, log *Logger) {
 
 	// Extract port from endpoint
 	if idx := strings.LastIndex(cfg.Peer.Endpoint, ":"); idx != -1 {
-		fmt.Sscan(cfg.Peer.Endpoint[idx+1:], &connCfg.ServerPort)
+		_, _ = fmt.Sscan(cfg.Peer.Endpoint[idx+1:], &connCfg.ServerPort)
 	}
 
 	if cfg.NATTraversal != nil {
@@ -455,7 +455,7 @@ func runWithProxy(cfg *EnrolledConfig, state *ConnectState, log *Logger) {
 	}
 
 	state.LastConnect = time.Now()
-	SaveState(state)
+	_ = SaveState(state)
 
 	log.Info("WireGuard up, starting NAT traversal proxy on port %d", proxyPort)
 
@@ -463,8 +463,8 @@ func runWithProxy(cfg *EnrolledConfig, state *ConnectState, log *Logger) {
 	runProxyMode(connCfg, proxyPort, log)
 
 	// Cleanup: bring down WireGuard when proxy stops
-	WireGuardDown(proxyConfPath, state.InterfName, log)
-	os.Remove(proxyConfPath)
+	_ = WireGuardDown(proxyConfPath, state.InterfName, log)
+	_ = os.Remove(proxyConfPath)
 }
 
 // runProxyMode runs the NAT traversal proxy

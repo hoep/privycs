@@ -103,13 +103,13 @@ func (g *Gateway) HandleUpdateLDAPConfig(w http.ResponseWriter, r *http.Request)
 	db := g.connectionPool.GetDB()
 
 	if req.Enabled != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET enabled = $1, updated_at = NOW() WHERE id = 1`, *req.Enabled)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET enabled = $1, updated_at = NOW() WHERE id = 1`, *req.Enabled)
 	}
 	if req.ServerURL != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET server_url = $1, updated_at = NOW() WHERE id = 1`, *req.ServerURL)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET server_url = $1, updated_at = NOW() WHERE id = 1`, *req.ServerURL)
 	}
 	if req.BindDN != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET bind_dn = $1, updated_at = NOW() WHERE id = 1`, *req.BindDN)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET bind_dn = $1, updated_at = NOW() WHERE id = 1`, *req.BindDN)
 	}
 	if req.BindPassword != nil {
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.BindPassword)
@@ -117,46 +117,46 @@ func (g *Gateway) HandleUpdateLDAPConfig(w http.ResponseWriter, r *http.Request)
 			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt bind password", err)
 			return
 		}
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET bind_password_encrypted = $1, updated_at = NOW() WHERE id = 1`, encrypted)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET bind_password_encrypted = $1, updated_at = NOW() WHERE id = 1`, encrypted)
 	}
 	if req.BaseDN != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET base_dn = $1, updated_at = NOW() WHERE id = 1`, *req.BaseDN)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET base_dn = $1, updated_at = NOW() WHERE id = 1`, *req.BaseDN)
 	}
 	if req.SearchFilter != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET search_filter = $1, updated_at = NOW() WHERE id = 1`, *req.SearchFilter)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET search_filter = $1, updated_at = NOW() WHERE id = 1`, *req.SearchFilter)
 	}
 	if req.UsernameAttr != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET username_attr = $1, updated_at = NOW() WHERE id = 1`, *req.UsernameAttr)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET username_attr = $1, updated_at = NOW() WHERE id = 1`, *req.UsernameAttr)
 	}
 	if req.EmailAttr != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET email_attr = $1, updated_at = NOW() WHERE id = 1`, *req.EmailAttr)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET email_attr = $1, updated_at = NOW() WHERE id = 1`, *req.EmailAttr)
 	}
 	if req.FirstNameAttr != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET firstname_attr = $1, updated_at = NOW() WHERE id = 1`, *req.FirstNameAttr)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET firstname_attr = $1, updated_at = NOW() WHERE id = 1`, *req.FirstNameAttr)
 	}
 	if req.LastNameAttr != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET lastname_attr = $1, updated_at = NOW() WHERE id = 1`, *req.LastNameAttr)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET lastname_attr = $1, updated_at = NOW() WHERE id = 1`, *req.LastNameAttr)
 	}
 	if req.GroupFilter != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET group_filter = $1, updated_at = NOW() WHERE id = 1`, *req.GroupFilter)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET group_filter = $1, updated_at = NOW() WHERE id = 1`, *req.GroupFilter)
 	}
 	if req.GroupDN != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET group_dn = $1, updated_at = NOW() WHERE id = 1`, *req.GroupDN)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET group_dn = $1, updated_at = NOW() WHERE id = 1`, *req.GroupDN)
 	}
 	if req.DefaultRole != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET default_role = $1, updated_at = NOW() WHERE id = 1`, *req.DefaultRole)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET default_role = $1, updated_at = NOW() WHERE id = 1`, *req.DefaultRole)
 	}
 	if req.AdminGroupDN != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET admin_group_dn = $1, updated_at = NOW() WHERE id = 1`, *req.AdminGroupDN)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET admin_group_dn = $1, updated_at = NOW() WHERE id = 1`, *req.AdminGroupDN)
 	}
 	if req.SyncIntervalHours != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET sync_interval_hours = $1, updated_at = NOW() WHERE id = 1`, *req.SyncIntervalHours)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET sync_interval_hours = $1, updated_at = NOW() WHERE id = 1`, *req.SyncIntervalHours)
 	}
 	if req.UseTLS != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET use_tls = $1, updated_at = NOW() WHERE id = 1`, *req.UseTLS)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET use_tls = $1, updated_at = NOW() WHERE id = 1`, *req.UseTLS)
 	}
 	if req.SkipTLSVerify != nil {
-		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET skip_tls_verify = $1, updated_at = NOW() WHERE id = 1`, *req.SkipTLSVerify)
+		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET skip_tls_verify = $1, updated_at = NOW() WHERE id = 1`, *req.SkipTLSVerify)
 	}
 
 	logger.Info("[LDAP] Configuration updated")
@@ -190,7 +190,7 @@ func (g *Gateway) HandleTriggerLDAPSync(w http.ResponseWriter, r *http.Request) 
 	// Check if sync is already running
 	db := g.connectionPool.GetDB()
 	var syncRunning bool
-	db.QueryRowContext(r.Context(), `SELECT sync_running FROM ldap_configurations WHERE id = 1`).Scan(&syncRunning)
+	_ = db.QueryRowContext(r.Context(), `SELECT sync_running FROM ldap_configurations WHERE id = 1`).Scan(&syncRunning)
 	if syncRunning {
 		respondWithJSON(w, http.StatusConflict, map[string]interface{}{
 			"success": false,
@@ -200,7 +200,7 @@ func (g *Gateway) HandleTriggerLDAPSync(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Mark as running and start in background
-	db.ExecContext(r.Context(), `UPDATE ldap_configurations SET sync_running = true, updated_at = NOW() WHERE id = 1`)
+	_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET sync_running = true, updated_at = NOW() WHERE id = 1`)
 
 	go func() {
 		result, err := syncUsers(r.Context(), g)

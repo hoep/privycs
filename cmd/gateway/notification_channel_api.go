@@ -34,12 +34,12 @@ func (g *Gateway) HandleGetTelegramConfig(w http.ResponseWriter, r *http.Request
 	}
 	if notifJSON != nil {
 		var notifs interface{}
-		json.Unmarshal(notifJSON, &notifs)
+		_ = json.Unmarshal(notifJSON, &notifs)
 		config["notifications"] = notifs
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "config": config})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "config": config})
 }
 
 // HandleSaveTelegramConfig saves the user's Telegram config
@@ -103,7 +103,7 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
 }
 
 // HandleTestTelegram sends a test message
@@ -124,12 +124,12 @@ func (g *Gateway) HandleTestTelegram(w http.ResponseWriter, r *http.Request) {
 		"Privycs Test Notification", "This is a test message from Privycs. If you see this, Telegram notifications are working.", "info")
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Test message sent"})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Test message sent"})
 }
 
 // HandleValidateTelegramBot validates a bot token
@@ -150,12 +150,12 @@ func (g *Gateway) HandleValidateTelegramBot(w http.ResponseWriter, r *http.Reque
 	username, err := g.notificationDispatcher.telegramService.ValidateBotToken(req.BotToken)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "bot_username": username})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "bot_username": username})
 }
 
 // HandleGetWebhookConfig returns the user's webhook config
@@ -188,12 +188,12 @@ func (g *Gateway) HandleGetWebhookConfig(w http.ResponseWriter, r *http.Request)
 	}
 	if notifJSON != nil {
 		var notifs interface{}
-		json.Unmarshal(notifJSON, &notifs)
+		_ = json.Unmarshal(notifJSON, &notifs)
 		config["notifications"] = notifs
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "config": config})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "config": config})
 }
 
 // HandleSaveWebhookConfig saves the user's webhook config
@@ -231,7 +231,7 @@ func (g *Gateway) HandleSaveWebhookConfig(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
 }
 
 // HandleTestWebhook sends a test webhook
@@ -252,10 +252,10 @@ func (g *Gateway) HandleTestWebhook(w http.ResponseWriter, r *http.Request) {
 		"test", "Privycs Test", "This is a test webhook from Privycs.", "info", "system_event", nil)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Test webhook sent"})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Test webhook sent"})
 }

@@ -188,7 +188,7 @@ func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 // handleTriggerAgentBinaryUpdate handles POST /api/v1/admin/agents/{agentId}/binary-update.
@@ -213,7 +213,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 	if hasState && existing.State != "complete" && existing.State != "failed" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"error":         "update already in progress",
 			"current_state": existing.State,
 			"started_at":    existing.StartedAt,
@@ -226,7 +226,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 
 	if agent.Version == localVersion && agent.BuildNumber == localBuild {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"message":         "agent already up to date",
 			"agent_version":   agent.Version,
 			"agent_build":     agent.BuildNumber,
@@ -281,7 +281,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 		agentID, commandID, agent.Version, agent.BuildNumber, localVersion, localBuild)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"command_id":      commandID,
 		"agent_id":        agentID,
 		"agent_version":   agent.Version,
@@ -313,7 +313,7 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 
 	if len(agents) == 0 {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"message":        "all agents are up to date",
 			"agents_total":   len(g.agents),
 			"agents_updated": 0,
@@ -386,7 +386,7 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 	logger.Info("Bulk binary update triggered for %d agents (%d skipped)", triggered, skipped)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"agents_triggered": triggered,
 		"agents_skipped":   skipped,
 		"gateway_version":  localVersion,
@@ -445,7 +445,7 @@ func (g *Gateway) handleAllAgentsBinaryUpdateStatus(w http.ResponseWriter, r *ht
 	g.agentsMutex.RUnlock()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"gateway_version": localVersion,
 		"gateway_build":   localBuild,
 		"agents":          agentList,

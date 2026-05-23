@@ -87,7 +87,7 @@ func (h *AgentUpdatesAPIHandler) HandleCheckAgentUpdates(w http.ResponseWriter, 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":    true,
 		"command_id": commandID.String(),
 		"message":    "Update check initiated",
@@ -143,7 +143,7 @@ func (h *AgentUpdatesAPIHandler) HandleUpgradeAgent(w http.ResponseWriter, r *ht
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":    true,
 		"command_id": commandID.String(),
 		"message":    "Upgrade initiated",

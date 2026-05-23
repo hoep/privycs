@@ -78,7 +78,7 @@ func (g *Gateway) readMountConfig(ctx context.Context) BackupMountConfig {
 // updateMountStatus updates mount status and error in DB
 func (g *Gateway) updateMountStatus(ctx context.Context, status, lastError string) {
 	db := g.connectionPool.GetDB()
-	db.ExecContext(ctx, "UPDATE server_settings SET backup_mount_status = $1, backup_mount_last_error = $2 WHERE id = 1",
+	_, _ = db.ExecContext(ctx, "UPDATE server_settings SET backup_mount_status = $1, backup_mount_last_error = $2 WHERE id = 1",
 		status, lastError)
 }
 
@@ -94,7 +94,7 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 	currentUser, _ := user.Current()
 	if currentUser != nil {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		exec.Command("sudo", "chown", currentUser.Username+":"+currentUser.Username, config.MountPoint).Run()
+		_ = exec.Command("sudo", "chown", currentUser.Username+":"+currentUser.Username, config.MountPoint).Run()
 	}
 
 	var cmd *exec.Cmd
@@ -180,8 +180,8 @@ func (g *Gateway) unmountRemoteStorage(mountPoint string) error {
 	}
 
 	// Cleanup credential files
-	exec.Command("sudo", "rm", "-f", cifsCredentialsPath).Run()
-	exec.Command("sudo", "rm", "-f", sftpKeyPath).Run()
+	_ = exec.Command("sudo", "rm", "-f", cifsCredentialsPath).Run()
+	_ = exec.Command("sudo", "rm", "-f", sftpKeyPath).Run()
 
 	logger.Info("[BackupMount] Unmounted %s", mountPoint)
 	return nil
@@ -317,9 +317,9 @@ WantedBy=multi-user.target
 	}
 
 	// Enable the unit
-	exec.Command("sudo", "systemctl", "daemon-reload").Run()
+	_ = exec.Command("sudo", "systemctl", "daemon-reload").Run()
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	exec.Command("sudo", "systemctl", "enable", unitName).Run()
+	_ = exec.Command("sudo", "systemctl", "enable", unitName).Run()
 
 	return nil
 }
@@ -360,10 +360,10 @@ func (g *Gateway) removeFstabEntry(mountPoint string) error {
 	unitPath := "/etc/systemd/system/" + unitName
 	if _, err := os.Stat(unitPath); err == nil {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		exec.Command("sudo", "systemctl", "disable", unitName).Run()
+		_ = exec.Command("sudo", "systemctl", "disable", unitName).Run()
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		exec.Command("sudo", "rm", "-f", unitPath).Run()
-		exec.Command("sudo", "systemctl", "daemon-reload").Run()
+		_ = exec.Command("sudo", "rm", "-f", unitPath).Run()
+		_ = exec.Command("sudo", "systemctl", "daemon-reload").Run()
 	}
 
 	return nil
@@ -406,7 +406,7 @@ func (g *Gateway) ensureMountOnBoot() {
 		g.updateMountStatus(ctx, "mounted", "")
 		// Ensure backup_location points to mount
 		db := g.connectionPool.GetDB()
-		db.ExecContext(ctx, "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		_, _ = db.ExecContext(ctx, "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
 		logger.Info("[BackupMount] Already mounted at %s", config.MountPoint)
 		return
 	}
@@ -449,7 +449,7 @@ func (g *Gateway) ensureMountOnBoot() {
 		}
 		g.updateMountStatus(ctx, "mounted", "")
 		db := g.connectionPool.GetDB()
-		db.ExecContext(context.Background(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		_, _ = db.ExecContext(context.Background(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
 		logger.Info("[BackupMount] Mounted %s at %s on boot", config.Type, config.MountPoint)
 	case <-ctx.Done():
 		g.updateMountStatus(ctx, "error", "Mount timed out after 30s")

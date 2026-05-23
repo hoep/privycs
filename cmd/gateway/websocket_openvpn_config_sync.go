@@ -107,8 +107,8 @@ func (g *Gateway) storeOpenVPNInterface(agentID string, payload *OpenVPNInterfac
 	if payload.Keepalive != "" {
 		parts := strings.Fields(payload.Keepalive)
 		if len(parts) >= 2 {
-			fmt.Sscanf(parts[0], "%d", &keepaliveInterval)
-			fmt.Sscanf(parts[1], "%d", &keepaliveTimeout)
+			_, _ = fmt.Sscanf(parts[0], "%d", &keepaliveInterval)
+			_, _ = fmt.Sscanf(parts[1], "%d", &keepaliveTimeout)
 		}
 	}
 

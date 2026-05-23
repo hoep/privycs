@@ -860,7 +860,7 @@ func installCrowdSecDebian() error {
 		return fmt.Errorf("failed to create temp file for GPG key: %v", tmpErr)
 	}
 	gpgTmpPath := gpgTmpFile.Name()
-	gpgTmpFile.Close()
+	_ = gpgTmpFile.Close()
 	defer os.Remove(gpgTmpPath)
 
 	curlCmd := execCommand("curl", "-fsSL", "-o", gpgTmpPath, "https://packagecloud.io/crowdsec/crowdsec/gpgkey")

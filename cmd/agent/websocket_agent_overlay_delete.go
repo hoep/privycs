@@ -291,10 +291,10 @@ func CleanupIptablesForPeer(peerID int) error {
 	veth0 := fmt.Sprintf("v0-%d", peerID)
 
 	// Remove FORWARD rules (IPv4 + IPv6)
-	execCommand("iptables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
-	execCommand("iptables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
-	execCommand("ip6tables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
-	execCommand("ip6tables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
+	_ = execCommand("iptables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
+	_ = execCommand("iptables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
 
 	// Remove NAT rules - need to find and delete by matching veth interface
 	// List all NAT rules and delete ones matching our veth
@@ -310,7 +310,7 @@ func CleanupIptablesForPeer(peerID int) error {
 					args := strings.Fields(rule)
 					if len(args) > 0 {
 						deleteArgs := append([]string{"iptables", "-t", "nat", "-D"}, args...)
-						execCommand(deleteArgs[0], deleteArgs[1:]...).Run()
+						_ = execCommand(deleteArgs[0], deleteArgs[1:]...).Run()
 					}
 				}
 			}

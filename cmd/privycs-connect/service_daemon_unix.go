@@ -79,9 +79,9 @@ func daemonServiceStart(log *Logger) error {
 func daemonServiceStop(log *Logger) error {
 	switch runtime.GOOS {
 	case "linux":
-		exec.Command("systemctl", "stop", "privycs-connect-daemon").Run()
+		_ = exec.Command("systemctl", "stop", "privycs-connect-daemon").Run()
 	case "darwin":
-		exec.Command("launchctl", "unload", daemonLaunchdPath).Run()
+		_ = exec.Command("launchctl", "unload", daemonLaunchdPath).Run()
 	}
 	log.Info("Daemon service stopped")
 	return nil
@@ -132,8 +132,8 @@ WantedBy=multi-user.target
 		return fmt.Errorf("failed to write service file: %w", err)
 	}
 
-	exec.Command("systemctl", "daemon-reload").Run()
-	exec.Command("systemctl", "enable", "privycs-connect-daemon").Run()
+	_ = exec.Command("systemctl", "daemon-reload").Run()
+	_ = exec.Command("systemctl", "enable", "privycs-connect-daemon").Run()
 
 	log.Info("Daemon service installed and enabled: %s", daemonSystemdPath)
 	log.Info("Start with: sudo systemctl start privycs-connect-daemon")
@@ -141,10 +141,10 @@ WantedBy=multi-user.target
 }
 
 func daemonUninstallLinux(log *Logger) error {
-	exec.Command("systemctl", "stop", "privycs-connect-daemon").Run()
-	exec.Command("systemctl", "disable", "privycs-connect-daemon").Run()
-	os.Remove(daemonSystemdPath)
-	exec.Command("systemctl", "daemon-reload").Run()
+	_ = exec.Command("systemctl", "stop", "privycs-connect-daemon").Run()
+	_ = exec.Command("systemctl", "disable", "privycs-connect-daemon").Run()
+	_ = os.Remove(daemonSystemdPath)
+	_ = exec.Command("systemctl", "daemon-reload").Run()
 	log.Info("Daemon service removed")
 	return nil
 }
@@ -187,7 +187,7 @@ func daemonInstallMacOS(log *Logger) error {
 		return fmt.Errorf("failed to write plist: %w", err)
 	}
 
-	exec.Command("launchctl", "load", daemonLaunchdPath).Run()
+	_ = exec.Command("launchctl", "load", daemonLaunchdPath).Run()
 
 	log.Info("Daemon LaunchDaemon installed: %s", daemonLaunchdPath)
 	log.Info("Daemon will start automatically on boot")
@@ -195,8 +195,8 @@ func daemonInstallMacOS(log *Logger) error {
 }
 
 func daemonUninstallMacOS(log *Logger) error {
-	exec.Command("launchctl", "unload", daemonLaunchdPath).Run()
-	os.Remove(daemonLaunchdPath)
+	_ = exec.Command("launchctl", "unload", daemonLaunchdPath).Run()
+	_ = os.Remove(daemonLaunchdPath)
 	log.Info("Daemon LaunchDaemon removed")
 	return nil
 }

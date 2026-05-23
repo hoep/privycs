@@ -243,7 +243,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 		return fmt.Errorf("failed to create test file: %w", testErr)
 	}
 	testFile := testFileHandle.Name()
-	testFileHandle.Close()
+	_ = testFileHandle.Close()
 	cmdCopy := execCommand("cp", tmpFile, testFile)
 	if output, err := cmdCopy.CombinedOutput(); err != nil {
 		_ = os.Remove(tmpFile) // Best-effort cleanup

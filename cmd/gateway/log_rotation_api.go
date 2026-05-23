@@ -319,7 +319,7 @@ func (h *LogRotationAPIHandler) writeJSON(w http.ResponseWriter, data interface{
 func (h *LogRotationAPIHandler) writeError(w http.ResponseWriter, message string, statusCode int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(&LogRotationResponse{
+	_ = json.NewEncoder(w).Encode(&LogRotationResponse{
 		Success: false,
 		Error:   message,
 	})

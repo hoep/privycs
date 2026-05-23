@@ -32,7 +32,7 @@ func (g *Gateway) HandleConnectInstallScript(w http.ResponseWriter, r *http.Requ
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", "inline; filename=install.sh")
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte(script))
+	_, _ = w.Write([]byte(script))
 }
 
 // HandleConnectVersionCheck returns version and SHA-256 checksum for the connect binary.
@@ -71,7 +71,7 @@ func (g *Gateway) HandleConnectVersionCheck(w http.ResponseWriter, r *http.Reque
 	updateAvailable := clientVersion != gatewayVersion
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"update_available": updateAvailable,
 		"gateway_version":  gatewayVersion,
 		"client_version":   clientVersion,
@@ -140,7 +140,7 @@ func (g *Gateway) HandleConnectBinaryDownload(w http.ResponseWriter, r *http.Req
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", downloadName))
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(data)))
 	w.WriteHeader(http.StatusOK)
-	w.Write(data)
+	_, _ = w.Write(data)
 }
 
 // getConnectReleasesDir returns the path to the connect binary releases directory

@@ -66,7 +66,7 @@ func (g *Gateway) HandleMTUDiscoveryStart(w http.ResponseWriter, r *http.Request
 	logger.Info("[MTU Discovery] Started for agent %s with %d targets (request=%s)", agentID, len(req.Targets), requestID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":    true,
 		"request_id": requestID,
 		"targets":    len(req.Targets),
@@ -265,7 +265,7 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 				currentGroup["peers"] = append(peers, peer)
 			}
 		}
-		ovpnRows.Close()
+		_ = ovpnRows.Close()
 		if currentGroup != nil {
 			interfaces = append(interfaces, currentGroup)
 		}
@@ -344,14 +344,14 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 				currentGroup["peers"] = append(peers, peer)
 			}
 		}
-		ipsecRows.Close()
+		_ = ipsecRows.Close()
 		if currentGroup != nil {
 			interfaces = append(interfaces, currentGroup)
 		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":    true,
 		"interfaces": interfaces,
 	})

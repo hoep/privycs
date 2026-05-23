@@ -74,7 +74,7 @@ func (g *Gateway) handleCreateEnrollmentToken(w http.ResponseWriter, r *http.Req
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(token)
+	_ = json.NewEncoder(w).Encode(token)
 }
 
 // handleListEnrollmentTokens returns all enrollment tokens
@@ -109,7 +109,7 @@ func (g *Gateway) handleListEnrollmentTokens(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"tokens": tokens,
 		"total":  len(tokens),
 		"stats": map[string]int{
@@ -144,7 +144,7 @@ func (g *Gateway) handleRevokeEnrollmentToken(w http.ResponseWriter, r *http.Req
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"message": "Token permanently deleted",
 		})
 		return
@@ -157,7 +157,7 @@ func (g *Gateway) handleRevokeEnrollmentToken(w http.ResponseWriter, r *http.Req
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"message": "Token revoked successfully",
 	})
 }
@@ -209,5 +209,5 @@ func (g *Gateway) handleGetInstallScript(w http.ResponseWriter, r *http.Request)
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", "inline")
-	w.Write([]byte(script))
+	_, _ = w.Write([]byte(script))
 }

@@ -52,7 +52,7 @@ func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"config":  config,
 	})
@@ -80,40 +80,40 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 	db := g.connectionPool.GetDB()
 
 	if req.Enabled != nil {
-		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_automatic_backups = $1 WHERE id = 1", *req.Enabled)
+		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_automatic_backups = $1 WHERE id = 1", *req.Enabled)
 	}
 	if req.RetentionDB != nil {
-		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_db = $1 WHERE id = 1", *req.RetentionDB)
+		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_db = $1 WHERE id = 1", *req.RetentionDB)
 	}
 	if req.RetentionGateway != nil {
-		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_gateway = $1 WHERE id = 1", *req.RetentionGateway)
+		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_gateway = $1 WHERE id = 1", *req.RetentionGateway)
 	}
 	if req.RetentionAgents != nil {
-		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_agents = $1 WHERE id = 1", *req.RetentionAgents)
+		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_agents = $1 WHERE id = 1", *req.RetentionAgents)
 	}
 	if req.ScheduleHour != nil {
-		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_schedule_hour = $1 WHERE id = 1", *req.ScheduleHour)
+		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_schedule_hour = $1 WHERE id = 1", *req.ScheduleHour)
 	}
 	if req.ScheduleMinute != nil {
-		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_schedule_minute = $1 WHERE id = 1", *req.ScheduleMinute)
+		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_schedule_minute = $1 WHERE id = 1", *req.ScheduleMinute)
 	}
 	if req.IncludeDB != nil {
-		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_db = $1 WHERE id = 1", *req.IncludeDB)
+		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_db = $1 WHERE id = 1", *req.IncludeDB)
 	}
 	if req.IncludeGateway != nil {
-		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_gateway = $1 WHERE id = 1", *req.IncludeGateway)
+		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_gateway = $1 WHERE id = 1", *req.IncludeGateway)
 	}
 	if req.IncludeAgents != nil {
-		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_agents = $1 WHERE id = 1", *req.IncludeAgents)
+		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_agents = $1 WHERE id = 1", *req.IncludeAgents)
 	}
 	if req.BackupLocation != nil {
-		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", *req.BackupLocation)
+		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", *req.BackupLocation)
 	}
 
 	logger.Info("[Backup] Schedule updated")
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
 }
 
 // HandleTriggerBackupNow triggers an immediate backup run
@@ -127,7 +127,7 @@ func (g *Gateway) HandleTriggerBackupNow(w http.ResponseWriter, r *http.Request)
 	go g.backupScheduler.runBackup(config)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Backup triggered",
 	})
@@ -151,7 +151,7 @@ func (g *Gateway) HandleRunRetentionNow(w http.ResponseWriter, r *http.Request) 
 	}()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Retention cleanup triggered",
 	})

@@ -166,7 +166,7 @@ func RunEnrollV2(gatewayURL, token string, log *Logger) error {
 	// Save available protocols
 	if len(enrollResp.AvailableProtocols) > 0 {
 		protocolsJSON, _ := json.Marshal(enrollResp.AvailableProtocols)
-		os.WriteFile(statePath("protocols.json"), protocolsJSON, 0600)
+		_ = os.WriteFile(statePath("protocols.json"), protocolsJSON, 0600)
 	}
 
 	// Set default protocol

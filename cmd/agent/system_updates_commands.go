@@ -212,7 +212,7 @@ func (w *WebSocketAgent) systemUpgrade(args map[string]interface{}) *CommandResu
 		w.sendUpgradeComplete(true, "")
 		return &CommandResult{Success: true, Result: "System upgrade completed successfully"}
 	case <-time.After(30 * time.Minute):
-		cmd.Process.Kill()
+		_ = cmd.Process.Kill()
 		errMsg := "Upgrade timed out after 30 minutes"
 		w.sendUpgradeOutput("error", errMsg)
 		w.sendUpgradeComplete(false, errMsg)
@@ -227,7 +227,7 @@ func (w *WebSocketAgent) sendUpdateResult(resultType string, data map[string]int
 		Timestamp: time.Now(),
 		Data:      data,
 	}
-	w.sendMessage(msg)
+	_ = w.sendMessage(msg)
 }
 
 // sendUpgradeOutput sends an upgrade output line to the gateway
@@ -240,7 +240,7 @@ func (w *WebSocketAgent) sendUpgradeOutput(lineType, text string) {
 			"line_type": lineType,
 		},
 	}
-	w.sendMessage(msg)
+	_ = w.sendMessage(msg)
 }
 
 // sendUpgradeComplete sends an upgrade completion message to the gateway
@@ -253,7 +253,7 @@ func (w *WebSocketAgent) sendUpgradeComplete(success bool, errorMsg string) {
 			"error":   errorMsg,
 		},
 	}
-	w.sendMessage(msg)
+	_ = w.sendMessage(msg)
 }
 
 // Helper functions

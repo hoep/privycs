@@ -65,7 +65,7 @@ func LoadFromConfFile(path string) (*ConnectionConfig, error) {
 			cfg.ServerEndpoint = value
 			// Extract port
 			if colonIdx := strings.LastIndex(value, ":"); colonIdx != -1 {
-				fmt.Sscan(value[colonIdx+1:], &cfg.ServerPort)
+				_, _ = fmt.Sscan(value[colonIdx+1:], &cfg.ServerPort)
 			}
 		}
 	}

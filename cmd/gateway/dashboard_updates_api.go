@@ -192,7 +192,7 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":        true,
 		"systems":        result,
 		"total_system":   totalSystem,
@@ -327,7 +327,7 @@ func (g *Gateway) refreshGatewayUpdatesSummary() {
 		if err == nil {
 			modTimeStr := strings.TrimSpace(string(info))
 			var modTime int64
-			fmt.Sscan(modTimeStr, &modTime)
+			_, _ = fmt.Sscan(modTimeStr, &modTime)
 			if modTime > 0 && time.Since(time.Unix(modTime, 0)) > 24*time.Hour {
 				summary.RulesetStale = true
 			}

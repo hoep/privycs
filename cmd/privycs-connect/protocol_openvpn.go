@@ -71,17 +71,17 @@ func (o *OpenVPNProtocol) Down(ctx context.Context) error {
 		if _, err := fmt.Sscan(strings.TrimSpace(string(pidData)), &pid); err == nil && pid > 0 {
 			proc, err := os.FindProcess(pid)
 			if err == nil {
-				proc.Signal(os.Interrupt)
+				_ = proc.Signal(os.Interrupt)
 				time.Sleep(2 * time.Second)
-				proc.Kill()
+				_ = proc.Kill()
 			}
 		}
-		os.Remove(statePath("openvpn.pid"))
+		_ = os.Remove(statePath("openvpn.pid"))
 	}
 
 	// Also kill by process command if pid file missing
 	if o.cmd != nil && o.cmd.Process != nil {
-		o.cmd.Process.Kill()
+		_ = o.cmd.Process.Kill()
 		o.cmd = nil
 	}
 

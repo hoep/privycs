@@ -125,12 +125,12 @@ func (g *Gateway) HandleGetVPNSoftwareStatus(w http.ResponseWriter, r *http.Requ
 	// Extract result from response
 	if result, ok := resp.Data["result"]; ok {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(result)
+		_ = json.NewEncoder(w).Encode(result)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp.Data)
+	_ = json.NewEncoder(w).Encode(resp.Data)
 }
 
 // HandleInstallVPNSoftware installs VPN software on an agent
@@ -205,7 +205,7 @@ func (g *Gateway) HandleInstallVPNSoftware(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp.Data)
+	_ = json.NewEncoder(w).Encode(resp.Data)
 }
 
 // HandleEnableVPNSoftware enables a VPN software service on an agent
@@ -262,7 +262,7 @@ func (g *Gateway) HandleEnableVPNSoftware(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp.Data)
+	_ = json.NewEncoder(w).Encode(resp.Data)
 }
 
 // HandleDisableVPNSoftware disables a VPN software service on an agent
@@ -319,7 +319,7 @@ func (g *Gateway) HandleDisableVPNSoftware(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp.Data)
+	_ = json.NewEncoder(w).Encode(resp.Data)
 }
 
 // RegisterVPNSoftwareRoutes registers the VPN software management API routes
