@@ -264,8 +264,14 @@ Wiederkehrende Fehlerklassen: Exit-Namespace-Return-Routes, SetNamespace-Race, s
 
 ### 3.2 Observability im Betrieb verifizieren
 
-- [ ] Prüfen, ob APM / OpenTelemetry-Tracing / zentrale Log-Aggregation deployed sind
-- [ ] Alerting einrichten/verifizieren (Erkennung vor dem Kunden)
+- [x] **Observability-Bestandsaufnahme (23. Mai 2026)** — verifiziert direkt am laufenden System:
+  - **Prometheus-Endpunkt vorhanden:** `GET /metrics` (handler `PrometheusMetricsHandler` in `cmd/gateway/gateway_core_routes_public.go`) liefert **Prometheus-Exposition-Format** mit echten Business-Metriken: `privycs_build_info`, `privycs_gateway_up`, `privycs_gateway_uptime_seconds`, `privycs_agents_connected`/`_total`, `privycs_users_total`/`_connected`, etc. Hand-instrumentiert (kein `github.com/prometheus/client_golang`-Import), aber Format-kompatibel.
+  - **Kein Prometheus-Server / Scraper:** Endpoint wird nirgends abgeholt — Metriken existieren, werden aber nicht persistiert/historisiert/grafisch dargestellt.
+  - **Kein OpenTelemetry / Tracing:** Keine `go.opentelemetry.io`-Imports, keine Span-Instrumentierung, kein Jaeger/Tempo.
+  - **Keine zentrale Log-Aggregation:** `logs/gateway.log` (~10 MB live) + `logs/agent.log` (~1 MB) sind lokale Dateien; keine ELK/Loki/SaaS-Shipping. Rotation läuft (`.gz` Archive vorhanden).
+  - **Internes Notification-System, kein SRE-Alerting:** `webhook_notification_service.go` + `notification_dispatcher.go` versorgen benutzerseitige Events (Agent-Disconnect etc.); keine Alertmanager/PagerDuty/Slack-Integration für Operator-Alerts.
+  - **Keine SLI/SLO-Dokumentation, keine Runbooks** unter `docs/`.
+- [ ] **Eigentümer-Entscheidung — was deployen:** (a) Prometheus + Grafana lokal hosten und den vorhandenen `/metrics`-Endpoint scrapen (kleinster Schritt — die Metriken sind schon da), (b) externer Service (Datadog/Grafana Cloud), (c) OpenTelemetry-Tracing-Instrumentierung nachrüsten (größere Code-Arbeit), (d) zentrale Log-Aggregation (Loki/ELK/SaaS), (e) Operator-Alerting-Pfad (Alertmanager → Slack/PagerDuty).
 
 ### 3.3 HA & Single-Points-of-Failure
 
@@ -334,7 +340,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | 2.2 | Monolith entflechten | 2 | offen | 623 Dateien |
 | 2.3 | CLAUDE.md-Abgleich | 2 | abgeschlossen | 3 REALITÄTS-KORREKTUR-Blöcke (Phase 1 / §2.2 / Phase 2); aspirational vs. implementiert klar getrennt |
 | 3.1 | Regressions-Harness | 3 | offen | |
-| 3.2 | Observability verifizieren | 3 | offen | |
+| 3.2 | Observability verifizieren | 3 | in Arbeit | Bestand dokumentiert: Prometheus-Endpoint vorhanden aber ungescrapt; kein Tracing, keine Log-Aggregation, kein SRE-Alerting. Konkrete Deploy-/Tooling-Entscheidungen offen |
 | 3.3 | HA / SPOF | 3 | offen | |
 | 3.4 | Canary-Rollout | 3 | offen | |
 | 3.5 | Migrations-Sicherheit | 3 | in Arbeit | CI-Step für frische DB-Anwendung der 133 Migrationen aktiv (non-blocking, §3.5); Rollback-/Naming-Aufspaltung (8 golang-migrate vs 125 plain SQL) als Eigentümer-Entscheidung offen |
