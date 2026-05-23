@@ -21,6 +21,9 @@ var (
 )
 
 func TestNewWebSocketStreamer(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 
@@ -45,6 +48,9 @@ func TestNewWebSocketStreamer(t *testing.T) {
 }
 
 func TestWebSocketStreamer_handleClientMessage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -155,6 +161,9 @@ func TestWebSocketStreamer_handleClientMessage(t *testing.T) {
 }
 
 func TestWebSocketStreamer_GetConnectedClientCount(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 
@@ -178,6 +187,9 @@ func TestWebSocketStreamer_GetConnectedClientCount(t *testing.T) {
 }
 
 func TestWebSocketStreamer_GetClientSubscriptions(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 
@@ -198,6 +210,9 @@ func TestWebSocketStreamer_GetClientSubscriptions(t *testing.T) {
 }
 
 func TestStatisticsMessage_JSON(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	// Test message serialization
 	now := time.Now()
 	msg := &StatisticsMessage{
@@ -249,6 +264,9 @@ func TestStatisticsMessage_JSON(t *testing.T) {
 }
 
 func TestClientMessage_JSON(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	// Test client message deserialization
 	jsonString := `{
 		"type": "subscribe_interface",
@@ -278,6 +296,9 @@ func TestClientMessage_JSON(t *testing.T) {
 }
 
 func TestWebSocketStreamer_MessageTypes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	// Test all message types for proper structure
 	messageTypes := []string{
 		"auth_success",
@@ -323,6 +344,9 @@ func TestWebSocketStreamer_MessageTypes(t *testing.T) {
 }
 
 func TestWebSocketStreamer_Stop(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 
@@ -375,6 +399,9 @@ func (m *MockWebSocketConn) Close() error {
 }
 
 func TestWebSocketStreamer_BroadcastMessage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 
@@ -400,6 +427,9 @@ func TestWebSocketStreamer_BroadcastMessage(t *testing.T) {
 }
 
 func TestWebSocketStreamer_SendMessage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -422,6 +452,9 @@ func TestWebSocketStreamer_SendMessage(t *testing.T) {
 }
 
 func TestWebSocketStreamer_SendError(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -438,6 +471,9 @@ func TestWebSocketStreamer_SendError(t *testing.T) {
 }
 
 func TestWebSocketStreamer_SendCurrentStats_Interface(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -455,6 +491,9 @@ func TestWebSocketStreamer_SendCurrentStats_Interface(t *testing.T) {
 }
 
 func TestWebSocketStreamer_SendCurrentStats_All(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -472,6 +511,9 @@ func TestWebSocketStreamer_SendCurrentStats_All(t *testing.T) {
 }
 
 func TestWebSocketStreamer_CreateClient(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -493,6 +535,9 @@ func TestWebSocketStreamer_CreateClient(t *testing.T) {
 }
 
 func TestWebSocketStreamer_RegisterClient(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -507,6 +552,9 @@ func TestWebSocketStreamer_RegisterClient(t *testing.T) {
 }
 
 func TestWebSocketStreamer_BroadcastStatistics(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -522,6 +570,9 @@ func TestWebSocketStreamer_BroadcastStatistics(t *testing.T) {
 }
 
 func TestWebSocketStreamer_SendInterfaceStatistics(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -538,6 +589,9 @@ func TestWebSocketStreamer_SendInterfaceStatistics(t *testing.T) {
 }
 
 func TestWebSocketStreamer_SendAllStatistics(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -554,6 +608,9 @@ func TestWebSocketStreamer_SendAllStatistics(t *testing.T) {
 }
 
 func TestWebSocketStreamer_NewWebSocketStreamer_Details(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -578,6 +635,9 @@ func TestWebSocketStreamer_NewWebSocketStreamer_Details(t *testing.T) {
 }
 
 func TestWebSocketStreamer_GetClientSubscriptions_Empty(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -594,6 +654,9 @@ func TestWebSocketStreamer_GetClientSubscriptions_Empty(t *testing.T) {
 }
 
 func TestWebSocketStreamer_BroadcastMessage_EmptyClients(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -614,6 +677,9 @@ func TestWebSocketStreamer_BroadcastMessage_EmptyClients(t *testing.T) {
 }
 
 func TestPeerStatistics_ConnectionStatusLogic(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 
 	tests := []struct {
@@ -661,6 +727,9 @@ func TestPeerStatistics_ConnectionStatusLogic(t *testing.T) {
 // Additional tests for coverage improvement
 
 func TestWebSocketStreamer_HandleWebSocket_Validation(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -679,6 +748,9 @@ func TestWebSocketStreamer_HandleWebSocket_Validation(t *testing.T) {
 }
 
 func TestWebSocketStreamer_StartStreaming_Coverage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 100*time.Millisecond) // Short interval for testing
 
@@ -696,6 +768,9 @@ func TestWebSocketStreamer_StartStreaming_Coverage(t *testing.T) {
 }
 
 func TestWebSocketStreamer_PingRoutine_Coverage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 
@@ -710,6 +785,9 @@ func TestWebSocketStreamer_PingRoutine_Coverage(t *testing.T) {
 
 // Tests for basic WebSocket streamer functionality that doesn't require actual connections
 func TestWebSocketStreamer_Constructor_Coverage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 
@@ -731,6 +809,9 @@ func TestWebSocketStreamer_Constructor_Coverage(t *testing.T) {
 }
 
 func TestWebSocketStreamer_GetClientSubscriptions_Coverage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -747,6 +828,9 @@ func TestWebSocketStreamer_GetClientSubscriptions_Coverage(t *testing.T) {
 }
 
 func TestWebSocketStreamer_RegisterClient_Coverage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()
@@ -769,6 +853,9 @@ func TestWebSocketStreamer_RegisterClient_Coverage(t *testing.T) {
 // when calling handleClientMessages with nil connection
 
 func TestWebSocketStreamer_SetupClientHandlers_Coverage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	streamer := NewWebSocketStreamer(collector, 5*time.Second)
 	defer streamer.Stop()

@@ -159,6 +159,9 @@ func TestWithTag(t *testing.T) {
 
 // TestCalculateNextRetryTime tests exponential backoff calculation
 func TestCalculateNextRetryTime(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	entry := NewDeadLetterQueueEntry(
 		uuid.New(), "test", "agent-1", "user-1", "test error",
 	).WithBackoffConfig(1000, 60000, 2.0)

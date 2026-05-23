@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -55,63 +56,66 @@ func ParseLogLevel(level string) LogLevel {
 	}
 }
 
-// Logger represents a structured logger
+// Logger represents a structured logger.
+// level is stored atomically so SetLevel/GetLevel and the level-gate reads
+// in each log method are race-free under concurrent reconfiguration.
 type Logger struct {
-	level     LogLevel
+	level     atomic.Int32
 	component string
 	logger    *log.Logger
 }
 
 // NewLogger creates a new logger instance
 func NewLogger(component string, level LogLevel) *Logger {
-	return &Logger{
-		level:     level,
+	l := &Logger{
 		component: component,
 		logger:    log.New(os.Stdout, "", 0),
 	}
+	l.level.Store(int32(level))
+	return l
 }
 
 // SetLevel updates the logging level
 func (l *Logger) SetLevel(level LogLevel) {
-	l.level = level
+	l.level.Store(int32(level))
 }
 
 // GetLevel returns the current logging level
 func (l *Logger) GetLevel() LogLevel {
-	return l.level
+	return LogLevel(l.level.Load())
 }
 
 // Trace logs a trace message (most verbose, below Debug)
 func (l *Logger) Trace(format string, args ...interface{}) {
-	if l.level <= TRACE {
+	if LogLevel(l.level.Load()) <= TRACE {
 		l.log(TRACE, format, args...)
 	}
 }
 
 // Debug logs a debug message
 func (l *Logger) Debug(format string, args ...interface{}) {
-	if l.level <= DEBUG {
+	if LogLevel(l.level.Load()) <= DEBUG {
 		l.log(DEBUG, format, args...)
 	}
 }
 
 // Info logs an info message
 func (l *Logger) Info(format string, args ...interface{}) {
-	if l.level <= INFO {
+	if LogLevel(l.level.Load()) <= INFO {
 		l.log(INFO, format, args...)
 	}
 }
 
 // Warning logs a warning message
 func (l *Logger) Warning(format string, args ...interface{}) {
-	if l.level <= WARNING {
+	if LogLevel(l.level.Load()) <= WARNING {
 		l.log(WARNING, format, args...)
 	}
 }
 
 // Error logs an error message
 func (l *Logger) Error(format string, args ...interface{}) {
-	if l.level <= ERROR {
+	if LogLevel(l.level.Load()) <= ERROR {
 		l.log(ERROR, format, args...)
 	}
 }

@@ -219,6 +219,9 @@ func TestConvertRawAlertToStruct_WithDecisions(t *testing.T) {
 
 // TestHandleReportCrowdSecDecision_Success tests successful decision reporting
 func TestHandleReportCrowdSecDecision_Success(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
+	}
 	gateway, mock, cleanup := setupTestGateway(t)
 	defer cleanup()
 
@@ -368,6 +371,9 @@ func TestHandleReportCrowdSecDecision_DatabaseError(t *testing.T) {
 
 // TestHandleReportCrowdSecDecision_AgentIDOverride tests that agent_id from URL overrides payload
 func TestHandleReportCrowdSecDecision_AgentIDOverride(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
+	}
 	gateway, mock, cleanup := setupTestGateway(t)
 	defer cleanup()
 

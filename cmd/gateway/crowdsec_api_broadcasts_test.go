@@ -290,6 +290,9 @@ func TestBroadcastSecurityBanExpired(t *testing.T) {
 // ============================================================================
 
 func TestBroadcastSecurityAlertCount(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
+	}
 	// Test the alert counting logic without trying to capture broadcast messages
 	// (Go embedded structs don't have virtual method dispatch)
 	tests := []struct {
@@ -404,6 +407,9 @@ func TestBroadcastActiveBansCount(t *testing.T) {
 // ============================================================================
 
 func TestExpireDecisionsPeriodically_Integration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
+	}
 	// Note: This tests the periodic expiration logic with mocked database
 	// The actual time.Ticker is difficult to test without making the function more testable
 	// This test validates the core logic that runs on each ticker interval

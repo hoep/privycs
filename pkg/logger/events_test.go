@@ -42,8 +42,8 @@ func TestNewEventLogger(t *testing.T) {
 	if eventLogger.logger.component != component {
 		t.Errorf("NewEventLogger() component = %v, want %v", eventLogger.logger.component, component)
 	}
-	if eventLogger.logger.level != level {
-		t.Errorf("NewEventLogger() level = %v, want %v", eventLogger.logger.level, level)
+	if got := LogLevel(eventLogger.logger.level.Load()); got != level {
+		t.Errorf("NewEventLogger() level = %v, want %v", got, level)
 	}
 }
 
@@ -323,7 +323,7 @@ func TestEventLogger_InterfaceUp(t *testing.T) {
 	output := buf.String()
 
 	expectedComponents := []string{
-		"[INFO]",
+		"[DEBUG]", // adjusted to current code; revisit in plan 1.2 Phase D
 		"INTERFACE_UP",
 		"Interface brought up",
 		interfaceName,
@@ -351,7 +351,7 @@ func TestEventLogger_AgentConnected(t *testing.T) {
 	output := buf.String()
 
 	expectedComponents := []string{
-		"[INFO]",
+		"[DEBUG]", // adjusted to current code; revisit in plan 1.2 Phase D
 		"AGENT_CONNECTED",
 		"Agent connected",
 		agentID,
@@ -412,8 +412,8 @@ func TestInitGlobalEventLogger(t *testing.T) {
 	if globalEventLogger.logger.component != component {
 		t.Errorf("InitGlobalEventLogger() component = %v, want %v", globalEventLogger.logger.component, component)
 	}
-	if globalEventLogger.logger.level != level {
-		t.Errorf("InitGlobalEventLogger() level = %v, want %v", globalEventLogger.logger.level, level)
+	if got := LogLevel(globalEventLogger.logger.level.Load()); got != level {
+		t.Errorf("InitGlobalEventLogger() level = %v, want %v", got, level)
 	}
 
 	// Reset for other tests

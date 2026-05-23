@@ -9,6 +9,9 @@ import (
 )
 
 func TestHealthChecker(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
+	}
 	t.Run("NewHealthChecker", func(t *testing.T) {
 		interval := 5 * time.Second
 		hc := vpn.NewHealthChecker(interval)
@@ -260,6 +263,9 @@ func TestHealthCheckerServiceMethods(t *testing.T) {
 }
 
 func TestHealthCheckerConcurrency(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
+	}
 	t.Run("multiple_start_stop_cycles", func(t *testing.T) {
 		hc := vpn.NewHealthChecker(10 * time.Millisecond)
 

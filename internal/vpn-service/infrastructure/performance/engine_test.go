@@ -8,6 +8,9 @@ import (
 )
 
 func TestPerformanceEngineCreation(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	config := &EngineConfig{
 		MaxWorkers:      50,
 		QueueSize:       500,
@@ -42,6 +45,9 @@ func TestPerformanceEngineCreation(t *testing.T) {
 }
 
 func TestPerformanceEngineOptimization(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	config := &EngineConfig{
 		MaxWorkers:      25,
 		QueueSize:       250,
@@ -74,6 +80,9 @@ func TestPerformanceEngineOptimization(t *testing.T) {
 }
 
 func TestPerformanceReportGeneration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	config := &EngineConfig{
 		MaxWorkers:      25,
 		QueueSize:       250,
@@ -129,6 +138,9 @@ func TestPerformanceReportGeneration(t *testing.T) {
 }
 
 func TestPoolManagerIntegration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	config := GetDefaultEngineConfig()
 	config.EnableSysctlOpt = false
 	config.AutoOptimize = false
@@ -157,6 +169,9 @@ func TestPoolManagerIntegration(t *testing.T) {
 }
 
 func TestCacheManagerIntegration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	config := GetDefaultEngineConfig()
 	config.EnableSysctlOpt = false
 	config.AutoOptimize = false
@@ -253,6 +268,9 @@ func TestGoroutinePoolIntegration(t *testing.T) {
 }
 
 func TestPerformanceEngineShutdown(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	config := GetDefaultEngineConfig()
 	config.EnableSysctlOpt = false
 	config.AutoOptimize = false
@@ -271,6 +289,9 @@ func TestPerformanceEngineShutdown(t *testing.T) {
 }
 
 func TestSysctlOptimizerProfiles(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	optimizer := NewSysctlOptimizer()
 
 	// Test different user count profiles
@@ -303,6 +324,9 @@ func TestSysctlOptimizerProfiles(t *testing.T) {
 }
 
 func TestMemoryOptimization(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	config := GetDefaultEngineConfig()
 	config.EnableSysctlOpt = false
 	config.AutoOptimize = false

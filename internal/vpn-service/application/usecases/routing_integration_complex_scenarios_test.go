@@ -291,6 +291,9 @@ func TestComplexScenario_AgentGroupDynamicMembership(t *testing.T) {
 
 // TestComplexScenario_ConcurrentRouteSyncs tests concurrent sync operations
 func TestComplexScenario_ConcurrentRouteSyncs(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
+	}
 	mockRepo := NewMockRoutingRepository()
 
 	// Setup

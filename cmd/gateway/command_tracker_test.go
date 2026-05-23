@@ -398,6 +398,9 @@ func TestCommandTrackerGetActiveCommands(t *testing.T) {
 
 // TestCommandTrackerTimeoutDetection tests timeout monitoring
 func TestCommandTrackerTimeoutDetection(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
+	}
 	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)

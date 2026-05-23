@@ -113,8 +113,8 @@ func TestNewLogger(t *testing.T) {
 	if logger.component != component {
 		t.Errorf("NewLogger() component = %v, want %v", logger.component, component)
 	}
-	if logger.level != level {
-		t.Errorf("NewLogger() level = %v, want %v", logger.level, level)
+	if got := LogLevel(logger.level.Load()); got != level {
+		t.Errorf("NewLogger() level = %v, want %v", got, level)
 	}
 	if logger.logger == nil {
 		t.Error("NewLogger() did not create internal logger")
@@ -284,8 +284,8 @@ func TestInitGlobalLogger(t *testing.T) {
 	if globalLogger.component != component {
 		t.Errorf("InitGlobalLogger() component = %v, want %v", globalLogger.component, component)
 	}
-	if globalLogger.level != level {
-		t.Errorf("InitGlobalLogger() level = %v, want %v", globalLogger.level, level)
+	if got := LogLevel(globalLogger.level.Load()); got != level {
+		t.Errorf("InitGlobalLogger() level = %v, want %v", got, level)
 	}
 
 	// Reset for other tests

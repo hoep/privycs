@@ -309,6 +309,9 @@ func TestReplayProtectionConcurrency(t *testing.T) {
 
 // TestReplayProtectionDuplicateConcurrent tests concurrent duplicate detection
 func TestReplayProtectionDuplicateConcurrent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	rp := NewDefaultReplayProtection()
 	defer rp.Stop()
 

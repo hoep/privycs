@@ -136,7 +136,7 @@ func TestValidateIPAddress(t *testing.T) {
 		{"valid IPv4 localhost", "127.0.0.1", false},
 		{"valid IPv6 localhost", "::1", false},
 		{"valid IPv6 any", "::", false},
-		{"invalid format", "256.256.256.256", false}, // Note: passes regex but invalid values
+		{"invalid format", "256.256.256.256", true}, // net.ParseIP correctly rejects out-of-range octets
 		{"with semicolon", "127.0.0.1; rm", true},
 		{"empty", "", true},
 	}

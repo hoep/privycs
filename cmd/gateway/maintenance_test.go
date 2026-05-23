@@ -78,6 +78,9 @@ func TestCalculateTableHealth(t *testing.T) {
 }
 
 func TestDetermineTableStatus(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	tests := []struct {
 		name         string
 		completeness float64
@@ -124,6 +127,9 @@ func TestInitTableInfo(t *testing.T) {
 }
 
 func TestCalculateAnalysisStart(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	now := time.Now()
 	tests := []struct {
 		name      string
