@@ -125,6 +125,20 @@ func (g *Gateway) getAgentBinaryChecksum() (string, int64, error) {
 	return cs, info.Size(), nil
 }
 
+// getAgentBinarySignature returns the base64-encoded Ed25519 signature over
+// the published agent binary, or "" if signing is unavailable. The signer
+// caches by checksum so the binary is only ever signed once per build.
+// Plan 0.4 transition-mode addition: agents verify-and-log; absence here
+// is benign for older agents that ignore an unknown field.
+func (g *Gateway) getAgentBinarySignature(checksumHex string) string {
+	execPath, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	agentPath := filepath.Join(filepath.Dir(execPath), "agent")
+	return agentSigningSvc.SignBinaryAt(checksumHex, agentPath)
+}
+
 // handleAgentVersionCheck handles GET /api/v1/agent/version-check.
 // Agents call this endpoint to check if a newer binary is available.
 // Authentication is via JWT query parameter (same per-agent HMAC key used for WebSocket auth).
@@ -168,6 +182,7 @@ func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request
 		"agent_version":    agentVersion,
 		"agent_build":      agentBuild,
 		"checksum":         "sha256:" + checksum,
+		"signature":        g.getAgentBinarySignature(checksum),
 		"download_url":     "/downloads/privycs-agent-amd64",
 		"file_size":        fileSize,
 	}
@@ -239,6 +254,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 			"gateway_version": localVersion,
 			"gateway_build":   localBuild,
 			"checksum":        "sha256:" + checksum,
+			"signature":       g.getAgentBinarySignature(checksum),
 			"download_url":    "/downloads/privycs-agent-amd64",
 			"file_size":       fileSize,
 		},
@@ -333,6 +349,7 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 				"gateway_version": localVersion,
 				"gateway_build":   localBuild,
 				"checksum":        "sha256:" + checksum,
+				"signature":       g.getAgentBinarySignature(checksum),
 				"download_url":    "/downloads/privycs-agent-amd64",
 				"file_size":       fileSize,
 			},

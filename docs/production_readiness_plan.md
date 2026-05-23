@@ -132,11 +132,12 @@ Gestaffeltes Vorgehen:
 
 `agent_self_update.go` verifiziert bereits SHA-256 — aber die Prüfsumme kommt über denselben Kanal wie das Binary, schützt also nur gegen Korruption, nicht gegen ein bösartiges Update.
 
-- [ ] Gateway signiert das Agent-Binary (privater Schlüssel)
-- [ ] Agent verifiziert gegen gepinnten Public Key
-- [ ] SHA-256-Prüfung bleibt zusätzlich erhalten
+- [x] **Gateway signiert das Agent-Binary** (22. Mai 2026, Transition-Mode): Ed25519, privater Seed in `/etc/privycs/secrets.env` als `PRIVYCS_AGENT_SIGNING_KEY` (Pattern wie `PRIVYCS_MASTER_KEY`), Lazy-Init bei erstem Bedarf. Öffentlicher Schlüssel gespiegelt auf `/etc/privycs/agent_signing_pub.key` (0644, public). Signatur wird per SHA-256 gecached und im `agent_binary_update`-WS-Message + `/agent/version-check`-Response (`signature: <base64>`) mitgeliefert. Neuer File: `cmd/gateway/agent_signing.go`.
+- [x] **Agent verifiziert gegen gepinnten Public Key** (22. Mai 2026, Transition-Mode): Pubkey wird zur Build-Zeit per Makefile-ldflag (`-X main.agentSigningPubKeyHex=...`) aus der Pubkey-Datei eingebettet. Verifikation in `verifyAgentBinarySignature` (`cmd/agent/agent_verify_signing.go`) nach SHA-256-Check, **verify-and-log-only** — Install wird nie blockiert. Agents ohne eingebetteten Pubkey (alte Builds bzw. Builds vor Gateway-Lazy-Init) loggen „no embedded pubkey" und installieren unverändert weiter — natürliches Rolling-Deployment.
+- [x] SHA-256-Prüfung bleibt zusätzlich erhalten (unverändert).
+- [ ] **Enforce-Flip** (späterer, bewusster Schritt — kein Blocker): sobald die gesamte Flotte einen signing-fähigen Agent fährt, in `verifyAgentBinarySignature` aus „log-only" → „reject on invalid/missing sig" umstellen.
 
-> **Funktionserhalt:** Phasenweiser Rollout — Agents akzeptieren während der Übergangsphase signiert **oder** unsigniert, Enforcement erst, wenn die ganze Flotte die neue Version fährt. Die Auto-Update-Funktion selbst bleibt unverändert nutzbar.
+> **Funktionserhalt:** Verify-and-log-only ist additiv — null Verhaltensänderung für gültige Updates, null Breakage für Agents ohne eingebetteten Pubkey. Die Auto-Update-Funktion selbst bleibt unverändert nutzbar; der Enforce-Flip ist ein eigener späterer Commit.
 
 ### 0.5 JWT-Token-Migration zu `httpOnly`-Cookies abschließen
 
@@ -323,7 +324,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | 0.1 | Secrets-at-Rest | 0 | abgeschlossen | 0.1a–e komplett — alle `_encrypted`-Spalten verschlüsselt (Schreibpfade + Bestandsdaten-Backfill), unit- + live-verifiziert |
 | 0.2 | gosec HIGH/MEDIUM → 0 | 0 | abgeschlossen | HIGH 43→5 (G101/G115/G703 erledigt; 5× G402 laut Plan → §0.3); MEDIUM 244→0 (komplett triagiert) |
 | 0.3 | InsecureSkipVerify absichern | 0 | abgeschlossen | 5 Stellen geprüft — secure-by-default, explizites Opt-in; gosec HIGH = 0 |
-| 0.4 | Agent-Update signieren | 0 | offen | Checksum existiert, Signatur fehlt |
+| 0.4 | Agent-Update signieren | 0 | Transition abgeschlossen | Ed25519 sign/verify wired, verify-and-log-only, gateway+agent build grün — Enforce-Flip als späterer Schritt offen |
 | 0.5 | JWT → httpOnly-Cookies | 0 | offen | Migration halbfertig |
 | 0.6 | OpenVPN-Auth-Bypass | 0 | abgeschlossen | fail-closed (authenticated:=false); latente Landmine geschlossen |
 | 1.1 | CI-Quality-Gate | 1 | abgeschlossen | CI-Workflow live + verifiziert; lokale Erzwingung via Pre-Push-Hook (scripts/ci-hard-gate.sh) |

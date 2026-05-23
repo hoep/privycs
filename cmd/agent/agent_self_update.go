@@ -356,6 +356,7 @@ func (w *WebSocketAgent) handleAgentBinaryUpdate(msg GatewayMessage) {
 	gatewayVersion, _ := msg.Data["gateway_version"].(string)
 	gatewayBuild, _ := msg.Data["gateway_build"].(string)
 	checksum, _ := msg.Data["checksum"].(string)
+	signature, _ := msg.Data["signature"].(string)
 	downloadURL, _ := msg.Data["download_url"].(string)
 	fileSizeFloat, _ := msg.Data["file_size"].(float64)
 	fileSize := int64(fileSizeFloat)
@@ -378,7 +379,7 @@ func (w *WebSocketAgent) handleAgentBinaryUpdate(msg GatewayMessage) {
 		return
 	}
 
-	if err := w.downloadAndApplyUpdate(fullURL, checksum, fileSize); err != nil {
+	if err := w.downloadAndApplyUpdate(fullURL, checksum, fileSize, signature); err != nil {
 		logger.Info("ERROR: Binary update failed: %v", err)
 		w.sendBinaryUpdateStatus("failed", 0, err.Error())
 		return
@@ -418,9 +419,10 @@ func (w *WebSocketAgent) buildDownloadURL(relativePath string) (string, error) {
 	return u.String(), nil
 }
 
-// downloadAndApplyUpdate downloads the new binary, verifies its checksum, and
+// downloadAndApplyUpdate downloads the new binary, verifies its checksum
+// (and, in transition mode, its Ed25519 signature -- log only), and
 // atomically replaces the current binary.
-func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum string, expectedSize int64) error {
+func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum string, expectedSize int64, signature string) error {
 	// Step 1: Determine current binary path
 	currentBinary, err := os.Executable()
 	if err != nil {
@@ -507,6 +509,10 @@ func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum st
 		return fmt.Errorf("checksum mismatch: expected %s, got %s", expectedHash, actualChecksum)
 	}
 	logger.Info("Checksum verified: %s", actualChecksum)
+
+	// Plan 0.4 transition mode: verify the Ed25519 signature if present and
+	// the agent build pins a pubkey. Log-only -- never blocks the install.
+	verifyAgentBinarySignature(tmpPath, signature)
 
 	// Verify file size if provided
 	if expectedSize > 0 && written != expectedSize {

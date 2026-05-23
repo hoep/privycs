@@ -20,12 +20,14 @@ $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 	$(eval BUILD_NUMBER := $(shell ./scripts/increment-build-number.sh agent))
 	$(eval GIT_COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo "unknown"))
 	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
+	$(eval AGENT_SIGNING_PUBKEY := $(shell test -f /etc/privycs/agent_signing_pub.key && tr -d '[:space:]' < /etc/privycs/agent_signing_pub.key || true))
 	@echo "Building agent v$(VERSION) (WebSocket-only, static) - Build #$(BUILD_NUMBER)..."
 	@CGO_ENABLED=0 go build \
 		-ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) \
 		          -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) \
 		          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \
-		          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
+		          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME) \
+		          -X main.agentSigningPubKeyHex=$(AGENT_SIGNING_PUBKEY)" \
 		-o $(BIN_DIR)/agent cmd/agent/*.go
 	@echo "$(VERSION)" > .version-agent
 	@if [ -d /var/www/privycs/downloads ]; then sudo cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null && cd /var/www/privycs/downloads && sudo sh -c 'sha256sum privycs-agent-linux-amd64 > privycs-agent-linux-amd64.sha256' && echo "Agent published to downloads" || true; fi
