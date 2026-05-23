@@ -435,8 +435,17 @@ func TestBanStatisticsIntervalValidation(t *testing.T) {
 }
 
 // createSecurityMetricsTestGateway creates a test Gateway instance with mock dependencies
+//
+// Repair-backlog note (docs/test_coverage_plan.md phase A): the returned
+// Gateway has a zero-value *DatabaseManager whose internal *sql.DB is nil,
+// so handlers that actually run a query nil-deref. Until those tests are
+// rewritten with sqlmock (phase F), all callers skip under -short.
 func createSecurityMetricsTestGateway(t *testing.T) *Gateway {
 	t.Helper()
+
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A; needs sqlmock")
+	}
 
 	// Create mock database manager
 	dbManager := &DatabaseManager{}
@@ -615,6 +624,9 @@ func TestBanReleaseStatisticsParameterParsing(t *testing.T) {
 
 // TestSourceSpecificMetricsValidation tests source parameter validation
 func TestSourceSpecificMetricsValidation(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A; needs real DB")
+	}
 	// Skip in CI/PRE_COMMIT as this test requires a real database connection
 	if os.Getenv("CI") != "" || os.Getenv("PRE_COMMIT") != "" {
 		t.Skip("Skipping database-dependent test in CI/PRE_COMMIT environment")

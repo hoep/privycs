@@ -27,9 +27,11 @@ func TestNormalizeCrowdSecMetrics(t *testing.T) {
 		NodeHitsKOTotal:       500,
 		ParserHitsOKTotal:     9000,
 		ParserHitsKOTotal:     1000,
-		LAPIDecisionsOKTotal:  25,
-		MemoryUsageMB:         256,
-		CPUUsagePercent:       15.5,
+		// BlockDecisionsTotal maps from ActiveDecisionsTotal (cs_active_decisions_total),
+		// not LAPIDecisionsOKTotal. See security_metrics_normalizer.go line 67.
+		ActiveDecisionsTotal: 25,
+		MemoryUsageMB:        256,
+		CPUUsagePercent:      15.5,
 	}
 
 	agentID := "test-agent"

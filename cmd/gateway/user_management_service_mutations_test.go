@@ -830,14 +830,18 @@ func TestIsValidRole(t *testing.T) {
 		}
 	}()
 
+	// Valid roles per user_management_service_validators.go: admin, user, api.
+	// "manager" and "viewer" do not exist in the production validator;
+	// historical test data referenced them and drifted relative to the code.
 	tests := []struct {
 		role     string
 		expected bool
 	}{
 		{"admin", true},
-		{"manager", true},
 		{"user", true},
-		{"viewer", true},
+		{"api", true},
+		{"manager", false},
+		{"viewer", false},
 		{"superuser", false},
 		{"root", false},
 		{"", false},

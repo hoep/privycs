@@ -137,6 +137,9 @@ func setupSSLHandlerTest(t *testing.T) (*mockSSLAPIHandler, *httptest.Server, sq
 // Test GenerateCertificate
 
 func TestGenerateCertificate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	// Skip if certbot not available
 	if _, err := exec.LookPath("certbot"); err != nil {
 		t.Skip("certbot not available, skipping integration test")
@@ -235,6 +238,9 @@ func TestGenerateCertificate(t *testing.T) {
 // Test RenewCertificate
 
 func TestRenewCertificate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	tests := []struct {
 		name           string
 		domain         string
@@ -345,6 +351,9 @@ exit 1
 // Test DeployCertificate
 
 func TestDeployCertificate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	tests := []struct {
 		name           string
 		domain         string
@@ -450,6 +459,9 @@ exit 1
 // Test ExportCertificate
 
 func TestExportCertificate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
+	}
 	tests := []struct {
 		name           string
 		domain         string

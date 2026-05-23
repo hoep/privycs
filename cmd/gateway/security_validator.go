@@ -471,8 +471,11 @@ func (sv *SecurityValidator) isRateLimited(clientIP, operation string) bool {
 		return false
 	}
 
-	// Check if lockout period has expired
-	if time.Now().After(tracker.LockedUntil) {
+	// Check if a previous lockout has now expired. The IsZero guard is critical:
+	// without it the predicate is unconditionally true (time.Now() is always
+	// after the year-0001 zero value), which silently disables rate-limiting
+	// from the second call onward. Tracked by TestIsRateLimited.
+	if !tracker.LockedUntil.IsZero() && time.Now().After(tracker.LockedUntil) {
 		tracker.Count = 1
 		tracker.LastAttempt = time.Now()
 		tracker.LockedUntil = time.Time{}

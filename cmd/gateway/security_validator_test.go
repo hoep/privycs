@@ -781,7 +781,10 @@ func TestDetectSuspiciousActivity(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			validator := NewSecurityValidator() // Fresh validator for each test
+			// Use the outer validator captured by the setupTracking closures.
+			// A fresh inner validator would shadow the one the closure mutates,
+			// so rapid-request tracking would silently never apply. Each test
+			// case uses a unique clientIP, so cross-case bleed is not a concern.
 			tt.setupTracking()
 
 			suspicious := validator.detectSuspiciousActivity(tt.clientIP, tt.userAgent, tt.operation)
