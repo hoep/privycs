@@ -184,6 +184,8 @@ ab Tag eins grün und vertrauenswürdig statt dauerhaft rot.
 
 ### 1.2 Echte Test-Coverage messen und auf 80 % heben
 
+**Umfassender Plan:** `docs/test_coverage_plan.md` (8 Phasen A–I, 30–50 PT Gesamt; kritischer Pfad A→B→C→H ~5–8 PT liefert CI-Coverage-Ratchet, danach organisches Wachstum).
+
 - [ ] Globale Coverage messen (`go test -coverprofile`) — Ist-Stand dokumentieren
 - [ ] DB-Kopplung auflösen: Repository-Interfaces einführen, damit Tests ohne PostgreSQL laufen
 - [ ] Fehlende Tests ergänzen: Handler, Config-Generatoren, Routing-Logik
