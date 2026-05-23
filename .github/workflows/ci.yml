@@ -146,7 +146,7 @@ jobs:
     continue-on-error: true
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: privycs
           POSTGRES_PASSWORD: ci_test_pass
@@ -182,7 +182,7 @@ jobs:
                 exit 1
               }
           done
-          echo "All migrations applied successfully against fresh PostgreSQL 16."
+          echo "All migrations applied successfully against fresh PostgreSQL 17 (matches production)."
       - name: Verify table count
         env:
           PGPASSWORD: ci_test_pass
