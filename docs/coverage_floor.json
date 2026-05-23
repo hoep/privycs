@@ -3,7 +3,7 @@
     "version": "1.0",
     "created": "2026-05-23",
     "plan": "docs/test_coverage_plan.md",
-    "phase": "F-65",
+    "phase": "F-66",
     "tolerance_pp": "0.5 above 5% threshold; 0.0 below",
     "enforcement": "CI compares per-package coverage to this floor; fails if measured < floor",
     "total_baseline_pct": 11.1,
