@@ -4,7 +4,116 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.82 (2026-05-21) -- Current Release
+## v0.9.0.1 (2026-05-23) -- Current Release
+
+### Production-readiness hardening (security + code quality)
+
+A wide-spectrum hardening pass across the gateway, agent and desktop
+client. No behaviour change for end users -- existing sessions, agent
+connections, and VPN tunnels keep working unchanged.
+
+**Security**
+
+- **Secrets at rest** -- every encrypted database column (SMTP password,
+  OAuth client secret, IPSec EAP passwords, OpenVPN CA / server / client
+  private keys, IPSec overlay-provider credentials) is now genuinely
+  encrypted on write, with a self-verifying backfill that covered the
+  existing rows. Read paths stay tolerant of legacy plaintext / agent-key
+  envelopes so no decrypt suddenly fails.
+
+- **Hardcoded database password removed from source.** The gateway's
+  fallback config no longer carries a literal password. The credential
+  is loaded at runtime from the configured `database.password` or the
+  `DATABASE_URL` / `PRIVYCS_DB_PASSWORD` environment variable.
+
+- **Agent updates are now Ed25519-signed (transition mode).** The
+  gateway signs each published agent binary with a per-installation
+  Ed25519 key (lazy-generated on first use, persisted in
+  `/etc/privycs/secrets.env`); new agent builds embed the matching
+  public key and verify the signature on every update. The current
+  phase is verify-and-log-only -- installs never block, even on
+  invalid or missing signatures -- so the signing path rolls out
+  safely across the entire fleet. The SHA-256 check remains as a
+  second integrity layer.
+
+- **Browser authentication via httpOnly cookies (server-side
+  complete).** Login, refresh and logout now set / rotate / clear
+  `auth-token` (HttpOnly, Secure, SameSite=Lax) and `refresh-token`
+  (HttpOnly, Secure, SameSite=Strict, path-scoped to
+  `/api/v1/auth/refresh`) cookies. The refresh endpoint accepts the
+  refresh token from the cookie or the body. The legacy
+  Bearer / localStorage path keeps working for API clients and for
+  browser sessions issued before the migration -- nobody is logged
+  out.
+
+- **OpenVPN auth hook fail-closed.** The handler now defaults to
+  `authenticated := false`. The line was unreachable in any live
+  deployment, but the latent landmine is gone.
+
+- **TLS verification is documented secure-by-default.** Every
+  `InsecureSkipVerify: true` in the codebase is bound to an explicit
+  operator opt-in (`--insecure` on the desktop client; the
+  admin-configured `LDAPConfig.SkipTLSVerify` for LDAP sync), with a
+  justification at the call site.
+
+**Code quality**
+
+- **287 gosec HIGH and MEDIUM findings closed.** Bounds-checked VICI
+  encoder rejects oversized frames before they reach the strongSwan
+  socket; sensitive file/directory permissions tightened (swanctl
+  certs and private dir under `/etc/swanctl`, agent update markers,
+  backup-mount writes); every subprocess, file-inclusion and SQL
+  builder site now carries an audit-ready justification.
+
+- **817 previously-silent ignored errors are now explicit
+  `_ = call(...)`** annotations. A pure annotation pass -- behaviour
+  identical -- so the audit signal is legible and gosec G104 stops at
+  zero.
+
+- **golangci-lint configuration migrated to v2** to match the bumped
+  CI action.
+
+**Operations and CI**
+
+- **CI gate hardened against the GitHub Node 20 deprecation (2 June
+  2026).** Every workflow action is on a Node-24-capable major. The
+  release workflow keeps GoReleaser pinned to v1, so existing release
+  artefacts and the `.goreleaser.yml` schema are unchanged.
+
+- **Re-pushing a release tag is now safe** -- the release workflow
+  deletes any pre-existing GitHub Release for the tag before
+  GoReleaser runs, eliminating the `tag_name already_exists` failure.
+
+- **Migrations apply cleanly on every push** -- a new non-blocking CI
+  job spins up a fresh PostgreSQL 16 and applies every
+  `migrations/*.sql` in order. Breakage in the migrations directory
+  is caught at PR time.
+
+- **Dependency scanning on every push** -- `govulncheck` (Go) and
+  `npm audit --audit-level=high` (frontend) run as part of the CI
+  gate.
+
+**Architecture and documentation**
+
+- **About 33,000 lines of unwired `internal/*` scaffolding removed**
+  (user-service, security-service, monitoring-service, theme-service,
+  encryption, database). Each had zero importers and never reached a
+  binary. The wired `internal/vpn-service` and
+  `internal/overlay-service` packages stay. The running
+  `cmd/gateway` (HTTP + WebSocket hub) and `cmd/agent` are
+  unaffected.
+
+- **CLAUDE.md reality-corrected.** The August 2025 phase records were
+  aspirational in places (the "A+ Security Grade", "15+ security
+  tools / SAST/DAST / blue-green deployments" claims). Three
+  reality-correction blocks now separate aspirational from
+  implemented at the source of truth.
+
+Agent update required (agents auto-update). No schema change.
+
+---
+
+## v0.8.4.82 (2026-05-21)
 
 ### Fix: IPSec — disable the legacy strongSwan daemon (split-brain)
 
