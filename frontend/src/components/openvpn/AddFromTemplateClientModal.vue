@@ -174,16 +174,12 @@
                   <label class="block text-sm font-medium text-text">
                     Access Duration <span class="text-xs text-text-tertiary">(Optional)</span>
                   </label>
-                  <select v-model="formData.expires_in_hours"
-                    class="mt-1 block w-full rounded-md bg-background py-2 pl-3 pr-10 text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                    <option :value="0">Permanent (no expiry)</option>
-                    <option :value="1">1 hour</option>
-                    <option :value="4">4 hours</option>
-                    <option :value="8">8 hours</option>
-                    <option :value="24">24 hours</option>
-                    <option :value="168">7 days</option>
-                    <option :value="720">30 days</option>
-                  </select>
+                  <AppListbox
+                    v-model="formData.expires_in_hours"
+                    :options="EXPIRES_OPTIONS"
+                    placeholder="Select duration..."
+                    button-class="mt-1"
+                  />
                   <p class="mt-1 text-xs text-text-tertiary">Client will be automatically disconnected after this duration</p>
                 </div>
 
@@ -221,6 +217,18 @@ import { XMarkIcon, ChevronDownIcon, ChevronRightIcon, DocumentDuplicateIcon } f
 import { useToast } from '@/composables/useToast'
 import { getOpenVPNInterfaces, createOpenVPNClient } from '@/services/openvpnApi'
 import { listClientTemplates } from '@/services/openvpnClientTemplatesApi'
+import AppListbox from '@/components/ui/AppListbox.vue'
+
+// v0.9.0.16: shared duration options for expires_in_hours dropdown.
+const EXPIRES_OPTIONS = [
+  { value: 0, label: 'Permanent (no expiry)' },
+  { value: 1, label: '1 hour' },
+  { value: 4, label: '4 hours' },
+  { value: 8, label: '8 hours' },
+  { value: 24, label: '24 hours' },
+  { value: 168, label: '7 days' },
+  { value: 720, label: '30 days' },
+]
 
 const props = defineProps({
   open: {

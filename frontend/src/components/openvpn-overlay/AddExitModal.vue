@@ -151,13 +151,16 @@
                     <label class="block text-sm font-medium text-text">
                       Protocol
                     </label>
-                    <select
-                      v-model="form.protocol"
-                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
-                    >
-                      <option value="udp">UDP</option>
-                      <option value="tcp">TCP</option>
-                    </select>
+                    <div class="mt-1">
+                      <AppListbox
+                        v-model="form.protocol"
+                        :options="[
+                          { value: 'udp', label: 'UDP' },
+                          { value: 'tcp', label: 'TCP' },
+                        ]"
+                        placeholder="Select protocol..."
+                      />
+                    </div>
                   </div>
 
                   <!-- Authentication (Optional - overrides provider auth) -->
@@ -331,6 +334,7 @@ import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 import { getOpenVPNInterfaces } from '@/services/openvpnApi'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const props = defineProps({
   provider: {

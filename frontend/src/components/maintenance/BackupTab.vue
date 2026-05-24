@@ -25,18 +25,26 @@
           <div>
             <label class="block text-sm font-medium text-text mb-1">Daily at</label>
             <div class="flex items-center gap-1">
-              <select v-model.number="schedule.schedule_hour" @change="saveSchedule"
-                class="rounded-lg border-0 py-2 px-3 text-sm text-text ring-1 ring-inset ring-border bg-background focus:ring-2 focus:ring-primary-600">
-                <option v-for="h in 24" :key="h-1" :value="h-1">{{ String(h-1).padStart(2,'0') }}</option>
-              </select>
+              <AppListbox
+                v-model="schedule.schedule_hour"
+                @update:model-value="saveSchedule"
+                :options="hourOptions"
+                placeholder="HH"
+                button-class="min-w-[5rem]"
+              />
               <span class="text-text font-semibold">:</span>
-              <select v-model.number="schedule.schedule_minute" @change="saveSchedule"
-                class="rounded-lg border-0 py-2 px-3 text-sm text-text ring-1 ring-inset ring-border bg-background focus:ring-2 focus:ring-primary-600">
-                <option :value="0">00</option>
-                <option :value="15">15</option>
-                <option :value="30">30</option>
-                <option :value="45">45</option>
-              </select>
+              <AppListbox
+                v-model="schedule.schedule_minute"
+                @update:model-value="saveSchedule"
+                :options="[
+                  { value: 0, label: '00' },
+                  { value: 15, label: '15' },
+                  { value: 30, label: '30' },
+                  { value: 45, label: '45' },
+                ]"
+                placeholder="MM"
+                button-class="min-w-[5rem]"
+              />
             </div>
           </div>
           <!-- Retention (per type) -->
@@ -910,8 +918,15 @@ import {
 } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const { showToast } = useToast()
+
+// v0.9.0.16: hour options 0-23 for backup schedule.
+const hourOptions = Array.from({ length: 24 }, (_, i) => ({
+  value: i,
+  label: String(i).padStart(2, '0'),
+}))
 
 // ===== AUTO-BACKUP SCHEDULE STATE =====
 const retentionOptions = [1, 3, 7, 14, 30, 60, 90, 180, 365]

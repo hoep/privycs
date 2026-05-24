@@ -199,16 +199,19 @@
                   <label class="block text-sm font-medium text-text">
                     Access Duration <span class="text-xs text-text-tertiary">(Optional)</span>
                   </label>
-                  <select v-model="expiresInHours"
-                    class="mt-1 block w-full rounded-md bg-background py-2 pl-3 pr-10 text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                    <option :value="0">Permanent (no expiry)</option>
-                    <option :value="1">1 hour</option>
-                    <option :value="4">4 hours</option>
-                    <option :value="8">8 hours</option>
-                    <option :value="24">24 hours</option>
-                    <option :value="168">7 days</option>
-                    <option :value="720">30 days</option>
-                  </select>
+                  <AppListbox
+                    v-model="expiresInHours"
+                    :options="[
+                      { value: 0, label: 'Permanent (no expiry)' },
+                      { value: 1, label: '1 hour' },
+                      { value: 4, label: '4 hours' },
+                      { value: 8, label: '8 hours' },
+                      { value: 24, label: '24 hours' },
+                      { value: 168, label: '7 days' },
+                      { value: 720, label: '30 days' },
+                    ]"
+                    placeholder="Select duration..."
+                  />
                   <p class="mt-1 text-xs text-text-tertiary">Connection will be automatically terminated after this duration</p>
                 </div>
 
@@ -246,6 +249,7 @@ import { XMarkIcon, ChevronDownIcon, ArrowPathIcon, ExclamationCircleIcon } from
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import { addIPSecBypassNetwork } from '@/services/ipsecApi'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 

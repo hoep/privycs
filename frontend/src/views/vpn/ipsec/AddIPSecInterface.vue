@@ -69,15 +69,11 @@
                 Agent <span class="text-danger-500 ml-1">*</span>
                 <HelpTooltip :text="helpTexts.agent" />
               </label>
-              <select
+              <AppListbox
                 v-model="formData.agent_id"
-                class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
-              >
-                <option value="">Select an agent...</option>
-                <option v-for="agent in agents" :key="agent.agent_id" :value="agent.agent_id">
-                  {{ agent.agent_id }}
-                </option>
-              </select>
+                :options="agents.map(a => ({ value: a.agent_id, label: a.agent_id }))"
+                placeholder="Select an agent..."
+              />
               <p class="mt-1.5 text-xs text-text-secondary">The agent where this IPSec interface will be created</p>
             </div>
 
@@ -366,30 +362,22 @@
                   Local Certificate
                   <HelpTooltip :text="helpTexts.localCert" />
                 </label>
-                <select
+                <AppListbox
                   v-model="formData.local_cert_id"
-                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
-                >
-                  <option value="">Select certificate...</option>
-                  <option v-for="cert in certificates" :key="cert.id" :value="cert.id">
-                    {{ cert.common_name }} ({{ cert.issuer_cn }})
-                  </option>
-                </select>
+                  :options="certificates.map(c => ({ value: c.id, label: `${c.common_name} (${c.issuer_cn})` }))"
+                  placeholder="Select certificate..."
+                />
               </div>
               <div>
                 <label class="flex items-center text-sm font-medium text-text mb-2">
                   CA Certificate
                   <HelpTooltip :text="helpTexts.caCert" />
                 </label>
-                <select
+                <AppListbox
                   v-model="formData.ca_cert_id"
-                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
-                >
-                  <option value="">Select CA...</option>
-                  <option v-for="ca in cas" :key="ca.id" :value="ca.id">
-                    {{ ca.name }} ({{ ca.common_name }})
-                  </option>
-                </select>
+                  :options="cas.map(c => ({ value: c.id, label: `${c.name} (${c.common_name})` }))"
+                  placeholder="Select CA..."
+                />
               </div>
             </div>
 
@@ -525,15 +513,16 @@
                   DPD Action
                   <HelpTooltip :text="helpTexts.dpdAction" />
                 </label>
-                <select
+                <AppListbox
                   v-model="formData.dpd_action"
-                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
-                >
-                  <option value="restart">Restart</option>
-                  <option value="clear">Clear</option>
-                  <option value="trap">Trap</option>
-                  <option value="none">None</option>
-                </select>
+                  :options="[
+                    { value: 'restart', label: 'Restart' },
+                    { value: 'clear', label: 'Clear' },
+                    { value: 'trap', label: 'Trap' },
+                    { value: 'none', label: 'None' },
+                  ]"
+                  placeholder="Select DPD action..."
+                />
               </div>
             </div>
 
@@ -544,28 +533,30 @@
                   Start Action
                   <HelpTooltip :text="helpTexts.startAction" />
                 </label>
-                <select
+                <AppListbox
                   v-model="formData.start_action"
-                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
-                >
-                  <option value="none">None</option>
-                  <option value="trap">Trap (on-demand)</option>
-                  <option value="start">Start (immediate)</option>
-                </select>
+                  :options="[
+                    { value: 'none', label: 'None' },
+                    { value: 'trap', label: 'Trap (on-demand)' },
+                    { value: 'start', label: 'Start (immediate)' },
+                  ]"
+                  placeholder="Select start action..."
+                />
               </div>
               <div>
                 <label class="flex items-center text-sm font-medium text-text mb-2">
                   Close Action
                   <HelpTooltip :text="helpTexts.closeAction" />
                 </label>
-                <select
+                <AppListbox
                   v-model="formData.close_action"
-                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
-                >
-                  <option value="none">None</option>
-                  <option value="trap">Trap</option>
-                  <option value="restart">Restart</option>
-                </select>
+                  :options="[
+                    { value: 'none', label: 'None' },
+                    { value: 'trap', label: 'Trap' },
+                    { value: 'restart', label: 'Restart' },
+                  ]"
+                  placeholder="Select close action..."
+                />
               </div>
             </div>
 
@@ -734,6 +725,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,

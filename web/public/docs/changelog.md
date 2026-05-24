@@ -4,7 +4,48 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.15 (2026-05-24) -- Current Release
+## v0.9.0.17 (2026-05-24) -- Current Release
+
+### Headless-UI sweep, phase 2: all native `<select>` replaced
+
+Browser-native `<select>` dropdowns inherit the OS look and feel, which
+breaks the Privycs visual language: light selects on a dark background,
+unstyled chevrons, no theme-token support, no focus-ring consistency
+with the rest of the form fields. Phase 2 replaces every single native
+`<select>` in the codebase with a Headless UI Listbox.
+
+**New shared component** at `frontend/src/components/ui/AppListbox.vue`
+(~140 LOC). Wraps Headless UI's `Listbox` + `ListboxButton` +
+`ListboxOptions` + `ListboxOption` markup so each callsite is one
+self-closing tag with `v-model`, `:options` and `placeholder`. Supports
+both single-select (default) and multi-select (`multiple` prop). Options
+accept either `{value, label, disabled?}` objects or raw values
+(auto-labelled). Includes loose-equality matching so number `v-model`
+binds round-trip correctly even when option `:value="1"` emits as
+either int or string.
+
+**53 callsites migrated across 23 files**, all single-select except 2
+multi-selects in IPSecTemplateModal (IKE / ESP proposals).
+
+Pattern: `<select v-model="x" class="..."><option for ...>...</option></select>`
+becomes `<AppListbox v-model="x" :options="..." placeholder="..." />`.
+For dropdowns that triggered a side-effect on change (`@change="handler"`),
+the AppListbox callsite uses `@update:model-value="handler"` instead.
+
+Files touched (23): WebAccessView, NetworkGroupsManagement,
+AddSimpleIPSecConnectionModal, IPSecTemplateModal, BackupTab, AddExitModal,
+AddProviderModal, AddFromTemplateClientModal, AddSimpleClientModal,
+HistoryTab, ImportOpenVPNProviderModal, InterfaceLinkingTab, ProviderPoolTab,
+AddFromTemplatePeerModal, IPSecClientEditModal, EndpointHistoryView,
+MultiHopSetupWizard, FirewallConfig, AutoUpdateSettings,
+UnifiedCertificatesView, AddIPSecInterface, IPSecOverlay, AccessControlMatrix.
+
+**Phase 3 (v0.9.0.18) will target native checkbox/radio elements (audit
+needed for count), date/color/file pickers, and `title=""` tooltips.**
+
+---
+
+## v0.9.0.15 (2026-05-24)
 
 ### Headless-UI sweep, phase 1: all system dialogs replaced
 

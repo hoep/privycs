@@ -113,16 +113,18 @@
             class="w-full max-w-md px-4 py-2 border border-border rounded-lg bg-surface text-text text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
           />
         </div>
-        <select
+        <AppListbox
           v-model="statusFilter"
-          class="px-3 py-2 border border-border rounded-lg bg-surface text-text text-sm focus:ring-2 focus:ring-primary-500"
-        >
-          <option value="">All Status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-          <option value="healthy">Healthy</option>
-          <option value="unhealthy">Unhealthy</option>
-        </select>
+          :options="[
+            { value: '', label: 'All Status' },
+            { value: 'active', label: 'Active' },
+            { value: 'inactive', label: 'Inactive' },
+            { value: 'healthy', label: 'Healthy' },
+            { value: 'unhealthy', label: 'Unhealthy' },
+          ]"
+          placeholder="All Status"
+          button-class="min-w-[10rem]"
+        />
       </div>
 
       <!-- Loading State -->
@@ -570,6 +572,7 @@ import {
   getDomains, triggerHealthCheck, getHealthHistory as fetchHealthHistory
 } from '@/services/webAccessApi'
 import type { WebAccessResource, WebAccessDomain, WebAccessStats } from '@/services/webAccessApi'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 // State
 const resources = ref<WebAccessResource[]>([])

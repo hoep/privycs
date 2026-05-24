@@ -4,7 +4,26 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.15 (2026-05-24) -- Current Release
+## v0.9.0.17 (2026-05-24) -- Current Release
+
+### Headless-UI sweep phase 2: all native `<select>` replaced
+
+53 callsites across 23 files. New shared `AppListbox.vue` wrapper
+(Headless UI Listbox + ListboxButton/Options/Option) keeps each
+callsite a single tag. Supports single-select (default) and
+multi-select (`multiple` prop). Includes loose-equality matching so
+number-bound v-model works correctly with string-emitted option values.
+
+The 2 multi-selects in IPSecTemplateModal (IKE/ESP proposals) also
+migrated via `multiple` prop -- replaces the "Ctrl+Click to select
+multiple" UX with proper checkbox-style toggle.
+
+Phase 3 (v0.9.0.18) targets native checkbox/radio, date/color/file
+pickers, browser tooltips.
+
+---
+
+## v0.9.0.15 (2026-05-24)
 
 ### Headless-UI sweep phase 1: all system dialogs replaced
 

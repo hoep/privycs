@@ -68,16 +68,18 @@
         <div class="mt-4 pt-4 border-t border-border">
           <div class="flex items-center gap-4">
             <label class="text-sm font-medium text-text">Routing Policy:</label>
-            <select
+            <AppListbox
               v-model="iface.routing_policy"
-              @change="updateRoutingPolicy(iface)"
-              class="rounded-md border-0 py-1 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-600 bg-surface"
-            >
-              <option value="lowest_latency">Lowest Latency</option>
-              <option value="round_robin">Round Robin</option>
-              <option value="geo_nearest">Geo Nearest</option>
-              <option value="manual">Manual</option>
-            </select>
+              @update:model-value="updateRoutingPolicy(iface)"
+              :options="[
+                { value: 'lowest_latency', label: 'Lowest Latency' },
+                { value: 'round_robin', label: 'Round Robin' },
+                { value: 'geo_nearest', label: 'Geo Nearest' },
+                { value: 'manual', label: 'Manual' },
+              ]"
+              placeholder="Select policy..."
+              button-class="min-w-[10rem]"
+            />
           </div>
         </div>
       </div>
@@ -95,6 +97,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import { useToast } from '@/composables/useToast'
 
 const { showConfirm } = useDialog()

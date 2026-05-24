@@ -681,12 +681,11 @@
                     <label class="block text-sm font-medium text-text mb-2">
                       Agent <span class="text-error-500">*</span>
                     </label>
-                    <select v-model="caForm.agent_id" class="input" required>
-                      <option value="">Select agent...</option>
-                      <option v-for="agent in availableAgents" :key="agent" :value="agent">
-                        {{ agent }}
-                      </option>
-                    </select>
+                    <AppListbox
+                      v-model="caForm.agent_id"
+                      :options="availableAgents.map(a => ({ value: a, label: a }))"
+                      placeholder="Select agent..."
+                    />
                   </div>
 
                   <!-- CA Name -->
@@ -745,21 +744,22 @@
                   <div class="grid grid-cols-2 gap-4">
                     <div>
                       <label class="block text-sm font-medium text-text mb-2">Key Type</label>
-                      <select v-model="caForm.key_type" class="input">
-                        <option value="rsa">RSA</option>
-                        <option value="ecdsa">ECDSA</option>
-                      </select>
+                      <AppListbox
+                        v-model="caForm.key_type"
+                        :options="[
+                          { value: 'rsa', label: 'RSA' },
+                          { value: 'ecdsa', label: 'ECDSA' },
+                        ]"
+                        placeholder="Select key type..."
+                      />
                     </div>
                     <div>
                       <label class="block text-sm font-medium text-text mb-2">Key Size</label>
-                      <select v-model="caForm.key_size" class="input">
-                        <option v-if="caForm.key_type === 'rsa'" :value="2048">2048 bit</option>
-                        <option v-if="caForm.key_type === 'rsa'" :value="3072">3072 bit</option>
-                        <option v-if="caForm.key_type === 'rsa'" :value="4096">4096 bit</option>
-                        <option v-if="caForm.key_type === 'ecdsa'" :value="256">P-256</option>
-                        <option v-if="caForm.key_type === 'ecdsa'" :value="384">P-384</option>
-                        <option v-if="caForm.key_type === 'ecdsa'" :value="521">P-521</option>
-                      </select>
+                      <AppListbox
+                        v-model="caForm.key_size"
+                        :options="keySizeOptions"
+                        placeholder="Select key size..."
+                      />
                     </div>
                   </div>
 
@@ -1296,6 +1296,7 @@ import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import { Menu, MenuButton, MenuItems, MenuItem, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 // OpenVPN API
 import {
@@ -1434,6 +1435,24 @@ const caForm = ref({
   key_type: 'rsa',
   key_size: 4096,
   validity_days: 3650
+})
+
+// v0.9.0.16: key_size options depend on key_type. RSA -> bit count,
+// ECDSA -> NIST curve identifier. Computed so the AppListbox swaps
+// options automatically when the user flips key_type.
+const keySizeOptions = computed(() => {
+  if (caForm.value.key_type === 'rsa') {
+    return [
+      { value: 2048, label: '2048 bit' },
+      { value: 3072, label: '3072 bit' },
+      { value: 4096, label: '4096 bit' },
+    ]
+  }
+  return [
+    { value: 256, label: 'P-256' },
+    { value: 384, label: 'P-384' },
+    { value: 521, label: 'P-521' },
+  ]
 })
 
 const certForm = ref({

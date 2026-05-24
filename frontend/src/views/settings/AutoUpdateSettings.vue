@@ -100,15 +100,12 @@
           <label class="block text-sm font-medium text-text mb-2">
             Canary agent (push first, wait for success)
           </label>
-          <select
+          <AppListbox
             v-model="form.canary_agent_id"
-            class="w-full max-w-md px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
-          >
-            <option value="">No canary -- push all in parallel (subject to stagger)</option>
-            <option v-for="a in connectedAgents" :key="a.agent_id" :value="a.agent_id">
-              {{ a.agent_id }} ({{ a.agent_version }})
-            </option>
-          </select>
+            :options="canaryOptions"
+            placeholder="No canary -- push all in parallel"
+            button-class="max-w-md"
+          />
           <p class="text-xs text-text-tertiary mt-1">
             The canary is pushed first; the rollout halts if it fails (when "Stop on failure" is on).
           </p>
@@ -232,6 +229,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import {
   ArrowPathIcon, CheckIcon, PlayIcon, ExclamationTriangleIcon, ShieldCheckIcon
 } from '@heroicons/vue/24/outline'
@@ -252,6 +250,16 @@ const form = reactive({
   stop_on_failure: true,
   interval_seconds: 300,
 })
+
+// v0.9.0.16: canary options for AppListbox -- includes the empty
+// "no canary" sentinel so the operator can clear the selection.
+const canaryOptions = computed(() => [
+  { value: '', label: 'No canary -- push all in parallel (subject to stagger)' },
+  ...connectedAgents.value.map(a => ({
+    value: a.agent_id,
+    label: `${a.agent_id} (${a.agent_version})`,
+  })),
+])
 
 const hasChanges = computed(() => {
   if (!config.value) return false

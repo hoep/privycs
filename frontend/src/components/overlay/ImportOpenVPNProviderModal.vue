@@ -364,15 +364,13 @@
                     <label class="block text-sm font-medium text-text">
                       Agent
                     </label>
-                    <select
-                      v-model="form.agentId"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
-                    >
-                      <option value="">Select agent...</option>
-                      <option v-for="agent in agents" :key="agent.agent_id" :value="agent.agent_id">
-                        {{ agent.agent_id }}
-                      </option>
-                    </select>
+                    <div class="mt-1">
+                      <AppListbox
+                        v-model="form.agentId"
+                        :options="agents.map(a => ({ value: a.agent_id, label: a.agent_id }))"
+                        placeholder="Select agent..."
+                      />
+                    </div>
                   </div>
 
                   <div class="flex items-center gap-4">
@@ -500,6 +498,7 @@ import {
   PROVIDER_AUTH_HINTS
 } from '@/utils/openvpnConfigParser'
 import { apiRequest } from '@/config/api'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const props = defineProps({
   show: {

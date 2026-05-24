@@ -159,34 +159,27 @@
                           <label class="block text-sm font-medium text-text mb-1">
                             Subject Type
                           </label>
-                          <select
+                          <AppListbox
                             v-model="newGrant.subject_type"
-                            @change="resetSubject"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                          >
-                            <option value="user">User</option>
-                            <option value="group">User Group</option>
-                            <option value="all">All Users</option>
-                          </select>
+                            @update:model-value="resetSubject"
+                            :options="[
+                              { value: 'user', label: 'User' },
+                              { value: 'group', label: 'User Group' },
+                              { value: 'all', label: 'All Users' },
+                            ]"
+                            placeholder="Select type..."
+                          />
                         </div>
 
                         <div v-if="newGrant.subject_type !== 'all'">
                           <label class="block text-sm font-medium text-text mb-1">
                             {{ newGrant.subject_type === 'user' ? 'User' : 'Group' }}
                           </label>
-                          <select
+                          <AppListbox
                             v-model="newGrant.subject_id"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                          >
-                            <option value="">Select...</option>
-                            <option
-                              v-for="item in newGrant.subject_type === 'user' ? users : userGroups"
-                              :key="item.id"
-                              :value="item.id"
-                            >
-                              {{ item.email || item.group_name }}
-                            </option>
-                          </select>
+                            :options="(newGrant.subject_type === 'user' ? users : userGroups).map(i => ({ value: i.id, label: i.email || i.group_name }))"
+                            placeholder="Select..."
+                          />
                         </div>
                       </div>
 
@@ -196,34 +189,27 @@
                           <label class="block text-sm font-medium text-text mb-1">
                             Object Type
                           </label>
-                          <select
+                          <AppListbox
                             v-model="newGrant.object_type"
-                            @change="resetObject"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                          >
-                            <option value="network">Network</option>
-                            <option value="network_group">Network Group</option>
-                            <option value="all">All Networks</option>
-                          </select>
+                            @update:model-value="resetObject"
+                            :options="[
+                              { value: 'network', label: 'Network' },
+                              { value: 'network_group', label: 'Network Group' },
+                              { value: 'all', label: 'All Networks' },
+                            ]"
+                            placeholder="Select type..."
+                          />
                         </div>
 
                         <div v-if="newGrant.object_type !== 'all'">
                           <label class="block text-sm font-medium text-text mb-1">
                             {{ newGrant.object_type === 'network' ? 'Network' : 'Network Group' }}
                           </label>
-                          <select
+                          <AppListbox
                             v-model="newGrant.object_id"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                          >
-                            <option value="">Select...</option>
-                            <option
-                              v-for="item in newGrant.object_type === 'network' ? networks : networkGroups"
-                              :key="item.id"
-                              :value="item.id"
-                            >
-                              {{ item.network_name || item.group_name }}
-                            </option>
-                          </select>
+                            :options="(newGrant.object_type === 'network' ? networks : networkGroups).map(i => ({ value: i.id, label: i.network_name || i.group_name }))"
+                            placeholder="Select..."
+                          />
                         </div>
                       </div>
 
@@ -233,14 +219,15 @@
                           <label class="block text-sm font-medium text-text mb-1">
                             Access Type
                           </label>
-                          <select
+                          <AppListbox
                             v-model="newGrant.access_type"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                          >
-                            <option value="full">Full Access</option>
-                            <option value="restricted">Restricted</option>
-                            <option value="deny">Deny</option>
-                          </select>
+                            :options="[
+                              { value: 'full', label: 'Full Access' },
+                              { value: 'restricted', label: 'Restricted' },
+                              { value: 'deny', label: 'Deny' },
+                            ]"
+                            placeholder="Select access..."
+                          />
                         </div>
 
                         <div>
@@ -301,6 +288,7 @@ import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { PlusIcon, ShieldCheckIcon, UserIcon, UserGroupIcon, ServerIcon, GlobeAltIcon, FolderIcon } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'

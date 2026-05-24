@@ -148,15 +148,16 @@
                           <label class="block text-sm font-medium text-text mb-1">
                             Icon
                           </label>
-                          <select
+                          <AppListbox
                             v-model="newGroup.icon"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                          >
-                            <option value="CloudIcon">Cloud</option>
-                            <option value="ServerIcon">Server</option>
-                            <option value="GlobeAltIcon">Globe</option>
-                            <option value="ShieldCheckIcon">Shield</option>
-                          </select>
+                            :options="[
+                              { value: 'CloudIcon', label: 'Cloud' },
+                              { value: 'ServerIcon', label: 'Server' },
+                              { value: 'GlobeAltIcon', label: 'Globe' },
+                              { value: 'ShieldCheckIcon', label: 'Shield' },
+                            ]"
+                            placeholder="Select icon..."
+                          />
                         </div>
                       </div>
                     </div>
@@ -269,6 +270,7 @@ import { PlusIcon, ServerIcon, EyeIcon, TrashIcon, CloudIcon, GlobeAltIcon, Shie
 import { apiRequest, buildApiUrl } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const { showConfirm } = useDialog()
 const { showToast } = useToast()

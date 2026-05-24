@@ -153,23 +153,27 @@
           />
           <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-secondary" />
         </div>
-        <select
+        <AppListbox
           v-model="filters.protocol"
-          class="rounded-md border-0 py-1.5 text-text ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
-        >
-          <option value="all">All Protocols</option>
-          <option value="wireguard">WireGuard</option>
-          <option value="openvpn">OpenVPN</option>
-        </select>
-        <select
+          :options="[
+            { value: 'all', label: 'All Protocols' },
+            { value: 'wireguard', label: 'WireGuard' },
+            { value: 'openvpn', label: 'OpenVPN' },
+          ]"
+          placeholder="All Protocols"
+          button-class="min-w-[10rem]"
+        />
+        <AppListbox
           v-model="filters.status"
-          class="rounded-md border-0 py-1.5 text-text ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
-        >
-          <option value="all">All Status</option>
-          <option value="healthy">Healthy</option>
-          <option value="unhealthy">Unhealthy</option>
-          <option value="offline">Offline</option>
-        </select>
+          :options="[
+            { value: 'all', label: 'All Status' },
+            { value: 'healthy', label: 'Healthy' },
+            { value: 'unhealthy', label: 'Unhealthy' },
+            { value: 'offline', label: 'Offline' },
+          ]"
+          placeholder="All Status"
+          button-class="min-w-[10rem]"
+        />
       </div>
     </div>
 
@@ -421,6 +425,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import overlayApi from '@/services/overlayApi'
 import { apiRequest } from '@/config/api'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import OverlayExitPointsGeoGraph from './OverlayExitPointsGeoGraph.vue'

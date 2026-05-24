@@ -501,15 +501,12 @@
                 <div class="flex flex-col items-end space-y-2">
                   <!-- Routing Controls -->
                   <div class="flex items-center space-x-2">
-                    <select
+                    <AppListbox
                       v-model="conn.selectedExitId"
-                      class="block rounded-lg border-0 py-1.5 px-2 text-xs text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background"
-                    >
-                      <option value="">Select exit...</option>
-                      <option v-for="exit in healthyExits" :key="exit.id" :value="exit.id">
-                        {{ exit.exit_name }} {{ exit.country_code ? `(${exit.country_code})` : '' }}
-                      </option>
-                    </select>
+                      :options="healthyExits.map(e => ({ value: e.id, label: `${e.exit_name}${e.country_code ? ' (' + e.country_code + ')' : ''}` }))"
+                      placeholder="Select exit..."
+                      button-class="min-w-[10rem]"
+                    />
                     <button
                       v-if="!conn.routing_assigned"
                       @click="assignRouting(conn)"
@@ -689,19 +686,27 @@
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Provider Type</label>
-                    <select v-model="newProvider.provider_type" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background">
-                      <option value="mullvad">Mullvad</option>
-                      <option value="nordvpn">NordVPN</option>
-                      <option value="custom">Custom</option>
-                    </select>
+                    <AppListbox
+                      v-model="newProvider.provider_type"
+                      :options="[
+                        { value: 'mullvad', label: 'Mullvad' },
+                        { value: 'nordvpn', label: 'NordVPN' },
+                        { value: 'custom', label: 'Custom' },
+                      ]"
+                      placeholder="Select provider type..."
+                    />
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Auth Method</label>
-                    <select v-model="newProvider.auth_method" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background">
-                      <option value="psk">Pre-Shared Key</option>
-                      <option value="pubkey">Certificate</option>
-                      <option value="eap-mschapv2">EAP-MSCHAPv2</option>
-                    </select>
+                    <AppListbox
+                      v-model="newProvider.auth_method"
+                      :options="[
+                        { value: 'psk', label: 'Pre-Shared Key' },
+                        { value: 'pubkey', label: 'Certificate' },
+                        { value: 'eap-mschapv2', label: 'EAP-MSCHAPv2' },
+                      ]"
+                      placeholder="Select auth method..."
+                    />
                   </div>
                   <div v-if="newProvider.auth_method === 'psk'">
                     <label class="block text-sm font-medium text-text mb-1">Pre-Shared Key</label>
@@ -757,10 +762,11 @@
                 <div class="mt-6 space-y-4">
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Provider</label>
-                    <select v-model="newExit.provider_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background">
-                      <option value="">Select provider...</option>
-                      <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.name }}</option>
-                    </select>
+                    <AppListbox
+                      v-model="newExit.provider_id"
+                      :options="providers.map(p => ({ value: p.id, label: p.name }))"
+                      placeholder="Select provider..."
+                    />
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Exit Name</label>
@@ -782,10 +788,11 @@
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Agent</label>
-                    <select v-model="newExit.agent_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background">
-                      <option value="">Select agent...</option>
-                      <option v-for="a in agents" :key="a.agent_id" :value="a.agent_id">{{ a.agent_id }}</option>
-                    </select>
+                    <AppListbox
+                      v-model="newExit.agent_id"
+                      :options="agents.map(a => ({ value: a.agent_id, label: a.agent_id }))"
+                      placeholder="Select agent..."
+                    />
                   </div>
                 </div>
 
@@ -828,12 +835,11 @@
                 <div class="mt-6 space-y-4">
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Interface</label>
-                    <select v-model="newClient.interface_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background">
-                      <option value="">Select interface...</option>
-                      <option v-for="iface in clientInterfaces" :key="iface.id" :value="iface.id">
-                        {{ iface.interface_name }} ({{ iface.agent_id }})
-                      </option>
-                    </select>
+                    <AppListbox
+                      v-model="newClient.interface_id"
+                      :options="clientInterfaces.map(i => ({ value: i.id, label: `${i.interface_name} (${i.agent_id})` }))"
+                      placeholder="Select interface..."
+                    />
                     <p v-if="clientInterfaces.length === 0" class="mt-1 text-xs text-warning-600">No overlay_clients interfaces found. Create one first via IPSec Interfaces.</p>
                   </div>
                   <div>
@@ -857,12 +863,14 @@
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Client Certificate (optional)</label>
-                    <select v-model="newClient.remote_cert_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background">
-                      <option :value="null">Auto-detect (latest client cert)</option>
-                      <option v-for="cert in availableCerts" :key="cert.id" :value="cert.id">
-                        {{ cert.common_name }} ({{ cert.certificate_type }})
-                      </option>
-                    </select>
+                    <AppListbox
+                      v-model="newClient.remote_cert_id"
+                      :options="[
+                        { value: null, label: 'Auto-detect (latest client cert)' },
+                        ...availableCerts.map(c => ({ value: c.id, label: `${c.common_name} (${c.certificate_type})` })),
+                      ]"
+                      placeholder="Auto-detect"
+                    />
                     <p class="mt-1 text-xs text-text-secondary">Assign a specific client certificate for mobile profile generation.</p>
                   </div>
                 </div>
@@ -917,12 +925,14 @@
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Client Certificate</label>
-                    <select v-model="editClientData.remote_cert_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background">
-                      <option :value="null">Auto-detect (latest client cert)</option>
-                      <option v-for="cert in availableCerts" :key="cert.id" :value="cert.id">
-                        {{ cert.common_name }} ({{ cert.certificate_type }})
-                      </option>
-                    </select>
+                    <AppListbox
+                      v-model="editClientData.remote_cert_id"
+                      :options="[
+                        { value: null, label: 'Auto-detect (latest client cert)' },
+                        ...availableCerts.map(c => ({ value: c.id, label: `${c.common_name} (${c.certificate_type})` })),
+                      ]"
+                      placeholder="Auto-detect"
+                    />
                     <p class="mt-1 text-xs text-text-secondary">Assign a specific client certificate for mobile profile generation.</p>
                   </div>
                 </div>
@@ -968,6 +978,7 @@ import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import {
   GlobeAltIcon,
   BuildingOfficeIcon,

@@ -53,15 +53,11 @@
             <p class="text-sm text-text-secondary mb-6">
               Choose the overlay interface you want to configure for multi-hop routing.
             </p>
-            <select
+            <AppListbox
               v-model="form.interfaceId"
-              class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
-            >
-              <option value="" disabled>Select an interface...</option>
-              <option v-for="iface in overlayInterfaces" :key="iface.id" :value="iface.id">
-                {{ iface.interface_name }} ({{ iface.agent_id }})
-              </option>
-            </select>
+              :options="overlayInterfaces.map(i => ({ value: i.id, label: `${i.interface_name} (${i.agent_id})` }))"
+              placeholder="Select an interface..."
+            />
           </div>
 
           <!-- Step 2: Choose Strategy -->
@@ -304,6 +300,7 @@ import overlayApi from '@/services/overlayApi'
 import interfacesApi from '@/services/interfacesApi'
 import CountryMultiSelect from '@/components/overlay/CountryMultiSelect.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const router = useRouter()
 const currentStep = ref(0)

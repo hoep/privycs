@@ -358,27 +358,27 @@
                       <!-- IKE Proposals -->
                       <div>
                         <label class="block text-sm font-medium text-text">IKE Proposals (Phase 1)</label>
-                        <select
+                        <AppListbox
                           v-model="formData.ike_proposals"
+                          :options="ikeProposals"
+                          placeholder="Select proposals..."
                           multiple
-                          class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500 h-24"
-                        >
-                          <option v-for="prop in ikeProposals" :key="prop" :value="prop">{{ prop }}</option>
-                        </select>
-                        <p class="mt-1 text-xs text-text-tertiary">Ctrl+Click to select multiple</p>
+                          button-class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-tertiary">Pick multiple proposals from the dropdown.</p>
                       </div>
 
                       <!-- ESP Proposals -->
                       <div>
                         <label class="block text-sm font-medium text-text">ESP Proposals (Phase 2)</label>
-                        <select
+                        <AppListbox
                           v-model="formData.esp_proposals"
+                          :options="espProposals"
+                          placeholder="Select proposals..."
                           multiple
-                          class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500 h-24"
-                        >
-                          <option v-for="prop in espProposals" :key="prop" :value="prop">{{ prop }}</option>
-                        </select>
-                        <p class="mt-1 text-xs text-text-tertiary">Ctrl+Click to select multiple</p>
+                          button-class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-tertiary">Pick multiple proposals from the dropdown.</p>
                       </div>
                     </div>
 
@@ -623,6 +623,7 @@ import {
   CheckIcon
 } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import {
   createIPSecTemplate,
   updateIPSecTemplate,

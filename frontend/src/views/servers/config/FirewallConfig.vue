@@ -242,37 +242,27 @@
                 <div class="grid grid-cols-3 gap-2">
                   <div>
                     <label class="block text-xs font-medium text-text-secondary mb-1">Chain</label>
-                    <select
+                    <AppListbox
                       v-model="rule.chain"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    >
-                      <option value="INPUT">INPUT</option>
-                      <option value="FORWARD">FORWARD</option>
-                      <option value="OUTPUT">OUTPUT</option>
-                    </select>
+                      :options="chainOptions"
+                      placeholder="Select chain"
+                    />
                   </div>
                   <div>
                     <label class="block text-xs font-medium text-text-secondary mb-1">Action</label>
-                    <select
+                    <AppListbox
                       v-model="rule.action"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    >
-                      <option value="ACCEPT">ACCEPT</option>
-                      <option value="DROP">DROP</option>
-                      <option value="REJECT">REJECT</option>
-                    </select>
+                      :options="actionOptions"
+                      placeholder="Select action"
+                    />
                   </div>
                   <div>
                     <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
-                    <select
+                    <AppListbox
                       v-model="rule.protocol"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    >
-                      <option value="">All</option>
-                      <option value="tcp">TCP</option>
-                      <option value="udp">UDP</option>
-                      <option value="icmp">ICMP</option>
-                    </select>
+                      :options="protocolOptions"
+                      placeholder="All"
+                    />
                   </div>
                 </div>
 
@@ -400,37 +390,27 @@
                 <div class="grid grid-cols-3 gap-2">
                   <div>
                     <label class="block text-xs font-medium text-text-secondary mb-1">Chain</label>
-                    <select
+                    <AppListbox
                       v-model="rule.chain"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    >
-                      <option value="INPUT">INPUT</option>
-                      <option value="FORWARD">FORWARD</option>
-                      <option value="OUTPUT">OUTPUT</option>
-                    </select>
+                      :options="chainOptions"
+                      placeholder="Select chain"
+                    />
                   </div>
                   <div>
                     <label class="block text-xs font-medium text-text-secondary mb-1">Action</label>
-                    <select
+                    <AppListbox
                       v-model="rule.action"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    >
-                      <option value="ACCEPT">ACCEPT</option>
-                      <option value="DROP">DROP</option>
-                      <option value="REJECT">REJECT</option>
-                    </select>
+                      :options="actionOptions"
+                      placeholder="Select action"
+                    />
                   </div>
                   <div>
                     <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
-                    <select
+                    <AppListbox
                       v-model="rule.protocol"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    >
-                      <option value="">All</option>
-                      <option value="tcp">TCP</option>
-                      <option value="udp">UDP</option>
-                      <option value="icmpv6">ICMPv6</option>
-                    </select>
+                      :options="protocolOptionsV6"
+                      placeholder="All"
+                    />
                   </div>
                 </div>
 
@@ -564,6 +544,33 @@ import { XMarkIcon, CheckCircleIcon, ArrowUpTrayIcon, ShieldCheckIcon } from '@h
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
+
+// v0.9.0.16: shared dropdown options for chain/action/protocol selects
+// (both new-rule and edit-row forms use them).
+const chainOptions = [
+  { value: 'INPUT', label: 'INPUT' },
+  { value: 'FORWARD', label: 'FORWARD' },
+  { value: 'OUTPUT', label: 'OUTPUT' },
+]
+const actionOptions = [
+  { value: 'ACCEPT', label: 'ACCEPT' },
+  { value: 'DROP', label: 'DROP' },
+  { value: 'REJECT', label: 'REJECT' },
+]
+const protocolOptions = [
+  { value: '', label: 'All' },
+  { value: 'tcp', label: 'TCP' },
+  { value: 'udp', label: 'UDP' },
+  { value: 'icmp', label: 'ICMP' },
+]
+// v0.9.0.16: IPv6 form uses icmpv6 instead of icmp.
+const protocolOptionsV6 = [
+  { value: '', label: 'All' },
+  { value: 'tcp', label: 'TCP' },
+  { value: 'udp', label: 'UDP' },
+  { value: 'icmpv6', label: 'ICMPv6' },
+]
 
 const props = defineProps<{
   serverId: string

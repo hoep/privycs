@@ -96,15 +96,14 @@
                 <!-- Client Certificate -->
                 <div>
                   <label class="block text-sm font-medium text-text mb-1">Client Certificate</label>
-                  <select
+                  <AppListbox
                     v-model="formData.remote_cert_id"
-                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background sm:text-sm"
-                  >
-                    <option :value="null">Auto-detect (latest client cert)</option>
-                    <option v-for="cert in availableCerts" :key="cert.id" :value="cert.id">
-                      {{ cert.common_name }} ({{ cert.certificate_type }})
-                    </option>
-                  </select>
+                    :options="[
+                      { value: null, label: 'Auto-detect (latest client cert)' },
+                      ...availableCerts.map(c => ({ value: c.id, label: `${c.common_name} (${c.certificate_type})` })),
+                    ]"
+                    placeholder="Auto-detect"
+                  />
                   <p class="mt-1 text-xs text-text-secondary">Assign a specific client certificate for mobile profile generation.</p>
                 </div>
 
@@ -163,6 +162,7 @@ import { ref, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { XMarkIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'

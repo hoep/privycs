@@ -37,31 +37,33 @@
       <div class="mb-6 flex flex-col sm:flex-row gap-4">
         <!-- Event Type Filter -->
         <div class="flex-1">
-          <select
+          <AppListbox
             v-model="filters.eventType"
-            @change="loadHistory"
-            class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
-          >
-            <option value="">All Events</option>
-            <option value="health_change">Health Changes</option>
-            <option value="client_assignment">Client Assignments</option>
-            <option value="client_reroute">Client Reroutes</option>
-          </select>
+            @update:model-value="loadHistory"
+            :options="[
+              { value: '', label: 'All Events' },
+              { value: 'health_change', label: 'Health Changes' },
+              { value: 'client_assignment', label: 'Client Assignments' },
+              { value: 'client_reroute', label: 'Client Reroutes' },
+            ]"
+            placeholder="All Events"
+          />
         </div>
 
         <!-- Time Range Filter -->
         <div class="flex-1">
-          <select
+          <AppListbox
             v-model="filters.hours"
-            @change="loadHistory"
-            class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
-          >
-            <option value="1">Last Hour</option>
-            <option value="6">Last 6 Hours</option>
-            <option value="24">Last 24 Hours</option>
-            <option value="72">Last 3 Days</option>
-            <option value="168">Last 7 Days</option>
-          </select>
+            @update:model-value="loadHistory"
+            :options="[
+              { value: '1', label: 'Last Hour' },
+              { value: '6', label: 'Last 6 Hours' },
+              { value: '24', label: 'Last 24 Hours' },
+              { value: '72', label: 'Last 3 Days' },
+              { value: '168', label: 'Last 7 Days' },
+            ]"
+            placeholder="Select range..."
+          />
         </div>
 
         <!-- Refresh Button -->
@@ -253,6 +255,7 @@ import {
   UserGroupIcon
 } from '@heroicons/vue/24/outline'
 import overlayApi from '@/services/overlayApi'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const loading = ref(false)
 const error = ref(null)

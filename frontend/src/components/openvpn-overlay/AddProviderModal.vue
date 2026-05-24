@@ -44,16 +44,13 @@
                     <label class="block text-sm font-medium text-text">
                       Target Agent
                     </label>
-                    <select
-                      v-model="form.agent_id"
-                      required
-                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
-                    >
-                      <option value="" disabled>Select an agent</option>
-                      <option v-for="agent in agents" :key="agent.agent_id" :value="agent.agent_id">
-                        {{ agent.agent_id }} ({{ agent.location || 'Unknown' }})
-                      </option>
-                    </select>
+                    <div class="mt-1">
+                      <AppListbox
+                        v-model="form.agent_id"
+                        :options="agents.map(a => ({ value: a.agent_id, label: `${a.agent_id} (${a.location || 'Unknown'})` }))"
+                        placeholder="Select an agent"
+                      />
+                    </div>
                     <p class="mt-1 text-xs text-text-secondary">
                       The agent that will manage this VPN provider
                     </p>
@@ -77,14 +74,17 @@
                       <label class="block text-sm font-medium text-text">
                         Provider Type
                       </label>
-                      <select
-                        v-model="form.provider_type"
-                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
-                      >
-                        <option value="commercial">Commercial VPN</option>
-                        <option value="self_hosted">Self-Hosted</option>
-                        <option value="p2p">Peer-to-Peer</option>
-                      </select>
+                      <div class="mt-1">
+                        <AppListbox
+                          v-model="form.provider_type"
+                          :options="[
+                            { value: 'commercial', label: 'Commercial VPN' },
+                            { value: 'self_hosted', label: 'Self-Hosted' },
+                            { value: 'p2p', label: 'Peer-to-Peer' },
+                          ]"
+                          placeholder="Select type..."
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -93,14 +93,17 @@
                     <label class="block text-sm font-medium text-text">
                       Authentication Type
                     </label>
-                    <select
-                      v-model="form.auth_type"
-                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
-                    >
-                      <option value="certificate">Certificate Only</option>
-                      <option value="userpass">Username/Password</option>
-                      <option value="certificate_userpass">Certificate + Password</option>
-                    </select>
+                    <div class="mt-1">
+                      <AppListbox
+                        v-model="form.auth_type"
+                        :options="[
+                          { value: 'certificate', label: 'Certificate Only' },
+                          { value: 'userpass', label: 'Username/Password' },
+                          { value: 'certificate_userpass', label: 'Certificate + Password' },
+                        ]"
+                        placeholder="Select auth type..."
+                      />
+                    </div>
                   </div>
 
                   <!-- CA Certificate -->
@@ -166,14 +169,17 @@
                       <label class="block text-sm font-medium text-text">
                         TLS Auth Direction
                       </label>
-                      <select
-                        v-model="form.tls_auth_direction"
-                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
-                      >
-                        <option :value="null">None</option>
-                        <option :value="0">0 (Server)</option>
-                        <option :value="1">1 (Client)</option>
-                      </select>
+                      <div class="mt-1">
+                        <AppListbox
+                          v-model="form.tls_auth_direction"
+                          :options="[
+                            { value: null, label: 'None' },
+                            { value: 0, label: '0 (Server)' },
+                            { value: 1, label: '1 (Client)' },
+                          ]"
+                          placeholder="None"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -256,6 +262,7 @@ import {
 } from '@headlessui/vue'
 import { XMarkIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import gatewayService from '@/services/gateway.service'
 
 const emit = defineEmits(['close', 'created'])

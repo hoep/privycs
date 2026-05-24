@@ -8,16 +8,18 @@
         </p>
       </div>
       <div class="flex items-center gap-3">
-        <select
+        <AppListbox
           v-model="dateRange"
-          @change="loadHistory"
-          class="rounded-md border-0 py-1.5 text-text ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
-        >
-          <option value="1h">Last Hour</option>
-          <option value="24h">Last 24 Hours</option>
-          <option value="7d">Last 7 Days</option>
-          <option value="30d">Last 30 Days</option>
-        </select>
+          @update:model-value="loadHistory"
+          :options="[
+            { value: '1h', label: 'Last Hour' },
+            { value: '24h', label: 'Last 24 Hours' },
+            { value: '7d', label: 'Last 7 Days' },
+            { value: '30d', label: 'Last 30 Days' },
+          ]"
+          placeholder="Select range..."
+          button-class="min-w-[10rem]"
+        />
         <button
           @click="loadHistory"
           :disabled="loading"
@@ -102,6 +104,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { formatDistanceToNow, parseISO } from 'date-fns'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const loading = ref(false)
 const events = ref([])
