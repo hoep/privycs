@@ -142,6 +142,20 @@
           </p>
         </div>
 
+        <div>
+          <label class="block text-sm font-medium text-text mb-2">
+            Interview interval (seconds)
+          </label>
+          <input
+            v-model.number="form.interval_seconds"
+            type="number" min="60" max="3600" step="30"
+            class="w-32 px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
+          />
+          <p class="text-xs text-text-tertiary mt-1">
+            How often the gateway re-interviews every connected agent and pushes to those still behind. Catches late-connecting remote agents. Range 60..3600 (1 min .. 1 h). Default 300 (5 min).
+          </p>
+        </div>
+
         <div class="flex items-center justify-between py-3 border-t border-border">
           <div class="flex-1">
             <span class="text-sm font-medium text-text">Stop rollout on first failure</span>
@@ -225,6 +239,7 @@ const form = reactive({
   canary_timeout_seconds: 90,
   stagger_seconds: 30,
   stop_on_failure: true,
+  interval_seconds: 300,
 })
 
 const hasChanges = computed(() => {
@@ -234,6 +249,7 @@ const hasChanges = computed(() => {
     || form.canary_timeout_seconds !== config.value.canary_timeout_seconds
     || form.stagger_seconds !== config.value.stagger_seconds
     || form.stop_on_failure !== config.value.stop_on_failure
+    || form.interval_seconds !== config.value.interval_seconds
 })
 
 async function loadConfig() {
@@ -246,6 +262,7 @@ async function loadConfig() {
     form.canary_timeout_seconds = data.canary_timeout_seconds || 90
     form.stagger_seconds = data.stagger_seconds ?? 30
     form.stop_on_failure = data.stop_on_failure !== false
+    form.interval_seconds = data.interval_seconds || 300
   } catch (err) {
     showError('Failed to load auto-update config: ' + (err.message || err))
   } finally {

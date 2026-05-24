@@ -139,6 +139,10 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 	autoUpdateWorker := NewAutoUpdateWorker(gateway)
 	gateway.autoUpdateWorker = autoUpdateWorker
 	autoUpdateWorker.MaybeEnqueueOnStart()
+	// v0.9.0.14: periodic re-interview of the connected fleet so late-
+	// connecting remote agents that missed the start snapshot still get
+	// caught up. Interval read from DB per tick (UI changes apply on next).
+	go autoUpdateWorker.RunPeriodicInterviewLoop(gateway.shutdownCh)
 
 	rotationWorker := workers.NewProviderRotationWorker(gateway.dbManager.GetDB())
 	go rotationWorker.Start()

@@ -57,6 +57,14 @@ type AutoUpdateConfig struct {
 	// halt the rest of the rollout. Default true.
 	StopOnFailure bool `json:"stop_on_failure"`
 
+	// IntervalSeconds: how often the worker re-interviews the connected
+	// agent fleet and pushes updates to any that are behind. v0.9.0.14:
+	// added because v0.9.0.7..0.13 only triggered on gateway-start +
+	// toggle-OFF->ON + manual, which missed remote agents that connect
+	// after the start snapshot. Default 300 (5 min). Range enforced by
+	// sanitize: 60 <= value <= 3600 (1 min .. 1 h).
+	IntervalSeconds int `json:"interval_seconds"`
+
 	// LastRolloutAt / Succeeded / Failed / Skipped: read-only telemetry from
 	// the most recent completed rollout, written by the worker. The
 	// frontend uses these to render the "Last rollout: ..." line.
@@ -76,6 +84,7 @@ func DefaultAutoUpdateConfig() *AutoUpdateConfig {
 		CanaryTimeoutSeconds: 90,
 		StaggerSeconds:       30,
 		StopOnFailure:        true,
+		IntervalSeconds:      300,
 	}
 }
 
@@ -109,6 +118,18 @@ func loadAutoUpdateConfig(ctx context.Context, db *sql.DB) (*AutoUpdateConfig, e
 	}
 	if config.StaggerSeconds < 0 {
 		config.StaggerSeconds = 30
+	}
+	// IntervalSeconds clamp: zero/negative -> default 300; out-of-range
+	// values (too fast = log spam + push thrash, too slow = late-connect
+	// catchup window too wide) are pulled into [60, 3600].
+	if config.IntervalSeconds <= 0 {
+		config.IntervalSeconds = 300
+	}
+	if config.IntervalSeconds < 60 {
+		config.IntervalSeconds = 60
+	}
+	if config.IntervalSeconds > 3600 {
+		config.IntervalSeconds = 3600
 	}
 	return &config, nil
 }

@@ -88,6 +88,53 @@ func (w *AutoUpdateWorker) MaybeEnqueueOnStart() {
 	}()
 }
 
+// RunPeriodicInterviewLoop is called once at gateway startup and runs for
+// the gateway's lifetime. Every IntervalSeconds it re-interviews the
+// currently-connected fleet and pushes to any agent on an older version --
+// catches late-connecting remote agents that miss the gateway-start
+// snapshot, recovers from transient push failures, and matches the
+// operator's mental model ("toggle on -> within N min everything updates").
+//
+// The interval is re-read from the DB at the top of every iteration so
+// changing it in the UI takes effect on the NEXT tick (no restart needed).
+// Default 5 min, clamped to [60, 3600] s in loadAutoUpdateConfig.
+//
+// Stop condition: caller's done channel closes (gateway shutdown).
+// Idempotency: runRolloutIfEnabled re-reads Enabled from DB and is a
+// no-op if disabled, so toggling Enabled OFF stops further work without
+// stopping the goroutine.
+//
+// Silent-on-empty: runRolloutIfEnabled itself logs only when there are
+// candidates (existing behaviour). The ticker itself does not log per-tick
+// to avoid noise on quiet fleets -- per operator design.
+func (w *AutoUpdateWorker) RunPeriodicInterviewLoop(done <-chan struct{}) {
+	// Initial sleep equal to one interval -- gives MaybeEnqueueOnStart the
+	// first window, then the periodic loop takes over.
+	for {
+		interval := w.currentIntervalSeconds()
+		select {
+		case <-time.After(time.Duration(interval) * time.Second):
+			w.runRolloutIfEnabled("periodic interview")
+		case <-done:
+			logger.Info("[AutoUpdate] periodic interview loop stopped")
+			return
+		}
+	}
+}
+
+// currentIntervalSeconds reads the interval from DB. Falls back to the
+// default if anything goes wrong so the ticker can't get wedged on a bad
+// config read.
+func (w *AutoUpdateWorker) currentIntervalSeconds() int {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cfg, err := loadAutoUpdateConfig(ctx, w.gateway.dbManager.GetDB())
+	if err != nil || cfg == nil || cfg.IntervalSeconds <= 0 {
+		return 300
+	}
+	return cfg.IntervalSeconds
+}
+
 // runManualRollout fires a rollout regardless of the persisted Enabled
 // toggle. Used by the POST /api/v1/admin/auto-update/trigger endpoint to
 // let an operator do a one-shot push without flipping the toggle on.

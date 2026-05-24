@@ -4,7 +4,37 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.13 (2026-05-24) -- Current Release
+## v0.9.0.14 (2026-05-24) -- Current Release
+
+### Auto-update worker: periodic interview ticker (fixes "never updates")
+
+The auto-update worker shipped in v0.9.0.7 ran only at gateway start
+(plus toggle OFF->ON and explicit manual trigger). Remote agents that
+connect later -- which on a real fleet is most of them, since remote
+VPN sites take 10-60s to reconnect after a gateway restart -- were never
+caught by the start snapshot. Result: operator turned the toggle on,
+nothing visibly happened, conclusion was "auto-update never works".
+
+The operator's original design (from the v0.9.0.7 conversation) called
+for the gateway to *interview* the connected fleet on a periodic
+interval. v0.9.0.14 implements that: a goroutine runs for the gateway's
+lifetime and every `interval_seconds` snapshots the connected agent
+list, classifies each, and pushes to any that are behind. Same safety
+invariants as before (skip-on-pubkey-drift, skip-same-version,
+skip-in-flight). Existing triggers (gateway-start, toggle-OFF->ON,
+manual) remain additive so operators still see immediate action on
+explicit operator events; the ticker just catches the late-connectors.
+
+Interval is configurable in `/settings/system` under "Interview interval"
+(default 300 s = 5 min; range 60..3600 s). Changes take effect on the
+next tick -- no gateway restart needed.
+
+Empty-fleet ticks are silent (no log line) so a quiet fleet doesn't
+spam the gateway log.
+
+---
+
+## v0.9.0.13 (2026-05-24)
 
 ### Critical hotfix: ip_rules_sync no longer auto-deletes kernel rules
 

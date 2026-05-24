@@ -60,6 +60,19 @@ func (g *Gateway) handleUpdateAutoUpdateConfig(w http.ResponseWriter, r *http.Re
 	if input.StaggerSeconds >= 0 {
 		cur.StaggerSeconds = input.StaggerSeconds
 	}
+	// v0.9.0.14: interval for the periodic interview ticker. Clamp range
+	// here for fast UI feedback; loadAutoUpdateConfig clamps again on read
+	// as a defence-in-depth against direct DB edits.
+	if input.IntervalSeconds > 0 {
+		switch {
+		case input.IntervalSeconds < 60:
+			cur.IntervalSeconds = 60
+		case input.IntervalSeconds > 3600:
+			cur.IntervalSeconds = 3600
+		default:
+			cur.IntervalSeconds = input.IntervalSeconds
+		}
+	}
 
 	if err := saveAutoUpdateConfig(r.Context(), g.dbManager.GetDB(), cur); err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to save config", nil)

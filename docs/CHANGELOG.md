@@ -4,7 +4,23 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.13 (2026-05-24) -- Current Release
+## v0.9.0.14 (2026-05-24) -- Current Release
+
+### Auto-update worker: periodic interview ticker
+
+v0.9.0.7..0.13 auto-update worker fired only at gateway-start, toggle-
+OFF->ON, and manual trigger. Remote agents that connect after the start
+snapshot were never caught (operator report: "auto-update never works").
+
+v0.9.0.14 adds a periodic interview ticker: every interval_seconds the
+worker re-snapshots the connected fleet, classifies each, pushes to any
+behind. Interval is UI-configurable in /settings/system (default 300 s,
+range 60..3600). All safety skips remain in place. Existing triggers
+stay additive. Empty-fleet ticks are silent.
+
+---
+
+## v0.9.0.13 (2026-05-24)
 
 ### Critical hotfix: ip_rules_sync no longer auto-deletes kernel rules
 
