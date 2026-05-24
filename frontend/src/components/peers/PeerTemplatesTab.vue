@@ -56,6 +56,7 @@
       <div class="flex items-center space-x-2">
         <!-- View Toggle -->
         <nav class="flex space-x-1" aria-label="View toggle">
+          <AppTooltip text="Table View">
           <button
             @click="viewMode = 'table'"
             :class="[
@@ -64,10 +65,12 @@
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
-            title="Table View"
+           
           >
             <TableCellsIcon class="h-5 w-5" />
           </button>
+          </AppTooltip>
+          <AppTooltip text="Card View">
           <button
             @click="viewMode = 'cards'"
             :class="[
@@ -76,10 +79,11 @@
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
-            title="Card View"
+           
           >
             <Squares2X2Icon class="h-5 w-5" />
           </button>
+          </AppTooltip>
         </nav>
 
         <!-- Search -->
@@ -249,13 +253,15 @@
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                 <div class="flex items-center justify-end gap-2">
+                  <AppTooltip text="Edit template">
                   <button
                     @click="openEditModal(template)"
                     class="text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300"
-                    title="Edit template"
+                   
                   >
                     <PencilIcon class="h-5 w-5" />
                   </button>
+                  </AppTooltip>
                   <button
                     v-if="template.created_by !== 'system'"
                     @click="confirmDelete(template)"
@@ -356,26 +362,30 @@
             <div class="-mt-px flex divide-x divide-border/20">
               <!-- Edit Template -->
               <div class="flex w-0 flex-1">
+                <AppTooltip text="Edit Template">
                 <button
                   type="button"
                   @click="openEditModal(template)"
                   class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                  title="Edit Template"
+                 
                 >
                   <PencilIcon class="h-5 w-5" aria-hidden="true" />
                 </button>
+                </AppTooltip>
               </div>
 
               <!-- Delete Template -->
               <div v-if="template.created_by !== 'system'" class="-ml-px flex w-0 flex-1">
+                <AppTooltip text="Delete Template">
                 <button
                   type="button"
                   @click="confirmDelete(template)"
                   class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                  title="Delete Template"
+                 
                 >
                   <TrashIcon class="h-5 w-5" aria-hidden="true" />
                 </button>
+                </AppTooltip>
               </div>
               <!-- Placeholder for System Templates (no delete) -->
               <div v-else class="-ml-px flex w-0 flex-1">
@@ -427,6 +437,7 @@ import AddSimpleTemplateModal from './AddSimpleTemplateModal.vue'
 import { listPeerTemplates, deletePeerTemplate } from '../../services/peerTemplatesApi'
 import { useToast } from '../../composables/useToast'
 import { useDialog } from '../../composables/useDialog'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showToast } = useToast()
 const { showConfirm } = useDialog()

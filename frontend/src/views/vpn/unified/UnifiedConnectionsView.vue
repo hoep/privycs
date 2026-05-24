@@ -278,6 +278,7 @@
           <div class="flex items-center space-x-2 flex-wrap gap-2">
             <!-- View Toggle -->
             <nav class="flex space-x-1" aria-label="View toggle">
+              <AppTooltip text="Table View">
               <button
                 @click="viewMode = 'table'"
                 :class="[
@@ -286,10 +287,12 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Table View"
+               
               >
                 <TableCellsIcon class="h-5 w-5" />
               </button>
+              </AppTooltip>
+              <AppTooltip text="Card View">
               <button
                 @click="viewMode = 'cards'"
                 :class="[
@@ -298,10 +301,12 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Card View"
+               
               >
                 <Squares2X2Icon class="h-5 w-5" />
               </button>
+              </AppTooltip>
+              <AppTooltip text="Geo View">
               <button
                 @click="viewMode = 'geo'"
                 :class="[
@@ -310,10 +315,11 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Geo View"
+               
               >
                 <GlobeAltIcon class="h-5 w-5" />
               </button>
+              </AppTooltip>
             </nav>
 
             <!-- Search -->
@@ -715,21 +721,25 @@
                         <GlobeAltIcon class="h-4 w-4" />
                       </button>
                       <!-- Clone / Move -->
+                      <AppTooltip text="Clone / Move to another interface">
                       <button
                         @click="openCloneMoveDialog(conn)"
                         class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
-                        title="Clone / Move to another interface"
+                       
                       >
                         <ArrowsRightLeftIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                       <!-- Edit -->
+                      <AppTooltip text="Edit">
                       <button
                         @click="editConnection(conn)"
                         class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                        title="Edit"
+                       
                       >
                         <PencilIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                       <!-- Regenerate Certificate (OpenVPN only) -->
                       <button
                         v-if="conn.protocol === 'openvpn'"
@@ -750,13 +760,15 @@
                         <XMarkIcon class="h-4 w-4" />
                       </button>
                       <!-- Delete -->
+                      <AppTooltip text="Delete">
                       <button
                         @click="confirmDelete(conn)"
                         class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                        title="Delete"
+                       
                       >
                         <TrashIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </td>
                   </tr>
                 </tbody>
@@ -877,51 +889,59 @@
 
                   <!-- VPN Exit Routing (if overlay client) -->
                   <div v-if="isOverlayConnection(conn)" class="-ml-px flex w-0 flex-1">
+                    <AppTooltip text="VPN Exit Routing">
                     <button
                       type="button"
                       @click="openRoutingConfig(conn)"
                       class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
-                      title="VPN Exit Routing"
+                     
                     >
                       <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
                     </button>
+                    </AppTooltip>
                   </div>
 
                   <!-- Regenerate Certificate (OpenVPN only) -->
                   <div v-if="conn.protocol === 'openvpn'" class="-ml-px flex w-0 flex-1">
+                    <AppTooltip text="Regenerate Certificate">
                     <button
                       type="button"
                       @click="regenerateCertificate(conn)"
                       :disabled="regeneratingCert"
                       class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-proto-ipsec-600 dark:text-proto-ipsec-400 hover:bg-proto-ipsec-50 dark:hover:bg-proto-ipsec-900/20 transition-colors disabled:opacity-50"
-                      title="Regenerate Certificate"
+                     
                     >
                       <ArrowPathIcon class="h-5 w-5" :class="{ 'animate-spin': regeneratingCert }" aria-hidden="true" />
                     </button>
+                    </AppTooltip>
                   </div>
 
                   <!-- Edit -->
                   <div class="-ml-px flex w-0 flex-1">
+                    <AppTooltip text="Edit">
                     <button
                       type="button"
                       @click="editConnection(conn)"
                       class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
-                      title="Edit"
+                     
                     >
                       <PencilIcon class="h-5 w-5" aria-hidden="true" />
                     </button>
+                    </AppTooltip>
                   </div>
 
                   <!-- Delete -->
                   <div class="-ml-px flex w-0 flex-1">
+                    <AppTooltip text="Delete">
                     <button
                       type="button"
                       @click="confirmDelete(conn)"
                       class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                      title="Delete"
+                     
                     >
                       <TrashIcon class="h-5 w-5" aria-hidden="true" />
                     </button>
+                    </AppTooltip>
                   </div>
                 </div>
               </div>
@@ -1071,6 +1091,7 @@
           <div class="flex items-center gap-3">
             <!-- View Toggle -->
             <nav class="flex space-x-1" aria-label="View toggle">
+              <AppTooltip text="Table View">
               <button
                 @click="templateViewMode = 'table'"
                 :class="[
@@ -1079,10 +1100,12 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Table View"
+               
               >
                 <TableCellsIcon class="h-5 w-5" />
               </button>
+              </AppTooltip>
+              <AppTooltip text="Card View">
               <button
                 @click="templateViewMode = 'cards'"
                 :class="[
@@ -1091,10 +1114,11 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Card View"
+               
               >
                 <Squares2X2Icon class="h-5 w-5" />
               </button>
+              </AppTooltip>
             </nav>
 
             <!-- Search -->
@@ -1333,20 +1357,24 @@
                   <!-- Actions -->
                   <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div class="flex items-center justify-end gap-2">
+                      <AppTooltip text="Edit template">
                       <button
                         @click="openEditTemplateModal(template)"
                         class="text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300"
-                        title="Edit template"
+                       
                       >
                         <PencilIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
+                      <AppTooltip text="Delete template">
                       <button
                         @click="confirmDeleteTemplate(template)"
                         class="text-primary-600 dark:text-primary-400 hover:text-error-900 dark:hover:text-error-300"
-                        title="Delete template"
+                       
                       >
                         <TrashIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </td>
                 </tr>
@@ -1436,26 +1464,30 @@
                 <div class="-mt-px flex divide-x divide-border/20">
                   <!-- Edit -->
                   <div class="flex w-0 flex-1">
+                    <AppTooltip text="Edit Template">
                     <button
                       type="button"
                       @click="openEditTemplateModal(template)"
                       class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                      title="Edit Template"
+                     
                     >
                       <PencilIcon class="h-5 w-5" />
                     </button>
+                    </AppTooltip>
                   </div>
 
                   <!-- Delete -->
                   <div class="-ml-px flex w-0 flex-1">
+                    <AppTooltip text="Delete Template">
                     <button
                       type="button"
                       @click="confirmDeleteTemplate(template)"
                       class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                      title="Delete Template"
+                     
                     >
                       <TrashIcon class="h-5 w-5" />
                     </button>
+                    </AppTooltip>
                   </div>
                 </div>
               </div>
@@ -2082,6 +2114,7 @@ import { listPeerTemplates, deletePeerTemplate } from '@/services/peerTemplatesA
 import { listClientTemplates, deleteClientTemplate } from '@/services/openvpnClientTemplatesApi'
 import { listIPSecTemplates, deleteIPSecTemplate } from '@/services/ipsecTemplatesApi'
 import { downloadIPSecIOSProfile, downloadIPSecAndroidProfile, downloadIPSecWindowsProfile, downloadIPSecLinuxProfile, downloadIPSecPKCS12 } from '@/services/ipsecApi'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const router = useRouter()
 const { showToast } = useToast()

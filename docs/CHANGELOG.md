@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.22 (2026-05-24) -- Current Release
+## v0.9.0.36 (2026-05-24) -- Current Release
+
+### Headless-UI sweep phase 3d-final: 310 tooltips via Vue AST migration
+
+The Vue-template-aware redo of the tooltip sweep that the regex
+attempt broke in v0.9.0.22. 310 title= callsites across 78 files
+now wrap their elements in AppTooltip; build stays green.
+
+Tooling: Node.js script using @vue/compiler-sfc + @vue/compiler-dom
+to parse the .vue file and template AST, magic-string for surgical
+source-level edits.
+
+Safety rules: lowercase HTML tags only (no PascalCase components,
+their title= is a prop); static title only (no :title expression);
+SKIP v-if/v-else-if/v-else branches (chain-must-be-direct-siblings
+invariant); skip empty/quote-containing titles.
+
+Result: 310 wrapped, 49 v-if-chain native, 95 dynamic untouched,
+3 own components excluded.
+
+End-of-sweep status: every architectural Headless-UI wrapper exists
+and is in use. Every replaceable native control has been replaced.
+Remaining native primitives are all by-design (table multi-select,
+form-conventions, v-if chains, dynamic expressions, native browser
+color/file pickers).
+
+---
+
+## v0.9.0.22 (2026-05-24)
 
 ### Headless-UI sweep phase 3-final: CheckboxGroup + RadioGroup slot
 

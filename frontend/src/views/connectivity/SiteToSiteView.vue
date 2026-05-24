@@ -103,11 +103,13 @@
                 </td>
                 <td class="px-6 py-4 text-sm text-text-secondary">{{ formatTime(link.created_at) }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-right space-x-3">
+                  <AppTooltip text="Delete link">
                   <button @click="confirmDelete(link)"
                     class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                    title="Delete link">
+                   >
                     <TrashIcon class="h-4 w-4" />
                   </button>
+                  </AppTooltip>
                 </td>
               </tr>
             </tbody>
@@ -157,6 +159,7 @@ import {
 import SiteToSiteLinkWizard from '@/components/connectivity/SiteToSiteLinkWizard.vue'
 import { listLinks, deleteLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const links = ref<SiteToSiteLink[]>([])
 const loading = ref(true)

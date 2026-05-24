@@ -122,6 +122,7 @@
         <div class="flex items-center space-x-2 flex-wrap gap-2">
           <!-- View Toggle -->
           <nav class="flex space-x-1" aria-label="View toggle">
+            <AppTooltip text="Table View">
             <button
               @click="viewMode = 'table'"
               :class="[
@@ -130,10 +131,12 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Table View"
+             
             >
               <TableCellsIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="Card View">
             <button
               @click="viewMode = 'cards'"
               :class="[
@@ -142,10 +145,11 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Card View"
+             
             >
               <Squares2X2Icon class="h-5 w-5" />
             </button>
+            </AppTooltip>
           </nav>
 
           <!-- Search -->
@@ -306,13 +310,15 @@
                     >
                       <EyeIcon class="h-5 w-5" />
                     </router-link>
+                    <AppTooltip text="Terminate">
                     <button
                       @click="terminateConnection(conn)"
                       class="text-danger-600 hover:text-danger-900 dark:text-danger-400 dark:hover:text-danger-300"
-                      title="Terminate"
+                     
                     >
                       <XMarkIcon class="h-5 w-5" />
                     </button>
+                    </AppTooltip>
                   </div>
                 </td>
               </tr>
@@ -445,6 +451,7 @@ import {
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import { getIPSecConnections, terminateIPSecConnection } from '@/services/ipsecApi'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const toast = useToast()
 

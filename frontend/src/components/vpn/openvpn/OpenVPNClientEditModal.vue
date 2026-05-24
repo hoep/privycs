@@ -233,9 +233,11 @@
                 <!-- Push Routes (shown for all clients) -->
                 <div>
                   <div class="flex items-center justify-between mb-2">
-                    <label class="block text-sm font-medium text-text" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                    <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                    <label class="block text-sm font-medium text-text">
                       Push Routes
                     </label>
+                    </AppTooltip>
                     <button type="button" @click.stop="showCalculator = true"
                       class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500">
                       <CalculatorIcon class="h-4 w-4" />
@@ -255,9 +257,11 @@
 
                 <!-- Networks Behind Peer (for non-overlay clients with site-to-site capability) -->
                 <div v-if="!isOverlayClient && formData.client_type === 'router'">
-                  <label class="block text-sm font-medium text-text mb-2" title="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel.">
+                  <AppTooltip text="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel.">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Networks Behind Peer
                   </label>
+                  </AppTooltip>
                   <textarea
                     v-model="formData.iroutes"
                     rows="3"
@@ -325,6 +329,7 @@ import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import { useToast } from '@/composables/useToast'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   open: {

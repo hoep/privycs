@@ -103,6 +103,7 @@
         </div>
 
         <!-- Refresh Button -->
+        <AppTooltip text="Refresh data">
         <button
           @click="loadAllData()"
           :disabled="isLoading"
@@ -112,7 +113,7 @@
             'hover:bg-surface-secondary',
             'disabled:opacity-50 disabled:cursor-not-allowed'
           ]"
-          title="Refresh data"
+         
         >
           <ArrowPathIcon
             :class="[
@@ -121,6 +122,7 @@
             ]"
           />
         </button>
+        </AppTooltip>
 
         <!-- Adaptive Table Badge (exact match with Analytics) -->
         <AdaptiveTableBadge :metadata="adaptiveMetadata" />
@@ -273,6 +275,7 @@ import SiteHealthRanking from '@/components/servers/SiteHealthRanking.vue'
 import SiteLatencyChart from '@/components/servers/SiteLatencyChart.vue'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 import { apiRequest } from '@/config/api'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // State
 const isLoading = ref(false)

@@ -310,36 +310,44 @@
                   </td>
                   <td class="whitespace-nowrap py-4 pl-3 pr-6 text-right text-sm">
                     <div class="flex items-center justify-end gap-2">
+                      <AppTooltip text="Link to Interface">
                       <button
                         @click="openLinkModal(provider)"
                         class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-2 py-1 text-xs font-semibold text-white hover:bg-primary-500 dark:bg-primary-500 dark:hover:bg-primary-600"
-                        title="Link to Interface"
+                       
                       >
                         <LinkIcon class="h-3 w-3" />
                         Link
                       </button>
+                      </AppTooltip>
+                      <AppTooltip text="Activate Provider">
                       <button
                         @click="activateProvider(provider)"
                         :disabled="provider.status === 'active'"
                         class="inline-flex items-center gap-x-1.5 rounded-md bg-success-600 px-2 py-1 text-xs font-semibold text-white hover:bg-success-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                        title="Activate Provider"
+                       
                       >
                         <PlayIcon class="h-3 w-3" />
                       </button>
+                      </AppTooltip>
+                      <AppTooltip text="Health Check">
                       <button
                         @click="healthCheckProvider(provider)"
                         class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-2 py-1 text-xs font-semibold text-white hover:bg-primary-700"
-                        title="Health Check"
+                       
                       >
                         <HeartIcon class="h-3 w-3" />
                       </button>
+                      </AppTooltip>
+                      <AppTooltip text="Delete Provider">
                       <button
                         @click="confirmDelete(provider)"
                         class="inline-flex items-center gap-x-1.5 rounded-md bg-error-600 px-2 py-1 text-xs font-semibold text-white hover:bg-error-500"
-                        title="Delete Provider"
+                       
                       >
                         <TrashIcon class="h-3 w-3" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </td>
                 </tr>
@@ -419,6 +427,7 @@ import LinkProviderModal from '@/components/overlay/LinkProviderModal.vue'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showConfirm } = useDialog()
 const { showToast } = useToast()

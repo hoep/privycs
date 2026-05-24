@@ -46,10 +46,12 @@
             {{ range.label }}
           </button>
         </div>
+        <AppTooltip text="Refresh">
         <button @click="loadData()" :disabled="loading"
-          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed" title="Refresh">
+          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed">
           <ArrowPathIcon :class="['h-4 w-4 text-text-secondary', { 'animate-spin': loading }]" />
         </button>
+        </AppTooltip>
         <AdaptiveTableBadge :metadata="adaptiveMetadata" />
       </div>
     </div>
@@ -124,6 +126,7 @@ import { TitleComponent, TooltipComponent, LegendComponent, GridComponent } from
 import { useChartTheme } from '@/composables/useChartTheme'
 import { apiRequest } from '@/config/api'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 use([CanvasRenderer, LineChart, BarChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent])
 

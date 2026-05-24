@@ -4,7 +4,61 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.22 (2026-05-24) -- Current Release
+## v0.9.0.36 (2026-05-24) -- Current Release
+
+### Headless-UI sweep, phase 3d-final: 295 tooltips via AST migration
+
+The Vue-template-aware redo of the tooltip-sweep that the regex
+approach broke in v0.9.0.22. **310 `title=""` callsites across 78
+files now wrap their elements in `<AppTooltip>`**; the build stays
+green.
+
+**Tooling:** new Node.js script at `/tmp/migrate_tooltips_ast.mjs`
+(kept for future passes) using:
+- `@vue/compiler-sfc#parse()` to extract the `<template>` block with
+  precise byte offsets
+- `@vue/compiler-dom#parse()` to walk the template AST
+- `magic-string` for surgical source-level edits using AST positions
+  (no AST→source serialisation, which is lossy for Vue templates)
+
+**Safety rules baked into the AST walk:**
+- Only lowercase HTML tags (Vue components are PascalCase — their
+  `title` is a prop)
+- Only static `title="literal"` — `:title="expression"` left alone
+- **SKIP elements with `v-if` / `v-else-if` / `v-else`** — the exact
+  bug the regex attempt missed. Wrapping any branch breaks Vue's
+  chain-must-be-direct-siblings invariant.
+- SKIP empty titles or those containing `"` (would break `text="..."`)
+
+**Result:**
+- 310 tooltips wrapped (78 files)
+- 49 skipped (v-if chain) — left as native `title=""`, build-safe
+- 95 dynamic `:title="..."` — out of scope (would need expression
+  handling)
+- 3 own components (AppTooltip / HelpTooltip / GeolocationTooltip) —
+  excluded
+
+**Import insertion fix:** the v1 import-line regex only matched
+single-line imports, which broke 7 files that had multi-line `import
+{ ... } from '...'` statements (the inserted `import AppTooltip`
+landed mid-statement). Fixed by matching the *last line* of any
+import statement (lines ending in `from '...'`).
+
+**This concludes the entire Headless-UI sweep.** Every architectural
+wrapper exists and is in use. Every replaceable native control has
+been replaced. The only remaining native UI primitives are:
+- 23 native checkboxes (table-row multi-select, scope arrays,
+  form-validation conventions) — Switch is the wrong UX
+- 49 native tooltips in v-if/v-else chains — wrapping breaks Vue
+  template invariants
+- 95 dynamic `:title=` — out of scope (expression-aware handling)
+- 23 color pickers (native browser HSL picker; rebuild deferred)
+- 11 file pickers (native OS file dialog; trigger button is already
+  styled)
+
+---
+
+## v0.9.0.22 (2026-05-24)
 
 ### Headless-UI sweep, phase 3-final: CheckboxGroup + RadioGroup slot
 

@@ -31,6 +31,7 @@ import {
   ChevronDownIcon
 } from '@heroicons/vue/24/outline'
 
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 const route = useRoute()
 const router = useRouter()
 
@@ -470,12 +471,14 @@ watch([protocol, interfaceId], () => {
                     {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
                   </span>
                 </td>
+                <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf actually contains.">
                 <td
                   class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary font-mono"
-                  title="The [Peer] AllowedIPs string the client's downloaded .conf actually contains."
+                 
                 >
                   {{ conn.client_allowed_ips || conn.allowed_ips || conn.virtual_address || 'N/A' }}
                 </td>
+                </AppTooltip>
                 <td class="px-6 py-4 whitespace-nowrap text-sm">
                   <span class="text-success-600 dark:text-success-400">{{ formatTransferBytes(conn.transfer_rx || 0) }}</span>
                   <span class="text-text-secondary"> / </span>

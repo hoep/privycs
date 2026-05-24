@@ -124,13 +124,15 @@
                   >
                     <CheckIcon class="w-4 h-4" />
                   </button>
+                  <AppTooltip text="Dismiss">
                   <button
                     @click="dismissAlert(alert.id)"
                     class="p-1 text-text-tertiary hover:text-error-600 rounded"
-                    title="Dismiss"
+                   
                   >
                     <XMarkIcon class="w-4 h-4" />
                   </button>
+                  </AppTooltip>
                 </div>
               </div>
 
@@ -206,6 +208,7 @@ import {
 } from '@heroicons/vue/24/outline'
 
 import { useRealtimeAlerts } from '@/composables/useRealtimeAlerts'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // Props
 const props = defineProps({

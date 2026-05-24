@@ -526,77 +526,71 @@
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <div class="flex items-center gap-0.5">
                       <!-- Start Button -->
-                      <button
-                        type="button"
-                        @click="startInterface(iface)"
-                        :disabled="iface.status === 'active'"
-                        :class="[
-                          'p-1 rounded-md transition-colors',
-                          iface.status === 'active'
-                            ? 'text-text-muted cursor-not-allowed'
-                            : 'text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-900/20'
-                        ]"
-                        title="Start Interface"
-                      >
-                        <PlayIcon class="h-5 w-5" />
-                      </button>
+                      <AppTooltip text="Start Interface">
+                        <button type="button"
+                          @click="startInterface(iface)"
+                          :disabled="iface.status === 'active'"
+                          :class="[
+                            'p-1 rounded-md transition-colors',
+                            iface.status === 'active'
+                              ? 'text-text-muted cursor-not-allowed'
+                              : 'text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-900/20'
+                          ]">
+                          <PlayIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
 
                       <!-- Stop Button -->
-                      <button
-                        type="button"
-                        @click="stopInterface(iface)"
-                        :disabled="iface.status === 'inactive'"
-                        :class="[
-                          'p-1 rounded-md transition-colors',
-                          iface.status === 'inactive'
-                            ? 'text-text-muted cursor-not-allowed'
-                            : 'text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20'
-                        ]"
-                        title="Stop Interface"
-                      >
-                        <StopIcon class="h-5 w-5" />
-                      </button>
+                      <AppTooltip text="Stop Interface">
+                        <button type="button"
+                          @click="stopInterface(iface)"
+                          :disabled="iface.status === 'inactive'"
+                          :class="[
+                            'p-1 rounded-md transition-colors',
+                            iface.status === 'inactive'
+                              ? 'text-text-muted cursor-not-allowed'
+                              : 'text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20'
+                          ]">
+                          <StopIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
 
                       <!-- Restart Button -->
-                      <button
-                        type="button"
-                        @click="restartInterface(iface)"
-                        class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors"
-                        title="Restart Interface"
-                      >
-                        <ArrowPathIcon class="h-5 w-5" />
-                      </button>
+                      <AppTooltip text="Restart Interface">
+                        <button type="button"
+                          @click="restartInterface(iface)"
+                          class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors">
+                          <ArrowPathIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
 
                       <!-- View Details Button (only for overlay_clients) -->
-                      <button
-                        v-if="iface.interface_role === 'overlay_clients'"
-                        type="button"
-                        @click="viewInterfaceDetails(iface)"
-                        class="p-1 rounded-md text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-900/20 transition-colors"
-                        title="Manage Exit Pool"
-                      >
-                        <EyeIcon class="h-5 w-5" />
-                      </button>
+                      <AppTooltip text="Manage Exit Pool">
+                        <button v-if="iface.interface_role === 'overlay_clients'"
+                          type="button"
+                          @click="viewInterfaceDetails(iface)"
+                          class="p-1 rounded-md text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-900/20 transition-colors">
+                          <EyeIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
 
                       <!-- Edit Button -->
-                      <button
-                        type="button"
-                        @click="openEditModal(iface)"
-                        class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"
-                        title="Edit Interface"
-                      >
-                        <PencilIcon class="h-5 w-5" />
-                      </button>
+                      <AppTooltip text="Edit Interface">
+                        <button type="button"
+                          @click="openEditModal(iface)"
+                          class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors">
+                          <PencilIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
 
                       <!-- Delete Button -->
-                      <button
-                        type="button"
-                        @click="confirmDeleteInterface(iface)"
-                        class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors"
-                        title="Delete Interface"
-                      >
-                        <TrashIcon class="h-5 w-5" />
-                      </button>
+                      <AppTooltip text="Delete Interface">
+                        <button type="button"
+                          @click="confirmDeleteInterface(iface)"
+                          class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors">
+                          <TrashIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
 
                     </div>
                   </td>
@@ -729,74 +723,69 @@
               <div class="-mt-px flex divide-x divide-border/20">
                 <!-- Start Interface -->
                 <div class="flex w-0 flex-1">
-                  <button
-                    type="button"
-                    @click="startInterface(iface)"
-                    :disabled="iface.status === 'active'"
-                    :class="[
-                      'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 rounded-bl-lg transition-colors',
-                      iface.status === 'active'
-                        ? 'text-text-muted cursor-not-allowed'
-                        : 'text-primary-600 dark:text-primary-400 hover:bg-success-50 dark:hover:bg-success-900/20'
-                    ]"
-                    title="Start Interface"
-                  >
-                    <PlayIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
+                  <AppTooltip text="Start Interface">
+                    <button type="button"
+                      @click="startInterface(iface)"
+                      :disabled="iface.status === 'active'"
+                      :class="[
+                        'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 rounded-bl-lg transition-colors',
+                        iface.status === 'active'
+                          ? 'text-text-muted cursor-not-allowed'
+                          : 'text-primary-600 dark:text-primary-400 hover:bg-success-50 dark:hover:bg-success-900/20'
+                      ]">
+                      <PlayIcon class="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Stop Interface -->
                 <div class="-ml-px flex w-0 flex-1">
-                  <button
-                    type="button"
-                    @click="stopInterface(iface)"
-                    :disabled="iface.status === 'inactive'"
-                    :class="[
-                      'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 transition-colors',
-                      iface.status === 'inactive'
-                        ? 'text-text-muted cursor-not-allowed'
-                        : 'text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20'
-                    ]"
-                    title="Stop Interface"
-                  >
-                    <StopIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
+                  <AppTooltip text="Stop Interface">
+                    <button type="button"
+                      @click="stopInterface(iface)"
+                      :disabled="iface.status === 'inactive'"
+                      :class="[
+                        'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 transition-colors',
+                        iface.status === 'inactive'
+                          ? 'text-text-muted cursor-not-allowed'
+                          : 'text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20'
+                      ]">
+                      <StopIcon class="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Restart Interface -->
                 <div class="-ml-px flex w-0 flex-1">
-                  <button
-                    type="button"
-                    @click="restartInterface(iface)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"
-                    title="Restart Interface"
-                  >
-                    <ArrowPathIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
+                  <AppTooltip text="Restart Interface">
+                    <button type="button"
+                      @click="restartInterface(iface)"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors">
+                      <ArrowPathIcon class="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Edit Interface -->
                 <div class="-ml-px flex w-0 flex-1">
-                  <button
-                    type="button"
-                    @click="openEditModal(iface)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                    title="Edit Interface"
-                  >
-                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
+                  <AppTooltip text="Edit Interface">
+                    <button type="button"
+                      @click="openEditModal(iface)"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors">
+                      <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Delete Interface -->
                 <div class="-ml-px flex w-0 flex-1">
-                  <button
-                    type="button"
-                    @click="confirmDeleteInterface(iface)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                    title="Delete Interface"
-                  >
-                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
+                  <AppTooltip text="Delete Interface">
+                    <button type="button"
+                      @click="confirmDeleteInterface(iface)"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
+                      <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </AppTooltip>
                 </div>
               </div>
             </div>

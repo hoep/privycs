@@ -53,20 +53,24 @@
                 </div>
               </div>
               <div class="flex items-center space-x-2">
+                <AppTooltip text="View members">
                 <button
                   @click="viewGroup(group)"
                   class="p-1 text-text-tertiary hover:text-primary-600 dark:hover:text-primary-400"
-                  title="View members"
+                 
                 >
                   <EyeIcon class="h-4 w-4" />
                 </button>
+                </AppTooltip>
+                <AppTooltip text="Delete group">
                 <button
                   @click="deleteGroup(group)"
                   class="p-1 text-text-tertiary hover:text-error-600 dark:hover:text-error-400"
-                  title="Delete group"
+                 
                 >
                   <TrashIcon class="h-4 w-4" />
                 </button>
+                </AppTooltip>
               </div>
             </div>
             <p v-if="group.description" class="text-sm text-text-secondary mt-2">
@@ -271,6 +275,7 @@ import { apiRequest, buildApiUrl } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showConfirm } = useDialog()
 const { showToast } = useToast()

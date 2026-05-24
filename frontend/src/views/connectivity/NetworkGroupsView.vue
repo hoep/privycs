@@ -309,27 +309,33 @@
                   </span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                  <AppTooltip text="Edit group">
                   <button
                     @click="editGroup(group)"
                     class="text-info-600 hover:text-info-900 dark:text-info-400"
-                    title="Edit group"
+                   
                   >
                     <PencilIcon class="h-5 w-5" />
                   </button>
+                  </AppTooltip>
+                  <AppTooltip text="Manage members">
                   <button
                     @click="openManageModal(group)"
                     class="text-secondary-600 hover:text-secondary-900 dark:text-secondary-400"
-                    title="Manage members"
+                   
                   >
                     <UsersIcon class="h-5 w-5" />
                   </button>
+                  </AppTooltip>
+                  <AppTooltip text="Delete group">
                   <button
                     @click="deleteGroup(group)"
                     class="text-error-600 hover:text-error-900 dark:text-error-400"
-                    title="Delete group"
+                   
                   >
                     <TrashIcon class="h-5 w-5" />
                   </button>
+                  </AppTooltip>
                 </td>
               </tr>
             </tbody>
@@ -582,13 +588,15 @@
                               <p class="text-xs text-text-secondary">{{ network.network_cidr || network.cidr }}</p>
                             </div>
                           </div>
+                          <AppTooltip text="Add to group">
                           <button
                             @click="addNetworkToGroup(network)"
                             class="p-1 text-success-600 hover:text-success-700 dark:text-success-400 dark:hover:text-success-300"
-                            title="Add to group"
+                           
                           >
                             <PlusCircleIcon class="h-5 w-5" />
                           </button>
+                          </AppTooltip>
                         </div>
                       </div>
                     </div>
@@ -619,13 +627,15 @@
                               <p class="text-xs text-text-secondary">{{ network.network_cidr || network.cidr }}</p>
                             </div>
                           </div>
+                          <AppTooltip text="Remove from group">
                           <button
                             @click="removeNetworkFromGroup(network)"
                             class="p-1 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300"
-                            title="Remove from group"
+                           
                           >
                             <MinusCircleIcon class="h-5 w-5" />
                           </button>
+                          </AppTooltip>
                         </div>
                       </div>
                     </div>
@@ -680,6 +690,7 @@ import {
   ChartBarIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest, buildApiUrl } from '@/config/api'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showConfirm } = useDialog()
 const { showToast } = useToast()

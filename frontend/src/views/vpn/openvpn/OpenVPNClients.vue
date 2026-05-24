@@ -230,6 +230,7 @@
         <div class="flex items-center space-x-2 flex-wrap gap-2">
           <!-- View Toggle -->
           <nav class="flex space-x-1" aria-label="View toggle">
+            <AppTooltip text="Table View">
             <button
               @click="clientsView = 'table'"
               :class="[
@@ -238,10 +239,12 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Table View"
+             
             >
               <TableCellsIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="Card View">
             <button
               @click="clientsView = 'cards'"
               :class="[
@@ -250,10 +253,11 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Card View"
+             
             >
               <Squares2X2Icon class="h-5 w-5" />
             </button>
+            </AppTooltip>
           </nav>
 
           <!-- Interface Filter -->
@@ -557,14 +561,16 @@
                     <EyeIcon class="h-4 w-4" />
                   </button>
                   <!-- Download Config Button -->
+                  <AppTooltip text="Download config">
                   <button
                     @click="downloadConfig(client)"
                     :disabled="client.certificate_revoked || !client.can_download_config"
                     class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    title="Download config"
+                   
                   >
                     <ArrowDownTrayIcon class="h-4 w-4" />
                   </button>
+                  </AppTooltip>
                   <!-- VPN Exit Routing Button (only for overlay_clients interfaces) -->
                   <button
                     v-if="isOverlayClient(client)"
@@ -574,20 +580,24 @@
                   >
                     <GlobeAltIcon class="h-4 w-4" />
                   </button>
+                  <AppTooltip text="Edit client">
                   <button
                     @click="openEditModal(client)"
                     class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                    title="Edit client"
+                   
                   >
                     <PencilIcon class="h-4 w-4" />
                   </button>
+                  </AppTooltip>
+                  <AppTooltip text="Delete client">
                   <button
                     @click="openDeleteModal(client)"
                     class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                    title="Delete client"
+                   
                   >
                     <TrashIcon class="h-4 w-4" />
                   </button>
+                  </AppTooltip>
                 </td>
               </tr>
             </tbody>
@@ -689,43 +699,50 @@
               <div class="-mt-px flex divide-x divide-border">
                 <!-- Download Config -->
                 <div class="flex w-0 flex-1">
+                  <AppTooltip text="Download Config">
                   <button
                     type="button"
                     @click="downloadConfig(client)"
                     :disabled="client.certificate_revoked || !client.can_download_config"
                     class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    title="Download Config"
+                   
                   >
                     <ArrowDownTrayIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- VPN Exit Routing (only for overlay_clients interfaces) -->
                 <div v-if="isOverlayClient(client)" class="-ml-px flex w-0 flex-1">
+                  <AppTooltip text="VPN Exit Routing">
                   <button
                     type="button"
                     @click="openRoutingConfig(client)"
                     class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
-                    title="VPN Exit Routing"
+                   
                   >
                     <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Edit Client -->
                 <div class="-ml-px flex w-0 flex-1">
+                  <AppTooltip text="Edit Client">
                   <button
                     type="button"
                     @click="openEditModal(client)"
                     class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
-                    title="Edit Client"
+                   
                   >
                     <PencilIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Delete Client -->
                 <div class="-ml-px flex w-0 flex-1">
+                  <AppTooltip text="Delete Client">
                   <button
                     type="button"
                     @click="openDeleteModal(client)"
@@ -733,10 +750,11 @@
                       'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors',
                       isOverlayClient(client) ? '' : 'rounded-br-lg'
                     ]"
-                    title="Delete Client"
+                   
                   >
                     <TrashIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
               </div>
             </div>
@@ -824,6 +842,7 @@
           <div class="flex items-center space-x-2 flex-wrap gap-2">
             <!-- View Toggle -->
             <nav class="flex space-x-1" aria-label="View toggle">
+              <AppTooltip text="Table View">
               <button
                 @click="exitPointsView = 'table'"
                 :class="[
@@ -832,10 +851,12 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Table View"
+               
               >
                 <TableCellsIcon class="h-5 w-5" />
               </button>
+              </AppTooltip>
+              <AppTooltip text="Card View">
               <button
                 @click="exitPointsView = 'cards'"
                 :class="[
@@ -844,10 +865,12 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Card View"
+               
               >
                 <Squares2X2Icon class="h-5 w-5" />
               </button>
+              </AppTooltip>
+              <AppTooltip text="History View">
               <button
                 @click="exitPointsView = 'history'; loadExitPointHistory()"
                 :class="[
@@ -856,10 +879,11 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="History View"
+               
               >
                 <ClockIcon class="h-5 w-5" />
               </button>
+              </AppTooltip>
             </nav>
 
             <!-- Status Filter -->
@@ -1084,20 +1108,24 @@
                     </td>
                     <!-- Actions -->
                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                      <AppTooltip text="Edit Exit Point">
                       <button
                         @click="editExitPoint(exit)"
                         class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
-                        title="Edit Exit Point"
+                       
                       >
                         <PencilIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
+                      <AppTooltip text="Delete Exit Point">
                       <button
                         @click="deleteExitPoint(exit)"
                         class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                        title="Delete Exit Point"
+                       
                       >
                         <TrashIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </td>
                   </tr>
                 </tbody>
@@ -1427,11 +1455,12 @@
           <!-- Stats Cards (clickable to filter) -->
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <!-- Health Changes Card -->
+            <AppTooltip text="Exit-Point Status Changes (healthy/unhealthy/offline)">
             <button
               @click="filterHistoryByEventType('health_change')"
               class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-success-300 dark:hover:border-success-600 cursor-pointer group"
               :class="{ 'ring-2 ring-success-500 border-success-500': historyFilters.eventType === 'health_change' }"
-              title="Exit-Point Status Changes (healthy/unhealthy/offline)"
+             
             >
               <div class="flex items-center">
                 <div class="flex-shrink-0">
@@ -1444,13 +1473,15 @@
                 </div>
               </div>
             </button>
+            </AppTooltip>
 
             <!-- Client Reroutes Card -->
+            <AppTooltip text="Clients rerouted to different exit (when old exit became unhealthy)">
             <button
               @click="filterHistoryByEventType('client_reroute')"
               class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-info-300 dark:hover:border-primary-600 cursor-pointer group"
               :class="{ 'ring-2 ring-primary-500 border-primary-500': historyFilters.eventType === 'client_reroute' }"
-              title="Clients rerouted to different exit (when old exit became unhealthy)"
+             
             >
               <div class="flex items-center">
                 <div class="flex-shrink-0">
@@ -1463,13 +1494,15 @@
                 </div>
               </div>
             </button>
+            </AppTooltip>
 
             <!-- Client Assignments Card -->
+            <AppTooltip text="First-time client assignments to an exit point">
             <button
               @click="filterHistoryByEventType('client_assignment')"
               class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-secondary-300 dark:hover:border-secondary-600 cursor-pointer group"
               :class="{ 'ring-2 ring-secondary-500 border-secondary-500': historyFilters.eventType === 'client_assignment' }"
-              title="First-time client assignments to an exit point"
+             
             >
               <div class="flex items-center">
                 <div class="flex-shrink-0">
@@ -1482,6 +1515,7 @@
                 </div>
               </div>
             </button>
+            </AppTooltip>
           </div>
 
           <!-- Loading State -->
@@ -2357,9 +2391,11 @@
                   <!-- Push Routes -->
                   <div>
                     <div class="flex items-center justify-between mb-2">
-                      <label class="block text-sm font-medium text-text" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                      <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                      <label class="block text-sm font-medium text-text">
                         Push Routes
                       </label>
+                      </AppTooltip>
                       <button
                         type="button"
                         @click.stop="showClientPushRoutesCalculator = true"
@@ -2668,6 +2704,7 @@ import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import { useGeolocation } from '@/composables/useGeolocation'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import { useMassDeleteStore } from '@/stores/massDelete'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // Toast notifications and dialog
 const toast = useToast()

@@ -331,20 +331,24 @@
                 </span>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                <AppTooltip text="Edit network">
                 <button
                   @click="openEditModal(network)"
                   class="text-info-600 hover:text-info-900 dark:text-info-400"
-                  title="Edit network"
+                 
                 >
                   <PencilIcon class="h-5 w-5" />
                 </button>
+                </AppTooltip>
+                <AppTooltip text="Delete network">
                 <button
                   @click="confirmDelete(network)"
                   class="text-error-600 hover:text-error-900 dark:text-error-400"
-                  title="Delete network"
+                 
                 >
                   <TrashIcon class="h-5 w-5" />
                 </button>
+                </AppTooltip>
               </td>
             </tr>
           </tbody>
@@ -595,6 +599,7 @@ import {
   MapPinIcon
 } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showConfirm } = useDialog()
 const { showToast } = useToast()

@@ -247,7 +247,7 @@
                   <!-- Traffic Selectors -->
                   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label class="block text-sm font-medium text-text" title="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">Traffic Selectors (Local)</label>
+                      <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-sm font-medium text-text">Traffic Selectors (Local)</label></AppTooltip>
                       <div class="mt-1">
                         <input
                           v-model="formData.local_ts"
@@ -260,7 +260,7 @@
                     </div>
 
                     <div>
-                      <label class="block text-sm font-medium text-text" title="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">Traffic Selectors (Remote)</label>
+                      <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-sm font-medium text-text">Traffic Selectors (Remote)</label></AppTooltip>
                       <div class="mt-1">
                         <input
                           v-model="formData.remote_ts"
@@ -459,6 +459,7 @@ import { listIPSecTemplates, TEMPLATE_TYPES, AUTH_METHODS } from '@/services/ips
 import { getIPSecCAs, getIPSecCertificates, addIPSecBypassNetwork } from '@/services/ipsecApi'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   open: {

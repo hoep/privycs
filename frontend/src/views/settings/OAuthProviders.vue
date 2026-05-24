@@ -137,20 +137,24 @@
 
           <!-- Right Side: Actions -->
           <div class="flex items-center space-x-2">
+            <AppTooltip text="Edit provider">
             <button
               @click="editProvider(provider)"
               class="inline-flex items-center px-3 py-2 text-sm font-medium text-text-secondary hover:text-text dark:hover:text-text"
-              title="Edit provider"
+             
             >
               <PencilIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="Delete provider">
             <button
               @click="confirmDeleteProvider(provider)"
               class="inline-flex items-center px-3 py-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-error-800 dark:hover:text-error-300"
-              title="Delete provider"
+             
             >
               <TrashIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
           </div>
         </div>
       </div>
@@ -666,6 +670,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import DOMPurify from 'dompurify'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { addToast } = useToast()
 

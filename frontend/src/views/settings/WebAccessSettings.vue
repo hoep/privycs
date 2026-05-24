@@ -155,13 +155,15 @@
                       <ArrowPathIcon v-if="generatingCert === domain.id" class="h-4 w-4 animate-spin" />
                       <ShieldCheckIcon v-else class="h-4 w-4" />
                     </button>
+                    <AppTooltip text="Delete Domain">
                     <button
                       @click="confirmDeleteDomain(domain)"
                       class="p-1.5 rounded-md text-error-600 hover:text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors"
-                      title="Delete Domain"
+                     
                     >
                       <TrashIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                   </div>
                 </td>
               </tr>
@@ -291,6 +293,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { getDomains, createDomain, updateDomain, deleteDomain, generateCert, setupDNS, checkDNSStatus } from '@/services/webAccessApi'
 import type { WebAccessDomain } from '@/services/webAccessApi'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const domains = ref<WebAccessDomain[]>([])
 const loading = ref(true)

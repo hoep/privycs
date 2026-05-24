@@ -124,6 +124,7 @@
         <div class="flex items-center space-x-2 flex-wrap gap-2">
           <!-- Tab Toggle (like view toggle in /vpn/interfaces) -->
           <nav class="flex space-x-1" aria-label="Tab toggle">
+            <AppTooltip text="Certificate Authorities">
             <button
               @click="activeTab = 'cas'"
               :class="[
@@ -132,7 +133,7 @@
                   : 'text-text-secondary hover:text-text',
                 'inline-flex items-center gap-x-1.5 rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Certificate Authorities"
+             
             >
               <LockClosedIcon class="h-5 w-5" />
               <span>CAs</span>
@@ -146,6 +147,8 @@
                 ]"
               >{{ allCAs.length }}</span>
             </button>
+            </AppTooltip>
+            <AppTooltip text="Certificates">
             <button
               @click="activeTab = 'certificates'"
               :class="[
@@ -154,7 +157,7 @@
                   : 'text-text-secondary hover:text-text',
                 'inline-flex items-center gap-x-1.5 rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Certificates"
+             
             >
               <DocumentIcon class="h-5 w-5" />
               <span>Certificates</span>
@@ -168,6 +171,7 @@
                 ]"
               >{{ allCertificates.length }}</span>
             </button>
+            </AppTooltip>
           </nav>
 
           <!-- Search -->
@@ -351,27 +355,33 @@
                   </td>
                   <td class="px-4 py-4 whitespace-nowrap text-right">
                     <div class="flex items-center justify-end space-x-2">
+                      <AppTooltip text="View Details">
                       <button
                         @click="openCADetail(ca)"
                         class="p-1.5 text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-hover rounded-md transition-colors"
-                        title="View Details"
+                       
                       >
                         <EyeIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
+                      <AppTooltip text="Issue Certificate">
                       <button
                         @click="openIssueCertModal(ca)"
                         class="p-1.5 text-text-secondary hover:text-success-600 dark:hover:text-success-400 hover:bg-surface-hover rounded-md transition-colors"
-                        title="Issue Certificate"
+                       
                       >
                         <DocumentPlusIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
+                      <AppTooltip text="Delete CA">
                       <button
                         @click="confirmDeleteCA(ca)"
                         class="p-1.5 text-text-secondary hover:text-error-600 dark:hover:text-error-400 hover:bg-surface-hover rounded-md transition-colors"
-                        title="Delete CA"
+                       
                       >
                         <TrashIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </td>
                 </tr>
@@ -1327,6 +1337,7 @@ import {
   regenerateIPSecCertificate
 } from '@/services/ipsecApi'
 
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 const { showToast } = useToast()
 
 // Active tab (URL-synced via child route path)

@@ -184,13 +184,15 @@
                 </div>
 
                 <!-- Delete Button -->
+                <AppTooltip text="Remove tunnel">
                 <button
                   @click="removeTunnel(tunnel)"
                   class="p-1.5 text-text-tertiary hover:text-error-500 rounded-md hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                  title="Remove tunnel"
+                 
                 >
                   <TrashIcon class="h-4 w-4" />
                 </button>
+                </AppTooltip>
               </div>
             </div>
           </div>
@@ -248,6 +250,7 @@ import { SignalIcon, ArrowRightIcon, PlusIcon, TrashIcon } from '@heroicons/vue/
 import { useToast } from '@/composables/useToast'
 import { getTCPTunnels, createTCPTunnel, updateTCPTunnel, deleteTCPTunnel } from '@/services/natTraversalApi'
 import { getInterfaces } from '@/services/interfacesApi'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   serverId: {

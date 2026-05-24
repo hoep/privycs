@@ -207,6 +207,7 @@
         <div class="flex items-center space-x-2 flex-wrap gap-2">
           <!-- View Toggle (FIRST) -->
           <nav class="flex space-x-1" aria-label="View toggle">
+            <AppTooltip text="Table View">
             <button
               @click="viewMode = 'table'"
               :class="[
@@ -215,10 +216,12 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Table View"
+             
             >
               <TableCellsIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="Card View">
             <button
               @click="viewMode = 'cards'"
               :class="[
@@ -227,10 +230,12 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Card View"
+             
             >
               <Squares2X2Icon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="Geo View">
             <button
               @click="viewMode = 'geo'"
               :class="[
@@ -239,10 +244,12 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Geo View"
+             
             >
               <MapIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="History">
             <button
               @click="viewMode = 'history'; loadHistory()"
               :class="[
@@ -251,10 +258,11 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="History"
+             
             >
               <ClockIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
           </nav>
 
           <!-- Search -->
@@ -409,22 +417,26 @@
               </div>
               <div v-if="totalPages > 1" class="flex items-center space-x-2">
                 <span class="text-sm text-text-secondary">{{ currentPage }} / {{ totalPages }}</span>
+                <AppTooltip text="Previous page">
                 <button
                   @click="currentPage = Math.max(1, currentPage - 1)"
                   :disabled="currentPage <= 1"
                   class="p-1.5 rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  title="Previous page"
+                 
                 >
                   <ChevronLeftIcon class="h-5 w-5" />
                 </button>
+                </AppTooltip>
+                <AppTooltip text="Next page">
                 <button
                   @click="currentPage = Math.min(totalPages, currentPage + 1)"
                   :disabled="currentPage >= totalPages"
                   class="p-1.5 rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  title="Next page"
+                 
                 >
                   <ChevronRightIcon class="h-5 w-5" />
                 </button>
+                </AppTooltip>
               </div>
             </div>
           </div>
@@ -579,13 +591,15 @@
                     </div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-right">
+                    <AppTooltip text="Edit exit point">
                     <button
                       @click="handleExitPointClick(exit)"
                       class="text-primary-600 hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-                      title="Edit exit point"
+                     
                     >
                       <PencilIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                   </td>
                 </tr>
               </tbody>
@@ -627,22 +641,26 @@
           </div>
           <div v-if="totalPages > 1" class="flex items-center space-x-2">
             <span class="text-sm text-text-secondary">{{ currentPage }} / {{ totalPages }}</span>
+            <AppTooltip text="Previous page">
             <button
               @click="currentPage = Math.max(1, currentPage - 1)"
               :disabled="currentPage <= 1"
               class="p-1.5 rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              title="Previous page"
+             
             >
               <ChevronLeftIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="Next page">
             <button
               @click="currentPage = Math.min(totalPages, currentPage + 1)"
               :disabled="currentPage >= totalPages"
               class="p-1.5 rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              title="Next page"
+             
             >
               <ChevronRightIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
           </div>
         </div>
 
@@ -730,14 +748,16 @@
               <div class="-mt-px flex divide-x divide-border/20">
                 <!-- Edit -->
                 <div class="flex w-0 flex-1">
+                  <AppTooltip text="Edit Exit Point">
                   <button
                     type="button"
                     @click="handleExitPointClick(exit)"
                     class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
-                    title="Edit Exit Point"
+                   
                   >
                     <PencilIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
               </div>
             </div>
@@ -873,11 +893,12 @@
         <!-- Stats Cards - Clickable to filter table -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           <!-- Health Changes Card -->
+          <AppTooltip text="Exit-Point Status Changes (healthy/unhealthy/offline)">
           <button
             @click="filterByEventType('health_change')"
             class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-success-300 dark:hover:border-success-600 cursor-pointer group"
             :class="{ 'ring-2 ring-success-500 border-success-500': historyFilters.eventType === 'health_change' }"
-            title="Exit-Point Status Changes (healthy/unhealthy/offline)"
+           
           >
             <div class="flex items-center">
               <div class="flex-shrink-0">
@@ -890,13 +911,15 @@
               </div>
             </div>
           </button>
+          </AppTooltip>
 
           <!-- Client Reroutes Card -->
+          <AppTooltip text="Clients rerouted to different exit (when old exit became unhealthy)">
           <button
             @click="filterByEventType('client_reroute')"
             class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-primary-300 dark:hover:border-primary-600 cursor-pointer group"
             :class="{ 'ring-2 ring-primary-500 border-primary-500': historyFilters.eventType === 'client_reroute' }"
-            title="Clients rerouted to different exit (when old exit became unhealthy)"
+           
           >
             <div class="flex items-center">
               <div class="flex-shrink-0">
@@ -909,13 +932,15 @@
               </div>
             </div>
           </button>
+          </AppTooltip>
 
           <!-- Client Assignments Card -->
+          <AppTooltip text="First-time client assignments to an exit point">
           <button
             @click="filterByEventType('client_assignment')"
             class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-secondary-300 dark:hover:border-secondary-600 cursor-pointer group"
             :class="{ 'ring-2 ring-secondary-500 border-secondary-500': historyFilters.eventType === 'client_assignment' }"
-            title="First-time client assignments to an exit point"
+           
           >
             <div class="flex items-center">
               <div class="flex-shrink-0">
@@ -928,6 +953,7 @@
               </div>
             </div>
           </button>
+          </AppTooltip>
         </div>
 
         <!-- Loading State -->
@@ -1210,6 +1236,7 @@ import { apiRequest } from '@/config/api'
 import { getInterfaces } from '@/services/interfacesApi'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 import * as overlayApi from '@/services/overlayApi'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // Router and Toast
 const router = useRouter()

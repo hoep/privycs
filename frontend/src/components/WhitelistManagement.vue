@@ -157,20 +157,24 @@
                 <div class="text-sm text-text">{{ entry.reason || '—' }}</div>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                <AppTooltip text="Edit entry">
                 <button
                   @click="openEditModal(entry)"
                   class="inline-flex items-center p-2 text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors mr-2"
-                  title="Edit entry"
+                 
                 >
                   <PencilIcon class="h-4 w-4" />
                 </button>
+                </AppTooltip>
+                <AppTooltip text="Delete entry">
                 <button
                   @click="openDeleteModal(entry)"
                   class="inline-flex items-center p-2 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-                  title="Delete entry"
+                 
                 >
                   <TrashIcon class="h-4 w-4" />
                 </button>
+                </AppTooltip>
               </td>
             </tr>
           </tbody>
@@ -473,6 +477,7 @@ import {
   validateIPOrCIDR
 } from '../services/whitelistApi'
 import { useToast } from '../composables/useToast'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   agents: {

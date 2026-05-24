@@ -593,14 +593,16 @@
               </div>
             </div>
             <div v-else class="min-w-[80px]"></div>
+            <AppTooltip text="Remove parameter">
             <button
               @click="removeSysctlParam(index)"
               type="button"
               class="p-2 text-text-tertiary hover:text-error-600 dark:hover:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
-              title="Remove parameter"
+             
             >
               <XMarkIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
           </div>
           <p v-if="systemConfigData.sysctl.length === 0" class="text-sm text-text-tertiary italic text-center py-4">
             No sysctl parameters configured. Select a profile template above or add parameters manually.
@@ -652,6 +654,7 @@ import { SYSCTL_PROFILES, getRecommendedProfile, profileToSysctlArray } from '@/
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { useToast } from '@/composables/useToast'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const toast = useToast()
 

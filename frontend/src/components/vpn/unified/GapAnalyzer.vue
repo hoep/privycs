@@ -48,16 +48,20 @@
           </div>
           <div class="flex items-center gap-2 flex-shrink-0">
             <template v-if="a.kind === 'pair'">
+              <AppTooltip text="Overwrite the Clone peer to match Parent">
               <button type="button" @click="openSync(a, 'toClone')"
-                title="Overwrite the Clone peer to match Parent"
+               
                 class="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-medium bg-primary-600 hover:bg-primary-700 text-white transition-colors">
                 Sync → Clone
               </button>
+              </AppTooltip>
+              <AppTooltip text="Overwrite the Parent peer to match Clone">
               <button type="button" @click="openSync(a, 'toParent')"
-                title="Overwrite the Parent peer to match Clone"
+               
                 class="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-medium bg-surface-tertiary hover:bg-surface-secondary text-text transition-colors">
                 Sync → Parent
               </button>
+              </AppTooltip>
             </template>
             <button v-else type="button" @click="openSync(a, 'clone')"
               :title="`Clone this peer onto ${a.targetLabel} (IPs re-homed into its subnet)`"
@@ -152,13 +156,15 @@
             <span :class="[existingTwin.autosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
           </Switch>
           <span class="text-sm text-text">Autosync</span>
+          <AppTooltip text="Remove the twin link. Clone interface and its peers/clients are kept and become editable again.">
           <button type="button" :disabled="twinBusy" @click="unlinkExisting"
-            title="Remove the twin link. Clone interface and its peers/clients are kept and become editable again."
+           
             :class="[twinBusy ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-error-600 hover:bg-error-700 text-white',
               'inline-flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors']">
             <ArrowPathIcon v-if="twinBusy" class="h-4 w-4 mr-2 animate-spin" />
             Unlink twin
           </button>
+          </AppTooltip>
         </div>
 
         <!-- Not linked: marry the selected pair -->
@@ -167,13 +173,15 @@
             <span :class="[marryAutosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
           </Switch>
           <span class="text-sm text-text">Autosync</span>
+          <AppTooltip text="Marry these two interfaces: clone becomes a managed read-only mirror of parent">
           <button type="button" :disabled="!canCompare || marryBusy" @click="linkAsTwin"
-            title="Marry these two interfaces: clone becomes a managed read-only mirror of parent"
+           
             :class="[!canCompare || marryBusy ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700 text-white',
               'inline-flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors']">
             <ArrowPathIcon v-if="marryBusy" class="h-4 w-4 mr-2 animate-spin" />
             Link as digital twin
           </button>
+          </AppTooltip>
         </div>
 
         <p v-if="errorMessage" class="text-sm text-error-600 dark:text-error-400 ml-auto">{{ errorMessage }}</p>
@@ -370,6 +378,7 @@ import {
 import { getInterfaces, getInterface } from '@/services/interfacesApi'
 import { apiRequest } from '@/config/api'
 import { listPeerBypassNetworks, listPeerExcludedNetworks } from '@/services/overlayClientRoutingApi'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const allInterfaces = ref([])
 const selectedParentId = ref(null)

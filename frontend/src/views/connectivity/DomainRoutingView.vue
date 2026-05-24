@@ -386,22 +386,30 @@
                         </td>
                         <td class="px-6 py-4 text-right">
                           <div class="flex items-center justify-end space-x-1">
-                            <button @click="openEditRuleModal(group)" class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors" title="Edit">
+                            <AppTooltip text="Edit">
+                            <button @click="openEditRuleModal(group)" class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors">
                               <PencilIcon class="w-4 h-4" />
                             </button>
-                            <button @click="syncGroupToAgent(group.id)" class="p-1.5 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors" title="Sync">
+                            </AppTooltip>
+                            <AppTooltip text="Sync">
+                            <button @click="syncGroupToAgent(group.id)" class="p-1.5 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors">
                               <ArrowPathIcon class="w-4 h-4" />
                             </button>
+                            </AppTooltip>
+                            <AppTooltip text="Test routing rules">
                             <button @click="runTestGroup(group)"
                               :disabled="testingGroupId === group.id"
                               class="p-1.5 rounded-md text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-900/20 transition-colors"
-                              title="Test routing rules">
+                             >
                               <BeakerIcon v-if="testingGroupId !== group.id" class="w-4 h-4" />
                               <ArrowPathIcon v-else class="w-4 h-4 animate-spin" />
                             </button>
-                            <button @click="confirmDeleteGroup(group)" class="p-1.5 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors" title="Delete">
+                            </AppTooltip>
+                            <AppTooltip text="Delete">
+                            <button @click="confirmDeleteGroup(group)" class="p-1.5 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors">
                               <TrashIcon class="w-4 h-4" />
                             </button>
+                            </AppTooltip>
                           </div>
                         </td>
                       </tr>
@@ -566,9 +574,11 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-right">
                           <div class="flex items-center justify-end space-x-1">
-                            <button @click="openEditTemplateModal(tmpl)" class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors" title="Edit">
+                            <AppTooltip text="Edit">
+                            <button @click="openEditTemplateModal(tmpl)" class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors">
                               <PencilIcon class="w-4 h-4" />
                             </button>
+                            </AppTooltip>
                             <button v-if="!tmpl.is_builtin" @click="confirmDeleteTemplate(tmpl)" class="p-1.5 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors" title="Delete">
                               <TrashIcon class="w-4 h-4" />
                             </button>
@@ -1082,6 +1092,7 @@ import { useToast } from '@/composables/useToast'
 import { useWebSocket } from '@/composables/useWebSocket'
 import domainRoutingApi from '@/services/domainRoutingApi'
 import { getUnifiedExits, getUnifiedExitsForUI } from '@/services/openvpnOverlayApi'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { addToast } = useToast()
 const { on: wsOn } = useWebSocket()

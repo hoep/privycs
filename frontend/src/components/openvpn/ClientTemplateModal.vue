@@ -205,9 +205,11 @@
                     <!-- Push Routes -->
                     <div>
                       <div class="flex items-center justify-between mb-1">
-                        <label for="push-routes" class="block text-sm font-medium text-text" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                        <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                        <label for="push-routes" class="block text-sm font-medium text-text">
                           Push Routes
                         </label>
+                        </AppTooltip>
                         <button type="button" @click.stop="showCalculator = true"
                           class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500">
                           <CalculatorIcon class="h-4 w-4" />
@@ -225,9 +227,11 @@
 
                     <!-- Networks Behind Peer -->
                     <div>
-                      <label for="iroute" class="block text-sm font-medium text-text" title="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel.">
+                      <AppTooltip text="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel.">
+                      <label for="iroute" class="block text-sm font-medium text-text">
                         Networks Behind Peer
                       </label>
+                      </AppTooltip>
                       <NetworkSelector
                         v-model="formData.iroute"
                         placeholder="e.g., 192.168.100.0/24"
@@ -240,9 +244,11 @@
 
                   <!-- DNS Servers (hidden for overlay_providers) -->
                   <div v-if="!isProviderInterface">
-                    <label for="push-dns" class="block text-sm font-medium text-text" title="DNS servers pushed to the client for name resolution through the VPN tunnel.">
+                    <AppTooltip text="DNS servers pushed to the client for name resolution through the VPN tunnel.">
+                    <label for="push-dns" class="block text-sm font-medium text-text">
                       DNS Servers
                     </label>
+                    </AppTooltip>
                     <input
                       id="push-dns"
                       v-model="formData.push_dns"
@@ -398,6 +404,7 @@ import { getOpenVPNInterfaces } from '../../services/openvpnApi'
 import { createClientTemplate, updateClientTemplate } from '../../services/openvpnClientTemplatesApi'
 import { useToast } from '../../composables/useToast'
 import ThemedSelect from '../ui/ThemedSelect.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const clientTypeOptions = [
   { value: 'standard', label: 'Standard (Remote Access)' },

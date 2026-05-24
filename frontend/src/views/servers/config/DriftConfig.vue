@@ -119,30 +119,36 @@
 
             <!-- Action Buttons -->
             <div class="ml-4 flex flex-col space-y-2">
+              <AppTooltip text="Revert to desired state">
               <button
                 @click="resolveDrift(drift.id, 'reverted')"
                 :disabled="isResolving === drift.id"
                 class="px-3 py-2 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors border border-primary-200 dark:border-primary-800 disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Revert to desired state"
+               
               >
                 {{ isResolving === drift.id ? 'Reverting...' : 'Revert' }}
               </button>
+              </AppTooltip>
+              <AppTooltip text="Accept actual value and update desired state">
               <button
                 @click="resolveDrift(drift.id, 'accepted_update_desired')"
                 :disabled="isResolving === drift.id"
                 class="px-3 py-2 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-success-50 dark:hover:bg-success-900/20 rounded-md transition-colors border border-primary-200 dark:border-primary-800 disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Accept actual value and update desired state"
+               
               >
                 {{ isResolving === drift.id ? 'Accepting...' : 'Accept' }}
               </button>
+              </AppTooltip>
+              <AppTooltip text="Ignore this drift">
               <button
                 @click="resolveDrift(drift.id, 'ignored')"
                 :disabled="isResolving === drift.id"
                 class="px-3 py-2 text-xs font-medium text-text-tertiary hover:bg-surface-hover rounded-md transition-colors border border-border disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Ignore this drift"
+               
               >
                 {{ isResolving === drift.id ? 'Ignoring...' : 'Ignore' }}
               </button>
+              </AppTooltip>
             </div>
           </div>
         </div>
@@ -156,6 +162,7 @@ import { ref, onMounted } from 'vue'
 import { CheckCircleIcon, ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps<{
   serverId: string

@@ -199,7 +199,7 @@
                 <!-- Split Tunnel Networks (conditional) -->
                 <div v-if="tunnelMode === 'split'" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label class="block text-sm font-medium text-text" title="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">Traffic Selectors (Local)</label>
+                    <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-sm font-medium text-text">Traffic Selectors (Local)</label></AppTooltip>
                     <input
                       v-model="localTsInput"
                       type="text"
@@ -208,7 +208,7 @@
                     />
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text" title="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">Traffic Selectors (Remote)</label>
+                    <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-sm font-medium text-text">Traffic Selectors (Remote)</label></AppTooltip>
                     <input
                       v-model="remoteTsInput"
                       type="text"
@@ -293,6 +293,7 @@ import { useToast } from '@/composables/useToast'
 import { createIPSecTemplate } from '@/services/ipsecTemplatesApi'
 import { listIPSecInterfaces } from '@/services/ipsecApi'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   open: {

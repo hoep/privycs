@@ -82,6 +82,7 @@
     <!-- View Mode Toggle -->
     <div class="flex items-center justify-between mb-6">
       <nav class="flex space-x-1" aria-label="View toggle">
+        <AppTooltip text="Map + Table">
         <button
           @click="viewMode = 'both'"
           :class="[
@@ -90,10 +91,12 @@
               : 'text-text-secondary hover:text-text',
             'rounded-md px-3 py-2 text-sm font-medium'
           ]"
-          title="Map + Table"
+         
         >
           <Square3Stack3DIcon class="h-5 w-5" />
         </button>
+        </AppTooltip>
+        <AppTooltip text="Map Only">
         <button
           @click="viewMode = 'map'"
           :class="[
@@ -102,10 +105,12 @@
               : 'text-text-secondary hover:text-text',
             'rounded-md px-3 py-2 text-sm font-medium'
           ]"
-          title="Map Only"
+         
         >
           <MapIcon class="h-5 w-5" />
         </button>
+        </AppTooltip>
+        <AppTooltip text="Table Only">
         <button
           @click="viewMode = 'table'"
           :class="[
@@ -114,10 +119,12 @@
               : 'text-text-secondary hover:text-text',
             'rounded-md px-3 py-2 text-sm font-medium'
           ]"
-          title="Table Only"
+         
         >
           <TableCellsIcon class="h-5 w-5" />
         </button>
+        </AppTooltip>
+        <AppTooltip text="Health Status">
         <button
           @click="viewMode = 'health'"
           :class="[
@@ -126,10 +133,11 @@
               : 'text-text-secondary hover:text-text',
             'rounded-md px-3 py-2 text-sm font-medium'
           ]"
-          title="Health Status"
+         
         >
           <HeartIcon class="h-5 w-5" />
         </button>
+        </AppTooltip>
       </nav>
       <button
         @click="loadProviders"
@@ -251,28 +259,34 @@
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
                 <div class="flex items-center justify-end gap-1">
+                  <AppTooltip text="Activate">
                   <button
                     @click="activateProvider(provider)"
                     :disabled="provider.is_active"
                     class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-primary-100 dark:bg-primary-900/30 text-success-700 dark:text-success-400 hover:bg-success-200 disabled:opacity-50"
-                    title="Activate"
+                   
                   >
                     <PlayIcon class="h-3.5 w-3.5" />
                   </button>
+                  </AppTooltip>
+                  <AppTooltip text="Health Check">
                   <button
                     @click="healthCheckProvider(provider)"
                     class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-primary-100 dark:bg-primary-900/30 text-info-700 dark:text-info-400 hover:bg-info-200"
-                    title="Health Check"
+                   
                   >
                     <HeartIcon class="h-3.5 w-3.5" />
                   </button>
+                  </AppTooltip>
+                  <AppTooltip text="Delete">
                   <button
                     @click="deleteProvider(provider)"
                     class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-primary-100 dark:bg-primary-900/30 text-error-700 dark:text-error-400 hover:bg-error-200"
-                    title="Delete"
+                   
                   >
                     <TrashIcon class="h-3.5 w-3.5" />
                   </button>
+                  </AppTooltip>
                 </div>
               </td>
             </tr>
@@ -429,6 +443,7 @@ import AppListbox from '@/components/ui/AppListbox.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import OverlayExitPointsGeoGraph from './OverlayExitPointsGeoGraph.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showConfirm } = useDialog()
 const { showToast } = useToast()

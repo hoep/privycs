@@ -120,6 +120,7 @@
       <!-- View Mode Toggle (Below Stats Cards - Left Aligned) -->
       <div class="mb-6">
         <nav class="flex space-x-1" aria-label="View toggle">
+          <AppTooltip text="Map + Table">
           <button
             @click="viewMode = 'both'"
             :class="[
@@ -128,10 +129,12 @@
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
-            title="Map + Table"
+           
           >
             <Square3Stack3DIcon class="h-5 w-5" />
           </button>
+          </AppTooltip>
+          <AppTooltip text="Map Only">
           <button
             @click="viewMode = 'map'"
             :class="[
@@ -140,10 +143,12 @@
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
-            title="Map Only"
+           
           >
             <MapIcon class="h-5 w-5" />
           </button>
+          </AppTooltip>
+          <AppTooltip text="Table Only">
           <button
             @click="viewMode = 'list'"
             :class="[
@@ -152,10 +157,11 @@
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
-            title="Table Only"
+           
           >
             <TableCellsIcon class="h-5 w-5" />
           </button>
+          </AppTooltip>
         </nav>
       </div>
 
@@ -316,20 +322,24 @@
                       </td>
                       <td class="whitespace-nowrap px-3 py-4 text-sm text-right">
                         <div class="flex items-center justify-end gap-1">
+                          <AppTooltip text="Manage VPN Exit Routing">
                           <button
                             @click="handleManageRouting(conn)"
                             class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded"
-                            title="Manage VPN Exit Routing"
+                           
                           >
                             <GlobeAltIcon class="h-4 w-4" />
                           </button>
+                          </AppTooltip>
+                          <AppTooltip text="Change Exit Point">
                           <button
                             @click="handleChangeExit(conn)"
                             class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
-                            title="Change Exit Point"
+                           
                           >
                             <ArrowPathIcon class="h-4 w-4" />
                           </button>
+                          </AppTooltip>
                         </div>
                       </td>
                     </tr>
@@ -483,20 +493,24 @@
                     </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm text-right">
                       <div class="flex items-center justify-end gap-1">
+                        <AppTooltip text="Manage VPN Exit Routing">
                         <button
                           @click="handleManageRouting(conn)"
                           class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded"
-                          title="Manage VPN Exit Routing"
+                         
                         >
                           <GlobeAltIcon class="h-4 w-4" />
                         </button>
+                        </AppTooltip>
+                        <AppTooltip text="Change Exit Point">
                         <button
                           @click="handleChangeExit(conn)"
                           class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
-                          title="Change Exit Point"
+                         
                         >
                           <ArrowPathIcon class="h-4 w-4" />
                         </button>
+                        </AppTooltip>
                       </div>
                     </td>
                   </tr>
@@ -574,6 +588,7 @@ import { getOpenVPNClients } from '@/services/openvpnApi'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // View mode
 const viewMode = ref('both')

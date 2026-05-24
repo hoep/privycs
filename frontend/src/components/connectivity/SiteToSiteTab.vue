@@ -51,11 +51,13 @@
                 ]"></span>
                 <span>{{ link.status }}</span>
               </span>
+              <AppTooltip text="Delete link">
               <button @click="confirmDelete(link)"
                 class="inline-flex items-center text-error-500 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 transition-colors p-1"
-                title="Delete link">
+               >
                 <TrashIcon class="h-4 w-4" />
               </button>
+              </AppTooltip>
             </div>
           </div>
 
@@ -115,6 +117,7 @@ import {
 import SiteToSiteLinkWizard from '@/components/connectivity/SiteToSiteLinkWizard.vue'
 import { listLinks, deleteLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const emit = defineEmits(['count-updated'])
 

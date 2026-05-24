@@ -461,19 +461,25 @@
               <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ formatDate(backup.created_at) }}</td>
               <td class="px-6 py-4 text-right">
                 <div class="flex items-center justify-end space-x-1">
-                  <button @click="downloadBackup(backup.name)" :disabled="downloadingFiles[backup.name]" title="Download"
+                  <AppTooltip text="Download">
+                  <button @click="downloadBackup(backup.name)" :disabled="downloadingFiles[backup.name]"
                     class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-hover transition-colors disabled:opacity-50">
                     <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-primary-600 border-t-transparent" />
                     <ArrowDownTrayIcon v-else class="h-4 w-4" />
                   </button>
-                  <button @click="confirmRestore(backup.name)" title="Restore database from this backup"
+                  </AppTooltip>
+                  <AppTooltip text="Restore database from this backup">
+                  <button @click="confirmRestore(backup.name)"
                     class="p-1.5 rounded-md text-warning-600 hover:text-warning-700 hover:bg-warning-50 dark:hover:bg-warning-900/20 transition-colors">
                     <ArrowUturnLeftIcon class="h-4 w-4" />
                   </button>
-                  <button @click="confirmDelete(backup.name)" title="Delete this backup"
+                  </AppTooltip>
+                  <AppTooltip text="Delete this backup">
+                  <button @click="confirmDelete(backup.name)"
                     class="p-1.5 rounded-md text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
                     <TrashIcon class="h-4 w-4" />
                   </button>
+                  </AppTooltip>
                 </div>
               </td>
             </tr>
@@ -642,15 +648,19 @@
                 <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ formatDate(backup.created_at) }}</td>
                 <td class="px-6 py-4 text-right">
                   <div class="flex items-center justify-end space-x-1">
-                    <button @click="downloadGatewayBackup(backup.name)" :disabled="downloadingFiles[backup.name]" title="Download"
+                    <AppTooltip text="Download">
+                    <button @click="downloadGatewayBackup(backup.name)" :disabled="downloadingFiles[backup.name]"
                       class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-hover transition-colors disabled:opacity-50">
                       <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-secondary-600 border-t-transparent" />
                       <ArrowDownTrayIcon v-else class="h-4 w-4" />
                     </button>
-                    <button @click="confirmGatewayDelete(backup.name)" title="Delete this backup"
+                    </AppTooltip>
+                    <AppTooltip text="Delete this backup">
+                    <button @click="confirmGatewayDelete(backup.name)"
                       class="p-1.5 rounded-md text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
                       <TrashIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                   </div>
                 </td>
               </tr>
@@ -820,19 +830,25 @@
                 <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ formatDate(backup.created_at) }}</td>
                 <td class="px-6 py-4 text-right">
                   <div class="flex items-center justify-end space-x-1">
-                    <button @click="downloadAgentBackup(backup.name, backup.agent_id)" :disabled="downloadingFiles[backup.name]" title="Download from agent"
+                    <AppTooltip text="Download from agent">
+                    <button @click="downloadAgentBackup(backup.name, backup.agent_id)" :disabled="downloadingFiles[backup.name]"
                       class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-hover transition-colors disabled:opacity-50">
                       <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-success-600 border-t-transparent" />
                       <ArrowDownTrayIcon v-else class="h-4 w-4" />
                     </button>
-                    <button @click="confirmAgentRestore(backup.name, backup.agent_id)" title="Restore config on agent"
+                    </AppTooltip>
+                    <AppTooltip text="Restore config on agent">
+                    <button @click="confirmAgentRestore(backup.name, backup.agent_id)"
                       class="p-1.5 rounded-md text-warning-600 hover:text-warning-700 hover:bg-warning-50 dark:hover:bg-warning-900/20 transition-colors">
                       <ArrowUturnLeftIcon class="h-4 w-4" />
                     </button>
-                    <button @click="confirmAgentDelete(backup.name, backup.agent_id)" title="Delete from agent"
+                    </AppTooltip>
+                    <AppTooltip text="Delete from agent">
+                    <button @click="confirmAgentDelete(backup.name, backup.agent_id)"
                       class="p-1.5 rounded-md text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
                       <TrashIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                   </div>
                 </td>
               </tr>
@@ -908,6 +924,7 @@ import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showToast } = useToast()
 

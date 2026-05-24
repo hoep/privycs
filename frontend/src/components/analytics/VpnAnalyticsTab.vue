@@ -27,10 +27,12 @@
             {{ option.label }}
           </button>
         </div>
+        <AppTooltip text="Refresh">
         <button @click="loadMetrics()" :disabled="isLoading"
-          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed" title="Refresh">
+          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed">
           <ArrowPathIcon :class="['h-4 w-4 text-text-secondary', { 'animate-spin': isLoading }]" />
         </button>
+        </AppTooltip>
         <AdaptiveTableBadge :metadata="adaptiveMetadata" />
       </div>
     </div>
@@ -283,6 +285,7 @@ import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { getVpnMetrics, getVpnTraffic, getVpnPeers } from '@/services/analyticsApi'
 import { apiRequest } from '@/config/api'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   agentId: {

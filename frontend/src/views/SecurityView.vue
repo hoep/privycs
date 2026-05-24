@@ -467,14 +467,16 @@
                         {{ formatExpiry(decision.expires_at) }}
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <AppTooltip text="Delete ban">
                         <button
                           @click="deleteManualBan(decision)"
                           class="inline-flex items-center px-3 py-1.5 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-                          title="Delete ban"
+                         
                         >
                           <TrashIcon class="h-4 w-4 mr-1.5" />
                           Delete
                         </button>
+                        </AppTooltip>
                       </td>
                     </tr>
                   </tbody>
@@ -2291,6 +2293,7 @@ import { useThreatIntel } from '@/composables/useThreatIntel'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useAlertLoader } from '@/composables/useAlertLoader'
 import { useChartThemeStore } from '@/stores/chartTheme'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const router = useRouter()
 const route = useRoute()

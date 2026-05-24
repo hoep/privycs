@@ -38,11 +38,13 @@
                 title="Download config">
                 <ArrowDownTrayIcon class="w-5 h-5" />
               </button>
+              <AppTooltip text="Remove device">
               <button @click="confirmDelete(device)"
                 class="p-2 text-error-500 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-                title="Remove device">
+               >
                 <TrashIcon class="w-5 h-5" />
               </button>
+              </AppTooltip>
             </div>
           </div>
         </div>
@@ -82,6 +84,7 @@ import { DevicePhoneMobileIcon, TrashIcon, ArrowDownTrayIcon } from '@heroicons/
 import { TransitionRoot, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import PortalSidebar from '@/components/layout/PortalSidebar.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const loading = ref(true)
 const devices = ref([])

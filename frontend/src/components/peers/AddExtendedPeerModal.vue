@@ -517,10 +517,12 @@
                   <!-- Allowed IPs - shown for standard interfaces and overlay_clients (not routing with split) -->
                   <div v-if="!isOverlayProviderInterface && !(isRoutingInterface && formData.tunnel_type === 'split')">
                     <div class="flex items-center justify-between">
-                      <label class="block text-sm font-medium text-text" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">
+                      <AppTooltip text="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">
+                      <label class="block text-sm font-medium text-text">
                         Allowed IPs
                         <span class="text-xs text-text-tertiary">(Comma-separated)</span>
                       </label>
+                      </AppTooltip>
                       <button
                         type="button"
                         @click="showAllowedIpsGenerator = true"
@@ -634,6 +636,7 @@ import PeerObfuscationOverrideSection from '@/components/peers/PeerObfuscationOv
 import { apiRequest } from '@/config/api.js'
 import { addPeerBypassNetwork, addPeerExcludedNetwork } from '@/services/overlayClientRoutingApi.js'
 import { listPeerTemplates } from '@/services/peerTemplatesApi.js'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 interface WireguardInterface {
   id: number

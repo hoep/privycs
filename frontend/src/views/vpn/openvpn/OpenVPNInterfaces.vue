@@ -131,6 +131,7 @@
         <div class="flex items-center space-x-2 flex-wrap gap-2">
           <!-- View Toggle -->
           <nav class="flex space-x-1" aria-label="View toggle">
+            <AppTooltip text="Table View">
             <button
               @click="viewMode = 'table'"
               :class="[
@@ -139,10 +140,12 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Table View"
+             
             >
               <TableCellsIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="Card View">
             <button
               @click="viewMode = 'cards'"
               :class="[
@@ -151,10 +154,11 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Card View"
+             
             >
               <Squares2X2Icon class="h-5 w-5" />
             </button>
+            </AppTooltip>
           </nav>
 
           <!-- Search -->
@@ -418,6 +422,7 @@
                 <td class="whitespace-nowrap px-3 py-4 text-sm text-right">
                   <div class="flex items-center justify-end gap-0.5">
                     <!-- Start Button -->
+                    <AppTooltip text="Start Interface">
                     <button
                       type="button"
                       @click="startInterface(iface)"
@@ -428,12 +433,14 @@
                           ? 'text-text-secondary cursor-not-allowed'
                           : 'text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-900/20'
                       ]"
-                      title="Start Interface"
+                     
                     >
                       <PlayIcon class="h-5 w-5" />
                     </button>
+                    </AppTooltip>
 
                     <!-- Stop Button -->
+                    <AppTooltip text="Stop Interface">
                     <button
                       type="button"
                       @click="stopInterface(iface)"
@@ -444,30 +451,35 @@
                           ? 'text-text-secondary cursor-not-allowed'
                           : 'text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20'
                       ]"
-                      title="Stop Interface"
+                     
                     >
                       <StopIcon class="h-5 w-5" />
                     </button>
+                    </AppTooltip>
 
                     <!-- Restart Button -->
+                    <AppTooltip text="Restart Interface">
                     <button
                       type="button"
                       @click="restartInterface(iface)"
                       class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors"
-                      title="Restart Interface"
+                     
                     >
                       <ArrowPathIcon class="h-5 w-5" />
                     </button>
+                    </AppTooltip>
 
                     <!-- Edit Button -->
+                    <AppTooltip text="Edit Interface">
                     <button
                       type="button"
                       @click="openEditModal(iface)"
                       class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"
-                      title="Edit Interface"
+                     
                     >
                       <PencilIcon class="h-5 w-5" />
                     </button>
+                    </AppTooltip>
 
                     <!-- Exit Pool Button (only for overlay_clients) -->
                     <button
@@ -481,14 +493,16 @@
                     </button>
 
                     <!-- Delete Button -->
+                    <AppTooltip text="Delete Interface">
                     <button
                       type="button"
                       @click="confirmDeleteInterface(iface)"
                       class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors"
-                      title="Delete Interface"
+                     
                     >
                       <TrashIcon class="h-5 w-5" />
                     </button>
+                    </AppTooltip>
                   </div>
                 </td>
               </tr>
@@ -1174,6 +1188,7 @@ import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModa
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showConfirm, showAlert } = useDialog()
 const { showToast } = useToast()

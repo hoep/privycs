@@ -43,13 +43,15 @@
             <div v-if="iface.linked_provider" class="flex items-center gap-2 px-3 py-1.5 bg-primary-50 dark:bg-primary-900/20 rounded-lg">
               <GlobeAltIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
               <span class="text-sm text-success-700 dark:text-success-300">{{ iface.linked_provider.name }}</span>
+              <AppTooltip text="Unlink">
               <button
                 @click="unlinkProvider(iface)"
                 class="ml-2 text-primary-600 dark:text-primary-400 hover:text-success-800"
-                title="Unlink"
+               
               >
                 <XMarkIcon class="h-4 w-4" />
               </button>
+              </AppTooltip>
             </div>
             <div v-else class="text-sm text-text-secondary">No provider linked</div>
 
@@ -99,6 +101,7 @@ import { apiRequest } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import { useToast } from '@/composables/useToast'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showConfirm } = useDialog()
 const { showToast } = useToast()

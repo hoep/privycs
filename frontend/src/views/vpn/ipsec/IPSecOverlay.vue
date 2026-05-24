@@ -474,9 +474,11 @@
                   <div>
                     <div class="flex items-center gap-2">
                       <h4 class="text-lg font-semibold text-text">{{ conn.connection_name }}</h4>
-                      <button @click="openEditClientModal(conn)" class="text-text-tertiary hover:text-primary-600 transition-colors" title="Edit client">
+                      <AppTooltip text="Edit client">
+                      <button @click="openEditClientModal(conn)" class="text-text-tertiary hover:text-primary-600 transition-colors">
                         <PencilIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                     <p class="text-sm text-text-secondary">
                       {{ conn.remote_address || 'No remote address' }}
@@ -527,41 +529,51 @@
                   </div>
                   <!-- Mobile Profile Downloads -->
                   <div class="flex items-center space-x-1">
+                    <AppTooltip text="Download iOS profile">
                     <button
                       @click="downloadProfile(conn.id, 'ios')"
                       class="inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-                      title="Download iOS profile"
+                     
                     >
                       iOS
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Download Android profile">
                     <button
                       @click="downloadProfile(conn.id, 'android')"
                       class="inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-                      title="Download Android profile"
+                     
                     >
                       Android
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Download Windows auto-setup (.cmd)">
                     <button
                       @click="downloadProfile(conn.id, 'windows')"
                       class="inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-                      title="Download Windows auto-setup (.cmd)"
+                     
                     >
                       Win
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Download Linux setup script (.sh)">
                     <button
                       @click="downloadProfile(conn.id, 'linux')"
                       class="inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-                      title="Download Linux setup script (.sh)"
+                     
                     >
                       Linux
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Download PKCS12 bundle">
                     <button
                       @click="downloadProfile(conn.id, 'pkcs12')"
                       class="inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-                      title="Download PKCS12 bundle"
+                     
                     >
                       P12
                     </button>
+                    </AppTooltip>
                   </div>
                 </div>
               </div>
@@ -1027,6 +1039,7 @@ import {
   updateIPSecConnection
 } from '@/services/ipsecApi'
 import { apiRequest } from '@/config/api'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const toast = useToast()
 

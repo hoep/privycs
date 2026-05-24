@@ -92,13 +92,15 @@
                     </p>
                     <div class="relative">
                       <pre class="bg-surface-tertiary dark:bg-black rounded-lg p-4 pr-12 font-mono text-xs text-success-400 overflow-x-auto whitespace-pre-wrap break-all">{{ connectCommand }}</pre>
+                      <AppTooltip text="Copy command">
                       <button
                         @click="copyText(connectCommand, 'Command copied')"
                         class="absolute top-2 right-2 p-1.5 rounded-md text-text-tertiary hover:text-text hover:bg-surface-secondary transition-colors"
-                        title="Copy command"
+                       
                       >
                         <ClipboardDocumentIcon class="w-4 h-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </div>
 
@@ -289,6 +291,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   isOpen: {

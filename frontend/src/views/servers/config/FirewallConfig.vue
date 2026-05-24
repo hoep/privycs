@@ -112,20 +112,24 @@
                     </p>
                   </div>
                   <div class="flex flex-col gap-1.5">
+                    <AppTooltip text="Add this rule to desired configuration">
                     <button
                       @click="adoptActiveRule(rule, 'ipv4')"
                       class="px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 bg-primary-50 dark:bg-primary-900/30 hover:bg-success-100 dark:hover:bg-success-900/50 border border-success-300 dark:border-success-700 rounded transition-colors whitespace-nowrap"
-                      title="Add this rule to desired configuration"
+                     
                     >
                       Adopt to Config
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Remove this rule from system">
                     <button
                       @click="removeActiveRule(rule, 'ipv4', index)"
                       class="px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 bg-error-50 dark:bg-error-900/30 hover:bg-error-100 dark:hover:bg-error-900/50 border border-error-300 dark:border-error-700 rounded transition-colors whitespace-nowrap"
-                      title="Remove this rule from system"
+                     
                     >
                       Remove
                     </button>
+                    </AppTooltip>
                   </div>
                 </div>
               </div>
@@ -170,20 +174,24 @@
                     </p>
                   </div>
                   <div class="flex flex-col gap-1.5">
+                    <AppTooltip text="Add this rule to desired configuration">
                     <button
                       @click="adoptActiveRule(rule, 'ipv6')"
                       class="px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 bg-primary-50 dark:bg-primary-900/30 hover:bg-success-100 dark:hover:bg-success-900/50 border border-success-300 dark:border-success-700 rounded transition-colors whitespace-nowrap"
-                      title="Add this rule to desired configuration"
+                     
                     >
                       Adopt to Config
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Remove this rule from system">
                     <button
                       @click="removeActiveRule(rule, 'ipv6', index)"
                       class="px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 bg-error-50 dark:bg-error-900/30 hover:bg-error-100 dark:hover:bg-error-900/50 border border-error-300 dark:border-error-700 rounded transition-colors whitespace-nowrap"
-                      title="Remove this rule from system"
+                     
                     >
                       Remove
                     </button>
+                    </AppTooltip>
                   </div>
                 </div>
               </div>
@@ -545,6 +553,7 @@ import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // v0.9.0.16: shared dropdown options for chain/action/protocol selects
 // (both new-rule and edit-row forms use them).

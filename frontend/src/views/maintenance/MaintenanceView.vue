@@ -711,13 +711,15 @@
                         <code class="flex-1 text-xs font-mono text-text overflow-x-auto">
                           {{ pgRepackStatus.install_command }}
                         </code>
+                        <AppTooltip text="Copy to clipboard">
                         <button
                           @click="copyToClipboard(pgRepackStatus.install_command)"
                           class="flex-shrink-0 p-1.5 text-text-tertiary hover:text-text-secondary rounded hover:bg-surface-hover transition-colors"
-                          title="Copy to clipboard"
+                         
                         >
                           <CommandLineIcon class="h-4 w-4" />
                         </button>
+                        </AppTooltip>
                       </div>
                     </div>
                   </div>
@@ -1323,6 +1325,7 @@ import {
 } from '@/services/maintenanceApi'
 import { useToast } from '@/composables/useToast'
 import BackupTab from '@/components/maintenance/BackupTab.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { addToast } = useToast()
 

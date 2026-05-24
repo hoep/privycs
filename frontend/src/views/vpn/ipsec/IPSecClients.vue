@@ -207,6 +207,7 @@
           <div class="flex items-center space-x-2 flex-wrap gap-2">
             <!-- View Toggle -->
             <nav class="flex space-x-1" aria-label="View toggle">
+              <AppTooltip text="Table View">
               <button
                 @click="viewMode = 'table'"
                 :class="[
@@ -215,10 +216,12 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Table View"
+               
               >
                 <TableCellsIcon class="h-5 w-5" />
               </button>
+              </AppTooltip>
+              <AppTooltip text="Card View">
               <button
                 @click="viewMode = 'cards'"
                 :class="[
@@ -227,10 +230,11 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Card View"
+               
               >
                 <Squares2X2Icon class="h-5 w-5" />
               </button>
+              </AppTooltip>
             </nav>
 
             <!-- Interface Filter -->
@@ -489,13 +493,15 @@
                   <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div class="flex items-center justify-end space-x-2">
                       <!-- Download Profile -->
+                      <AppTooltip text="Download profile">
                       <button
                         @click="openProfileDownload(conn)"
                         class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
-                        title="Download profile"
+                       
                       >
                         <ArrowDownTrayIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                       <!-- VPN Exit Routing (overlay_clients only) -->
                       <button
                         v-if="isOverlayClient(conn)"
@@ -506,13 +512,15 @@
                         <GlobeAltIcon class="h-4 w-4" />
                       </button>
                       <!-- Terminate Connection -->
+                      <AppTooltip text="Terminate connection">
                       <button
                         @click="terminateConnection(conn)"
                         class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                        title="Terminate connection"
+                       
                       >
                         <TrashIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </td>
                 </tr>
@@ -763,9 +771,11 @@
                       <router-link :to="`/vpn/unified/connections/ipsec/${conn.id}`" class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors" title="Details">
                         <EyeIcon class="h-5 w-5" />
                       </router-link>
-                      <button @click="terminateConnection(conn)" class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors" title="Terminate">
+                      <AppTooltip text="Terminate">
+                      <button @click="terminateConnection(conn)" class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors">
                         <XMarkIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </td>
                 </tr>
@@ -1059,6 +1069,7 @@ import unifiedVpnApi from '@/services/unifiedVpnApi'
 import AddSimpleIPSecConnectionModal from '@/components/ipsec/AddSimpleIPSecConnectionModal.vue'
 import AddExtendedIPSecConnectionModal from '@/components/ipsec/AddExtendedIPSecConnectionModal.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const toast = useToast()
 const { batchLookupIPs, geolocationAvailable } = useGeolocation()

@@ -24,6 +24,7 @@ import {
   KeyIcon
 } from '@heroicons/vue/24/outline'
 
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 const route = useRoute()
 const router = useRouter()
 
@@ -370,10 +371,12 @@ watch([protocol, connectionId], () => {
                   <dd class="text-sm text-text font-mono break-all">{{ connection.public_key || 'N/A' }}</dd>
                 </div>
                 <div>
+                  <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf file actually contains. Defines which traffic the client routes through the tunnel. Excluded networks are not subtracted here — download the .conf for the precise final value.">
                   <dt
                     class="text-sm font-medium text-text-secondary"
-                    title="The [Peer] AllowedIPs string the client's downloaded .conf file actually contains. Defines which traffic the client routes through the tunnel. Excluded networks are not subtracted here — download the .conf for the precise final value."
+                   
                   >Allowed IPs (.conf)</dt>
+                  </AppTooltip>
                   <dd class="text-sm text-text font-mono">{{ connection.client_allowed_ips || connection.allowed_ips || 'N/A' }}</dd>
                 </div>
                 <div v-if="connection.endpoint">
@@ -421,7 +424,7 @@ watch([protocol, connectionId], () => {
           <div class="px-6 py-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div v-if="connection.push_routes">
-                <h3 class="text-sm font-medium text-text-secondary mb-2" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">Push Routes</h3>
+                <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."><h3 class="text-sm font-medium text-text-secondary mb-2">Push Routes</h3></AppTooltip>
                 <ul class="space-y-1">
                   <li v-for="route in connection.push_routes.split(',')" :key="route" class="text-sm text-text font-mono">
                     {{ route.trim() }}
@@ -437,7 +440,7 @@ watch([protocol, connectionId], () => {
                 </ul>
               </div>
               <div v-if="excludedNetworks.length">
-                <h3 class="text-sm font-medium text-text-secondary mb-2" title="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local.">Excluded Networks</h3>
+                <AppTooltip text="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."><h3 class="text-sm font-medium text-text-secondary mb-2">Excluded Networks</h3></AppTooltip>
                 <ul class="space-y-1">
                   <li v-for="net in excludedNetworks" :key="net.network" class="text-sm text-warning-700 dark:text-warning-300 font-mono flex items-center gap-2">
                     <ArrowUturnLeftIcon class="h-3.5 w-3.5 text-warning-500" />

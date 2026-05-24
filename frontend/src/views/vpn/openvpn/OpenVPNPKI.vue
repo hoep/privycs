@@ -202,13 +202,15 @@
                   {{ ca.certificates_issued || 0 }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
+                  <AppTooltip text="Quick View">
                   <button
                     @click="openCADetail(ca)"
                     class="p-1.5 text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-hover rounded-md transition-colors"
-                    title="Quick View"
+                   
                   >
                     <EyeIcon class="h-5 w-5" />
                   </button>
+                  </AppTooltip>
                 </td>
               </tr>
             </tbody>
@@ -609,6 +611,7 @@ import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, List
 import { getOpenVPNCAs, createOpenVPNCA, getOpenVPNInterfaces, getOpenVPNClients } from '@/services/openvpnApi'
 import { useToast } from '@/composables/useToast'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showToast } = useToast()
 

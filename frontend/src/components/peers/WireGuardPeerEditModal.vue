@@ -243,14 +243,16 @@
                   readonly
                   class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface-secondary ring-1 ring-inset ring-border font-mono text-sm cursor-not-allowed"
                 />
+                <AppTooltip text="Copy public key">
                 <button
                   type="button"
                   @click="copyPublicKey"
                   class="inline-flex items-center px-3 py-2 text-sm font-medium rounded-md border border-border text-text-secondary hover:text-text hover:bg-surface-tertiary transition-colors"
-                  title="Copy public key"
+                 
                 >
                   <ClipboardDocumentIcon class="h-4 w-4" />
                 </button>
+                </AppTooltip>
               </div>
               <p class="mt-1 text-xs text-text-tertiary">Public key cannot be changed after creation</p>
             </div>
@@ -296,12 +298,14 @@
                peer is implicitly split-tunnel on next config generation. -->
           <div v-if="(isServerOrStandardInterface || isOverlayClientInterface) && !isProviderInterface">
             <div class="flex items-center justify-between mb-1.5">
+              <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf file contains — what the client routes through the tunnel. Edit to change which networks are tunneled. Saved to peer.server_networks; the runtime config generator combines this with the v0.8.1.185 ::/0 default-claim to produce the final .conf value.">
               <label
                 class="block text-sm font-medium text-text"
-                title="The [Peer] AllowedIPs string the client's downloaded .conf file contains — what the client routes through the tunnel. Edit to change which networks are tunneled. Saved to peer.server_networks; the runtime config generator combines this with the v0.8.1.185 ::/0 default-claim to produce the final .conf value."
+               
               >
                 Allowed IPs (in client .conf)
               </label>
+              </AppTooltip>
               <button
                 type="button"
                 @click="showAllowedIpsGenerator = true"
@@ -480,6 +484,7 @@ import PeerObfuscationOverrideSection from '@/components/peers/PeerObfuscationOv
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import { useToast } from '@/composables/useToast'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   open: {

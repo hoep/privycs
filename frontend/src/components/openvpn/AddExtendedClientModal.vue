@@ -378,9 +378,11 @@
                   <!-- Push Routes with Calculator (for overlay_clients interfaces) -->
                   <div v-if="isOverlayClientInterface">
                     <div class="flex items-center justify-between mb-2">
-                      <label class="block text-sm font-medium text-text" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                      <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                      <label class="block text-sm font-medium text-text">
                         Push Routes
                       </label>
+                      </AppTooltip>
                       <button type="button" @click.stop="showCalculator = true"
                         class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500">
                         <CalculatorIcon class="h-4 w-4" />
@@ -462,6 +464,7 @@ import { apiRequest } from '@/config/api'
 import { getOpenVPNInterfaces, createOpenVPNClient } from '@/services/openvpnApi'
 import { listClientTemplates } from '@/services/openvpnClientTemplatesApi'
 import { getAllPeerTypes } from '@/utils/peerTypeIcons.js'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 interface OpenVPNInterface {
   id: number | string

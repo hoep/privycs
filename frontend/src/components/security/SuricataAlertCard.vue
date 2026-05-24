@@ -87,20 +87,24 @@
 
       <!-- Quick Actions -->
       <div class="flex items-center space-x-2">
+        <AppTooltip text="Ban IP">
         <button
           @click.stop="$emit('ban', alert)"
           class="p-2 text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-          title="Ban IP"
+         
         >
           <ShieldExclamationIcon class="h-5 w-5" />
         </button>
+        </AppTooltip>
+        <AppTooltip text="View Details">
         <button
           @click.stop="$emit('details', alert)"
           class="p-2 text-text-secondary hover:bg-surface-tertiary rounded-lg transition-colors"
-          title="View Details"
+         
         >
           <ChevronRightIcon class="h-5 w-5" />
         </button>
+        </AppTooltip>
       </div>
     </div>
   </div>
@@ -119,6 +123,7 @@ import {
 import { formatCategory as formatCategoryHelper } from '@/services/suricataApi'
 import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 export default {
   name: 'SuricataAlertCard',

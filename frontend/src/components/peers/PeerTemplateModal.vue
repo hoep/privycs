@@ -209,9 +209,11 @@
 
                     <!-- Bypass Networks -->
                     <div>
-                      <label class="block text-sm font-medium text-text mb-1" title="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content.">
+                      <AppTooltip text="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content.">
+                      <label class="block text-sm font-medium text-text mb-1">
                         Bypass Networks
                       </label>
+                      </AppTooltip>
                       <p class="text-xs text-text-secondary mb-2">
                         Networks that bypass the overlay/privacy tunnel and go directly to the ISP
                       </p>
@@ -301,6 +303,7 @@ import NumberInput from '@/components/ui/NumberInput.vue'
 import { getInterfaces } from '../../services/interfacesApi'
 import { createPeerTemplate, updatePeerTemplate } from '../../services/peerTemplatesApi'
 import { useToast } from '../../composables/useToast'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const regionOptions = [
   { value: 'all', label: 'All Regions' },

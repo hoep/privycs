@@ -158,6 +158,7 @@
         <div class="flex items-center space-x-2 flex-wrap gap-2">
           <!-- View Toggle (FIRST) -->
           <nav class="flex space-x-1" aria-label="View toggle">
+            <AppTooltip text="Table View">
             <button
               @click="viewMode = 'table'"
               :class="[
@@ -166,10 +167,12 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Table View"
+             
             >
               <TableCellsIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="Card View">
             <button
               @click="viewMode = 'cards'"
               :class="[
@@ -178,10 +181,11 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Card View"
+             
             >
               <Squares2X2Icon class="h-5 w-5" />
             </button>
+            </AppTooltip>
           </nav>
 
           <!-- Search -->
@@ -506,6 +510,7 @@
                   <td class="px-6 py-4 whitespace-nowrap text-right">
                     <div class="flex items-center justify-end gap-0.5">
                       <!-- Start Button -->
+                      <AppTooltip text="Start Interface">
                       <button
                         type="button"
                         @click="handleStart(iface)"
@@ -516,12 +521,14 @@
                             ? 'text-text-muted cursor-not-allowed'
                             : 'text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-900/20'
                         ]"
-                        title="Start Interface"
+                       
                       >
                         <PlayIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
 
                       <!-- Stop Button -->
+                      <AppTooltip text="Stop Interface">
                       <button
                         type="button"
                         @click="handleStop(iface)"
@@ -532,20 +539,23 @@
                             ? 'text-text-muted cursor-not-allowed'
                             : 'text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20'
                         ]"
-                        title="Stop Interface"
+                       
                       >
                         <StopIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
 
                       <!-- Restart Button -->
+                      <AppTooltip text="Restart Interface">
                       <button
                         type="button"
                         @click="handleRestart(iface)"
                         class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors"
-                        title="Restart Interface"
+                       
                       >
                         <ArrowPathIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
 
                       <!-- View Details Button (only for overlay_clients) -->
                       <button
@@ -559,34 +569,40 @@
                       </button>
 
                       <!-- Edit Button -->
+                      <AppTooltip text="Edit Interface">
                       <button
                         type="button"
                         @click="handleEdit(iface)"
                         class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"
-                        title="Edit Interface"
+                       
                       >
                         <PencilIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
 
                       <!-- Migrate/Clone Button -->
+                      <AppTooltip text="Migrate / Clone to another Agent">
                       <button
                         type="button"
                         @click="openMigrationDialog(iface)"
                         class="p-1 rounded-md text-text-secondary hover:bg-primary-50 dark:hover:bg-primary-900/20 hover:text-primary-600 transition-colors"
-                        title="Migrate / Clone to another Agent"
+                       
                       >
                         <ArrowsRightLeftIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
 
                       <!-- Delete Button -->
+                      <AppTooltip text="Delete Interface">
                       <button
                         type="button"
                         @click="handleDelete(iface)"
                         class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors"
-                        title="Delete Interface"
+                       
                       >
                         <TrashIcon class="h-5 w-5" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </td>
                 </tr>
@@ -742,6 +758,7 @@
               <div class="-mt-px flex divide-x divide-border/20">
                 <!-- Start Interface -->
                 <div class="flex w-0 flex-1">
+                  <AppTooltip text="Start Interface">
                   <button
                     type="button"
                     @click="handleStart(iface)"
@@ -752,14 +769,16 @@
                         ? 'text-text-muted cursor-not-allowed'
                         : 'text-success-600 dark:text-success-400 hover:bg-success-50 dark:hover:bg-success-900/20'
                     ]"
-                    title="Start Interface"
+                   
                   >
                     <PlayIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Stop Interface -->
                 <div class="-ml-px flex w-0 flex-1">
+                  <AppTooltip text="Stop Interface">
                   <button
                     type="button"
                     @click="handleStop(iface)"
@@ -770,46 +789,53 @@
                         ? 'text-text-muted cursor-not-allowed'
                         : 'text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20'
                     ]"
-                    title="Stop Interface"
+                   
                   >
                     <StopIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Restart Interface -->
                 <div class="-ml-px flex w-0 flex-1">
+                  <AppTooltip text="Restart Interface">
                   <button
                     type="button"
                     @click="handleRestart(iface)"
                     class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"
-                    title="Restart Interface"
+                   
                   >
                     <ArrowPathIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Edit Interface -->
                 <div class="-ml-px flex w-0 flex-1">
+                  <AppTooltip text="Edit Interface">
                   <button
                     type="button"
                     @click="handleEdit(iface)"
                     class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                    title="Edit Interface"
+                   
                   >
                     <PencilIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Delete Interface -->
                 <div class="-ml-px flex w-0 flex-1">
+                  <AppTooltip text="Delete Interface">
                   <button
                     type="button"
                     @click="handleDelete(iface)"
                     class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                    title="Delete Interface"
+                   
                   >
                     <TrashIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
               </div>
             </div>
@@ -1058,6 +1084,7 @@ import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
 import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
 import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const router = useRouter()
 

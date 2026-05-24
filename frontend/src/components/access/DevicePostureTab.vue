@@ -162,16 +162,20 @@
               </td>
               <td class="px-6 py-4 text-sm text-text-secondary">{{ policy.priority }}</td>
               <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3 text-right">
+                <AppTooltip text="Edit policy">
                 <button @click="editPolicy(policy)"
                   class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                  title="Edit policy">
+                 >
                   <PencilIcon class="h-4 w-4" />
                 </button>
+                </AppTooltip>
+                <AppTooltip text="Delete policy">
                 <button @click="confirmDeletePolicy(policy)"
                   class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                  title="Delete policy">
+                 >
                   <TrashIcon class="h-4 w-4" />
                 </button>
+                </AppTooltip>
               </td>
             </tr>
             <tr v-if="policies.length === 0">
@@ -286,11 +290,13 @@
                   :title="'Trigger manual posture check for ' + report.hostname">
                   <ArrowPathIcon class="h-4 w-4" :class="checkingAgents.has(report.agent_id) && 'animate-spin'" />
                 </button>
+                <AppTooltip text="View posture report">
                 <button @click="showReportDetail(report)"
                   class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
-                  title="View posture report">
+                 >
                   <EyeIcon class="h-4 w-4" />
                 </button>
+                </AppTooltip>
               </td>
             </tr>
             <tr v-if="reports.length === 0">
@@ -438,11 +444,13 @@
 
                 <input v-model="rule.expected_value" type="text" placeholder="Value"
                   class="flex-1 px-3 py-2 bg-surface border border-border rounded-md text-text text-xs ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+                <AppTooltip text="Remove rule">
                 <button @click="policyForm.rules.splice(idx, 1)"
                   class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors p-2"
-                  title="Remove rule">
+                 >
                   <TrashIcon class="h-4 w-4" />
                 </button>
+                </AppTooltip>
               </div>
               <div v-if="policyForm.rules.length === 0" class="text-xs text-text-secondary italic py-2">
                 No rules yet. Add rules to define compliance checks.
@@ -563,6 +571,7 @@ import {
   type PosturePolicy, type PostureReport, type ComplianceSummary
 } from '@/services/postureApi'
 
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 const policies = ref<PosturePolicy[]>([])
 const reports = ref<PostureReport[]>([])
 const summary = ref<ComplianceSummary>({ compliant: 0, non_compliant: 0, unknown: 0, total: 0 })

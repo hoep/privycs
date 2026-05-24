@@ -188,6 +188,7 @@
     <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
       <div class="flex items-center space-x-2">
         <nav class="flex space-x-1" aria-label="View toggle">
+          <AppTooltip text="Table View">
           <button
             @click="viewMode = 'table'"
             :class="[
@@ -196,10 +197,12 @@
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
-            title="Table View"
+           
           >
             <TableCellsIcon class="h-5 w-5" />
           </button>
+          </AppTooltip>
+          <AppTooltip text="Card View">
           <button
             @click="viewMode = 'cards'"
             :class="[
@@ -208,10 +211,11 @@
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
-            title="Card View"
+           
           >
             <Squares2X2Icon class="h-5 w-5" />
           </button>
+          </AppTooltip>
         </nav>
 
         <div class="relative">
@@ -455,20 +459,24 @@
                     <div class="text-sm text-text-secondary">{{ formatDate(user.last_login_at) }}</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3">
+                    <AppTooltip text="Edit user">
                     <button
                       @click="editUser(user)"
                       class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                      title="Edit user"
+                     
                     >
                       <PencilIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Reset password">
                     <button
                       @click="resetPassword(user.id)"
                       class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
-                      title="Reset password"
+                     
                     >
                       <KeyIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                     <button
                       v-if="user.id !== currentUserId"
                       @click="deleteUser(user.id)"
@@ -897,27 +905,33 @@
                     </span>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3">
+                    <AppTooltip text="Edit group">
                     <button
                       @click="editGroup(group)"
                       class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                      title="Edit group"
+                     
                     >
                       <PencilIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Manage members">
                     <button
                       @click="openManageMembersModal(group)"
                       class="inline-flex items-center text-success-600 hover:text-success-900 dark:text-success-400 dark:hover:text-success-300 transition-colors"
-                      title="Manage members"
+                     
                     >
                       <UsersIcon class="h-5 w-5" />
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Delete group">
                     <button
                       @click="confirmDeleteGroup(group)"
                       class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                      title="Delete group"
+                     
                     >
                       <TrashIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                   </td>
                 </tr>
                 <tr v-if="paginatedGroups.length === 0">
@@ -1292,9 +1306,11 @@
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">
                   {{ ldapUsers.length }} synced
                 </span>
-                <button @click="fetchLdapUsers" class="p-1.5 rounded-lg text-text-secondary hover:text-text hover:bg-surface-hover transition-colors" title="Refresh">
+                <AppTooltip text="Refresh">
+                <button @click="fetchLdapUsers" class="p-1.5 rounded-lg text-text-secondary hover:text-text hover:bg-surface-hover transition-colors">
                   <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': loadingLdapUsers }" />
                 </button>
+                </AppTooltip>
               </div>
             </div>
 
@@ -1748,13 +1764,15 @@
                             <p class="text-xs text-text-secondary">{{ user.email }}</p>
                           </div>
                         </div>
+                        <AppTooltip text="Add to group">
                         <button
                           @click="addUserToGroup(user)"
                           class="p-1 text-success-600 hover:text-success-700 dark:text-success-400 dark:hover:text-success-300"
-                          title="Add to group"
+                         
                         >
                           <PlusCircleIcon class="h-5 w-5" />
                         </button>
+                        </AppTooltip>
                       </div>
                     </div>
                   </div>
@@ -1780,13 +1798,15 @@
                             <p class="text-xs text-text-secondary">{{ user.email }}</p>
                           </div>
                         </div>
+                        <AppTooltip text="Remove from group">
                         <button
                           @click="removeUserFromGroup(user)"
                           class="p-1 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300"
-                          title="Remove from group"
+                         
                         >
                           <MinusCircleIcon class="h-5 w-5" />
                         </button>
+                        </AppTooltip>
                       </div>
                     </div>
                   </div>
@@ -1903,6 +1923,7 @@ import {
   ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 interface User {
   id: string
   email: string

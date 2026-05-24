@@ -86,10 +86,12 @@
           </button>
         </div>
 
+        <AppTooltip text="Refresh">
         <button @click="loadMetrics()" :disabled="isLoading"
-          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed" title="Refresh">
+          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed">
           <ArrowPathIcon :class="['h-4 w-4 text-text-secondary', { 'animate-spin': isLoading }]" />
         </button>
+        </AppTooltip>
 
         <AdaptiveTableBadge :metadata="adaptiveMetadata" />
       </div>
@@ -455,6 +457,7 @@ import PeerBandwidthChart from './PeerBandwidthChart.vue'
 import PeerUptimeHeatmap from './PeerUptimeHeatmap.vue'
 import PeerHandshakeDistribution from './PeerHandshakeDistribution.vue'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   agentId: {

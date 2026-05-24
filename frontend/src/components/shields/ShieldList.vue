@@ -183,29 +183,35 @@
             <td class="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
               <div class="flex items-center justify-end space-x-2">
                 <!-- Change Exit -->
+                <AppTooltip text="Change Exit Point">
                 <button
                   @click.stop="$emit('change-exit', conn)"
                   class="p-1.5 rounded-lg text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/30 hover:text-info-900 dark:hover:text-info-300 transition-colors"
-                  title="Change Exit Point"
+                 
                 >
                   <ArrowPathRoundedSquareIcon class="w-5 h-5" />
                 </button>
+                </AppTooltip>
                 <!-- Manage Routing -->
+                <AppTooltip text="Manage Routing Policy">
                 <button
                   @click.stop="$emit('manage-routing', conn)"
                   class="p-1.5 rounded-lg text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/30 hover:text-secondary-900 dark:hover:text-secondary-300 transition-colors"
-                  title="Manage Routing Policy"
+                 
                 >
                   <GlobeAltIcon class="w-5 h-5" />
                 </button>
+                </AppTooltip>
                 <!-- View Details -->
+                <AppTooltip text="View Details">
                 <button
                   @click.stop="$emit('view-details', conn)"
                   class="p-1.5 rounded-lg text-text-secondary hover:bg-surface-secondary hover:text-text transition-colors"
-                  title="View Details"
+                 
                 >
                   <InformationCircleIcon class="w-5 h-5" />
                 </button>
+                </AppTooltip>
               </div>
             </td>
           </tr>
@@ -267,6 +273,7 @@ import {
   InformationCircleIcon
 } from '@heroicons/vue/24/outline'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   connections: {

@@ -102,18 +102,24 @@
             <SitesLatencyMiniChart :data="sitesLatencyHistory" :agentSeries="dashboardAgentSeries" height="80px" />
           </div>
           <div v-if="healthRankingData.length > 0" class="flex items-center justify-between mt-2 pt-2 border-t border-border">
-            <div class="flex items-center space-x-1" title="Avg Latency">
+            <AppTooltip text="Avg Latency">
+            <div class="flex items-center space-x-1">
               <BoltIcon class="h-4 w-4 text-success-500" />
               <span class="text-xs font-semibold text-text tabular-nums">{{ healthMetricsAvg.latency !== null ? healthMetricsAvg.latency.toFixed(1) + 'ms' : '--' }}</span>
             </div>
-            <div class="flex items-center space-x-1" title="Avg CPU">
+            </AppTooltip>
+            <AppTooltip text="Avg CPU">
+            <div class="flex items-center space-x-1">
               <CpuChipIcon class="h-4 w-4 text-info-500" />
               <span class="text-xs font-semibold text-text tabular-nums">{{ healthMetricsAvg.cpu !== null ? healthMetricsAvg.cpu.toFixed(0) + '%' : '--' }}</span>
             </div>
-            <div class="flex items-center space-x-1" title="Avg Memory">
+            </AppTooltip>
+            <AppTooltip text="Avg Memory">
+            <div class="flex items-center space-x-1">
               <CircleStackIcon class="h-4 w-4 text-secondary-500" />
               <span class="text-xs font-semibold text-text tabular-nums">{{ healthMetricsAvg.memory !== null ? healthMetricsAvg.memory.toFixed(0) + '%' : '--' }}</span>
             </div>
+            </AppTooltip>
           </div>
         </div>
 
@@ -519,6 +525,7 @@ import { useTheme } from '@/composables/useTheme'
 import { API_ENDPOINTS, buildApiUrl, getAPIBaseURL } from '@/config/api'
 import sslConfigAPI from '@/services/sslConfigApi'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // Initialize hybrid metrics (Gateway WebSocket + Agent Database)
 // This provides the best of both data sources:

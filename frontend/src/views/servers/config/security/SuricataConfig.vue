@@ -129,24 +129,28 @@
 
             <!-- Action Buttons -->
             <div class="flex items-center space-x-2">
+              <AppTooltip text="Check for Suricata engine updates">
               <button
                 @click="checkEngineUpdates"
                 :disabled="isCheckingEngineUpdates"
                 class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
-                title="Check for Suricata engine updates"
+               
               >
                 <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingEngineUpdates && 'animate-spin']" />
                 Check Engine
               </button>
+              </AppTooltip>
+              <AppTooltip text="Check for ruleset updates">
               <button
                 @click="checkRulesetUpdates"
                 :disabled="isCheckingRulesetUpdates"
                 class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
-                title="Check for ruleset updates"
+               
               >
                 <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingRulesetUpdates && 'animate-spin']" />
                 Check Ruleset
               </button>
+              </AppTooltip>
               <button
                 @click="refreshStatus"
                 :disabled="isRefreshing"
@@ -372,6 +376,7 @@ import {
 import { useToast } from '@/composables/useToast'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { apiRequest } from '@/config/api'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 export default {
   name: 'SuricataConfig',

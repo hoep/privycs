@@ -259,6 +259,7 @@
         <div class="flex items-center space-x-2 flex-wrap gap-2">
           <!-- View Toggle -->
           <nav class="flex space-x-1" aria-label="View toggle">
+            <AppTooltip text="Table View">
             <button
               @click="viewMode = 'table'"
               :class="[
@@ -267,10 +268,12 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Table View"
+             
             >
               <TableCellsIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="Card View">
             <button
               @click="viewMode = 'cards'"
               :class="[
@@ -279,10 +282,12 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Card View"
+             
             >
               <Squares2X2Icon class="h-5 w-5" />
             </button>
+            </AppTooltip>
+            <AppTooltip text="Geo View">
             <button
               @click="viewMode = 'geo'"
               :class="[
@@ -291,10 +296,11 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Geo View"
+             
             >
               <GlobeAltIcon class="h-5 w-5" />
             </button>
+            </AppTooltip>
           </nav>
 
           <!-- Interface Filter -->
@@ -539,13 +545,15 @@
                     </div>
                   </td>
                   <td class="px-4 py-3 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                    <AppTooltip text="Download client config with kill switch">
                     <button
                       @click="openConfigDownloadModal(peer)"
                       class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
-                      title="Download client config with kill switch"
+                     
                     >
                       <ArrowDownTrayIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                     <button
                       v-if="isOverlayClientInterface(peer.interface_id)"
                       @click="openRoutingConfig(peer)"
@@ -554,27 +562,33 @@
                     >
                       <GlobeAltIcon class="h-4 w-4" />
                     </button>
+                    <AppTooltip text="Clone / Move to another interface">
                     <button
                       @click="openCloneMoveDialog([peer])"
                       class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
-                      title="Clone / Move to another interface"
+                     
                     >
                       <ArrowsRightLeftIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Edit peer">
                     <button
                       @click="openEditModal(peer)"
                       class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                      title="Edit peer"
+                     
                     >
                       <PencilIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
+                    <AppTooltip text="Delete peer">
                     <button
                       @click="deletePeer(peer)"
                       class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                      title="Delete peer"
+                     
                     >
                       <TrashIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                   </td>
                 </tr>
               </tbody>
@@ -643,14 +657,16 @@
                 </dd>
 
                 <!-- Client AllowedIPs (what the .conf actually contains) -->
+                <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column and are not what the client routes through the tunnel.">
                 <dd
                   class="mt-3 text-xs text-text-secondary space-y-1"
-                  title="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column and are not what the client routes through the tunnel."
+                 
                 >
                   <div class="flex items-center justify-center space-x-1 font-mono">
                     <span>{{ peer.client_allowed_ips || (peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs') }}</span>
                   </div>
                 </dd>
+                </AppTooltip>
 
                 <!-- Endpoint -->
                 <dd class="mt-3 text-xs text-text-secondary">
@@ -678,26 +694,30 @@
               <div class="-mt-px flex divide-x divide-border/20">
                 <!-- Edit Peer -->
                 <div class="flex w-0 flex-1">
+                  <AppTooltip text="Edit Peer">
                   <button
                     type="button"
                     @click="openEditModal(peer)"
                     class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                    title="Edit Peer"
+                   
                   >
                     <PencilIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
 
                 <!-- Delete Peer -->
                 <div class="-ml-px flex w-0 flex-1">
+                  <AppTooltip text="Delete Peer">
                   <button
                     type="button"
                     @click="deletePeer(peer)"
                     class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                    title="Delete Peer"
+                   
                   >
                     <TrashIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
+                  </AppTooltip>
                 </div>
               </div>
             </div>
@@ -847,6 +867,7 @@
               >
                 <Squares2X2Icon class="h-5 w-5" />
               </button>
+              <AppTooltip text="Geo View">
               <button
                 @click="exitPointsViewMode = 'geo'"
                 :class="[
@@ -855,10 +876,12 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Geo View"
+               
               >
                 <GlobeAltIcon class="h-5 w-5" />
               </button>
+              </AppTooltip>
+              <AppTooltip text="History View">
               <button
                 @click="exitPointsViewMode = 'history'; loadEndpointHistory()"
                 :class="[
@@ -867,10 +890,11 @@
                     : 'text-text-secondary hover:text-text',
                   'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="History View"
+               
               >
                 <ClockIcon class="h-5 w-5" />
               </button>
+              </AppTooltip>
             </nav>
 
           <!-- Interface Filter -->
@@ -1111,20 +1135,24 @@
                       <span v-else class="text-sm text-text-tertiary">-</span>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                      <AppTooltip text="Edit Peer">
                       <button
                         @click="openEditModal(peer)"
                         class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
-                        title="Edit Peer"
+                       
                       >
                         <PencilIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
+                      <AppTooltip text="Delete Peer">
                       <button
                         @click="deletePeer(peer)"
                         class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                        title="Delete Peer"
+                       
                       >
                         <TrashIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </td>
                   </tr>
                 </tbody>
@@ -1210,14 +1238,16 @@
                   </dd>
 
                   <!-- Client AllowedIPs (what the .conf actually contains) -->
+                  <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column.">
                   <dd
                     class="mt-3 text-xs text-text-secondary space-y-1"
-                    title="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column."
+                   
                   >
                     <div class="flex items-center justify-center space-x-1 font-mono">
                       <span>{{ peer.client_allowed_ips || (peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs') }}</span>
                     </div>
                   </dd>
+                  </AppTooltip>
 
                   <!-- Endpoint -->
                   <dd class="mt-3 text-xs text-text-secondary">
@@ -1245,26 +1275,30 @@
                 <div class="-mt-px flex divide-x divide-border/20">
                   <!-- Edit Peer -->
                   <div class="flex w-0 flex-1">
+                    <AppTooltip text="Edit Peer">
                     <button
                       type="button"
                       @click="openEditModal(peer)"
                       class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                      title="Edit Peer"
+                     
                     >
                       <PencilIcon class="h-5 w-5" aria-hidden="true" />
                     </button>
+                    </AppTooltip>
                   </div>
 
                   <!-- Delete Peer -->
                   <div class="-ml-px flex w-0 flex-1">
+                    <AppTooltip text="Delete Peer">
                     <button
                       type="button"
                       @click="deletePeer(peer)"
                       class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                      title="Delete Peer"
+                     
                     >
                       <TrashIcon class="h-5 w-5" aria-hidden="true" />
                     </button>
+                    </AppTooltip>
                   </div>
                 </div>
               </div>
@@ -1380,11 +1414,12 @@
           <!-- Stats Cards - Clickable to filter table -->
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <!-- Health Changes Card -->
+            <AppTooltip text="Exit-Point Status Changes (healthy/unhealthy/offline)">
             <button
               @click="filterByEventType('health_change')"
               class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-success-300 dark:hover:border-success-600 cursor-pointer group"
               :class="{ 'ring-2 ring-success-500 border-success-500': historyFilters.eventType === 'health_change' }"
-              title="Exit-Point Status Changes (healthy/unhealthy/offline)"
+             
             >
               <div class="flex items-center">
                 <div class="flex-shrink-0">
@@ -1397,13 +1432,15 @@
                 </div>
               </div>
             </button>
+            </AppTooltip>
 
             <!-- Client Reroutes Card -->
+            <AppTooltip text="Clients rerouted to different exit (when old exit became unhealthy)">
             <button
               @click="filterByEventType('client_reroute')"
               class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-info-300 dark:hover:border-primary-600 cursor-pointer group"
               :class="{ 'ring-2 ring-primary-500 border-primary-500': historyFilters.eventType === 'client_reroute' }"
-              title="Clients rerouted to different exit (when old exit became unhealthy)"
+             
             >
               <div class="flex items-center">
                 <div class="flex-shrink-0">
@@ -1416,13 +1453,15 @@
                 </div>
               </div>
             </button>
+            </AppTooltip>
 
             <!-- Client Assignments Card -->
+            <AppTooltip text="First-time client assignments to an exit point">
             <button
               @click="filterByEventType('client_assignment')"
               class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-secondary-300 dark:hover:border-secondary-600 cursor-pointer group"
               :class="{ 'ring-2 ring-secondary-500 border-secondary-500': historyFilters.eventType === 'client_assignment' }"
-              title="First-time client assignments to an exit point"
+             
             >
               <div class="flex items-center">
                 <div class="flex-shrink-0">
@@ -1435,6 +1474,7 @@
                 </div>
               </div>
             </button>
+            </AppTooltip>
           </div>
 
           <!-- Loading State -->
@@ -2256,13 +2296,15 @@
                    switch the peer to split tunnel on next config generation. -->
               <div v-if="!isRoutingInterface && !isProviderInterface">
                 <div class="flex items-center justify-between">
+                  <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf file contains — what the client routes through the tunnel. Edit to change which networks are tunneled. Saved to peer.server_networks; the runtime config generator combines this with the v0.8.1.185 ::/0 default-claim to produce the final .conf value.">
                   <label
                     class="block text-sm font-medium text-text"
-                    title="The [Peer] AllowedIPs string the client's downloaded .conf file contains — what the client routes through the tunnel. Edit to change which networks are tunneled. Saved to peer.server_networks; the runtime config generator combines this with the v0.8.1.185 ::/0 default-claim to produce the final .conf value."
+                   
                   >
                     Allowed IPs (in client .conf)
                     <span class="text-xs text-text-tertiary">(Comma-separated)</span>
                   </label>
+                  </AppTooltip>
                   <button
                     type="button"
                     @click="showAllowedIpsGenerator = true"
@@ -2613,6 +2655,7 @@ const { showToast } = useToast()
 import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
 import overlayApi from '@/services/overlayApi'
 import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // Peer data interface
 interface Peer {

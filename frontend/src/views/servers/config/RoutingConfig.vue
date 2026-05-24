@@ -29,16 +29,18 @@
             <ArrowPathIcon :class="['h-4 w-4', loading && 'animate-spin']" />
             Refresh
           </button>
+          <AppTooltip text="Push all enabled rules to the agent now">
           <button
             type="button"
             @click="triggerSync"
             :disabled="syncing"
             class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:bg-surface-hover disabled:opacity-50"
-            title="Push all enabled rules to the agent now"
+           
           >
             <CloudArrowUpIcon :class="['h-4 w-4', syncing && 'animate-pulse']" />
             Sync Now
           </button>
+          </AppTooltip>
           <button
             type="button"
             @click="openCreateModal"
@@ -138,22 +140,26 @@
               </Switch>
             </td>
             <td class="px-4 py-3 text-right space-x-1">
+              <AppTooltip text="Edit">
               <button
                 type="button"
                 @click="openEditModal(rule)"
                 class="inline-flex items-center rounded p-1.5 text-text-secondary hover:bg-surface-hover hover:text-text"
-                title="Edit"
+               
               >
                 <PencilIcon class="h-4 w-4" />
               </button>
+              </AppTooltip>
+              <AppTooltip text="Delete">
               <button
                 type="button"
                 @click="confirmDelete(rule)"
                 class="inline-flex items-center rounded p-1.5 text-text-secondary hover:bg-surface-hover hover:text-error-600"
-                title="Delete"
+               
               >
                 <TrashIcon class="h-4 w-4" />
               </button>
+              </AppTooltip>
             </td>
           </tr>
         </tbody>
@@ -425,6 +431,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps<{
   serverId: string

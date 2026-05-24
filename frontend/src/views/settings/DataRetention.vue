@@ -155,13 +155,13 @@
                         </div>
                       </div>
                       <div class="border border-border rounded-lg p-4">
-                        <div class="text-sm text-text-tertiary" title="Application logs from all agents">Agent Logs</div>
+                        <AppTooltip text="Application logs from all agents"><div class="text-sm text-text-tertiary">Agent Logs</div></AppTooltip>
                         <div class="mt-1 text-2xl font-semibold text-text">
                           {{ agentLogsRetentionDays }}d
                         </div>
                       </div>
                       <div class="border border-border rounded-lg p-4">
-                        <div class="text-sm text-text-tertiary" title="Suricata, CrowdSec, Health status">Security Events</div>
+                        <AppTooltip text="Suricata, CrowdSec, Health status"><div class="text-sm text-text-tertiary">Security Events</div></AppTooltip>
                         <div class="mt-1 text-2xl font-semibold text-text">
                           {{ activeConfig.non_aggregated_retention_days || 730 }}d
                         </div>
@@ -690,6 +690,7 @@ import RetentionConfigModal from '../../components/settings/RetentionConfigModal
 import AggregationModal from '../../components/settings/AggregationModal.vue'
 import StorageHistoryChart from '../../components/settings/StorageHistoryChart.vue'
 import SnapshotIntervalModal from '../../components/settings/SnapshotIntervalModal.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showToast } = useToast()
 const loading = ref(false)

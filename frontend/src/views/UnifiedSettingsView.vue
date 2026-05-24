@@ -512,29 +512,35 @@
                         />
                         <!-- Actions -->
                         <div class="flex space-x-2">
+                          <AppTooltip text="Test Provider">
                           <button
                             @click="testProvider(provider.id)"
                             :disabled="testingProvider === provider.id"
                             class="p-2 text-text-secondary hover:text-text hover:bg-background rounded-md transition-colors disabled:opacity-50"
-                            title="Test Provider"
+                           
                           >
                             <PlayIcon v-if="testingProvider !== provider.id" class="h-4 w-4" />
                             <ArrowPathIcon v-else class="h-4 w-4 animate-spin" />
                           </button>
+                          </AppTooltip>
+                          <AppTooltip text="Edit Provider">
                           <button
                             @click="editProvider(provider)"
                             class="p-2 text-text-secondary hover:text-text hover:bg-background rounded-md transition-colors"
-                            title="Edit Provider"
+                           
                           >
                             <PencilIcon class="h-4 w-4" />
                           </button>
+                          </AppTooltip>
+                          <AppTooltip text="Delete Provider">
                           <button
                             @click="deleteProvider(provider.id, provider.name)"
                             class="p-2 text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
-                            title="Delete Provider"
+                           
                           >
                             <TrashIcon class="h-4 w-4" />
                           </button>
+                          </AppTooltip>
                         </div>
                       </div>
                     </div>
@@ -1318,6 +1324,7 @@ import { useDialog } from '@/composables/useDialog'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
 import { apiRequest, buildApiUrl } from '@/config/api'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showToast } = useToast()
 const { showConfirm } = useDialog()

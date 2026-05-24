@@ -291,15 +291,17 @@
                     <ArrowDownTrayIcon class="-ml-1 mr-2 h-5 w-5" />
                     Download .conf
                   </button>
+                  <AppTooltip text="Delete imported private and preshared keys">
                   <button
                     @click="deleteKeys"
                     type="button"
                     class="inline-flex items-center px-4 py-2 text-sm font-medium text-error-600 bg-surface border border-error-300 rounded-md hover:bg-error-50 dark:hover:bg-error-900/20"
-                    title="Delete imported private and preshared keys"
+                   
                   >
                     <TrashIcon class="-ml-1 mr-2 h-5 w-5" />
                     Delete Keys
                   </button>
+                  </AppTooltip>
                 </div>
               </template>
             </DialogPanel>
@@ -397,6 +399,7 @@ import QRCode from 'qrcode'
 import DOMPurify from 'dompurify'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   isOpen: {

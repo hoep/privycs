@@ -138,24 +138,28 @@
             v-if="theme.isUserCreated"
             class="absolute -top-1 -left-1 flex gap-1"
           >
+            <AppTooltip text="Edit theme">
             <button
               @click.stop="openEditModal(theme)"
               class="w-5 h-5 bg-primary-500 hover:bg-primary-600 rounded-full flex items-center justify-center transition-colors"
-              title="Edit theme"
+             
             >
               <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
               </svg>
             </button>
+            </AppTooltip>
+            <AppTooltip text="Delete theme">
             <button
               @click.stop="confirmDeleteTheme(theme)"
               class="w-5 h-5 bg-error-500 hover:bg-error-600 rounded-full flex items-center justify-center transition-colors"
-              title="Delete theme"
+             
             >
               <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
               </svg>
             </button>
+            </AppTooltip>
           </div>
 
           <!-- Custom Theme Edit Icon (for the built-in custom theme) -->
@@ -419,6 +423,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useChartTheme } from '@/composables/useChartTheme'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   compact: {

@@ -230,18 +230,26 @@
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-right">
                     <div class="flex items-center justify-end space-x-1">
-                      <button @click="openEditDialog(resource)" class="p-1.5 rounded-md text-primary-600 hover:text-primary-700 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors" title="Edit">
+                      <AppTooltip text="Edit">
+                      <button @click="openEditDialog(resource)" class="p-1.5 rounded-md text-primary-600 hover:text-primary-700 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors">
                         <PencilIcon class="h-4 w-4" />
                       </button>
-                      <a :href="`https://${resource.subdomain}.${resource.base_domain}`" target="_blank" class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-tertiary transition-colors" title="Open in browser">
+                      </AppTooltip>
+                      <AppTooltip text="Open in browser">
+                      <a :href="`https://${resource.subdomain}.${resource.base_domain}`" target="_blank" class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-tertiary transition-colors">
                         <ArrowTopRightOnSquareIcon class="h-4 w-4" />
                       </a>
-                      <button @click="handleHealthCheck(resource)" class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-tertiary transition-colors" title="Health check">
+                      </AppTooltip>
+                      <AppTooltip text="Health check">
+                      <button @click="handleHealthCheck(resource)" class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-tertiary transition-colors">
                         <HeartIcon class="h-4 w-4" />
                       </button>
-                      <button @click="confirmDelete(resource)" class="p-1.5 rounded-md text-error-600 hover:text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors" title="Delete">
+                      </AppTooltip>
+                      <AppTooltip text="Delete">
+                      <button @click="confirmDelete(resource)" class="p-1.5 rounded-md text-error-600 hover:text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors">
                         <TrashIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </td>
                 </tr>
@@ -573,6 +581,7 @@ import {
 } from '@/services/webAccessApi'
 import type { WebAccessResource, WebAccessDomain, WebAccessStats } from '@/services/webAccessApi'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // State
 const resources = ref<WebAccessResource[]>([])

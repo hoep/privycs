@@ -68,15 +68,17 @@
                     <StopIcon class="h-4 w-4 mr-1" />
                     Stop
                   </button>
+                  <AppTooltip text="Restart CrowdSec service">
                   <button
                     @click="serviceRestart"
                     :disabled="isServiceControlling"
                     class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:bg-surface-disabled rounded-lg transition-colors"
-                    title="Restart CrowdSec service"
+                   
                   >
                     <ArrowPathIcon :class="['h-4 w-4 mr-1', isServiceControlling && 'animate-spin']" />
                     Restart
                   </button>
+                  </AppTooltip>
                 </template>
               </div>
             </div>
@@ -110,15 +112,17 @@
               </div>
             </div>
             <div class="flex items-center space-x-2">
+              <AppTooltip text="Check for CrowdSec updates">
               <button
                 @click="checkForUpdates"
                 :disabled="isCheckingUpdates"
                 class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
-                title="Check for CrowdSec updates"
+               
               >
                 <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingUpdates && 'animate-spin']" />
                 Check Updates
               </button>
+              </AppTooltip>
               <button
                 @click="refreshAll"
                 :disabled="isRefreshing"
@@ -931,6 +935,7 @@ import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu
 import { useToast } from '@/composables/useToast'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { apiRequest } from '@/config/api.js'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps<{
   serverId: string

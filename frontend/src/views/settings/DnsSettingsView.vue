@@ -42,22 +42,26 @@
             >
               <!-- Reorder buttons -->
               <div class="flex flex-col -my-1">
+                <AppTooltip text="Move up">
                 <button
                   @click="moveSuffix(index, -1)"
                   :disabled="index === 0"
                   class="p-0.5 rounded hover:bg-surface-tertiary disabled:opacity-25 disabled:cursor-not-allowed text-text-tertiary hover:text-text transition-colors"
-                  title="Move up"
+                 
                 >
                   <ChevronUpIcon class="h-3.5 w-3.5" />
                 </button>
+                </AppTooltip>
+                <AppTooltip text="Move down">
                 <button
                   @click="moveSuffix(index, 1)"
                   :disabled="index === config.domain_suffixes.length - 1"
                   class="p-0.5 rounded hover:bg-surface-tertiary disabled:opacity-25 disabled:cursor-not-allowed text-text-tertiary hover:text-text transition-colors"
-                  title="Move down"
+                 
                 >
                   <ChevronDownIcon class="h-3.5 w-3.5" />
                 </button>
+                </AppTooltip>
               </div>
 
               <!-- Suffix name -->
@@ -262,31 +266,37 @@
                 <td class="px-3 py-2.5 text-right">
                   <div class="flex items-center justify-end gap-1">
                     <!-- Move up -->
+                    <AppTooltip text="Move up">
                     <button
                       @click="moveRecord(index, -1)"
                       :disabled="index === 0"
                       class="p-1 rounded-md text-text-tertiary hover:text-text hover:bg-surface-tertiary disabled:opacity-25 disabled:cursor-not-allowed transition-colors"
-                      title="Move up"
+                     
                     >
                       <ChevronUpIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                     <!-- Move down -->
+                    <AppTooltip text="Move down">
                     <button
                       @click="moveRecord(index, 1)"
                       :disabled="index === config.internal_dns_records.length - 1"
                       class="p-1 rounded-md text-text-tertiary hover:text-text hover:bg-surface-tertiary disabled:opacity-25 disabled:cursor-not-allowed transition-colors"
-                      title="Move down"
+                     
                     >
                       <ChevronDownIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                     <!-- Remove -->
+                    <AppTooltip text="Remove record">
                     <button
                       @click="removeRecord(index)"
                       class="p-1 rounded-md text-text-tertiary hover:text-error-600 dark:hover:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                      title="Remove record"
+                     
                     >
                       <TrashIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                   </div>
                 </td>
               </tr>
@@ -598,6 +608,7 @@ import {
   GlobeEuropeAfricaIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 interface InternalDNSRecord {
   hostname: string

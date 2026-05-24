@@ -178,13 +178,15 @@
                     >
                       <XMarkIcon class="h-4 w-4" />
                     </button>
+                    <AppTooltip text="Delete token permanently">
                     <button
                       @click="deleteToken(token)"
                       class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                      title="Delete token permanently"
+                     
                     >
                       <TrashIcon class="h-4 w-4" />
                     </button>
+                    </AppTooltip>
                   </td>
                 </tr>
               </tbody>
@@ -216,6 +218,7 @@
       <div class="flex items-center space-x-2 flex-wrap gap-2">
         <!-- View Toggle -->
         <nav class="flex space-x-1" aria-label="View toggle">
+          <AppTooltip text="Table View">
           <button
             @click="viewMode = 'table'"
             :class="[
@@ -224,10 +227,12 @@
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
-            title="Table View"
+           
           >
             <TableCellsIcon class="h-5 w-5" />
           </button>
+          </AppTooltip>
+          <AppTooltip text="Card View">
           <button
             @click="viewMode = 'cards'"
             :class="[
@@ -236,10 +241,12 @@
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
-            title="Card View"
+           
           >
             <Squares2X2Icon class="h-5 w-5" />
           </button>
+          </AppTooltip>
+          <AppTooltip text="Geo View">
           <button
             @click="viewMode = 'geo'"
             :class="[
@@ -248,10 +255,11 @@
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
-            title="Geo View"
+           
           >
             <GlobeAltIcon class="h-5 w-5" />
           </button>
+          </AppTooltip>
         </nav>
 
         <!-- Interface Filter -->
@@ -452,12 +460,14 @@
                   <span v-else class="text-text-tertiary">Permanent</span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                  <AppTooltip text="Enrolled via privycs-connect">
                   <span
                     class="inline-flex items-center text-text-tertiary"
-                    title="Enrolled via privycs-connect"
+                   
                   >
                     <CommandLineIcon class="h-4 w-4" />
                   </span>
+                  </AppTooltip>
                   <button
                     v-if="isOverlayClientInterface(peer.interface_id)"
                     @click="$emit('manage-routing', peer)"
@@ -466,20 +476,24 @@
                   >
                     <GlobeAltIcon class="h-4 w-4" />
                   </button>
+                  <AppTooltip text="Edit device">
                   <button
                     @click="$emit('edit-peer', peer)"
                     class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                    title="Edit device"
+                   
                   >
                     <PencilIcon class="h-4 w-4" />
                   </button>
+                  </AppTooltip>
+                  <AppTooltip text="Delete device">
                   <button
                     @click="$emit('delete-peer', peer)"
                     class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                    title="Delete device"
+                   
                   >
                     <TrashIcon class="h-4 w-4" />
                   </button>
+                  </AppTooltip>
                 </td>
               </tr>
             </tbody>
@@ -548,34 +562,40 @@
           <div>
             <div class="-mt-px flex divide-x divide-border/20">
               <div v-if="isOverlayClientInterface(peer.interface_id)" class="flex w-0 flex-1">
+                <AppTooltip text="Configure VPN Exit Routing">
                 <button
                   type="button"
                   @click="$emit('manage-routing', peer)"
                   class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                  title="Configure VPN Exit Routing"
+                 
                 >
                   <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
                 </button>
+                </AppTooltip>
               </div>
               <div class="flex w-0 flex-1">
+                <AppTooltip text="Edit Device">
                 <button
                   type="button"
                   @click="$emit('edit-peer', peer)"
                   class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                  title="Edit Device"
+                 
                 >
                   <PencilIcon class="h-5 w-5" aria-hidden="true" />
                 </button>
+                </AppTooltip>
               </div>
               <div class="-ml-px flex w-0 flex-1">
+                <AppTooltip text="Delete Device">
                 <button
                   type="button"
                   @click="$emit('delete-peer', peer)"
                   class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                  title="Delete Device"
+                 
                 >
                   <TrashIcon class="h-5 w-5" aria-hidden="true" />
                 </button>
+                </AppTooltip>
               </div>
             </div>
           </div>
@@ -942,13 +962,15 @@
                     <p class="text-xs text-text-secondary mb-2">Downloads and installs privycs-connect, then enrolls this device automatically.</p>
                     <div class="relative group">
                       <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo curl -fsSL {{ gatewayUrl }}/install.sh | bash -s -- {{ setupToken?.token }}</pre>
+                      <AppTooltip text="Copy to clipboard">
                       <button
                         @click="copyToClipboard(`sudo curl -fsSL ${gatewayUrl}/install.sh | bash -s -- ${setupToken?.token}`)"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Copy to clipboard"
+                       
                       >
                         <ClipboardDocumentIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </div>
 
@@ -957,13 +979,15 @@
                     <p class="text-xs text-text-secondary mb-3">If privycs-connect is already installed, run the enroll command directly.</p>
                     <div class="relative group">
                       <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo privycs-connect enroll {{ gatewayUrl }} {{ setupToken?.token }}</pre>
+                      <AppTooltip text="Copy to clipboard">
                       <button
                         @click="copyToClipboard(`sudo privycs-connect enroll ${gatewayUrl} ${setupToken?.token}`)"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Copy to clipboard"
+                       
                       >
                         <ClipboardDocumentIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </div>
 
@@ -971,13 +995,15 @@
                     <h4 class="text-sm font-semibold text-text mb-2">Connect</h4>
                     <div class="relative group">
                       <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo privycs-connect up</pre>
+                      <AppTooltip text="Copy to clipboard">
                       <button
                         @click="copyToClipboard('sudo privycs-connect up')"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Copy to clipboard"
+                       
                       >
                         <ClipboardDocumentIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </div>
                 </div>
@@ -989,13 +1015,15 @@
                     <p class="text-xs text-text-secondary mb-2">Downloads and installs privycs-connect, then enrolls this device automatically.</p>
                     <div class="relative group">
                       <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo curl -fsSL {{ gatewayUrl }}/install.sh | bash -s -- {{ setupToken?.token }}</pre>
+                      <AppTooltip text="Copy to clipboard">
                       <button
                         @click="copyToClipboard(`sudo curl -fsSL ${gatewayUrl}/install.sh | bash -s -- ${setupToken?.token}`)"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Copy to clipboard"
+                       
                       >
                         <ClipboardDocumentIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </div>
 
@@ -1004,13 +1032,15 @@
                     <p class="text-xs text-text-secondary mb-3">If privycs-connect is already installed, run the enroll command directly.</p>
                     <div class="relative group">
                       <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo privycs-connect enroll {{ gatewayUrl }} {{ setupToken?.token }}</pre>
+                      <AppTooltip text="Copy to clipboard">
                       <button
                         @click="copyToClipboard(`sudo privycs-connect enroll ${gatewayUrl} ${setupToken?.token}`)"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Copy to clipboard"
+                       
                       >
                         <ClipboardDocumentIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </div>
 
@@ -1018,13 +1048,15 @@
                     <h4 class="text-sm font-semibold text-text mb-2">Connect</h4>
                     <div class="relative group">
                       <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo privycs-connect up</pre>
+                      <AppTooltip text="Copy to clipboard">
                       <button
                         @click="copyToClipboard('sudo privycs-connect up')"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Copy to clipboard"
+                       
                       >
                         <ClipboardDocumentIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </div>
                 </div>
@@ -1036,13 +1068,15 @@
                     <p class="text-xs text-text-secondary mb-2">Download the latest Windows release from the Privycs server.</p>
                     <div class="relative group">
                       <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">Invoke-WebRequest -Uri "{{ gatewayUrl }}/downloads/privycs-connect-windows-amd64.exe" -OutFile "privycs-connect.exe"</pre>
+                      <AppTooltip text="Copy to clipboard">
                       <button
                         @click="copyToClipboard(`Invoke-WebRequest -Uri &quot;${gatewayUrl}/downloads/privycs-connect-windows-amd64.exe&quot; -OutFile &quot;privycs-connect.exe&quot;`)"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Copy to clipboard"
+                       
                       >
                         <ClipboardDocumentIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </div>
 
@@ -1051,13 +1085,15 @@
                     <p class="text-xs text-text-secondary mb-2">Open PowerShell as Administrator and run:</p>
                     <div class="relative group">
                       <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">.\privycs-connect.exe enroll {{ gatewayUrl }} {{ setupToken?.token }}</pre>
+                      <AppTooltip text="Copy to clipboard">
                       <button
                         @click="copyToClipboard(`.\\privycs-connect.exe enroll ${gatewayUrl} ${setupToken?.token}`)"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Copy to clipboard"
+                       
                       >
                         <ClipboardDocumentIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </div>
 
@@ -1065,13 +1101,15 @@
                     <h4 class="text-sm font-semibold text-text mb-2">Step 3: Connect</h4>
                     <div class="relative group">
                       <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">.\privycs-connect.exe up</pre>
+                      <AppTooltip text="Copy to clipboard">
                       <button
                         @click="copyToClipboard('.\\privycs-connect.exe up')"
                         class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Copy to clipboard"
+                       
                       >
                         <ClipboardDocumentIcon class="h-4 w-4" />
                       </button>
+                      </AppTooltip>
                     </div>
                   </div>
 
@@ -1138,6 +1176,7 @@ import { useGeolocation } from '@/composables/useGeolocation'
 import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
 import { getEnrollmentTokens, createEnrollmentToken, revokeEnrollmentToken, deleteEnrollmentToken } from '@/services/connectEnrollmentApi'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 interface Peer {
   id: number

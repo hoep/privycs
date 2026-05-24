@@ -56,15 +56,17 @@
               </button>
 
               <!-- Force Sync Button -->
+              <AppTooltip text="Force sync configuration to agent">
               <button
                 @click="forceSync"
                 :disabled="isSyncing"
                 class="inline-flex items-center px-4 py-2 text-sm font-medium text-text bg-surface-secondary hover:bg-surface-tertiary border border-border rounded-lg transition-colors"
-                title="Force sync configuration to agent"
+               
               >
                 <ArrowPathIcon :class="['h-5 w-5 mr-2', isSyncing && 'animate-spin']" />
                 Sync Now
               </button>
+              </AppTooltip>
             </div>
           </div>
         </div>
@@ -152,6 +154,7 @@ import {
   CheckCircleIcon
 } from '@heroicons/vue/24/outline'
 import ServiceLogRotationCard from '@/components/security/ServiceLogRotationCard.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   serverId: {

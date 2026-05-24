@@ -137,13 +137,15 @@
               >
                 <component :is="assignment.enabled ? EyeIcon : EyeSlashIcon" class="h-4 w-4" />
               </button>
+              <AppTooltip text="Remove assignment">
               <button
                 @click="confirmDelete(assignment)"
                 class="p-1.5 rounded-lg text-error-600 hover:bg-error-100 dark:hover:bg-error-900/30 transition-colors"
-                title="Remove assignment"
+               
               >
                 <TrashIcon class="h-4 w-4" />
               </button>
+              </AppTooltip>
             </div>
           </div>
         </div>
@@ -386,6 +388,7 @@ import {
   getAvailableExits
 } from '@/services/exitAssignmentApi'
 
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 const props = defineProps({
   interfaceId: {
     type: Number,

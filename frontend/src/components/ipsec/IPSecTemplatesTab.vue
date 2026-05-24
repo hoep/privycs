@@ -174,20 +174,24 @@
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                 <div class="flex items-center justify-end gap-2">
+                  <AppTooltip text="Edit template">
                   <button
                     @click="openEditModal(template)"
                     class="text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300"
-                    title="Edit template"
+                   
                   >
                     <PencilIcon class="h-5 w-5" />
                   </button>
+                  </AppTooltip>
+                  <AppTooltip text="Delete template">
                   <button
                     @click="confirmDelete(template)"
                     class="text-primary-600 dark:text-primary-400 hover:text-error-900 dark:hover:text-error-300"
-                    title="Delete template"
+                   
                   >
                     <TrashIcon class="h-5 w-5" />
                   </button>
+                  </AppTooltip>
                 </div>
               </td>
             </tr>
@@ -251,6 +255,7 @@ import AddSimpleIPSecTemplateModal from './AddSimpleIPSecTemplateModal.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import { listIPSecTemplates, deleteIPSecTemplate } from '@/services/ipsecTemplatesApi'
 import { useToast } from '@/composables/useToast'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
   interfaces: {
