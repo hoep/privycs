@@ -123,14 +123,12 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	// Check if agent was restarting from a binary update and mark complete
 	g.checkAndCompleteBinaryUpdate(agent)
 
-	// Late-joiner auto-update trigger: if the worker is enabled and this
-	// agent is on an older version, push it (subject to drift/in-flight
-	// safety skips inside the worker). The start-time rollout only catches
-	// agents that were already connected; this handles agents that arrived
-	// AFTER the gateway came up.
-	if g.autoUpdateWorker != nil {
-		g.autoUpdateWorker.MaybeEnqueueOnAuth(agent)
-	}
+	// (Auto-update is NOT triggered on agent reconnect by design -- the
+	// gateway sweeps connected agents proactively at start AND when the
+	// operator flips the toggle from OFF to ON. Triggering on every
+	// reconnect would push updates to agents whose link is flaky, and
+	// would also push to agents that were intentionally pinned to an
+	// older version for testing or rollback purposes.)
 
 	// Send auth confirmation
 	g.sendAuthResponse(agent, true, "Authenticated successfully")

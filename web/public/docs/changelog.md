@@ -4,7 +4,33 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.6 (2026-05-24) -- Current Release
+## v0.9.0.7 (2026-05-24) -- Current Release
+
+### Auto-Update worker: UX + behaviour fixes from v0.9.0.6 review
+
+Four fixes from operator review of the v0.9.0.6 panel; no schema or API
+changes, behaviour adjustments only.
+
+**1. Panel moved into `/settings/system`.** The dedicated `/settings/auto-update`
+route and sidebar entry are removed; the panel now lives as a card-block inside
+the System Configuration tab.
+
+**2. Dark-mode-safe styling.** All hardcoded color shades replaced with theme
+tokens (`bg-surface-secondary`, `border-border`, `text-text`). Now renders
+correctly in both light and dark modes.
+
+**3. Trigger semantics: proactive sweep on toggle OFF->ON, not on reconnect.**
+v0.9.0.6 triggered an update on every agent reconnect (push-storms on flaky
+links, force-updated intentionally-pinned agents). v0.9.0.7 removes the
+reconnect trigger and sweeps the connected fleet when the operator flips
+Enabled OFF->ON via the API.
+
+**4. Default-OFF preserved.** The persisted config row was cleared so fresh
+installs start with the toggle OFF as documented.
+
+---
+
+## v0.9.0.6 (2026-05-24)
 
 ### Agent Auto-Update worker (opt-in fleet rollout on every release)
 

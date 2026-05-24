@@ -391,6 +391,9 @@
               </form>
             </div>
 
+            <!-- Agent Auto-Update (v0.9.0.7) -->
+            <AutoUpdateSettings />
+
           </div>
         </div>
 
@@ -1324,6 +1327,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
+import AutoUpdateSettings from './settings/AutoUpdateSettings.vue'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { useToast } from '@/composables/useToast'

@@ -44,6 +44,11 @@ func (g *Gateway) handleUpdateAutoUpdateConfig(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Detect OFF -> ON flip BEFORE we overwrite cur.Enabled. A flip means
+	// "operator just enabled auto-update; sweep the connected fleet now"
+	// (proactive interview, not wait-for-reconnect).
+	flippedToEnabled := !cur.Enabled && input.Enabled
+
 	// Merge only the user-tweakable fields. Defensive: clamp obviously-
 	// dangerous values (zero stagger = thundering herd).
 	cur.Enabled = input.Enabled
@@ -59,6 +64,13 @@ func (g *Gateway) handleUpdateAutoUpdateConfig(w http.ResponseWriter, r *http.Re
 	if err := saveAutoUpdateConfig(r.Context(), g.dbManager.GetDB(), cur); err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to save config", nil)
 		return
+	}
+
+	// On OFF -> ON, kick off an immediate rollout against currently-
+	// connected agents. The PUT response returns before the rollout
+	// finishes (rollout runs in its own goroutine inside runRollout).
+	if flippedToEnabled && g.autoUpdateWorker != nil {
+		go g.autoUpdateWorker.runRolloutIfEnabled("toggle OFF->ON")
 	}
 
 	w.Header().Set("Content-Type", "application/json")

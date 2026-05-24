@@ -4,13 +4,23 @@ package main
 //
 // When AutoUpdateConfig.Enabled is true, this worker pushes the local agent
 // binary version to every connected agent that is on an older version. It
-// runs:
+// runs PROACTIVELY:
 //
 //   * once at gateway start (catch-up for already-connected agents)
-//   * once per agent on auth/reconnect (catch the late-joiner)
+//   * immediately when the operator flips Enabled OFF->ON via the API
+//     (sweeps the currently-connected fleet -- "gateway interviews the
+//     agents", as opposed to waiting for reconnect)
+//   * on demand via POST /api/v1/admin/auto-update/trigger
 //
-// It does NOT run on a periodic ticker -- nothing changes between agent
-// connects, so periodic re-checks would only add log noise.
+// It does NOT run on agent reconnect (was an earlier design idea but
+// rejected -- a flaky link causes reconnect storms that would re-push
+// repeatedly, and an agent intentionally pinned to an older version
+// shouldn't get force-updated just by re-authenticating). The proactive
+// "interview on enable" path covers the same need without those failure
+// modes.
+//
+// It does NOT run on a periodic ticker either -- nothing changes between
+// agent connects, so periodic re-checks would only add log noise.
 //
 // Safety invariants (NOT toggle-able):
 //
@@ -75,24 +85,6 @@ func (w *AutoUpdateWorker) MaybeEnqueueOnStart() {
 		// settle before we snapshot the connected-agents map.
 		time.Sleep(5 * time.Second)
 		w.runRolloutIfEnabled("gateway start")
-	}()
-}
-
-// MaybeEnqueueOnAuth is called from handleAgentAuth after the agent
-// completes authentication. If auto-update is enabled and this single
-// agent is on an older version, push it (subject to the safety skip rules).
-// This is the "late joiner" path -- the agent arrived after the start-time
-// rollout already ran.
-func (w *AutoUpdateWorker) MaybeEnqueueOnAuth(agent *AgentConnection) {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		cfg, err := loadAutoUpdateConfig(ctx, w.gateway.dbManager.GetDB())
-		if err != nil || cfg == nil || !cfg.Enabled {
-			return
-		}
-		// Reuse the per-agent push helper. Skip reasons are logged inside.
-		_ = w.pushOneIfEligible(agent, "agent reconnect")
 	}()
 }
 
@@ -237,21 +229,6 @@ func (w *AutoUpdateWorker) runRollout(trigger string, forceEnabled bool) {
 
 	logger.Info("[AutoUpdate] rollout complete: succeeded=%d failed=%d skipped=%d (skip-ids=%v)",
 		succeeded, failed, len(skipped), skipped)
-}
-
-// pushOneIfEligible handles the late-joiner path: classify the agent, push
-// if eligible, log if skipped. Returns true on a successful push, false
-// otherwise (including all skip reasons -- the caller only uses this to
-// know "did something useful happen").
-func (w *AutoUpdateWorker) pushOneIfEligible(agent *AgentConnection, trigger string) bool {
-	localVersion, localBuild := w.gateway.getLocalAgentVersion()
-	gatewayPubKey := agentSigningSvc.PubKeyHex()
-	if reason := classifyEligibility(agent, localVersion, localBuild, gatewayPubKey); reason != "" {
-		logger.Debug("[AutoUpdate] %s skip %s: %s", trigger, agent.ID, reason)
-		return false
-	}
-	logger.Info("[AutoUpdate] %s push: %s (target=%s/%s)", trigger, agent.ID, localVersion, localBuild)
-	return w.pushAndWait(agent, 60*time.Second)
 }
 
 // pushAndWait fires an agent_binary_update for the agent and waits up to

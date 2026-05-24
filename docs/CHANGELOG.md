@@ -4,7 +4,45 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.6 (2026-05-24) -- Current Release
+## v0.9.0.7 (2026-05-24) -- Current Release
+
+### Auto-Update worker: UX + behaviour fixes from v0.9.0.6 review
+
+Four fixes that came out of operator review of the v0.9.0.6 panel; no
+schema or API changes, behaviour adjustments only.
+
+**1. Panel moved into `/settings/system`.** The dedicated
+`/settings/auto-update` route and sidebar entry are removed; the panel
+now lives as a card-block inside the System Configuration tab (where it
+was originally specified to live). One less navigation hop, consistent
+with the existing "all related settings under one tab" pattern.
+
+**2. Dark-mode-safe styling throughout the panel.** All hardcoded color
+shades (`bg-info-50` / `bg-warning-50` / `text-info-900` etc.) replaced
+with the project's theme tokens (`bg-surface-secondary`, `border-border`,
+`text-text`, `text-text-secondary`). Accent stripes use
+`border-l-4 border-primary-500` / `border-warning-500`. Now renders
+correctly in both light and dark modes without the white-on-white box
+that broke the v0.9.0.6 panel in dark mode.
+
+**3. Trigger semantics: proactive sweep on toggle OFF->ON, not on
+reconnect.** v0.9.0.6 wired auto-update into `handleAgentAuth`, which
+meant every agent reconnect attempted an update push. This caused
+push-storms on flaky-link agents and force-updated agents that had been
+intentionally pinned to an older version. v0.9.0.7 removes the
+reconnect-trigger and instead sweeps all currently-connected agents
+when the operator flips `Enabled` from OFF to ON via the API
+(`handleUpdateAutoUpdateConfig` detects the flip and runs the rollout
+in a goroutine). The start-time `MaybeEnqueueOnStart` sweep is kept.
+
+**4. Default-OFF preserved.** v0.9.0.6 left the persisted config in
+`enabled=true` state from an integration smoke test. v0.9.0.7 ships with
+no row in `system_config` for `auto_update.config` (Default-OFF restored)
+and documents that operators must consciously opt in via the UI toggle.
+
+---
+
+## v0.9.0.6 (2026-05-24)
 
 ### Agent Auto-Update worker (opt-in fleet rollout on every release)
 
