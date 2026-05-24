@@ -4,7 +4,33 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.20 (2026-05-24) -- Current Release
+## v0.9.0.21 (2026-05-24) -- Current Release
+
+### Headless-UI sweep phases 3c + 3d-start: pickers + AppTooltip
+
+Phase 3c: file + color pickers audited; no source change required.
+- File inputs already use the styled-label/hidden-input pattern; the
+  underlying OS file dialog is unavoidable
+- Native color pickers stay; replacing with a Headless-UI HSL/RGB
+  picker is a multi-day rebuild deferred for now
+
+Phase 3d start: new AppTooltip.vue (~75 LOC) using @floating-ui/vue
+for placement, Teleport for overflow-escape, theme-token bubble.
+Wraps any trigger via default slot.
+
+Initial migration: 2 callsites in InterfacesView (view-toggle
+buttons) - proves the pattern. Remaining ~423 title= callsites
+documented as follow-up batch migration.
+
+GeolocationTooltip + HelpTooltip preserved per operator request.
+
+This concludes planned Headless-UI sweep content in this session.
+Follow-up sessions can run a batched migration of the remaining
+title= callsites against the new AppTooltip wrapper.
+
+---
+
+## v0.9.0.20 (2026-05-24)
 
 ### Headless-UI sweep phase 3b: native radio -> AppRadioGroup
 

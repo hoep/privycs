@@ -4,7 +4,63 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.20 (2026-05-24) -- Current Release
+## v0.9.0.21 (2026-05-24) -- Current Release
+
+### Headless-UI sweep, phases 3c + 3d-start: pickers + AppTooltip
+
+**Phase 3c — File and color pickers: no source change required.**
+
+Audited all native `<input type="file">` and `<input type="color">`
+callsites and concluded both are already in the right shape:
+
+- **File inputs** (11 files): every one is already wrapped in a
+  styled `<label class="...btn-style...">` with the input hidden via
+  `class="hidden"`. The styled label IS the visible "Choose File"
+  button; the browser-native OS file dialog (Finder/Explorer) opens
+  on click. That OS dialog is unavoidable -- there is no
+  JavaScript-replaceable equivalent and no UX value in trying. Files
+  match the operator's intent already; nothing to migrate.
+
+- **Color inputs** (6 files, 23 callsites in UserSettingsView /
+  UnifiedSettingsView / NetworkGroupsView / OAuthProviders /
+  ChartThemeSelector): native `<input type="color">` opens the OS
+  color picker on click and shows the current value as a small
+  swatch. Replacing this with a Headless-UI styled component would
+  require implementing a full HSL/RGB picker from scratch (or
+  pulling in a heavy Vue color-picker dependency). Deferred:
+  acceptable browser-default UX; not worth the multi-day rebuild.
+
+**Phase 3d — AppTooltip wrapper + initial migration.**
+
+New shared component at `frontend/src/components/ui/AppTooltip.vue`
+(~75 LOC). Uses `@floating-ui/vue` for placement (auto-flip,
+viewport-aware shift), Teleport to body to escape overflow clips,
+theme-token styled bubble. Default slot wraps any trigger element:
+
+```vue
+<AppTooltip text="Helpful context"><button>...</button></AppTooltip>
+```
+
+Replaces native `title="..."` attributes which render as un-styled
+OS-native tooltips that ignore theme + dark mode.
+
+**Initial migration**: InterfacesView view-toggle buttons (2
+callsites) -- proves the pattern end-to-end. The remaining ~423
+`title=""` callsites across the codebase are documented as
+follow-up work; mechanically straightforward but high-volume (the
+top 5 files alone have 110+ each, total sweep is multi-hour).
+
+**Geolocation-specific tooltips (GeolocationTooltip) and the
+question-mark HelpTooltip are NOT replaced** -- operator wants them
+preserved (distinct UX, separate component contracts).
+
+This concludes the Headless-UI sweep planned content in this
+session. Follow-up sessions can run a batched migration of the
+remaining `title=""` callsites against the new AppTooltip wrapper.
+
+---
+
+## v0.9.0.20 (2026-05-24)
 
 ### Headless-UI sweep, phase 3b: native radio -> AppRadioGroup
 

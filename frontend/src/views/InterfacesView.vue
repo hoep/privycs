@@ -158,30 +158,32 @@
         <div class="flex items-center space-x-2 flex-wrap gap-2">
           <!-- View Toggle -->
           <nav class="flex space-x-1" aria-label="View toggle">
-            <button
-              @click="viewMode = 'table'"
-              :class="[
-                viewMode === 'table'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                  : 'text-text-secondary hover:text-text',
-                'rounded-md px-3 py-2 text-sm font-medium'
-              ]"
-              title="Table View"
-            >
-              <TableCellsIcon class="h-5 w-5" />
-            </button>
-            <button
-              @click="viewMode = 'cards'"
-              :class="[
-                viewMode === 'cards'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                  : 'text-text-secondary hover:text-text',
-                'rounded-md px-3 py-2 text-sm font-medium'
-              ]"
-              title="Card View"
-            >
-              <Squares2X2Icon class="h-5 w-5" />
-            </button>
+            <AppTooltip text="Table View">
+              <button
+                @click="viewMode = 'table'"
+                :class="[
+                  viewMode === 'table'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                    : 'text-text-secondary hover:text-text',
+                  'rounded-md px-3 py-2 text-sm font-medium'
+                ]"
+              >
+                <TableCellsIcon class="h-5 w-5" />
+              </button>
+            </AppTooltip>
+            <AppTooltip text="Card View">
+              <button
+                @click="viewMode = 'cards'"
+                :class="[
+                  viewMode === 'cards'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                    : 'text-text-secondary hover:text-text',
+                  'rounded-md px-3 py-2 text-sm font-medium'
+                ]"
+              >
+                <Squares2X2Icon class="h-5 w-5" />
+              </button>
+            </AppTooltip>
           </nav>
 
           <!-- Search -->
@@ -1062,6 +1064,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import InterfaceSetupWizard from '@/components/interfaces/InterfaceSetupWizard.vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
