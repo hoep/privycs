@@ -8,6 +8,7 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -419,6 +420,32 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 		KeyUsage:        existing.KeyUsage,
 		ExtKeyUsage:     existing.ExtKeyUsage,
 		ValidityDays:    validityDays,
+	}
+
+	// Backfill SANs for pre-Issue-#9 client certs. Old client certs were
+	// issued with empty SubjectAltNames and Windows IKEv2 rejects them
+	// with error 13801. The connection that uses this cert carries the
+	// IKE-ID (remote_id) and its interface carries the server identity
+	// (local_id); together they reconstruct the SANs autoIssueClientCert
+	// would build today. Best-effort: a cert that isn't bound to a
+	// connection (or whose interface has no local_id) is regenerated
+	// with whatever SANs existed before — no worse than the status quo.
+	if strings.EqualFold(req.CertificateType, "client") && len(req.SubjectAltNames) == 0 {
+		var remoteID, localID sql.NullString
+		_ = g.dbManager.GetDB().QueryRowContext(r.Context(), `
+			SELECT c.remote_id, i.local_id
+			FROM ipsec_connections c
+			JOIN ipsec_interfaces i ON c.interface_id = i.id
+			WHERE c.remote_cert_id = $1 LIMIT 1`, id,
+		).Scan(&remoteID, &localID)
+		if remoteID.Valid && localID.Valid {
+			sans := buildIPSecClientCertSANs(req.CommonName, localID.String, remoteID.String)
+			if len(sans) > 0 {
+				req.SubjectAltNames = sans
+				logger.Info("Regen cert %d: backfilled SANs from connection (cn=%s, local_id=%s, remote_id=%s) -> %v",
+					id, req.CommonName, localID.String, remoteID.String, sans)
+			}
+		}
 	}
 
 	// Load CA so we can sign with its key.

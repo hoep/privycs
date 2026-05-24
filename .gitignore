@@ -24,6 +24,14 @@ scripts/ssl/certbot/config/accounts/
 # Obsolete files archive
 .obsolete/
 
+# Forensic dumps (Windows BSOD minidumps, core dumps) — debug-only, never publish
+debug/
+*.dmp
+*.DMP
+*.mdmp
+core
+core.*
+
 # Go
 *.so
 *.dylib

@@ -4,7 +4,83 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.36 (2026-05-24) -- Current Release
+## v0.9.0.37 (2026-05-24) -- Current Release
+
+### Digital-twin PKI for OpenVPN, IPSec SAN backfill, bulk-delete feedback
+
+**OpenVPN digital twin — proper cross-agent CA cloning**
+
+Creating an OpenVPN digital twin previously copied
+`openvpn_interfaces.ca_id` verbatim from the source row, leaving the
+clone interface pointing at a CA whose `agent_id` belonged to the
+*source* agent. The initial deploy still succeeded (keys travel
+plaintext over the WebSocket), but every later CA-touching operation
+on the clone — revoke/CRL update, manual cert issuance, rotation —
+hit the wrong agent. IPSec twins already had this fixed via
+`cloneIPSecPKIForInterface`; OpenVPN had no equivalent.
+
+New `cloneOpenVPNPKIForInterface` (in `peer_clone_move_openvpn_pki.go`)
+mirrors the IPSec pattern:
+- idempotent verbatim CA-row clone for the target agent
+  (identical `ca_cert` PEM, key re-enveloped via the tolerant
+  `reEncryptKeyMaterial` accessor — plaintext-PEM CA keys pass
+  through, real envelopes are re-sealed)
+- respects the `UNIQUE(agent_id, name)` constraint with a
+  `"%s (twin %d)"` fallback name
+- repoints `openvpn_interfaces.ca_id` to the new target-agent CA row
+- wired into `migrateOpenVPN` at progress 45%, before the deploy step,
+  with rollback on failure
+
+After this, an OpenVPN twin has a fully target-agent-owned PKI in
+the gateway DB, byte-identical to the source CA cert so any client
+certificate issued under the source still validates against the
+clone interchangeably.
+
+**IPSec client cert SAN backfill (Windows IKEv2 error 13801)**
+
+Pre-existing IPSec client certificates issued before the
+`autoIssueClientCert` SAN-builder landed have empty Subject
+Alternative Names. Windows IKEv2 native client rejects such certs
+with error 13801 ("the certificate's CN does not match the passed
+value"). Regenerating the cert through the existing endpoint was a
+no-op because it copied `SubjectAltNames` from the old cert
+verbatim — empty in, empty out.
+
+`HandleRegenerateIPSecCertificate` now backfills SANs for any
+client-type cert with empty SANs:
+- look up `ipsec_connections.remote_cert_id = $1` to find the bound
+  connection and its interface
+- reconstruct SANs from `connection.remote_id` + `interface.local_id`
+  via the new shared helper `buildIPSecClientCertSANs(cn, localID,
+  remoteID)` — DNS SAN `<cn>.<localID>` plus Email SAN from
+  `remote_id` when it looks like an email address
+- the same helper is now used by `autoIssueClientCert` (single
+  source of truth, no drift)
+- best-effort: a cert not bound to a connection (or whose interface
+  has no `local_id`) regenerates with whatever SANs it had — no
+  worse than today
+
+A simple `POST /api/v1/ipsec/certificates/{id}/regenerate` now
+produces a Windows-compatible client cert without forcing the admin
+to delete and recreate the IPSec connection.
+
+**Bulk-delete: visible feedback + correct refresh**
+
+The unified connections view's bulk-delete button had silent
+failure: a `ReferenceError` on a non-existent `loadConnections()`
+call landed in `catch`, only `console.error`'d the result, and never
+showed a toast or refreshed the list. The fix:
+- info toast at action start
+- success toast with deleted count
+- partial-failure path: warning toast with deleted/failed counts,
+  per-row errors in the console
+- error toast on exception with the server message
+- correct refresh via `fetchConnections()`, the function that
+  actually exists in this view
+
+---
+
+## v0.9.0.36 (2026-05-24)
 
 ### Headless-UI sweep, phase 3d-final: 295 tooltips via AST migration
 

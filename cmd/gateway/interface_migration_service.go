@@ -1206,6 +1206,19 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	_, _ = db.ExecContext(ctx, `UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
 		targetInterfaceID, rbJSON, job.ID)
 
+	// Clone the CA onto the target agent and repoint ca_id so the clone
+	// interface owns a target-agent-side CA row. Without this the bulk
+	// INSERT above copied ca_id verbatim, leaving a dangling cross-agent
+	// reference (the deploy still works because keys travel plaintext
+	// over the WS, but every later CA op — revoke→CRL, manual cert
+	// issuance, rotation — would hit the source agent's row).
+	ms.updateJobProgress(job.ID, 45, "Cloning OpenVPN PKI to target agent...")
+	if err := ms.gateway.cloneOpenVPNPKIForInterface(ctx, db, req.InterfaceID, targetInterfaceID, req.TargetAgentID); err != nil {
+		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_clients WHERE interface_id = $1`, targetInterfaceID)
+		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, targetInterfaceID)
+		return fmt.Errorf("failed to clone OpenVPN PKI: %w", err)
+	}
+
 	// Deploy to agent
 	ms.updateJobProgress(job.ID, 50, "Deploying OpenVPN to target agent...")
 	ms.updateJobStatus(job.ID, "deploying", "")

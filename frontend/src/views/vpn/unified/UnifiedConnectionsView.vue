@@ -2327,6 +2327,8 @@ async function bulkDeleteSelected() {
   if (!confirmed) return
 
   bulkDeleting.value = true
+  const attempted = selectedConnections.value.length
+  showToast(`Deleting ${attempted} connection(s)...`, 'info')
   try {
     const { apiRequest } = await import('@/config/api')
     const result = await apiRequest('/api/v1/vpn/connections/bulk-delete', {
@@ -2335,10 +2337,23 @@ async function bulkDeleteSelected() {
         connection_ids: selectedConnections.value.map(c => ({ protocol: c.protocol, id: c.id }))
       }
     })
+    // Backend returns {total, success, failed, results:[{protocol,id,success,error}]}
+    const succeeded = result?.success ?? 0
+    const failed = result?.failed ?? 0
     selectedConnections.value = []
-    await loadConnections()
+    await fetchConnections()
+    if (failed === 0) {
+      showToast(`Deleted ${succeeded} connection(s)`, 'success')
+    } else if (succeeded === 0) {
+      const firstErr = result?.results?.find(r => !r.success)?.error || 'unknown error'
+      showToast(`Failed to delete ${failed} connection(s): ${firstErr}`, 'error')
+    } else {
+      showToast(`Deleted ${succeeded}, failed ${failed} — see console for details`, 'warning')
+      console.warn('[bulkDelete] partial failure:', result?.results?.filter(r => !r.success))
+    }
   } catch (e) {
     console.error('Bulk delete failed:', e)
+    showToast(`Bulk delete failed: ${e?.response?.data?.message || e?.message || 'unknown error'}`, 'error')
   } finally {
     bulkDeleting.value = false
   }

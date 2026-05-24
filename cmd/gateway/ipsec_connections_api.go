@@ -857,6 +857,24 @@ func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionRespo
 	}
 }
 
+// buildIPSecClientCertSANs constructs the standard Subject Alternative
+// Names for an IPSec client cert: a DNS SAN (<cn>.<localID>) plus an
+// Email SAN when the remote_id looks like an email address. Single
+// source of truth for autoIssueClientCert and the regenerate-handler
+// fallback. Windows IKEv2 rejects a cert without a SAN matching the
+// IKE-ID with error 13801 ("the certificate's CN does not match the
+// passed value"); this helper produces the SANs that satisfy it.
+func buildIPSecClientCertSANs(cn, localID, remoteID string) []string {
+	var sans []string
+	if localID != "" && cn != "" {
+		sans = append(sans, cn+"."+localID)
+	}
+	if strings.Contains(remoteID, "@") {
+		sans = append(sans, remoteID)
+	}
+	return sans
+}
+
 // autoIssueClientCert automatically generates a client certificate when a new
 // connection is created on a pubkey-authenticated interface with a CA.
 // The certificate CN is derived from the connection's remote_id (the client identity),
@@ -884,16 +902,11 @@ func (g *Gateway) autoIssueClientCert(ctx context.Context, iface *IPSecInterface
 		cn = cn[:idx]
 	}
 
-	// Build SANs: DNS name (cn.server-fqdn) and email (original remote_id if it's an email)
-	var sans []string
-	if iface.LocalID != nil && *iface.LocalID != "" {
-		// DNS SAN: <cn>.<server-domain> e.g. "my-client.vpn1.example.com"
-		sans = append(sans, cn+"."+*iface.LocalID)
+	localID := ""
+	if iface.LocalID != nil {
+		localID = *iface.LocalID
 	}
-	if strings.Contains(clientID, "@") {
-		// Email SAN: the full remote_id e.g. "my-client@privycs.com"
-		sans = append(sans, clientID)
-	}
+	sans := buildIPSecClientCertSANs(cn, localID, clientID)
 
 	// Load CA
 	ca, err := g.getIPSecCAByID(ctx, caID)
