@@ -179,6 +179,25 @@
         </div>
       </div>
 
+      <!-- Persistence-behaviour info -->
+      <div class="card bg-surface-secondary border-l-4 border-primary-500 p-4 mb-4">
+        <div class="flex items-start space-x-2">
+          <InformationCircleIcon class="h-5 w-5 text-primary-500 flex-shrink-0 mt-0.5" />
+          <div class="text-xs text-text-secondary">
+            Route templates are applied by the connected agents via
+            <code class="px-1 bg-surface-tertiary rounded">ip route add</code>.
+            They live in the kernel routing table only -- there is no
+            <code class="px-1 bg-surface-tertiary rounded">/etc/network/interfaces</code>
+            persistence. On agent restart or reboot, the gateway re-pushes every
+            active assignment on the agent's re-authentication, so routes come
+            back automatically.
+            <strong class="text-text">Sync is add-only:</strong> a route deleted
+            from a template is removed from the agent only when you delete the
+            assignment via this UI (otherwise it stays until the next reboot).
+          </div>
+        </div>
+      </div>
+
       <!-- Route Templates Table -->
       <div class="card">
         <div class="p-6 border-b border-border">
@@ -259,13 +278,16 @@
               <tr
                 v-for="template in templates"
                 :key="template.id"
-                class="hover:bg-surface-tertiary transition-colors"
+                class="hover:bg-surface-tertiary transition-colors align-top"
               >
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm font-medium text-text">
+                <td class="px-6 py-4 max-w-xs">
+                  <div class="text-sm font-medium text-text whitespace-nowrap">
                     {{ template.template_name }}
                   </div>
-                  <div v-if="template.description" class="text-xs text-text-secondary">
+                  <div
+                    v-if="template.description"
+                    class="text-xs text-text-secondary whitespace-pre-line break-words mt-1"
+                  >
                     {{ template.description }}
                   </div>
                 </td>
@@ -579,7 +601,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import {
   listRouteTemplates,
   createRouteTemplate,
@@ -618,7 +640,8 @@ import {
   Square3Stack3DIcon,
   CircleStackIcon,
   DocumentDuplicateIcon,
-  CheckCircleIcon
+  CheckCircleIcon,
+  InformationCircleIcon
 } from '@heroicons/vue/24/outline'
 import { isValidIP } from '@/utils/ipValidation'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -858,6 +881,24 @@ async function confirmDelete(template: RouteTemplateExtended) {
     showToast('Failed to delete template', 'error')
   }
 }
+
+// Auto-fill destination_cidr from the selected network's CIDR. UX nicety:
+// previously the operator had to pick the network AND type the CIDR; now
+// picking the network auto-populates the CIDR field. Only fires when the
+// CIDR field is empty OR when the user explicitly clears it (no clobbering
+// a manually-tweaked CIDR). Setting the network back to null leaves the
+// CIDR alone -- it might already be the right value.
+watch(
+  () => formData.value.destination_network_id,
+  (newNetworkId) => {
+    if (!newNetworkId) return
+    const network = networks.value.find((n) => n.id === newNetworkId)
+    if (!network) return
+    if (!formData.value.destination_cidr || formData.value.destination_cidr.trim() === '') {
+      formData.value.destination_cidr = network.network_cidr
+    }
+  },
+)
 
 onMounted(() => {
   loadTemplates()

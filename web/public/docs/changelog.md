@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.7 (2026-05-24) -- Current Release
+## v0.9.0.8 (2026-05-24) -- Current Release
+
+### /connectivity/templates: layout + UX + persistence transparency
+
+First slice of a 5-part review. Schema-level work (multi-network per
+template, `ip rule` policy routing) follows as v0.9.0.9 and v0.9.0.10.
+
+**A. Table cells no longer overflow the header.** Description was wrapped
+into the template-name cell with `whitespace-nowrap` -- long descriptions
+blew the column wider than its header. Fixed: cell capped with `max-w-xs`,
+name keeps nowrap, description wraps with `whitespace-pre-line` + break-words.
+
+**B. Description newlines render correctly.** Plain `{{ description }}`
+collapsed newlines to spaces; now `whitespace-pre-line` preserves them.
+
+**B-bonus. Network selector auto-fills the CIDR.** The Network Listbox
+already existed; v0.9.0.8 adds a watcher that copies the chosen network's
+CIDR into the destination_cidr field IFF that field is empty. No
+double-entry.
+
+**C. Persistence-via-reconnect documented inline.** New info-box at the
+top of the page explains: routes live in the kernel routing table only;
+on agent restart/reboot they are re-pushed at re-authentication; sync is
+add-only (delete only happens through the UI assignment-delete flow).
+
+---
+
+## v0.9.0.7 (2026-05-24)
 
 ### Auto-Update worker: UX + behaviour fixes from v0.9.0.6 review
 

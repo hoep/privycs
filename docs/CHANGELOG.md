@@ -4,7 +4,59 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.7 (2026-05-24) -- Current Release
+## v0.9.0.8 (2026-05-24) -- Current Release
+
+### /connectivity/templates: layout + UX + persistence transparency (slice A+B+C of 5)
+
+First slice of a 5-part review of the Route Templates feature. This
+release fixes three UI-level issues; the schema-level work (multi-network
+per template) and the new `ip rule` policy-routing tab will follow as
+v0.9.0.9 and v0.9.0.10.
+
+**A. Table-body cells no longer overflow the header.**
+The template-name `<td>` previously had `whitespace-nowrap` AND held the
+description (long descriptions blew the column wider than its header).
+Now: name keeps `whitespace-nowrap`, description sits in a nested div
+with `whitespace-pre-line break-words mt-1` and a `max-w-xs` cap on the
+cell. The row is `align-top` so the description tail does not push the
+name baseline down.
+
+**B. Description-newline handling.**
+`{{ template.description }}` rendered without `whitespace-pre-line`, so
+newlines collapsed to spaces. Now wrapped properly; multi-line operator
+comments render as written.
+
+**B-bonus. Network-selector now auto-fills the CIDR.**
+The Network Listbox in the add/edit modal already existed (lines 513-549
+of `RouteTemplatesView.vue`); v0.9.0.8 adds a `watch()` on
+`formData.destination_network_id` that copies the chosen network's
+`network_cidr` into the destination_cidr field IFF the field is empty.
+Removes the "pick a network AND type the CIDR" double-entry. Doesn't
+clobber a manually-tweaked CIDR.
+
+**C. Persistence-via-reconnect documented inline.**
+New info-box at the top of the Templates page explains the actual
+behaviour: routes live in the kernel routing table only; on agent
+restart/reboot they are re-pushed on re-authentication; sync is
+add-only (deletes only happen through the UI delete-assignment flow).
+No more guessing whether routes survive a reboot.
+
+**Operator note: auto-update toggle state.** v0.9.0.6 left enabled=true
+in `system_config` from an integration smoke; v0.9.0.7 documented it as
+"cleared" but the row stays per-environment. If your gateway's auto-update
+toggle is on and you didn't enable it deliberately, clear it manually:
+`DELETE FROM system_config WHERE key='auto_update.config';`. Future
+fresh installs are not affected (no row -> defaults apply).
+
+**Coming next:**
+- v0.9.0.9: multi-network per template (junction table + UI multi-select
+  + agent-side expander; 1 template + N networks -> N actual ip routes).
+- v0.9.0.10: `ip rule` policy-routing tab parallel to Routes (new
+  `rule_templates` table + agent-side `ip rule add/del` + UI).
+
+---
+
+## v0.9.0.7 (2026-05-24)
 
 ### Auto-Update worker: UX + behaviour fixes from v0.9.0.6 review
 
