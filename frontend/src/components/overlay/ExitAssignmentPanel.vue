@@ -338,11 +338,22 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <ConfirmationModal
+      :is-open="deleteConfirmOpen"
+      title="Remove exit"
+      :message="`Remove exit &quot;${deleteTarget?.exit_name || ''}&quot; from this provider interface?`"
+      confirm-text="Remove"
+      variant="danger"
+      @confirm="executeDelete"
+      @cancel="deleteConfirmOpen = false"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import {
   Dialog,
   DialogPanel,
@@ -524,15 +535,25 @@ const toggleEnabled = async (assignment) => {
   }
 }
 
-const confirmDelete = async (assignment) => {
-  if (confirm(`Remove exit "${assignment.exit_name}" from this provider interface?`)) {
-    try {
-      await deleteExitAssignment(assignment.id)
-      await loadAssignments()
-      emit('updated')
-    } catch (error) {
-      console.error('Failed to delete assignment:', error)
-    }
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const deleteConfirmOpen = ref(false)
+const deleteTarget = ref(null)
+const confirmDelete = (assignment) => {
+  deleteTarget.value = assignment
+  deleteConfirmOpen.value = true
+}
+const executeDelete = async () => {
+  deleteConfirmOpen.value = false
+  const a = deleteTarget.value
+  if (!a) return
+  try {
+    await deleteExitAssignment(a.id)
+    await loadAssignments()
+    emit('updated')
+  } catch (error) {
+    console.error('Failed to delete assignment:', error)
+  } finally {
+    deleteTarget.value = null
   }
 }
 

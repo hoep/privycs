@@ -257,6 +257,16 @@
       </div>
     </div>
   </div>
+
+  <ConfirmationModal
+    :is-open="deleteConfirmOpen"
+    title="Delete service"
+    :message="`Delete service &quot;${props.service?.service_name || ''}&quot;? This cannot be undone.`"
+    confirm-text="Delete"
+    variant="danger"
+    @confirm="executeDelete"
+    @cancel="deleteConfirmOpen = false"
+  />
 </template>
 
 <script setup>
@@ -265,6 +275,7 @@ import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headless
 import { ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/20/solid'
 import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -414,10 +425,18 @@ const triggerHealthCheck = async () => {
   }
 }
 
-const confirmDelete = async () => {
+// Delete is now driven by the ConfirmationModal — confirmDelete opens the
+// modal, executeDelete runs when the user confirms. Replaces native confirm()
+// (v0.9.0.15 Headless-UI sweep).
+const deleteConfirmOpen = ref(false)
+const confirmDelete = () => {
   if (!props.service?.id) return
-  if (!confirm(`Delete service "${props.service.service_name}"? This cannot be undone.`)) return
+  deleteConfirmOpen.value = true
+}
 
+const executeDelete = async () => {
+  deleteConfirmOpen.value = false
+  if (!props.service?.id) return
   try {
     await apiRequest(`/api/v1/services/${props.service.id}`, { method: 'DELETE' })
     addToast('Service deleted successfully', 'success')

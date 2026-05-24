@@ -340,6 +340,16 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <ConfirmationModal
+      :is-open="unlinkConfirmOpen"
+      title="Unlink digital twin"
+      message="The clone interface and all its peers/clients stay intact and become editable again; autosync stops. Nothing is deleted."
+      confirm-text="Unlink"
+      variant="danger"
+      @confirm="executeUnlinkExisting"
+      @cancel="unlinkConfirmOpen = false"
+    />
   </div>
 </template>
 
@@ -352,6 +362,7 @@ import {
   Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild,
 } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import {
   CheckIcon, CheckCircleIcon, ChevronUpDownIcon, ChevronDownIcon, ChevronUpIcon,
   ExclamationTriangleIcon, DocumentMagnifyingGlassIcon, ArrowPathIcon, ScaleIcon,
@@ -779,9 +790,15 @@ const setExistingAutosync = async (val) => {
   }
 }
 
-const unlinkExisting = async () => {
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const unlinkConfirmOpen = ref(false)
+const unlinkExisting = () => {
   if (!existingTwin.value || twinBusy.value) return
-  if (!window.confirm('Unlink this digital twin?\n\nThe clone interface and all its peers/clients stay intact and become editable again; autosync stops. Nothing is deleted.')) return
+  unlinkConfirmOpen.value = true
+}
+const executeUnlinkExisting = async () => {
+  unlinkConfirmOpen.value = false
+  if (!existingTwin.value || twinBusy.value) return
   twinBusy.value = true
   try {
     await apiRequest('/api/v1/interfaces/twin/unlink', {

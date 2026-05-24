@@ -214,6 +214,16 @@
         </div>
       </div>
     </div>
+
+    <ConfirmationModal
+      :is-open="triggerConfirmOpen"
+      title="Trigger immediate rollout"
+      message="All eligible connected agents will receive the local agent binary version. Safety skip rules (drift, same-version, in-flight) still apply."
+      confirm-text="Trigger now"
+      variant="info"
+      @confirm="executeTriggerRollout"
+      @cancel="triggerConfirmOpen = false"
+    />
   </div>
 </template>
 
@@ -221,6 +231,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import {
   ArrowPathIcon, CheckIcon, PlayIcon, ExclamationTriangleIcon, ShieldCheckIcon
 } from '@heroicons/vue/24/outline'
@@ -303,10 +314,13 @@ async function saveConfig() {
   }
 }
 
-async function triggerRollout() {
-  if (!confirm('Trigger an immediate rollout now? All eligible agents will receive the local agent binary version.')) {
-    return
-  }
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const triggerConfirmOpen = ref(false)
+function triggerRollout() {
+  triggerConfirmOpen.value = true
+}
+async function executeTriggerRollout() {
+  triggerConfirmOpen.value = false
   triggering.value = true
   try {
     await apiRequest('/api/v1/admin/auto-update/trigger', { method: 'POST' })

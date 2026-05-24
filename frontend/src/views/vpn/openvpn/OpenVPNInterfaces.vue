@@ -1143,6 +1143,16 @@
     @close="showAddTwinModal = false"
     @created="loadInterfaces"
   />
+
+  <ConfirmationModal
+    :is-open="unlinkTwinConfirmOpen"
+    title="Unlink digital twin"
+    message="The clone interface and all its peers/clients stay intact and become editable again; autosync stops. This does not delete anything."
+    confirm-text="Unlink"
+    variant="danger"
+    @confirm="executeUnlinkTwin"
+    @cancel="unlinkTwinConfirmOpen = false"
+  />
 </template>
 
 <script setup>
@@ -1163,6 +1173,7 @@ import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 
 const { showConfirm, showAlert } = useDialog()
 const { showToast } = useToast()
@@ -1191,19 +1202,28 @@ const toggleTwinAutosync = async ({ protocol, cloneId, next }) => {
     showToast(e?.message || 'Failed to change autosync', 'error')
   }
 }
-const unlinkTwin = async ({ protocol, cloneId }) => {
-  if (!window.confirm('Unlink this digital twin?\n\nThe clone interface and all its peers/clients stay intact and become editable again; autosync stops. This does not delete anything.')) {
-    return
-  }
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const unlinkTwinConfirmOpen = ref(false)
+const unlinkTwinTarget = ref(null)
+const unlinkTwin = ({ protocol, cloneId }) => {
+  unlinkTwinTarget.value = { protocol, cloneId }
+  unlinkTwinConfirmOpen.value = true
+}
+const executeUnlinkTwin = async () => {
+  unlinkTwinConfirmOpen.value = false
+  const t = unlinkTwinTarget.value
+  if (!t) return
   try {
     await apiRequest('/api/v1/interfaces/twin/unlink', {
       method: 'POST',
-      data: { protocol, clone_interface_id: cloneId }
+      data: { protocol: t.protocol, clone_interface_id: t.cloneId }
     })
     showToast('Twin unlinked — clone released and kept intact', 'success')
     await refreshTwinLinks()
   } catch (e) {
     showToast(e?.message || 'Failed to unlink twin', 'error')
+  } finally {
+    unlinkTwinTarget.value = null
   }
 }
 

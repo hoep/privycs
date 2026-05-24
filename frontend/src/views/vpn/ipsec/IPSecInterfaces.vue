@@ -819,6 +819,16 @@
       @close="showAddTwinModal = false"
       @created="fetchInterfaces"
     />
+
+    <ConfirmationModal
+      :is-open="unlinkTwinConfirmOpen"
+      title="Unlink digital twin"
+      message="The clone interface and all its peers/clients stay intact and become editable again; autosync stops. This does not delete anything."
+      confirm-text="Unlink"
+      variant="danger"
+      @confirm="executeUnlinkTwin"
+      @cancel="unlinkTwinConfirmOpen = false"
+    />
   </div>
 </template>
 
@@ -853,6 +863,7 @@ import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
 import AddTwinModal from '@/components/vpn/unified/AddTwinModal.vue'
 import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api'
@@ -889,19 +900,28 @@ const toggleTwinAutosync = async ({ protocol, cloneId, next }) => {
     toast.error(e?.message || 'Failed to change autosync')
   }
 }
-const unlinkTwin = async ({ protocol, cloneId }) => {
-  if (!window.confirm('Unlink this digital twin?\n\nThe clone interface and all its peers/clients stay intact and become editable again; autosync stops. This does not delete anything.')) {
-    return
-  }
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const unlinkTwinConfirmOpen = ref(false)
+const unlinkTwinTarget = ref(null)
+const unlinkTwin = ({ protocol, cloneId }) => {
+  unlinkTwinTarget.value = { protocol, cloneId }
+  unlinkTwinConfirmOpen.value = true
+}
+const executeUnlinkTwin = async () => {
+  unlinkTwinConfirmOpen.value = false
+  const t = unlinkTwinTarget.value
+  if (!t) return
   try {
     await apiRequest('/api/v1/interfaces/twin/unlink', {
       method: 'POST',
-      data: { protocol, clone_interface_id: cloneId }
+      data: { protocol: t.protocol, clone_interface_id: t.cloneId }
     })
     toast.success('Twin unlinked — clone released and kept intact')
     await refreshTwinLinks()
   } catch (e) {
     toast.error(e?.message || 'Failed to unlink twin')
+  } finally {
+    unlinkTwinTarget.value = null
   }
 }
 

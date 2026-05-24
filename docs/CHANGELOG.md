@@ -4,7 +4,25 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.14 (2026-05-24) -- Current Release
+## v0.9.0.15 (2026-05-24) -- Current Release
+
+### Headless-UI sweep phase 1: all system dialogs replaced
+
+16 `confirm()` + 1 `alert()` swept across the frontend. Replaced
+with the existing `ConfirmationModal` Headless UI component (16 sites)
+or Toast (1 alert that was a validation message). Pattern: trigger
+sets reactive modal state + stashes args in target ref; @confirm
+callback runs the actual action. Files: ServiceDetailModal,
+InterfacesView, UnifiedInterfacesView, OpenVPNInterfaces,
+IPSecInterfaces, GapAnalyzer, ApiKeysTab, DevicePostureTab,
+SiteToSiteTab, SiteToSiteView, IPSecTemplatesTab, ExitAssignmentPanel,
+IPSecConnections, IPSecOverlay (×2), AutoUpdateSettings, BackupTab.
+
+Phase 2 (v0.9.0.16) targets the 53 native `<select>` elements.
+
+---
+
+## v0.9.0.14 (2026-05-24)
 
 ### Auto-update worker: periodic interview ticker
 

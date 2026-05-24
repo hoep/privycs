@@ -4,7 +4,36 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.14 (2026-05-24) -- Current Release
+## v0.9.0.15 (2026-05-24) -- Current Release
+
+### Headless-UI sweep, phase 1: all system dialogs replaced
+
+Browser-native `confirm()` and `alert()` calls produce un-styled,
+un-themed OS dialogs that ignore dark mode, can't be customised, and
+break the Privycs visual language. v0.9.0.15 sweeps all 16 `confirm()`
+plus 1 `alert()` callsites across the frontend and replaces them with
+the existing `ConfirmationModal` component (Headless UI Dialog,
+theme-token styled, danger/info variants). The single `alert()` is a
+validation message and becomes a Toast notification instead.
+
+**Files touched (16):** `ServiceDetailModal`, `InterfacesView`,
+`UnifiedInterfacesView`, `OpenVPNInterfaces`, `IPSecInterfaces`,
+`GapAnalyzer`, `ApiKeysTab`, `DevicePostureTab`, `SiteToSiteTab`,
+`SiteToSiteView`, `IPSecTemplatesTab`, `ExitAssignmentPanel`,
+`IPSecConnections`, `IPSecOverlay` (provider + exit), `AutoUpdateSettings`,
+`BackupTab`.
+
+Pattern: the original trigger function now opens a reactive modal
+state; the actual action runs on the modal's `@confirm` callback. Args
+are stashed in a target ref so the callback can still reach them.
+
+**Phase 2 (v0.9.0.16) will sweep the 53 native `<select>` elements
+into Headless UI `<Listbox>`. Subsequent phases: native checkbox/radio
+to Switch/RadioGroup, native date/color/file pickers, browser tooltips.**
+
+---
+
+## v0.9.0.14 (2026-05-24)
 
 ### Auto-update worker: periodic interview ticker (fixes "never updates")
 

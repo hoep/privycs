@@ -262,12 +262,23 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <ConfirmationModal
+      :is-open="revokeConfirmOpen"
+      title="Revoke API key"
+      :message="`Revoke &quot;${revokeTarget?.name || ''}&quot; (${revokeTarget?.key_prefix || ''}...)? This cannot be undone.`"
+      confirm-text="Revoke"
+      variant="danger"
+      @confirm="executeRevokeKey"
+      @cancel="revokeConfirmOpen = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import {
   KeyIcon,
@@ -398,14 +409,25 @@ async function createKey() {
   }
 }
 
-async function revokeKey(key: any) {
-  if (!confirm(`Revoke "${key.name}" (${key.key_prefix}...)? This cannot be undone.`)) return
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const revokeConfirmOpen = ref(false)
+const revokeTarget = ref<any>(null)
+function revokeKey(key: any) {
+  revokeTarget.value = key
+  revokeConfirmOpen.value = true
+}
+async function executeRevokeKey() {
+  revokeConfirmOpen.value = false
+  const k = revokeTarget.value
+  if (!k) return
   try {
-    await apiRequest(`/api/v1/auth/api-keys/${key.id}`, { method: 'DELETE' })
+    await apiRequest(`/api/v1/auth/api-keys/${k.id}`, { method: 'DELETE' })
     await fetchKeys()
     newlyCreatedKey.value = ''
   } catch (e: any) {
     console.error('Failed to revoke API key:', e)
+  } finally {
+    revokeTarget.value = null
   }
 }
 

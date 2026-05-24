@@ -221,6 +221,16 @@
       @close="showSimpleModal = false"
       @saved="onTemplateSaved"
     />
+
+    <ConfirmationModal
+      :is-open="deleteConfirmOpen"
+      title="Delete template"
+      :message="`Delete template &quot;${deleteTarget?.template_name || ''}&quot;?`"
+      confirm-text="Delete"
+      variant="danger"
+      @confirm="executeDelete"
+      @cancel="deleteConfirmOpen = false"
+    />
   </div>
 </template>
 
@@ -238,6 +248,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import IPSecTemplateModal from './IPSecTemplateModal.vue'
 import AddSimpleIPSecTemplateModal from './AddSimpleIPSecTemplateModal.vue'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import { listIPSecTemplates, deleteIPSecTemplate } from '@/services/ipsecTemplatesApi'
 import { useToast } from '@/composables/useToast'
 
@@ -353,16 +364,26 @@ function closeModal() {
   selectedTemplate.value = null
 }
 
-async function confirmDelete(template) {
-  if (!confirm(`Delete template "${template.template_name}"?`)) return
-
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const deleteConfirmOpen = ref(false)
+const deleteTarget = ref(null)
+function confirmDelete(template) {
+  deleteTarget.value = template
+  deleteConfirmOpen.value = true
+}
+async function executeDelete() {
+  deleteConfirmOpen.value = false
+  const t = deleteTarget.value
+  if (!t) return
   try {
-    await deleteIPSecTemplate(template.id)
-    toast.success(`Template "${template.template_name}" deleted`)
+    await deleteIPSecTemplate(t.id)
+    toast.success(`Template "${t.template_name}" deleted`)
     await loadTemplates()
   } catch (error) {
     console.error('Failed to delete template:', error)
     toast.error(`Failed to delete template: ${error.message}`)
+  } finally {
+    deleteTarget.value = null
   }
 }
 

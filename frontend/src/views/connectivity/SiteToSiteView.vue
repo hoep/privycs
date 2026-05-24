@@ -133,6 +133,16 @@
       @close="showWizard = false"
       @created="onLinkCreated"
     />
+
+    <ConfirmationModal
+      :is-open="deleteConfirmOpen"
+      title="Delete site-to-site link"
+      :message="`Delete site-to-site link &quot;${deleteTarget?.link_name || ''}&quot;? This will remove interfaces on both agents.`"
+      confirm-text="Delete"
+      variant="danger"
+      @confirm="executeDelete"
+      @cancel="deleteConfirmOpen = false"
+    />
   </div>
 </template>
 
@@ -146,6 +156,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import SiteToSiteLinkWizard from '@/components/connectivity/SiteToSiteLinkWizard.vue'
 import { listLinks, deleteLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 
 const links = ref<SiteToSiteLink[]>([])
 const loading = ref(true)
@@ -205,14 +216,24 @@ const onLinkCreated = () => {
   setTimeout(fetchLinks, 1000)
 }
 
-const confirmDelete = async (link: SiteToSiteLink) => {
-  if (confirm(`Delete site-to-site link "${link.link_name}"? This will remove interfaces on both agents.`)) {
-    try {
-      await deleteLink(link.id)
-      await fetchLinks()
-    } catch (err: any) {
-      console.error('Failed to delete link:', err)
-    }
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const deleteConfirmOpen = ref(false)
+const deleteTarget = ref<SiteToSiteLink | null>(null)
+const confirmDelete = (link: SiteToSiteLink) => {
+  deleteTarget.value = link
+  deleteConfirmOpen.value = true
+}
+const executeDelete = async () => {
+  deleteConfirmOpen.value = false
+  const t = deleteTarget.value
+  if (!t) return
+  try {
+    await deleteLink(t.id)
+    await fetchLinks()
+  } catch (err: any) {
+    console.error('Failed to delete link:', err)
+  } finally {
+    deleteTarget.value = null
   }
 }
 

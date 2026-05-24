@@ -940,6 +940,25 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <ConfirmationModal
+      :is-open="deleteProviderConfirmOpen"
+      title="Delete provider"
+      :message="`Delete provider &quot;${deleteProviderTarget?.name || ''}&quot;? This will also remove all associated exit points.`"
+      confirm-text="Delete"
+      variant="danger"
+      @confirm="executeDeleteProvider"
+      @cancel="deleteProviderConfirmOpen = false"
+    />
+    <ConfirmationModal
+      :is-open="deleteExitConfirmOpen"
+      title="Delete exit"
+      :message="`Delete exit &quot;${deleteExitTarget?.exit_name || ''}&quot;?`"
+      confirm-text="Delete"
+      variant="danger"
+      @confirm="executeDeleteExit"
+      @cancel="deleteExitConfirmOpen = false"
+    />
   </div>
 
 </template>
@@ -948,6 +967,7 @@
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import {
   GlobeAltIcon,
   BuildingOfficeIcon,
@@ -1260,9 +1280,21 @@ async function disconnectExit(exit) {
   }
 }
 
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const deleteProviderConfirmOpen = ref(false)
+const deleteProviderTarget = ref(null)
 function confirmDeleteProvider(provider) {
-  if (confirm(`Delete provider "${provider.name}"? This will also remove all associated exit points.`)) {
-    deleteProviderConfirmed(provider)
+  deleteProviderTarget.value = provider
+  deleteProviderConfirmOpen.value = true
+}
+async function executeDeleteProvider() {
+  deleteProviderConfirmOpen.value = false
+  const p = deleteProviderTarget.value
+  if (!p) return
+  try {
+    await deleteProviderConfirmed(p)
+  } finally {
+    deleteProviderTarget.value = null
   }
 }
 
@@ -1278,9 +1310,20 @@ async function deleteProviderConfirmed(provider) {
   }
 }
 
+const deleteExitConfirmOpen = ref(false)
+const deleteExitTarget = ref(null)
 function confirmDeleteExit(exit) {
-  if (confirm(`Delete exit "${exit.exit_name}"?`)) {
-    deleteExitConfirmed(exit)
+  deleteExitTarget.value = exit
+  deleteExitConfirmOpen.value = true
+}
+async function executeDeleteExit() {
+  deleteExitConfirmOpen.value = false
+  const e = deleteExitTarget.value
+  if (!e) return
+  try {
+    await deleteExitConfirmed(e)
+  } finally {
+    deleteExitTarget.value = null
   }
 }
 

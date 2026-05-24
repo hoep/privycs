@@ -413,6 +413,16 @@
         </div>
       </div>
     </div>
+
+    <ConfirmationModal
+      :is-open="terminateConfirmOpen"
+      title="Terminate connection"
+      :message="`Terminate connection &quot;${terminateTarget?.name || ''}&quot;?`"
+      confirm-text="Terminate"
+      variant="danger"
+      @confirm="executeTerminate"
+      @cancel="terminateConfirmOpen = false"
+    />
   </div>
 </template>
 
@@ -433,6 +443,7 @@ import {
   XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import { getIPSecConnections, terminateIPSecConnection } from '@/services/ipsecApi'
 
 const toast = useToast()
@@ -507,16 +518,26 @@ async function fetchConnections() {
   }
 }
 
-async function terminateConnection(conn) {
-  if (!confirm(`Terminate connection "${conn.name}"?`)) return
-
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const terminateConfirmOpen = ref(false)
+const terminateTarget = ref(null)
+function terminateConnection(conn) {
+  terminateTarget.value = conn
+  terminateConfirmOpen.value = true
+}
+async function executeTerminate() {
+  terminateConfirmOpen.value = false
+  const c = terminateTarget.value
+  if (!c) return
   try {
-    await terminateIPSecConnection(conn.id)
-    toast.success(`Connection ${conn.name} terminated`)
+    await terminateIPSecConnection(c.id)
+    toast.success(`Connection ${c.name} terminated`)
     fetchConnections()
   } catch (error) {
     console.error('Failed to terminate connection:', error)
     toast.error(`Failed to terminate connection: ${error.message}`)
+  } finally {
+    terminateTarget.value = null
   }
 }
 

@@ -506,12 +506,23 @@
         </div>
       </div>
     </div>
+
+    <ConfirmationModal
+      :is-open="deletePolicyConfirmOpen"
+      title="Delete posture policy"
+      :message="`Delete policy &quot;${deletePolicyTarget?.name || ''}&quot;?`"
+      confirm-text="Delete"
+      variant="danger"
+      @confirm="executeDeletePolicy"
+      @cancel="deletePolicyConfirmOpen = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import {
   ShieldExclamationIcon,
   PlusIcon,
@@ -841,14 +852,24 @@ const togglePolicy = async (policy: PosturePolicy) => {
   }
 }
 
-const confirmDeletePolicy = async (policy: PosturePolicy) => {
-  if (confirm(`Delete policy "${policy.name}"?`)) {
-    try {
-      await deletePolicy(policy.id)
-      await fetchData()
-    } catch (err: any) {
-      console.error('Failed to delete policy:', err)
-    }
+// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+const deletePolicyConfirmOpen = ref(false)
+const deletePolicyTarget = ref<PosturePolicy | null>(null)
+const confirmDeletePolicy = (policy: PosturePolicy) => {
+  deletePolicyTarget.value = policy
+  deletePolicyConfirmOpen.value = true
+}
+const executeDeletePolicy = async () => {
+  deletePolicyConfirmOpen.value = false
+  const p = deletePolicyTarget.value
+  if (!p) return
+  try {
+    await deletePolicy(p.id)
+    await fetchData()
+  } catch (err: any) {
+    console.error('Failed to delete policy:', err)
+  } finally {
+    deletePolicyTarget.value = null
   }
 }
 

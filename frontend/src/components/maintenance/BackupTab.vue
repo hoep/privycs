@@ -909,6 +909,9 @@ import {
   CloudArrowUpIcon,
 } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { useToast } from '@/composables/useToast'
+
+const { showToast } = useToast()
 
 // ===== AUTO-BACKUP SCHEDULE STATE =====
 const retentionOptions = [1, 3, 7, 14, 30, 60, 90, 180, 365]
@@ -1405,7 +1408,9 @@ async function handleFileUpload(event) {
   if (!file) return
 
   if (!file.name.endsWith('.sql') && !file.name.endsWith('.sql.gz')) {
-    alert('Please select a .sql or .sql.gz backup file')
+    // v0.9.0.15 Headless-UI sweep: native alert() -> Toast notification.
+    // Validation message, not a decision -- Toast fits better than a modal.
+    showToast('Please select a .sql or .sql.gz backup file', 'error')
     return
   }
 
