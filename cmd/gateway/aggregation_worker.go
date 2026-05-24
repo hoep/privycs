@@ -359,6 +359,18 @@ func (w *AggregationWorker) runHourlyDailyAggregations() {
 	// IPSec Traffic: hourly → daily
 	w.runAggregation(ctx, db, "IPSec Traffic→daily", "aggregate_ipsec_traffic_hourly_to_daily()")
 
+	// WireGuard: hourly → daily (added by migration 001 — was the missing call
+	// that left wireguard_metrics_daily empty despite 6+ months of hourly data).
+	w.runAggregation(ctx, db, "WireGuard→daily", "aggregate_wireguard_hourly_to_daily()")
+
+	// System: hourly → daily (added by migration 001 — system_metrics_daily
+	// stopped being written on 2025-12-07 when the previous call disappeared).
+	w.runAggregation(ctx, db, "System→daily", "aggregate_system_hourly_to_daily()")
+
+	// CrowdSec Metrics: hourly → daily (added by migration 001 — same
+	// 2025-12-07 break-date as system_metrics_daily, same root cause).
+	w.runAggregation(ctx, db, "CrowdSec Metrics→daily", "aggregate_crowdsec_metrics_hourly_to_daily()")
+
 	logger.Info("[AggregationWorker] Daily aggregation completed successfully")
 }
 

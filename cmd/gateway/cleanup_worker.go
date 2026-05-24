@@ -229,7 +229,8 @@ func (w *CleanupWorker) runCleanup() {
 
 	totalRowsDeleted := 0
 
-	// Cleanup functions to call (36 total)
+	// Cleanup functions to call (63 total; migration 001 added the 5 crowdsec_metrics
+	// tier-cleanup functions + service_health_history).
 	cleanupFunctions := []string{
 		// Peer Traffic (4)
 		"cleanup_peer_traffic_raw",
@@ -306,6 +307,16 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_traffic_flows_1min",
 		"cleanup_traffic_flows_5min",
 		"cleanup_traffic_flows_hourly",
+		// CrowdSec Metrics tier ladder (5) -- added by migration 001 to close
+		// the retention gap. cleanup_crowdsec_decisions above only handles
+		// the decisions table; the *_metrics* family had no cleanup until now.
+		"cleanup_crowdsec_metrics_raw",
+		"cleanup_crowdsec_metrics_1min",
+		"cleanup_crowdsec_metrics_5min",
+		"cleanup_crowdsec_metrics_hourly",
+		"cleanup_crowdsec_metrics_daily",
+		// Service Health History (1) -- added by migration 001.
+		"cleanup_service_health_history",
 	}
 
 	for _, fn := range cleanupFunctions {

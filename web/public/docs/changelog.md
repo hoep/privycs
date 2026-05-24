@@ -4,7 +4,74 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.2 (2026-05-23) -- Current Release
+## v0.9.0.3 (2026-05-24) -- Current Release
+
+### Retention: close cleanup gaps + restart three broken daily aggregations
+
+Two related fixes to the timeseries pipeline that both manifest as
+disk growth and missing dashboard data. No user-facing behaviour
+change.
+
+**Cleanup-Lücken in der `crowdsec_metrics`-Familie und `service_health_history`.**
+The cleanup worker's hardcoded list called `cleanup_crowdsec_decisions`
+(which only handles the `crowdsec_decisions` table) but had no
+equivalent for the `crowdsec_metrics` tier ladder (raw / 1min / 5min
+/ hourly / daily). The five tables had grown ~2.5 GB total since
+2025-10-09 with no pruning. `service_health_history` (721 MB, oldest
+row 2026-03-07) had neither a retention policy nor a cleanup
+function.
+
+Migration 001 adds:
+
+- `cleanup_crowdsec_metrics_raw/1min/5min/hourly/daily()` — five new
+  PG functions, each reading its retention from
+  `data_retention_policies` (90 / 30 / 90 / 365 / 730 days
+  respectively).
+- `cleanup_service_health_history()` — same pattern, 90 days, filters
+  on `checked_at`.
+- Three new rows in `data_retention_policies` for the previously
+  unconfigured tables (`crowdsec_metrics_hourly`, `_daily`,
+  `service_health_history`).
+- Six new entries in the hardcoded cleanup-function list in
+  `cmd/gateway/cleanup_worker.go`.
+
+First post-deploy run removed 279 576 rows across the three crowdsec
+tiers; subsequent 12-hour ticks keep them at policy.
+
+**Daily-Aggregation für WireGuard / System / CrowdSec war kaputt.**
+`runHourlyDailyAggregations()` called the hourly→daily aggregators
+for peer_traffic, openvpn_traffic, and ipsec_traffic — but had no
+calls for WireGuard, System, or CrowdSec metrics. Symptom:
+`wireguard_metrics_daily` had 0 rows (never aggregated), and both
+`system_metrics_daily` and `crowdsec_metrics_daily` froze at
+2025-12-07 (the date a previous deployment removed their calls).
+Dashboards that read from the daily tier showed gaps.
+
+Migration 001 also adds three new aggregator functions modelled after
+`aggregate_peer_traffic_metrics_hourly_to_daily()`:
+
+- `aggregate_wireguard_hourly_to_daily()` — MAX for cumulative byte
+  counters, AVG for rates, MIN for `last_handshake_seconds_ago`, MAX
+  for peer counts.
+- `aggregate_system_hourly_to_daily()` — AVG for gauges, MAX for
+  monotonic counters, MODE for identity strings (OS name, kernel
+  version, etc.).
+- `aggregate_crowdsec_metrics_hourly_to_daily()` — rounded AVG for
+  per-tick counters, MODE for booleans/identity, latest JSONB list
+  via `array_agg ORDER BY time DESC`.
+
+All three are wired into `runHourlyDailyAggregations()` and use the
+backfill-friendly `COALESCE(MAX(time), sentinel)` window pattern.
+First post-deploy run backfilled 55 162 WireGuard daily rows plus
+filled the 5.5-month gaps in system+crowdsec daily in 3.26 s total.
+
+**Migration 001 is additive only** — no `DROP TABLE`, no row
+deletion in the migration itself. Reversible via the matching
+`.down.sql`.
+
+---
+
+## v0.9.0.2 (2026-05-23)
 
 ### Security: cookie-first auth + enforced agent-update signatures
 
