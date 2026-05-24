@@ -457,6 +457,23 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleAllAgentsBinaryUpdateStatus))))).Methods("GET", "OPTIONS")
 
+	// Agent auto-update worker config + manual trigger (v0.9.0.5).
+	router.HandleFunc("/api/v1/admin/auto-update/config",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetAutoUpdateConfig))))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/admin/auto-update/config",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleUpdateAutoUpdateConfig))))).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/api/v1/admin/auto-update/trigger",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleTriggerAutoUpdateRollout))))).Methods("POST", "OPTIONS")
+
 	// Agent Updates API endpoints (remote agent updates via WebSocket - admin only)
 	g.InitAgentUpdatesHandler()
 	agentUpdatesHandler := g.GetAgentUpdatesHandler()

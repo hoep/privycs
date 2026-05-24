@@ -828,6 +828,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'System Configuration', defaultTab: 'system' }
           },
           {
+            path: 'auto-update',
+            name: 'settings-auto-update',
+            component: () => import('@/views/settings/AutoUpdateSettings.vue'),
+            meta: { requiresAuth: true, title: 'Agent Auto-Update' }
+          },
+          {
             path: 'oauth',
             name: 'settings-oauth',
             component: () => import('@/views/settings/OAuthProviders.vue'),

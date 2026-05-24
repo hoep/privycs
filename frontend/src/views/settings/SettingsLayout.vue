@@ -65,6 +65,12 @@ const sections = [
     to: '/settings/system'
   },
   {
+    id: 'auto-update',
+    name: 'Agent Auto-Update',
+    icon: ArrowUpCircleIcon,
+    to: '/settings/auto-update'
+  },
+  {
     id: 'oauth',
     name: 'OAuth Providers',
     icon: ShieldCheckIcon,

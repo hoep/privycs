@@ -132,6 +132,14 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 	cleanupWorker := NewCleanupWorker(gateway)
 	go cleanupWorker.Start()
 
+	// Auto-update worker -- pushes the local agent binary version to
+	// connected agents on a configurable rollout policy. Disabled by
+	// default; opt-in via /api/v1/admin/auto-update/config. See
+	// cmd/gateway/auto_update_worker.go for the safety invariants.
+	autoUpdateWorker := NewAutoUpdateWorker(gateway)
+	gateway.autoUpdateWorker = autoUpdateWorker
+	autoUpdateWorker.MaybeEnqueueOnStart()
+
 	rotationWorker := workers.NewProviderRotationWorker(gateway.dbManager.GetDB())
 	go rotationWorker.Start()
 

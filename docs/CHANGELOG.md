@@ -4,7 +4,67 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.4 (2026-05-24) -- Current Release
+## v0.9.0.6 (2026-05-24) -- Current Release
+
+### Agent Auto-Update worker (opt-in fleet rollout on every release)
+
+After the v0.9.0.3 incident exposed how fragile the "manual push per release"
+workflow was -- and v0.9.0.4 closed the silent-key-drift loophole -- this
+release adds the missing piece: an opt-in worker that actually pushes the
+local agent binary to the fleet on a configurable rollout policy.
+
+**Default is OFF.** The toggle lives at `/settings/auto-update` (or the new
+sidebar entry "Agent Auto-Update"). An operator must consciously enable it.
+
+**When the worker fires:**
+- Once at gateway start (catch-up for already-connected agents whose version
+  is older than the local agent binary's).
+- Once per agent on auth/reconnect (catches late-joiners).
+- On demand via `POST /api/v1/admin/auto-update/trigger` ("Trigger Now"
+  button in the UI), regardless of the persisted Enabled toggle.
+
+**Safety invariants (not configurable):**
+- Skip-on-pubkey-drift -- agents whose pinned signing pubkey differs from
+  the gateway's currently-active pubkey are never pushed (would just fail
+  signature verify anyway). This is exactly the case the v0.9.0.4 drift
+  detection surfaces; the worker honours it.
+- Skip-same-version -- agents already on the target version are skipped.
+- Skip-in-flight -- agents with an active update command are skipped to
+  prevent duplicate concurrent pushes.
+- Skip-no-embedded-pubkey -- legacy agent builds without an embedded
+  pubkey are skipped (no way to verify their signing chain).
+
+**Configurable rollout knobs:**
+- `enabled` (bool, default false) -- master switch.
+- `canary_agent_id` (string, optional) -- if set, push this agent FIRST
+  and wait for `state=installed` before proceeding. Caps blast radius.
+- `canary_timeout_seconds` (int, default 90) -- canary-wait deadline;
+  on timeout the canary is declared failed.
+- `stagger_seconds` (int, default 30) -- delay between successive pushes;
+  caps the outbound bandwidth burst (each agent downloads ~19 MB).
+- `stop_on_failure` (bool, default true) -- on first `state=failed` in
+  the rollout, halt remaining pushes.
+
+**Telemetry:** every completed rollout writes back the timestamp, version,
+succeeded/failed/skipped counts, and the list of skipped agent IDs to the
+same `system_config` row. The UI renders the "Last rollout: ... -- N/M
+succeeded -- skipped: [...]" panel from this.
+
+**New endpoints:**
+- `GET  /api/v1/admin/auto-update/config` -- read settings + telemetry
+- `PUT  /api/v1/admin/auto-update/config` -- update settings
+- `POST /api/v1/admin/auto-update/trigger` -- manual one-shot rollout
+
+**New files:**
+- `cmd/gateway/auto_update_config.go` -- load/save AutoUpdateConfig
+- `cmd/gateway/auto_update_worker.go` -- rollout logic + safety classifier
+- `cmd/gateway/auto_update_api.go` -- 3 REST handlers
+- `frontend/src/views/settings/AutoUpdateSettings.vue` -- the UI panel
+- new sidebar entry in `SettingsLayout.vue`
+
+---
+
+## v0.9.0.4 (2026-05-24)
 
 ### Security: agent-update signing hardening (no more silent key drift)
 

@@ -75,6 +75,7 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	agent.Hostname = agentID // Use agent ID for notifications (e.g., agent-privycs-dev)
 	agent.Version = version
 	agent.BuildNumber = buildNumber
+	agent.PinnedAgentSigningPubKeyHex = agentPinnedPubKey
 
 	// Persist AWG capability + local subnets so the gateway/frontend can
 	// read them without an in-memory lookup of the live agent connection.
@@ -121,6 +122,15 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 
 	// Check if agent was restarting from a binary update and mark complete
 	g.checkAndCompleteBinaryUpdate(agent)
+
+	// Late-joiner auto-update trigger: if the worker is enabled and this
+	// agent is on an older version, push it (subject to drift/in-flight
+	// safety skips inside the worker). The start-time rollout only catches
+	// agents that were already connected; this handles agents that arrived
+	// AFTER the gateway came up.
+	if g.autoUpdateWorker != nil {
+		g.autoUpdateWorker.MaybeEnqueueOnAuth(agent)
+	}
 
 	// Send auth confirmation
 	g.sendAuthResponse(agent, true, "Authenticated successfully")

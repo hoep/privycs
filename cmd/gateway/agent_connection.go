@@ -37,6 +37,11 @@ type AgentConnection struct {
 	// Logging configuration (set via log_config_update, default: info)
 	LogLevel      string // current log level (debug/info/warning/error)
 	RemoteLogging bool   // whether remote logging is enabled
+	// PinnedAgentSigningPubKeyHex: the gateway-signing pubkey this agent
+	// was built with (sent in the auth payload as of v0.9.0.4). Empty for
+	// legacy agents that pre-date the embed. Used by the auto-update worker
+	// to skip pushes that would fail signature-verify on the agent side.
+	PinnedAgentSigningPubKeyHex string
 }
 
 // NewAgentConnection creates a new agent connection

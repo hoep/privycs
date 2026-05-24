@@ -4,7 +4,42 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.4 (2026-05-24) -- Current Release
+## v0.9.0.6 (2026-05-24) -- Current Release
+
+### Agent Auto-Update worker (opt-in fleet rollout on every release)
+
+After the v0.9.0.3 incident exposed how fragile the "manual push per release"
+workflow was -- and v0.9.0.4 closed the silent-key-drift loophole -- this
+release adds the missing piece: an opt-in worker that actually pushes the
+local agent binary to the fleet on a configurable rollout policy.
+
+**Default is OFF.** The toggle lives at `/settings/auto-update` (or the new
+sidebar entry "Agent Auto-Update"). An operator must consciously enable it.
+
+**When the worker fires:**
+- Once at gateway start (catch-up for already-connected agents whose version
+  is older than the local agent binary's).
+- Once per agent on auth/reconnect (catches late-joiners).
+- On demand via `POST /api/v1/admin/auto-update/trigger` ("Trigger Now"
+  button in the UI), regardless of the persisted Enabled toggle.
+
+**Safety invariants (not configurable):**
+- Skip-on-pubkey-drift -- agents whose pinned signing pubkey differs from
+  the gateway's currently-active pubkey are never pushed (would just fail
+  signature verify anyway).
+- Skip-same-version, skip-in-flight, skip-no-embedded-pubkey.
+
+**Configurable rollout knobs:** enabled, canary agent ID (push first +
+wait for installed), canary timeout, stagger seconds between pushes,
+stop-on-failure.
+
+**Telemetry:** every rollout writes back timestamp, succeeded/failed/
+skipped counts, and the skipped-agent-IDs list. The UI panel renders
+"Last rollout: ..." from this.
+
+---
+
+## v0.9.0.4 (2026-05-24)
 
 ### Security: agent-update signing hardening (no more silent key drift)
 

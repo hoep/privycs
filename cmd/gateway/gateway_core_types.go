@@ -59,6 +59,9 @@ type Gateway struct {
 	oauthService *OAuthProviderService
 	emailService *EmailService
 	shutdownCh   chan struct{}
+	// Auto-update worker -- pushes new agent binary to connected agents
+	// when AutoUpdateConfig.Enabled is true. See auto_update_worker.go.
+	autoUpdateWorker *AutoUpdateWorker
 	// Suricata installation progress streaming
 	suricataSessionManager *SuricataSessionManager
 	// Command response tracking for agent commands
