@@ -170,6 +170,12 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			time.Sleep(50 * time.Millisecond)
 			g.sendRoutingSyncToAgent(agent)
 
+			// IP rules sync (v0.9.0.12): push per-agent Policy Routing entries
+			// right after the route sync so the agent has a coherent picture
+			// of both routes AND rules in the same connect window.
+			time.Sleep(20 * time.Millisecond)
+			g.sendIPRulesSyncToAgent(agent)
+
 			// NEW: Sync WireGuard AllowedIPs with route assignments (Task 5.5.2)
 			// This ensures WireGuard peers have the correct AllowedIPs for all assigned routes
 			time.Sleep(50 * time.Millisecond)
@@ -699,6 +705,9 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 		g.sendSystemConfig(agent)
 		time.Sleep(50 * time.Millisecond)
 		g.sendRoutingSyncToAgent(agent)
+		// v0.9.0.12: ip-rules sync in the post-enrollment cascade too
+		time.Sleep(20 * time.Millisecond)
+		g.sendIPRulesSyncToAgent(agent)
 		time.Sleep(50 * time.Millisecond)
 		if err := g.syncWireGuardAllowedIPsForAgent(agent.ID); err != nil {
 			logger.Warning("Failed to sync WireGuard AllowedIPs for enrolled agent %s: %v", agent.ID, err)

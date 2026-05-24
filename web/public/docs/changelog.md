@@ -4,7 +4,49 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.11 (2026-05-24) -- Current Release
+## v0.9.0.12 (2026-05-24) -- Current Release
+
+### Per-agent IP Rules (Policy Routing) -- slice E of 5
+
+The last piece of the /connectivity/templates review. ip rules are
+inherently per-host (priority slots, fwmark IDs, and routing tables are
+machine-local), so the data model intentionally skips the template /
+assignment indirection that the route side uses. Every row in the new
+`agent_ip_rules` table IS the rule for one agent.
+
+**Selectors and actions.** A rule selects packets by `from`, `to`, and/or
+`fwmark` (at least one required, enforced by DB CHECK so an empty-selector
+catch-all-everything rule cannot be created accidentally). Action is one of
+`lookup <table_id>`, `blackhole`, `unreachable`, or `prohibit`. The
+lookup/table-id pairing is also enforced by a DB CHECK so blackhole+table
+combos are impossible.
+
+**Priority window.** Privycs claims the priority range 1..32765. The
+kernel-managed slots (0=local, 32766=main, 32767=default) are never
+touched. Inside our window the agent reconciles to the desired state,
+including deleting drift -- a rule disabled or removed in the UI is
+deleted from the kernel on the next sync.
+
+**UI lives in the existing /sites/{id}/config/routing stub.** Reuses the
+`RoutingConfig.vue` placeholder that has been sitting empty since the
+config layout was built. Adds an "IP Rules" entry to the per-server config
+sidebar. Routes (the existing /sites/{id}/routing tab) and Rules
+(/sites/{id}/config/routing) stay cleanly separated -- routes = "where
+packets go", rules = "which table to consult".
+
+**Sync path.** Same pattern as routes: gateway pushes the enabled-set on
+agent connect (`ip_rules_sync` WebSocket message); the agent diffs against
+`ip rule list`, applies `ip rule add` / `ip rule del`, and acks. API
+mutations (create / update / delete / enable / disable) trigger an
+asynchronous resync to the connected agent so changes land within seconds.
+
+**No incremental commands.** Like routes, ip rules ride a single sync
+message rather than per-rule add/del commands. Simpler agent state, no
+out-of-order delivery hazards.
+
+---
+
+## v0.9.0.11 (2026-05-24)
 
 ### /connectivity/templates: multi-network per template + UX cleanup
 

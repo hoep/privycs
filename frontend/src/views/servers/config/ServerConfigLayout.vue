@@ -46,6 +46,7 @@ import {
   SignalIcon,
   WrenchScrewdriverIcon,
   ArrowPathIcon,
+  ArrowsRightLeftIcon,
   CommandLineIcon
 } from '@heroicons/vue/24/outline'
 
@@ -118,6 +119,12 @@ const sections = computed(() => [
     name: 'Overlay',
     icon: ShareIcon,
     to: `/sites/${serverId.value}/config/overlay`
+  },
+  {
+    id: 'routing',
+    name: 'IP Rules',
+    icon: ArrowsRightLeftIcon,
+    to: `/sites/${serverId.value}/config/routing`
   },
   {
     id: 'log-rotation',

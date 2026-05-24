@@ -203,6 +203,18 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 		handleGetRoutingStatistics(w, r, routingRepo)
 	})).Methods("GET")
 
+	// ============================================================================
+	// AGENT IP RULES ROUTES (v0.9.0.12) -- per-agent Linux ip rule (Policy Routing)
+	// Reuses the routing repo's connection pool so we don't fan out repository
+	// construction across main.go. Mounted under the same /api/v1/routing subrouter
+	// so auth + logging are inherited.
+	// ============================================================================
+	if ipRulesRepo, err := NewAgentIPRulesRepository(routingRepo.connectionPool); err != nil {
+		logger.Error("[RoutingAPI] Failed to init AgentIPRulesRepository: %v", err)
+	} else {
+		RegisterAgentIPRulesAPIRoutes(routingRouter, ipRulesRepo, gateway, authMiddleware)
+	}
+
 	logger.Info("[RoutingAPI] Registered routing API routes")
 }
 

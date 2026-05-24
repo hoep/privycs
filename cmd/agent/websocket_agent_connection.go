@@ -345,6 +345,9 @@ func (w *WebSocketAgent) dispatchInboundMessage(msg GatewayMessage) {
 		w.handleSuricataUpdateHomeNet(msg)
 	case "routing_sync":
 		w.handleRoutingSync(msg)
+	case "ip_rules_sync":
+		// v0.9.0.12: per-agent ip rule (Policy Routing) reconciliation
+		w.handleIPRulesSync(msg)
 	case "log_config_update":
 		w.handleLogConfigUpdate(msg)
 	// DNS Configuration Management (CoreDNS)
