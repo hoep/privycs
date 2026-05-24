@@ -244,32 +244,46 @@
         </div>
 
         <!-- Templates Table -->
+        <!-- table-fixed + colgroup gives deterministic column widths so the
+             body never overflows the header alignment, regardless of cell
+             content length. Body cells let long values wrap; the Actions
+             column is right-aligned and last so its buttons stay compact. -->
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
+          <table class="min-w-full table-fixed divide-y divide-border">
+            <colgroup>
+              <col class="w-1/4" /><!-- Template Name + Description -->
+              <col class="w-32" /><!-- Destination CIDR -->
+              <col class="w-32" /><!-- Gateway -->
+              <col class="w-28" /><!-- Interface -->
+              <col class="w-16" /><!-- Metric -->
+              <col class="w-40" /><!-- Network -->
+              <col class="w-32" /><!-- Assignments -->
+              <col class="w-24" /><!-- Actions -->
+            </colgroup>
             <thead class="bg-surface-secondary">
               <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
                   Template Name
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
                   Destination
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
                   Gateway
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
                   Interface
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
                   Metric
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
                   Network
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
                   Assignments
                 </th>
-                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
                   Actions
                 </th>
               </tr>
@@ -280,8 +294,8 @@
                 :key="template.id"
                 class="hover:bg-surface-tertiary transition-colors align-top"
               >
-                <td class="px-6 py-4 max-w-xs">
-                  <div class="text-sm font-medium text-text whitespace-nowrap">
+                <td class="px-6 py-4">
+                  <div class="text-sm font-medium text-text break-words">
                     {{ template.template_name }}
                   </div>
                   <div
@@ -291,38 +305,38 @@
                     {{ template.description }}
                   </div>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <code class="text-sm font-mono text-text">
+                <td class="px-6 py-4">
+                  <code class="text-sm font-mono text-text break-all">
                     {{ template.destination_cidr }}
                   </code>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <code v-if="template.gateway" class="text-sm font-mono text-text">
+                <td class="px-6 py-4">
+                  <code v-if="template.gateway" class="text-sm font-mono text-text break-all">
                     {{ template.gateway }}
                   </code>
                   <span v-else class="text-sm text-text-tertiary italic">N/A</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="template.interface_name" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-300">
+                <td class="px-6 py-4">
+                  <span v-if="template.interface_name" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-surface-tertiary text-text border border-border break-all">
                     {{ template.interface_name }}
                   </span>
                   <span v-else class="text-sm text-text-tertiary italic">N/A</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
+                <td class="px-6 py-4 text-sm text-text">
                   {{ template.metric || '-' }}
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="getNetworkName(template.destination_network_id)" class="text-sm text-text">
+                <td class="px-6 py-4">
+                  <span v-if="getNetworkName(template.destination_network_id)" class="text-sm text-text break-words">
                     {{ getNetworkName(template.destination_network_id) }}
                   </span>
                   <span v-else class="text-sm text-text-tertiary italic">-</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text-secondary">
+                <td class="px-6 py-4">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text-secondary whitespace-nowrap">
                     {{ template.assignment_count || 0 }} assignments
                   </span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                <td class="px-6 py-4 text-right text-sm font-medium space-x-2 whitespace-nowrap">
                   <button
                     @click="openEditModal(template)"
                     class="text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300"

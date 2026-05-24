@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.8 (2026-05-24) -- Current Release
+## v0.9.0.9 (2026-05-24) -- Current Release
+
+### /connectivity/templates table-width hotfix + interface badge dark-mode fix
+
+v0.9.0.8 added `max-w-xs` + nested wrappable description, but the
+underlying root cause -- mismatched `whitespace-nowrap` between header
+(absent) and body cells (present everywhere) -- still let body cells
+overflow the header column width on certain content. Plus a second
+hardcoded-color bug surfaced in the Interface badge.
+
+**1. Deterministic column widths via `table-fixed` + colgroup.**
+The Templates table now uses `table-fixed` with explicit per-column
+widths (`w-1/4 w-32 w-32 w-28 w-16 w-40 w-32 w-24`). Body cells lose
+`whitespace-nowrap` and gain `break-words` / `break-all` so long
+content wraps within the column instead of stretching it. The Actions
+column keeps `whitespace-nowrap` so the edit/delete icons stay on one
+line. Headers all get `whitespace-nowrap` so labels never wrap. Result:
+body width is ALWAYS the column width, never wider than the header.
+
+**2. Interface badge dark-mode fix.**
+Hardcoded `bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-300`
+in the Interface column badge replaced with dark-mode-safe theme tokens
+`bg-surface-tertiary text-text border border-border`. Same class of bug
+as the v0.9.0.7 panel fix.
+
+---
+
+## v0.9.0.8 (2026-05-24)
 
 ### /connectivity/templates: layout + UX + persistence transparency (slice A+B+C of 5)
 

@@ -4,7 +4,22 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.8 (2026-05-24) -- Current Release
+## v0.9.0.9 (2026-05-24) -- Current Release
+
+### /connectivity/templates table-width hotfix + interface badge dark-mode fix
+
+v0.9.0.8 caps + nested description weren't enough -- root cause was the
+mismatched `whitespace-nowrap` between header and body cells. v0.9.0.9
+uses `table-fixed` + explicit `<colgroup>` widths so body width is
+ALWAYS the column width, never wider than the header. Body cells gain
+`break-words` / `break-all` so long values wrap within the column.
+
+Also: Interface badge used hardcoded `bg-info-100 / text-info-800`
+shades (broken dark-mode), replaced with theme tokens.
+
+---
+
+## v0.9.0.8 (2026-05-24)
 
 ### /connectivity/templates: layout + UX + persistence transparency
 
