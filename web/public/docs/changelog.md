@@ -4,7 +4,58 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.38 (2026-05-24) -- Current Release
+## v0.9.0.39 (2026-05-25) -- Current Release
+
+### IPSec digital twin gets its own server identity (Windows IKEv2 fix)
+
+The verbatim-clone PKI pattern for IPSec digital twins copied not
+only the CA but also the server certificate byte-for-byte. Both
+source and twin therefore presented the **same IKE identity** at
+IKE_AUTH:
+- identical Subject CN (e.g. `<name>-server-vN`)
+- identical Subject Alternative Name (the source's local_id)
+- identical local_id in swanctl config
+
+Linux/macOS/Android strongSwan clients are per-profile isolated and
+do not care. Windows IKEv2 is not -- it indexes IKE_SA state by the
+server identity it sees in the AUTH payload. When a Windows client
+has both source and twin profiles installed, IKE_AUTH succeeds on
+the second tunnel but every later server-to-client UDP/4500 packet
+(IKE_SA DELETE for the prior duplicate session, then DPD requests)
+is routed back to the first profile's cached endpoint by the
+Windows IKE state machine. The second tunnel goes dead in ~90s
+with `unable to reestablish IKE_SA due to asymmetric setup` on the
+server side and no useful error on the Windows side.
+
+**Fix:** `cloneIPSecPKIForInterface` no longer verbatim-clones the
+server cert. The CA is still cloned verbatim (the whole point of
+the twin pattern -- one client cert validates on either server),
+but the server cert is now **freshly issued** under the cloned CA:
+- new CN `<clone_interface>-server-v1`
+- new SAN matching the twin's derived `local_id`
+- signed by the same (cloned) CA key, so the cert chain validates
+  against the verbatim-cloned CA cert on the client
+
+The twin's `local_id` is derived by substituting the source
+interface-name prefix in the source's local_id with the clone
+interface-name (`<source>.<rest>` -> `<clone>.<rest>`), with a
+prepend fallback when no prefix match is possible. Per-connection
+remote/client certs continue to be cloned verbatim -- they identify
+clients to the server (no Windows-side state to collide), and the
+verbatim-cert-clone is what makes a single client profile work
+against either server interchangeably.
+
+**Migration:** existing twins still carry the duplicate identity.
+Delete and recreate the twin via Create Digital Twin to pick up the
+fresh server cert + new local_id, then re-download client profiles
+for Windows clients. Linux/macOS/Android profiles can keep using
+the old downloads -- the client cert is unchanged, only the server
+peer-id matching differs and those platforms accept any cert SAN
+that chains to the trusted CA.
+
+---
+
+## v0.9.0.38 (2026-05-24)
 
 ### IPSec excluded-networks dual-stack — IPv6 complement, bypass-rows on twin clone, no blanket ::/0 on v4-only interfaces
 

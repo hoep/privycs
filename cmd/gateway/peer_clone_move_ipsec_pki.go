@@ -4,9 +4,53 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// deriveTwinLocalID returns a per-twin IKE identity derived from the
+// source local_id by substituting the source interface-name prefix with
+// the clone interface-name. Falls back to prepending the clone name if
+// no prefix match is possible.
+//
+// Examples:
+//
+//	sourceLocalID="ipsShield1.vpn1.example.com",
+//	sourceIfaceName="ipsShield1", cloneIfaceName="ipsShield2"
+//	  -> "ipsShield2.vpn1.example.com"
+//
+//	sourceLocalID="vpn.privycs.com", sourceIfaceName="ipsShield1",
+//	cloneIfaceName="ipsShield2"
+//	  -> "ipsShield2.vpn.privycs.com"  (no prefix to substitute -> prepend)
+//
+// Why this matters: Windows IKEv2 indexes IKE_SA state by the server's
+// IKE identity. A verbatim-cloned twin reusing the source's local_id
+// causes silent SA-state collision on Windows clients that have both
+// profiles installed -- the OS routes the second tunnel's late
+// IKE/DPD packets back to the first tunnel's cached endpoint, the
+// new tunnel goes dead inside 90 seconds. Distinct local_ids cleanly
+// separate the two SAs.
+func deriveTwinLocalID(sourceLocalID, sourceIfaceName, cloneIfaceName string) string {
+	sourceLocalID = strings.TrimSpace(sourceLocalID)
+	sourceIfaceName = strings.TrimSpace(sourceIfaceName)
+	cloneIfaceName = strings.TrimSpace(cloneIfaceName)
+	if sourceLocalID == "" || cloneIfaceName == "" {
+		return sourceLocalID
+	}
+	if sourceIfaceName == "" || sourceIfaceName == cloneIfaceName {
+		return sourceLocalID
+	}
+	// Prefix-with-dot substitution: "ipsShield1.<rest>" -> "ipsShield2.<rest>"
+	prefix := sourceIfaceName + "."
+	if strings.HasPrefix(sourceLocalID, prefix) {
+		return cloneIfaceName + "." + sourceLocalID[len(prefix):]
+	}
+	// No prefix match: prepend clone name so the resulting identity is
+	// at least distinct from the source's (e.g. "vpn.privycs.com" ->
+	// "ipsShield2.vpn.privycs.com"). Cosmetically odd but never collides.
+	return cloneIfaceName + "." + sourceLocalID
+}
 
 // ============================================================================
 // IPSec digital-twin PKI cloning
@@ -159,21 +203,52 @@ func (g *Gateway) cloneIPSecCertUnderCA(ctx context.Context, db *sql.DB, srcCert
 	return certID, certPEM, keyPEM, certType, commonName, nil
 }
 
-// cloneIPSecPKIForInterface clones the CA + server cert of a source IPSec
-// interface onto targetAgentID, deploys them, and returns the target-side
-// (caID, serverCertID). Used by interface-level twin creation so the clone
-// interface has a working, identical PKI.
+// cloneIPSecPKIForInterface clones the CA and issues a NEW server cert
+// for a digital-twin interface. The CA is cloned VERBATIM so existing
+// client certificates continue to validate against the twin (the whole
+// point of the twin pattern). The server cert is NOT verbatim cloned
+// because that gave both source and twin an identical IKE server
+// identity (same Subject CN, same Subject Alternative Name) -- Windows
+// IKEv2 indexes its IKE_SA state by that identity and silently routes
+// the twin's late IKE/DPD packets back to the source's cached endpoint
+// when both profiles are installed on the same client. Result: the
+// new tunnel dies inside ~90 seconds with no useful error.
+//
+// Instead the twin gets a freshly minted server cert under the cloned
+// CA, signed by the same CA key (so the cert chain is still valid
+// against the verbatim-cloned CA cert on the client), but with the
+// twin's own CN ("<clone_iface>-server-v1") and SAN matching the
+// twin's derived local_id. Combined with the local_id rewrite in
+// migrateIPSec, this gives every twin a distinct IKE identity while
+// preserving the verbatim-CA contract that lets client certs roam.
+//
+// Per-connection remote/client certs are still cloned verbatim --
+// they identify clients to the server (no Windows-side state to
+// collide), and the verbatim-cert-clone is what makes "one .sswan
+// works against either server" actually work.
 func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, srcInterfaceID, targetInterfaceID int, targetAgentID string) error {
 	var srcCAID, srcLocalCertID sql.NullInt64
+	var srcIfaceName, srcLocalID sql.NullString
 	if err := db.QueryRowContext(ctx, `
-		SELECT ca_id, local_cert_id FROM ipsec_interfaces WHERE id = $1`,
-		srcInterfaceID).Scan(&srcCAID, &srcLocalCertID); err != nil {
+		SELECT ca_id, local_cert_id, interface_name, local_id
+		FROM ipsec_interfaces WHERE id = $1`,
+		srcInterfaceID).Scan(&srcCAID, &srcLocalCertID, &srcIfaceName, &srcLocalID); err != nil {
 		return fmt.Errorf("load source interface PKI refs: %w", err)
 	}
 	if !srcCAID.Valid || srcCAID.Int64 == 0 {
 		// PSK/EAP-only interface — no PKI to clone.
 		return nil
 	}
+
+	// Read the clone's own name and the local_id the migration copied
+	// verbatim from source. The local_id is rewritten here so the
+	// freshly-issued server cert's SAN matches the new identity end-to-end.
+	var cloneIfaceName, cloneLocalIDStored sql.NullString
+	_ = db.QueryRowContext(ctx, `
+		SELECT interface_name, local_id FROM ipsec_interfaces WHERE id = $1`,
+		targetInterfaceID).Scan(&cloneIfaceName, &cloneLocalIDStored)
+	twinLocalID := deriveTwinLocalID(
+		nullStr(srcLocalID), nullStr(srcIfaceName), nullStr(cloneIfaceName))
 
 	newCAID, caCert, _, caName, err := g.ensureIPSecCAForAgent(ctx, db, int(srcCAID.Int64), targetAgentID)
 	if err != nil {
@@ -183,22 +258,34 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 		return fmt.Errorf("deploy cloned CA: %w", derr)
 	}
 
+	// Issue a fresh server cert under the cloned CA. The cert's CN
+	// derives from the clone interface-name ("ipsShield2-server-v1"),
+	// the SAN is the twin's derived local_id so IKE peer-cert
+	// verification on the client side succeeds against the new identity.
 	newServerCertID := 0
-	if srcLocalCertID.Valid && srcLocalCertID.Int64 != 0 {
-		id, certPEM, keyPEM, _, cn, cerr := g.cloneIPSecCertUnderCA(ctx, db, int(srcLocalCertID.Int64), newCAID)
+	if srcLocalCertID.Valid && srcLocalCertID.Int64 != 0 && nullStr(cloneIfaceName) != "" {
+		id, cn, cerr := g.issueServerCertForTwin(ctx, db, newCAID, nullStr(cloneIfaceName), twinLocalID)
 		if cerr != nil {
-			return cerr
+			return fmt.Errorf("issue twin server cert: %w", cerr)
 		}
 		newServerCertID = id
-		if derr := g.deployIPSecCertToAgent(targetAgentID, id, cn, certPEM, keyPEM); derr != nil {
-			return fmt.Errorf("deploy cloned server cert: %w", derr)
-		}
+		// Deployment to the agent happens inside issueServerCertForTwin
+		// (it has the plaintext key right after generation; we do not
+		// want to round-trip the key through the encrypted column).
+		logger.Info("[TwinPKI] issued NEW server cert id=%d cn=%q for twin iface %d (local_id=%q)",
+			id, cn, targetInterfaceID, twinLocalID)
 	}
 
+	// Repoint PKI refs AND the local_id atomically. local_id is the
+	// IKE identity the swanctl-config-generator emits; without this
+	// the freshly-issued cert's SAN would not match what the server
+	// presents at IKE_AUTH.
 	if _, err := db.ExecContext(ctx, `
-		UPDATE ipsec_interfaces SET ca_id = $1, local_cert_id = NULLIF($2, 0)
-		WHERE id = $3`, newCAID, newServerCertID, targetInterfaceID); err != nil {
-		return fmt.Errorf("repoint interface PKI refs: %w", err)
+		UPDATE ipsec_interfaces
+		   SET ca_id = $1, local_cert_id = NULLIF($2, 0), local_id = $3
+		 WHERE id = $4`,
+		newCAID, newServerCertID, sqlNullIfEmpty(twinLocalID), targetInterfaceID); err != nil {
+		return fmt.Errorf("repoint interface PKI refs + local_id: %w", err)
 	}
 
 	// Re-point + deploy each cloned connection's remote/client cert.
@@ -228,4 +315,88 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 		_, _ = db.ExecContext(ctx, `UPDATE ipsec_connections SET remote_cert_id = $1 WHERE id = $2`, id, c.connID)
 	}
 	return nil
+}
+
+// issueServerCertForTwin generates a fresh server certificate signed by
+// the (already-cloned) target CA, with the twin's own CN and SAN, then
+// stores it in ipsec_certificates and deploys cert+key to the target
+// agent. Returns the new cert id and CN.
+//
+// Why fresh-issue instead of verbatim-clone: see the doc comment on
+// cloneIPSecPKIForInterface. The CA cert and CA key are byte-identical
+// between source and twin (verbatim CA clone), so the freshly-signed
+// twin cert validates on any client that trusts the cloned CA.
+func (g *Gateway) issueServerCertForTwin(ctx context.Context, db *sql.DB, caID int, cloneIfaceName, twinLocalID string) (int, string, error) {
+	// Load CA so we can sign the new cert.
+	ca, err := g.getIPSecCAByID(ctx, caID)
+	if err != nil {
+		return 0, "", fmt.Errorf("load target CA %d: %w", caID, err)
+	}
+	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
+		return 0, "", fmt.Errorf("target CA %d has no cert/key", caID)
+	}
+
+	caKeyPlain, kerr := g.decryptIPSecKey(ca.AgentID, ca.CAKeyEncrypted)
+	if kerr != nil {
+		return 0, "", fmt.Errorf("decrypt target CA key: %w", kerr)
+	}
+
+	// SAN: the IKE peer's cert must match its IKE identity. local_id is
+	// the IKE identity the server presents at IKE_AUTH; clients verify
+	// the server cert chain AND that the SAN/CN matches the configured
+	// remote-id. dns:<local_id> is the universal form that satisfies
+	// Windows IKEv2 (which uses Subject DN + SAN matching).
+	var sans []string
+	if twinLocalID != "" {
+		sans = append(sans, twinLocalID)
+	}
+
+	cn := cloneIfaceName + "-server-v1"
+
+	serial, serr := g.getAndIncrementCASerial(ctx, caID)
+	if serr != nil {
+		return 0, "", fmt.Errorf("alloc serial under target CA: %w", serr)
+	}
+
+	req := &CreateIPSecCertificateRequest{
+		CAID:                  caID,
+		CommonName:            cn,
+		CertificateType:       "server",
+		ValidityDays:          ca.ValidityDays, // mirror CA lifetime (clamped by generator if longer than CA)
+		SubjectAltNames:       sans,
+		CRLDistributionPoints: ca.CRLDistributionPoints,
+	}
+	if req.ValidityDays <= 0 {
+		req.ValidityDays = 365
+	}
+
+	certPEM, keyPEM, gerr := generateIPSecCertKeyPair(ca.CACertificate, caKeyPlain, req, serial)
+	if gerr != nil {
+		return 0, "", fmt.Errorf("generate twin server cert: %w", gerr)
+	}
+
+	created, cerr := g.createIPSecCertificate(ctx, req, certPEM, keyPEM)
+	if cerr != nil {
+		return 0, "", fmt.Errorf("persist twin server cert: %w", cerr)
+	}
+
+	// Deploy cert+key to the agent (which is the CA's agent_id, i.e. the
+	// target/twin agent — ensureIPSecCAForAgent ran for THIS agent).
+	if derr := g.deployIPSecCertToAgent(ca.AgentID, created.ID, cn, certPEM, keyPEM); derr != nil {
+		// Non-fatal: cert is persisted, agent can be re-synced later.
+		logger.Warning("[TwinPKI] twin server cert deploy failed (agent %s, cert %d): %v",
+			ca.AgentID, created.ID, derr)
+	}
+
+	return created.ID, cn, nil
+}
+
+// sqlNullIfEmpty returns a sql.NullString that is NULL when s is empty
+// and Valid otherwise. Used to write an optional column verbatim without
+// turning an empty input into a literal empty string.
+func sqlNullIfEmpty(s string) sql.NullString {
+	if s == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: s, Valid: true}
 }
