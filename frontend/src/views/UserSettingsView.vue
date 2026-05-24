@@ -1155,60 +1155,12 @@
                 <div>
                   <h3 class="text-sm font-semibold text-text mb-4">Push Notification Events</h3>
                   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <div class="flex items-center">
-                      <input
-                        id="pushover-security"
-                        type="checkbox"
-                        v-model="pushoverConfig.notifications.security_alerts"
-                        class="h-4 w-4 rounded border-border bg-surface text-primary-600 focus:ring-primary-500"
-                      />
-                      <label for="pushover-security" class="ml-3 text-sm text-text">Security Alerts</label>
-                    </div>
-                    <div class="flex items-center">
-                      <input
-                        id="pushover-server"
-                        type="checkbox"
-                        v-model="pushoverConfig.notifications.server_status"
-                        class="h-4 w-4 rounded border-border bg-surface text-primary-600 focus:ring-primary-500"
-                      />
-                      <label for="pushover-server" class="ml-3 text-sm text-text">Server Status</label>
-                    </div>
-                    <div class="flex items-center">
-                      <input
-                        id="pushover-vpn"
-                        type="checkbox"
-                        v-model="pushoverConfig.notifications.vpn_changes"
-                        class="h-4 w-4 rounded border-border bg-surface text-primary-600 focus:ring-primary-500"
-                      />
-                      <label for="pushover-vpn" class="ml-3 text-sm text-text">VPN Changes</label>
-                    </div>
-                    <div class="flex items-center">
-                      <input
-                        id="pushover-maintenance"
-                        type="checkbox"
-                        v-model="pushoverConfig.notifications.maintenance"
-                        class="h-4 w-4 rounded border-border bg-surface text-primary-600 focus:ring-primary-500"
-                      />
-                      <label for="pushover-maintenance" class="ml-3 text-sm text-text">Maintenance</label>
-                    </div>
-                    <div class="flex items-center">
-                      <input
-                        id="pushover-health"
-                        type="checkbox"
-                        v-model="pushoverConfig.notifications.health_alerts"
-                        class="h-4 w-4 rounded border-border bg-surface text-primary-600 focus:ring-primary-500"
-                      />
-                      <label for="pushover-health" class="ml-3 text-sm text-text">Health Alerts</label>
-                    </div>
-                    <div class="flex items-center">
-                      <input
-                        id="pushover-cert"
-                        type="checkbox"
-                        v-model="pushoverConfig.notifications.certificate_expiry"
-                        class="h-4 w-4 rounded border-border bg-surface text-primary-600 focus:ring-primary-500"
-                      />
-                      <label for="pushover-cert" class="ml-3 text-sm text-text">Certificate Expiry</label>
-                    </div>
+                    <AppSwitch v-model="pushoverConfig.notifications.security_alerts" label="Security Alerts" />
+                    <AppSwitch v-model="pushoverConfig.notifications.server_status" label="Server Status" />
+                    <AppSwitch v-model="pushoverConfig.notifications.vpn_changes" label="VPN Changes" />
+                    <AppSwitch v-model="pushoverConfig.notifications.maintenance" label="Maintenance" />
+                    <AppSwitch v-model="pushoverConfig.notifications.health_alerts" label="Health Alerts" />
+                    <AppSwitch v-model="pushoverConfig.notifications.certificate_expiry" label="Certificate Expiry" />
                   </div>
                 </div>
 
@@ -1294,22 +1246,10 @@
             <form @submit.prevent="saveEmailSettings" class="px-6 py-6">
               <div class="space-y-6">
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div class="flex items-center">
-                    <input id="email-security" type="checkbox" v-model="settings.email_notifications.security_alerts" class="h-4 w-4 rounded border-border bg-surface text-primary-600 focus:ring-primary-500" />
-                    <label for="email-security" class="ml-3 text-sm text-text">Security Alerts</label>
-                  </div>
-                  <div class="flex items-center">
-                    <input id="email-server" type="checkbox" v-model="settings.email_notifications.server_status" class="h-4 w-4 rounded border-border bg-surface text-primary-600 focus:ring-primary-500" />
-                    <label for="email-server" class="ml-3 text-sm text-text">Server Status</label>
-                  </div>
-                  <div class="flex items-center">
-                    <input id="email-vpn" type="checkbox" v-model="settings.email_notifications.vpn_changes" class="h-4 w-4 rounded border-border bg-surface text-primary-600 focus:ring-primary-500" />
-                    <label for="email-vpn" class="ml-3 text-sm text-text">VPN Changes</label>
-                  </div>
-                  <div class="flex items-center">
-                    <input id="email-maintenance" type="checkbox" v-model="settings.email_notifications.maintenance" class="h-4 w-4 rounded border-border bg-surface text-primary-600 focus:ring-primary-500" />
-                    <label for="email-maintenance" class="ml-3 text-sm text-text">Maintenance</label>
-                  </div>
+                  <AppSwitch v-model="settings.email_notifications.security_alerts" label="Security Alerts" />
+                  <AppSwitch v-model="settings.email_notifications.server_status" label="Server Status" />
+                  <AppSwitch v-model="settings.email_notifications.vpn_changes" label="VPN Changes" />
+                  <AppSwitch v-model="settings.email_notifications.maintenance" label="Maintenance" />
                 </div>
 
                 <div class="flex items-center justify-between pt-4 border-t border-border">
@@ -1481,6 +1421,11 @@
                   <div>
                     <label class="block text-sm font-medium text-text-secondary mb-1">Scopes</label>
                     <div class="flex gap-3">
+                      <!-- v0.9.0.18: multi-select-from-list pattern (3 scopes,
+                           toggle inclusion in newKeyScopes array). Kept as native
+                           <input type=checkbox> because Switch is for boolean
+                           settings, not array-membership multi-pick. Styled with
+                           theme tokens so it inherits dark mode correctly. -->
                       <label v-for="scope in ['read', 'write', 'admin']" :key="scope" class="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" :value="scope" v-model="newKeyScopes"
                           class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
@@ -2047,6 +1992,7 @@ import { apiRequest } from '@/config/api'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import TimezoneModal from '@/components/ui/TimezoneModal.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import PasskeyManager from '@/components/auth/PasskeyManager.vue'
 import NotificationThresholds from '@/components/settings/NotificationThresholds.vue'
 import ChartThemeSelector from '@/components/analytics/ChartThemeSelector.vue'

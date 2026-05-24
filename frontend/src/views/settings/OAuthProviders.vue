@@ -539,53 +539,10 @@
                         <fieldset>
                           <legend class="text-sm font-semibold leading-6 text-text">Settings</legend>
                           <div class="mt-4 space-y-4">
-                            <div class="flex items-center">
-                              <input
-                                id="enabled"
-                                v-model="providerForm.enabled"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-border text-secondary-600 focus:ring-secondary-600 dark:border-border dark:bg-surface"
-                              />
-                              <label for="enabled" class="ml-3 text-sm leading-6 text-text">
-                                Enabled
-                              </label>
-                            </div>
-
-                            <div class="flex items-center">
-                              <input
-                                id="allow-registration"
-                                v-model="providerForm.allow_registration"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-border text-secondary-600 focus:ring-secondary-600 dark:border-border dark:bg-surface"
-                              />
-                              <label for="allow-registration" class="ml-3 text-sm leading-6 text-text">
-                                Allow new user registration
-                              </label>
-                            </div>
-
-                            <div class="flex items-center">
-                              <input
-                                id="auto-link"
-                                v-model="providerForm.auto_link_accounts"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-border text-secondary-600 focus:ring-secondary-600 dark:border-border dark:bg-surface"
-                              />
-                              <label for="auto-link" class="ml-3 text-sm leading-6 text-text">
-                                Auto-link accounts with same email
-                              </label>
-                            </div>
-
-                            <div class="flex items-center">
-                              <input
-                                id="pkce-enabled"
-                                v-model="providerForm.pkce_enabled"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-border text-secondary-600 focus:ring-secondary-600 dark:border-border dark:bg-surface"
-                              />
-                              <label for="pkce-enabled" class="ml-3 text-sm leading-6 text-text">
-                                Use PKCE for enhanced security
-                              </label>
-                            </div>
+                            <AppSwitch v-model="providerForm.enabled" label="Enabled" />
+                            <AppSwitch v-model="providerForm.allow_registration" label="Allow new user registration" />
+                            <AppSwitch v-model="providerForm.auto_link_accounts" label="Auto-link accounts with same email" />
+                            <AppSwitch v-model="providerForm.pkce_enabled" label="Use PKCE for enhanced security" />
                           </div>
                         </fieldset>
                       </div>
@@ -692,6 +649,7 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   PlusIcon,
   PencilIcon,

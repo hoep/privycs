@@ -127,7 +127,7 @@
                   <label class="setting-label">Login Notifications</label>
                   <p class="text-sm text-text-muted">Get notified when your account is accessed</p>
                 </div>
-                <input type="checkbox" checked class="toggle" />
+                <AppSwitch :model-value="true" disabled size="md" />
               </div>
             </div>
 
@@ -168,14 +168,7 @@
                   <label class="setting-label">Enable Email Notifications</label>
                   <p class="text-sm text-text-muted">Send system notifications via email</p>
                 </div>
-                <label class="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    v-model="smtpConfig.enabled"
-                    class="sr-only peer"
-                  />
-                  <div class="w-11 h-6 bg-border peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
-                </label>
+                <AppSwitch v-model="smtpConfig.enabled" size="md" />
               </div>
             </div>
 
@@ -361,7 +354,7 @@
                   <label class="setting-label">Email Notifications</label>
                   <p class="text-sm text-text-muted">Receive notifications via email</p>
                 </div>
-                <input type="checkbox" checked class="toggle" />
+                <AppSwitch :model-value="true" disabled size="md" />
               </div>
             </div>
 
@@ -371,7 +364,7 @@
                   <label class="setting-label">Security Alerts</label>
                   <p class="text-sm text-text-muted">Get notified about security events</p>
                 </div>
-                <input type="checkbox" checked class="toggle" />
+                <AppSwitch :model-value="true" disabled size="md" />
               </div>
             </div>
 
@@ -381,7 +374,7 @@
                   <label class="setting-label">Server Status Updates</label>
                   <p class="text-sm text-text-muted">Notifications about server status changes</p>
                 </div>
-                <input type="checkbox" class="toggle" />
+                <AppSwitch :model-value="false" disabled size="md" />
               </div>
             </div>
           </div>
@@ -408,6 +401,7 @@ import {
 import SSLConfiguration from './settings/SSLConfiguration.vue'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { reactive, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 

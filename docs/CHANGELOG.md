@@ -4,7 +4,29 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.17 (2026-05-24) -- Current Release
+## v0.9.0.19 (2026-05-24) -- Current Release
+
+### Headless-UI sweep phase 3a: native checkbox -> AppSwitch (complete)
+
+92 native toggle checkboxes converted to AppSwitch across 30 files.
+New shared AppSwitch.vue wrapper (Headless UI Switch + SwitchGroup +
+SwitchLabel + SwitchDescription). Two size presets (sm/md), label
+prop or slot, optional description.
+
+23 checkboxes intentionally kept native because Switch ≠ correct UX:
+- 14 table-row multi-select (select-all + per-row)
+- 4 list-item multi-toggle
+- 2 array-membership multi-select (scopes, groups)
+- 2 form-validation conventions (terms, remember-me)
+- 1 false-positive (AppSwitch.vue's own comment match)
+
+Phase 3b (v0.9.0.20): 28 native radios -> RadioGroup
+Phase 3c: file/color pickers
+Phase 3d: title tooltips (GeolocationTooltip preserved)
+
+---
+
+## v0.9.0.17 (2026-05-24)
 
 ### Headless-UI sweep phase 2: all native `<select>` replaced
 

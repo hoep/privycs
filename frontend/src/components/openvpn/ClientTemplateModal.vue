@@ -222,16 +222,11 @@
                   </div>
 
                   <!-- Redirect Gateway (for full tunnel, hidden for overlay_providers) -->
-                  <div v-if="formData.tunnel_type === 'full' && !isProviderInterface" class="flex items-center">
-                    <input
-                      id="redirect-gateway"
+                  <div v-if="formData.tunnel_type === 'full' && !isProviderInterface">
+                    <AppSwitch
                       v-model="formData.redirect_gateway"
-                      type="checkbox"
-                      class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded"
+                      label="Push redirect-gateway to client (route all traffic through VPN)"
                     />
-                    <label for="redirect-gateway" class="ml-2 block text-sm text-text">
-                      Push redirect-gateway to client (route all traffic through VPN)
-                    </label>
                   </div>
 
                   <!-- Networks (for split tunnel, hidden for overlay_providers) -->
@@ -333,16 +328,11 @@
                   </div>
 
                   <!-- Push Reset (hidden for overlay_providers) -->
-                  <div v-if="!isProviderInterface" class="flex items-center">
-                    <input
-                      id="push-reset"
+                  <div v-if="!isProviderInterface">
+                    <AppSwitch
                       v-model="formData.push_reset"
-                      type="checkbox"
-                      class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded"
+                      label="Push Reset (reset server push options for this client)"
                     />
-                    <label for="push-reset" class="ml-2 block text-sm text-text">
-                      Push Reset (reset server push options for this client)
-                    </label>
                   </div>
 
                   <!-- Description -->
@@ -426,6 +416,7 @@ import {
   GlobeAltIcon
 } from '@heroicons/vue/24/outline'
 import { CalculatorIcon } from '@heroicons/vue/24/solid'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import NetworkSelector from '../peers/NetworkSelector.vue'
 import BypassNetworkSelector from '../peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '../peers/ExcludedNetworkSelector.vue'

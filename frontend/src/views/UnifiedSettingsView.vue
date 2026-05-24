@@ -504,16 +504,12 @@
                         </div>
                       </div>
                       <div class="flex items-center space-x-4">
-                        <!-- Enable/Disable Toggle -->
-                        <label class="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            :checked="provider.enabled"
-                            @change="toggleProvider(provider.id, $event.target.checked)"
-                            class="sr-only peer"
-                          />
-                          <div class="w-11 h-6 bg-border peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
-                        </label>
+                        <!-- Enable/Disable Toggle (v0.9.0.18: Headless UI Switch) -->
+                        <AppSwitch
+                          :model-value="provider.enabled"
+                          @update:model-value="v => toggleProvider(provider.id, v)"
+                          size="md"
+                        />
                         <!-- Actions -->
                         <div class="flex space-x-2">
                           <button
@@ -607,14 +603,7 @@
                         <label class="block text-sm/6 font-medium text-text">Enable Email Notifications</label>
                         <p class="mt-1 text-sm/6 text-text-secondary">Send system notifications via email</p>
                       </div>
-                      <label class="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          v-model="smtpConfig.enabled"
-                          class="sr-only peer"
-                        />
-                        <div class="w-11 h-6 bg-border peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
-                      </label>
+                      <AppSwitch v-model="smtpConfig.enabled" size="md" />
                     </div>
                   </div>
 
@@ -805,7 +794,7 @@
                         <label class="block text-sm/6 font-medium text-text">Email Notifications</label>
                         <p class="mt-1 text-sm/6 text-text-secondary">Receive notifications via email</p>
                       </div>
-                      <input type="checkbox" checked class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                      <AppSwitch :model-value="true" disabled size="md" />
                     </div>
                   </div>
 
@@ -816,7 +805,7 @@
                         <label class="block text-sm/6 font-medium text-text">Security Alerts</label>
                         <p class="mt-1 text-sm/6 text-text-secondary">Get notified about security events</p>
                       </div>
-                      <input type="checkbox" checked class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                      <AppSwitch :model-value="true" disabled size="md" />
                     </div>
                   </div>
 
@@ -827,7 +816,7 @@
                         <label class="block text-sm/6 font-medium text-text">Server Status Updates</label>
                         <p class="mt-1 text-sm/6 text-text-secondary">Notifications about server status changes</p>
                       </div>
-                      <input type="checkbox" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                      <AppSwitch :model-value="false" disabled size="md" />
                     </div>
                   </div>
 
@@ -1262,17 +1251,10 @@
             </div>
 
             <!-- Enable/Disable -->
-            <div class="flex items-center">
-              <input
-                id="enabled"
-                type="checkbox"
-                v-model="providerForm.enabled"
-                class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded"
-              />
-              <label for="enabled" class="ml-2 block text-sm text-text">
-                Enable this provider for user authentication
-              </label>
-            </div>
+            <AppSwitch
+              v-model="providerForm.enabled"
+              label="Enable this provider for user authentication"
+            />
 
             <!-- Actions -->
             <div class="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
@@ -1330,6 +1312,7 @@ import SSLConfiguration from './settings/SSLConfiguration.vue'
 import AutoUpdateSettings from './settings/AutoUpdateSettings.vue'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
 import { useAuthStore } from '@/stores/auth'

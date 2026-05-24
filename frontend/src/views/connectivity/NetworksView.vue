@@ -521,17 +521,7 @@
                   </div>
 
                   <!-- Active Status -->
-                  <div class="flex items-center">
-                    <input
-                      v-model="formData.is_active"
-                      type="checkbox"
-                      id="is_active"
-                      class="h-4 w-4 text-info-600 focus:ring-primary-500 border-border rounded"
-                    />
-                    <label for="is_active" class="ml-2 block text-sm text-text">
-                      Network is active
-                    </label>
-                  </div>
+                  <AppSwitch v-model="formData.is_active" label="Network is active" />
 
                   <!-- Form Actions -->
                   <div class="mt-6 flex justify-end space-x-3">
@@ -565,6 +555,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { listNetworks, createNetwork, updateNetwork, deleteNetwork as deleteNetworkApi, type Network } from '@/services/routingApi'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { isValidCIDR } from '@/utils/cidrValidation'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'

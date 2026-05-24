@@ -331,39 +331,27 @@
                     <div class="pt-3 border-t border-border">
                       <h4 class="text-sm font-medium text-text mb-3">IKE Options</h4>
                       <div class="space-y-3">
-                        <label class="flex items-center cursor-pointer">
-                          <input
-                            v-model="formData.mobike"
-                            type="checkbox"
-                            class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
-                          />
-                          <span class="ml-3 text-sm text-text">MOBIKE</span>
-                          <span class="ml-2 text-xs text-text-tertiary">(IKEv2 Mobility and Multihoming)</span>
-                        </label>
-                        <label class="flex items-center cursor-pointer">
-                          <input
-                            v-model="formData.encap"
-                            type="checkbox"
-                            class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
-                          />
-                          <span class="ml-3 text-sm text-text">Force UDP encapsulation</span>
-                          <span class="ml-2 text-xs text-text-tertiary">(NAT-T even without NAT)</span>
-                        </label>
+                        <div class="flex items-center gap-3">
+                          <AppSwitch v-model="formData.mobike" />
+                          <span class="text-sm text-text">MOBIKE</span>
+                          <span class="text-xs text-text-tertiary">(IKEv2 Mobility and Multihoming)</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                          <AppSwitch v-model="formData.encap" />
+                          <span class="text-sm text-text">Force UDP encapsulation</span>
+                          <span class="text-xs text-text-tertiary">(NAT-T even without NAT)</span>
+                        </div>
                       </div>
                     </div>
 
                     <!-- Startup Options -->
                     <div class="pt-3 border-t border-border">
                       <h4 class="text-sm font-medium text-text mb-3">Startup Behavior</h4>
-                      <label class="flex items-center cursor-pointer">
-                        <input
-                          v-model="formData.autostart"
-                          type="checkbox"
-                          class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
-                        />
-                        <span class="ml-3 text-sm text-text">Autostart on boot</span>
-                      </label>
-                      <p class="mt-1 ml-7 text-xs text-text-tertiary">Automatically initiate connection when system starts</p>
+                      <AppSwitch
+                        v-model="formData.autostart"
+                        label="Autostart on boot"
+                        description="Automatically initiate connection when system starts"
+                      />
                     </div>
                   </div>
                 </div>
@@ -454,6 +442,7 @@ import {
   ChevronRightIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { updateIPSecInterface } from '@/services/ipsecApi'
 import { useToast } from '@/composables/useToast'
 import { cidrOverlap } from '@/composables/useInterfaceValidation.js'

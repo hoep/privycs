@@ -2337,16 +2337,11 @@
                    surfaces can flip the flag and stay in sync with the
                    exit-point row badges. -->
               <div v-if="modalMode === 'edit'" class="flex items-start gap-3 p-3 rounded-md bg-surface-secondary">
-                <input
-                  id="peers-edit-dns-only-toggle"
+                <AppSwitch
                   v-model="formData.dns_only"
-                  type="checkbox"
-                  class="mt-0.5 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
+                  label="DNS Only"
+                  description="Exclude this exit from standard overlay routing (geo, latency, round-robin, failover). It will still be available for DNS routing policies."
                 />
-                <div>
-                  <label for="peers-edit-dns-only-toggle" class="text-sm font-medium text-text cursor-pointer">DNS Only</label>
-                  <p class="text-xs text-text-tertiary">Exclude this exit from standard overlay routing (geo, latency, round-robin, failover). It will still be available for DNS routing policies.</p>
-                </div>
               </div>
 
               <!-- Error Message -->
@@ -2596,6 +2591,7 @@ import { CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'

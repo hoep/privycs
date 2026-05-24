@@ -71,17 +71,18 @@
           <div class="pt-4 border-t border-border mt-4">
             <template v-if="!softwareStatus?.wireguard?.installed">
               <div class="space-y-3 mb-4">
-                <label class="flex items-center space-x-2" :class="{ 'opacity-50': softwareStatus?.is_container }">
-                  <input type="checkbox" v-model="installOptions.wireguard.kernelModule" :disabled="softwareStatus?.is_container" class="rounded border-border text-[#88171a] focus:ring-[#88171a] disabled:cursor-not-allowed" />
-                  <span class="text-sm text-text">Include kernel module</span>
-                </label>
+                <AppSwitch
+                  v-model="installOptions.wireguard.kernelModule"
+                  label="Include kernel module"
+                  :disabled="softwareStatus?.is_container"
+                />
                 <p v-if="softwareStatus?.is_container" class="text-xs text-text-tertiary -mt-1">
                   Container detected &mdash; the kernel module is provided by the host and cannot be installed here. Userspace tools only.
                 </p>
-                <label class="flex items-center space-x-2">
-                  <input type="checkbox" v-model="installOptions.wireguard.tools" class="rounded border-border text-[#88171a] focus:ring-[#88171a]" />
-                  <span class="text-sm text-text">Include tools (wg, wg-quick)</span>
-                </label>
+                <AppSwitch
+                  v-model="installOptions.wireguard.tools"
+                  label="Include tools (wg, wg-quick)"
+                />
               </div>
               <button
                 @click="installSoftware('wireguard')"
@@ -144,17 +145,18 @@
           <div class="pt-4 border-t border-border mt-4">
             <template v-if="!softwareStatus?.amneziawg?.installed">
               <div class="space-y-3 mb-4">
-                <label class="flex items-center space-x-2" :class="{ 'opacity-50': softwareStatus?.is_container }">
-                  <input type="checkbox" v-model="installOptions.amneziawg.kernelModule" :disabled="softwareStatus?.is_container" class="rounded border-border text-[#1ed9b7] focus:ring-[#1ed9b7] disabled:cursor-not-allowed" />
-                  <span class="text-sm text-text">Include kernel module (DKMS)</span>
-                </label>
+                <AppSwitch
+                  v-model="installOptions.amneziawg.kernelModule"
+                  label="Include kernel module (DKMS)"
+                  :disabled="softwareStatus?.is_container"
+                />
                 <p v-if="softwareStatus?.is_container" class="text-xs text-text-tertiary -mt-1">
                   Container detected &mdash; the kernel module is provided by the host and cannot be installed here. Userspace tools only.
                 </p>
-                <label class="flex items-center space-x-2">
-                  <input type="checkbox" v-model="installOptions.amneziawg.tools" class="rounded border-border text-[#1ed9b7] focus:ring-[#1ed9b7]" />
-                  <span class="text-sm text-text">Include tools (awg, awg-quick)</span>
-                </label>
+                <AppSwitch
+                  v-model="installOptions.amneziawg.tools"
+                  label="Include tools (awg, awg-quick)"
+                />
               </div>
               <button
                 @click="installSoftware('amneziawg')"
@@ -220,14 +222,8 @@
           <div class="pt-4 border-t border-border mt-4">
             <template v-if="!softwareStatus?.openvpn?.installed">
               <div class="space-y-3 mb-4">
-                <label class="flex items-center space-x-2">
-                  <input type="checkbox" v-model="installOptions.openvpn.server" class="rounded border-border text-[#ea7e20] focus:ring-[#ea7e20]" />
-                  <span class="text-sm text-text">OpenVPN server</span>
-                </label>
-                <label class="flex items-center space-x-2">
-                  <input type="checkbox" v-model="installOptions.openvpn.easyrsa" class="rounded border-border text-[#ea7e20] focus:ring-[#ea7e20]" />
-                  <span class="text-sm text-text">Easy-RSA (certificate tools)</span>
-                </label>
+                <AppSwitch v-model="installOptions.openvpn.server" label="OpenVPN server" />
+                <AppSwitch v-model="installOptions.openvpn.easyrsa" label="Easy-RSA (certificate tools)" />
               </div>
               <button
                 @click="installSoftware('openvpn')"
@@ -314,18 +310,9 @@
           <div class="pt-4 border-t border-border mt-4">
             <template v-if="!softwareStatus?.strongswan?.installed">
               <div class="space-y-3 mb-4">
-                <label class="flex items-center space-x-2">
-                  <input type="checkbox" v-model="installOptions.strongswan.core" class="rounded border-border text-[#336791] focus:ring-[#336791]" />
-                  <span class="text-sm text-text">strongSwan core</span>
-                </label>
-                <label class="flex items-center space-x-2">
-                  <input type="checkbox" v-model="installOptions.strongswan.swanctl" class="rounded border-border text-[#336791] focus:ring-[#336791]" />
-                  <span class="text-sm text-text">swanctl (modern CLI)</span>
-                </label>
-                <label class="flex items-center space-x-2">
-                  <input type="checkbox" v-model="installOptions.strongswan.charon" class="rounded border-border text-[#336791] focus:ring-[#336791]" />
-                  <span class="text-sm text-text">charon-systemd (daemon)</span>
-                </label>
+                <AppSwitch v-model="installOptions.strongswan.core" label="strongSwan core" />
+                <AppSwitch v-model="installOptions.strongswan.swanctl" label="swanctl (modern CLI)" />
+                <AppSwitch v-model="installOptions.strongswan.charon" label="charon-systemd (daemon)" />
               </div>
               <button
                 @click="installSoftware('strongswan')"
@@ -403,6 +390,7 @@ import {
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 // Status Badge Component
 const StatusBadge = {

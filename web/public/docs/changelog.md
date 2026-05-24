@@ -4,7 +4,47 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.17 (2026-05-24) -- Current Release
+## v0.9.0.19 (2026-05-24) -- Current Release
+
+### Headless-UI sweep, phase 3a: native checkbox -> AppSwitch (complete)
+
+Browser-native `<input type="checkbox">` toggles look like generic OS
+checkboxes which clash with the modern Privycs visual language on
+settings/config pages. Phase 3a sweeps every toggle-style checkbox in
+the codebase to the Headless UI Switch pattern.
+
+**New shared component** at `frontend/src/components/ui/AppSwitch.vue`
+(~75 LOC). Wraps `Switch` + `SwitchGroup` + `SwitchLabel` +
+`SwitchDescription` with theme-token styling. Two size presets (`sm`
+default for compact forms, `md` for settings pages). Supports label
+prop, default slot, or no-label (toggle-only). Optional description
+slot for hint text under the label.
+
+**92 native checkboxes converted across 30 files** -- every legitimate
+boolean toggle is now a Headless UI Switch.
+
+**23 checkboxes intentionally kept native** because Switch is the
+wrong UX for them:
+- 14 table-row multi-select (select-all + per-row) in OpenVPNClients,
+  PeersView, UnifiedConnections, IPSecClients, MigrationJobs
+- 4 list-item multi-toggle (RoutingInterfaceManager,
+  ExitAssignmentPanel, ApiKeysTab, MTUDiscoveryView)
+- 2 array-membership multi-select for user-group inclusion + API key
+  scopes (UsersView, UserSettingsView)
+- 2 form-validation conventions (RegisterView terms-required,
+  LoginView remember-me)
+
+These stay as native `<input type="checkbox">` with theme tokens so
+dark mode still works correctly; the checkbox shape is *the right
+visual* for those patterns.
+
+**Phase 3b (v0.9.0.20) will sweep the 28 native `<input type="radio">`
+across 14 files. Phase 3c: file/color pickers. Phase 3d: `title=""`
+tooltips (with `GeolocationTooltip` preserved per operator request).**
+
+---
+
+## v0.9.0.17 (2026-05-24)
 
 ### Headless-UI sweep, phase 2: all native `<select>` replaced
 

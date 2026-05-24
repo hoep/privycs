@@ -203,7 +203,7 @@
                     class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
-                <input type="checkbox" v-model="config.auto_ban_critical" class="h-4 w-4 text-primary-600 focus:ring-primary-500 rounded" />
+                <AppSwitch v-model="config.auto_ban_critical" size="md" />
               </div>
 
               <!-- High -->
@@ -217,7 +217,7 @@
                     class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
-                <input type="checkbox" v-model="config.auto_ban_high" class="h-4 w-4 text-primary-600 focus:ring-primary-500 rounded" />
+                <AppSwitch v-model="config.auto_ban_high" size="md" />
               </div>
 
               <!-- Medium -->
@@ -231,7 +231,7 @@
                     class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
-                <input type="checkbox" v-model="config.auto_ban_medium" class="h-4 w-4 text-primary-600 focus:ring-primary-500 rounded" />
+                <AppSwitch v-model="config.auto_ban_medium" size="md" />
               </div>
 
               <!-- Low -->
@@ -245,7 +245,7 @@
                     class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
-                <input type="checkbox" v-model="config.auto_ban_low" class="h-4 w-4 text-primary-600 focus:ring-primary-500 rounded" />
+                <AppSwitch v-model="config.auto_ban_low" size="md" />
               </div>
             </div>
 
@@ -307,7 +307,7 @@
                 <label class="text-sm font-medium text-text">Respect CrowdSec Whitelist</label>
                 <p class="text-xs text-text-tertiary mt-0.5">Skip auto-ban for whitelisted IPs</p>
               </div>
-              <input type="checkbox" v-model="config.respect_crowdsec_whitelist" class="h-4 w-4 text-primary-600 focus:ring-primary-500 rounded" />
+              <AppSwitch v-model="config.respect_crowdsec_whitelist" size="md" />
             </div>
 
             <!-- Save Button -->
@@ -362,6 +362,7 @@ import {
   ChevronDownIcon
 } from '@heroicons/vue/24/outline'
 import SuricataMetricCard from '@/components/security/SuricataMetricCard.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import SuricataDeploymentModal from '@/components/security/SuricataDeploymentModal.vue'
 import {
   getSuricataStatus,
@@ -384,7 +385,8 @@ export default {
     ChevronUpIcon,
     ChevronDownIcon,
     SuricataMetricCard,
-    SuricataDeploymentModal
+    SuricataDeploymentModal,
+    AppSwitch
   },
   props: {
     serverId: {

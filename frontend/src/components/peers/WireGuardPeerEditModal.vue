@@ -380,16 +380,11 @@
                protocol-specific peer modal stay in lockstep. The toggle
                must mirror the DNS badge rendered in exit-point lists. -->
           <div class="flex items-start gap-3 p-3 rounded-md bg-surface-secondary">
-            <input
-              id="wg-edit-dns-only-toggle"
+            <AppSwitch
               v-model="formData.dns_only"
-              type="checkbox"
-              class="mt-0.5 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
+              label="DNS Only"
+              description="Exclude this exit from standard overlay routing (geo, latency, round-robin, failover). It will still be available for DNS routing policies."
             />
-            <div>
-              <label for="wg-edit-dns-only-toggle" class="text-sm font-medium text-text cursor-pointer">DNS Only</label>
-              <p class="text-xs text-text-tertiary">Exclude this exit from standard overlay routing (geo, latency, round-robin, failover). It will still be available for DNS routing policies.</p>
-            </div>
           </div>
 
           <!-- Persistent Keepalive -->
@@ -453,6 +448,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   Dialog,
   DialogPanel,

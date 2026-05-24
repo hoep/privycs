@@ -47,22 +47,8 @@
       <!-- Filter Controls -->
       <div class="flex items-center justify-between mb-4">
         <div class="flex items-center space-x-4">
-          <label class="flex items-center space-x-2">
-            <input
-              type="checkbox"
-              v-model="showResolved"
-              class="rounded border-border text-primary-600 focus:ring-primary-500"
-            />
-            <span class="text-sm text-text-secondary">Show Resolved</span>
-          </label>
-          <label class="flex items-center space-x-2">
-            <input
-              type="checkbox"
-              v-model="showActive"
-              class="rounded border-border text-primary-600 focus:ring-primary-500"
-            />
-            <span class="text-sm text-text-secondary">Show Active</span>
-          </label>
+          <AppSwitch v-model="showResolved" label="Show Resolved" />
+          <AppSwitch v-model="showActive" label="Show Active" />
         </div>
         <button
           @click="refreshHistory"
@@ -282,6 +268,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { ClockIcon, ArrowPathIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 

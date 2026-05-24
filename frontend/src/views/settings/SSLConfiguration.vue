@@ -127,38 +127,20 @@
           </div>
 
           <div class="sm:col-span-6">
-            <div class="flex items-start">
-              <div class="flex h-6 items-center">
-                <input
-                  id="auto_renewal"
-                  type="checkbox"
-                  v-model="config.autoRenewal"
-                  @change="updateAutoRenewal"
-                  class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
-                />
-              </div>
-              <div class="ml-3">
-                <label for="auto_renewal" class="text-sm font-medium text-text">Enable Auto-Renewal</label>
-                <p class="text-sm text-text-secondary">Automatically renew certificates before expiration</p>
-              </div>
-            </div>
+            <AppSwitch
+              v-model="config.autoRenewal"
+              @update:model-value="updateAutoRenewal"
+              label="Enable Auto-Renewal"
+              description="Automatically renew certificates before expiration"
+            />
           </div>
 
           <div class="sm:col-span-6">
-            <div class="flex items-start">
-              <div class="flex h-6 items-center">
-                <input
-                  id="wildcard"
-                  type="checkbox"
-                  v-model="config.wildcard"
-                  class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
-                />
-              </div>
-              <div class="ml-3">
-                <label for="wildcard" class="text-sm font-medium text-text">Wildcard Certificate</label>
-                <p class="text-sm text-text-secondary">Generate wildcard certificate for subdomains</p>
-              </div>
-            </div>
+            <AppSwitch
+              v-model="config.wildcard"
+              label="Wildcard Certificate"
+              description="Generate wildcard certificate for subdomains"
+            />
           </div>
 
           <div class="sm:col-span-3">
@@ -178,38 +160,20 @@
           </div>
 
           <div class="sm:col-span-6">
-            <div class="flex items-start">
-              <div class="flex h-6 items-center">
-                <input
-                  id="dry_run"
-                  v-model="dryRun"
-                  type="checkbox"
-                  class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
-                />
-              </div>
-              <div class="ml-3">
-                <label for="dry_run" class="text-sm font-medium text-text">Dry Run (Test Mode)</label>
-                <p class="text-sm text-text-secondary">Validates configuration without creating actual certificates</p>
-              </div>
-            </div>
+            <AppSwitch
+              v-model="dryRun"
+              label="Dry Run (Test Mode)"
+              description="Validates configuration without creating actual certificates"
+            />
           </div>
 
           <div class="sm:col-span-6">
-            <div class="flex items-start">
-              <div class="flex h-6 items-center">
-                <input
-                  id="force_creation"
-                  v-model="forceCreation"
-                  type="checkbox"
-                  :disabled="dryRun"
-                  class="h-4 w-4 rounded border-border text-warning-600 focus:ring-warning-600 disabled:opacity-50"
-                />
-              </div>
-              <div class="ml-3">
-                <label for="force_creation" class="text-sm font-medium text-text" :class="dryRun ? 'opacity-50' : ''">Force Creation</label>
-                <p class="text-sm text-text-secondary" :class="dryRun ? 'opacity-50' : ''">Forces new certificate creation even if not due for renewal</p>
-              </div>
-            </div>
+            <AppSwitch
+              v-model="forceCreation"
+              :disabled="dryRun"
+              label="Force Creation"
+              description="Forces new certificate creation even if not due for renewal"
+            />
           </div>
 
         </div>
@@ -344,6 +308,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import sslConfigAPI from '@/services/sslConfigApi'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { API_ENDPOINTS, apiRequest } from '@/config/api'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 

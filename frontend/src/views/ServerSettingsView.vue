@@ -154,21 +154,11 @@
 
                 <!-- Enable Debug -->
                 <div class="sm:col-span-6">
-                  <div class="flex items-start">
-                    <div class="flex h-6 items-center">
-                      <input
-                        id="enable_debug"
-                        name="enable_debug"
-                        type="checkbox"
-                        v-model="systemConfig.logging.enable_debug"
-                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
-                      />
-                    </div>
-                    <div class="ml-3">
-                      <label for="enable_debug" class="text-sm font-medium text-text">Enable Debug Mode</label>
-                      <p class="text-sm text-text-secondary">Enables verbose debug logging for troubleshooting</p>
-                    </div>
-                  </div>
+                  <AppSwitch
+                    v-model="systemConfig.logging.enable_debug"
+                    label="Enable Debug Mode"
+                    description="Enables verbose debug logging for troubleshooting"
+                  />
                 </div>
 
               </div>
@@ -355,20 +345,11 @@
 
                 <!-- CSRF Protection -->
                 <div class="sm:col-span-6">
-                  <div class="flex items-start">
-                    <div class="flex h-6 items-center">
-                      <input
-                        id="csrf_enabled"
-                        type="checkbox"
-                        v-model="systemConfig.security.csrf_enabled"
-                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
-                      />
-                    </div>
-                    <div class="ml-3">
-                      <label for="csrf_enabled" class="text-sm font-medium text-text">Enable CSRF Protection</label>
-                      <p class="text-sm text-text-secondary">Protects against cross-site request forgery attacks</p>
-                    </div>
-                  </div>
+                  <AppSwitch
+                    v-model="systemConfig.security.csrf_enabled"
+                    label="Enable CSRF Protection"
+                    description="Protects against cross-site request forgery attacks"
+                  />
                 </div>
 
                 <!-- Rate Limiting -->
@@ -378,20 +359,11 @@
                 </div>
 
                 <div class="sm:col-span-6">
-                  <div class="flex items-start">
-                    <div class="flex h-6 items-center">
-                      <input
-                        id="rate_limiting_enabled"
-                        type="checkbox"
-                        v-model="systemConfig.security.rate_limiting.enabled"
-                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
-                      />
-                    </div>
-                    <div class="ml-3">
-                      <label for="rate_limiting_enabled" class="text-sm font-medium text-text">Enable Rate Limiting</label>
-                      <p class="text-sm text-text-secondary">Limits the number of API requests per minute</p>
-                    </div>
-                  </div>
+                  <AppSwitch
+                    v-model="systemConfig.security.rate_limiting.enabled"
+                    label="Enable Rate Limiting"
+                    description="Limits the number of API requests per minute"
+                  />
                 </div>
 
                 <div v-if="systemConfig.security.rate_limiting.enabled" class="sm:col-span-3">
@@ -641,6 +613,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { useDialog } from '@/composables/useDialog'
 

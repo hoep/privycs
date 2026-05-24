@@ -37,15 +37,11 @@
     </button>
 
     <div v-if="showAutoRefresh" class="flex items-center gap-2 text-sm">
-      <label class="flex items-center gap-2 cursor-pointer">
-        <input
-          type="checkbox"
-          v-model="autoRefreshEnabled"
-          @change="toggleAutoRefresh"
-          class="rounded border-border text-info-600 focus:ring-primary-500"
-        />
-        <span class="text-text-secondary">Auto-refresh</span>
-      </label>
+      <AppSwitch
+        v-model="autoRefreshEnabled"
+        @update:model-value="toggleAutoRefresh"
+        label="Auto-refresh"
+      />
       <ThemedSelect
         v-if="autoRefreshEnabled"
         v-model="autoRefreshInterval"
@@ -76,6 +72,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ArrowPathIcon } from '@heroicons/vue/24/outline'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AdaptiveTableBadge from '../../ui/AdaptiveTableBadge.vue'
 import ThemedSelect from '../../ui/ThemedSelect.vue'
 

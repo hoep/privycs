@@ -265,14 +265,9 @@
                   <!-- Post-Quantum Safe (RFC 8784 PPK) -->
                   <div class="rounded-lg border-2 p-4" :class="formData.pq_safe ? 'border-success-300 bg-success-50/40 dark:border-success-700 dark:bg-success-900/20' : 'border-border bg-surface-secondary'">
                     <div class="flex items-start gap-3">
-                      <input
-                        id="ipsec-wizard-pq-safe-toggle"
-                        v-model="formData.pq_safe"
-                        type="checkbox"
-                        class="mt-0.5 h-4 w-4 rounded border-border text-success-600 focus:ring-success-500"
-                      />
+                      <AppSwitch v-model="formData.pq_safe" class="mt-0.5" />
                       <div class="flex-1">
-                        <label for="ipsec-wizard-pq-safe-toggle" class="block text-sm font-semibold cursor-pointer" :class="formData.pq_safe ? 'text-success-800 dark:text-success-200' : 'text-text'">
+                        <label class="block text-sm font-semibold cursor-pointer" :class="formData.pq_safe ? 'text-success-800 dark:text-success-200' : 'text-text'">
                           PQ-Safe (Post-Quantum Resistant)
                         </label>
                         <p class="mt-1 text-xs" :class="formData.pq_safe ? 'text-success-700 dark:text-success-300' : 'text-text-secondary'">
@@ -376,13 +371,9 @@
                   </div>
 
                   <!-- UDP Encapsulation -->
-                  <div class="flex items-center">
-                    <input
-                      v-model="formData.encap"
-                      type="checkbox"
-                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
-                    />
-                    <label class="ml-2 text-sm text-text flex items-center">
+                  <div class="flex items-center gap-2">
+                    <AppSwitch v-model="formData.encap" />
+                    <label class="text-sm text-text flex items-center">
                       Force UDP encapsulation (NAT-T)
                       <HelpTooltip :text="helpTexts.forceUdpEncap" />
                     </label>
@@ -747,6 +738,7 @@ import {
   CheckCircleIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { createIPSecInterface, getIPSecCAs, getIPSecCertificates, createIPSecCA, issueIPSecCertificate } from '@/services/ipsecApi'
 import { apiRequest } from '@/config/api'
 import { getProviderInterfaces } from '@/services/overlayApi'

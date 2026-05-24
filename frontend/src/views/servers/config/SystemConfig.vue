@@ -61,14 +61,7 @@
                 </div>
               </div>
             </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input
-                v-model="securityMetricsConfig.enabled"
-                type="checkbox"
-                class="sr-only peer"
-              />
-              <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
-            </label>
+            <AppSwitch v-model="securityMetricsConfig.enabled" size="md" />
           </div>
 
           <!-- Interval Presets -->
@@ -656,6 +649,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 import { SYSCTL_PROFILES, getRecommendedProfile, profileToSysctlArray } from '@/config/sysctlProfiles.js'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { useToast } from '@/composables/useToast'
 import NumberInput from '@/components/ui/NumberInput.vue'
 

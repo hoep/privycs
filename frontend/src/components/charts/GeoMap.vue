@@ -49,17 +49,11 @@
 
         <!-- Vectors Toggle (only for Alerts) -->
         <div v-if="selectedDataType === 'alerts'" class="flex items-center card px-2.5 py-1.5">
-          <label class="flex items-center cursor-pointer">
-            <input
-              type="checkbox"
-              v-model="showAttackVectors"
-              @change="createChart"
-              class="w-3.5 h-3.5 text-error-600 bg-surface border-border rounded focus:ring-error-500 focus:ring-2"
-            />
-            <span class="ml-1.5 text-xs font-medium text-text">
-              Vectors
-            </span>
-          </label>
+          <AppSwitch
+            v-model="showAttackVectors"
+            @update:model-value="createChart"
+            label="Vectors"
+          />
         </div>
 
         <!-- Attack Vector Time Range (only when enabled) -->
@@ -223,6 +217,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import * as echarts from 'echarts'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { ShieldExclamationIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useGeolocation } from '@/composables/useGeolocation'

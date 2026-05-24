@@ -120,21 +120,9 @@
         </div>
         <!-- Include Toggles -->
         <div class="flex flex-wrap gap-4">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" v-model="schedule.include_db" @change="saveSchedule"
-              class="rounded border-border text-primary-600 focus:ring-primary-500" />
-            <span class="text-sm text-text">Database</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" v-model="schedule.include_gateway" @change="saveSchedule"
-              class="rounded border-border text-primary-600 focus:ring-primary-500" />
-            <span class="text-sm text-text">Gateway Config</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" v-model="schedule.include_agents" @change="saveSchedule"
-              class="rounded border-border text-primary-600 focus:ring-primary-500" />
-            <span class="text-sm text-text">Agent Configs</span>
-          </label>
+          <AppSwitch v-model="schedule.include_db" @update:model-value="saveSchedule" label="Database" />
+          <AppSwitch v-model="schedule.include_gateway" @update:model-value="saveSchedule" label="Gateway Config" />
+          <AppSwitch v-model="schedule.include_agents" @update:model-value="saveSchedule" label="Agent Configs" />
         </div>
         <!-- Actions -->
         <div class="flex gap-3">
@@ -919,6 +907,7 @@ import {
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 const { showToast } = useToast()
 

@@ -65,24 +65,11 @@
                 </div>
 
                 <!-- Dry Run Option -->
-                <div class="flex items-start">
-                  <div class="flex items-center h-5">
-                    <input
-                      id="dry-run"
-                      v-model="dryRun"
-                      type="checkbox"
-                      class="h-4 w-4 text-info-600 focus:ring-primary-500 border-border rounded"
-                    />
-                  </div>
-                  <div class="ml-3">
-                    <label for="dry-run" class="text-sm font-medium text-text">
-                      Dry run (simulate only)
-                    </label>
-                    <p class="text-xs text-text-secondary mt-1">
-                      Test the aggregation without actually modifying data
-                    </p>
-                  </div>
-                </div>
+                <AppSwitch
+                  v-model="dryRun"
+                  label="Dry run (simulate only)"
+                  description="Test the aggregation without actually modifying data"
+                />
 
                 <!-- Warning Box -->
                 <div class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
@@ -171,6 +158,7 @@
 <script setup>
 import { ref } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { ExclamationTriangleIcon, CheckCircleIcon } from '@heroicons/vue/24/solid'
 import { triggerAggregation as triggerAggregationApi, formatDuration } from '../../services/dataRetentionApi'
 

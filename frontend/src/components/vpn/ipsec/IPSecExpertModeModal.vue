@@ -331,15 +331,11 @@
 
                   <!-- UDP Encapsulation -->
                   <div class="pt-2">
-                    <label class="flex items-center">
-                      <input
-                        v-model="formData.encap"
-                        type="checkbox"
-                        class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
-                      />
-                      <span class="ml-2 text-sm text-text">Force UDP encapsulation (NAT-T)</span>
-                    </label>
-                    <p class="mt-1 ml-6 text-xs text-text-secondary">Enable for networks with NAT devices between peers</p>
+                    <AppSwitch
+                      v-model="formData.encap"
+                      label="Force UDP encapsulation (NAT-T)"
+                      description="Enable for networks with NAT devices between peers"
+                    />
                   </div>
                 </div>
 
@@ -587,35 +583,16 @@
 
                     <!-- Toggles -->
                     <div class="flex flex-wrap gap-6 mt-6">
-                      <label class="flex items-center">
-                        <input
-                          v-model="formData.mobike"
-                          type="checkbox"
-                          class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
-                        />
-                        <span class="ml-2 text-sm text-text">Enable MOBIKE</span>
-                      </label>
-                      <label class="flex items-center">
-                        <input
-                          v-model="formData.autostart"
-                          type="checkbox"
-                          class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
-                        />
-                        <span class="ml-2 text-sm text-text">Auto-start on boot</span>
-                      </label>
+                      <AppSwitch v-model="formData.mobike" label="Enable MOBIKE" />
+                      <AppSwitch v-model="formData.autostart" label="Auto-start on boot" />
                     </div>
 
                     <!-- Post-Quantum Safe (RFC 8784 PPK) -->
                     <div class="mt-6 rounded-lg border-2 p-4" :class="formData.pq_safe ? 'border-success-300 bg-success-50/40 dark:border-success-700 dark:bg-success-900/20' : 'border-border bg-surface-secondary'">
                       <div class="flex items-start gap-3">
-                        <input
-                          id="ipsec-expert-pq-safe-toggle"
-                          v-model="formData.pq_safe"
-                          type="checkbox"
-                          class="mt-0.5 h-4 w-4 rounded border-border text-success-600 focus:ring-success-500"
-                        />
+                        <AppSwitch v-model="formData.pq_safe" class="mt-0.5" />
                         <div class="flex-1">
-                          <label for="ipsec-expert-pq-safe-toggle" class="block text-sm font-semibold cursor-pointer" :class="formData.pq_safe ? 'text-success-800 dark:text-success-200' : 'text-text'">
+                          <label class="block text-sm font-semibold cursor-pointer" :class="formData.pq_safe ? 'text-success-800 dark:text-success-200' : 'text-text'">
                             PQ-Safe (Post-Quantum Resistant)
                           </label>
                           <p class="mt-1 text-xs" :class="formData.pq_safe ? 'text-success-700 dark:text-success-300' : 'text-text-secondary'">
@@ -713,6 +690,7 @@ import {
   ChevronRightIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { createIPSecInterface, getIPSecCAs, getIPSecCertificates, issueIPSecCertificate } from '@/services/ipsecApi'
 import { getProviderInterfaces } from '@/services/overlayApi'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'

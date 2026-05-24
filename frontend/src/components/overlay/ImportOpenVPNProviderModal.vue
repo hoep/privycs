@@ -374,28 +374,8 @@
                   </div>
 
                   <div class="flex items-center gap-4">
-                    <div class="flex items-center">
-                      <input
-                        id="use-dco"
-                        type="checkbox"
-                        v-model="form.useDco"
-                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
-                      />
-                      <label for="use-dco" class="ml-2 block text-sm text-text">
-                        Enable DCO
-                      </label>
-                    </div>
-                    <div class="flex items-center">
-                      <input
-                        id="autostart"
-                        type="checkbox"
-                        v-model="form.autostart"
-                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
-                      />
-                      <label for="autostart" class="ml-2 block text-sm text-text">
-                        Autostart Exit
-                      </label>
-                    </div>
+                    <AppSwitch v-model="form.useDco" label="Enable DCO" />
+                    <AppSwitch v-model="form.autostart" label="Autostart Exit" />
                   </div>
                 </div>
               </div>
@@ -499,6 +479,7 @@ import {
 } from '@/utils/openvpnConfigParser'
 import { apiRequest } from '@/config/api'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 const props = defineProps({
   show: {

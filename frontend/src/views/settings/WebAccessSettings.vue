@@ -210,14 +210,7 @@
                     />
                     <p class="mt-1 text-xs text-text-secondary">Wildcard certificate will be generated for *.{{ newDomain.base_domain || 'example.com' }}</p>
                   </div>
-                  <div class="flex items-center">
-                    <input
-                      v-model="newDomain.auto_renew"
-                      type="checkbox"
-                      class="h-4 w-4 text-primary-600 border-border rounded focus:ring-primary-500"
-                    />
-                    <label class="ml-2 text-sm text-text">Auto-renew certificate</label>
-                  </div>
+                  <AppSwitch v-model="newDomain.auto_renew" label="Auto-renew certificate" />
                 </div>
                 <div class="mt-6 flex justify-end space-x-3">
                   <button @click="showAddDomain = false" class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text transition-colors">
@@ -282,6 +275,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   PlusIcon,
   GlobeAltIcon,

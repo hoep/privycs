@@ -283,34 +283,9 @@
               <div class="space-y-2">
                 <label class="block text-sm font-medium text-text-secondary">Operations</label>
                 <div class="space-y-2">
-                  <label class="flex items-center">
-                    <input
-                      type="checkbox"
-                      v-model="scheduledConfig.vacuum_enabled"
-                      @change="updateScheduledConfig"
-                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-primary-500"
-                    />
-                    <span class="ml-2 text-sm text-text-secondary">VACUUM ANALYZE</span>
-                  </label>
-                  <label class="flex items-center">
-                    <input
-                      type="checkbox"
-                      v-model="scheduledConfig.analyze_enabled"
-                      @change="updateScheduledConfig"
-                      :disabled="scheduledConfig.vacuum_enabled"
-                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-primary-500 disabled:opacity-50"
-                    />
-                    <span class="ml-2 text-sm text-text-secondary">ANALYZE only (if VACUUM disabled)</span>
-                  </label>
-                  <label class="flex items-center">
-                    <input
-                      type="checkbox"
-                      v-model="scheduledConfig.reindex_enabled"
-                      @change="updateScheduledConfig"
-                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-primary-500"
-                    />
-                    <span class="ml-2 text-sm text-text-secondary">REINDEX (concurrent)</span>
-                  </label>
+                  <AppSwitch v-model="scheduledConfig.vacuum_enabled" @update:model-value="updateScheduledConfig" label="VACUUM ANALYZE" />
+                  <AppSwitch v-model="scheduledConfig.analyze_enabled" @update:model-value="updateScheduledConfig" :disabled="scheduledConfig.vacuum_enabled" label="ANALYZE only (if VACUUM disabled)" />
+                  <AppSwitch v-model="scheduledConfig.reindex_enabled" @update:model-value="updateScheduledConfig" label="REINDEX (concurrent)" />
                 </div>
               </div>
 
@@ -692,6 +667,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
 interface TableHealth {

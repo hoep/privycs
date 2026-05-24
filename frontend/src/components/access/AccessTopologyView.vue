@@ -105,10 +105,7 @@
           <p class="text-xs text-text-tertiary mt-0.5">{{ matrixUsers.length }} Users &times; {{ matrixNetworks.length }} Networks</p>
         </div>
         <div class="flex items-center space-x-4">
-          <label class="flex items-center space-x-2 cursor-pointer">
-            <input type="checkbox" v-model="showGroupHeaders" class="rounded border-border text-primary-600 focus:ring-primary-500" />
-            <span class="text-xs text-text-secondary">Group headers</span>
-          </label>
+          <AppSwitch v-model="showGroupHeaders" label="Group headers" />
         </div>
       </div>
 
@@ -126,6 +123,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   ShieldCheckIcon,
   CheckCircleIcon,

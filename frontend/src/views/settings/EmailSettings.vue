@@ -14,14 +14,7 @@
           <label class="block text-sm font-medium text-text">Enable Email Notifications</label>
           <p class="mt-1 text-sm text-text-secondary">Send system notifications via email</p>
         </div>
-        <label class="relative inline-flex items-center cursor-pointer">
-          <input
-            type="checkbox"
-            v-model="config.enabled"
-            class="sr-only peer"
-          />
-          <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
-        </label>
+        <AppSwitch v-model="config.enabled" size="md" />
       </div>
 
       <div v-if="config.enabled" class="space-y-6">
@@ -147,6 +140,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ArrowPathIcon } from '@heroicons/vue/24/outline'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { API_ENDPOINTS, apiRequest } from '@/config/api'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'

@@ -396,22 +396,8 @@
 
                     <!-- Row 4: Toggles -->
                     <div class="flex items-center space-x-6">
-                      <label class="flex items-center space-x-2">
-                        <input
-                          v-model="formData.autostart"
-                          type="checkbox"
-                          class="rounded border-border text-primary-600 focus:ring-primary-500"
-                        />
-                        <span class="text-sm text-text">Auto-Start</span>
-                      </label>
-                      <label class="flex items-center space-x-2">
-                        <input
-                          v-model="formData.client_to_client"
-                          type="checkbox"
-                          class="rounded border-border text-primary-600 focus:ring-primary-500"
-                        />
-                        <span class="text-sm text-text">Client-to-Client</span>
-                      </label>
+                      <AppSwitch v-model="formData.autostart" label="Auto-Start" />
+                      <AppSwitch v-model="formData.client_to_client" label="Client-to-Client" />
                     </div>
                   </div>
                 </div>
@@ -450,6 +436,7 @@ import { ref, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import { XMarkIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { cidrOverlap } from '@/composables/useInterfaceValidation.js'
 
 const props = defineProps({

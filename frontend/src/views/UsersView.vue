@@ -1631,15 +1631,7 @@
                       ></textarea>
                     </div>
 
-                    <div class="flex items-center">
-                      <input
-                        v-model="groupForm.is_active"
-                        type="checkbox"
-                        id="group_active"
-                        class="h-4 w-4 rounded border-border text-success-600 focus:ring-success-600"
-                      />
-                      <label for="group_active" class="ml-2 text-sm text-text">Active</label>
-                    </div>
+                    <AppSwitch v-model="groupForm.is_active" label="Active" />
 
                     <!-- Current Members Display (Edit Mode Only) -->
                     <div v-if="showEditGroupModal" class="mt-4">
@@ -1879,6 +1871,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import { listConnections, updateConnection } from '@/services/unifiedVpnApi'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'

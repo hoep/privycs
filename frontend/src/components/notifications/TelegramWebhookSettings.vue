@@ -42,11 +42,12 @@
         <div>
           <h3 class="text-sm font-medium text-text mb-3">Notification Categories</h3>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <label v-for="cat in categories" :key="cat.key" class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" v-model="telegram.notifications[cat.key]" @change="saveTelegram"
-                class="rounded border-border text-primary-600 focus:ring-primary-500" />
-              <span class="text-sm text-text">{{ cat.label }}</span>
-            </label>
+            <AppSwitch
+              v-for="cat in categories" :key="cat.key"
+              v-model="telegram.notifications[cat.key]"
+              @update:model-value="saveTelegram"
+              :label="cat.label"
+            />
           </div>
         </div>
         <div class="flex gap-3">
@@ -96,11 +97,12 @@
         <div>
           <h3 class="text-sm font-medium text-text mb-3">Notification Categories</h3>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <label v-for="cat in categories" :key="cat.key" class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" v-model="webhook.notifications[cat.key]" @change="saveWebhook"
-                class="rounded border-border text-primary-600 focus:ring-primary-500" />
-              <span class="text-sm text-text">{{ cat.label }}</span>
-            </label>
+            <AppSwitch
+              v-for="cat in categories" :key="cat.key"
+              v-model="webhook.notifications[cat.key]"
+              @update:model-value="saveWebhook"
+              :label="cat.label"
+            />
           </div>
         </div>
         <div class="flex gap-3">
@@ -120,6 +122,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { PaperAirplaneIcon, LinkIcon } from '@heroicons/vue/24/outline'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { apiRequest } from '@/config/api'
 
 const saving = ref(false)

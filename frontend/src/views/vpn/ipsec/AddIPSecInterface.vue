@@ -256,13 +256,9 @@
             </div>
 
             <!-- UDP Encapsulation -->
-            <div class="flex items-center">
-              <input
-                v-model="formData.encap"
-                type="checkbox"
-                class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
-              />
-              <label class="ml-2 text-sm text-text flex items-center">
+            <div class="flex items-center gap-2">
+              <AppSwitch v-model="formData.encap" />
+              <label class="text-sm text-text flex items-center">
                 Force UDP encapsulation (NAT-T)
                 <HelpTooltip :text="helpTexts.encap" />
               </label>
@@ -562,24 +558,16 @@
 
             <!-- Toggles -->
             <div class="space-y-3">
-              <div class="flex items-center">
-                <input
-                  v-model="formData.mobike"
-                  type="checkbox"
-                  class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
-                />
-                <label class="ml-2 text-sm text-text flex items-center">
+              <div class="flex items-center gap-2">
+                <AppSwitch v-model="formData.mobike" />
+                <label class="text-sm text-text flex items-center">
                   Enable MOBIKE (mobile IKE)
                   <HelpTooltip :text="helpTexts.mobike" />
                 </label>
               </div>
-              <div class="flex items-center">
-                <input
-                  v-model="formData.autostart"
-                  type="checkbox"
-                  class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
-                />
-                <label class="ml-2 text-sm text-text flex items-center">
+              <div class="flex items-center gap-2">
+                <AppSwitch v-model="formData.autostart" />
+                <label class="text-sm text-text flex items-center">
                   Start automatically on agent boot
                   <HelpTooltip :text="helpTexts.autostart" />
                 </label>
@@ -589,14 +577,9 @@
             <!-- Post-Quantum Safe (RFC 8784 PPK) -->
             <div class="mt-6 rounded-lg border-2 p-4" :class="formData.pq_safe ? 'border-success-300 bg-success-50/40 dark:border-success-700 dark:bg-success-900/20' : 'border-border bg-surface-secondary'">
               <div class="flex items-start gap-3">
-                <input
-                  id="ipsec-pq-safe-toggle"
-                  v-model="formData.pq_safe"
-                  type="checkbox"
-                  class="mt-0.5 h-4 w-4 rounded border-border text-success-600 focus:ring-success-500"
-                />
+                <AppSwitch v-model="formData.pq_safe" class="mt-0.5" />
                 <div class="flex-1">
-                  <label for="ipsec-pq-safe-toggle" class="block text-sm font-semibold cursor-pointer" :class="formData.pq_safe ? 'text-success-800 dark:text-success-200' : 'text-text'">
+                  <label class="block text-sm font-semibold cursor-pointer" :class="formData.pq_safe ? 'text-success-800 dark:text-success-200' : 'text-text'">
                     PQ-Safe (Post-Quantum Resistant)
                   </label>
                   <p class="mt-1 text-xs" :class="formData.pq_safe ? 'text-success-700 dark:text-success-300' : 'text-text-secondary'">
@@ -726,6 +709,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,

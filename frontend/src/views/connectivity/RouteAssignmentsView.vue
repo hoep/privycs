@@ -583,17 +583,7 @@
                   </div>
 
                   <!-- Enabled Toggle -->
-                  <div class="flex items-center">
-                    <input
-                      v-model="formData.is_enabled"
-                      type="checkbox"
-                      id="is_enabled"
-                      class="h-4 w-4 text-info-600 focus:ring-primary-500 border-border rounded"
-                    />
-                    <label for="is_enabled" class="ml-2 block text-sm text-text">
-                      Assignment is enabled
-                    </label>
-                  </div>
+                  <AppSwitch v-model="formData.is_enabled" label="Assignment is enabled" />
 
                   <!-- Form Actions -->
                   <div class="mt-6 flex justify-end space-x-3">
@@ -639,6 +629,7 @@ import {
 import { apiRequest } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   Dialog,
   DialogPanel,
