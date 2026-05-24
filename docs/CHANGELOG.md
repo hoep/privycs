@@ -4,7 +4,38 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.9 (2026-05-24) -- Current Release
+## v0.9.0.10 (2026-05-24) -- Current Release
+
+### Hotfix-of-hotfix: Edit-save self-regression + clipped modal dropdowns
+
+Two bugs that landed because v0.9.0.8 added an "auto-fill CIDR from
+network" watcher that fought the backend's "exactly ONE of
+(network_id, cidr)" constraint, and v0.9.0.5 era modal panels used
+`overflow-hidden` which clipped any Listbox dropdown extending past
+the modal edge. Both reported in operator review of v0.9.0.9.
+
+**1. Edit-save no longer errors.** The v0.9.0.8 watcher copied the
+selected network's CIDR into `destination_cidr` for UX nicety. But
+the backend enforces a mutual-exclusion check (`destination_network_id
+IS NOT NULL XOR destination_cidr IS NOT NULL`), and the form's own
+client-side validation says "Cannot specify both Network and CIDR".
+Result: as soon as a user picked a network in Edit mode, the auto-fill
+filled the CIDR, the user clicked Save, validation refused. Watcher
+reverted; picking a network leaves the CIDR empty (and vice versa),
+exactly matching the validation rule.
+
+**2. Modal Listbox dropdowns no longer clipped.** Both
+RouteTemplatesView.vue (Network dropdown) and RouteAssignmentsView.vue
+(Agent + Agent Group dropdowns) used `<DialogPanel class="...
+overflow-hidden ...">`. The Headless UI Listbox renders its option list
+absolutely-positioned relative to the panel; when the list extended past
+the panel, `overflow-hidden` clipped it. Changed to `overflow-visible`
+in both panels. Rounded corners unaffected because the panels have no
+content overflowing their border-radius.
+
+---
+
+## v0.9.0.9 (2026-05-24)
 
 ### /connectivity/templates table-width hotfix + interface badge dark-mode fix
 

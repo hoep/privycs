@@ -407,7 +407,11 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
+              <!-- overflow-visible (not overflow-hidden) so the Agent / Agent-Group
+                   Listbox dropdowns inside this modal are not clipped by the
+                   panel. The rounded corners are unaffected because the panel
+                   itself has no content extending beyond its border-radius. -->
+              <DialogPanel class="w-full max-w-2xl transform overflow-visible rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
                 <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                   {{ isEditMode ? 'Edit Route Assignment' : 'Create Route Assignment' }}
                 </DialogTitle>

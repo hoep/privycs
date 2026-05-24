@@ -4,7 +4,24 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.9 (2026-05-24) -- Current Release
+## v0.9.0.10 (2026-05-24) -- Current Release
+
+### Hotfix-of-hotfix: Edit-save self-regression + clipped modal dropdowns
+
+**1. Edit-save no longer errors.** v0.9.0.8 added an auto-fill watcher
+that copied the chosen network's CIDR into `destination_cidr`. This
+collided with the backend constraint "exactly ONE of (network_id, cidr)
+must be set" -- as soon as a user picked a network, the auto-fill
+filled the CIDR, and Save failed validation. Watcher reverted.
+
+**2. Modal Listbox dropdowns no longer clipped.** Modal `DialogPanel`
+used `overflow-hidden`, which clipped Headless UI Listbox option
+lists extending past the panel edge. Changed to `overflow-visible`
+in both RouteTemplatesView and RouteAssignmentsView.
+
+---
+
+## v0.9.0.9 (2026-05-24)
 
 ### /connectivity/templates table-width hotfix + interface badge dark-mode fix
 

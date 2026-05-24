@@ -449,7 +449,10 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
+              <!-- overflow-visible (not overflow-hidden) so the Network
+                   Listbox dropdown is not clipped by the panel. Rounded
+                   corners are unaffected. -->
+              <DialogPanel class="w-full max-w-2xl transform overflow-visible rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
                 <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                   {{ isEditMode ? 'Edit Route Template' : 'Create Route Template' }}
                 </DialogTitle>
@@ -615,7 +618,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import {
   listRouteTemplates,
   createRouteTemplate,
@@ -896,23 +899,11 @@ async function confirmDelete(template: RouteTemplateExtended) {
   }
 }
 
-// Auto-fill destination_cidr from the selected network's CIDR. UX nicety:
-// previously the operator had to pick the network AND type the CIDR; now
-// picking the network auto-populates the CIDR field. Only fires when the
-// CIDR field is empty OR when the user explicitly clears it (no clobbering
-// a manually-tweaked CIDR). Setting the network back to null leaves the
-// CIDR alone -- it might already be the right value.
-watch(
-  () => formData.value.destination_network_id,
-  (newNetworkId) => {
-    if (!newNetworkId) return
-    const network = networks.value.find((n) => n.id === newNetworkId)
-    if (!network) return
-    if (!formData.value.destination_cidr || formData.value.destination_cidr.trim() === '') {
-      formData.value.destination_cidr = network.network_cidr
-    }
-  },
-)
+// REVERTED in v0.9.0.10: the v0.9.0.9 auto-fill watcher copied the chosen
+// network's CIDR into destination_cidr, which then collided with the
+// "exactly ONE of (network_id, cidr) must be set" validation -> Edit-Save
+// always errored. Picking a network is a self-contained choice; the form
+// passes destination_network_id and leaves destination_cidr empty.
 
 onMounted(() => {
   loadTemplates()
