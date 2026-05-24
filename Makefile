@@ -13,6 +13,12 @@ GO_FILES := $(shell find . -name '*.go' -not -path './vendor/*')
 
 build-all: agent gateway doh-proxy privycs-connect ## Build all binaries (WebSocket-only architecture)
 
+agent-signing-bootstrap: ## DELIBERATE rotate of /etc/privycs/secrets.env PRIVYCS_AGENT_SIGNING_KEY (FLEET-BREAKING -- prints rollout checklist)
+	@./scripts/agent_signing_bootstrap.sh $(BOOTSTRAP_ARGS)
+
+agent-signing-preflight: ## Verify seed/pub-file/embedded-pubkey alignment; non-zero exit on drift
+	@./scripts/preflight_signing.sh
+
 agent: $(BIN_DIR)/agent ## Build agent binary (WebSocket client only - no HTTP ports)
 $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 	@mkdir -p $(BIN_DIR)

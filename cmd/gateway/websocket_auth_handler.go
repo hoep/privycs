@@ -25,6 +25,14 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	token, _ := msg.Data["token"].(string)
 	version, _ := msg.Data["version"].(string)
 	buildNumber, _ := msg.Data["build_number"].(string)
+
+	// Pinned gateway-signing pubkey baked into the agent binary at build
+	// time. Empty for legacy agents that pre-date the embed. Drift between
+	// this and the gateway's currently-active pubkey means the NEXT
+	// agent_binary_update for this agent will fail signature verification
+	// (the v0.9.0.3 fleet-update outage). Logging a Warning here surfaces
+	// it BEFORE the broken update gets attempted.
+	agentPinnedPubKey, _ := msg.Data["agent_signing_pub_key_hex"].(string)
 	// AmneziaWG capability — agent reports whether the host has the
 	// amneziawg kernel module loaded plus awg/awg-quick on PATH. Older
 	// agents that pre-date this field send no value and we conservatively
@@ -90,6 +98,21 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 		`, agentID, awgCapable, isContainer, string(subnetsJSON))
 		if dbErr != nil {
 			logger.Warning("Failed to persist agent capability/subnets for %s: %v", agentID, dbErr)
+		}
+	}
+
+	// Drift check: compare the agent's pinned pubkey to the gateway's
+	// currently-active pubkey. Mismatch means the next auto-update for
+	// this agent WILL fail signature verify. Logging a Warning here gives
+	// operators a chance to react before the failure manifests (proactive
+	// detection of the v0.9.0.3 silent-key-drift failure mode).
+	if agentPinnedPubKey != "" {
+		activePubKey := agentSigningSvc.PubKeyHex()
+		if activePubKey != "" && !strings.EqualFold(agentPinnedPubKey, activePubKey) {
+			logger.Warning(
+				"[AgentSign] DRIFT: agent %s pinned pubkey %s, gateway active %s -- next agent_binary_update WILL fail signature verify (this agent must be re-deployed before next release)",
+				agentID, agentPinnedPubKey, activePubKey,
+			)
 		}
 	}
 

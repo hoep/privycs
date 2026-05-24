@@ -218,6 +218,12 @@ func (w *WebSocketAgent) authenticate() error {
 			"awg_capable":   awgCap.Capable(),
 			"is_container":  detectIsContainer(),
 			"local_subnets": localSubnets,
+			// Pinned gateway-signing pubkey this agent was built with
+			// (empty if legacy build without ldflag embed). Lets the
+			// gateway log a Warning on drift BEFORE the first failed
+			// agent_binary_update -- proactive detection of the v0.9.0.3
+			// silent-key-drift failure mode.
+			"agent_signing_pub_key_hex": agentSigningPubKeyHex,
 		},
 	}
 

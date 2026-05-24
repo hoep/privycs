@@ -116,6 +116,24 @@ JWT_SECRET=$(openssl rand -base64 48 | tr -d '/+=' | head -c 64)
 # Master key is now auto-derived from /etc/machine-id (no manual config needed)
 ADMIN_PASSWORD=$(openssl rand -base64 12 | tr -d '/+=' | head -c 16)
 
+# Agent-update Ed25519 signing keypair. The gateway uses this to sign the
+# agent binary it publishes to the fleet; every deployed agent pins the
+# matching pubkey at build time. install.sh MUST generate this seed --
+# the gateway refuses to start without it (fail-fast, instead of the old
+# silent-regenerate that orphaned the fleet on accidental seed loss, see
+# v0.9.0.3 incident). Portable extraction via openssl: for Ed25519, the
+# 32-byte seed lives as the last 32 bytes of the PKCS#8 DER, and the
+# 32-byte pubkey lives as the last 32 bytes of the SPKI DER.
+AGENT_SIGNING_PEM=$(openssl genpkey -algorithm Ed25519 2>/dev/null)
+AGENT_SIGNING_SEED=$(printf '%s' "$AGENT_SIGNING_PEM" | openssl pkey -outform DER 2>/dev/null | tail -c 32 | od -An -tx1 | tr -d ' \n')
+AGENT_SIGNING_PUB=$(printf '%s' "$AGENT_SIGNING_PEM" | openssl pkey -pubout -outform DER 2>/dev/null | tail -c 32 | od -An -tx1 | tr -d ' \n')
+unset AGENT_SIGNING_PEM
+if [ -z "$AGENT_SIGNING_SEED" ] || [ ${#AGENT_SIGNING_SEED} -ne 64 ] \
+   || [ -z "$AGENT_SIGNING_PUB" ] || [ ${#AGENT_SIGNING_PUB} -ne 64 ]; then
+    echo "FATAL: failed to generate Ed25519 keypair via openssl (need both 64-hex seed and pubkey)" >&2
+    exit 1
+fi
+
 # ============================================================================
 # Helper Functions
 # ============================================================================
@@ -656,8 +674,14 @@ CONF
 PRIVYCS_DB_PASSWORD=$DB_PASSWORD
 PRIVYCS_JWT_SECRET=$JWT_SECRET
 # PRIVYCS_MASTER_KEY auto-derived from /etc/machine-id
+PRIVYCS_AGENT_SIGNING_KEY=$AGENT_SIGNING_SEED
 SECRETS
     chmod 0600 "$PRIVYCS_CONFIG/secrets.env"
+
+    # Mirror the matching pubkey so `make agent` can embed it via ldflag.
+    # Mode 0644 -- the pubkey is non-secret (the seed in secrets.env is).
+    echo "$AGENT_SIGNING_PUB" > "$PRIVYCS_CONFIG/agent_signing_pub.key"
+    chmod 0644 "$PRIVYCS_CONFIG/agent_signing_pub.key"
 
     # Frontend runtime config
     cat > "$FRONTEND_DIR/config/runtime-config.js" << RTCFG

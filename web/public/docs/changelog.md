@@ -4,7 +4,66 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.3 (2026-05-24) -- Current Release
+## v0.9.0.4 (2026-05-24) -- Current Release
+
+### Security: agent-update signing hardening (no more silent key drift)
+
+The agent-update signing pipeline lost a key earlier today and silently
+regenerated a fresh one, which broke auto-update for every previously
+deployed agent (their embedded pubkey no longer matched). This release
+closes the failure mode on four layers; none of them change behaviour
+when the system is correctly configured.
+
+**1. install.sh now generates the Ed25519 signing seed at install time.**
+Previously the gateway silent-regenerated on first boot if the seed was
+absent. install.sh creates the keypair via portable openssl (works
+without Go on fresh hosts), writes the seed to
+`/etc/privycs/secrets.env` as `PRIVYCS_AGENT_SIGNING_KEY`, and mirrors
+the matching pubkey to `/etc/privycs/agent_signing_pub.key` (mode 0644)
+so the first `make agent` after install embeds the right pubkey.
+
+**2. Gateway fail-fast on missing/unparseable signing seed.**
+`cmd/gateway/agent_signing.go::load()` no longer regenerates silently.
+Missing seed or malformed hex -> the gateway logs a multi-line recovery
+banner and `os.Exit(1)`. The banner explains both recovery paths:
+restore `secrets.env.bak.<date>` if the loss was accidental, or run
+`make agent-signing-bootstrap` for a deliberate (fleet-breaking)
+rotation. Silent regeneration is what orphaned the v0.9.0.3 fleet
+update -- never again.
+
+**3. Proactive drift detection: agent reports its pinned pubkey on auth.**
+Agents now send `agent_signing_pub_key_hex` in the auth payload. The
+gateway compares it to the currently-active pubkey at every auth and
+emits a `Warning` per agent on mismatch ('next agent_binary_update WILL
+fail signature verify'). Operators see the orphan list at auth time
+instead of after a failed update push.
+
+**4. `privycs-start.sh` pre-flight gate.**
+`scripts/preflight_signing.sh` validates that the seed in `secrets.env`,
+the pubkey file `/etc/privycs/agent_signing_pub.key`, and the pubkey
+embedded in the local `bin/agent` all align. `privycs-start.sh` runs it
+as the very first step and refuses to start the gateway on drift.
+
+**New operator targets:**
+- `make agent-signing-bootstrap` -- deliberate key rotation with backup
+  (`secrets.env.bak.YYYYMMDD_HHMMSS`), connected-agent listing, and
+  step-by-step rollout checklist printed. Refuses to run with a valid
+  seed already present unless `--force` is passed.
+- `make agent-signing-preflight` -- runs the start-up alignment check
+  on demand for diagnostics.
+
+**Operational note: v0.9.0.3 fleet recovery.** Two remote agents
+(`agent-privycs-edge2`, `agent-wireguard-branch`) were stuck on
+v0.9.0.2 after the v0.9.0.3 release because their pinned pubkey did not
+match the regenerated gateway key. Both were repaired by SSHing in and
+replacing `/opt/privycs/bin/privycs-agent` with the freshly built
+binary (`curl ... && systemctl restart privycs-agent`). Both now run
+v0.9.0.3, and v0.9.0.4 is shipping with the matching pubkey embedded
+in their next auto-update cycle.
+
+---
+
+## v0.9.0.3 (2026-05-24)
 
 ### Retention: close cleanup gaps + restart three broken daily aggregations
 

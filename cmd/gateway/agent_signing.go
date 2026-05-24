@@ -7,30 +7,32 @@ package main
 // (the checksum travels the same channel as the binary). Ed25519 signatures
 // add origin authentication.
 //
-// Transition design (zero breakage):
+// Design notes:
 //
 //   * The private key (Ed25519 seed, hex) lives in /etc/privycs/secrets.env as
-//     PRIVYCS_AGENT_SIGNING_KEY -- same pattern as PRIVYCS_MASTER_KEY. If the
-//     env var is absent at first use, a fresh keypair is generated and
-//     persisted.
+//     PRIVYCS_AGENT_SIGNING_KEY -- same pattern as PRIVYCS_MASTER_KEY.
 //
 //   * The matching public key (hex) is mirrored to
 //     /etc/privycs/agent_signing_pub.key so that `make agent` can embed it
-//     into the agent binary at build time (ldflags). Existing agents built
-//     without the embed simply log "no embedded pubkey" and install
-//     unchanged.
+//     into the agent binary at build time (ldflags). Every deployed agent
+//     pins the pubkey it was built with; that's what makes update signing
+//     trustworthy AND what makes a key change a fleet-wide breaking event.
 //
 //   * The gateway signs the agent binary lazily on first use, caches the
 //     signature keyed by the binary's SHA-256, and ships it in the
 //     agent_binary_update WebSocket message and the version-check response.
 //
-//   * Agents verify in verify-and-log-only mode: a valid signature is logged,
-//     a missing or invalid signature is logged but NEVER blocks the install.
-//     Enforcement is a later, deliberate flip.
+//   * Agents enforce: valid signature -> install proceeds, anything else
+//     -> the install is rejected and the agent stays on its current version.
+//
+//   * FAIL-FAST: if the gateway starts without a parseable signing seed,
+//     load() refuses to silently regenerate (which would orphan every
+//     deployed agent's pinned pubkey -- exactly the bug behind v0.9.0.3's
+//     broken fleet update). It logs a recovery banner and exits the process.
+//     Re-keying is an explicit operator action via `make agent-signing-bootstrap`.
 
 import (
 	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
 	"io"
@@ -62,34 +64,68 @@ var agentSigningSvc = &agentSigner{sigCache: make(map[string]string)}
 
 // load initialises the signing key. It is idempotent and safe to call lazily;
 // the first invocation does the work, subsequent calls are a no-op.
+//
+// FAIL-FAST: if PRIVYCS_AGENT_SIGNING_KEY is missing or unparseable, load
+// LOGS A LOUD BANNER AND EXITS the process. The historical behaviour was
+// to silently generate a fresh key, persist it, and continue -- which
+// orphaned every deployed agent's pinned pubkey (the v0.9.0.3 fleet-update
+// outage). Re-keying is now an explicit operator action via
+// `make agent-signing-bootstrap`.
 func (s *agentSigner) load() {
 	s.loadOnce.Do(func() {
-		if seed := strings.TrimSpace(os.Getenv(agentSigningKeyEnv)); seed != "" {
-			if priv, ok := parseAgentSigningSeed(seed); ok {
-				s.assign(priv)
-				logger.Info("[AgentSign] Loaded signing key from environment")
-				ensureAgentSigningPubFile(priv)
-				s.loaded = true
-				return
-			}
-			logger.Warning("[AgentSign] %s is set but unparseable -- generating a fresh key", agentSigningKeyEnv)
+		seed := strings.TrimSpace(os.Getenv(agentSigningKeyEnv))
+		if seed == "" {
+			fatalSigningBanner(
+				"PRIVYCS_AGENT_SIGNING_KEY is MISSING from " + agentSecretsFile + " (or env).",
+			)
 		}
-		pub, priv, err := ed25519.GenerateKey(rand.Reader)
-		if err != nil {
-			logger.Error("[AgentSign] Failed to generate signing key: %v -- signatures disabled this boot", err)
-			return
+		priv, ok := parseAgentSigningSeed(seed)
+		if !ok {
+			fatalSigningBanner(
+				"PRIVYCS_AGENT_SIGNING_KEY in " + agentSecretsFile + " is UNPARSEABLE " +
+					"(must be 64 hex chars = 32-byte Ed25519 seed).",
+			)
 		}
-		seedHex := hex.EncodeToString(priv.Seed())
-		if err := persistAgentSigningSeed(seedHex); err != nil {
-			logger.Warning("[AgentSign] Generated key but persisting failed: %v -- signatures disabled this boot", err)
-			return
-		}
-		_ = os.Setenv(agentSigningKeyEnv, seedHex)
 		s.assign(priv)
-		logger.Info("[AgentSign] Generated and persisted new signing key; pubkey=%s", hex.EncodeToString(pub))
+		logger.Info("[AgentSign] Loaded signing key from environment (pubkey=%s)", s.pubHex)
 		ensureAgentSigningPubFile(priv)
 		s.loaded = true
 	})
+}
+
+// fatalSigningBanner prints a multi-line recovery banner and exits the
+// process. The banner is the only thing an operator sees when the gateway
+// refuses to start -- it has to spell out the recovery path completely.
+func fatalSigningBanner(reason string) {
+	banner := []string{
+		"",
+		"================================================================================",
+		" FATAL: cannot start gateway -- agent-update signing key is misconfigured",
+		"================================================================================",
+		" Reason: " + reason,
+		"",
+		" Why this is a HARD STOP (and not a silent regenerate as before):",
+		"   The gateway's signing pubkey is BAKED INTO every deployed agent at",
+		"   build time. Generating a fresh key here would orphan the entire fleet",
+		"   -- every agent would reject the next auto-update with signature-verify",
+		"   failure (see v0.9.0.3 incident report).",
+		"",
+		" Recovery:",
+		"   1) RESTORE from backup if you lost the seed accidentally:",
+		"        sudo cp /etc/privycs/secrets.env.bak.<date> /etc/privycs/secrets.env",
+		"      then restart the gateway.",
+		"",
+		"   2) ROTATE deliberately (fleet-breaking -- all agents need re-deployment):",
+		"        make agent-signing-bootstrap",
+		"      The target backs up secrets.env, generates a fresh seed, mirrors the",
+		"      pubkey, and prints the agent-rollout checklist.",
+		"================================================================================",
+		"",
+	}
+	for _, line := range banner {
+		logger.Error("%s", line)
+	}
+	os.Exit(1)
 }
 
 func (s *agentSigner) assign(priv ed25519.PrivateKey) {

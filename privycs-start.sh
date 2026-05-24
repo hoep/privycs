@@ -31,6 +31,21 @@ echo "Starting at: $(date)"
 echo "Script location: $SCRIPT_DIR"
 echo ""
 
+# Pre-flight: agent-update signing-key alignment. Refuses to start the
+# gateway if the seed in /etc/privycs/secrets.env, the mirrored pubkey
+# file in /etc/privycs/agent_signing_pub.key, and the pubkey embedded
+# in the local bin/agent binary have drifted apart. Catches the
+# silent-regenerate failure mode behind the v0.9.0.3 fleet-update outage.
+PREFLIGHT="$SCRIPT_DIR/scripts/preflight_signing.sh"
+if [ -x "$PREFLIGHT" ]; then
+    echo -e "${BLUE}Running signing-key pre-flight check...${NC}"
+    if ! "$PREFLIGHT"; then
+        echo -e "${RED}Pre-flight FAILED -- refusing to start. Fix the signing-key state and re-run.${NC}"
+        exit 1
+    fi
+    echo ""
+fi
+
 # Function to check if command exists
 command_exists() {
     command -v "$1" >/dev/null 2>&1
