@@ -295,16 +295,35 @@ func resolveTableID(s string) (int, bool) {
 // Reconciliation
 // ----------------------------------------------------------------------------
 
-// reconcileIPRules brings the kernel into the desired state for rules in the
-// claimed priority window. Returns counts and a slice of non-fatal errors.
+// reconcileIPRules applies desired rules to the kernel.
+//
+// CRITICAL SAFETY (v0.9.0.13 hotfix): this function DOES NOT auto-delete
+// rules. Mirror the design of routing_sync_handler.go, which carries the
+// same warning:
+//
+//	"NOTE: We do NOT automatically remove routes! Routes are only removed
+//	 when explicitly deleted via UI. This prevents accidental deletion of
+//	 WireGuard routes and other system routes."
+//
+// The original v0.9.0.12 reconciler deleted "every kernel rule in our
+// claimed window not in the desired set". Trouble: the claimed window
+// 1..32765 overlaps with every other agent subsystem (domain routing at
+// 750, overlay clients at 500, the DNS source-rule at 100, etc.). On the
+// first sync with an empty desired-set, the reconciler nuked ALL of them
+// and broke the dev box's VPN reachability. v0.9.0.13 narrows the
+// behaviour to "add what's new, replace what drifted, never auto-delete".
+//
+// To actually remove a kernel rule, use the explicit delete endpoint that
+// hits the API + DB, and either restart the agent or manually `ip rule del`
+// for now. A future iteration can add an explicit per-rule remove command.
 func (w *WebSocketAgent) reconcileIPRules(desired []AgentIPRule, current []kernelIPRule) (int, int, []error) {
 	errs := []error{}
 	applied := 0
-	removed := 0
+	removed := 0 // intentionally stays 0 -- no auto-delete in v0.9.0.13
 
-	// Build a lookup keyed by priority. Per kernel semantics one priority can
-	// host multiple rules; we collapse to "first seen" because our gateway-side
-	// data model enforces unique priority per agent at the application layer.
+	// Index current kernel rules by priority. We still scope to our claimed
+	// window when looking for drift-targets so we never accidentally clobber
+	// a same-priority rule another subsystem owns above 9000.
 	currentByPrio := map[int]kernelIPRule{}
 	for _, r := range current {
 		if r.Priority < ipRulePriorityMin || r.Priority > ipRulePriorityMax {
@@ -315,39 +334,26 @@ func (w *WebSocketAgent) reconcileIPRules(desired []AgentIPRule, current []kerne
 		}
 	}
 
-	desiredByPrio := map[int]AgentIPRule{}
-	for _, r := range desired {
-		desiredByPrio[r.Priority] = r
-	}
+	for _, dr := range desired {
+		kr, present := currentByPrio[dr.Priority]
 
-	// 1. Remove kernel rules in our window that aren't in the desired set.
-	for prio, kr := range currentByPrio {
-		if _, keep := desiredByPrio[prio]; keep {
-			continue
-		}
-		if err := w.deleteKernelIPRule(kr); err != nil {
-			errs = append(errs, fmt.Errorf("delete stale rule pref=%d: %w", prio, err))
-			continue
-		}
-		removed++
-	}
-
-	// 2. For each desired rule, add if missing or replace if drifted.
-	for prio, dr := range desiredByPrio {
-		kr, present := currentByPrio[prio]
+		// Already correct -- no-op.
 		if present && ipRuleMatchesDesired(kr, dr) {
-			continue // already correct, no-op
+			continue
 		}
+
+		// Drifted: replace by deleting THIS exact rule and re-adding. Targeted
+		// delete (specific selector tokens) -- never priority-only -- so we
+		// can't accidentally nuke an adjacent subsystem rule sharing the slot.
 		if present {
-			// Replace = delete old + add new (kernel has no atomic update for ip rule).
 			if err := w.deleteKernelIPRule(kr); err != nil {
-				errs = append(errs, fmt.Errorf("replace-delete pref=%d: %w", prio, err))
-				// keep going -- add may still succeed if delete failed because
-				// the rule was already gone.
+				errs = append(errs, fmt.Errorf("replace-delete pref=%d: %w", dr.Priority, err))
+				// fall through -- add may still succeed if del failed because rule was gone
 			}
 		}
+
 		if err := w.addKernelIPRule(dr); err != nil {
-			errs = append(errs, fmt.Errorf("add pref=%d (%s): %w", prio, dr.RuleName, err))
+			errs = append(errs, fmt.Errorf("add pref=%d (%s): %w", dr.Priority, dr.RuleName, err))
 			continue
 		}
 		applied++

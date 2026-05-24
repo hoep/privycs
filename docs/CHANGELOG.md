@@ -4,7 +4,23 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.12 (2026-05-24) -- Current Release
+## v0.9.0.13 (2026-05-24) -- Current Release
+
+### Critical hotfix: ip_rules_sync no longer auto-deletes kernel rules
+
+v0.9.0.12 introduced an ip-rule reconciler that, on receiving an empty
+desired-set, deleted every kernel rule in the priority window 1..32765
+that wasn't in the desired set. That window overlaps every other agent
+subsystem (domain routing at 750, overlay clients at 500/999/1000, VPN
+DNS source-rule at 100). The push removed rules including the
+source-rule that made VPN-internal addresses reachable.
+
+Hotfix removes auto-delete entirely, mirroring routing_sync_handler.go.
+Reconciler only adds new and replaces drifted; never auto-deletes.
+
+---
+
+## v0.9.0.12 (2026-05-24)
 
 ### Per-agent IP Rules (Policy Routing) -- slice E of 5
 
