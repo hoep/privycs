@@ -713,7 +713,12 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 	if _, hasLocalTS := startData["local_ts"]; !hasLocalTS && len(existing.PushRoutes) > 0 {
 		localTS := make([]string, len(existing.PushRoutes))
 		copy(localTS, existing.PushRoutes)
-		localTS = append(localTS, "::/0")
+		// Append ::/0 only when the interface has a v6 virtual-IP pool;
+		// without it the server has no v6 egress and blanket ::/0 would
+		// black-hole every client v6 packet into a v6-less tunnel.
+		if existing.VirtualIPPoolIPv6 != nil && strings.TrimSpace(*existing.VirtualIPPoolIPv6) != "" {
+			localTS = append(localTS, "::/0")
+		}
 		startData["local_ts"] = localTS
 		logger.Info("IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}
@@ -984,7 +989,9 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	if _, hasLocalTS := restartData["local_ts"]; !hasLocalTS && len(existing.PushRoutes) > 0 {
 		localTS := make([]string, len(existing.PushRoutes))
 		copy(localTS, existing.PushRoutes)
-		localTS = append(localTS, "::/0")
+		if existing.VirtualIPPoolIPv6 != nil && strings.TrimSpace(*existing.VirtualIPPoolIPv6) != "" {
+			localTS = append(localTS, "::/0")
+		}
 		restartData["local_ts"] = localTS
 		logger.Info("IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}
@@ -2275,41 +2282,94 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 	var poolDNSServers []string
 	var ifacePushDNS []string
 	var ifaceAgentID string
-	err = db.QueryRowContext(ctx, `SELECT COALESCE(push_dns, '{}'), COALESCE(agent_id, '') FROM ipsec_interfaces WHERE id = $1`, interfaceID).Scan(pq.Array(&ifacePushDNS), &ifaceAgentID)
+	var ifaceV6Pool sql.NullString
+	err = db.QueryRowContext(ctx, `SELECT COALESCE(push_dns, '{}'), COALESCE(agent_id, ''), virtual_ip_pool_ipv6 FROM ipsec_interfaces WHERE id = $1`, interfaceID).Scan(pq.Array(&ifacePushDNS), &ifaceAgentID, &ifaceV6Pool)
 	if err == nil {
 		poolDNSServers = g.resolveIPSecPoolDNS(ctx, ifacePushDNS, ifaceAgentID)
 	}
+	// Interface has v6 reachability iff a v6 virtual-IP pool is configured.
+	// Used below to decide whether to advertise blanket ::/0 as a v6 SA
+	// when the connection has no v6 excludes: pointless (and harmful) on
+	// interfaces without v6 egress because the client tunnels every v6
+	// packet into a v6-less server, black-holing all IPv6 traffic.
+	interfaceHasV6 := ifaceV6Pool.Valid && strings.TrimSpace(ifaceV6Pool.String) != ""
 
 	var overrides []map[string]interface{}
 	for _, conn := range connections {
 		// Load EXCLUDED networks (network_type='excluded') for per-connection
-		// swanctl override. These shrink the child SA's local_ts to the IPv4
-		// complement so the IKE client doesn't tunnel them — equivalent to the
-		// "exclude from VPN" semantic on the client side. Bypass-type networks
-		// are server-side only and must not narrow the SA's local_ts; including
-		// them here would make the client refuse to tunnel LAN-targeted
-		// packets, breaking LAN-via-VPN access (observed 2026-05-06).
-		bypassNetworks, _ := g.getIPSecExcludedNetworkStrings(ctx, conn.ConnectionID)
-		if len(bypassNetworks) == 0 {
+		// swanctl override. These shrink the child SA's local_ts to the
+		// CIDR complement so the IKE client doesn't tunnel them — equivalent
+		// to the "exclude from VPN" semantic on the client side. Bypass-type
+		// networks are server-side only and must not narrow the SA's
+		// local_ts; including them here would make the client refuse to
+		// tunnel LAN-targeted packets, breaking LAN-via-VPN access
+		// (observed 2026-05-06).
+		excludedNetworks, _ := g.getIPSecExcludedNetworkStrings(ctx, conn.ConnectionID)
+		if len(excludedNetworks) == 0 {
 			continue
 		}
 
-		// Bypass networks: compute CIDR complement (AllowedIPs-style)
-		complementIPv4 := computeIPv4ComplementCIDRs(bypassNetworks)
-		if len(complementIPv4) == 0 {
-			continue
+		// Separate v4 and v6 excludes so each family is complemented from
+		// its own full range. Previously the v6 family was always blanket
+		// ::/0, sending every IPv6 packet on the client into the tunnel
+		// regardless of the user's exclude list — the four v6 entries
+		// (Hetzner /64, Branchsite /64, cabinsite /56, Homesite
+		// /56) were carried as iOS ExcludedRoutes only, but the server-side
+		// SA still advertised ::/0 so non-iOS clients tunneled them.
+		var v4Excludes, v6Excludes []string
+		for _, n := range excludedNetworks {
+			t := strings.TrimSpace(n)
+			if t == "" {
+				continue
+			}
+			if strings.Contains(t, ":") {
+				v6Excludes = append(v6Excludes, t)
+			} else {
+				v4Excludes = append(v4Excludes, t)
+			}
 		}
-		localTS := make([]string, len(complementIPv4))
-		copy(localTS, complementIPv4)
 
-		// Include pool DNS server IPs as /32 entries so DNS stays reachable
+		// IPv4 complement (existing behaviour)
+		var localTS []string
+		if len(v4Excludes) > 0 {
+			complementIPv4 := computeIPv4ComplementCIDRs(v4Excludes)
+			localTS = append(localTS, complementIPv4...)
+		} else {
+			localTS = append(localTS, "0.0.0.0/0")
+		}
+
+		// IPv6 complement (mirror of the v4 path — was missing). When the
+		// connection has v6 excludes, narrow ::/0 to the complement;
+		// otherwise advertise blanket ::/0 only if the interface itself has
+		// v6 egress (a v6 virtual-IP pool). On v4-only interfaces, omit the
+		// v6 TS entry entirely — clients fall back to native v6 because no
+		// SA matches, instead of black-holing every v6 packet into a tunnel
+		// the server cannot route out.
+		if len(v6Excludes) > 0 {
+			complementIPv6 := subtractMultipleCIDRs("::/0", v6Excludes)
+			localTS = append(localTS, complementIPv6...)
+		} else if interfaceHasV6 {
+			localTS = append(localTS, "::/0")
+		}
+
+		// Include pool DNS server IPs as host routes so DNS stays reachable
+		// even when its subnet was excluded from the tunnel. /32 for IPv4,
+		// /128 for IPv6 — the latter was missing, so v6 DNS resolved
+		// through the wrong path whenever its /64 was in the exclude list.
 		for _, dnsIP := range poolDNSServers {
-			localTS = append(localTS, dnsIP+"/32")
+			ip := strings.TrimSpace(dnsIP)
+			if ip == "" {
+				continue
+			}
+			if strings.Contains(ip, ":") {
+				localTS = append(localTS, ip+"/128")
+			} else {
+				localTS = append(localTS, ip+"/32")
+			}
 		}
-		localTS = append(localTS, "::/0")
 
-		logger.Debug("IPSec TS override for '%s': %d bypass networks -> %d complement CIDRs",
-			conn.RemoteID, len(bypassNetworks), len(localTS))
+		logger.Debug("IPSec TS override for '%s': %d excluded (v4=%d, v6=%d) -> %d CIDRs",
+			conn.RemoteID, len(excludedNetworks), len(v4Excludes), len(v6Excludes), len(localTS))
 
 		// Override 1: Email-format identity (for Linux/iOS strongSwan clients)
 		override := map[string]interface{}{
@@ -2462,7 +2522,9 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 	if _, hasLocalTS := startData["local_ts"]; !hasLocalTS && len(existing.PushRoutes) > 0 {
 		localTS := make([]string, len(existing.PushRoutes))
 		copy(localTS, existing.PushRoutes)
-		localTS = append(localTS, "::/0")
+		if existing.VirtualIPPoolIPv6 != nil && strings.TrimSpace(*existing.VirtualIPPoolIPv6) != "" {
+			localTS = append(localTS, "::/0")
+		}
 		startData["local_ts"] = localTS
 		logger.Info("IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}

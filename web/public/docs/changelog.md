@@ -4,7 +4,58 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.37 (2026-05-24) -- Current Release
+## v0.9.0.38 (2026-05-24) -- Current Release
+
+### IPSec excluded-networks dual-stack — IPv6 complement, bypass-rows on twin clone, no blanket ::/0 on v4-only interfaces
+
+Three fixes to the IPSec "excluded networks" (split-tunnel from
+client side) path.
+
+**(1) Server-side TS override now computes the IPv6 complement.**
+`buildIPSecConnectionTSOverrides` used to compute a clean
+AllowedIPs-style complement for IPv4 — `0.0.0.0/0 minus excludes` —
+but for IPv6 it appended a blanket `::/0` and treated any v6 entries
+in the exclude list as iOS-only `ExcludedRoutes` decoration. The
+server's child SA therefore still advertised "tunnel every v6
+packet" to all clients, which on platforms that do not honour
+`ExcludedRoutes` meant the user's v6 exclusions were silently
+ignored. v6 entries are now separated from the exclude list and a
+real complement is computed via `subtractMultipleCIDRs("::/0",
+v6Excludes)`, mirroring the v4 path. Pool DNS server IPs are now
+also emitted as host routes for both families (`/32` for IPv4,
+`/128` for IPv6 — the v6 host route was missing, so v6 DNS could
+break when its `/64` was in the exclude list).
+
+**(2) IPSec digital-twin migration now copies bypass/excluded
+network rows.** `migrateIPSec` cloned the `ipsec_connections` rows
+but left their `ipsec_bypass_networks` children behind. The twin
+inherited the connection but lost both:
+- the `excluded` rows that drive client-side split-tunnel (so the
+  twin's clients tunnel everything regardless of the source's
+  configured exclusions), and
+- the `bypass` rows that drive server-side routing (so LAN-targeted
+  return traffic exits via the wrong gateway after decap).
+
+The migration now copies both types in a single set-based `INSERT
+... SELECT` that matches source to clone connections by
+`connection_name` — the same pairing key the autosync engine uses.
+
+**(3) Default `local_ts` no longer blanket-appends `::/0` on v4-only
+interfaces.** Three sites in `ipsec_interfaces_api.go`
+(start/restart/start-clone) construct `local_ts` from
+`push_routes` and previously appended `::/0` unconditionally. On an
+interface without a v6 virtual-IP pool this advertised v6 tunnel
+reachability the server cannot deliver — every client v6 packet
+flowed into the SA and black-holed at the server's v6-less egress.
+The append is now gated on `existing.VirtualIPPoolIPv6 != ""`, and
+the same gate is also applied in the `else`-branch of the new TS
+override (no v6 excludes + no v6 pool = no v6 SA advertised, clients
+fall back to native v6 because no policy matches). Interfaces with
+a configured v6 pool keep the previous behaviour bit-for-bit.
+
+---
+
+## v0.9.0.37 (2026-05-24)
 
 ### Digital-twin PKI for OpenVPN, IPSec SAN backfill, bulk-delete feedback
 

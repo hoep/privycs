@@ -1551,6 +1551,30 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	// for the target agent so they are decryptable on the clone.
 	ms.gateway.reEncryptIPSecConnectionSecretsForAgent(ctx, db, targetInterfaceID, req.SourceAgentID, req.TargetAgentID)
 
+	// Copy ipsec_bypass_networks rows (bypass + excluded entries) onto the
+	// cloned connections. Without this the twin loses its split-tunnel
+	// configuration: excluded networks are not narrowed out of the SA's
+	// local_ts (every client tunnels them), bypass networks are not
+	// installed as server-side routes (LAN-targeted return traffic exits
+	// via the wrong gateway). Match on connection_name, which is unique
+	// per interface — that is the same key the autosync engine uses to
+	// pair source and clone connections.
+	if res, berr := db.ExecContext(ctx, `
+		INSERT INTO ipsec_bypass_networks
+			(connection_id, network, description, enabled, priority, network_type, created_at)
+		SELECT nc.id, pbn.network, pbn.description, pbn.enabled, pbn.priority, pbn.network_type, NOW()
+		FROM ipsec_bypass_networks pbn
+		JOIN ipsec_connections oc ON pbn.connection_id = oc.id
+		JOIN ipsec_connections nc
+		  ON nc.connection_name = oc.connection_name AND nc.interface_id = $1
+		WHERE oc.interface_id = $2`,
+		targetInterfaceID, req.InterfaceID,
+	); berr != nil {
+		logger.Warning("[MigrationService] IPSec bypass/excluded networks copy failed: %v", berr)
+	} else if n, _ := res.RowsAffected(); n > 0 {
+		logger.Info("[MigrationService] copied %d IPSec bypass/excluded network rows", n)
+	}
+
 	// Re-home the clone's virtual-IP pool + connection virtual IPs onto
 	// the address override (host part preserved). Must run before deploy.
 	if req.Mode == "clone" {
