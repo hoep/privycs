@@ -4,7 +4,78 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.10 (2026-05-24) -- Current Release
+## v0.9.0.11 (2026-05-24) -- Current Release
+
+### /connectivity/templates: multi-network per template + UX cleanup (slice D of 5)
+
+Operator-requested: "ein template fuer alle VPN routen fuer edge2".
+Now possible -- pick N networks in one template; the template installs
+one kernel route per network on every assigned agent.
+
+**Multi-network junction (migration 002).**
+
+New table `route_template_networks(template_id, network_id, created_at)`
+with FK + `ON DELETE CASCADE` to route_templates. Existing templates with
+`destination_network_id IS NOT NULL` are backfilled into the junction
+(one row each) so they keep producing the same single expanded route
+after the migration -- byte-identical agent behaviour.
+
+The view `agent_routes_expanded` is rewritten as `UNION ALL` of two
+paths:
+- Path A: templates WITH junction rows -> fan out one expanded route
+  per network in junction (multi-network).
+- Path B: templates WITHOUT junction rows -> fall back to the legacy
+  `destination_cidr` / `destination_network_id` pair.
+
+Both paths produce the SAME 24-column shape -- the existing Go scanner
+(`GetAssignedRoutesForAgent`) needs zero changes. Agent-side
+`addRoute` / `removeRoute` also unchanged: they just see N route rows
+instead of one and call `ip route add` N times.
+
+**Repo + API.**
+
+`GetTemplateNetworkIDs / SetTemplateNetworkIDs` added in a new
+`routing_repository_template_networks.go`. The SET function is
+transactional (DELETE all + INSERT desired) so the junction stays in
+sync with whatever the form submits.
+
+`handleListRouteTemplates`, `handleGetRouteTemplate` hydrate
+`RouteTemplate.NetworkIDs` from the junction before responding so the
+frontend can pre-fill the multi-select on Edit and render the network
+list in the table without per-row fetches.
+
+`handleCreateRouteTemplate` / `handleUpdateRouteTemplate` accept
+`network_ids: []uuid` in the request body. When non-empty, the
+legacy single `destination_network_id` is nulled (junction wins),
+then `SetTemplateNetworkIDs` is called to persist the list. Empty
+list on Update clears the junction (template returns to Path B).
+
+**Frontend.**
+
+- The Network field becomes a multi-select Headless UI Listbox bound
+  to `formData.network_ids`. Old single-select Listbox removed.
+- The Custom CIDR field is now CONDITIONAL: only shown when no
+  Networks are picked. This resolves the v0.9.0.10 "is it network OR
+  CIDR?" confusion -- Networks is the primary mechanism; Custom CIDR
+  exists only for one-off routes that don't fit a defined Network.
+- The table's Network column stacks multiple networks vertically (one
+  per line). Templates with a single legacy `destination_network_id`
+  still render correctly (auto-hydrated into `network_ids`).
+- The redundant "N assignments" badge text is removed -- the column
+  header already says "Assignments", so just the count remains. Frees
+  horizontal space and stops the badge from spilling into the
+  Network column.
+
+**Backward compat: NO data migration required.**
+
+Existing templates work unchanged. Templates created before this
+release auto-load their `destination_network_id` into the multi-select
+on Edit; saving them via the new form upgrades them into the junction
+seamlessly.
+
+---
+
+## v0.9.0.10 (2026-05-24)
 
 ### Hotfix-of-hotfix: Edit-save self-regression + clipped modal dropdowns
 

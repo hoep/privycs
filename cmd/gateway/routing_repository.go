@@ -57,27 +57,33 @@ type Network struct {
 
 // RouteTemplate represents a reusable route definition
 type RouteTemplate struct {
-	ID                   uuid.UUID      `json:"id"`
-	TemplateName         string         `json:"template_name"`
-	Description          string         `json:"description"`
-	DestinationNetworkID *uuid.UUID     `json:"destination_network_id,omitempty"`
-	DestinationCIDR      *string        `json:"destination_cidr,omitempty"`
-	Gateway              *string        `json:"gateway,omitempty"`
-	Metric               int            `json:"metric"`
-	InterfaceName        *string        `json:"interface_name,omitempty"`
-	RoutingTableID       int            `json:"routing_table_id"`
-	FailoverEnabled      bool           `json:"failover_enabled"`
-	FailoverGateway      *string        `json:"failover_gateway,omitempty"`
-	HealthCheckEnabled   bool           `json:"health_check_enabled"`
-	HealthCheckInterval  int            `json:"health_check_interval"`
-	HealthCheckTimeout   int            `json:"health_check_timeout"`
-	Tags                 []string       `json:"tags"`
-	IsActive             bool           `json:"is_active"`
-	CreatedAt            time.Time      `json:"created_at"`
-	UpdatedAt            time.Time      `json:"updated_at"`
-	CreatedBy            *uuid.UUID     `json:"created_by,omitempty"`
-	UpdatedBy            *uuid.UUID     `json:"updated_by,omitempty"`
-	Metadata             map[string]any `json:"metadata,omitempty"`
+	ID                   uuid.UUID  `json:"id"`
+	TemplateName         string     `json:"template_name"`
+	Description          string     `json:"description"`
+	DestinationNetworkID *uuid.UUID `json:"destination_network_id,omitempty"`
+	// NetworkIDs is the multi-network junction (v0.9.0.11+). When non-empty,
+	// the agent_routes_expanded view fans out one expanded route per network
+	// in the list (Path A). When empty AND DestinationNetworkID is set, the
+	// view falls back to the legacy single-network path (Path B with FK).
+	// When both empty, DestinationCIDR is the destination (Path B custom).
+	NetworkIDs          []uuid.UUID    `json:"network_ids,omitempty"`
+	DestinationCIDR     *string        `json:"destination_cidr,omitempty"`
+	Gateway             *string        `json:"gateway,omitempty"`
+	Metric              int            `json:"metric"`
+	InterfaceName       *string        `json:"interface_name,omitempty"`
+	RoutingTableID      int            `json:"routing_table_id"`
+	FailoverEnabled     bool           `json:"failover_enabled"`
+	FailoverGateway     *string        `json:"failover_gateway,omitempty"`
+	HealthCheckEnabled  bool           `json:"health_check_enabled"`
+	HealthCheckInterval int            `json:"health_check_interval"`
+	HealthCheckTimeout  int            `json:"health_check_timeout"`
+	Tags                []string       `json:"tags"`
+	IsActive            bool           `json:"is_active"`
+	CreatedAt           time.Time      `json:"created_at"`
+	UpdatedAt           time.Time      `json:"updated_at"`
+	CreatedBy           *uuid.UUID     `json:"created_by,omitempty"`
+	UpdatedBy           *uuid.UUID     `json:"updated_by,omitempty"`
+	Metadata            map[string]any `json:"metadata,omitempty"`
 }
 
 // AgentGroup represents a group of agents for bulk operations

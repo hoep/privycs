@@ -363,6 +363,17 @@ func handleListRouteTemplates(w http.ResponseWriter, r *http.Request, repo *Rout
 		return
 	}
 
+	// v0.9.0.11: hydrate the multi-network junction for each template so
+	// the table can render the network-list cell without N extra fetches.
+	// Best-effort: if junction lookup fails for one template, leave its
+	// NetworkIDs empty and continue (the table-cell renderer treats empty
+	// as "legacy single-network or custom CIDR").
+	for i := range templates {
+		if nids, nerr := repo.GetTemplateNetworkIDs(ctx, templates[i].ID); nerr == nil {
+			templates[i].NetworkIDs = nids
+		}
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
@@ -389,6 +400,12 @@ func handleGetRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Routin
 		return
 	}
 
+	// v0.9.0.11: hydrate the multi-network junction so the frontend's
+	// pre-fill in Edit mode reflects the current associations.
+	if nids, nerr := repo.GetTemplateNetworkIDs(ctx, id); nerr == nil {
+		template.NetworkIDs = nids
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
@@ -406,13 +423,28 @@ func handleCreateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 		return
 	}
 
+	// v0.9.0.11: when network_ids is non-empty, the multi-network junction
+	// is authoritative -- null out the legacy single destination_network_id
+	// so the agent_routes_expanded view's Path A fires (junction fan-out).
+	if len(template.NetworkIDs) > 0 {
+		template.DestinationNetworkID = nil
+	}
+
 	// TODO: Extract user ID from JWT for created_by
-	// template.CreatedBy = &userID
 
 	if err := repo.CreateRouteTemplate(ctx, &template); err != nil {
 		logger.Info("[RoutingAPI] Failed to create route template: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create route template", err)
 		return
+	}
+
+	// Persist the junction rows after the parent row exists.
+	if len(template.NetworkIDs) > 0 {
+		if err := repo.SetTemplateNetworkIDs(ctx, template.ID, template.NetworkIDs); err != nil {
+			logger.Info("[RoutingAPI] Template %s created but failed to save network_ids: %v", template.ID, err)
+			respondWithError(w, http.StatusInternalServerError, "Template created but multi-network association failed", err)
+			return
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -442,12 +474,25 @@ func handleUpdateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 	}
 
 	template.ID = id
+	// v0.9.0.11: same multi-network precedence as Create -- junction wins,
+	// legacy destination_network_id is nulled.
+	if len(template.NetworkIDs) > 0 {
+		template.DestinationNetworkID = nil
+	}
 	// TODO: Extract user ID from JWT for updated_by
-	// template.UpdatedBy = &userID
 
 	if err := repo.UpdateRouteTemplate(ctx, &template); err != nil {
 		logger.Info("[RoutingAPI] Failed to update route template %s: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update route template", err)
+		return
+	}
+
+	// Always write the junction on Update -- empty list clears, non-empty
+	// replaces. This is the canonical sync point: whatever the form sent
+	// becomes the new association set.
+	if err := repo.SetTemplateNetworkIDs(ctx, id, template.NetworkIDs); err != nil {
+		logger.Info("[RoutingAPI] Template %s updated but failed to sync network_ids: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "Template updated but multi-network sync failed", err)
 		return
 	}
 

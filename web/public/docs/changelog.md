@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.10 (2026-05-24) -- Current Release
+## v0.9.0.11 (2026-05-24) -- Current Release
+
+### /connectivity/templates: multi-network per template + UX cleanup
+
+Operator-requested: "ein Template für alle VPN Routen für edge2".
+Now possible -- pick N networks in one template; the template installs
+one kernel route per network on every assigned agent.
+
+**Multi-network junction.** New `route_template_networks` junction
+table; existing single-network templates are backfilled into it so
+agent behaviour stays byte-identical. The `agent_routes_expanded` view
+is rewritten as UNION ALL of two paths (junction-fan-out / legacy
+fallback). Agent-side `addRoute` is unchanged -- it just sees N rows
+instead of one and calls `ip route add` N times.
+
+**Form UX cleanup.** Multi-select Listbox replaces the single Network
+select. Custom CIDR field is hidden when networks are picked --
+resolves the "is it Network OR CIDR?" confusion. Backward-compatible:
+existing templates pre-fill the multi-select from their legacy
+`destination_network_id`.
+
+**Table cleanup.** Network column stacks multiple networks vertically.
+The redundant "N assignments" badge text is removed -- the column
+header already says "Assignments", so the count alone suffices.
+
+---
+
+## v0.9.0.10 (2026-05-24)
 
 ### Hotfix-of-hotfix: Edit-save self-regression + clipped modal dropdowns
 

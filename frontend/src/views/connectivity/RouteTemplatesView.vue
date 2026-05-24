@@ -326,15 +326,33 @@
                   {{ template.metric || '-' }}
                 </td>
                 <td class="px-6 py-4">
-                  <span v-if="getNetworkName(template.destination_network_id)" class="text-sm text-text break-words">
+                  <!-- v0.9.0.11: render the multi-network list. Prefer
+                       template.network_ids (junction); fall back to the
+                       legacy single destination_network_id when junction
+                       is empty. Stacks vertically, one network per line,
+                       so multi-network templates are immediately visible. -->
+                  <template v-if="(template.network_ids?.length || 0) > 0">
+                    <div class="flex flex-col gap-0.5">
+                      <span
+                        v-for="nid in template.network_ids"
+                        :key="nid"
+                        class="text-sm text-text break-words"
+                      >
+                        {{ getNetworkName(nid) || nid }}
+                      </span>
+                    </div>
+                  </template>
+                  <span v-else-if="getNetworkName(template.destination_network_id)" class="text-sm text-text break-words">
                     {{ getNetworkName(template.destination_network_id) }}
                   </span>
                   <span v-else class="text-sm text-text-tertiary italic">-</span>
                 </td>
-                <td class="px-6 py-4">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text-secondary whitespace-nowrap">
-                    {{ template.assignment_count || 0 }} assignments
-                  </span>
+                <td class="px-6 py-4 text-sm text-text">
+                  <!-- v0.9.0.11: column header already says "Assignments";
+                       the redundant " assignments" badge text is removed,
+                       just the count. Frees horizontal space + stops the
+                       badge from spilling into the Network column. -->
+                  {{ template.assignment_count || 0 }}
                 </td>
                 <td class="px-6 py-4 text-right text-sm font-medium space-x-2 whitespace-nowrap">
                   <button
@@ -485,10 +503,57 @@
                     ></textarea>
                   </div>
 
-                  <!-- Destination CIDR -->
+                  <!-- Networks (multi-select) -- PRIMARY destination picker.
+                       When N networks chosen, the template expands to N
+                       kernel routes per agent (via route_template_networks
+                       junction + agent_routes_expanded view Path A). -->
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">
-                      Destination CIDR
+                      Networks
+                    </label>
+                    <Listbox v-model="formData.network_ids" multiple>
+                      <div class="relative w-full">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
+                          <span :class="formData.network_ids?.length ? '' : 'text-text-secondary'">
+                            {{ getNetworksLabel }}
+                          </span>
+                          <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
+                        </ListboxButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md card shadow-lg max-h-60 overflow-auto focus:outline-none">
+                            <ListboxOption v-for="network in networks" :key="network.id" :value="network.id" v-slot="{ active, selected }">
+                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
+                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
+                                  {{ network.network_name }} ({{ network.network_cidr }})
+                                </span>
+                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
+                              </div>
+                            </ListboxOption>
+                          </ListboxOptions>
+                        </transition>
+                      </div>
+                    </Listbox>
+                    <p class="mt-1 text-xs text-text-secondary">
+                      Pick one or more networks. The template will install one route per network on every assigned agent.
+                    </p>
+                  </div>
+
+                  <!-- Custom Destination CIDR (FALLBACK, only when no Networks
+                       picked). Disambiguates the v0.9.0.10 "is it network or
+                       CIDR?" confusion: Networks is the primary mechanism;
+                       Custom CIDR exists only for one-off routes that don't
+                       fit a defined Network. -->
+                  <div v-if="!formData.network_ids?.length">
+                    <label class="block text-sm font-medium text-text mb-1">
+                      Custom Destination CIDR
+                      <span class="text-xs text-text-tertiary font-normal">(only used when no Networks selected)</span>
                     </label>
                     <input
                       v-model="formData.destination_cidr"
@@ -496,7 +561,9 @@
                       class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text font-mono focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       placeholder="e.g., 10.0.0.0/8"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">Use CIDR notation (e.g., 192.168.1.0/24) OR select a Network below</p>
+                    <p class="mt-1 text-xs text-text-secondary">
+                      Use this for one-off routes (e.g. <code class="px-1 bg-surface-tertiary rounded">192.168.1.0/24</code>) where none of the defined Networks fit.
+                    </p>
                   </div>
 
                   <!-- Gateway IP -->
@@ -544,50 +611,12 @@
                     <p class="mt-1 text-xs text-text-secondary">Lower values have higher priority (0-999)</p>
                   </div>
 
-                  <!-- Network -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Network
-                    </label>
-                    <Listbox v-model="formData.destination_network_id">
-                      <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
-                          <span :class="formData.destination_network_id ? '' : 'text-text-secondary'">
-                            {{ getNetworkLabel }}
-                          </span>
-                          <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
-                        </ListboxButton>
-                        <transition
-                          enter-active-class="transition ease-out duration-100"
-                          enter-from-class="transform opacity-0 scale-95"
-                          enter-to-class="transform opacity-100 scale-100"
-                          leave-active-class="transition ease-in duration-75"
-                          leave-from-class="transform opacity-100 scale-100"
-                          leave-to-class="transform opacity-0 scale-95"
-                        >
-                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md card shadow-lg max-h-60 overflow-auto focus:outline-none">
-                            <ListboxOption :value="null" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate text-text-secondary']">
-                                  None
-                                </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                              </div>
-                            </ListboxOption>
-                            <ListboxOption v-for="network in networks" :key="network.id" :value="network.id" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                  {{ network.network_name }} ({{ network.network_cidr }})
-                                </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                              </div>
-                            </ListboxOption>
-                          </ListboxOptions>
-                        </transition>
-                      </div>
-                    </Listbox>
-                    <p class="mt-1 text-xs text-text-secondary">Optional: Associate this route with a network</p>
-                  </div>
+                  <!-- (v0.9.0.11) Network selection moved up to the
+                       Networks multi-select above; the old single-select
+                       Network listbox is removed. Existing templates with a
+                       single destination_network_id are backfilled into the
+                       multi-select on load. -->
+
 
                   <!-- Form Actions -->
                   <div class="mt-6 flex justify-end space-x-3">
@@ -689,6 +718,12 @@ const formData = ref({
   gateway: '',
   interface_name: '',
   metric: 0,
+  // v0.9.0.11: network_ids is the multi-select destination set. When
+  // populated, destination_cidr is ignored on submit. destination_network_id
+  // is retained for one-shot back-compat read from older templates but the
+  // junction (network_ids -> route_template_networks) is the canonical
+  // source written to the backend.
+  network_ids: [] as string[],
   destination_network_id: null as string | null,
   routing_table_id: 0, // Main routing table (0-252 allowed by DB constraint)
   failover_enabled: false,
@@ -703,14 +738,27 @@ const formData = ref({
 // Stat card computeds
 const activeTemplateCount = computed(() => templates.value.filter(t => t.is_active !== false).length)
 const networksCoveredCount = computed(() => {
-  const networkIds = new Set(templates.value.filter(t => t.destination_network_id).map(t => t.destination_network_id))
+  const networkIds = new Set<string>()
+  templates.value.forEach(t => {
+    // Count both: legacy single destination_network_id AND multi network_ids
+    if (t.destination_network_id) networkIds.add(t.destination_network_id)
+    ;(t.network_ids || []).forEach((id: string) => networkIds.add(id))
+  })
   return networkIds.size
 })
 
-const getNetworkLabel = computed(() => {
-  if (!formData.value.destination_network_id) return 'Select network...'
-  const network = networks.value.find(n => n.id === formData.value.destination_network_id)
-  return network ? `${network.network_name} (${network.network_cidr})` : 'Select network...'
+// Multi-select label: "Select networks..." | "AcmeLAN" | "AcmeLAN, ProdVPN" |
+// "3 networks selected" (>3 abbreviates to a count to keep the button compact).
+const getNetworksLabel = computed(() => {
+  const ids = formData.value.network_ids || []
+  if (!ids.length) return 'Select networks...'
+  if (ids.length > 3) return `${ids.length} networks selected`
+  return ids
+    .map(id => {
+      const n = networks.value.find(x => x.id === id)
+      return n ? n.network_name : '?'
+    })
+    .join(', ')
 })
 
 // IP validation computed properties
@@ -764,6 +812,7 @@ function openCreateModal() {
     gateway: '',
     interface_name: '',
     metric: 0,
+    network_ids: [],
     destination_network_id: null,
     routing_table_id: 0, // Main routing table (0-252 allowed by DB constraint)
     failover_enabled: false,
@@ -780,6 +829,13 @@ function openCreateModal() {
 function openEditModal(template: RouteTemplateExtended) {
   isEditMode.value = true
   currentEditId.value = template.id
+  // v0.9.0.11: prefer template.network_ids (junction-hydrated); fall back to
+  // the legacy single destination_network_id so older templates still show
+  // their network pre-selected in the multi-select.
+  const initialNetworkIds: string[] =
+    (template.network_ids && template.network_ids.length > 0)
+      ? [...template.network_ids]
+      : (template.destination_network_id ? [template.destination_network_id] : [])
   formData.value = {
     template_name: template.template_name,
     description: template.description || '',
@@ -787,6 +843,7 @@ function openEditModal(template: RouteTemplateExtended) {
     gateway: template.gateway || '',
     interface_name: template.interface_name || '',
     metric: template.metric,
+    network_ids: initialNetworkIds,
     destination_network_id: template.destination_network_id || null,
     routing_table_id: template.routing_table_id || 0, // Main routing table (0-252 allowed by DB constraint)
     failover_enabled: template.failover_enabled || false,
@@ -811,16 +868,13 @@ async function handleSubmit() {
     return
   }
 
-  // Validate: Either destination_network_id OR destination_cidr must be set (not both, not neither)
-  const hasNetwork = !!formData.value.destination_network_id
+  // v0.9.0.11: at least ONE of Networks OR Custom CIDR must be set. Networks
+  // wins if both are set (Custom CIDR field is hidden in that case anyway).
+  const hasNetworks = (formData.value.network_ids?.length || 0) > 0
   const hasCidr = !!formData.value.destination_cidr && formData.value.destination_cidr.trim() !== ''
 
-  if (!hasNetwork && !hasCidr) {
-    showValidationModal('Please specify either a Network or a Destination CIDR.\n\nYou must select one option to define where traffic should be routed.')
-    return
-  }
-  if (hasNetwork && hasCidr) {
-    showValidationModal('Cannot specify both Network and Destination CIDR.\n\nPlease choose EITHER a Network OR a Destination CIDR (not both).')
+  if (!hasNetworks && !hasCidr) {
+    showValidationModal('Please pick one or more Networks, or enter a Custom Destination CIDR.\n\nThe template needs at least one destination.')
     return
   }
 
@@ -842,16 +896,20 @@ async function handleSubmit() {
 
   isSaving.value = true
   try {
-    // CRITICAL: destination_cidr and destination_network_id are mutually exclusive
-    // Database constraint: (destination_network_id IS NOT NULL AND destination_cidr IS NULL)
-    //                   OR (destination_network_id IS NULL AND destination_cidr IS NOT NULL)
+    // v0.9.0.11 payload shape:
+    //   - network_ids (multi) is sent if non-empty -> backend writes
+    //     route_template_networks junction; view fans out one route per
+    //     network per agent assignment.
+    //   - destination_network_id is intentionally NOT sent on multi-network
+    //     templates (the backend nulls it anyway when network_ids is set,
+    //     to keep the agent_routes_expanded Path A/Path B selector clean).
+    //   - destination_cidr is only sent when NO networks are picked.
     const payload = {
       template_name: formData.value.template_name,
       description: formData.value.description || '',
-      // If network is selected, send destination_cidr as null
-      // If CIDR is entered, send destination_network_id as null
-      destination_cidr: hasNetwork ? null : (formData.value.destination_cidr || null),
-      destination_network_id: hasCidr ? null : (formData.value.destination_network_id || null),
+      network_ids: hasNetworks ? formData.value.network_ids : [],
+      destination_cidr: hasNetworks ? null : (formData.value.destination_cidr || null),
+      destination_network_id: null,
       gateway: (formData.value.gateway && formData.value.gateway.trim() !== '') ? formData.value.gateway : null,
       interface_name: (formData.value.interface_name && formData.value.interface_name.trim() !== '') ? formData.value.interface_name : null,
       metric: formData.value.metric || 0,
