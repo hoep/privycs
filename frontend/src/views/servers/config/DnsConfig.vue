@@ -67,54 +67,17 @@
         </div>
         <div class="px-6 py-5 space-y-4">
           <!-- Mode Selection -->
-          <div class="grid grid-cols-2 gap-4">
-            <!-- Privycs DNS Option -->
-            <label
-              class="relative flex cursor-pointer rounded-xl border-2 p-4 transition-all"
-              :class="dnsServerMode === 'privycs'
-                ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                : 'border-border hover:border-primary-300'"
-            >
-              <input type="radio" v-model="dnsServerMode" value="privycs" class="sr-only" />
-              <div class="flex items-start space-x-3">
-                <div class="flex-shrink-0 mt-0.5">
-                  <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center"
-                    :class="dnsServerMode === 'privycs' ? 'border-primary-600' : 'border-border'">
-                    <div v-if="dnsServerMode === 'privycs'" class="w-2.5 h-2.5 rounded-full bg-primary-600"></div>
-                  </div>
-                </div>
-                <div>
-                  <span class="text-sm font-semibold text-text">Privycs DNS (CoreDNS)</span>
-                  <p class="mt-1 text-xs text-text-tertiary">CoreDNS on this agent handles all VPN client DNS queries. Enables internal domain resolution.</p>
-                  <div v-if="dnsServerMode === 'privycs'" class="mt-2 px-3 py-1.5 bg-surface rounded-lg border border-border">
-                    <span class="text-xs text-text-secondary">DNS Server: </span>
-                    <span class="text-xs font-mono text-text font-medium">{{ dnsIPv4Primary || 'auto-detected' }}</span>
-                  </div>
-                </div>
-              </div>
-            </label>
-
-            <!-- Custom DNS Option -->
-            <label
-              class="relative flex cursor-pointer rounded-xl border-2 p-4 transition-all"
-              :class="dnsServerMode === 'custom'
-                ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                : 'border-border hover:border-primary-300'"
-            >
-              <input type="radio" v-model="dnsServerMode" value="custom" class="sr-only" />
-              <div class="flex items-start space-x-3">
-                <div class="flex-shrink-0 mt-0.5">
-                  <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center"
-                    :class="dnsServerMode === 'custom' ? 'border-primary-600' : 'border-border'">
-                    <div v-if="dnsServerMode === 'custom'" class="w-2.5 h-2.5 rounded-full bg-primary-600"></div>
-                  </div>
-                </div>
-                <div>
-                  <span class="text-sm font-semibold text-text">Custom DNS Servers</span>
-                  <p class="mt-1 text-xs text-text-tertiary">Specify custom DNS servers for VPN clients. Internal domain resolution may not work.</p>
-                </div>
-              </div>
-            </label>
+          <AppRadioGroup
+            v-model="dnsServerMode"
+            :columns="2"
+            :options="[
+              { value: 'privycs', label: 'Privycs DNS (CoreDNS)', description: 'CoreDNS on this agent handles all VPN client DNS queries. Enables internal domain resolution.' },
+              { value: 'custom', label: 'Custom DNS Servers', description: 'Specify custom DNS servers for VPN clients. Internal domain resolution may not work.' },
+            ]"
+          />
+          <div v-if="dnsServerMode === 'privycs'" class="px-3 py-1.5 bg-surface rounded-lg border border-border">
+            <span class="text-xs text-text-secondary">DNS Server: </span>
+            <span class="text-xs font-mono text-text font-medium">{{ dnsIPv4Primary || 'auto-detected' }}</span>
           </div>
 
           <!-- Custom DNS Inputs (only when custom mode) -->
@@ -450,27 +413,10 @@
           Block client-side DoT/DoH attempts so all DNS goes through this site's resolver. Required for AdGuard / blocklists to actually filter mobile-OS and browser traffic.
         </p>
 
-        <div class="space-y-3">
-          <label
-            v-for="opt in enforcementModeOptions"
-            :key="opt.value"
-            class="flex items-start p-3 rounded-lg border cursor-pointer transition-colors"
-            :class="enforcement.dns_enforcement_mode === opt.value
-              ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-              : 'border-border hover:border-primary-300'"
-          >
-            <input
-              type="radio"
-              v-model="enforcement.dns_enforcement_mode"
-              :value="opt.value"
-              class="mt-1 mr-3"
-            />
-            <div class="flex-1">
-              <div class="font-medium text-text">{{ opt.label }}</div>
-              <div class="text-xs text-text-secondary mt-1">{{ opt.description }}</div>
-            </div>
-          </label>
-        </div>
+        <AppRadioGroup
+          v-model="enforcement.dns_enforcement_mode"
+          :options="enforcementModeOptions"
+        />
 
         <div class="mt-4 p-3 rounded bg-info-50 dark:bg-info-900/20 text-xs text-text-secondary">
           <strong>How this works:</strong> the agent maintains an iptables chain
@@ -509,6 +455,7 @@ import { useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import {
   ServerStackIcon,
   CircleStackIcon,

@@ -117,44 +117,15 @@
 
                   <!-- Tunnel Type -->
                   <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Tunnel Type
-                      <span class="text-error-500">*</span>
-                    </label>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <label class="flex items-center p-3 border rounded-md cursor-pointer" :class="[
-                        formData.tunnel_type === 'full'
-                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-border hover:bg-surface-tertiary'
-                      ]">
-                        <input
-                          v-model="formData.tunnel_type"
-                          type="radio"
-                          value="full"
-                          class="h-4 w-4 text-primary-600 focus:ring-primary-500"
-                        />
-                        <span class="ml-3">
-                          <span class="block text-sm font-medium text-text">Full Tunnel</span>
-                          <span class="block text-xs text-text-secondary">Route all traffic through VPN (0.0.0.0/0)</span>
-                        </span>
-                      </label>
-                      <label class="flex items-center p-3 border rounded-md cursor-pointer" :class="[
-                        formData.tunnel_type === 'split'
-                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-border hover:bg-surface-tertiary'
-                      ]">
-                        <input
-                          v-model="formData.tunnel_type"
-                          type="radio"
-                          value="split"
-                          class="h-4 w-4 text-primary-600 focus:ring-primary-500"
-                        />
-                        <span class="ml-3">
-                          <span class="block text-sm font-medium text-text">Split Tunnel</span>
-                          <span class="block text-xs text-text-secondary">Route only specific networks</span>
-                        </span>
-                      </label>
-                    </div>
+                    <AppRadioGroup
+                      v-model="formData.tunnel_type"
+                      label="Tunnel Type *"
+                      :columns="2"
+                      :options="[
+                        { value: 'full', label: 'Full Tunnel', description: 'Route all traffic through VPN (0.0.0.0/0)' },
+                        { value: 'split', label: 'Split Tunnel', description: 'Route only specific networks' },
+                      ]"
+                    />
                   </div>
 
                   <!-- Networks (only for split tunnel) -->
@@ -211,34 +182,12 @@
                     </div>
 
                     <!-- Routing Policy -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">
-                        Default Routing Policy
-                      </label>
-                      <div class="grid grid-cols-2 gap-3">
-                        <label
-                          v-for="policy in routingPolicies"
-                          :key="policy.value"
-                          class="flex items-center p-3 border rounded-md cursor-pointer"
-                          :class="[
-                            formData.routing_policy === policy.value
-                              ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                              : 'border-border hover:bg-surface-tertiary'
-                          ]"
-                        >
-                          <input
-                            v-model="formData.routing_policy"
-                            type="radio"
-                            :value="policy.value"
-                            class="h-4 w-4 text-primary-600 focus:ring-primary-500"
-                          />
-                          <span class="ml-3">
-                            <span class="block text-sm font-medium text-text">{{ policy.name }}</span>
-                            <span class="block text-xs text-text-secondary">{{ policy.description }}</span>
-                          </span>
-                        </label>
-                      </div>
-                    </div>
+                    <AppRadioGroup
+                      v-model="formData.routing_policy"
+                      label="Default Routing Policy"
+                      :columns="2"
+                      :options="routingPolicies.map(p => ({ value: p.value, label: p.name, description: p.description }))"
+                    />
 
                     <!-- Round Robin Settings (only shown when round_robin is selected) -->
                     <div v-if="formData.routing_policy === 'round_robin'" class="grid grid-cols-2 gap-4">
@@ -328,6 +277,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import {
   Dialog,
   DialogPanel,

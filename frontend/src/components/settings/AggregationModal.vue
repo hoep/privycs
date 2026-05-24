@@ -31,38 +31,11 @@
 
               <div class="space-y-4">
                 <!-- Tier Selection -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Aggregation Tier
-                  </label>
-                  <div class="space-y-2">
-                    <label
-                      v-for="tier in tiers"
-                      :key="tier.value"
-                      class="flex items-start p-3 border rounded-lg cursor-pointer transition-all"
-                      :class="[
-                        selectedTier === tier.value
-                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-border hover:border-text-tertiary'
-                      ]"
-                    >
-                      <input
-                        type="radio"
-                        :value="tier.value"
-                        v-model="selectedTier"
-                        class="mt-0.5 h-4 w-4 text-info-600 focus:ring-primary-500 border-border"
-                      />
-                      <div class="ml-3 flex-1">
-                        <div class="text-sm font-medium text-text">
-                          {{ tier.label }}
-                        </div>
-                        <div class="text-xs text-text-secondary mt-1">
-                          {{ tier.description }}
-                        </div>
-                      </div>
-                    </label>
-                  </div>
-                </div>
+                <AppRadioGroup
+                  v-model="selectedTier"
+                  label="Aggregation Tier"
+                  :options="tiers.map(t => ({ value: t.value, label: t.label, description: t.description }))"
+                />
 
                 <!-- Dry Run Option -->
                 <AppSwitch
@@ -159,6 +132,7 @@
 import { ref } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import { ExclamationTriangleIcon, CheckCircleIcon } from '@heroicons/vue/24/solid'
 import { triggerAggregation as triggerAggregationApi, formatDuration } from '../../services/dataRetentionApi'
 

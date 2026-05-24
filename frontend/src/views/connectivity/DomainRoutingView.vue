@@ -704,23 +704,14 @@
 
                     <!-- Route Target -->
                     <div>
-                      <label class="block text-sm font-medium text-text mb-2">Route Through</label>
-                      <div class="space-y-2">
-                        <label class="flex items-center space-x-3 p-3 rounded-lg border cursor-pointer transition-colors" :class="ruleForm.exitProtocol === 'default' ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border hover:bg-surface-secondary'">
-                          <input type="radio" v-model="ruleForm.exitProtocol" value="default" class="text-primary-600 focus:ring-primary-500" />
-                          <div>
-                            <span class="text-sm font-medium text-text">Default Gateway</span>
-                            <p class="text-xs text-text-secondary">Route through the system's default internet connection</p>
-                          </div>
-                        </label>
-                        <label class="flex items-center space-x-3 p-3 rounded-lg border cursor-pointer transition-colors" :class="ruleForm.exitProtocol === 'vpn' ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border hover:bg-surface-secondary'">
-                          <input type="radio" v-model="ruleForm.exitProtocol" value="vpn" class="text-primary-600 focus:ring-primary-500" />
-                          <div class="flex-1">
-                            <span class="text-sm font-medium text-text">VPN Exit Point</span>
-                            <p class="text-xs text-text-secondary">Route through a specific VPN tunnel</p>
-                          </div>
-                        </label>
-                      </div>
+                      <AppRadioGroup
+                        v-model="ruleForm.exitProtocol"
+                        label="Route Through"
+                        :options="[
+                          { value: 'default', label: 'Default Gateway', description: 'Route through the system\'s default internet connection' },
+                          { value: 'vpn', label: 'VPN Exit Point', description: 'Route through a specific VPN tunnel' },
+                        ]"
+                      />
 
                       <!-- VPN Exit Selector (shown when VPN selected) -->
                       <div v-if="ruleForm.exitProtocol === 'vpn'" class="mt-2 ml-8">
@@ -1084,6 +1075,7 @@ import {
   CircleStackIcon
 } from '@heroicons/vue/24/outline'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'

@@ -349,27 +349,15 @@
 
             <!-- Progressive Multiplier (only show when enabled) -->
             <div v-if="settings.progressiveBan" class="mt-4 pl-4 border-l-2 border-primary-200 dark:border-primary-800">
-              <label class="block text-sm font-medium text-text mb-3">
-                Escalation Multiplier
-              </label>
-              <div class="space-y-2">
-                <label v-for="mult in [2, 3, 4]" :key="mult" class="flex items-center cursor-pointer group">
-                  <input
-                    type="radio"
-                    :value="mult"
-                    v-model="settings.progressiveMultiplier"
-                    class="h-4 w-4 border-border text-primary-600 focus:ring-primary-500"
-                  />
-                  <span class="ml-3 text-sm">
-                    <span class="font-medium text-text group-hover:text-info-600 dark:group-hover:text-info-400 transition-colors">
-                      {{ mult }}x
-                    </span>
-                    <span class="text-text-tertiary ml-2">
-                      {{ mult === 2 ? '(Mild - Slower escalation)' : mult === 3 ? '(Recommended - Balanced)' : '(Aggressive - Fast escalation)' }}
-                    </span>
-                  </span>
-                </label>
-              </div>
+              <AppRadioGroup
+                v-model="settings.progressiveMultiplier"
+                label="Escalation Multiplier"
+                :options="[
+                  { value: 2, label: '2x', description: 'Mild — Slower escalation' },
+                  { value: 3, label: '3x', description: 'Recommended — Balanced' },
+                  { value: 4, label: '4x', description: 'Aggressive — Fast escalation' },
+                ]"
+              />
 
               <!-- Preview -->
               <div class="mt-4 p-3 bg-primary-50 dark:bg-primary-900/20 rounded-lg">
@@ -920,6 +908,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import CrowdSecDeploymentModal from '@/components/security/CrowdSecDeploymentModal.vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import {
   ShieldCheckIcon,
   ExclamationTriangleIcon,

@@ -513,17 +513,15 @@
 
                   <!-- Tunnel Type Selector (only for overlay_clients) -->
                   <div v-if="isOverlayClientInterface">
-                    <label class="block text-sm font-medium text-text">Tunnel Type</label>
-                    <div class="mt-1 flex gap-4">
-                      <label class="inline-flex items-center">
-                        <input type="radio" v-model="formData.tunnel_type" value="full" class="h-4 w-4 text-primary-600 border-border focus:ring-primary-500" />
-                        <span class="ml-2 text-sm text-text">Full Tunnel</span>
-                      </label>
-                      <label class="inline-flex items-center">
-                        <input type="radio" v-model="formData.tunnel_type" value="split" class="h-4 w-4 text-primary-600 border-border focus:ring-primary-500" />
-                        <span class="ml-2 text-sm text-text">Split Tunnel</span>
-                      </label>
-                    </div>
+                    <AppRadioGroup
+                      v-model="formData.tunnel_type"
+                      label="Tunnel Type"
+                      layout="inline"
+                      :options="[
+                        { value: 'full', label: 'Full Tunnel' },
+                        { value: 'split', label: 'Split Tunnel' },
+                      ]"
+                    />
                     <p class="mt-1 text-xs text-text-tertiary">Full: all traffic through VPN exit. Split: only specified networks.</p>
                   </div>
 
@@ -624,6 +622,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { BoltIcon, ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon, ArrowUpTrayIcon, ShieldCheckIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'

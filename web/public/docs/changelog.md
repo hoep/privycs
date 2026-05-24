@@ -4,7 +4,49 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.19 (2026-05-24) -- Current Release
+## v0.9.0.20 (2026-05-24) -- Current Release
+
+### Headless-UI sweep, phase 3b: native radio -> AppRadioGroup
+
+Browser-native `<input type="radio">` rows look like generic OS radios
+which don't match the styled card-pick UX used on Privycs wizards and
+settings. Phase 3b sweeps every radio in the codebase to the Headless
+UI RadioGroup pattern.
+
+**New shared component** at `frontend/src/components/ui/AppRadioGroup.vue`
+(~140 LOC). Wraps `RadioGroup` + `RadioGroupOption` + `RadioGroupLabel`
++ `RadioGroupDescription`. Two layouts:
+- `card` (default) — each option renders as a clickable card with
+  primary-accent background when selected. Matches the
+  "click-a-tile-to-pick-one" UX of DNS-mode/tunnel-type/role pickers.
+- `inline` — horizontal row of small radio dots + labels, for tighter
+  form rows (IKE version, IDS/IPS toggle, etc.).
+Options can be `{value, label, description?, disabled?}` objects or
+raw values. `columns` prop sets card grid breakpoint behaviour.
+
+**26 native radios converted across 12 files**: DnsConfig,
+PeerTemplateModal, AddIPSecInterface, DomainRoutingView,
+OpenVPNExpertModeModal, IPSecSetupWizardModal,
+SuricataDeploymentModal, AddSimplePeerModal, AddExtendedPeerModal,
+ClientTemplateModal, AddSimpleClientModal, CrowdSecConfig,
+AggregationModal.
+
+**2 radios intentionally kept native** (InterfaceRoleModeModal role +
+mode pickers) — those cards carry rich content (NAT-behavior badges,
+mode-compatibility hints) that the simple options-array wrapper
+doesn't render. Refactoring them properly would require extending the
+wrapper with a per-option slot which is disproportional for two
+callsites; the native radio inside the styled card stays functional
+with theme tokens.
+
+**Phase 3c (v0.9.0.21) will sweep file + color pickers (~25 callsites
+across ~15 files). Phase 3d: `title=""` tooltips (~510 callsites,
+with `GeolocationTooltip` and geo-specific tooltips preserved per
+operator request).**
+
+---
+
+## v0.9.0.19 (2026-05-24)
 
 ### Headless-UI sweep, phase 3a: native checkbox -> AppSwitch (complete)
 

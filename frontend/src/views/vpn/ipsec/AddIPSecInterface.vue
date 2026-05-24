@@ -123,26 +123,14 @@
                 IKE Version
                 <HelpTooltip :text="helpTexts.ikeVersion" />
               </label>
-              <div class="flex space-x-4">
-                <label class="flex items-center">
-                  <input
-                    type="radio"
-                    v-model="formData.ike_version"
-                    :value="2"
-                    class="h-4 w-4 border-border text-info-600 focus:ring-info-600"
-                  />
-                  <span class="ml-2 text-sm text-text">IKEv2 (Recommended)</span>
-                </label>
-                <label class="flex items-center">
-                  <input
-                    type="radio"
-                    v-model="formData.ike_version"
-                    :value="1"
-                    class="h-4 w-4 border-border text-info-600 focus:ring-info-600"
-                  />
-                  <span class="ml-2 text-sm text-text">IKEv1 (Legacy)</span>
-                </label>
-              </div>
+              <AppRadioGroup
+                v-model="formData.ike_version"
+                layout="inline"
+                :options="[
+                  { value: 2, label: 'IKEv2 (Recommended)' },
+                  { value: 1, label: 'IKEv1 (Legacy)' },
+                ]"
+              />
             </div>
           </div>
         </div>
@@ -710,6 +698,7 @@ import { useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,

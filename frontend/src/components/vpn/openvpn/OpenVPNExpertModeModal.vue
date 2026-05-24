@@ -177,36 +177,10 @@
                     <fieldset>
                       <legend class="sr-only">Interface Role</legend>
                       <div class="space-y-3">
-                        <div
-                          v-for="role in roles"
-                          :key="role.id"
-                          class="relative flex items-start rounded-lg border p-3 cursor-pointer hover:bg-surface-secondary/50 transition-colors"
-                          :class="[
-                            formData.interface_role === role.id
-                              ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                              : 'border-border'
-                          ]"
-                          @click="formData.interface_role = role.id"
-                        >
-                          <div class="flex h-6 items-center">
-                            <input
-                              :id="role.id"
-                              :value="role.id"
-                              v-model="formData.interface_role"
-                              name="role"
-                              type="radio"
-                              class="h-4 w-4 border-border text-primary-600 focus:ring-primary-600"
-                            />
-                          </div>
-                          <div class="ml-3 flex-1">
-                            <label :for="role.id" class="block text-sm font-medium text-text cursor-pointer">
-                              {{ role.name }}
-                            </label>
-                            <p class="text-xs text-text-secondary mt-1">
-                              {{ role.description }}
-                            </p>
-                          </div>
-                        </div>
+                        <AppRadioGroup
+                          v-model="formData.interface_role"
+                          :options="roles.map(r => ({ value: r.id, label: r.name, description: r.description }))"
+                        />
                       </div>
                     </fieldset>
 
@@ -262,36 +236,11 @@
                     <fieldset>
                       <legend class="sr-only">Interface Mode</legend>
                       <div class="space-y-3">
-                        <div
-                          v-for="mode in modes"
-                          :key="mode.id"
-                          class="relative flex items-start rounded-lg border p-3 cursor-pointer hover:bg-surface-secondary/50 transition-colors"
-                          :class="[
-                            formData.interface_mode === mode.id
-                              ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                              : 'border-border'
-                          ]"
-                          @click="selectMode(mode.id)"
-                        >
-                          <div class="flex h-6 items-center">
-                            <input
-                              :id="mode.id"
-                              :value="mode.id"
-                              v-model="formData.interface_mode"
-                              name="mode"
-                              type="radio"
-                              class="h-4 w-4 border-border text-primary-600 focus:ring-primary-600"
-                            />
-                          </div>
-                          <div class="ml-3 flex-1">
-                            <label :for="mode.id" class="block text-sm font-medium text-text cursor-pointer">
-                              {{ mode.name }}
-                            </label>
-                            <p class="text-xs text-text-secondary mt-1">
-                              {{ mode.description }}
-                            </p>
-                          </div>
-                        </div>
+                        <AppRadioGroup
+                          v-model="formData.interface_mode"
+                          @update:model-value="selectMode"
+                          :options="modes.map(m => ({ value: m.id, label: m.name, description: m.description }))"
+                        />
                       </div>
                     </fieldset>
 
@@ -672,6 +621,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
   CheckIcon,

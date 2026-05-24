@@ -4,7 +4,24 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.19 (2026-05-24) -- Current Release
+## v0.9.0.20 (2026-05-24) -- Current Release
+
+### Headless-UI sweep phase 3b: native radio -> AppRadioGroup
+
+26 native radios converted across 12 files. New AppRadioGroup wrapper
+(Headless UI RadioGroup + Option + Label + Description). Two layouts:
+card (default, tile-pick UX) and inline (horizontal dots). Options
+accept {value, label, description, disabled} objects.
+
+2 radios intentionally kept native (InterfaceRoleModeModal cards have
+rich content the wrapper doesn't render).
+
+Phase 3c (v0.9.0.21): file/color pickers
+Phase 3d: title tooltips (GeolocationTooltip preserved)
+
+---
+
+## v0.9.0.19 (2026-05-24)
 
 ### Headless-UI sweep phase 3a: native checkbox -> AppSwitch (complete)
 

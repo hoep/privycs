@@ -179,27 +179,15 @@
 
                 <!-- Row 4: Tunnel Type -->
                 <div>
-                  <label class="block text-sm font-medium text-text">Tunnel Type</label>
-                  <div class="mt-2 flex gap-4">
-                    <label class="flex items-center">
-                      <input
-                        v-model="formData.tunnel_type"
-                        type="radio"
-                        value="full"
-                        class="h-4 w-4 border-border text-primary-600 focus:ring-primary-600"
-                      />
-                      <span class="ml-2 text-sm text-text">Full Tunnel</span>
-                    </label>
-                    <label class="flex items-center">
-                      <input
-                        v-model="formData.tunnel_type"
-                        type="radio"
-                        value="split"
-                        class="h-4 w-4 border-border text-primary-600 focus:ring-primary-600"
-                      />
-                      <span class="ml-2 text-sm text-text">Split Tunnel</span>
-                    </label>
-                  </div>
+                  <AppRadioGroup
+                    v-model="formData.tunnel_type"
+                    label="Tunnel Type"
+                    layout="inline"
+                    :options="[
+                      { value: 'full', label: 'Full Tunnel' },
+                      { value: 'split', label: 'Split Tunnel' },
+                    ]"
+                  />
                   <p class="mt-1 text-xs text-text-tertiary">
                     {{ formData.tunnel_type === 'full' ? 'All traffic routed through VPN' : 'Only specific networks routed through VPN' }}
                   </p>
@@ -255,6 +243,7 @@ import { useToast } from '@/composables/useToast'
 import { getOpenVPNInterfaces, createOpenVPNClient } from '@/services/openvpnApi'
 import { listClientTemplates } from '@/services/openvpnClientTemplatesApi'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 
 // v0.9.0.16: shared duration options for expires_in_hours dropdown.
 const EXPIRES_OPTIONS = [

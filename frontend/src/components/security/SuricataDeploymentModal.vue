@@ -126,29 +126,15 @@
 
                 <!-- Mode Selection -->
                 <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Operation Mode
-                  </label>
-                  <div class="flex space-x-4">
-                    <label class="flex items-center">
-                      <input
-                        v-model="config.mode"
-                        type="radio"
-                        value="ids"
-                        class="h-4 w-4 text-secondary-600 border-border focus:ring-primary-500"
-                      />
-                      <span class="ml-2 text-sm text-text">IDS (Detection only)</span>
-                    </label>
-                    <label class="flex items-center">
-                      <input
-                        v-model="config.mode"
-                        type="radio"
-                        value="ips"
-                        class="h-4 w-4 text-secondary-600 border-border focus:ring-primary-500"
-                      />
-                      <span class="ml-2 text-sm text-text">IPS (Inline prevention)</span>
-                    </label>
-                  </div>
+                  <AppRadioGroup
+                    v-model="config.mode"
+                    label="Operation Mode"
+                    layout="inline"
+                    :options="[
+                      { value: 'ids', label: 'IDS (Detection only)' },
+                      { value: 'ips', label: 'IPS (Inline prevention)' },
+                    ]"
+                  />
                   <p class="mt-1 text-sm text-text-secondary">
                     IDS mode monitors traffic, IPS mode can block threats
                   </p>
@@ -270,6 +256,7 @@
 
 <script>
 import { ref, computed } from 'vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import {
   Dialog,
   DialogPanel,
@@ -317,7 +304,8 @@ export default {
     ArrowPathIcon,
     ChevronDownIcon,
     GlobeAltIcon,
-    ServerIcon
+    ServerIcon,
+    AppRadioGroup
   },
   props: {
     serverId: {

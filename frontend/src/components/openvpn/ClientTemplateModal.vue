@@ -181,44 +181,15 @@
                     </div>
 
                     <!-- Tunnel Type -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">
-                        Tunnel Type
-                        <span class="text-error-500">*</span>
-                      </label>
-                      <div class="flex space-x-4">
-                        <label class="flex items-center p-3 border rounded-md cursor-pointer flex-1" :class="[
-                          formData.tunnel_type === 'full'
-                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border hover:bg-surface-tertiary'
-                        ]">
-                          <input
-                            v-model="formData.tunnel_type"
-                            type="radio"
-                            value="full"
-                            class="h-4 w-4 text-primary-600 focus:ring-primary-500"
-                          />
-                          <span class="ml-3">
-                            <span class="block text-sm font-medium text-text">Full</span>
-                          </span>
-                        </label>
-                        <label class="flex items-center p-3 border rounded-md cursor-pointer flex-1" :class="[
-                          formData.tunnel_type === 'split'
-                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border hover:bg-surface-tertiary'
-                        ]">
-                          <input
-                            v-model="formData.tunnel_type"
-                            type="radio"
-                            value="split"
-                            class="h-4 w-4 text-primary-600 focus:ring-primary-500"
-                          />
-                          <span class="ml-3">
-                            <span class="block text-sm font-medium text-text">Split</span>
-                          </span>
-                        </label>
-                      </div>
-                    </div>
+                    <AppRadioGroup
+                      v-model="formData.tunnel_type"
+                      label="Tunnel Type *"
+                      :columns="2"
+                      :options="[
+                        { value: 'full', label: 'Full' },
+                        { value: 'split', label: 'Split' },
+                      ]"
+                    />
                   </div>
 
                   <!-- Redirect Gateway (for full tunnel, hidden for overlay_providers) -->
@@ -417,6 +388,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import NetworkSelector from '../peers/NetworkSelector.vue'
 import BypassNetworkSelector from '../peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '../peers/ExcludedNetworkSelector.vue'
