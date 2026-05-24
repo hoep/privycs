@@ -4,7 +4,55 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.21 (2026-05-24) -- Current Release
+## v0.9.0.22 (2026-05-24) -- Current Release
+
+### Headless-UI sweep, phase 3-final: CheckboxGroup + RadioGroup slot
+
+New shared component `AppCheckboxGroup.vue` for the
+multi-select-from-list pattern (toggle item inclusion in an array).
+Internally renders one AppSwitch per option, so the visual language
+stays consistent. Grid (default) or inline layout.
+
+`AppRadioGroup` extended with a per-option `option` slot. Lets
+callers render rich content (badges, NAT-behavior hints) inside each
+card while keeping the radio-dot + selection styling consistent.
+
+**4 final migrations** to round out wrapper coverage:
+- `ApiKeysTab` — scope-array -> AppCheckboxGroup
+- `UserSettingsView` — newKeyScopes -> AppCheckboxGroup
+- `UsersView` — user-groups inclusion -> AppCheckboxGroup
+- `InterfaceRoleModeModal` — role + mode pickers (rich NAT badges)
+  -> AppRadioGroup with `option` slot
+
+**Postmortem on the mass tooltip sweep (~423 callsites):**
+
+An auto-migration script (regex + tag-depth tracking) wrapped 348
+title attributes across 83 files in one pass. The build then broke:
+- **v-if / v-else-if chain breakage** when AppTooltip wraps any
+  branch -- Vue requires direct siblings, so chains split apart
+- **Component-prop vs HTML-attr confusion** -- title on a Vue
+  component is a prop, not a tooltip (filtered later by lowercase
+  tags but several edge cases remained)
+- **No safe rollback for partial breakage** -- 83 files modified in
+  one run made bisecting cascading template-compile failures hours
+  of work
+
+All script changes were reverted; the only manual tooltip migration
+that survives is the 2 callsites in `InterfacesView` already shipped
+in v0.9.0.21. The `AppTooltip` wrapper itself is ready and proven to
+work. The remaining ~423 `title=""` callsites are explicitly
+**deferred** to a follow-up that uses proper Vue AST tooling
+(`@vue/compiler-sfc` template parser) rather than regex. That is
+half a day of careful engineering, not the 1-hour script attempt it
+got tonight.
+
+**Status: every Headless-UI wrapper component now exists and is in
+use across the codebase. The remaining work is the mechanical tooltip
+long-tail, which needs an AST-aware pass to apply safely.**
+
+---
+
+## v0.9.0.21 (2026-05-24)
 
 ### Headless-UI sweep, phases 3c + 3d-start: pickers + AppTooltip
 

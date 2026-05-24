@@ -183,64 +183,38 @@
                   <p class="text-sm text-text-secondary mb-3">
                     Select the primary purpose of this interface
                   </p>
-                  <fieldset>
-                    <legend class="sr-only">Interface Role</legend>
-                    <div class="space-y-3">
-                      <div
-                        v-for="role in roles"
-                        :key="role.id"
-                        class="relative flex items-start rounded-lg border p-4 cursor-pointer hover:bg-surface-secondary/50 transition-colors"
-                        :class="[
-                          formData.role === role.id
-                            ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border'
-                        ]"
-                        @click="formData.role = role.id"
-                      >
-                        <div class="flex h-6 items-center">
-                          <input
-                            :id="role.id"
-                            :value="role.id"
-                            v-model="formData.role"
-                            name="role"
-                            type="radio"
-                            class="h-4 w-4 border-border text-primary-600 focus:ring-primary-600"
-                          />
-                        </div>
-                        <div class="ml-3 flex-1">
-                          <label :for="role.id" class="block text-sm font-medium text-text cursor-pointer">
-                            {{ role.name }}
-                          </label>
-                          <p class="text-xs text-text-secondary mt-1">
-                            {{ role.description }}
-                          </p>
-                          <div class="mt-2 flex items-center gap-2">
-                            <span
-                              v-if="role.natBehavior === 'always'"
-                              class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/20 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-400 ring-1 ring-inset ring-success-600/20 dark:ring-success-500/20"
-                            >
-                              <CheckCircleIcon class="h-3 w-3 mr-1" />
-                              Always NAT
-                            </span>
-                            <span
-                              v-else-if="role.natBehavior === 'never'"
-                              class="inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-text-secondary ring-1 ring-inset ring-border"
-                            >
-                              <XCircleIcon class="h-3 w-3 mr-1" />
-                              No NAT
-                            </span>
-                            <span
-                              v-else-if="role.natBehavior === 'selective'"
-                              class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/20 px-2 py-1 text-xs font-medium text-info-700 dark:text-info-400 ring-1 ring-inset ring-info-600/20 dark:ring-info-500/20"
-                            >
-                              <AdjustmentsHorizontalIcon class="h-3 w-3 mr-1" />
-                              Selective NAT
-                            </span>
-                          </div>
-                        </div>
+                  <AppRadioGroup
+                    v-model="formData.role"
+                    :options="roles.map(r => ({ value: r.id, label: r.name, description: r.description, _meta: r }))"
+                  >
+                    <template #option="{ option }">
+                      <span class="block text-sm font-medium text-text">{{ option.label }}</span>
+                      <p class="text-xs text-text-secondary mt-1">{{ option.description }}</p>
+                      <div class="mt-2 flex items-center gap-2">
+                        <span
+                          v-if="option._meta?.natBehavior === 'always'"
+                          class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/20 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-400 ring-1 ring-inset ring-success-600/20 dark:ring-success-500/20"
+                        >
+                          <CheckCircleIcon class="h-3 w-3 mr-1" />
+                          Always NAT
+                        </span>
+                        <span
+                          v-else-if="option._meta?.natBehavior === 'never'"
+                          class="inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-text-secondary ring-1 ring-inset ring-border"
+                        >
+                          <XCircleIcon class="h-3 w-3 mr-1" />
+                          No NAT
+                        </span>
+                        <span
+                          v-else-if="option._meta?.natBehavior === 'selective'"
+                          class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/20 px-2 py-1 text-xs font-medium text-info-700 dark:text-info-400 ring-1 ring-inset ring-info-600/20 dark:ring-info-500/20"
+                        >
+                          <AdjustmentsHorizontalIcon class="h-3 w-3 mr-1" />
+                          Selective NAT
+                        </span>
                       </div>
-                    </div>
-                  </fieldset>
+                    </template>
+                  </AppRadioGroup>
 
                   <!-- Overlay Provider Configuration (shown when overlay_clients role is selected) -->
                   <div v-if="formData.role === 'overlay_clients'" class="mt-4 space-y-3 p-4 rounded-lg border border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20">
@@ -293,41 +267,10 @@
                   <p class="text-sm text-text-secondary mb-3">
                     Select how this interface connects to the network
                   </p>
-                  <fieldset>
-                    <legend class="sr-only">Interface Mode</legend>
-                    <div class="space-y-3">
-                      <div
-                        v-for="mode in modes"
-                        :key="mode.id"
-                        class="relative flex items-start rounded-lg border p-4 cursor-pointer hover:bg-surface-secondary/50 transition-colors"
-                        :class="[
-                          formData.mode === mode.id
-                            ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border'
-                        ]"
-                        @click="formData.mode = mode.id"
-                      >
-                        <div class="flex h-6 items-center">
-                          <input
-                            :id="mode.id"
-                            :value="mode.id"
-                            v-model="formData.mode"
-                            name="mode"
-                            type="radio"
-                            class="h-4 w-4 border-border text-primary-600 focus:ring-primary-600"
-                          />
-                        </div>
-                        <div class="ml-3 flex-1">
-                          <label :for="mode.id" class="block text-sm font-medium text-text cursor-pointer">
-                            {{ mode.name }}
-                          </label>
-                          <p class="text-xs text-text-secondary mt-1">
-                            {{ mode.description }}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </fieldset>
+                  <AppRadioGroup
+                    v-model="formData.mode"
+                    :options="modes.map(m => ({ value: m.id, label: m.name, description: m.description }))"
+                  />
 
                     <!-- NAT Configuration -->
                     <div class="rounded-lg border border-border p-4 bg-surface-secondary/50">
@@ -792,6 +735,7 @@
 
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
+import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
   Cog6ToothIcon,

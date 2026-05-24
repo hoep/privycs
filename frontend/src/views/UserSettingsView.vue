@@ -1418,21 +1418,12 @@
                     <input v-model="newKeyName" type="text" placeholder="e.g. CI/CD Pipeline, Monitoring Script"
                       class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
                   </div>
-                  <div>
-                    <label class="block text-sm font-medium text-text-secondary mb-1">Scopes</label>
-                    <div class="flex gap-3">
-                      <!-- v0.9.0.18: multi-select-from-list pattern (3 scopes,
-                           toggle inclusion in newKeyScopes array). Kept as native
-                           <input type=checkbox> because Switch is for boolean
-                           settings, not array-membership multi-pick. Styled with
-                           theme tokens so it inherits dark mode correctly. -->
-                      <label v-for="scope in ['read', 'write', 'admin']" :key="scope" class="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" :value="scope" v-model="newKeyScopes"
-                          class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
-                        <span class="text-sm text-text capitalize">{{ scope }}</span>
-                      </label>
-                    </div>
-                  </div>
+                  <AppCheckboxGroup
+                    v-model="newKeyScopes"
+                    label="Scopes"
+                    layout="inline"
+                    :options="['read', 'write', 'admin']"
+                  />
                   <div>
                     <label class="block text-sm font-medium text-text-secondary mb-1">Expires in (days)</label>
                     <input v-model.number="newKeyExpiry" type="number" min="1" max="365"
@@ -1992,6 +1983,7 @@ import { apiRequest } from '@/config/api'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import TimezoneModal from '@/components/ui/TimezoneModal.vue'
+import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import PasskeyManager from '@/components/auth/PasskeyManager.vue'
 import NotificationThresholds from '@/components/settings/NotificationThresholds.vue'

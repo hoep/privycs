@@ -90,19 +90,25 @@
             </span>
           </span>
           <span class="flex-1 min-w-0">
-            <RadioGroupLabel
-              as="span"
-              class="block text-sm font-medium text-text"
-            >
-              {{ opt.label }}
-            </RadioGroupLabel>
-            <RadioGroupDescription
-              v-if="opt.description"
-              as="span"
-              class="block text-xs text-text-tertiary mt-0.5"
-            >
-              {{ opt.description }}
-            </RadioGroupDescription>
+            <!-- Per-option slot lets the caller render rich content
+                 (badges, extra status, etc.) while keeping the radio
+                 dot + selection styling consistent. Falls back to
+                 label + description from the options array. -->
+            <slot name="option" :option="opt" :checked="checked" :active="active">
+              <RadioGroupLabel
+                as="span"
+                class="block text-sm font-medium text-text"
+              >
+                {{ opt.label }}
+              </RadioGroupLabel>
+              <RadioGroupDescription
+                v-if="opt.description"
+                as="span"
+                class="block text-xs text-text-tertiary mt-0.5"
+              >
+                {{ opt.description }}
+              </RadioGroupDescription>
+            </slot>
           </span>
         </div>
       </RadioGroupOption>

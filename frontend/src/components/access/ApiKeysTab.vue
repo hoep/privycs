@@ -207,16 +207,12 @@
                   </div>
 
                   <!-- Scopes -->
-                  <div>
-                    <label class="block text-sm font-medium text-text-secondary mb-2">Scopes</label>
-                    <div class="flex gap-4">
-                      <label v-for="scope in ['read', 'write', 'admin']" :key="scope" class="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" :value="scope" v-model="form.scopes"
-                          class="rounded border-border text-primary-600 focus:ring-primary-500 h-4 w-4" />
-                        <span class="text-sm text-text">{{ scope }}</span>
-                      </label>
-                    </div>
-                  </div>
+                  <AppCheckboxGroup
+                    v-model="form.scopes"
+                    label="Scopes"
+                    layout="inline"
+                    :options="['read', 'write', 'admin']"
+                  />
 
                   <!-- Expiry -->
                   <div>
@@ -279,6 +275,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import {
   KeyIcon,

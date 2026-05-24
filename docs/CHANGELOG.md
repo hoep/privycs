@@ -4,7 +4,31 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.21 (2026-05-24) -- Current Release
+## v0.9.0.22 (2026-05-24) -- Current Release
+
+### Headless-UI sweep phase 3-final: CheckboxGroup + RadioGroup slot
+
+New AppCheckboxGroup wrapper for multi-select-from-list (toggle items
+in an array). AppRadioGroup extended with per-option `option` slot for
+rich-content cards.
+
+4 final migrations: ApiKeysTab scopes, UserSettingsView newKeyScopes,
+UsersView user-groups inclusion, InterfaceRoleModeModal role+mode
+pickers (rich NAT badges).
+
+Tooltip mass-migration postmortem: regex-based script wrapped 348
+title= across 83 files but broke build (v-if/v-else-if chain
+breakage + component-prop confusion). Full revert. AppTooltip wrapper
+is ready; remaining 423 title= callsites deferred to a future pass
+using @vue/compiler-sfc AST tooling (half a day of careful work,
+not the 1-hour script attempt it got).
+
+Status: every Headless-UI wrapper component now exists and is in use.
+Tooltip long-tail remains as documented follow-up.
+
+---
+
+## v0.9.0.21 (2026-05-24)
 
 ### Headless-UI sweep phases 3c + 3d-start: pickers + AppTooltip
 

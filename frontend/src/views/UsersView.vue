@@ -719,26 +719,17 @@
               </div>
 
               <div>
-                <label class="block text-sm font-medium text-text mb-2">
-                  User Groups
-                </label>
-                <div class="space-y-2">
-                  <div v-for="group in availableUserGroups" :key="group.id" class="flex items-center">
-                    <input
-                      :id="`group-${group.id}`"
-                      type="checkbox"
-                      :checked="editForm.groups?.includes(group.id)"
-                      @change="toggleUserGroup(group.id)"
-                      class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
-                    />
-                    <label :for="`group-${group.id}`" class="ml-2 text-sm text-text">
-                      {{ group.group_name || group.name }}
-                      <span v-if="group.description" class="text-text-secondary">- {{ group.description }}</span>
-                    </label>
-                  </div>
-                  <div v-if="availableUserGroups.length === 0" class="text-sm text-text-secondary italic">
-                    No user groups available
-                  </div>
+                <AppCheckboxGroup
+                  v-model="editForm.groups"
+                  label="User Groups"
+                  :options="availableUserGroups.map(g => ({
+                    value: g.id,
+                    label: g.group_name || g.name,
+                    description: g.description,
+                  }))"
+                />
+                <div v-if="availableUserGroups.length === 0" class="text-sm text-text-secondary italic mt-2">
+                  No user groups available
                 </div>
               </div>
             </div>
@@ -1872,6 +1863,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import { listConnections, updateConnection } from '@/services/unifiedVpnApi'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
