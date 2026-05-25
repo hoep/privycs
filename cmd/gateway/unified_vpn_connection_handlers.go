@@ -538,6 +538,15 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Twin-clone guard: managed digital-twin clones are read-only.
+	// Per-protocol single-delete handlers (HandleDeleteIPSecConnection,
+	// HandleDeletePeer, HandleDeleteOpenVPNClient) all enforce this; this
+	// unified route bypassed the check and let clone connections be
+	// deleted without unlinking the twin.
+	if !g.enforceNotManagedTwinClone(ctx, w, protocol, conn.InterfaceID) {
+		return
+	}
+
 	// Dispatch to protocol-specific delete
 	switch protocol {
 	case "wireguard":
@@ -670,6 +679,21 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 		conn, err := g.unifiedVPNRepo.GetConnection(ctx, connRef.Protocol, connRef.ID)
 		if err != nil || conn == nil {
 			results = append(results, result{Protocol: connRef.Protocol, ID: connRef.ID, Success: false, Error: "not found"})
+			continue
+		}
+
+		// Twin-clone guard: managed digital-twin clones are read-only.
+		// Per-protocol single-delete handlers all call enforceNotManagedTwinClone
+		// before touching the row; this bulk path bypassed that check and
+		// silently let a clone's connections be deleted without unlinking
+		// the twin first. Use the lower-level isManagedTwinClone() so we
+		// can record a per-row failure instead of writing a single 409
+		// response that would abort the whole batch.
+		if conn.InterfaceID != 0 && isManagedTwinClone(ctx, g.dbManager.GetDB(), connRef.Protocol, conn.InterfaceID) {
+			results = append(results, result{
+				Protocol: connRef.Protocol, ID: connRef.ID, Success: false,
+				Error: "managed digital-twin clone is read-only — unlink the twin or edit the source interface",
+			})
 			continue
 		}
 

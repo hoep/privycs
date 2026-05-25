@@ -202,6 +202,7 @@ const others = computed(() =>
           </router-link>
           <div class="flex items-center gap-2">
             <router-link to="/app" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">All apps</router-link>
+            <router-link to="/app/pricing" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Pricing</router-link>
             <router-link :to="data.docsLink" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Docs</router-link>
             <router-link :to="data.privacyLink" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Privacy</router-link>
             <router-link to="/" class="px-4 py-2 text-sm font-medium text-text border border-border hover:bg-surface-hover rounded-lg transition-colors">Server</router-link>

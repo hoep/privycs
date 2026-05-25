@@ -209,7 +209,14 @@ push "topology {{.Topology}}"{{end}}
 
 # Server network and routing
 {{if ne .InterfaceMode "client"}}{{if .GatewayIP}}ifconfig {{.GatewayIP}} {{.Netmask}}
-ifconfig-pool {{.PoolStart}} {{.PoolEnd}}{{else if .ServerNetwork}}server {{.ServerNetwork}}{{end}}
+ifconfig-pool {{.PoolStart}} {{.PoolEnd}}
+# OpenVPN-Connect 3.x on Windows fails to initialise the wintun
+# tunnel adapter in topology-subnet mode if the server does not
+# push an explicit route-gateway -- the client substitutes UNSPEC
+# for the missing v4 gateway and the ovpnagent rejects tun-setup
+# with ip_exception: error parsing IP UNSPEC. Pushing the server
+# tunnel IP fixes wintun without affecting Linux/macOS/Android.
+push "route-gateway {{.GatewayIP}}"{{else if .ServerNetwork}}server {{.ServerNetwork}}{{end}}
 {{if .GatewayIPv6}}ifconfig-ipv6 {{.GatewayIPv6}}/{{.GatewayIPv6Prefix}} {{.PeerIPv6}}
 ifconfig-ipv6-pool {{.PoolStartIPv6}}/{{.PoolPrefixIPv6}}
 # IPv6 default routing: pushed per-client via ccd/push_routes as the

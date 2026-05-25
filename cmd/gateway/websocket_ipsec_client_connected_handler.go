@@ -951,48 +951,121 @@ func (g *Gateway) storeIPSecConnectionEvent(eventType string, connectionID, inte
 func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string, connectionID int, clientVirtualIP, clientVirtualIPv6, connectionName string) {
 	db := g.dbManager.GetDB()
 
-	// Get the overlay_provider_interface_id for this IPSec connection
+	// Get the overlay_provider_interface_id AND interface-level policy.
+	// The WG autoCreate has been reading overlay_routing_policy off the
+	// interface for ages; the IPSec equivalent was missing that read and
+	// hard-coded lowest_latency, so twin clones whose source had a
+	// different operator-set policy (e.g. geo_nearest) came up wearing
+	// lowest_latency after the first auto-create fired.
 	var providerInterfaceID int
 	var clientInterfaceID int
+	var interfacePolicy sql.NullString
 	err := db.QueryRowContext(ctx, `
-		SELECT ic.interface_id, ii.overlay_provider_interface_id
+		SELECT ic.interface_id, ii.overlay_provider_interface_id, ii.overlay_routing_policy
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
-	`, connectionID).Scan(&clientInterfaceID, &providerInterfaceID)
+	`, connectionID).Scan(&clientInterfaceID, &providerInterfaceID, &interfacePolicy)
 
 	if err != nil {
 		logger.Error("Cannot auto-create routing rule for IPSec connection %d: no overlay provider configured: %v", connectionID, err)
 		return
 	}
 
-	// Use the routing manager to select the best exit with lowest_latency policy
-	defaultPolicy := RoutingPolicyLowestLatency
-	routingManager := NewOverlayClientRoutingManager(g)
-	exit, err := routingManager.SelectExitForPeerWithPool(ctx, connectionID, defaultPolicy, providerInterfaceID, clientInterfaceID, "ipsec")
-
-	if err != nil {
-		logger.Error("Auto-create routing: failed to select exit for IPSec connection %d (policy=%s): %v", connectionID, defaultPolicy, err)
+	// If a routing rule already exists for this connection (e.g. inserted
+	// by remapIPSecConnectionRoutingRules during a Twin-clone migration),
+	// honor it — return without touching it. The previous code used
+	// ON CONFLICT DO UPDATE which silently overwrote a twin's source-
+	// cloned geo_nearest with lowest_latency the moment the first client
+	// connected. processIPSecAutoRouting's normal "found rule" path
+	// would have run instead if it had matched here on entry.
+	var existingRuleID int
+	var existingPolicy sql.NullString
+	var existingExitPeerID sql.NullInt64
+	_ = db.QueryRowContext(ctx, `
+		SELECT id, routing_policy, routing_provider_peer_id
+		FROM peer_routing_rules
+		WHERE ipsec_connection_id = $1 AND enabled = true
+		LIMIT 1
+	`, connectionID).Scan(&existingRuleID, &existingPolicy, &existingExitPeerID)
+	if existingRuleID > 0 && existingPolicy.Valid && strings.TrimSpace(existingPolicy.String) != "" {
+		logger.Info("autoCreateIPSec: existing rule %d found for connection %d (policy=%s) — keeping it",
+			existingRuleID, connectionID, existingPolicy.String)
+		// Resolve the exit. If the existing rule already pins an exit
+		// (manual policy), use it. Otherwise dynamically re-select using
+		// the rule's policy so re-connects don't get stuck on a stale
+		// exit choice from a long-ago session.
+		if existingExitPeerID.Valid && existingExitPeerID.Int64 > 0 {
+			g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, int(existingExitPeerID.Int64), connectionName)
+		} else {
+			g.applyDynamicIPSecRouting(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, connectionName, existingPolicy.String, existingRuleID)
+		}
 		return
 	}
 
-	// Store the routing rule
+	// Determine policy: interface override > twin-source policy > default.
+	policy := RoutingPolicyLowestLatency
+	if interfacePolicy.Valid && strings.TrimSpace(interfacePolicy.String) != "" {
+		policy = RoutingPolicy(interfacePolicy.String)
+	} else {
+		// Twin clone: inherit the source connection's routing policy when
+		// the clone interface has no own overlay_routing_policy set. This
+		// preserves the operator's geo_nearest / round_robin / manual
+		// choice across cross-agent twin creation even when the source
+		// connection-level rule wasn't successfully remap-copied (e.g.
+		// because a previous twin instance got deleted with cascade).
+		var srcPolicy sql.NullString
+		_ = db.QueryRowContext(ctx, `
+			SELECT src_prr.routing_policy
+			FROM interface_twins it
+			JOIN ipsec_connections cur_conn ON cur_conn.id = $1
+			JOIN ipsec_connections src_conn
+			  ON src_conn.interface_id = it.source_interface_id
+			 AND src_conn.connection_name = cur_conn.connection_name
+			JOIN peer_routing_rules src_prr
+			  ON src_prr.ipsec_connection_id = src_conn.id
+			WHERE it.clone_interface_id = cur_conn.interface_id
+			  AND it.protocol = 'ipsec'
+			  AND src_prr.enabled = true
+			LIMIT 1
+		`, connectionID).Scan(&srcPolicy)
+		if srcPolicy.Valid && strings.TrimSpace(srcPolicy.String) != "" {
+			policy = RoutingPolicy(srcPolicy.String)
+			logger.Info("autoCreateIPSec: connection %d inherits policy %q from twin source",
+				connectionID, srcPolicy.String)
+		}
+	}
+
+	// Use the routing manager to select the best exit with the resolved policy
+	routingManager := NewOverlayClientRoutingManager(g)
+	exit, err := routingManager.SelectExitForPeerWithPool(ctx, connectionID, policy, providerInterfaceID, clientInterfaceID, "ipsec")
+
+	if err != nil {
+		logger.Error("Auto-create routing: failed to select exit for IPSec connection %d (policy=%s): %v", connectionID, policy, err)
+		return
+	}
+
+	// Store the routing rule. DO NOTHING on conflict — the existing-rule
+	// short-circuit above is the primary defense; this is the second-line
+	// guard against an INSERT race.
 	var ruleID int
 	err = db.QueryRowContext(ctx, `
 		INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
 		VALUES ($1, $2, $3, $4, 'ipsec', true)
 		ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
-		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, server_interface_id = $1, updated_at = NOW()
+		DO NOTHING
 		RETURNING id
-	`, providerInterfaceID, connectionID, exit.ExitPeerID, string(defaultPolicy)).Scan(&ruleID)
+	`, providerInterfaceID, connectionID, exit.ExitPeerID, string(policy)).Scan(&ruleID)
 
-	if err != nil {
+	if err == sql.ErrNoRows {
+		logger.Info("autoCreateIPSec: lost INSERT race for connection %d — using existing rule", connectionID)
+	} else if err != nil {
 		logger.Error("Auto-create routing: failed to store rule for IPSec connection %d: %v", connectionID, err)
 		return
+	} else {
+		logger.Info("Auto-created routing rule %d for IPSec connection %d (policy=%s, exit=%d %s)",
+			ruleID, connectionID, policy, exit.ExitPeerID, exit.ExitPeerName)
 	}
-
-	logger.Info("Auto-created routing rule %d for IPSec connection %d (policy=%s, exit=%d %s)",
-		ruleID, connectionID, defaultPolicy, exit.ExitPeerID, exit.ExitPeerName)
 
 	// Now apply the routing via the selected exit
 	g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, exit.ExitPeerID, connectionName)

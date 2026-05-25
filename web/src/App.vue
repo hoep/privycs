@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useHead } from '@unhead/vue'
 import { SunIcon, MoonIcon, Bars3Icon, XMarkIcon } from '@heroicons/vue/24/outline'
-import { BookOpenIcon, CodeBracketIcon, CommandLineIcon, GlobeAltIcon } from '@heroicons/vue/24/outline'
+import { BookOpenIcon, CodeBracketIcon, CommandLineIcon, GlobeAltIcon, CurrencyEuroIcon } from '@heroicons/vue/24/outline'
 import { getGuideType } from './docs.js'
 import { headForPath } from './seo.js'
 import SiteFooter from './components/SiteFooter.vue'
@@ -139,6 +139,16 @@ onMounted(() => {
             <GlobeAltIcon class="w-4 h-4" />
             <span class="hidden sm:inline">IPv6 Test</span>
             <span class="sm:hidden">IPv6</span>
+          </router-link>
+          <router-link
+            to="/app/pricing"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+            :class="$route.path === '/app/pricing'
+              ? 'bg-primary-600/10 text-primary-600 dark:text-primary-400'
+              : 'text-text-secondary hover:bg-surface-hover hover:text-text'"
+          >
+            <CurrencyEuroIcon class="w-4 h-4" />
+            <span>Pricing</span>
           </router-link>
         </nav>
 

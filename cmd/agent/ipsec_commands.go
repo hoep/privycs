@@ -513,6 +513,36 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 	// Just return success after ensuring config is loaded
 	interfaceType := getStringArg(args, "interface_type", "roadwarrior")
 	if interfaceType == "roadwarrior" || interfaceType == "overlay_clients" {
+		// Install pool-wide ip6tables MASQUERADE for the IPv6 pool BEFORE
+		// the first client connects. Without this the per-client lazy
+		// rule (ensureVIPSubnetMasqueradeIPv6, called from the overlay-
+		// client routing handler) was the only thing setting v6 NAT --
+		// and a freshly-deployed twin then had no v6 egress at all
+		// until the first lucky client triggered the lazy installer.
+		// This is the v6 mirror of what ensureNAT() does for IPv4 in
+		// the existing server-routing setup. No-op when no v6 pool.
+		if poolV6 := strings.TrimSpace(getStringArg(args, "pool_addrs_ipv6", "")); poolV6 != "" {
+			if merr := w.ensureVPNPoolMasqueradeIPv6(poolV6); merr != nil {
+				logger.Warning("IPSec: pool-wide v6 MASQUERADE for %s failed: %v (continuing)", poolV6, merr)
+			}
+		}
+		// Cross-agent DNS DNAT — install PREROUTING -d <push_dns> -p udp/tcp
+		// --dport 53 -j DNAT --to 127.0.0.1:53 if push_dns is NOT a local IP.
+		// Necessary when the IPSec interface lives on a twin/clone agent that
+		// doesn't own the gateway's internal DNS IP (e.g. ipsShield2 on
+		// edge2 pushes 10.100.10.150, which lives on privycs-dev). Without
+		// this the client's DNS queries leave via eth0 toward the public
+		// internet and die on the RFC1918 destination. Installed once at
+		// interface-start (idempotent) so DNS works from the very first
+		// client connect, not lazily after the first per-client setup.
+		// `pool_dns` is the field the gateway puts the interface's push_dns into
+		// (it ends up as `dns = ...` in the strongSwan pool block). Empty list
+		// (no DNS configured) → helper iterates 0 times, no-op.
+		poolDNS := getStringSliceArg(args, "pool_dns", nil)
+		if len(poolDNS) > 0 {
+			logger.Info("IPSec: ensuring cross-agent DNS DNAT for %d server(s): %v", len(poolDNS), poolDNS)
+			w.ensureCrossAgentDNSDNAT(poolDNS)
+		}
 		logger.Info("IPSec: Server interface %s (%s) is ready for incoming connections", interfaceName, interfaceType)
 		return &CommandResult{
 			Success: true,

@@ -382,6 +382,28 @@ func (w *WebSocketAgent) startOpenVPNInterfaceCommand(args map[string]interface{
 	// has finished bringing up the interface and the new subnet is missed.
 	time.Sleep(2 * time.Second)
 
+	// Install pool-wide ip6tables MASQUERADE for the OpenVPN IPv6 pool
+	// the moment the interface is up. Without this, freshly-deployed
+	// twins had v6 forwarded but un-NAT'd -- ULA source addresses
+	// reached the wider internet and no replies came back, exactly the
+	// "tunnel up, whatismyip shows home IPv6" symptom observed on the
+	// new ovnShield2 twin. Reads the v6 pool from the generated server
+	// config (server-ipv6 or ifconfig-ipv6 directive). No-op when the
+	// interface has no v6 pool configured.
+	configPath := filepath.Join("/etc/openvpn/server", interfaceName+".conf")
+	if info := parseOpenVPNConfigNetworks(configPath); info.ServerNetworkIPv6 != "" {
+		// info.ServerNetworkIPv6 is "<gw>/<prefix>" form; ip6tables -s
+		// accepts that too, but the network form is semantically the
+		// right shape for a pool source-match. Strip the host bits.
+		poolV6 := info.ServerNetworkIPv6
+		if _, ipNet, perr := net.ParseCIDR(poolV6); perr == nil {
+			poolV6 = ipNet.String()
+		}
+		if merr := w.ensureVPNPoolMasqueradeIPv6(poolV6); merr != nil {
+			logger.Warning("OpenVPN: pool-wide v6 MASQUERADE for %s failed: %v (continuing)", poolV6, merr)
+		}
+	}
+
 	// Table 100 routing fix: add the new tun interface's subnet to the
 	// DNS-response routing table so replies from dnsmasq at the server's
 	// local IP don't escape via the default route. Without this call,

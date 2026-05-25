@@ -61,7 +61,12 @@ type ExitAssignmentUpdateRequest struct {
 }
 
 // HandleGetExitAssignments returns all exit assignments for a provider interface
-// GET /api/v1/overlay/interface-exits?interface_id=X&interface_vpn_type=wireguard|openvpn
+// GET /api/v1/overlay/interface-exits?interface_id=X&interface_vpn_type=wireguard|openvpn|ipsec
+//
+// IPSec was previously rejected at the validation gate, breaking the
+// Manage-Pool UI for any IPSec overlay_clients interface (the UI tried
+// to load assignments and got a 400). The exit-side has been
+// dual-protocol since launch; the interface-side now matches.
 func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Request) {
 	interfaceIDStr := r.URL.Query().Get("interface_id")
 	interfaceVPNType := r.URL.Query().Get("interface_vpn_type")
@@ -79,8 +84,8 @@ func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if interfaceVPNType != "wireguard" && interfaceVPNType != "openvpn" {
-		respondWithError(w, http.StatusBadRequest, "interface_vpn_type must be 'wireguard' or 'openvpn'", nil)
+	if interfaceVPNType != "wireguard" && interfaceVPNType != "openvpn" && interfaceVPNType != "ipsec" {
+		respondWithError(w, http.StatusBadRequest, "interface_vpn_type must be 'wireguard', 'openvpn' or 'ipsec'", nil)
 		return
 	}
 
@@ -93,10 +98,12 @@ func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Reques
 			CASE
 				WHEN a.interface_vpn_type = 'wireguard' THEN wi.interface_name
 				WHEN a.interface_vpn_type = 'openvpn' THEN oi.interface_name
+				WHEN a.interface_vpn_type = 'ipsec' THEN ii.interface_name
 			END AS interface_name,
 			CASE
 				WHEN a.interface_vpn_type = 'wireguard' THEN wi.agent_id
 				WHEN a.interface_vpn_type = 'openvpn' THEN oi.agent_id
+				WHEN a.interface_vpn_type = 'ipsec' THEN ii.agent_id
 			END AS agent_id,
 			CASE
 				WHEN a.exit_vpn_type = 'wireguard' THEN wp.peer_name
@@ -121,6 +128,7 @@ func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Reques
 		FROM overlay_provider_interface_exits a
 		LEFT JOIN wireguard_interfaces wi ON a.interface_vpn_type = 'wireguard' AND a.interface_id = wi.id
 		LEFT JOIN openvpn_interfaces oi ON a.interface_vpn_type = 'openvpn' AND a.interface_id = oi.id
+		LEFT JOIN ipsec_interfaces ii ON a.interface_vpn_type = 'ipsec' AND a.interface_id = ii.id
 		LEFT JOIN wireguard_peers wp ON a.exit_vpn_type = 'wireguard' AND a.exit_id = wp.id::VARCHAR(36)
 		LEFT JOIN openvpn_overlay_exits oe ON a.exit_vpn_type = 'openvpn' AND a.exit_id = oe.id::VARCHAR(36)
 		WHERE a.interface_id = $1 AND a.interface_vpn_type = $2
@@ -206,8 +214,8 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if req.InterfaceVPNType != "wireguard" && req.InterfaceVPNType != "openvpn" {
-		respondWithError(w, http.StatusBadRequest, "interface_vpn_type must be 'wireguard' or 'openvpn'", nil)
+	if req.InterfaceVPNType != "wireguard" && req.InterfaceVPNType != "openvpn" && req.InterfaceVPNType != "ipsec" {
+		respondWithError(w, http.StatusBadRequest, "interface_vpn_type must be 'wireguard', 'openvpn' or 'ipsec'", nil)
 		return
 	}
 

@@ -9,6 +9,33 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
+// deriveTwinCAName derives a UI label for the cloned CA in the gateway DB.
+// Only the *name* column (the operator-facing label) is rewritten so the
+// clone CA shows up as e.g. "ipsShield2-CA" on the twin agent instead of
+// the confusing "ipsShield1-CA". The certificate's Subject CN (the value
+// inside the PEM, used for X.509 chain validation) stays verbatim —
+// rewriting that would invalidate every cloned client cert that chains
+// to the CA.
+func deriveTwinCAName(sourceCAName, sourceIfaceName, cloneIfaceName string) string {
+	sourceCAName = strings.TrimSpace(sourceCAName)
+	sourceIfaceName = strings.TrimSpace(sourceIfaceName)
+	cloneIfaceName = strings.TrimSpace(cloneIfaceName)
+	if sourceCAName == "" || cloneIfaceName == "" {
+		return sourceCAName
+	}
+	if sourceIfaceName == "" || sourceIfaceName == cloneIfaceName {
+		return sourceCAName
+	}
+	// Prefix substitution: "ipsShield1-CA" -> "ipsShield2-CA"
+	if strings.HasPrefix(sourceCAName, sourceIfaceName) {
+		return cloneIfaceName + sourceCAName[len(sourceIfaceName):]
+	}
+	// No prefix match: prepend clone-iface name so the resulting label is
+	// at least distinct from the source's (e.g. "shared-CA" ->
+	// "ipsShield2-shared-CA"). Cosmetically odd but never collides.
+	return cloneIfaceName + "-" + sourceCAName
+}
+
 // deriveTwinLocalID returns a per-twin IKE identity derived from the
 // source local_id by substituting the source interface-name prefix with
 // the clone interface-name. Falls back to prepending the clone name if
@@ -73,7 +100,12 @@ func deriveTwinLocalID(sourceLocalID, sourceIfaceName, cloneIfaceName string) st
 // ensureIPSecCAForAgent guarantees the target agent has a verbatim copy of
 // the source CA. Returns the target-side CA id plus its cert/key PEM and
 // name (for deployment).
-func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID int, targetAgentID string) (caID int, caCertPEM, caKeyPEM, caName string, err error) {
+//
+// cloneIfaceName is the twin interface's name; the CA's gateway-DB *label*
+// is derived from it (e.g. "ipsShield2-CA") so the operator sees a
+// twin-specific name in the UI. The X.509 Subject CN inside the PEM stays
+// verbatim so client certs chain-validate the same on source and twin.
+func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID int, targetAgentID, cloneIfaceName string) (caID int, caCertPEM, caKeyPEM, caName string, err error) {
 	// IPSec CA rows store the certificate in ca_certificate; the legacy
 	// ca_cert column exists but is NULL — COALESCE both (and guard the
 	// scan against NULL) so loading the source CA never crashes.
@@ -85,13 +117,43 @@ func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID
 		return 0, "", "", "", fmt.Errorf("load source CA %d: %w", srcCAID, err)
 	}
 
+	// Resolve source interface name once so we can substitute it in the
+	// CA label below ("ipsShield1-CA" -> "ipsShield2-CA"). The source CA
+	// is bound to its agent; pick any interface on that agent whose
+	// ca_id is srcCAID to recover the prefix to substitute.
+	var srcIfaceName sql.NullString
+	_ = db.QueryRowContext(ctx, `
+		SELECT interface_name FROM ipsec_interfaces
+		WHERE ca_id = $1 AND agent_id = $2 ORDER BY id LIMIT 1`,
+		srcCAID, srcAgentID).Scan(&srcIfaceName)
+	twinCAName := deriveTwinCAName(srcName, nullStr(srcIfaceName), cloneIfaceName)
+
 	// Idempotent: an identical CA cert already present for the target agent.
+	// On hit, also fix up the label if it is still the un-derived source name.
 	var existing int
+	var existingName string
 	if db.QueryRowContext(ctx, `
-		SELECT id FROM ipsec_certificate_authorities
+		SELECT id, name FROM ipsec_certificate_authorities
 		WHERE agent_id = $1 AND COALESCE(ca_certificate, ca_cert, '') = $2 LIMIT 1`,
-		targetAgentID, caCertPEM).Scan(&existing) == nil && existing != 0 {
-		return existing, caCertPEM, "", srcName, nil
+		targetAgentID, caCertPEM).Scan(&existing, &existingName) == nil && existing != 0 {
+		if twinCAName != "" && existingName != twinCAName {
+			// Only rename if the derived label is free under this agent;
+			// otherwise leave the existing label so we don't conflict.
+			var clash int
+			if db.QueryRowContext(ctx, `
+				SELECT id FROM ipsec_certificate_authorities
+				WHERE agent_id = $1 AND name = $2 AND id <> $3 LIMIT 1`,
+				targetAgentID, twinCAName, existing).Scan(&clash) != nil || clash == 0 {
+				if _, uerr := db.ExecContext(ctx,
+					`UPDATE ipsec_certificate_authorities SET name = $1, updated_at = NOW() WHERE id = $2`,
+					twinCAName, existing); uerr == nil {
+					logger.Info("[TwinPKI] renamed cloned CA %d label %q -> %q (twin agent %s)",
+						existing, existingName, twinCAName, targetAgentID)
+					existingName = twinCAName
+				}
+			}
+		}
+		return existing, caCertPEM, "", existingName, nil
 	}
 
 	// Re-envelope the CA private key for the TARGET agent's key (the source
@@ -103,13 +165,16 @@ func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID
 	}
 
 	// Respect the UNIQUE(agent_id, name) constraint.
-	name := srcName
+	name := twinCAName
+	if name == "" {
+		name = srcName
+	}
 	var clash int
 	if db.QueryRowContext(ctx, `
 		SELECT id FROM ipsec_certificate_authorities
 		WHERE agent_id = $1 AND name = $2 LIMIT 1`,
 		targetAgentID, name).Scan(&clash) == nil && clash != 0 {
-		name = fmt.Sprintf("%s (twin %d)", srcName, srcCAID)
+		name = fmt.Sprintf("%s (twin %d)", name, srcCAID)
 	}
 
 	// $5 = the resolved CA cert PEM, written to BOTH ca_cert and
@@ -250,7 +315,7 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 	twinLocalID := deriveTwinLocalID(
 		nullStr(srcLocalID), nullStr(srcIfaceName), nullStr(cloneIfaceName))
 
-	newCAID, caCert, _, caName, err := g.ensureIPSecCAForAgent(ctx, db, int(srcCAID.Int64), targetAgentID)
+	newCAID, caCert, _, caName, err := g.ensureIPSecCAForAgent(ctx, db, int(srcCAID.Int64), targetAgentID, nullStr(cloneIfaceName))
 	if err != nil {
 		return err
 	}
@@ -259,12 +324,25 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 	}
 
 	// Issue a fresh server cert under the cloned CA. The cert's CN
-	// derives from the clone interface-name ("ipsShield2-server-v1"),
-	// the SAN is the twin's derived local_id so IKE peer-cert
-	// verification on the client side succeeds against the new identity.
+	// derives from the clone interface-name ("ipsShield2-server-v1");
+	// the SAN list contains BOTH the target agent's public_fqdn AND the
+	// twin's derived local_id, so:
+	//   - the cert validates when Windows IKEv2 matches the
+	//     "-ServerAddress <public_fqdn>" against the cert's SAN
+	//     (the profile's RemoteAddress is the agent's public_fqdn by
+	//     priority 1 in loadConnectionProfileData),
+	//   - and the cert SAN still covers the IKE peer-id (the server's
+	//     local_id), so strongSwan's identity-match check passes too.
 	newServerCertID := 0
 	if srcLocalCertID.Valid && srcLocalCertID.Int64 != 0 && nullStr(cloneIfaceName) != "" {
-		id, cn, cerr := g.issueServerCertForTwin(ctx, db, newCAID, nullStr(cloneIfaceName), twinLocalID)
+		// Resolve target agent's public_fqdn so the new cert validates
+		// against the same hostname the profile's RemoteAddress carries.
+		var publicFQDN sql.NullString
+		_ = db.QueryRowContext(ctx,
+			`SELECT public_fqdn FROM agent_configurations WHERE agent_id = $1`,
+			targetAgentID).Scan(&publicFQDN)
+		id, cn, cerr := g.issueServerCertForTwin(
+			ctx, db, newCAID, nullStr(cloneIfaceName), twinLocalID, nullStr(publicFQDN))
 		if cerr != nil {
 			return fmt.Errorf("issue twin server cert: %w", cerr)
 		}
@@ -272,8 +350,8 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 		// Deployment to the agent happens inside issueServerCertForTwin
 		// (it has the plaintext key right after generation; we do not
 		// want to round-trip the key through the encrypted column).
-		logger.Info("[TwinPKI] issued NEW server cert id=%d cn=%q for twin iface %d (local_id=%q)",
-			id, cn, targetInterfaceID, twinLocalID)
+		logger.Info("[TwinPKI] issued NEW server cert id=%d cn=%q for twin iface %d (local_id=%q, public_fqdn=%q)",
+			id, cn, targetInterfaceID, twinLocalID, nullStr(publicFQDN))
 	}
 
 	// Repoint PKI refs AND the local_id atomically. local_id is the
@@ -326,7 +404,7 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 // cloneIPSecPKIForInterface. The CA cert and CA key are byte-identical
 // between source and twin (verbatim CA clone), so the freshly-signed
 // twin cert validates on any client that trusts the cloned CA.
-func (g *Gateway) issueServerCertForTwin(ctx context.Context, db *sql.DB, caID int, cloneIfaceName, twinLocalID string) (int, string, error) {
+func (g *Gateway) issueServerCertForTwin(ctx context.Context, db *sql.DB, caID int, cloneIfaceName, twinLocalID, publicFQDN string) (int, string, error) {
 	// Load CA so we can sign the new cert.
 	ca, err := g.getIPSecCAByID(ctx, caID)
 	if err != nil {
@@ -341,15 +419,24 @@ func (g *Gateway) issueServerCertForTwin(ctx context.Context, db *sql.DB, caID i
 		return 0, "", fmt.Errorf("decrypt target CA key: %w", kerr)
 	}
 
-	// SAN: the IKE peer's cert must match its IKE identity. local_id is
-	// the IKE identity the server presents at IKE_AUTH; clients verify
-	// the server cert chain AND that the SAN/CN matches the configured
-	// remote-id. dns:<local_id> is the universal form that satisfies
-	// Windows IKEv2 (which uses Subject DN + SAN matching).
+	// SAN: include both the public_fqdn (so Windows -ServerAddress <fqdn>
+	// validates against this cert, profile RemoteAddress is sourced from
+	// agent_configurations.public_fqdn) AND the IKE local_id (so
+	// strongSwan's identity-match passes). Dedupe identical entries.
+	// dns:<value> covers both Windows Subject-DN/SAN matching and the
+	// strongSwan ID matching.
 	var sans []string
-	if twinLocalID != "" {
-		sans = append(sans, twinLocalID)
+	seen := map[string]bool{}
+	addSAN := func(v string) {
+		v = strings.TrimSpace(v)
+		if v == "" || seen[v] {
+			return
+		}
+		seen[v] = true
+		sans = append(sans, v)
 	}
+	addSAN(publicFQDN)
+	addSAN(twinLocalID)
 
 	cn := cloneIfaceName + "-server-v1"
 

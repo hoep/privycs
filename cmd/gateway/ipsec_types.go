@@ -122,8 +122,16 @@ type IPSecInterfaceStatus struct {
 
 // IPSecInterfaceOverlay contains overlay routing configuration
 type IPSecInterfaceOverlay struct {
-	OverlayProviderInterfaceID *int    `json:"overlay_provider_interface_id,omitempty" db:"overlay_provider_interface_id"`
-	OverlayRoutingPolicy       *string `json:"overlay_routing_policy,omitempty" db:"overlay_routing_policy"`
+	OverlayProviderInterfaceID *int `json:"overlay_provider_interface_id,omitempty" db:"overlay_provider_interface_id"`
+	// OverlayProviderVPNType identifies which protocol the linked
+	// provider interface speaks (wireguard|openvpn|ipsec). The frontend
+	// (e.g. ExitPoolConfigModal) needs this to dispatch the lookup of
+	// the provider to the right per-protocol API; without it the modal
+	// falls back to the client's own vpn_type and 404s when the client
+	// and the provider are on different protocols (the common case
+	// today: IPSec/OpenVPN shields with a WireGuard overlay pool).
+	OverlayProviderVPNType *string `json:"overlay_provider_vpn_type,omitempty" db:"overlay_provider_vpn_type"`
+	OverlayRoutingPolicy   *string `json:"overlay_routing_policy,omitempty" db:"overlay_routing_policy"`
 }
 
 // ============================================================================
@@ -537,6 +545,7 @@ type IPSecInterfaceResponse struct {
 
 	// Overlay
 	OverlayProviderInterfaceID *int    `json:"overlay_provider_interface_id,omitempty"`
+	OverlayProviderVPNType     *string `json:"overlay_provider_vpn_type,omitempty"`
 	OverlayRoutingPolicy       *string `json:"overlay_routing_policy,omitempty"`
 
 	// Timestamps

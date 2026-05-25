@@ -8,11 +8,18 @@ import BlogPostPage from './pages/BlogPostPage.vue'
 import IPv6TestPage from './pages/IPv6TestPage.vue'
 import AppPage from './pages/AppPage.vue'
 import AppVariantPage from './pages/AppVariantPage.vue'
+import PricingPage from './pages/PricingPage.vue'
 
 const routes = [
     { path: '/', component: LandingPage },
     { path: '/app', component: AppPage },
+    // /app/pricing MUST come before the /app/:os pattern so the
+    // dynamic-segment matcher doesn't swallow "pricing".
+    { path: '/app/pricing', component: PricingPage },
     { path: '/app/:os(android|windows|macos|linux)', component: AppVariantPage, props: true },
+    // Keep the old /pricing URL working for any external references
+    // we already published.
+    { path: '/pricing', redirect: '/app/pricing' },
     { path: '/blog', component: BlogPage },
     { path: '/blog/:slug', component: BlogPostPage, props: true },
     // Legacy German doc slugs → English (kept so old/external links

@@ -876,8 +876,23 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 		logger.Warning("Failed to add veth subnet route: %v (%s)", err, string(output))
 	}
 
-	// Step 2: Pin pushed-DNS server IPs as /32 routes via their main-table
-	// egress device. Always present, independent of Bypass entries.
+	// Step 2a: Clean up legacy cross-agent DNS DNAT rules. Earlier builds
+	// of this agent (1414–1420) installed a PREROUTING DNAT that redirected
+	// `<push_dns_ip>:53` to `127.0.0.1:53`. That design assumed a local
+	// dnsmasq on every agent — which is not the case (only the gateway
+	// host runs dnsmasq). Result: queries were silently dropped at 127.0.0.1.
+	// We now route DNS through the eth1 backhaul to privycs-dev's dnsmasq
+	// (pinPushedDNSRoutes step 2b with via-fix + POSTROUTING MASQ). This
+	// cleanup removes any stale DNAT rules so they don't shadow the new
+	// path. No-op if the rule never existed.
+	w.cleanupCrossAgentDNSDNAT(pinnedDNS)
+
+	// Step 2b: Pin pushed-DNS server IPs as /32 routes via their main-table
+	// egress device — including the `via <next-hop>` token so L3-routed
+	// backhauls (e.g. edge2' eth1 → privycs-dev) deliver correctly.
+	// Also installs a POSTROUTING MASQ on the egress dev for the DNS-IP
+	// destination so the response can find its way back through the same
+	// backhaul (return-path SNAT). Always present, independent of Bypass.
 	w.pinPushedDNSRoutes(table, pinnedDNS)
 
 	// Step 3: Add default route via veth gateway (must be AFTER the DNS pins
@@ -946,6 +961,76 @@ func parsePinnedDNS(raw interface{}) []string {
 	return nil
 }
 
+// ensureCrossAgentDNSDNAT installs PREROUTING DNAT rules for pushed DNS
+// server IPs that don't live on this agent. The default DNS-pin path
+// (pinPushedDNSRoutes below) works only when the DNS IP is local to the
+// host — e.g. 10.100.10.150 IS a local IP on privycs-dev so a
+// `10.100.10.150 dev lo scope link` pin keeps DNS queries on-box. On a
+// twin-clone agent (edge2) the same IP routes via `eth0` toward
+// the public internet, where a RFC1918 destination drops at the first
+// hop. The DNAT shortcut catches dst=<dnsIP> port 53 on PREROUTING and
+// rewrites it to 127.0.0.1:53 so the agent's local dnsmasq answers
+// regardless of which host the operator picked as the DNS server in
+// the interface config.
+//
+// Locality probe via `ip route get`: if the result starts with
+// "local " the host owns the IP and DNAT is unnecessary. Otherwise
+// the rule is installed for both UDP and TCP/53 (DNS over TCP needed
+// for responses >512 B or zone transfers). Idempotent.
+//
+// This is the cross-agent counterpart of the existing per-veth
+// REDIRECT-to-5353 path (overlay_startup.go / ovpn_overlay_health_
+// recovery.go) which catches outbound DNS leaving the exit namespace —
+// here we instead catch the inbound DNS *before* it would leave the
+// agent at all.
+// cleanupCrossAgentDNSDNAT is the deprecated-helper-replacement for
+// ensureCrossAgentDNSDNAT below. The DNAT-to-127.0.0.1:53 design assumed
+// every agent has a local dnsmasq listening on lo — false (only the
+// gateway host runs dnsmasq). The new architecture routes DNS through
+// the eth1 backhaul to the gateway's dnsmasq via pinPushedDNSRoutes
+// (with via-token preservation + POSTROUTING MASQ). This function only
+// REMOVES any stale PREROUTING DNAT / REDIRECT rules left over from the
+// previous design, so they don't continue silently dropping traffic.
+// Idempotent: missing rules are a no-op.
+func (w *WebSocketAgent) cleanupCrossAgentDNSDNAT(dnsIPs []string) {
+	for _, raw := range dnsIPs {
+		ip := strings.TrimSpace(raw)
+		if ip == "" {
+			continue
+		}
+		if idx := strings.Index(ip, "/"); idx != -1 {
+			ip = ip[:idx]
+		}
+		isV6 := strings.Contains(ip, ":")
+		ipt := "iptables"
+		if isV6 {
+			ipt = "ip6tables"
+		}
+		for _, proto := range []string{"udp", "tcp"} {
+			// Drop legacy DNAT-to-127.0.0.1:53 rule. The -D form silently
+			// returns non-zero when the rule doesn't exist — that's the
+			// idempotent case, so we don't log errors.
+			_ = execCommand(ipt, "-t", "nat", "-D", "PREROUTING",
+				"-d", ip, "-p", proto, "--dport", "53",
+				"-j", "DNAT", "--to-destination", "127.0.0.1:53").Run() // #nosec G204
+			// Drop legacy REDIRECT-to-port-53 rule.
+			_ = execCommand(ipt, "-t", "nat", "-D", "PREROUTING",
+				"-d", ip, "-p", proto, "--dport", "53",
+				"-j", "REDIRECT", "--to-port", "53").Run() // #nosec G204
+		}
+		logger.Info("cleanupCrossAgentDNSDNAT: removed any stale %s PREROUTING DNAT/REDIRECT for %s (now using backhaul-pin via pinPushedDNSRoutes)", ipt, ip)
+	}
+}
+
+// ensureCrossAgentDNSDNAT is the kept-name legacy entry-point for
+// `ipsec_commands.go` and any other caller that may still reference it.
+// All it does now is forward to the cleanup helper. The DNAT-installation
+// code has been removed wholesale — see cleanupCrossAgentDNSDNAT docstring
+// for why.
+func (w *WebSocketAgent) ensureCrossAgentDNSDNAT(dnsIPs []string) {
+	w.cleanupCrossAgentDNSDNAT(dnsIPs)
+}
+
 // pinPushedDNSRoutes installs /32 (IPv4) or /128 (IPv6) host routes for each
 // pushed DNS server IP into the per-client routing table. The egress device
 // is resolved from the host's main routing table — whichever local interface
@@ -989,13 +1074,30 @@ func (w *WebSocketAgent) pinPushedDNSRoutes(table string, dnsIPs []string) {
 			logger.Warning("pinPushedDNSRoutes: cannot resolve egress dev for %s in main table: %v — skipping", ip, err)
 			continue
 		}
-		// Walk tokens and take the value after "dev".
+		// Walk tokens and take the value after "dev" AND "via". The next-hop
+		// (`via X.X.X.X`) is critical for the L3-routed case where the DNS
+		// server IP isn't on the same L2 segment as the local egress dev.
+		// Example on edge2: main table holds
+		//   10.100.10.0/24 via 10.100.11.254 dev eth1
+		// `ip route get 10.100.10.150` then returns
+		//   10.100.10.150 via 10.100.11.254 dev eth1 src ...
+		// Pinning only `dev eth1` (without the `via`) writes a scope-link
+		// route which the kernel interprets as "10.100.10.150 is on the
+		// same L2 segment as eth1" → kernel ARPs for it on eth1 → resolves
+		// to nothing → DNS query silently drops. Preserving the `via`
+		// keeps the next-hop semantics intact and the pin actually delivers.
+		// For the same-host case (10.100.10.150 on lo on privycs-dev), the
+		// `ip route get` output is `local 10.100.10.150 dev lo src ...` with
+		// no `via` — and `dev lo` alone is correct, no next-hop needed.
 		toks := strings.Fields(string(getOut))
 		dev := ""
+		via := ""
 		for i, tok := range toks {
-			if tok == "dev" && i+1 < len(toks) {
+			if tok == "dev" && i+1 < len(toks) && dev == "" {
 				dev = toks[i+1]
-				break
+			}
+			if tok == "via" && i+1 < len(toks) && via == "" {
+				via = toks[i+1]
 			}
 		}
 		if dev == "" {
@@ -1013,16 +1115,62 @@ func (w *WebSocketAgent) pinPushedDNSRoutes(table string, dnsIPs []string) {
 
 		// Install the /32 route into the per-client table. Use `replace`
 		// so the call is idempotent across re-setup (no add-then-fail).
+		// When `via` was captured, include it so the kernel sends to the
+		// proper next-hop instead of treating dev as a scope-link segment.
 		addArgs := append([]string{}, family...)
-		addArgs = append(addArgs, "route", "replace", hostCIDR, "dev", dev, "table", table)
+		addArgs = append(addArgs, "route", "replace", hostCIDR)
+		if via != "" {
+			addArgs = append(addArgs, "via", via)
+		}
+		addArgs = append(addArgs, "dev", dev, "table", table)
 		addCmd := execCommand("ip", addArgs...) // #nosec G204
 		if output, err := addCmd.CombinedOutput(); err != nil {
-			logger.Warning("pinPushedDNSRoutes: replace %s dev %s table %s failed: %v (%s)",
-				hostCIDR, dev, table, err, string(output))
+			logger.Warning("pinPushedDNSRoutes: replace %s%s dev %s table %s failed: %v (%s)",
+				hostCIDR, viaTraceFragment(via), dev, table, err, string(output))
 			continue
 		}
-		logger.Debug("pinPushedDNSRoutes: pinned %s dev %s in table %s", hostCIDR, dev, table)
+		logger.Info("pinPushedDNSRoutes: pinned %s%s dev %s in table %s", hostCIDR, viaTraceFragment(via), dev, table)
+
+		// Companion MASQUERADE on the backhaul egress interface. Without
+		// this, the query egresses with src=<VIP-pool-IP> (e.g. 10.101.126.x)
+		// which the receiving host (privycs-dev) has no return route for —
+		// the response gets dropped. Source-NAT-rewriting on the way out
+		// makes the receiver see edge2' own interface IP, which it
+		// already knows how to route back to. Conntrack does the
+		// reverse-translation on the response. Idempotent (-C check).
+		// Scoped tightly: only traffic destined to THIS DNS IP, on the
+		// backhaul interface, gets masqueraded. No catch-all NAT exposure.
+		ipt := "iptables"
+		if isV6 {
+			ipt = "ip6tables"
+		}
+		checkMasq := execCommand(ipt, "-t", "nat", "-C", "POSTROUTING",
+			"-d", ip, "-o", dev, "-j", "MASQUERADE") // #nosec G204
+		if checkMasq.Run() == nil {
+			logger.Info("pinPushedDNSRoutes: %s POSTROUTING MASQ -d %s -o %s already present", ipt, ip, dev)
+		} else {
+			addMasq := execCommand(ipt, "-t", "nat", "-A", "POSTROUTING",
+				"-d", ip, "-o", dev, "-j", "MASQUERADE") // #nosec G204
+			if output, err := addMasq.CombinedOutput(); err != nil {
+				logger.Warning("pinPushedDNSRoutes: %s -A POSTROUTING MASQ failed for %s/%s: %v (%s)",
+					ipt, ip, dev, err, string(output))
+			} else {
+				logger.Info("pinPushedDNSRoutes: installed %s POSTROUTING MASQ -d %s -o %s (return-path SNAT for VIP-pool DNS queries)",
+					ipt, ip, dev)
+			}
+		}
 	}
+}
+
+// viaTraceFragment formats the next-hop token for a log message, returning
+// " via X.X.X.X" when via is non-empty and the empty string otherwise.
+// Keeps the pinPushedDNSRoutes log lines readable for both same-link and
+// next-hop-routed cases.
+func viaTraceFragment(via string) string {
+	if via == "" {
+		return ""
+	}
+	return " via " + via
 }
 
 // calculateVethSubnet calculates the veth subnet from a gateway IP using global config
@@ -2730,6 +2878,55 @@ func (w *WebSocketAgent) ensureVIPSubnetMasqueradeIPv6(ipv6VIP string) error {
 	return nil
 }
 
+// ensureVPNPoolMasqueradeIPv6 ensures pool-wide ip6tables MASQUERADE for
+// a VPN server interface's IPv6 virtual-IP pool. Called at interface
+// start (both IPSec and OpenVPN) so the rule exists BEFORE the first
+// client connects -- previously NAT was only created lazily by
+// ensureVIPSubnetMasqueradeIPv6 once a client with an actual v6 VIP
+// completed its overlay-routing setup, which left freshly-deployed
+// twins with no v6 NAT until the first client connected (observable as
+// "tunnel up but whatismyip shows home IPv6" on the twin until the
+// first lucky client triggered the lazy installer).
+//
+// Two-rule structure mirrors ensureVIPSubnetMasqueradeIPv6:
+//  1. RETURN for overlay veth output (v0-*) so pre-MASQUERADE does not
+//     rewrite packets entering an overlay-exit namespace.
+//  2. MASQUERADE without -o catch-all for the IPSec/xfrm-decapsulated
+//     path on Proxmox LXC where the output interface is not set when
+//     packets traverse nat POSTROUTING.
+func (w *WebSocketAgent) ensureVPNPoolMasqueradeIPv6(poolCIDR string) error {
+	poolCIDR = strings.TrimSpace(poolCIDR)
+	if poolCIDR == "" || !strings.Contains(poolCIDR, ":") {
+		return nil
+	}
+
+	// Rule 1: RETURN for overlay veth.
+	checkReturn := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING",
+		"-s", poolCIDR, "-o", "v0-+", "-j", "RETURN") // #nosec G204
+	if checkReturn.Run() != nil {
+		addReturn := execCommand("ip6tables", "-t", "nat", "-I", "POSTROUTING", "1",
+			"-s", poolCIDR, "-o", "v0-+", "-j", "RETURN") // #nosec G204
+		if output, err := addReturn.CombinedOutput(); err != nil {
+			return fmt.Errorf("ip6tables RETURN for %s (v0-*) failed: %w (%s)", poolCIDR, err, string(output))
+		}
+		logger.Info("[IPSecPoolMasqV6] RETURN for %s on v0-* installed", poolCIDR)
+	}
+
+	// Rule 2: MASQUERADE catch-all.
+	checkMasq := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING",
+		"-s", poolCIDR, "-j", "MASQUERADE") // #nosec G204
+	if checkMasq.Run() == nil {
+		return nil
+	}
+	addMasq := execCommand("ip6tables", "-t", "nat", "-A", "POSTROUTING",
+		"-s", poolCIDR, "-j", "MASQUERADE") // #nosec G204
+	if output, err := addMasq.CombinedOutput(); err != nil {
+		return fmt.Errorf("ip6tables MASQUERADE for %s failed: %w (%s)", poolCIDR, err, string(output))
+	}
+	logger.Info("[IPSecPoolMasqV6] MASQUERADE for %s installed", poolCIDR)
+	return nil
+}
+
 // getIPv6VIPSubnet derives the IPv6 subnet from a VIP address by querying
 // the strongSwan pool configuration for the actual prefix length.
 // Falls back to /112 only if the pool cannot be determined.
@@ -3004,7 +3201,14 @@ func (w *WebSocketAgent) listOverlayClientRoutingCommand(args map[string]interfa
 			if !strings.HasPrefix(tableName, "overlay_client_") && !strings.HasPrefix(tableName, "xproto_client_") {
 				continue
 			}
-			if _, exists := tables[tableName]; exists {
+			// Key by name+family so v4 and v6 entries for the same table
+			// coexist in the report. The previous name-only key let the
+			// v4 iteration claim the slot and silently dropped every v6
+			// route — making it look like overlay tables had no v6 default
+			// even when the kernel actually held one. That false negative
+			// led us to chase a phantom IPv6 bug; the bug was here.
+			tableKey := tableName + ":" + family
+			if _, exists := tables[tableKey]; exists {
 				continue
 			}
 			// Query the table body so the gateway can see what the
@@ -3018,7 +3222,7 @@ func (w *WebSocketAgent) listOverlayClientRoutingCommand(args map[string]interfa
 			}
 			bodyOut, _ := bodyCmd.Output()
 			body := strings.TrimSpace(string(bodyOut))
-			tables[tableName] = map[string]interface{}{
+			tables[tableKey] = map[string]interface{}{
 				"name":    tableName,
 				"family":  "ipv" + family,
 				"body":    body,
@@ -3031,6 +3235,41 @@ func (w *WebSocketAgent) listOverlayClientRoutingCommand(args map[string]interfa
 		tableList = append(tableList, t)
 	}
 	result["tables"] = tableList
+
+	// iptables nat PREROUTING + OUTPUT dumps with packet counters so we can
+	// see live whether the cross-agent DNS-DNAT rules are actually being
+	// hit. Needed to debug the IPSec/xfrm case where it's unclear whether
+	// post-decap inner packets re-enter PREROUTING. Counters in hex via -x.
+	natDumps := map[string]string{}
+	for _, fam := range []struct {
+		name string
+		tool string
+	}{
+		{"ipv4_nat_prerouting", "iptables"},
+		{"ipv6_nat_prerouting", "ip6tables"},
+	} {
+		out, err := execCommand(fam.tool, "-t", "nat", "-L", "PREROUTING", "-nvx", "--line-numbers").Output() // #nosec G204
+		if err != nil {
+			natDumps[fam.name] = fmt.Sprintf("error: %v", err)
+			continue
+		}
+		natDumps[fam.name] = strings.TrimSpace(string(out))
+	}
+	for _, fam := range []struct {
+		name string
+		tool string
+	}{
+		{"ipv4_nat_output", "iptables"},
+		{"ipv6_nat_output", "ip6tables"},
+	} {
+		out, err := execCommand(fam.tool, "-t", "nat", "-L", "OUTPUT", "-nvx", "--line-numbers").Output() // #nosec G204
+		if err != nil {
+			natDumps[fam.name] = fmt.Sprintf("error: %v", err)
+			continue
+		}
+		natDumps[fam.name] = strings.TrimSpace(string(out))
+	}
+	result["nat_chains"] = natDumps
 
 	executionMs := time.Since(startTime).Milliseconds()
 	result["execution_time_ms"] = executionMs

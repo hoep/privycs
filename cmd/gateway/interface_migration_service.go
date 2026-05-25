@@ -440,12 +440,15 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 		return fmt.Errorf("failed to copy interface: %w", err)
 	}
 
-	// Re-point overlay_provider_interface_id if a target provider was specified
-	if req.TargetOverlayProviderID > 0 {
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
-			req.TargetOverlayProviderID, targetInterfaceID)
-		logger.Info("[MigrationService] Re-pointed overlay provider to %d for interface %d", req.TargetOverlayProviderID, targetInterfaceID)
-	}
+	// Re-point overlay_provider_interface_id via the shared heuristic:
+	// user override > auto-match on target agent > NULL. The bulk INSERT
+	// above copied the source's value verbatim, which on a cross-agent
+	// twin would leave a dangling reference to an interface that lives
+	// on the source agent.
+	ms.applyTwinOverlayProvider(ctx, db,
+		"wireguard_interfaces", req.InterfaceID,
+		"wireguard_interfaces", targetInterfaceID,
+		req.TargetAgentID, req.TargetOverlayProviderID)
 
 	// Apply address overrides for clone mode
 	if req.Mode == "clone" && (req.AddressOverride != "" || req.IPv6AddressOverride != "") {
@@ -661,6 +664,46 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 	if err := ms.deployWireguardToAgent(ctx, db, req.SourceAgentID, req.TargetAgentID, targetInterfaceID, req.IncludeOverlayProviders); err != nil {
 		ms.rollbackWireguard(ctx, db, rb)
 		return fmt.Errorf("failed to deploy to target agent: %w", err)
+	}
+
+	// Defensive trigger of the overlay-routing engine for each cloned
+	// WG peer that already has a routing_provider_peer_id set. WG
+	// usually gets away without this because freshly-cloned peers are
+	// disconnected and the per-peer setup_overlay_client_routing fires
+	// at first Connect (via websocket_peer_connected_handler). But the
+	// edge case where a cloned peer keeps its provider (in-agent
+	// migration -- not cross-agent, where remapClientRoutingRules
+	// already NULLs the provider) would otherwise rely on a future
+	// reconnect to install ip rules. Mirrors the OpenVPN/IPSec branches
+	// added above so the three protocols converge on the same
+	// post-migration contract: clones are routing-ready before the
+	// first reconnect, not after it.
+	ms.updateJobProgress(job.ID, 80, "Triggering overlay-routing engine for cloned WG peers...")
+	{
+		rows, err := db.QueryContext(ctx, `
+			SELECT prr.peer_id, prr.routing_provider_peer_id
+			FROM peer_routing_rules prr
+			JOIN wireguard_peers p ON p.id = prr.peer_id
+			WHERE p.interface_id = $1
+			  AND prr.routing_provider_peer_id IS NOT NULL
+			  AND prr.enabled = true`, targetInterfaceID)
+		if err == nil {
+			type pair struct{ peer, exit int }
+			var pairs []pair
+			for rows.Next() {
+				var p pair
+				if rows.Scan(&p.peer, &p.exit) == nil && p.peer > 0 && p.exit > 0 {
+					pairs = append(pairs, p)
+				}
+			}
+			_ = rows.Close()
+			for _, p := range pairs {
+				ms.gateway.triggerRoutingUpdate(ctx, p.peer, p.exit, targetInterfaceID)
+			}
+			if len(pairs) > 0 {
+				logger.Info("[MigrationService] Triggered overlay-routing update for %d cloned WG peer/exit pairs", len(pairs))
+			}
+		}
 	}
 
 	ms.updateJobProgress(job.ID, 85, "Interface deployed and running on target agent")
@@ -1108,12 +1151,38 @@ func (ms *MigrationService) previewOpenVPN(ctx context.Context, db *sql.DB, req 
 // caller's NameOverride when set, otherwise the source interface's own
 // name (which is fine, since the clone lives on a different agent).
 // table is a fixed protocol-specific interface table — no injection.
+// migrationTargetName returns the interface_name for the clone row.
+// Without an explicit NameOverride it reuses the source name; that
+// works for cross-agent twins (source and clone live on different
+// agents so UNIQUE(agent_id, interface_name) does not fire), but
+// breaks the second time around if a previous twin under the same
+// name is still in the target agent's namespace -- the INSERT then
+// raises pq: duplicate key value, the migration aborts with a raw
+// PG error and the operator is left without a clean retry path.
+// To make the failure mode survivable, we probe the target table
+// for the auto-derived name and, on collision, append "-2", "-3", ...
+// until we find a free slot. NameOverride still wins verbatim so
+// the operator can pick whatever they want.
 func (ms *MigrationService) migrationTargetName(ctx context.Context, db *sql.DB, req MigrationRequest, table string) string {
 	if n := strings.TrimSpace(req.NameOverride); n != "" {
 		return n
 	}
-	var name string
-	_ = db.QueryRowContext(ctx, "SELECT interface_name FROM "+table+" WHERE id = $1", req.InterfaceID).Scan(&name)
+	var base string
+	_ = db.QueryRowContext(ctx, "SELECT interface_name FROM "+table+" WHERE id = $1", req.InterfaceID).Scan(&base)
+	if base == "" {
+		return base
+	}
+	name := base
+	for i := 2; i < 100; i++ {
+		var exists int
+		_ = db.QueryRowContext(ctx,
+			"SELECT 1 FROM "+table+" WHERE agent_id = $1 AND interface_name = $2 LIMIT 1",
+			req.TargetAgentID, name).Scan(&exists)
+		if exists == 0 {
+			return name
+		}
+		name = fmt.Sprintf("%s-%d", base, i)
+	}
 	return name
 }
 
@@ -1156,12 +1225,14 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 		return fmt.Errorf("failed to copy OpenVPN interface: %w", err)
 	}
 
-	// Re-point overlay_provider_interface_id if a target provider was specified
-	if req.TargetOverlayProviderID > 0 {
-		_, _ = db.ExecContext(ctx, `UPDATE openvpn_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
-			req.TargetOverlayProviderID, targetInterfaceID)
-		logger.Info("[MigrationService] Re-pointed OpenVPN overlay provider to %d", req.TargetOverlayProviderID)
-	}
+	// Re-point overlay_provider_interface_id via shared heuristic
+	// (see applyTwinOverlayProvider). Replaces the previous explicit-
+	// override-only path which left cross-agent dangling refs when the
+	// operator did not pre-pick a provider in the twin dialog.
+	ms.applyTwinOverlayProvider(ctx, db,
+		"openvpn_interfaces", req.InterfaceID,
+		"openvpn_interfaces", targetInterfaceID,
+		req.TargetAgentID, req.TargetOverlayProviderID)
 
 	ms.updateJobProgress(job.ID, 25, "Copying clients...")
 
@@ -1190,6 +1261,17 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 		_ = db.QueryRowContext(ctx, `SELECT agent_id FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID).Scan(&srcAgentID)
 		ms.reEncryptOpenVPNKeysForTargetAgent(ctx, db, srcAgentID, req.TargetAgentID, targetInterfaceID)
 	}
+
+	// Mirror the WG-side copyPeerBypassNetworks for the openvpn_client_id
+	// branch of peer_bypass_networks. Without this, every cloned OpenVPN
+	// overlay_clients client started its life on the twin with ZERO
+	// excluded networks (the table rows were only created against the
+	// SOURCE client id and the twin's client.id had no matching rows).
+	// The CCD-updater then computed an empty route-set, the agent pushed
+	// only a bare DNS host route, and the resulting tunnel was up but
+	// carried no default-route redirect — exactly the "whatismyip = home
+	// IP" symptom on the powerhouse clone.
+	ms.copyOpenVPNClientBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID)
 
 	// Re-home the clone's interface subnet + client IPs onto the
 	// address override (host part preserved). Must run before deploy.
@@ -1228,6 +1310,41 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_clients WHERE interface_id = $1`, targetInterfaceID)
 		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, targetInterfaceID)
 		return fmt.Errorf("failed to deploy OpenVPN: %w", err)
+	}
+
+	// Trigger the overlay-routing engine for each cloned client so the
+	// agent writes a proper CCD on disk (redirect-gateway def1, IPv6
+	// ::/0 push, DNS host route, excluded/bypass routes). Without this
+	// the twin clients had a complete openvpn_clients row + a complete
+	// peer_bypass_networks set (after H1) but the agent's ccd/ dir
+	// stayed empty -- the existing twin-deploy only writes a CCD when
+	// the raw push_routes/iroute columns are non-empty, which they
+	// aren't for overlay_clients (the routes are computed at runtime
+	// from the bypass set + interface defaults).
+	// triggerExcludedNetworkCCDUpdate is the same code path the normal
+	// "add client" UI flow takes, so the result is bit-identical to a
+	// freshly-created client. Best-effort per client: a failing CCD
+	// update is logged but does not roll back the migration.
+	ms.updateJobProgress(job.ID, 80, "Triggering overlay-routing engine for cloned clients...")
+	{
+		rows, err := db.QueryContext(ctx,
+			"SELECT id FROM openvpn_clients WHERE interface_id = $1", targetInterfaceID)
+		if err == nil {
+			var clonedIDs []int
+			for rows.Next() {
+				var id int
+				if rows.Scan(&id) == nil {
+					clonedIDs = append(clonedIDs, id)
+				}
+			}
+			_ = rows.Close()
+			for _, cid := range clonedIDs {
+				ms.gateway.triggerExcludedNetworkCCDUpdate(ctx, cid)
+			}
+			if len(clonedIDs) > 0 {
+				logger.Info("[MigrationService] Triggered overlay-routing/CCD update for %d cloned OpenVPN clients", len(clonedIDs))
+			}
+		}
 	}
 
 	ms.updateJobProgress(job.ID, 85, "OpenVPN deployed successfully")
@@ -1314,18 +1431,24 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 	}
 
 	// Load the full interface config + PKI from the migrated row.
-	var name, role, mode, protocol, serverNetwork, cipher string
+	// server_network_ipv6 is non-optional for dual-stack twins -- without
+	// it the agent generator's `if sn6, ok := args["server_network_ipv6"]`
+	// branch is silently skipped and the generated ovnShield2.conf ends
+	// up IPv4-only (no ifconfig-ipv6, no tun-ipv6, no IPv6 pool), so
+	// clients connect but receive no v6 address and route nothing v6.
+	var name, role, mode, protocol, serverNetwork, serverNetworkIPv6, cipher string
 	var listenPort int
 	var caID sql.NullInt64
 	var serverCert, serverKeyEnc, dhParams, tlsAuthKey sql.NullString
 	var pushDNS pq.StringArray
 	err := db.QueryRowContext(ctx, `
 		SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(interface_mode, 'server'),
-		       COALESCE(protocol, 'udp'), COALESCE(server_network, ''), COALESCE(cipher, 'AES-256-GCM'),
+		       COALESCE(protocol, 'udp'), COALESCE(server_network, ''), COALESCE(server_network_ipv6, ''),
+		       COALESCE(cipher, 'AES-256-GCM'),
 		       COALESCE(listen_port, 1194), ca_id, server_cert, server_key_encrypted,
 		       dh_params, tls_auth_key, push_dns
 		  FROM openvpn_interfaces WHERE id = $1`, interfaceID,
-	).Scan(&name, &role, &mode, &protocol, &serverNetwork, &cipher, &listenPort,
+	).Scan(&name, &role, &mode, &protocol, &serverNetwork, &serverNetworkIPv6, &cipher, &listenPort,
 		&caID, &serverCert, &serverKeyEnc, &dhParams, &tlsAuthKey, &pushDNS)
 	if err != nil {
 		return fmt.Errorf("load openvpn interface %d: %w", interfaceID, err)
@@ -1365,7 +1488,10 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 	}
 
 	// Step 2: create the interface — use_existing_ca, the PKI is now on disk.
-	if _, err := g.SendCommandAndWait(agentID, "openvpn_create_interface", map[string]interface{}{
+	// server_network_ipv6 MUST be passed when the twin row has it;
+	// otherwise the agent generator skips the entire IPv6 branch and the
+	// deployed ovnShield2.conf is IPv4-only.
+	createArgs := map[string]interface{}{
 		"interface_name":  name,
 		"interface_role":  role,
 		"interface_mode":  mode,
@@ -1376,7 +1502,11 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 		"cipher":          cipher,
 		"use_existing_ca": true,
 		"ca_id":           caID.Int64,
-	}, 60*time.Second); err != nil {
+	}
+	if serverNetworkIPv6 != "" {
+		createArgs["server_network_ipv6"] = serverNetworkIPv6
+	}
+	if _, err := g.SendCommandAndWait(agentID, "openvpn_create_interface", createArgs, 60*time.Second); err != nil {
 		return fmt.Errorf("create openvpn interface on agent: %w", err)
 	}
 
@@ -1514,12 +1644,15 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 		return fmt.Errorf("failed to copy IPSec interface: %w", err)
 	}
 
-	// Re-point overlay_provider_interface_id if a target provider was specified
-	if req.TargetOverlayProviderID > 0 {
-		_, _ = db.ExecContext(ctx, `UPDATE ipsec_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
-			req.TargetOverlayProviderID, targetInterfaceID)
-		logger.Info("[MigrationService] Re-pointed IPSec overlay provider to %d", req.TargetOverlayProviderID)
-	}
+	// Re-point overlay_provider_interface_id via shared heuristic
+	// (see applyTwinOverlayProvider). Replaces the previous explicit-
+	// override-only path; cross-agent dangling refs were the silent
+	// "tunnel up but whatismyip shows home IP" symptom on cloned
+	// overlay_clients interfaces.
+	ms.applyTwinOverlayProvider(ctx, db,
+		"ipsec_interfaces", req.InterfaceID,
+		"ipsec_interfaces", targetInterfaceID,
+		req.TargetAgentID, req.TargetOverlayProviderID)
 
 	ms.updateJobProgress(job.ID, 25, "Copying connections...")
 
@@ -1610,6 +1743,35 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 		return fmt.Errorf("failed to deploy IPSec: %w", err)
 	}
 
+	// Trigger overlay-routing engine for each cloned IPSec connection so
+	// per-connection swanctl TS overrides + agent-side ip rules are
+	// installed. Bug B (Build #2438) already copies ipsec_bypass_networks
+	// rows for the clone; this is the missing step that pushes them
+	// through to the agent. syncIPSecBypassNetworksToAgent is the same
+	// code path the normal bypass-network add/update API takes.
+	// Best-effort per connection: a failure is logged, not fatal.
+	ms.updateJobProgress(job.ID, 80, "Triggering overlay-routing engine for cloned IPSec connections...")
+	{
+		rows, err := db.QueryContext(ctx,
+			"SELECT id FROM ipsec_connections WHERE interface_id = $1", targetInterfaceID)
+		if err == nil {
+			var clonedIDs []int
+			for rows.Next() {
+				var id int
+				if rows.Scan(&id) == nil {
+					clonedIDs = append(clonedIDs, id)
+				}
+			}
+			_ = rows.Close()
+			for _, cid := range clonedIDs {
+				ms.gateway.syncIPSecBypassNetworksToAgent(ctx, cid)
+			}
+			if len(clonedIDs) > 0 {
+				logger.Info("[MigrationService] Triggered overlay-routing/bypass sync for %d cloned IPSec connections", len(clonedIDs))
+			}
+		}
+	}
+
 	ms.updateJobProgress(job.ID, 85, "IPSec deployed successfully")
 	return nil
 }
@@ -1656,6 +1818,37 @@ func (ms *MigrationService) copyEnrollmentTokens(ctx context.Context, db *sql.DB
 }
 
 // copyPeerBypassNetworks copies bypass network rules for overlay_clients peers
+// copyOpenVPNClientBypassNetworks mirrors copyPeerBypassNetworks for the
+// OpenVPN side of the peer_bypass_networks table. The table is shared by
+// WG (peer_id), OpenVPN (openvpn_client_id) and IPSec (its own
+// ipsec_bypass_networks table); the WG helper below only handled
+// peer_id. Without this OpenVPN twin clients had ZERO bypass/excluded
+// networks after migration, the CCD updater computed an empty
+// route-set, and the resulting tunnel had no redirect-gateway push —
+// observable as "tunnel up, whatismyip = home IP" on the cloned
+// powerhouse client. Join key is certificate_cn, the OpenVPN equivalent
+// of WG's public_key (every cloned client carries the source cert
+// verbatim by design, so the CN matches across agents).
+func (ms *MigrationService) copyOpenVPNClientBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	result, err := db.ExecContext(ctx, `
+		INSERT INTO peer_bypass_networks
+			(openvpn_client_id, network, enabled, priority, network_type, created_at)
+		SELECT new_client.id, pbn.network, pbn.enabled, pbn.priority, pbn.network_type,
+			CURRENT_TIMESTAMP
+		FROM peer_bypass_networks pbn
+		JOIN openvpn_clients old_client ON pbn.openvpn_client_id = old_client.id
+		JOIN openvpn_clients new_client ON new_client.certificate_cn = old_client.certificate_cn
+			AND new_client.interface_id = $1
+		WHERE old_client.interface_id = $2
+		ON CONFLICT DO NOTHING`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		logger.Info("[MigrationService] WARNING: Failed to copy OpenVPN client bypass networks: %v", err)
+	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		logger.Info("[MigrationService] Copied %d OpenVPN client bypass/excluded networks", affected)
+	}
+}
+
 func (ms *MigrationService) copyPeerBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	result, err := db.ExecContext(ctx, `
 		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type, created_at)
@@ -2377,5 +2570,142 @@ func (ms *MigrationService) rehomeIPSecClone(ctx context.Context, db *sql.DB, re
 		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool_ipv6", "id", targetInterfaceID, oldP, newP, "cidr")
 		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] IPSec clone %d: re-homed IPv6 %s* -> %s*", targetInterfaceID, oldP, newP)
+	}
+}
+
+// resolveTwinOverlayProvider picks the overlay-provider interface id the
+// cloned interface should reference on the target agent. The bulk INSERT
+// in each migrateXxx() copies the source's overlay_provider_interface_id
+// verbatim, which after a cross-agent twin leaves a dangling reference
+// to a row that lives on the *source* agent: traffic on the clone tries
+// to route via an exit pool that does not exist on its host -> tunnel
+// stays up but no packets find an egress (observed as
+// "whatismyip shows home IP" on ovnShield2 / ipsShield2).
+//
+// Priority of resolution:
+//
+//  1. Explicit user override -- req.TargetOverlayProviderID set in the
+//     migration request from the UI's twin-dialog.
+//  2. Auto-match -- look on the target agent for an interface with
+//     interface_role='overlay_providers' and a matching protocol family.
+//     If exactly one exists, use it; if many exist, refuse to guess.
+//  3. None -- source has no overlay-provider at all (regular non-overlay
+//     interface). No remap needed.
+//
+// Returns (resolvedID, decision). The decision string is reflected in
+// the migration log so the operator can see how the choice was made,
+// and in the future surfaced in the preview-API for the UI.
+//
+// decision values:
+//   - "explicit"      operator-set in the request
+//   - "auto-matched"  exactly one candidate on target agent
+//   - "none-needed"   source has no overlay-provider
+//   - "no-match"      source has one, but target agent has none of that
+//     protocol -- target_interface.overlay_provider_id
+//     must be set to NULL by the caller
+//   - "ambiguous"     target agent has multiple candidates -- caller
+//     should NULL the column and emit an operator hint
+//   - "query-error"   DB error reading source or target lists
+func (ms *MigrationService) resolveTwinOverlayProvider(
+	ctx context.Context, db *sql.DB,
+	sourceTable string,
+	sourceInterfaceID int,
+	targetAgentID string,
+	userOverride int,
+) (resolvedID int, decision string) {
+	if userOverride > 0 {
+		return userOverride, "explicit"
+	}
+
+	var srcProviderID sql.NullInt64
+	var srcProviderVPNType sql.NullString
+	if err := db.QueryRowContext(ctx,
+		"SELECT overlay_provider_interface_id, overlay_provider_vpn_type FROM "+sourceTable+" WHERE id = $1",
+		sourceInterfaceID).Scan(&srcProviderID, &srcProviderVPNType); err != nil {
+		return 0, "query-error"
+	}
+	if !srcProviderID.Valid || srcProviderID.Int64 == 0 {
+		return 0, "none-needed"
+	}
+
+	providerVPNType := ""
+	if srcProviderVPNType.Valid {
+		providerVPNType = strings.ToLower(strings.TrimSpace(srcProviderVPNType.String))
+	}
+
+	// Map vpn_type -> provider-side interface table.
+	// "amneziawg" lives in wireguard_interfaces.
+	var providerTable string
+	switch providerVPNType {
+	case "wireguard", "amneziawg", "":
+		providerTable = "wireguard_interfaces"
+	case "openvpn":
+		providerTable = "openvpn_interfaces"
+	case "ipsec":
+		providerTable = "ipsec_interfaces"
+	default:
+		providerTable = "wireguard_interfaces"
+	}
+
+	rows, err := db.QueryContext(ctx,
+		"SELECT id FROM "+providerTable+
+			" WHERE agent_id = $1 AND interface_role = 'overlay_providers' ORDER BY id",
+		targetAgentID)
+	if err != nil {
+		return 0, "query-error"
+	}
+	defer rows.Close()
+	var matches []int
+	for rows.Next() {
+		var id int
+		if rows.Scan(&id) == nil {
+			matches = append(matches, id)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return 0, "no-match"
+	case 1:
+		return matches[0], "auto-matched"
+	default:
+		return 0, "ambiguous"
+	}
+}
+
+// applyTwinOverlayProvider runs the heuristic and writes the result onto
+// the cloned interface row. Centralised so all three migrateXxx() paths
+// log the same decision/outcome and never leave a cross-agent dangling
+// reference behind.
+func (ms *MigrationService) applyTwinOverlayProvider(
+	ctx context.Context, db *sql.DB,
+	sourceTable string,
+	sourceInterfaceID int,
+	targetTable string,
+	targetInterfaceID int,
+	targetAgentID string,
+	userOverride int,
+) {
+	resolvedID, decision := ms.resolveTwinOverlayProvider(
+		ctx, db, sourceTable, sourceInterfaceID, targetAgentID, userOverride)
+
+	switch decision {
+	case "explicit", "auto-matched":
+		_, _ = db.ExecContext(ctx,
+			"UPDATE "+targetTable+" SET overlay_provider_interface_id = $1 WHERE id = $2",
+			resolvedID, targetInterfaceID)
+		logger.Info("[MigrationService] overlay_provider for cloned %s id=%d -> %d (%s)",
+			targetTable, targetInterfaceID, resolvedID, decision)
+	case "none-needed":
+		// Source had no provider; nothing to do (verbatim copy already
+		// carried NULL/0).
+	case "no-match", "ambiguous", "query-error":
+		// Refuse to keep the cross-agent ref the bulk INSERT copied;
+		// NULL it out so the operator gets a clean dangling-free row
+		// and can pick a provider via the UI before re-deploying.
+		_, _ = db.ExecContext(ctx,
+			"UPDATE "+targetTable+" SET overlay_provider_interface_id = NULL WHERE id = $1",
+			targetInterfaceID)
+		logger.Warning("[MigrationService] overlay_provider for cloned %s id=%d -> NULL (%s on agent %s; operator must set manually)",
+			targetTable, targetInterfaceID, decision, targetAgentID)
 	}
 }

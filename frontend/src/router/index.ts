@@ -437,12 +437,15 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    // Legacy IPSec-specific detail path. UnifiedInterfaceDetail.vue reads
+    // route.params.protocol; mounting it directly here would call the
+    // unified API with protocol=undefined and render an empty shell.
+    // Redirect into the canonical unified path which carries the protocol
+    // segment so the component can fetch correctly.
     path: '/vpn/ipsec/interfaces/:id',
-    name: 'IPSecInterfaceDetail',
-    component: () => import('@/views/vpn/unified/UnifiedInterfaceDetail.vue'),
+    redirect: to => `/vpn/unified/interfaces/ipsec/${to.params.id}`,
     meta: {
-      requiresAuth: true,
-      title: 'IPSec Interface Detail'
+      requiresAuth: true
     }
   },
   {

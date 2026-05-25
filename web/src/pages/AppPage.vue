@@ -93,6 +93,7 @@ const soonPlatforms = computed(() => platforms.filter((p) => !p.to))
             <a href="#features" @click.prevent="scrollTo('features')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Features</a>
             <a href="#how" @click.prevent="scrollTo('how')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">How it works</a>
             <a href="#platforms" @click.prevent="scrollTo('platforms')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Get the app</a>
+            <router-link to="/app/pricing" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Pricing</router-link>
             <router-link to="/" class="px-4 py-2 text-sm font-medium text-text border border-border hover:bg-surface-hover rounded-lg transition-colors">Server</router-link>
             <button @click="emit('toggleTheme')" class="p-2 rounded-lg text-text-secondary hover:bg-surface-hover transition-colors" :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
               <MoonIcon v-if="!isDark" class="w-5 h-5" />

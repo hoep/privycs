@@ -701,18 +701,27 @@ func (g *Gateway) getIPSecCAs(ctx context.Context, agentID string, limit, offset
 	cas := []IPSecCertificateAuthority{}
 	for rows.Next() {
 		var ca IPSecCertificateAuthority
+		// issued_at / expires_at can be NULL on legacy/cloned CA rows
+		// (the IPSec twin-clone path predating the issued_at backfill);
+		// scan them as sql.NullTime so the LIST query does not skip
+		// those rows with "unsupported Scan, storing driver.Value type
+		// <nil> into type *time.Time" -- which made the CA invisible
+		// in the frontend interface-detail dropdown.
+		var issuedAt, expiresAt sql.NullTime
 		err := rows.Scan(
 			&ca.ID, &ca.AgentID, &ca.Name, &ca.CommonName, &ca.Organization, &ca.OrganizationalUnit,
 			&ca.Country, &ca.State, &ca.Locality, &ca.KeyType, &ca.KeySize, &ca.ValidityDays,
 			&ca.CACertificate, &ca.CAKeyEncrypted, &ca.CASerial,
 			pq.Array(&ca.CRLDistributionPoints),
-			&ca.IssuedAt, &ca.ExpiresAt, &ca.CreatedAt, &ca.UpdatedAt,
+			&issuedAt, &expiresAt, &ca.CreatedAt, &ca.UpdatedAt,
 			&ca.CertificateCount,
 		)
 		if err != nil {
 			logger.Error("Failed to scan IPSec CA: %v", err)
 			continue
 		}
+		ca.IssuedAt = issuedAt.Time
+		ca.ExpiresAt = expiresAt.Time
 		cas = append(cas, ca)
 	}
 

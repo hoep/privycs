@@ -30,6 +30,12 @@ type InterfaceTwinCreateRequest struct {
 	AddressOverride     string `json:"address_override"`
 	IPv6AddressOverride string `json:"ipv6_address_override"`
 	Autosync            bool   `json:"autosync"`
+	// Optional explicit override for the overlay-provider attachment on
+	// the target agent. When 0/omitted the migration service falls back to
+	// the auto-heuristic (see resolveTwinOverlayProvider). Set when the
+	// target agent runs more than one matching overlay-provider and the
+	// auto-heuristic would otherwise refuse with "ambiguous".
+	TargetOverlayProviderID int `json:"target_overlay_provider_id,omitempty"`
 }
 
 // HandleCreateInterfaceTwin starts a clone job and, on completion,
@@ -72,6 +78,7 @@ func (g *Gateway) HandleCreateInterfaceTwin(w http.ResponseWriter, r *http.Reque
 		NameOverride:            req.NameOverride,
 		AddressOverride:         req.AddressOverride,
 		IPv6AddressOverride:     req.IPv6AddressOverride,
+		TargetOverlayProviderID: req.TargetOverlayProviderID,
 		IncludeOverlayProviders: true,
 		IncludeConnectClients:   true,
 		IncludeEnrollmentTokens: true,

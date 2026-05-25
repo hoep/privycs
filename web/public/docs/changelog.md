@@ -4,7 +4,119 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.39 (2026-05-25) -- Current Release
+## v0.9.0.41 (2026-05-25) -- Current Release
+
+### Twin-clone hardening: cross-agent DNS, overlay-provider override, Windows split-tunnel correctness
+
+This release closes the long-tail set of bugs that surfaced once IPSec
+digital twins started carrying real traffic on a non-gateway agent
+host. The work spans gateway routing, agent kernel-state management,
+the Windows IPSec setup script generator, and the Add-Twin UI.
+
+#### Cross-agent DNS reachability for shielded clients
+
+A shield-clone on an agent host that doesn't own the gateway's DNS
+IP could not resolve names. The per-client `pinPushedDNSRoutes`
+helper inspected the host's main routing table to find the egress
+device for the DNS server IP, but only captured the `dev` token —
+the `via <next-hop>` half was silently dropped. On a host where the
+DNS IP sits behind an L3-routed backhaul, the resulting `scope link`
+pin would ARP for the destination on the local segment, never get
+an answer, and drop the query.
+
+Fix: parse both `dev` AND `via` tokens from `ip route get`, install
+the full next-hop-aware pin. Companion `POSTROUTING MASQUERADE -d
+<dns-ip> -o <dev>` rewrites the VIP-pool source to the backhaul
+interface's own IP so the receiver knows how to route the response
+back; conntrack handles the reverse-translation.
+
+An earlier prototype tried PREROUTING DNAT to 127.0.0.1:53 with
+`route_localnet=1` and a per-client `127.0.0.0/8 dev lo` pin. That
+design assumed every agent runs a local dnsmasq, which is false —
+only the gateway host does. The DNAT silently swallowed queries
+into a non-existent local resolver. Helper now runs in cleanup-only
+mode to remove any stale rules deployed during the prototype.
+
+#### IPSec interface response includes `overlay_provider_vpn_type`
+
+The IPSec interface scan path (`getIPSecInterfaceByID` + list query)
+never serialized the `overlay_provider_vpn_type` column. The
+Exit-Pool config modal needs this field to dispatch the provider
+lookup to the correct per-protocol API — without it, an IPSec
+shield with a WireGuard overlay provider would fetch the WG
+interface as IPSec and 404.
+
+#### Add-Twin modal: unified source list + overlay-provider override
+
+Modal now hits `/api/v1/vpn/interfaces?page_size=100` instead of the
+WG-only `/api/v1/interfaces`, so the source dropdown lists every
+protocol (WireGuard + AmneziaWG + OpenVPN + IPSec) with the
+correct `protocol` tag per row. Fresh fetch on every modal-open
+discards the parent view's stale snapshot.
+
+New "Overlay provider on target" dropdown appears only when the
+chosen target agent has 2+ candidates. Without explicit selection
+the backend auto-heuristic picks the single matching provider; with
+selection it bypasses the heuristic. The `target_overlay_provider_id`
+field is now plumbed through `InterfaceTwinCreateRequest` →
+`MigrationRequest` → `resolveTwinOverlayProvider`.
+
+#### IPSec detail route redirect
+
+`/vpn/ipsec/interfaces/:id` now redirects to
+`/vpn/unified/interfaces/ipsec/:id`. The detail component reads
+`route.params.protocol` to call `getInterface(protocol, id)` — the
+legacy path supplied no protocol, so the call became
+`getInterface(undefined, id)` and rendered an empty shell.
+
+#### Windows IPSec setup script: bypass networks excluded client-side
+
+`HandleDownloadIPSecWindowsProfile` previously loaded only
+`network_type='excluded'` rows when computing the split-tunnel
+route complement. Operators configure bypass networks via the
+`bypass` type (because the UI labels it as "route around the VPN"),
+so the Windows .cmd ended up with an empty bypass list → full
+tunnel → bypass intent not honored.
+
+Windows IKEv2 cannot express the iOS/Android distinction between
+client-side-exclude and server-side-only-skip — for Windows both
+map to "don't tunnel this destination." The generator now merges
+both `excluded` and `bypass` rows into a single client-side exclude
+list before computing the IPv4 (`0.0.0.0/0` minus list) and IPv6
+(`2000::/3` minus list) complement-route sets. iOS/Android/Linux
+generators keep using only `excluded`, preserving their richer
+semantics.
+
+#### Operator diagnostic endpoint
+
+`GET /api/v1/admin/agents/{agent_id}/overlay-inventory` (admin JWT)
+issues the read-only `list_overlay_client_routing` WS command and
+returns the parsed inventory: every priority-1000 ip rule, every
+overlay_client / xproto_client routing table body + default, plus
+the iptables nat PREROUTING and OUTPUT chains with packet/byte
+counters per rule. Enables SSH-less ground-truth verification of
+the overlay-routing engine on any connected agent.
+
+The inventory builder itself was fixed alongside: the per-table
+dedup key was name-only, which caused v6 iteration to silently
+discard tables that the v4 iteration had already claimed. v4+v6
+entries now coexist via `name+family` keying.
+
+#### Smaller fixes bundled
+
+- IPSec auto-create on client-connect now reads
+  `routing_policy` from the interface (and inherits from the twin
+  source when applicable) instead of hardcoding
+  `lowest_latency`; `ON CONFLICT` shortcut preserves existing
+  remap-cloned rules instead of overwriting them
+- `/api/v1/overlay/interface-exits` accepts
+  `interface_vpn_type=ipsec` (was 2-protocol whitelist)
+- Manage-Pool dispatch in the frontend routes IPSec interface IDs
+  to the correct per-protocol API (was always WG)
+
+---
+
+## v0.9.0.39 (2026-05-25)
 
 ### IPSec digital twin gets its own server identity (Windows IKEv2 fix)
 

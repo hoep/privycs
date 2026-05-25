@@ -720,14 +720,20 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		return
 	}
 
-	// Load EXCLUDED networks (network_type='excluded') — these are pushed to
-	// the mobile profile as the client-side split-tunneling exclude list.
-	// Bypass-type networks are server-side only and must NOT appear here:
-	// the phone would interpret them as "do not tunnel" and route them
-	// locally, breaking LAN-via-VPN access. See ipsec_overlay_client_
-	// routing_api.go:getIPSecBypassNetworkStrings for the full failure mode
-	// observed 2026-05-06.
-	bypassNetworks, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
+	// Windows IKEv2 has no equivalent of the "tunnel everything, server
+	// skips overlay-routing for X" semantics that mobile-profile bypass
+	// networks rely on (server-side iptables MARK/skip). For Windows the
+	// client either tunnels a destination or doesn't — there's no third
+	// option. So for the Windows generator we merge BOTH excluded AND
+	// bypass entries into a single client-side exclude list. This matches
+	// what operators usually intend when they tag a LAN/RFC1918 subnet
+	// as "bypass" in the UI: don't tunnel it from this client. Mobile
+	// generators keep using only `excluded` because they have access to
+	// the alternate (server-side-only) semantics, which Windows cannot
+	// express.
+	excludedNetworks, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
+	bypassOnlyNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
+	winExcludeList := mergeUniqueCIDRs(excludedNetworks, bypassOnlyNetworks)
 
 	// Build profile parameters - use FQDN (data.RemoteAddress) not resolved IP
 	params := buildMobileProfileParams(
@@ -739,7 +745,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		data.ESPProposals,
 		p12Data,
 		p12Password,
-		bypassNetworks,
+		winExcludeList,
 		data.OrgName,
 		data.CACertPEM,
 		data.CAKeyType,
@@ -766,6 +772,31 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
 	_, _ = w.Write(scriptData)
+}
+
+// mergeUniqueCIDRs concatenates two CIDR slices and de-duplicates the
+// result while preserving insertion order. Used by the Windows profile
+// generator to fold `excluded` + `bypass` network rows into a single
+// client-side exclude list (Windows IKEv2 cannot express the mobile-
+// profile distinction between client-side-exclude and server-side-only-
+// skip; both map to "don't tunnel" on the client).
+func mergeUniqueCIDRs(a, b []string) []string {
+	seen := make(map[string]struct{}, len(a)+len(b))
+	out := make([]string, 0, len(a)+len(b))
+	for _, src := range [][]string{a, b} {
+		for _, cidr := range src {
+			c := strings.TrimSpace(cidr)
+			if c == "" {
+				continue
+			}
+			if _, dup := seen[c]; dup {
+				continue
+			}
+			seen[c] = struct{}{}
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // HandleDownloadIPSecWindowsEAPProfile generates and downloads a Windows PowerShell

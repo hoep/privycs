@@ -438,6 +438,16 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleDashboardUpdates))))).Methods("GET", "OPTIONS")
 
+	// Read-only diagnostic: ask any connected agent for its live overlay
+	// routing inventory (ip rules + tables). Useful when SSH to the agent
+	// host is blocked but the WebSocket is up — see
+	// HandleGetAgentOverlayInventory for the rationale.
+	router.HandleFunc("/api/v1/admin/agents/{agent_id}/overlay-inventory",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleGetAgentOverlayInventory))))).Methods("GET", "OPTIONS")
+
 	// Agent Binary Self-Update API endpoints (admin triggers binary replacement on remote agents)
 	router.HandleFunc("/api/v1/admin/agents/{agentId}/binary-update",
 		authMiddleware.CORSMiddleware(

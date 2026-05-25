@@ -1242,7 +1242,7 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 		       COALESCE(i.eap_enabled, false) as eap_enabled,
 		       i.status, i.autostart, COALESCE(i.pq_safe, false) AS pq_safe,
 		       i.ppk_id, i.ppk_secret_encrypted, i.created_at, i.updated_at,
-		       i.overlay_provider_interface_id, i.overlay_routing_policy,
+		       i.overlay_provider_interface_id, i.overlay_provider_vpn_type, i.overlay_routing_policy,
 		       COALESCE(ca.name, '') as ca_name,
 		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id), 0) as connection_count,
 		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id AND c.is_connected = true), 0) as connected_count
@@ -1331,7 +1331,7 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 			&iface.EAPEnabled,
 			&iface.Status, &iface.Autostart, &iface.PQSafe,
 			&iface.PPKID, &iface.PPKSecretEncrypted, &iface.CreatedAt, &iface.UpdatedAt,
-			&iface.OverlayProviderInterfaceID, &iface.OverlayRoutingPolicy,
+			&iface.OverlayProviderInterfaceID, &iface.OverlayProviderVPNType, &iface.OverlayRoutingPolicy,
 			&iface.CAName, &iface.ConnectionCount, &iface.ConnectedCount,
 		)
 		if err != nil {
@@ -1361,7 +1361,7 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 		       COALESCE(i.eap_enabled, false) as eap_enabled,
 		       i.status, i.autostart, COALESCE(i.pq_safe, false) AS pq_safe,
 		       i.ppk_id, i.ppk_secret_encrypted, i.created_at, i.updated_at,
-		       i.overlay_provider_interface_id, i.overlay_routing_policy,
+		       i.overlay_provider_interface_id, i.overlay_provider_vpn_type, i.overlay_routing_policy,
 		       COALESCE(ca.name, '') as ca_name,
 		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id), 0) as connection_count,
 		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id AND c.is_connected = true), 0) as connected_count
@@ -1384,7 +1384,7 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 		&iface.EAPEnabled,
 		&iface.Status, &iface.Autostart, &iface.PQSafe,
 		&iface.PPKID, &iface.PPKSecretEncrypted, &iface.CreatedAt, &iface.UpdatedAt,
-		&iface.OverlayProviderInterfaceID, &iface.OverlayRoutingPolicy,
+		&iface.OverlayProviderInterfaceID, &iface.OverlayProviderVPNType, &iface.OverlayRoutingPolicy,
 		&iface.CAName, &iface.ConnectionCount, &iface.ConnectedCount,
 	)
 	if err != nil {
@@ -1703,6 +1703,7 @@ func convertIPSecInterfaceToResponse(iface IPSecInterface) IPSecInterfaceRespons
 		ConnectionCount:            iface.ConnectionCount,
 		ConnectedCount:             iface.ConnectedCount,
 		OverlayProviderInterfaceID: iface.OverlayProviderInterfaceID,
+		OverlayProviderVPNType:     iface.OverlayProviderVPNType,
 		OverlayRoutingPolicy:       iface.OverlayRoutingPolicy,
 		CreatedAt:                  iface.CreatedAt,
 		UpdatedAt:                  iface.UpdatedAt,

@@ -59,6 +59,11 @@ const STATIC = {
     description:
       'Quick IPv6 connectivity and leak check to verify your VPN is not exposing your real IPv6 address.',
   },
+  '/app/pricing': {
+    title: 'Privycs VPN — Pricing & Pro features',
+    description:
+      'Free forever for one VPN. Pro (€9.99 one-time) adds multi-protocol failover, network rules, gateway download and connection pools. €19.99 cross-platform bundle unlocks Android, Desktop and iOS with a single license key.',
+  },
 }
 
 // Flatten the docs navigation into slug → title.
@@ -274,7 +279,7 @@ export function headForPath(path) {
 
 // Every route to statically prerender + list in the sitemap.
 export function allPrerenderRoutes() {
-  const routes = new Set(['/', '/app', '/blog', '/ipv6-test'])
+  const routes = new Set(['/', '/app', '/blog', '/ipv6-test', '/app/pricing'])
   for (const os of ['android', 'windows', 'macos', 'linux']) routes.add(`/app/${os}`)
   for (const slug of Object.keys(DOCS)) routes.add(`/docs/${slug}`)
   routes.add('/docs/overview')

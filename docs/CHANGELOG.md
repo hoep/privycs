@@ -4,7 +4,39 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.36 (2026-05-24) -- Current Release
+## v0.9.0.41 (2026-05-25) -- Current Release
+
+### Twin-clone hardening: cross-agent DNS, overlay-provider override, Windows split-tunnel correctness
+
+Sealed the long-tail set of bugs that surfaced once IPSec digital
+twins started carrying real traffic on a non-gateway agent host.
+See `web/public/docs/changelog.md` for the full text — duplicated
+there for the in-app docs viewer.
+
+Highlights:
+- Cross-agent DNS pinning now preserves the `via <next-hop>` token
+  parsed from `ip route get`, with companion `POSTROUTING
+  MASQUERADE` so the receiver knows how to route the response back.
+  An earlier DNAT-to-127.0.0.1:53 prototype is now cleanup-only.
+- IPSec interface API serializes `overlay_provider_vpn_type` so the
+  Exit-Pool modal can dispatch provider lookups by the correct
+  protocol.
+- Add-Twin modal uses the unified `/api/v1/vpn/interfaces` endpoint
+  with fresh fetch on open, exposes overlay-provider override when
+  the target agent has multiple candidates.
+- `/vpn/ipsec/interfaces/:id` redirects to the unified detail path
+  so the protocol-agnostic component actually receives a protocol
+  param.
+- Windows IPSec setup script merges `bypass` and `excluded` network
+  rows into a single client-side exclude list; iOS/Android/Linux
+  unchanged.
+- New admin endpoint `/api/v1/admin/agents/{id}/overlay-inventory`
+  dumps live ip-rules, overlay tables, and iptables-nat counters
+  via WebSocket — SSH-less ground-truth verification.
+
+---
+
+## v0.9.0.36 (2026-05-24)
 
 ### Headless-UI sweep phase 3d-final: 310 tooltips via Vue AST migration
 
