@@ -3159,10 +3159,22 @@ func (w *WebSocketAgent) listOverlayClientRoutingCommand(args map[string]interfa
 			// We only care about priority 1000 entries that lookup a
 			// per-client table. Priority 500 (bypass) and 999 (fwmark)
 			// are unrelated and stay out of this report.
-			if !strings.HasPrefix(line, strconv.Itoa(overlayClientRulePriority)+":") {
+			// Accept both priority-1000 (overlay client routing) and
+			// priority-500 (bypass-network split-tunnel exceptions).
+			// Bypass rules are critical for verifying that client→internal-
+			// LAN traffic bypasses the overlay namespace and goes via the
+			// agent's main routing table (e.g. eth1 backhaul). Without
+			// dumping them we couldn't see why a "bypass" config didn't
+			// take effect.
+			isOverlay := strings.HasPrefix(line, strconv.Itoa(overlayClientRulePriority)+":")
+			isBypass := strings.HasPrefix(line, strconv.Itoa(bypassNetworkRulePriority)+":")
+			if !isOverlay && !isBypass {
 				continue
 			}
-			if !strings.Contains(line, "overlay_client_") && !strings.Contains(line, "xproto_client_") {
+			if isOverlay && !strings.Contains(line, "overlay_client_") && !strings.Contains(line, "xproto_client_") {
+				continue
+			}
+			if isBypass && !strings.Contains(line, strconv.Itoa(bypassRoutingTable)) {
 				continue
 			}
 			entry := parseRulePriority1000(line, family)
@@ -3198,7 +3210,12 @@ func (w *WebSocketAgent) listOverlayClientRoutingCommand(args map[string]interfa
 				continue
 			}
 			tableName := strings.Fields(line[idx+len("table "):])[0]
-			if !strings.HasPrefix(tableName, "overlay_client_") && !strings.HasPrefix(tableName, "xproto_client_") {
+			// Accept overlay client tables (per-VIP) and the bypass-
+			// routing table (`50`) which holds the main-table snapshot
+			// every bypass-network rule looks up against.
+			if !strings.HasPrefix(tableName, "overlay_client_") &&
+				!strings.HasPrefix(tableName, "xproto_client_") &&
+				tableName != strconv.Itoa(bypassRoutingTable) {
 				continue
 			}
 			// Key by name+family so v4 and v6 entries for the same table

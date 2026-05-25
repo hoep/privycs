@@ -270,6 +270,36 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 	}
 	_ = ovpnRows.Close()
 
+	// IPSec connection VIPs. Previously omitted from the valid set, which
+	// meant every priority-500 bypass rule installed for an IPSec client
+	// (via addBypassNetworkRule from the agent's
+	// updateIPSecBypassNetworksCommand path) was treated as an orphan and
+	// pruned within ~5 minutes. End-user symptom: bypass-LAN access on an
+	// IPSec shielded client appears to work right after connect, then
+	// stops working. virtual_ip / virtual_ip_ipv6 are `character varying`,
+	// not `inet`, so plain COALESCE is fine (no host() needed).
+	ipsRows, err := db.QueryContext(ctx, `
+		SELECT COALESCE(c.virtual_ip, ''), COALESCE(c.virtual_ip_ipv6, '')
+		FROM ipsec_connections c
+		JOIN ipsec_interfaces i ON c.interface_id = i.id
+		WHERE i.agent_id = $1
+	`, agentID)
+	if err != nil {
+		logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (ipsec query: %v)", agentID, err)
+		return
+	}
+	for ipsRows.Next() {
+		var v4, v6 string
+		if err := ipsRows.Scan(&v4, &v6); err != nil {
+			_ = ipsRows.Close()
+			logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (ipsec scan: %v)", agentID, err)
+			return
+		}
+		add(v4)
+		add(v6)
+	}
+	_ = ipsRows.Close()
+
 	if len(valid) == 0 {
 		// No clients at all on this agent -> nothing authoritative to
 		// diff against. Never send an empty set.

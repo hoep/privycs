@@ -4,7 +4,28 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.41 (2026-05-25) -- Current Release
+## v0.9.0.42 (2026-05-25) -- Current Release
+
+### IPSec bypass rules survive the cleanup worker (race-against-prune hotfix)
+
+`pruneOrphanBypassRules` built its "valid client VIPs" set from
+`wireguard_peers` + `openvpn_clients` only. Every priority-500
+bypass rule installed for an IPSec client (e.g. shielded LAN access
+via the agent's eth1 backhaul) was treated as an orphan and dropped
+on the next 5-minute prune tick. Symptom: bypass works for ~5
+minutes after every connect, then stops.
+
+Fix: include `ipsec_connections.virtual_ip` + `virtual_ip_ipv6`
+in the valid-VIP query. Existence-based, not liveness-filtered.
+AmneziaWG already covered via `wireguard_peers`.
+
+Operator diagnostic endpoint extended to also dump priority-500
+bypass rules + bypass routing table 50 so this class of race is
+observable without SSH.
+
+---
+
+## v0.9.0.41 (2026-05-25)
 
 ### Twin-clone hardening: cross-agent DNS, overlay-provider override, Windows split-tunnel correctness
 

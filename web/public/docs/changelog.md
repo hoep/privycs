@@ -4,7 +4,45 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.41 (2026-05-25) -- Current Release
+## v0.9.0.42 (2026-05-25) -- Current Release
+
+### IPSec bypass rules survive the cleanup worker (race-against-prune fix)
+
+Hotfix for a long-running silent regression: priority-500 bypass
+rules installed for IPSec clients (e.g. shielded LAN access via the
+agent's eth1 backhaul instead of the overlay namespace) disappeared
+within ~5 minutes of every client connect. End-user symptom:
+"can reach a bypass-network right after connecting, then it stops
+working." Hard to reproduce by hand — the 5-minute window is
+exactly the cleanup worker's interval.
+
+Root cause: `pruneOrphanBypassRules` in `cmd/gateway/overlay_
+cleanup_worker.go` built the "valid client VIPs" set from
+`wireguard_peers` and `openvpn_clients` only. IPSec was simply
+omitted. The agent received a `valid_ips` list that didn't include
+any `10.101.126.x` (or any IPSec VIP) source, so the next prune
+treated every IPSec bypass rule as an orphan and dropped it.
+
+Fix: union the `ipsec_connections.virtual_ip` + `virtual_ip_ipv6`
+columns into the valid set before sending the prune command.
+Existence-based, not liveness-filtered — same semantics as the
+existing WG/OpenVPN queries, so an offline-but-valid IPSec client
+keeps its rules in place between sessions.
+
+AmneziaWG was already covered (lives in `wireguard_peers` with
+`obfuscation_enabled=true`); no separate query needed.
+
+#### Operator diagnostic now includes bypass state
+
+`GET /api/v1/admin/agents/{id}/overlay-inventory` was extended to
+dump priority-500 bypass-rules and table 50 (the bypass-routing-
+table snapshot of main-table local routes) alongside the existing
+priority-1000 overlay rules. Makes the "did the bypass install
+silently get pruned" race observable without SSH.
+
+---
+
+## v0.9.0.41 (2026-05-25)
 
 ### Twin-clone hardening: cross-agent DNS, overlay-provider override, Windows split-tunnel correctness
 
