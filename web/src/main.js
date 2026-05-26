@@ -1,6 +1,7 @@
 import { ViteSSG } from 'vite-ssg'
 import './style.css'
 import App from './App.vue'
+import { installMatomo } from './plugins/matomo'
 import LandingPage from './pages/LandingPage.vue'
 import DocsView from './pages/DocsView.vue'
 import BlogPage from './pages/BlogPage.vue'
@@ -39,6 +40,12 @@ const routes = [
 // every route in `includedRoutes` (vite.config.js) at build time
 // and hydrates on the client. The router is created internally from
 // `routes` — do NOT createApp/createRouter/mount here.
+//
+// The third argument is the per-render setup callback. It runs both
+// at SSG-build time (isClient=false; window is absent) and at client
+// hydration (isClient=true). Matomo install short-circuits in the SSR
+// pass, so the static HTML stays tracker-free and only the live
+// in-browser page sends events.
 export const createApp = ViteSSG(
     App,
     {
@@ -48,5 +55,8 @@ export const createApp = ViteSSG(
             if (to.hash) return { el: to.hash, behavior: 'smooth' }
             return { top: 0, behavior: 'smooth' }
         },
+    },
+    ({ router, isClient }) => {
+        installMatomo({ router, isClient })
     },
 )

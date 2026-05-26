@@ -1,5 +1,6 @@
 <script setup>
 import { SunIcon, MoonIcon } from '@heroicons/vue/24/outline'
+import MobileNavMenu from '../components/MobileNavMenu.vue'
 import {
   ShieldCheckIcon,
   GlobeAltIcon,
@@ -152,10 +153,19 @@ const stats = [
             <a href="#blog" @click.prevent="scrollTo('blog')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Blog</a>
             <router-link
               to="/docs/overview"
-              class="px-4 py-2 text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 rounded-lg transition-colors"
+              class="hidden sm:inline-block px-4 py-2 text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 rounded-lg transition-colors"
             >
               Documentation
             </router-link>
+            <!-- Mobile-only hamburger + drawer with the same items hidden
+                 on small screens by `hidden sm:*`. Drawer items match
+                 the desktop nav so the small-screen UX has parity. -->
+            <MobileNavMenu>
+              <a href="#features" @click.prevent="scrollTo('features')" class="px-3 py-3 text-base text-text-secondary hover:bg-surface-hover rounded-lg transition-colors">Features</a>
+              <a href="#comparison" @click.prevent="scrollTo('comparison')" class="px-3 py-3 text-base text-text-secondary hover:bg-surface-hover rounded-lg transition-colors">Compare</a>
+              <a href="#blog" @click.prevent="scrollTo('blog')" class="px-3 py-3 text-base text-text-secondary hover:bg-surface-hover rounded-lg transition-colors">Blog</a>
+              <router-link to="/docs/overview" class="px-3 py-3 text-base text-text font-medium hover:bg-surface-hover rounded-lg transition-colors">Documentation</router-link>
+            </MobileNavMenu>
             <button
               @click="emit('toggleTheme')"
               :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"

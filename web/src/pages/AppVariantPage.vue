@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import ProtocolLogo from '../components/ProtocolLogo.vue'
 import IconGithub from '../components/IconGithub.vue'
 import { SunIcon, MoonIcon } from '@heroicons/vue/24/outline'
+import MobileNavMenu from '../components/MobileNavMenu.vue'
 import {
   ShieldCheckIcon,
   RectangleStackIcon,
@@ -205,7 +206,15 @@ const others = computed(() =>
             <router-link to="/app/pricing" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Pricing</router-link>
             <router-link :to="data.docsLink" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Docs</router-link>
             <router-link :to="data.privacyLink" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Privacy</router-link>
-            <router-link to="/" class="px-4 py-2 text-sm font-medium text-text border border-border hover:bg-surface-hover rounded-lg transition-colors">Server</router-link>
+            <router-link to="/" class="hidden sm:inline-block px-4 py-2 text-sm font-medium text-text border border-border hover:bg-surface-hover rounded-lg transition-colors">Server</router-link>
+            <!-- Mobile drawer with the items hidden on small screens. -->
+            <MobileNavMenu>
+              <router-link to="/app" class="px-3 py-3 text-base text-text-secondary hover:bg-surface-hover rounded-lg transition-colors">All apps</router-link>
+              <router-link to="/app/pricing" class="px-3 py-3 text-base text-text-secondary hover:bg-surface-hover rounded-lg transition-colors">Pricing</router-link>
+              <router-link :to="data.docsLink" class="px-3 py-3 text-base text-text-secondary hover:bg-surface-hover rounded-lg transition-colors">Docs</router-link>
+              <router-link :to="data.privacyLink" class="px-3 py-3 text-base text-text-secondary hover:bg-surface-hover rounded-lg transition-colors">Privacy</router-link>
+              <router-link to="/" class="px-3 py-3 text-base text-text font-medium hover:bg-surface-hover rounded-lg transition-colors">Server</router-link>
+            </MobileNavMenu>
             <button @click="emit('toggleTheme')" class="p-2 rounded-lg text-text-secondary hover:bg-surface-hover transition-colors" :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
               <MoonIcon v-if="!isDark" class="w-5 h-5" />
               <SunIcon v-else class="w-5 h-5" />

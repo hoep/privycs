@@ -189,7 +189,7 @@ onMounted(() => {
         <div class="max-w-4xl mx-auto bg-surface border border-border rounded-xl shadow-2xl p-5">
           <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <div class="flex-1 text-sm text-text-secondary leading-relaxed">
-              This website uses local storage (localStorage) only for your theme preference (light/dark). <strong class="text-text">No cookies</strong> are set, <strong class="text-text">no tracking</strong> is performed, and <strong class="text-text">no data is shared</strong> with third parties.
+              This website uses local storage (localStorage) only for your theme preference (light/dark). <strong class="text-text">No cookies</strong> are set. We run a self-hosted, cookieless analytics tool (Matomo) with <strong class="text-text">IP anonymization</strong>; <strong class="text-text">no data is shared</strong> with third parties.
               <router-link to="/docs/privacy" class="text-primary-700 dark:text-primary-400 underline ml-1">Privacy Policy</router-link>
             </div>
             <div class="flex items-center gap-3 shrink-0">
