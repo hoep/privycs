@@ -613,7 +613,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 
 	// Phase 3c: Copy interface pool assignments (overlay exit pool links)
 	ms.updateJobProgress(job.ID, 37, "Copying interface pool assignments...")
-	ms.copyInterfacePoolAssignments(ctx, db, req.InterfaceID, targetInterfaceID)
+	ms.copyInterfacePoolAssignmentsForType(ctx, db, req.InterfaceID, targetInterfaceID, "wireguard")
 
 	// Phase 3d: Remap client-side peer routing rules (overlay_clients peers -> same provider exits)
 	if peerCount > 0 {
@@ -1225,6 +1225,10 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 		return fmt.Errorf("failed to copy OpenVPN interface: %w", err)
 	}
 
+	// Track the freshly-inserted target interface so every subsequent
+	// error branch can call rollbackOpenVPN(rb) for a complete cleanup.
+	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
+
 	// Re-point overlay_provider_interface_id via shared heuristic
 	// (see applyTwinOverlayProvider). Replaces the previous explicit-
 	// override-only path which left cross-agent dangling refs when the
@@ -1250,6 +1254,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 		FROM openvpn_clients WHERE interface_id = $2`,
 		targetInterfaceID, req.InterfaceID)
 	if err != nil {
+		ms.rollbackOpenVPN(ctx, db, rb)
 		return fmt.Errorf("failed to copy OpenVPN clients: %w", err)
 	}
 
@@ -1273,6 +1278,14 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	// IP" symptom on the powerhouse clone.
 	ms.copyOpenVPNClientBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID)
 
+	// Mirror the WG-side copy of interface_pool_assignments rows so an
+	// OpenVPN overlay_clients twin keeps the same exit-pool routing
+	// preferences as its source. Filtered by interface_vpn_type='openvpn'
+	// to be defensive against numeric-id collisions across the multi-
+	// protocol assignments table. IPSec deliberately omitted (table
+	// CHECK constraint forbids 'ipsec').
+	ms.copyInterfacePoolAssignmentsForType(ctx, db, req.InterfaceID, targetInterfaceID, "openvpn")
+
 	// Re-home the clone's interface subnet + client IPs onto the
 	// address override (host part preserved). Must run before deploy.
 	if req.Mode == "clone" {
@@ -1284,7 +1297,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	ms.remapOpenVPNClientRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
 
 	// Save rollback data
-	rbJSON, _ := json.Marshal(rollbackInfo{TargetInterfaceID: targetInterfaceID})
+	rbJSON, _ := json.Marshal(rb)
 	_, _ = db.ExecContext(ctx, `UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
 		targetInterfaceID, rbJSON, job.ID)
 
@@ -1296,8 +1309,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	// issuance, rotation — would hit the source agent's row).
 	ms.updateJobProgress(job.ID, 45, "Cloning OpenVPN PKI to target agent...")
 	if err := ms.gateway.cloneOpenVPNPKIForInterface(ctx, db, req.InterfaceID, targetInterfaceID, req.TargetAgentID); err != nil {
-		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_clients WHERE interface_id = $1`, targetInterfaceID)
-		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, targetInterfaceID)
+		ms.rollbackOpenVPN(ctx, db, rb)
 		return fmt.Errorf("failed to clone OpenVPN PKI: %w", err)
 	}
 
@@ -1306,9 +1318,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	ms.updateJobStatus(job.ID, "deploying", "")
 
 	if err := ms.deployOpenVPNToAgent(ctx, db, req.TargetAgentID, targetInterfaceID); err != nil {
-		// Rollback
-		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_clients WHERE interface_id = $1`, targetInterfaceID)
-		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, targetInterfaceID)
+		ms.rollbackOpenVPN(ctx, db, rb)
 		return fmt.Errorf("failed to deploy OpenVPN: %w", err)
 	}
 
@@ -1644,6 +1654,10 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 		return fmt.Errorf("failed to copy IPSec interface: %w", err)
 	}
 
+	// Track the freshly-inserted target interface so every subsequent
+	// error branch can call rollbackIPSec(rb) for a complete cleanup.
+	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
+
 	// Re-point overlay_provider_interface_id via shared heuristic
 	// (see applyTwinOverlayProvider). Replaces the previous explicit-
 	// override-only path; cross-agent dangling refs were the silent
@@ -1676,13 +1690,9 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 		FROM ipsec_connections WHERE interface_id = $2`,
 		targetInterfaceID, req.InterfaceID)
 	if err != nil {
+		ms.rollbackIPSec(ctx, db, rb)
 		return fmt.Errorf("failed to copy IPSec connections: %w", err)
 	}
-
-	// Cross-agent twin: the bulk copy above carried each connection's PSK
-	// and EAP password sealed with the SOURCE agent's key — re-seal them
-	// for the target agent so they are decryptable on the clone.
-	ms.gateway.reEncryptIPSecConnectionSecretsForAgent(ctx, db, targetInterfaceID, req.SourceAgentID, req.TargetAgentID)
 
 	// Copy ipsec_bypass_networks rows (bypass + excluded entries) onto the
 	// cloned connections. Without this the twin loses its split-tunnel
@@ -1692,21 +1702,22 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	// via the wrong gateway). Match on connection_name, which is unique
 	// per interface — that is the same key the autosync engine uses to
 	// pair source and clone connections.
-	if res, berr := db.ExecContext(ctx, `
-		INSERT INTO ipsec_bypass_networks
-			(connection_id, network, description, enabled, priority, network_type, created_at)
-		SELECT nc.id, pbn.network, pbn.description, pbn.enabled, pbn.priority, pbn.network_type, NOW()
-		FROM ipsec_bypass_networks pbn
-		JOIN ipsec_connections oc ON pbn.connection_id = oc.id
-		JOIN ipsec_connections nc
-		  ON nc.connection_name = oc.connection_name AND nc.interface_id = $1
-		WHERE oc.interface_id = $2`,
-		targetInterfaceID, req.InterfaceID,
-	); berr != nil {
-		logger.Warning("[MigrationService] IPSec bypass/excluded networks copy failed: %v", berr)
-	} else if n, _ := res.RowsAffected(); n > 0 {
-		logger.Info("[MigrationService] copied %d IPSec bypass/excluded network rows", n)
-	}
+	ms.copyIPSecConnectionBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID)
+
+	// Copy ipsec_eap_users rows so EAP-authenticated tunnels still find
+	// their usernames on the clone interface. Keyed by interface_id
+	// (CASCADE FK). Without this an EAP-MSCHAPv2/EAP-MD5 IPSec setup
+	// loses every configured user when twinned. Passwords are re-sealed
+	// for the target agent in the re-encrypt pass below.
+	ms.copyIPSecEAPUsers(ctx, db, req.InterfaceID, targetInterfaceID)
+
+	// Cross-agent twin: the bulk copies above carried PSK + EAP password
+	// blobs sealed with the SOURCE agent's key. Re-seal them for the
+	// target agent so they are decryptable on the clone. The helper
+	// walks both ipsec_connections (psk, eap_password) AND ipsec_eap_users
+	// (password) for the given interface, so it must run AFTER the
+	// connection + EAP-user copies above.
+	ms.gateway.reEncryptIPSecConnectionSecretsForAgent(ctx, db, targetInterfaceID, req.SourceAgentID, req.TargetAgentID)
 
 	// Re-home the clone's virtual-IP pool + connection virtual IPs onto
 	// the address override (host part preserved). Must run before deploy.
@@ -1719,7 +1730,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	ms.remapIPSecConnectionRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
 
 	// Save rollback data
-	rbJSON, _ := json.Marshal(rollbackInfo{TargetInterfaceID: targetInterfaceID})
+	rbJSON, _ := json.Marshal(rb)
 	_, _ = db.ExecContext(ctx, `UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
 		targetInterfaceID, rbJSON, job.ID)
 
@@ -1728,8 +1739,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	// is deployed (without this the clone cannot do certificate auth).
 	ms.updateJobProgress(job.ID, 45, "Cloning IPSec PKI to target agent...")
 	if err := ms.gateway.cloneIPSecPKIForInterface(ctx, db, req.InterfaceID, targetInterfaceID, req.TargetAgentID); err != nil {
-		_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_connections WHERE interface_id = $1`, targetInterfaceID)
-		_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, targetInterfaceID)
+		ms.rollbackIPSec(ctx, db, rb)
 		return fmt.Errorf("failed to clone IPSec PKI: %w", err)
 	}
 
@@ -1738,8 +1748,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	ms.updateJobStatus(job.ID, "deploying", "")
 
 	if err := ms.deployIPSecToAgent(ctx, db, req.TargetAgentID, targetInterfaceID); err != nil {
-		_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_connections WHERE interface_id = $1`, targetInterfaceID)
-		_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, targetInterfaceID)
+		ms.rollbackIPSec(ctx, db, rb)
 		return fmt.Errorf("failed to deploy IPSec: %w", err)
 	}
 
@@ -1868,23 +1877,85 @@ func (ms *MigrationService) copyPeerBypassNetworks(ctx context.Context, db *sql.
 	}
 }
 
-// copyInterfacePoolAssignments copies exit pool assignments for overlay_clients interfaces
-func (ms *MigrationService) copyInterfacePoolAssignments(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+// copyIPSecEAPUsers copies ipsec_eap_users rows from source to target IPSec
+// interface. Without this an IPSec twin loses every configured EAP username,
+// so EAP-MSCHAPv2 / EAP-MD5 / EAP-Identity logins silently fail on the
+// clone. Keyed by interface_id (CASCADE FK to ipsec_interfaces). The
+// (interface_id, username) UNIQUE constraint plus ON CONFLICT DO NOTHING
+// makes the call idempotent on re-runs. Password re-encryption for cross-
+// agent twin happens via the companion helper
+// reEncryptIPSecEAPUserPasswordsForAgent — this helper only moves the row.
+func (ms *MigrationService) copyIPSecEAPUsers(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	result, err := db.ExecContext(ctx, `
+		INSERT INTO ipsec_eap_users
+			(interface_id, username, password_encrypted, enabled,
+			 created_at, updated_at)
+		SELECT $1, username, password_encrypted, enabled,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM ipsec_eap_users WHERE interface_id = $2
+		ON CONFLICT DO NOTHING`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		logger.Info("[MigrationService] WARNING: Failed to copy IPSec EAP users: %v", err)
+	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		logger.Info("[MigrationService] Copied %d IPSec EAP users", affected)
+	}
+}
+
+// copyIPSecConnectionBypassNetworks copies ipsec_bypass_networks rows
+// (both 'bypass' and 'excluded' types — see network_type CHECK) for every
+// connection of the source IPSec interface onto the corresponding cloned
+// connection on the target interface. Match key is connection_name (unique
+// per interface and stable across twin). Without this the twin loses its
+// split-tunnel configuration: excluded networks are not narrowed out of
+// the SA's local_ts, bypass networks are not installed as server-side
+// routes — observable as "tunnel up, but LAN access broken on the clone".
+//
+// Extracted from the inline INSERT that lived in migrateIPSec so the IPSec
+// path matches the WG/OpenVPN bypass-copy helpers in shape and logging.
+func (ms *MigrationService) copyIPSecConnectionBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	res, err := db.ExecContext(ctx, `
+		INSERT INTO ipsec_bypass_networks
+			(connection_id, network, description, enabled, priority, network_type, created_at)
+		SELECT nc.id, pbn.network, pbn.description, pbn.enabled, pbn.priority, pbn.network_type, NOW()
+		FROM ipsec_bypass_networks pbn
+		JOIN ipsec_connections oc ON pbn.connection_id = oc.id
+		JOIN ipsec_connections nc
+		  ON nc.connection_name = oc.connection_name AND nc.interface_id = $1
+		WHERE oc.interface_id = $2`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		logger.Warning("[MigrationService] IPSec bypass/excluded networks copy failed: %v", err)
+	} else if n, _ := res.RowsAffected(); n > 0 {
+		logger.Info("[MigrationService] copied %d IPSec bypass/excluded network rows", n)
+	}
+}
+
+// copyInterfacePoolAssignmentsForType copies exit_pool assignments for the
+// given source interface, filtered by protocol so a WG twin does not pull
+// in an OpenVPN row that happened to share a numeric interface_id (the
+// table is multi-protocol via interface_vpn_type). Calls from migrate*()
+// pass 'wireguard' or 'openvpn'. IPSec is currently locked out by the
+// table CHECK constraint and migrateIPSec deliberately does NOT call this
+// helper — when the constraint is relaxed later, an 'ipsec' caller can be
+// added without touching this helper.
+func (ms *MigrationService) copyInterfacePoolAssignmentsForType(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int, vpnType string) {
 	result, err := db.ExecContext(ctx, `
 		INSERT INTO interface_pool_assignments
 			(interface_id, interface_vpn_type, pool_id, priority, weight,
 			 traffic_percent, enabled, match_source_nets, match_dest_nets,
 			 match_protocols, match_description, created_at, updated_at)
-		SELECT $1, interface_vpn_type, pool_id, priority, weight,
+		SELECT $1, $3, pool_id, priority, weight,
 			traffic_percent, enabled, match_source_nets, match_dest_nets,
 			match_protocols, match_description, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-		FROM interface_pool_assignments WHERE interface_id = $2
+		FROM interface_pool_assignments
+		WHERE interface_id = $2 AND interface_vpn_type = $3
 		ON CONFLICT DO NOTHING`,
-		targetInterfaceID, sourceInterfaceID)
+		targetInterfaceID, sourceInterfaceID, vpnType)
 	if err != nil {
-		logger.Info("[MigrationService] WARNING: Failed to copy pool assignments: %v", err)
+		logger.Info("[MigrationService] WARNING: Failed to copy %s pool assignments: %v", vpnType, err)
 	} else if affected, _ := result.RowsAffected(); affected > 0 {
-		logger.Info("[MigrationService] Copied %d interface pool assignments", affected)
+		logger.Info("[MigrationService] Copied %d %s interface pool assignments", affected, vpnType)
 	}
 }
 
@@ -2265,6 +2336,62 @@ func (ms *MigrationService) rollbackWireguard(ctx context.Context, db *sql.DB, r
 		_, _ = db.ExecContext(ctx, `DELETE FROM interface_pool_assignments WHERE interface_id = $1`, rb.TargetInterfaceID)
 		_, _ = db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
 		logger.Info("[MigrationService] Rollback: stopped and deleted interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
+	}
+}
+
+// rollbackOpenVPN reverses a partially-completed OpenVPN twin/move. Mirrors
+// rollbackWireguard: stops the interface on the target agent via openvpn_stop,
+// removes the config via openvpn_delete_interface, deletes any
+// interface_pool_assignments rows for this interface (filtered by
+// interface_vpn_type='openvpn' for safety against accidental cross-protocol
+// id collisions), then deletes the openvpn_interfaces row. CASCADE FKs handle
+// openvpn_clients and openvpn_client_templates automatically.
+func (ms *MigrationService) rollbackOpenVPN(ctx context.Context, db *sql.DB, rb rollbackInfo) {
+	if rb.TargetInterfaceID > 0 {
+		var targetAgentID, ifaceName string
+		_ = db.QueryRowContext(ctx,
+			`SELECT agent_id, interface_name FROM openvpn_interfaces WHERE id = $1`,
+			rb.TargetInterfaceID).Scan(&targetAgentID, &ifaceName)
+		if targetAgentID != "" && ifaceName != "" {
+			_, _ = ms.gateway.SendCommandAndWait(targetAgentID, "openvpn_stop", map[string]interface{}{
+				"interface": ifaceName,
+			}, 10*time.Second)
+			_, _ = ms.gateway.SendCommandAndWait(targetAgentID, "openvpn_delete_interface", map[string]interface{}{
+				"interface": ifaceName,
+			}, 10*time.Second)
+		}
+		_, _ = db.ExecContext(ctx,
+			`DELETE FROM interface_pool_assignments WHERE interface_id = $1 AND interface_vpn_type = 'openvpn'`,
+			rb.TargetInterfaceID)
+		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		logger.Info("[MigrationService] Rollback: stopped and deleted OpenVPN interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
+	}
+}
+
+// rollbackIPSec reverses a partially-completed IPSec twin/move. Mirrors
+// rollbackWireguard: stops the interface on the target agent via
+// ipsec_stop_interface + ipsec_delete_interface, then deletes the
+// ipsec_interfaces row. CASCADE FKs handle ipsec_connections,
+// ipsec_bypass_networks (via the connection->interface cascade),
+// ipsec_eap_users, and ipsec_connection_templates automatically. The
+// interface_pool_assignments table CHECK constraint forbids
+// interface_vpn_type='ipsec' rows so no pool cleanup is needed here.
+func (ms *MigrationService) rollbackIPSec(ctx context.Context, db *sql.DB, rb rollbackInfo) {
+	if rb.TargetInterfaceID > 0 {
+		var targetAgentID, ifaceName string
+		_ = db.QueryRowContext(ctx,
+			`SELECT agent_id, interface_name FROM ipsec_interfaces WHERE id = $1`,
+			rb.TargetInterfaceID).Scan(&targetAgentID, &ifaceName)
+		if targetAgentID != "" && ifaceName != "" {
+			_, _ = ms.gateway.SendCommandAndWait(targetAgentID, "ipsec_stop_interface", map[string]interface{}{
+				"interface": ifaceName,
+			}, 10*time.Second)
+			_, _ = ms.gateway.SendCommandAndWait(targetAgentID, "ipsec_delete_interface", map[string]interface{}{
+				"interface": ifaceName,
+			}, 10*time.Second)
+		}
+		_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		logger.Info("[MigrationService] Rollback: stopped and deleted IPSec interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}
 }
 

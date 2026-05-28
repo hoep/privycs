@@ -4,7 +4,114 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.42 (2026-05-25) -- Current Release
+## v0.9.0.45 (2026-05-28) -- Current Release
+
+### OpenVPN + IPSec digital-twin parity with WireGuard
+
+Cross-agent digital twin had a long-standing asymmetry: the
+WireGuard path carried a complete set of copy- and rollback-
+helpers, while OpenVPN and IPSec relied on a shorter inline
+sequence that missed several rows on the happy path and leaked
+orphan rows on every error. This release closes the gaps so
+twinning an overlay_clients shield -- IPSec, OpenVPN or WireGuard
+-- now mirrors the same surface to the clone agent.
+
+#### Rollback symmetry
+
+Failed migrations for OpenVPN or IPSec used to leave the target
+interface row, its agent-side service and its
+`interface_pool_assignments` entries behind. New `rollbackOpenVPN`
+and `rollbackIPSec` helpers mirror the existing `rollbackWireguard`:
+on any error branch they stop the interface on the agent
+(`openvpn_stop` / `ipsec_stop_interface`), delete its config
+(`openvpn_delete_interface` / `ipsec_delete_interface`), clean
+pool-assignments where the schema allows, and drop the
+`*_interfaces` row -- `ON DELETE CASCADE` handles
+clients/connections/bypass-networks/EAP-users/templates. The
+previously unguarded "failed to copy clients" and "failed to
+copy connections" branches now also roll back instead of leaking
+an orphan interface row. `interface_migration_jobs.rollback_data`
+persists the in-flight tracking struct so the public
+`Rollback()` endpoint can reuse it.
+
+#### IPSec EAP-user copy
+
+`ipsec_eap_users` rows now travel with the IPSec twin. Without
+this, an EAP-MSCHAPv2 / EAP-MD5 IPSec setup lost every configured
+username on the clone and silently failed to authenticate any
+roaming-warrior. The companion re-encrypt pass
+(`reEncryptIPSecConnectionSecretsForAgent`) now walks both
+`ipsec_connections` (psk, eap_password) and `ipsec_eap_users`
+(password) for cross-agent twins, so source-agent-sealed blobs
+are re-keyed for the target.
+
+#### Pool-assignment copy generalized
+
+`copyInterfacePoolAssignments` is now
+`copyInterfacePoolAssignmentsForType(vpnType)` -- filters by
+`interface_vpn_type` so a WG twin can not pull in an OpenVPN row
+that happened to share a numeric interface_id. WireGuard and
+OpenVPN twin paths both call it; the IPSec path deliberately
+skips it (table CHECK constraint forbids `'ipsec'` rows today).
+
+#### IPSec bypass-network copy refactored
+
+The 13-line inline `INSERT INTO ipsec_bypass_networks` in
+`migrateIPSec` is now `copyIPSecConnectionBypassNetworks`, in line
+with the WG/OpenVPN bypass-copy helpers. Behaviour unchanged --
+both `'bypass'` and `'excluded'` `network_type` values are still
+copied identically.
+
+#### What's at parity now, and what still isn't
+
+These are at full parity across the three protocols after this
+release (column-level: copied via bulk `INSERT ... SELECT`, no
+new helper needed):
+
+- behind-peer networks: WG `allowed_ips` / OpenVPN `iroute` /
+  IPSec `local_ts` + `peer_networks`
+- behind-server networks: WG `peer_networks` + `server_networks`
+  / OpenVPN `push_routes` + `push_dns` / IPSec `push_routes` +
+  `remote_ts`
+- bypass + excluded network rows (both `network_type` variants)
+- routing-rule remap (per-peer / per-client / per-connection)
+- PKI clone + key re-encrypt
+- overlay-provider re-pointing on the clone agent
+
+What's explicitly NOT in this release:
+
+- Provider-interface twinning (`interface_role=overlay_providers`)
+  is out of scope by design. Providers are infrastructure roots,
+  set up manually per agent; pool memberships and peer lists are
+  asymmetric across agents.
+- Privycs Connect enrollment (`connect_client_credentials`,
+  `connect_enrollment_tokens`) is WG-only by schema: the FKs
+  reference `wireguard_peers` / `wireguard_interfaces` exclusively.
+  Extending Connect to non-WG protocols is a separate feature, not
+  a twin-parity gap.
+
+#### Cleanup parity, not cleanup completeness
+
+The new rollback helpers match the cleanup level of the operator-
+driven "Delete Interface" UI action -- same WS commands, same
+filesystem reach. Known preexisting gaps that survive equally in
+both paths and are documented for follow-up:
+
+- IPSec shielded clients (`overlay_clients` role) keep a netns +
+  ip-rules after `ipsec_delete_interface`; that cleanup lives in
+  the separate `ipsec_overlay_delete` command.
+- OpenVPN `PostUp`-installed iptables NAT/FORWARD rules are not
+  reversed on stop. Cosmetic only; the tunnel itself is down.
+- PKI files written between `clone*PKIForInterface` and a failed
+  `deploy*ToAgent` are not removed by `*_delete_interface`.
+
+Fixing these in the agent-side `*_delete_interface` handlers
+benefits both the manual delete flow and the twin rollback
+automatically.
+
+---
+
+## v0.9.0.42 (2026-05-25)
 
 ### IPSec bypass rules survive the cleanup worker (race-against-prune fix)
 

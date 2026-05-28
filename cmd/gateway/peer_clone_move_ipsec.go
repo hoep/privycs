@@ -282,4 +282,38 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 			}
 		}
 	}
+
+	// ipsec_eap_users.password_encrypted shares the same encryption
+	// envelope as ipsec_connections.eap_password_encrypted, so a cross-
+	// agent twin needs the same re-seal pass. Without this the cloned
+	// EAP usernames carry source-agent-sealed blobs the target agent
+	// cannot decrypt -- every EAP-MSCHAPv2/EAP-MD5 login attempt fails
+	// with a generic "credentials invalid" on the agent side.
+	eapRows, err := db.QueryContext(ctx,
+		`SELECT id, COALESCE(password_encrypted, '')
+		   FROM ipsec_eap_users WHERE interface_id = $1`, interfaceID)
+	if err != nil {
+		logger.Warning("[MigrationService] IPSec EAP user re-encrypt: list users failed: %v", err)
+		return
+	}
+	type eapUser struct {
+		id  int
+		pwd string
+	}
+	var users []eapUser
+	for eapRows.Next() {
+		var u eapUser
+		if eapRows.Scan(&u.id, &u.pwd) == nil {
+			users = append(users, u)
+		}
+	}
+	_ = eapRows.Close()
+	for _, u := range users {
+		if u.pwd == "" {
+			continue
+		}
+		if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, u.pwd); re != u.pwd {
+			_, _ = db.ExecContext(ctx, `UPDATE ipsec_eap_users SET password_encrypted = $1 WHERE id = $2`, re, u.id)
+		}
+	}
 }
