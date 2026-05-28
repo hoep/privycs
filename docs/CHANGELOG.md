@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.45 (2026-05-28) -- Current Release
+## v0.9.0.46 (2026-05-28) -- Current Release
+
+### IPSec full-tunnel + bypass routing semantics fixes
+
+Three independent IPSec configuration / DB-update bugs that
+quietly broke split-tunnel semantics for shielded clients.
+
+- **push_routes no longer narrows local_ts:** the fallback in
+  `HandleStartIPSecInterface` / `HandleRestartIPSecInterface` /
+  `buildIPSecStartPayload` that copied push_routes into the
+  agent's `local_ts` payload silently forced split-tunnel at the
+  IKE layer (only push_routes destinations went through the
+  tunnel). push_routes is reserved for client-side route
+  injection only. Default `local_ts` is now `0.0.0.0/0, ::/0`
+  (full-tunnel). Per-connection bypass-conns continue to handle
+  per-identity SA-level exclusions unchanged.
+- **Symmetric v4 + v6 clear on disconnect:**
+  `websocket_ipsec_client_connected_handler.go` previously
+  cleared `virtual_ip` on disconnect-grace-expiry and
+  stale-VIP-claim but left `virtual_ip_ipv6` populated.
+  `pruneOrphanBypassRules` reads both columns when building the
+  valid-VIP set, so v6 bypass ip-rules survived for long-gone
+  clients while v4 rules were pruned. Both columns are now
+  cleared atomically; stale-claim WHERE matches either family.
+- **is_running written on successful start:**
+  `HandleStartIPSecInterface` set `status='active'` but not
+  `is_running=true` on success; dashboard kept showing "not
+  running" while swanctl actually had the connection loaded.
+  Both columns are now written, mirroring the
+  `deployIPSecToAgent` pattern (Sprint A).
+
+Architecture memory `project_bypass_excluded_architecture.md`
+documents the uniform Privycs bypass model so future audits
+don't re-explore the same confusion (excluded == bypass at the
+agent layer; bypass is agent-side ip-rule routing, not TS
+narrowing; push_routes is client-side route injection only).
+
+---
+
+## v0.9.0.45 (2026-05-28)
 
 ### OpenVPN + IPSec twin parity with WireGuard
 

@@ -203,14 +203,18 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 	// have stale entries if a disconnect event was lost (e.g., gateway restart
 	// during the 30s grace period). A stale connection with the same VIP causes
 	// routing table overwrites and false border-crossing reroutes.
+	// SYMMETRIC v4+v6: also match and clear v6, since pruneOrphanBypassRules
+	// reads BOTH columns when building the valid-VIP set — stale v6 left
+	// behind keeps an otherwise-orphan bypass rule alive across pool reuse.
 	staleResult, staleErr := db.ExecContext(ctx, `
 		UPDATE ipsec_connections
-		SET virtual_ip = NULL, is_connected = false, updated_at = NOW()
-		WHERE virtual_ip = $1 AND id != $2 AND is_connected = true
-	`, clientVirtualIP, connectionID)
+		SET virtual_ip = NULL, virtual_ip_ipv6 = NULL, is_connected = false, updated_at = NOW()
+		WHERE id != $3 AND is_connected = true
+		  AND ((virtual_ip = $1 AND $1 <> '') OR (virtual_ip_ipv6 = $2 AND $2 <> ''))
+	`, clientVirtualIP, clientVirtualIPv6, connectionID)
 	if staleErr == nil {
 		if staleRows, _ := staleResult.RowsAffected(); staleRows > 0 {
-			logger.Warning("Cleared stale VIP %s from %d other connection(s) (VIP uniqueness enforcement)", clientVirtualIP, staleRows)
+			logger.Warning("Cleared stale VIPs (v4=%s, v6=%s) from %d other connection(s) (VIP uniqueness enforcement)", clientVirtualIP, clientVirtualIPv6, staleRows)
 		}
 	}
 
@@ -449,9 +453,15 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 			cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cleanupCancel()
 
+			// SYMMETRIC v4+v6 clear: pruneOrphanBypassRules computes the
+			// valid-VIP set from both columns. Clearing only v4 leaves
+			// virtual_ip_ipv6 stale, which keeps IPv6 bypass rules alive
+			// across pool reuse while v4 rules get pruned — observable
+			// as "v4 internal-bypass breaks after disconnect, v6 still
+			// works against a stale destination".
 			_, dbErr := g.dbManager.GetDB().ExecContext(cleanupCtx, `
 			UPDATE ipsec_connections
-			SET virtual_ip = NULL, updated_at = NOW()
+			SET virtual_ip = NULL, virtual_ip_ipv6 = NULL, updated_at = NOW()
 			WHERE id = $1 AND is_connected = false
 		`, capturedConnID)
 			if dbErr != nil {

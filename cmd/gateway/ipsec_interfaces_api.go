@@ -629,9 +629,19 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
-	// Update status in database to 'active'
+	// Update status in database to 'active' AND is_running=true.
+	// Without is_running the dashboard shows "not running" even though
+	// swanctl has the connection loaded — observed for overlay_clients
+	// shields where the API returned success but the DB flag stayed
+	// false (mirror of the deployIPSecToAgent pattern in the
+	// migration-service).
 	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "active"); err != nil {
 		logger.Warning("Failed to update interface status: %v", err)
+	}
+	if _, err := g.dbManager.GetDB().ExecContext(r.Context(),
+		`UPDATE ipsec_interfaces SET is_running = true, updated_at = NOW() WHERE id = $1`,
+		id); err != nil {
+		logger.Warning("Failed to set is_running=true for IPSec interface %d: %v", id, err)
 	}
 
 	g.logIPSecControlEvent(existing.AgentID, existing.InterfaceName, "start", r, true, "")
@@ -708,11 +718,18 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 	if len(existing.LocalTS) > 0 {
 		startData["local_ts"] = existing.LocalTS
 	}
-	// Server networks (push_routes): when set, narrow local_ts to only these networks.
-	// Explicit local_ts takes precedence (already set above).
-	if _, hasLocalTS := startData["local_ts"]; !hasLocalTS && len(existing.PushRoutes) > 0 {
-		localTS := make([]string, len(existing.PushRoutes))
-		copy(localTS, existing.PushRoutes)
+	// Default local_ts = full-tunnel (0.0.0.0/0, ::/0). push_routes is
+	// reserved for client-side route injection (analog OpenVPN
+	// push "route ...") and must NOT narrow the server's local_ts —
+	// that would silently force split-tunnel at the IKE layer and
+	// prevent Internet traffic going through the VPN. Per-connection
+	// bypass-conns (generated when ipsec_bypass_networks rows exist
+	// for an identity) handle the SA-level exclusion semantics
+	// separately. Bypass/excluded "internal subnets" are agent-side
+	// ip-rule + iptables-MARK concerns, NOT local_ts narrowing.
+	// See project_bypass_excluded_architecture.md.
+	if _, hasLocalTS := startData["local_ts"]; !hasLocalTS {
+		localTS := []string{"0.0.0.0/0"}
 		// Append ::/0 only when the interface has a v6 virtual-IP pool;
 		// without it the server has no v6 egress and blanket ::/0 would
 		// black-hole every client v6 packet into a v6-less tunnel.
@@ -720,7 +737,6 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 			localTS = append(localTS, "::/0")
 		}
 		startData["local_ts"] = localTS
-		logger.Info("IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}
 	if len(existing.RemoteTS) > 0 {
 		startData["remote_ts"] = existing.RemoteTS
@@ -984,16 +1000,15 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	if len(existing.LocalTS) > 0 {
 		restartData["local_ts"] = existing.LocalTS
 	}
-	// Server networks (push_routes): when set, narrow local_ts to only these networks.
-	// Explicit local_ts takes precedence (already set above).
-	if _, hasLocalTS := restartData["local_ts"]; !hasLocalTS && len(existing.PushRoutes) > 0 {
-		localTS := make([]string, len(existing.PushRoutes))
-		copy(localTS, existing.PushRoutes)
+	// Default local_ts = full-tunnel (0.0.0.0/0, ::/0). push_routes is
+	// reserved for client-side route injection, NOT local_ts narrowing.
+	// See HandleStartIPSecInterface for the full reasoning.
+	if _, hasLocalTS := restartData["local_ts"]; !hasLocalTS {
+		localTS := []string{"0.0.0.0/0"}
 		if existing.VirtualIPPoolIPv6 != nil && strings.TrimSpace(*existing.VirtualIPPoolIPv6) != "" {
 			localTS = append(localTS, "::/0")
 		}
 		restartData["local_ts"] = localTS
-		logger.Info("IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}
 	if len(existing.RemoteTS) > 0 {
 		restartData["remote_ts"] = existing.RemoteTS
@@ -2518,16 +2533,15 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 	if len(existing.LocalTS) > 0 {
 		startData["local_ts"] = existing.LocalTS
 	}
-	// Server networks (push_routes): when set, narrow local_ts to only these networks.
-	// Explicit local_ts takes precedence (already set above).
-	if _, hasLocalTS := startData["local_ts"]; !hasLocalTS && len(existing.PushRoutes) > 0 {
-		localTS := make([]string, len(existing.PushRoutes))
-		copy(localTS, existing.PushRoutes)
+	// Default local_ts = full-tunnel (0.0.0.0/0, ::/0). push_routes is
+	// reserved for client-side route injection, NOT local_ts narrowing.
+	// See HandleStartIPSecInterface for the full reasoning.
+	if _, hasLocalTS := startData["local_ts"]; !hasLocalTS {
+		localTS := []string{"0.0.0.0/0"}
 		if existing.VirtualIPPoolIPv6 != nil && strings.TrimSpace(*existing.VirtualIPPoolIPv6) != "" {
 			localTS = append(localTS, "::/0")
 		}
 		startData["local_ts"] = localTS
-		logger.Info("IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}
 	if len(existing.RemoteTS) > 0 {
 		startData["remote_ts"] = existing.RemoteTS

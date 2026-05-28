@@ -4,7 +4,79 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.45 (2026-05-28) -- Current Release
+## v0.9.0.46 (2026-05-28) -- Current Release
+
+### IPSec full-tunnel + bypass routing semantics fixes
+
+A configuration / DB-update cluster that quietly broke split-tunnel
+for IPSec shielded clients. Three independent bugs, one release.
+
+#### push_routes no longer narrows local_ts (full-tunnel restored)
+
+`HandleStartIPSecInterface` / `HandleRestartIPSecInterface` /
+`buildIPSecStartPayload` previously had a fallback that, when no
+explicit `local_ts` was set, copied `push_routes` into the agent's
+`local_ts` payload. push_routes is meant for client-side route
+injection (analog OpenVPN `push "route ..."`), not server-side TS
+narrowing -- using it as a narrowing source silently forced
+split-tunnel at the IKE layer, so Internet IPv4 destinations did
+not go through the VPN (only the internal subnets listed in
+push_routes did). IPv6 was unaffected because `::/0` was appended
+unconditionally.
+
+Default `local_ts` is now `0.0.0.0/0, ::/0` (full-tunnel) and
+ignores push_routes entirely. Per-connection bypass-conns
+(generated when `ipsec_bypass_networks` rows exist for an
+identity) continue to handle the SA-level exclusion semantics
+unchanged. Internal-subnet "bypass / excluded" routing remains
+agent-side ip-rule + iptables-MARK, as before.
+
+Shield interfaces that had push_routes filled with internal
+subnets as a leftover from earlier installs will see their
+local_ts widen back to full-tunnel on the next start/restart.
+The previous behaviour is no longer reachable -- the workaround
+of clearing push_routes manually is no longer required.
+
+#### Symmetric v4 + v6 clear on IPSec disconnect
+
+`websocket_ipsec_client_connected_handler.go` cleared
+`virtual_ip` on disconnect-grace-expiry and stale-VIP-claim but
+left `virtual_ip_ipv6` populated. The cleanup-worker's
+`pruneOrphanBypassRules` reads both columns when building the
+valid-VIP set -- a stale v6 kept its bypass ip-rule alive after
+the client was long gone, while v4 bypass rules were pruned as
+orphan. Operationally: after a disconnect, the IPv4 internal-
+bypass for the next reconnect was missing until the SA had been
+fully torn down and re-established, IPv6 looked fine but pointed
+at nothing real.
+
+Both grace-period cleanup and stale-claim cleanup now clear v4
+and v6 atomically. The stale-claim WHERE also matches on either
+family so a recycled v6 from a different pool can evict the old
+claim too.
+
+#### `is_running=true` written on successful interface start
+
+`HandleStartIPSecInterface` updated `status='active'` but not
+`is_running=true` on success -- the dashboard kept showing "not
+running" while swanctl actually had the connection loaded. Now
+both columns are written, mirroring the `deployIPSecToAgent`
+pattern from the migration-service (Sprint A, v0.9.0.45).
+
+#### Architecture memory: `project_bypass_excluded_architecture.md`
+
+Documents the uniform Privycs bypass model across WG / OpenVPN /
+IPSec: server offers full-tunnel, the split happens server-side
+via per-client ip-rule entries (table 50), `bypass` and
+`excluded` are semantically identical at the agent layer
+(`excluded == bypass` comment in `websocket_agent_openvpn_client.go`).
+push_routes is reserved for client-side route injection. The
+verification recipe (`ip rule list | grep "lookup 50$"` plus
+per-VIP source checks) is recorded for future debug sessions.
+
+---
+
+## v0.9.0.45 (2026-05-28)
 
 ### OpenVPN + IPSec digital-twin parity with WireGuard
 
