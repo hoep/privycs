@@ -551,3 +551,115 @@ func (g *Gateway) syncOpenVPNClientFields(ctx context.Context, db *sql.DB, srcCl
 	n, _ := res.RowsAffected()
 	return n > 0
 }
+
+// propagateOpenVPNClientCertToTwins copies a freshly-issued client cert
+// blob from the source openvpn_clients row onto every matched clone-side
+// row across all twin pairs of the source interface.
+//
+// This is the "ongoing PKI rotation" path — distinct from the initial
+// twin-time clone (migrateOpenVPN + reEncryptOpenVPNKeysForTargetAgent),
+// which only runs once at Twin creation. When the admin regenerates a
+// client cert on the source (HandleRegenerateOpenVPNClientCert),
+// without this function the clone's openvpn_clients row keeps the stale
+// cert/key blob. Connect-time validation still works (CA is shared from
+// initial twin), but the clone's download endpoint serves the stale
+// cert. With this function the clone DB is brought current.
+//
+// Encryption envelope: HandleRegenerateOpenVPNClientCert encrypts the
+// fresh key via EncryptKey, which uses the gateway's master key (NOT
+// agent-specific). That envelope is universally decryptable across
+// agents via decryptKeyMaterial (the tolerant decrypt path), so a
+// verbatim copy of certificate_pem + private_key_encrypted works on
+// the clone agent without re-sealing. If a future code path produces
+// agent-key envelopes, the decrypt side is still tolerant — no caller
+// of the cert blob in the clone-side download flow is brittle to the
+// envelope variant.
+//
+// Match key: client_name (per-interface unique). Clones that do not
+// yet have a row for this client_name are skipped — the next autosync
+// reconcile will add them via executePeerCloneMoveMultiProtocol, and
+// that path already copies the cert columns verbatim from source.
+//
+// Best-effort: invoked async (goroutine) from the HTTP handler so a
+// failed propagation never fails the source-side regenerate. Errors
+// are logged for the operator to act on; the source-side action is
+// unaffected.
+func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClientID int) {
+	defer func() {
+		if r := recover(); r != nil {
+			logger.Error("[TwinCertPropagation] OpenVPN propagate %d panicked: %v", srcClientID, r)
+		}
+	}()
+	if g.dbManager == nil || srcClientID == 0 {
+		return
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+
+	// Load the source-side cert blob and the source interface id.
+	var sourceInterfaceID int
+	var clientName, certPEM, privKeyEnc string
+	var serial, fingerprint sql.NullString
+	var issuedAt, expiresAt sql.NullTime
+	err := db.QueryRowContext(ctx, `
+		SELECT interface_id, client_name,
+		       COALESCE(certificate_pem, ''), COALESCE(private_key_encrypted, ''),
+		       certificate_serial, certificate_fingerprint,
+		       certificate_issued_at, certificate_expires_at
+		FROM openvpn_clients WHERE id = $1`,
+		srcClientID).Scan(&sourceInterfaceID, &clientName, &certPEM, &privKeyEnc, &serial, &fingerprint, &issuedAt, &expiresAt)
+	if err != nil {
+		logger.Warning("[TwinCertPropagation] OpenVPN: load source client %d failed: %v", srcClientID, err)
+		return
+	}
+	if certPEM == "" || clientName == "" {
+		return // no cert to propagate (e.g. row in middle of creation)
+	}
+
+	twins, err := listTwinsBySource(ctx, db, "openvpn", sourceInterfaceID)
+	if err != nil || len(twins) == 0 {
+		return // no twin pairs — nothing to do
+	}
+
+	for _, t := range twins {
+		// Find matched clone-client by client_name on the clone interface.
+		var cloneClientID int
+		err := db.QueryRowContext(ctx, `
+			SELECT id FROM openvpn_clients
+			WHERE interface_id = $1 AND client_name = $2
+			LIMIT 1`,
+			t.CloneInterfaceID, clientName).Scan(&cloneClientID)
+		if err == sql.ErrNoRows {
+			// No matched clone row yet — next reconcile adds it and
+			// copies the cert columns verbatim then. Skip silently.
+			continue
+		}
+		if err != nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN twin=%d match lookup failed for %q: %v", t.ID, clientName, err)
+			continue
+		}
+
+		// Verbatim copy of the cert columns. The encryption envelope is
+		// universal (master-key for the new regen path; tolerant decrypt
+		// handles all variants), so no re-sealing is required.
+		_, err = db.ExecContext(ctx, `
+			UPDATE openvpn_clients SET
+				certificate_pem         = $1,
+				private_key_encrypted   = $2,
+				certificate_serial      = $3,
+				certificate_fingerprint = $4,
+				certificate_issued_at   = $5,
+				certificate_expires_at  = $6,
+				updated_at              = NOW()
+			WHERE id = $7`,
+			certPEM, privKeyEnc, serial, fingerprint, issuedAt, expiresAt, cloneClientID)
+		if err != nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN twin=%d clone UPDATE %d failed: %v", t.ID, cloneClientID, err)
+			continue
+		}
+		logger.Info("[TwinCertPropagation] OpenVPN twin=%d: cert propagated src=%d -> clone=%d (client_name=%q, serial=%s)",
+			t.ID, srcClientID, cloneClientID, clientName, serial.String)
+	}
+}

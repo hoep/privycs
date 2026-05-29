@@ -4,7 +4,47 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.50 (2026-05-29) -- Current Release
+## v0.9.0.51 (2026-05-29) -- Current Release
+
+### OpenVPN cert-regenerate propagates to twin clones
+
+A small but operationally important PKI hole closed.
+
+When an admin called `HandleRegenerateOpenVPNClientCert` on the
+source after a twin already existed, the new cert blob was
+written only to the source row. The clone kept the original
+cert. Client connectivity was not broken (CA shared from
+initial twin time → server-side validation continues to accept
+new certs), but the clone's download endpoint served a stale
+cert and the revoked-cert + CRL story was incomplete.
+
+- New `propagateOpenVPNClientCertToTwins` in
+  `cmd/gateway/twin_autosync.go`.
+- Called async after a successful source-side regenerate; never
+  fails the source-side regen.
+- Verbatim verbose copy of `certificate_pem`,
+  `private_key_encrypted`, `certificate_serial`,
+  `certificate_fingerprint`, `certificate_issued_at`,
+  `certificate_expires_at` onto each matched clone-side row
+  (`client_name`).
+- Encryption envelope is gateway-wide master-key, so no
+  re-sealing is required; `decryptKeyMaterial` on the clone
+  side is tolerant.
+- Skips silently when the clone has no matched row yet — the
+  next autosync reconcile will add the row via the clone path,
+  which already copies the cert columns verbatim from source.
+
+Not yet in this release (tracked as follow-up sprints):
+- IPSec cert regenerate propagation
+  (`HandleRegenerateIPSecCertificate` has no twin path).
+- CRL file push to clone agent after revocation — the
+  `certificate_revoked` flag already propagates via the v0.9.0.50
+  field-sync helper; the CRL file does not.
+- CA rotation is out of scope — requires explicit twin re-link.
+
+---
+
+## v0.9.0.50 (2026-05-29)
 
 ### OpenVPN matched-client field-level autosync — full parity reached
 

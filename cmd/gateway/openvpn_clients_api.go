@@ -1217,6 +1217,14 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// Propagate the freshly-issued cert blob to every matched clone-side
+	// openvpn_clients row across all twin pairs of this interface. Best-
+	// effort async — a failed propagation never fails the source-side
+	// regenerate. Without this the clone keeps the stale cert blob;
+	// connect-time validation would still pass (CA is shared from initial
+	// twin) but the clone's download endpoint would serve the old cert.
+	go g.propagateOpenVPNClientCertToTwins(context.Background(), id)
+
 	// Regenerate .ovpn config file
 	configGenerator := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
 	if err := configGenerator.UpdateClientConfigFile(r.Context(), id); err != nil {
