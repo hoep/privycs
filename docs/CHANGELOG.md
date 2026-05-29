@@ -4,7 +4,49 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.49 (2026-05-29) -- Current Release
+## v0.9.0.50 (2026-05-29) -- Current Release
+
+### OpenVPN matched-client field-level autosync — full parity reached
+
+Closes the last gap in twin autosync: OpenVPN matched-client UPDATEs
+now propagate from source to clone. WG/AWG already had rich verbose
+sync; IPSec had field-level sync + interface re-deploy; OpenVPN was
+presence-only on matched clients.
+
+- New `syncOpenVPNClientFields` helper in
+  `cmd/gateway/twin_autosync.go` mirrors the proven
+  `syncIPSecConnectionFields` pattern. Copies 14 source-of-truth
+  columns to the clone (push_routes, iroute, ccd_config, push_reset,
+  ifconfig_push_netmask, persistent_tunnel, user_id,
+  client_country_code, client_type, static_ip, expires_at, and the
+  three cert-revocation columns). Guarded by `IS DISTINCT FROM` so a
+  no-op reconcile costs zero database writes.
+- `reconcileTwinAddUpdate` OpenVPN branch tracks the clone-client IDs
+  whose fields actually changed and post-loop calls
+  `triggerExcludedNetworkCCDUpdate` on each one — incremental CCD
+  update via the same path the normal "edit a client" UI flow takes.
+  No OpenVPN daemon restart. Per-client best-effort.
+- NOT in the field-sync list: PKI material (separate cert-clone
+  path), runtime stats, and the `assigned_ip*` columns. The
+  assigned_ip exclusion is deliberate — those were re-homed at
+  initial twin time with host-octet arithmetic; ongoing re-home on
+  edit is a non-trivial step deferred from this engine.
+
+Per-protocol parity after v0.9.0.50:
+
+| Protocol | Field-sync helper | Agent push |
+| --- | --- | --- |
+| WG/AWG | `executePeerSync` (rich verbose) | per-peer synchroniser |
+| IPSec | `syncIPSecConnectionFields` + `syncIPSecInterfaceFields` | full clone interface re-deploy |
+| OpenVPN | `syncOpenVPNClientFields` | per-client CCD update |
+
+The `/blog/digital-twin-autosync` post has been updated to reflect
+this — the Per-Protocol Honesty section no longer draws the OpenVPN
+line.
+
+---
+
+## v0.9.0.49 (2026-05-29)
 
 ### Twin-Cluster UI — visible parent/twin grouping in interface lists
 

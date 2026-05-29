@@ -239,6 +239,9 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 	cloneEnts := g.listTwinEntities(ctx, db, twin.Protocol, twin.CloneInterfaceID)
 
 	added, synced, cloneOnly := 0, 0, 0
+	// Track clone-side OpenVPN client IDs whose fields actually changed,
+	// so the post-loop CCD-update sweep only touches what diverged.
+	var openvpnSyncedCloneClientIDs []int
 	for _, s := range srcEnts {
 		match := matchTwinEntity(s, cloneEnts)
 		if match == nil {
@@ -259,10 +262,13 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 			continue
 		}
 		// Matched: WG/AWG gets the rich in-place re-home + verbatim
-		// sync. IPSec connections get a field-level update of the clone
-		// row, then the whole clone interface is re-deployed once after
-		// the loop (the agent has no incremental connection command).
-		// OpenVPN matched-client in-place update is still presence-only.
+		// sync via executePeerSync. IPSec connections get a field-level
+		// update of the clone row, then the whole clone interface is
+		// re-deployed once after the loop (the agent has no incremental
+		// connection command). OpenVPN matched-client gets a field-level
+		// update too, then triggerExcludedNetworkCCDUpdate per matched
+		// clone-client to push the new CCD to the agent (incremental,
+		// no full restart needed unlike IPSec).
 		if twin.Protocol == "wireguard" {
 			resp := g.executePeerSync(ctx, PeerSyncRequest{BasePeerID: s.id, TargetPeerID: match.id})
 			if resp != nil && resp.Status == "synced" {
@@ -271,6 +277,11 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 		} else if twin.Protocol == "ipsec" {
 			if g.syncIPSecConnectionFields(ctx, db, s.id, match.id) {
 				synced++
+			}
+		} else if twin.Protocol == "openvpn" {
+			if g.syncOpenVPNClientFields(ctx, db, s.id, match.id) {
+				synced++
+				openvpnSyncedCloneClientIDs = append(openvpnSyncedCloneClientIDs, match.id)
 			}
 		}
 	}
@@ -338,6 +349,21 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 				logger.Info("[TwinAutosync] twin=%d IPSec clone interface %d re-deployed", twin.ID, twin.CloneInterfaceID)
 			}
 		}
+	}
+
+	// OpenVPN has an incremental CCD-update command (no full restart
+	// needed). For each clone-client whose fields actually diverged,
+	// trigger the standard CCD-update path so the per-client config
+	// (push_routes, iroute, ccd_config etc.) reaches the agent's
+	// /etc/openvpn/server/<iface>/ ccd dir. Best-effort per client —
+	// a failed update is logged inside triggerExcludedNetworkCCDUpdate
+	// and does not abort the rest. We do NOT touch unchanged clients
+	// to avoid pointless CCD-rewrite-storms on backstop ticks.
+	if twin.Protocol == "openvpn" && len(openvpnSyncedCloneClientIDs) > 0 {
+		for _, cloneClientID := range openvpnSyncedCloneClientIDs {
+			g.triggerExcludedNetworkCCDUpdate(ctx, cloneClientID)
+		}
+		logger.Info("[TwinAutosync] twin=%d OpenVPN: %d clone-clients re-CCD'd", twin.ID, len(openvpnSyncedCloneClientIDs))
 	}
 
 	status, detail := "ok", ""
@@ -449,6 +475,77 @@ func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcI
 		)`, cloneID, srcID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] IPSec interface field sync %d->%d failed: %v", srcID, cloneID, err)
+		return false
+	}
+	n, _ := res.RowsAffected()
+	return n > 0
+}
+
+// syncOpenVPNClientFields copies the source OpenVPN client's syncable
+// per-client configuration onto the clone client row. Match key is
+// client_name (the join is performed by the caller via listTwinEntities).
+//
+// Synced (admin-changeable, source-of-truth fields):
+//
+//	push_routes, iroute, ccd_config       — split-tunnel + per-client overrides
+//	push_reset, ifconfig_push_netmask     — option flags
+//	persistent_tunnel                     — keepalive option
+//	user_id, client_country_code, client_type, static_ip, expires_at
+//	certificate_revoked, certificate_revoked_at, certificate_revoked_reason
+//
+// NOT synced (clone keeps its own re-homed identity / per-side state):
+//
+//	assigned_ip, assigned_ip_ipv6, assigned_ipv6   — re-homed via rehomeOpenVPNClone
+//	                                                 on initial twin; ongoing re-home
+//	                                                 requires host-part preservation
+//	                                                 arithmetic, deferred
+//	certificate_pem, private_key_encrypted          — agent-encrypted PKI per side
+//	certificate_cn/serial/fingerprint/issued_at/expires_at — propagate via the
+//	                                                 separate PKI-re-issue path
+//	config_file, runtime stats, openvpn_*_id, *_address, byte counters — per side
+//	interface_id, client_name, id                   — match-key / clone-side identity
+//	created_at, updated_at, template_id             — timestamps / interface-scoped
+//
+// Guarded by IS DISTINCT FROM: returns true only when a field actually
+// diverged. NULL-safe (text[] columns + nullable timestamps + nullable
+// strings all handled by IS DISTINCT FROM).
+func (g *Gateway) syncOpenVPNClientFields(ctx context.Context, db *sql.DB, srcClientID, cloneClientID int) bool {
+	res, err := db.ExecContext(ctx, `
+		UPDATE openvpn_clients AS c SET
+			push_routes               = s.push_routes,
+			iroute                    = s.iroute,
+			ccd_config                = s.ccd_config,
+			push_reset                = s.push_reset,
+			ifconfig_push_netmask     = s.ifconfig_push_netmask,
+			persistent_tunnel         = s.persistent_tunnel,
+			user_id                   = s.user_id,
+			client_country_code       = s.client_country_code,
+			client_type               = s.client_type,
+			static_ip                 = s.static_ip,
+			expires_at                = s.expires_at,
+			certificate_revoked       = s.certificate_revoked,
+			certificate_revoked_at    = s.certificate_revoked_at,
+			certificate_revoked_reason = s.certificate_revoked_reason,
+			updated_at                = now()
+		FROM openvpn_clients AS s
+		WHERE c.id = $1 AND s.id = $2 AND (
+			c.push_routes               IS DISTINCT FROM s.push_routes               OR
+			c.iroute                    IS DISTINCT FROM s.iroute                    OR
+			c.ccd_config                IS DISTINCT FROM s.ccd_config                OR
+			c.push_reset                IS DISTINCT FROM s.push_reset                OR
+			c.ifconfig_push_netmask     IS DISTINCT FROM s.ifconfig_push_netmask     OR
+			c.persistent_tunnel         IS DISTINCT FROM s.persistent_tunnel         OR
+			c.user_id                   IS DISTINCT FROM s.user_id                   OR
+			c.client_country_code       IS DISTINCT FROM s.client_country_code       OR
+			c.client_type               IS DISTINCT FROM s.client_type               OR
+			c.static_ip                 IS DISTINCT FROM s.static_ip                 OR
+			c.expires_at                IS DISTINCT FROM s.expires_at                OR
+			c.certificate_revoked       IS DISTINCT FROM s.certificate_revoked       OR
+			c.certificate_revoked_at    IS DISTINCT FROM s.certificate_revoked_at    OR
+			c.certificate_revoked_reason IS DISTINCT FROM s.certificate_revoked_reason
+		)`, cloneClientID, srcClientID)
+	if err != nil {
+		logger.Warning("[TwinAutosync] OpenVPN client field sync %d->%d failed: %v", srcClientID, cloneClientID, err)
 		return false
 	}
 	n, _ := res.RowsAffected()

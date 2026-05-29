@@ -4,7 +4,79 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.49 (2026-05-29) -- Current Release
+## v0.9.0.50 (2026-05-29) -- Current Release
+
+### OpenVPN matched-client field-level autosync — full parity reached
+
+Until now the twin autosync engine treated OpenVPN matched clients as
+presence-only: ADD on the source created the client on the clone, and
+DELETE removed it, but editing an existing client's `push_routes`,
+`iroute`, `ccd_config`, or any other configuration field did not
+propagate. The clone kept the old config and the documentation
+honestly admitted the gap. WireGuard had rich verbose sync; IPSec
+had 16-field connection sync + interface re-deploy; OpenVPN had
+nothing for matched-client updates.
+
+This release closes the last gap.
+
+`syncOpenVPNClientFields` in `cmd/gateway/twin_autosync.go` is a new
+helper that mirrors the proven `syncIPSecConnectionFields` pattern.
+It copies 14 source-of-truth columns from the source client onto its
+matched clone counterpart, guarded by `IS DISTINCT FROM` so a
+no-op reconcile costs zero database writes:
+
+- **Routing config:** `push_routes`, `iroute`, `ccd_config`,
+  `push_reset`, `ifconfig_push_netmask`
+- **Client option:** `persistent_tunnel`
+- **Identity:** `user_id`, `client_country_code`, `client_type`,
+  `static_ip`
+- **Lifecycle:** `expires_at`, `certificate_revoked`,
+  `certificate_revoked_at`, `certificate_revoked_reason`
+
+The `reconcileTwinAddUpdate` OpenVPN branch tracks the IDs of clone-
+clients whose fields actually changed and, after the loop, calls
+`triggerExcludedNetworkCCDUpdate` on each one. That is the same
+incremental CCD-update path the normal "edit a client" UI flow takes,
+so the agent's `/etc/openvpn/server/<iface>/ccd/<client>` file gets
+the new push_routes / iroute / ccd_config without an OpenVPN daemon
+restart. Per-client and best-effort: a failed CCD update on one
+client does not abort the rest of the reconcile.
+
+Deliberately NOT in the field-sync list:
+
+- `assigned_ip`, `assigned_ip_ipv6`, `assigned_ipv6` — these were
+  re-homed at initial twin time (host octet preserved, network re-
+  homed into the clone's subnet). Re-syncing them across subnets on
+  ongoing edits requires the same host-octet arithmetic and was
+  deferred to keep the engine boring.
+- `certificate_pem`, `private_key_encrypted` — PKI material lives on
+  the cert-clone / re-encrypt path, not the autosync field engine.
+  A re-issued cert propagates through that path; this engine only
+  syncs the configuration that wraps the cert.
+- Runtime / observation fields (`bytes_received`, `bytes_sent`,
+  `connected_since`, `is_connected`, `remote_address`, etc.) — these
+  are per-side, not source-of-truth.
+
+#### Per-protocol parity matrix (after v0.9.0.50)
+
+All three protocols converge on add, update, and delete. The
+agent-side mechanism each uses to land the change differs because
+the protocols themselves differ:
+
+| Protocol | Field-sync helper | Agent push |
+| --- | --- | --- |
+| WireGuard / AmneziaWG | `executePeerSync` (rich verbose re-home) | per-peer synchroniser |
+| IPSec | `syncIPSecConnectionFields` (16 cols) + `syncIPSecInterfaceFields` (13 cols) | full clone interface re-deploy |
+| OpenVPN | `syncOpenVPNClientFields` (14 cols) | per-client CCD update |
+
+The blog post `/blog/digital-twin-autosync` has been updated to
+reflect this state. The "Per-Protocol Honesty" section no longer
+draws the OpenVPN line; it draws the PKI-rotation and
+VPN-pool-IP-re-home lines, which are the next real frontiers.
+
+---
+
+## v0.9.0.49 (2026-05-29)
 
 ### Twin-Cluster UI — visible parent/twin grouping in interface lists
 
