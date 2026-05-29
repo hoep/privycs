@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.46 (2026-05-28) -- Current Release
+## v0.9.0.49 (2026-05-29) -- Current Release
+
+### Twin-Cluster UI — visible parent/twin grouping in interface lists
+
+Digital twins no longer appear as separate top-level rows. Each
+twin is nested under its master with a connector line + elbow
+in a gutter column. Pure line-only design (no marker icons) —
+the connection itself carries the semantic relationship.
+
+- **Cluster pattern in four list views** (table + card variants
+  each): WireGuard, OpenVPN, IPSec, and unified. Chevron in
+  gutter column toggles per-cluster expand/collapse; state
+  persists in localStorage.
+- **Agent-filter fallback:** when filtering by a specific agent,
+  twins fall back to standalone rows so the operator sees what
+  is actually deployed on that agent. The relationship link
+  remains via the existing `∞` chip pill menu.
+- **Column order harmonised** across all four tables:
+  `gutter → Name → Agent → Role → Port → Connections → Status →
+  Autostart → [protocol-specific] → Actions`. Protocol-specific
+  extras (Mode/Address for WG/OpenVPN, IKE-Ver/Address for
+  IPSec) preserved at position 9, before Actions. Header labels
+  unified: Interface → Name, Peers/Clients → Connections, Listen
+  Port → Port, IPSec Type → Role.
+- **Agent shown as full ID** (`agent-privycs-<host>`) instead of
+  stripped short form. Tooltip removed since the displayed value
+  carries the full information now.
+- **TwinChipMenu dropdown** font sizes bumped from `text-xs`/
+  `text-sm` to `text-sm`/`text-base`; width 256→288px; icons
+  16→20px. Pill chip itself stays compact (inline).
+
+New shared frontend pieces:
+- `frontend/src/components/vpn/unified/TwinClusterConnector.vue`
+  (SVG component, 3 variants, currentColor)
+- `frontend/src/composables/useClusterGrouping.js` (cluster
+  grouping + localStorage collapse state)
+
+---
+
+## v0.9.0.46 (2026-05-28)
 
 ### IPSec full-tunnel + bypass routing semantics fixes
 

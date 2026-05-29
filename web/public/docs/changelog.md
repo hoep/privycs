@@ -4,7 +4,90 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.46 (2026-05-28) -- Current Release
+## v0.9.0.49 (2026-05-29) -- Current Release
+
+### Twin-Cluster UI — visible parent/twin grouping in interface lists
+
+Digital twins no longer appear as separate top-level rows in
+interface lists. Each twin is now visually grouped under its
+master via a connector line + elbow in a gutter column. Pure
+line-only design (no marker icons) so the connection itself
+carries the semantic relationship — Gestalt-of-connectedness.
+Click a master row's chevron to collapse/expand the cluster;
+collapsed state persists in `localStorage` per cluster.
+
+Affects four list views (table + card variants in each):
+WireGuard interfaces, OpenVPN interfaces, IPSec interfaces, and
+the unified VPN interfaces view.
+
+When an agent filter is active, twins fall back to standalone
+rows in the filtered agent's list (so operators see what is
+actually deployed on that agent), with the twin's link to its
+master surfaced via the existing `∞` pill chip menu.
+
+#### Column order harmonised across all four list views
+
+The three protocol-specific tables (WireGuard, OpenVPN, IPSec)
+used to have divergent column orders, divergent header wording,
+and divergent padding. They now follow the same shape as the
+unified table:
+
+```
+gutter → Name → Agent → Role → Port → Connections →
+Status → Autostart → [protocol-specific] → Actions
+```
+
+Protocol-specific extra columns (WG Mode + Address, OpenVPN
+Mode + Address, IPSec IKE-Ver + Address) are preserved but
+moved to position 9, after Autostart and before the Actions
+menu, so the shared columns line up across tabs.
+
+Header labels normalised: "Interface" → "Name", "Peers" /
+"Clients" → "Connections", "Listen Port" → "Port", IPSec
+"Type" → "Role". Same wording in every view.
+
+#### Agent shown as full ID
+
+The Agent column previously displayed a stripped short name
+(`dev`, `edge2`) with a tooltip carrying the full ID. The
+short form was ambiguous when multiple deployments shared a
+suffix and required hover to disambiguate. The Agent column
+now shows the full `agent-privycs-<host>` ID directly; the
+title tooltip was removed as it duplicated the displayed text.
+
+#### Twin chip menu — readability bump
+
+Click on the `∞` twin chip in a row opens a dropdown summarising
+the source / clone relationship and offering autosync / unlink
+actions. The dropdown content was running at `text-xs`/`text-sm`
+which felt cramped relative to its information density. The
+header now uses `text-sm` and menu items use `text-base` (the
+inline chip itself stays compact). Width bumped from 256px to
+288px to accommodate the larger type without wrapping.
+
+#### Implementation notes
+
+Two new shared frontend pieces drive the cluster rendering:
+
+- `frontend/src/components/vpn/unified/TwinClusterConnector.vue`
+  — small SVG component, three variants (`trunk`, `elbow-mid`,
+  `elbow-last`). Theme-aware via `currentColor`. Used in every
+  view's gutter column.
+- `frontend/src/composables/useClusterGrouping.js` — groups a
+  flat interface list into `{ master, twins[], key }` clusters
+  based on the existing `twinFor()` relationship helper. When
+  an agent filter is active, returns a flat list with the
+  twin-of hint instead of grouping. Collapse state persisted to
+  `localStorage` under `privycs.twinCluster.collapsed.<masterKey>`.
+
+The existing `TwinChipMenu` pill chip is preserved unchanged in
+purpose. The cluster's visual grouping and the pill chip's
+detail menu complement each other: cluster says "these belong
+together", pill says "here is the sync status and the actions".
+
+---
+
+## v0.9.0.46 (2026-05-28)
 
 ### IPSec full-tunnel + bypass routing semantics fixes
 

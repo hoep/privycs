@@ -34,19 +34,19 @@
       enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100"
       leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95"
     >
-      <MenuItems class="absolute left-0 z-20 mt-1 w-64 origin-top-left divide-y divide-border rounded-md border border-border bg-surface shadow-lg focus:outline-none">
+      <MenuItems class="absolute left-0 z-20 mt-1 w-72 origin-top-left divide-y divide-border rounded-md border border-border bg-surface shadow-lg focus:outline-none">
         <!-- Relationship summary -->
-        <div class="px-3 py-2">
-          <p class="text-xs font-semibold text-text">{{ headerTitle }}</p>
-          <p class="mt-0.5 text-[11px] leading-tight text-text-secondary">{{ headerSubtitle }}</p>
+        <div class="px-3.5 py-2.5">
+          <p class="text-sm font-semibold text-text">{{ headerTitle }}</p>
+          <p class="mt-0.5 text-xs leading-snug text-text-secondary">{{ headerSubtitle }}</p>
         </div>
         <!-- One action group per counterpart (1:1 -> a single group) -->
         <div v-for="cp in link.counterparts" :key="cp.twinId" class="py-1">
-          <div v-if="multi" class="flex items-center gap-1.5 px-3 pb-0.5 pt-1">
-            <span class="min-w-0 flex-1 truncate text-xs font-semibold text-text" :title="cp.interfaceName">
+          <div v-if="multi" class="flex items-center gap-1.5 px-3.5 pb-1 pt-1.5">
+            <span class="min-w-0 flex-1 truncate text-sm font-semibold text-text" :title="cp.interfaceName">
               {{ displayName(cp) }}
             </span>
-            <span class="inline-flex flex-shrink-0 items-center gap-1 text-[10px] text-text-secondary">
+            <span class="inline-flex flex-shrink-0 items-center gap-1 text-xs text-text-secondary">
               <span class="h-1.5 w-1.5 rounded-full" :class="cp.autosync ? 'bg-success-500' : 'bg-text-tertiary/50'" />
               {{ cp.autosync ? 'sync on' : 'sync off' }}
             </span>
@@ -54,27 +54,27 @@
           <MenuItem v-slot="{ active }">
             <button
               type="button" @click="emitOpen(cp)"
-              :class="[active ? 'bg-surface-tertiary' : '', 'flex w-full items-center px-3 py-2 text-sm text-text']"
+              :class="[active ? 'bg-surface-tertiary' : '', 'flex w-full items-center px-3.5 py-2.5 text-base text-text']"
             >
-              <ArrowsRightLeftIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-4']" />
+              <ArrowsRightLeftIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
               Open Gap Analyzer
             </button>
           </MenuItem>
           <MenuItem v-slot="{ active }">
             <button
               type="button" @click="emitToggle(cp)"
-              :class="[active ? 'bg-surface-tertiary' : '', 'flex w-full items-center px-3 py-2 text-sm text-text']"
+              :class="[active ? 'bg-surface-tertiary' : '', 'flex w-full items-center px-3.5 py-2.5 text-base text-text']"
             >
-              <BoltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-4']" />
+              <BoltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
               {{ cp.autosync ? 'Disable autosync' : 'Enable autosync' }}
             </button>
           </MenuItem>
           <MenuItem v-slot="{ active }">
             <button
               type="button" @click="emitUnlink(cp)"
-              :class="[active ? 'bg-error-50 dark:bg-error-900/20' : '', 'flex w-full items-center px-3 py-2 text-sm text-error-700 dark:text-error-300']"
+              :class="[active ? 'bg-error-50 dark:bg-error-900/20' : '', 'flex w-full items-center px-3.5 py-2.5 text-base text-error-700 dark:text-error-300']"
             >
-              <LinkSlashIcon class="mr-3 size-4" />
+              <LinkSlashIcon class="mr-3 size-5" />
               Unlink twin (keep clone)
             </button>
           </MenuItem>
