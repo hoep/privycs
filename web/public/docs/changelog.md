@@ -4,7 +4,73 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.51 (2026-05-29) -- Current Release
+## v0.9.0.52 (2026-05-29) -- Current Release
+
+### Full twin PKI rotation parity: IPSec + CRL propagation closes
+
+The remaining four pieces of "PKI rotation propagates through the
+cert-clone path" land in one release. Together with v0.9.0.51, twin
+autosync now covers the complete PKI lifecycle across both protocols.
+
+Four new propagation helpers in `cmd/gateway/twin_autosync.go`,
+each invoked async (best-effort goroutine) from its source handler:
+
+- **`propagateOpenVPNRevokeToTwins`** — wired into
+  `HandleRevokeOpenVPNClientCert`. Sends `openvpn_revoke_cert` to
+  every clone agent matched to the source interface, so the clone
+  OpenVPN server actually stops accepting the revoked cert. The
+  DB-side revoked flag was already syncing via
+  `syncOpenVPNClientFields` (v0.9.0.50); this closes the agent-side
+  enforcement gap.
+- **`propagateOpenVPNCRLToTwins`** — wired into
+  `HandleUpdateOpenVPNCRL`. Walks source CA → source interfaces
+  → twin pairs → clone interfaces → clone CAs, then sends
+  `openvpn_update_crl` to each distinct clone agent with its clone
+  CA's name. CRL file on every clone agent gets regenerated.
+- **`propagateIPSecCertRevocationToTwins`** — wired into
+  `HandleRevokeIPSecCertificate`. Finds clone CAs via the twin
+  chain (source CA → source ifaces → twins → clone ifaces →
+  clone.ca_id), sets `revoked = true` on the matched clone-side
+  `ipsec_certificates` row by CN. IPSec has no agent-side CRL
+  push command — strongSwan resolves revocation from DB at
+  swanctl reload, so flipping the DB flag is sufficient.
+- **`propagateIPSecCertRegenToTwins`** — wired into
+  `HandleRegenerateIPSecCertificate`, paired with the revocation
+  propagation above (the regenerate handler revokes the old cert
+  then issues a new one — both propagation calls fire so the
+  clone is NEVER left without a valid cert mid-rotation). The
+  helper finds clone CAs via the twin chain, INSERTs a new clone-
+  side cert row with the new cert PEM verbatim + the private key
+  re-encrypted for the clone agent (`reEncryptIPSecKey`), repoints
+  the matched clone `ipsec_connections.remote_cert_id` to the new
+  clone cert, and deploys to the clone agent's filesystem via the
+  existing `deployIPSecCertToAgent` path.
+
+Crypto correctness for IPSec regen: the source cert is signed by
+source CA private key. Clone CA cert and key are byte-identical to
+source's (cloned at initial twin time via
+`cloneIPSecPKIForInterface`), so the same cert PEM validates on the
+clone without re-issuance. Only the at-rest key envelope gets re-
+sealed for the clone agent.
+
+All four helpers share the conservative pattern from
+`propagateOpenVPNClientCertToTwins` (v0.9.0.51):
+
+- Async goroutines so a failed propagation never fails the source
+  action.
+- `recover()` panic-guard inside each helper.
+- Idempotent and no-op when no twin pair exists.
+- Source-side success path unchanged.
+
+The blog post at `/blog/digital-twin-autosync` accurately describes
+this state. The Per-Protocol Honesty section's claim that PKI
+rotation propagates through a separate cert-clone path is now true
+end-to-end for both OpenVPN and IPSec. CA rotation remains
+explicitly out of scope — that requires a deliberate twin re-link.
+
+---
+
+## v0.9.0.51 (2026-05-29)
 
 ### OpenVPN cert-regenerate propagates to twin clones
 

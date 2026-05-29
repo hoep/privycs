@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -399,6 +400,12 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 		logger.Warning("Failed to mark certificate as revoked in database: %v", err)
 	}
 
+	// Twin propagation: best-effort async push of the revoke command to
+	// every clone agent matched to this source interface. The DB-side
+	// revoked flag syncs separately via syncOpenVPNClientFields; this
+	// covers the agent-side enforcement that the field sync cannot reach.
+	go g.propagateOpenVPNRevokeToTwins(context.Background(), id)
+
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
@@ -449,6 +456,10 @@ func (g *Gateway) HandleUpdateOpenVPNCRL(w http.ResponseWriter, r *http.Request)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update CRL", err)
 		return
 	}
+
+	// Twin propagation: send openvpn_update_crl to every clone agent whose
+	// interface twins to a source interface using this CA. Async best-effort.
+	go g.propagateOpenVPNCRLToTwins(context.Background(), id)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{

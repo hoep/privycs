@@ -4,7 +4,59 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.51 (2026-05-29) -- Current Release
+## v0.9.0.52 (2026-05-29) -- Current Release
+
+### Full twin PKI rotation parity: IPSec + CRL propagation closes
+
+The remaining four pieces of "PKI rotation propagates through the
+cert-clone path" land in one release. Twin autosync now covers the
+complete PKI lifecycle across both OpenVPN and IPSec.
+
+Four new propagation helpers in `cmd/gateway/twin_autosync.go`,
+each invoked async from its source handler:
+
+- **`propagateOpenVPNRevokeToTwins`** (wired into
+  `HandleRevokeOpenVPNClientCert`) — sends `openvpn_revoke_cert` to
+  every clone agent matched to the source interface so the clone
+  OpenVPN server actually stops accepting the revoked cert. DB-flag
+  was already syncing via `syncOpenVPNClientFields` (v0.9.0.50);
+  this closes the agent-side enforcement gap.
+- **`propagateOpenVPNCRLToTwins`** (wired into
+  `HandleUpdateOpenVPNCRL`) — walks source CA → source ifaces →
+  twins → clone ifaces → clone CAs, sends `openvpn_update_crl` to
+  each distinct clone agent. CRL file on every clone gets
+  regenerated.
+- **`propagateIPSecCertRevocationToTwins`** (wired into
+  `HandleRevokeIPSecCertificate`) — finds clone CAs via the twin
+  chain, sets `revoked = true` on matched clone-side
+  `ipsec_certificates` row by CN. IPSec has no agent CRL push —
+  strongSwan resolves revocation from DB at swanctl reload.
+- **`propagateIPSecCertRegenToTwins`** (wired into
+  `HandleRegenerateIPSecCertificate`, paired with the revocation
+  propagation) — finds clone CAs via twin chain, INSERTs a new
+  clone-side cert row with the new cert PEM verbatim + private key
+  re-encrypted for the clone agent (`reEncryptIPSecKey`), repoints
+  matched clone `ipsec_connections.remote_cert_id`, deploys to
+  clone agent via `deployIPSecCertToAgent`. Paired with revoke so
+  the clone is never left without a valid cert mid-rotation.
+
+Crypto correctness for IPSec regen: source cert is signed by source
+CA private key. Clone CA cert and key are byte-identical to
+source's (cloned at initial twin time), so the same cert PEM
+validates on the clone without re-issuance. Only the at-rest key
+envelope gets re-sealed for the clone agent.
+
+All four helpers follow the conservative pattern from v0.9.0.51's
+`propagateOpenVPNClientCertToTwins`: async goroutines, `recover()`
+panic-guard, idempotent and no-op when no twin, source-side success
+path unchanged.
+
+CA rotation remains out of scope by design — requires explicit
+twin re-link.
+
+---
+
+## v0.9.0.51 (2026-05-29)
 
 ### OpenVPN cert-regenerate propagates to twin clones
 

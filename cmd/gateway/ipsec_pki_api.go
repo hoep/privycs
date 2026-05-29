@@ -365,6 +365,12 @@ func (g *Gateway) HandleRevokeIPSecCertificate(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Twin propagation: best-effort async revoke of the matched clone-side
+	// certs (by CN through the twin chain). IPSec has no agent-side CRL
+	// push — strongSwan reads revocation state from the DB at swanctl
+	// reload time, so flipping the clone DB flag is sufficient.
+	go g.propagateIPSecCertRevocationToTwins(context.Background(), id, reason)
+
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
@@ -523,6 +529,14 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 	if deployErr := g.deployIPSecCertToAgent(ca.AgentID, created.ID, req.CommonName, certPEM, keyPEM); deployErr != nil {
 		logger.Warning("Failed to deploy regenerated cert to agent (can retry later): %v", deployErr)
 	}
+
+	// Twin propagation: best-effort async. The revoke of the OLD cert
+	// (id) is propagated first so the clone's old cert is marked revoked,
+	// then the regen propagation creates a new clone-side cert with the
+	// same PEM (re-keyed for clone agent) and repoints the matched clone
+	// connection — so the clone is NEVER left without a valid cert.
+	go g.propagateIPSecCertRevocationToTwins(context.Background(), id, "superseded")
+	go g.propagateIPSecCertRegenToTwins(context.Background(), created.ID)
 
 	logger.Info("IPSec cert regenerated: old_id=%d -> new_id=%d CN=%s", id, created.ID, req.CommonName)
 

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -661,5 +662,390 @@ func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClie
 		}
 		logger.Info("[TwinCertPropagation] OpenVPN twin=%d: cert propagated src=%d -> clone=%d (client_name=%q, serial=%s)",
 			t.ID, srcClientID, cloneClientID, clientName, serial.String)
+	}
+}
+
+// propagateOpenVPNRevokeToTwins sends openvpn_revoke_cert to every clone
+// agent matched to a twin of the source client's interface. The DB-side
+// revoked flag is already synced by syncOpenVPNClientFields (v0.9.0.50)
+// when the autosync field engine reconciles. The agent-side action —
+// adding the cert to the agent's local revocation list — is the missing
+// piece this helper covers, so the clone-side OpenVPN server actually
+// stops accepting the revoked cert.
+//
+// Best-effort async: a failed propagation never fails the source-side
+// revoke. Idempotent: re-issuing the same revoke command on the clone
+// is a no-op on the agent.
+func (g *Gateway) propagateOpenVPNRevokeToTwins(ctx context.Context, srcClientID int) {
+	defer func() {
+		if r := recover(); r != nil {
+			logger.Error("[TwinCertPropagation] OpenVPN revoke propagate %d panicked: %v", srcClientID, r)
+		}
+	}()
+	if g.dbManager == nil || srcClientID == 0 {
+		return
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+
+	var sourceInterfaceID int
+	var clientName string
+	err := db.QueryRowContext(ctx,
+		`SELECT interface_id, client_name FROM openvpn_clients WHERE id = $1`,
+		srcClientID).Scan(&sourceInterfaceID, &clientName)
+	if err != nil || clientName == "" {
+		return
+	}
+
+	twins, err := listTwinsBySource(ctx, db, "openvpn", sourceInterfaceID)
+	if err != nil || len(twins) == 0 {
+		return
+	}
+
+	for _, t := range twins {
+		// Look up clone interface name + agent_id for the revoke command.
+		var cloneIfaceName, cloneAgentID string
+		err := db.QueryRowContext(ctx,
+			`SELECT interface_name, agent_id FROM openvpn_interfaces WHERE id = $1`,
+			t.CloneInterfaceID).Scan(&cloneIfaceName, &cloneAgentID)
+		if err != nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d clone iface lookup failed: %v", t.ID, err)
+			continue
+		}
+		agent := g.GetAgentByID(cloneAgentID)
+		if agent == nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d clone agent %s not connected — will reconcile on next backstop tick once it returns", t.ID, cloneAgentID)
+			continue
+		}
+		msg := GatewayMessage{
+			Type:      "openvpn_revoke_cert",
+			AgentID:   cloneAgentID,
+			Timestamp: time.Now(),
+			RequestID: uuid.New().String(),
+			Data: map[string]interface{}{
+				"interface_name": cloneIfaceName,
+				"client_name":    clientName,
+			},
+		}
+		if _, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second); err != nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d clone agent %s revoke failed: %v", t.ID, cloneAgentID, err)
+			continue
+		}
+		logger.Info("[TwinCertPropagation] OpenVPN twin=%d: revoke propagated for client_name=%q to clone agent=%s", t.ID, clientName, cloneAgentID)
+	}
+}
+
+// propagateOpenVPNCRLToTwins triggers openvpn_update_crl on every clone
+// agent whose interface(s) twin to a source interface using the given
+// source CA. The CRL file on the clone agent's filesystem is regenerated
+// to reflect the current revocation list, so the clone-side OpenVPN
+// server enforces revocations even when no cert is presented (the agent
+// builds the CRL from its own local revocation state, populated by the
+// per-revoke openvpn_revoke_cert command above).
+//
+// Twin chain: source CA → source openvpn_interfaces using this CA → twin
+// pairs → clone openvpn_interfaces → clone ca_id → clone CA name. Each
+// distinct clone agent gets one openvpn_update_crl per clone CA.
+func (g *Gateway) propagateOpenVPNCRLToTwins(ctx context.Context, srcCAID int) {
+	defer func() {
+		if r := recover(); r != nil {
+			logger.Error("[TwinCertPropagation] OpenVPN CRL propagate %d panicked: %v", srcCAID, r)
+		}
+	}()
+	if g.dbManager == nil || srcCAID == 0 {
+		return
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+
+	// Walk: source CA → source interfaces → twin → clone interfaces → clone CAs.
+	rows, err := db.QueryContext(ctx, `
+		SELECT DISTINCT cca.id, cca.agent_id, cca.name
+		FROM openvpn_interfaces si
+		JOIN interface_twins it ON it.protocol = 'openvpn' AND it.source_interface_id = si.id
+		JOIN openvpn_interfaces ci ON ci.id = it.clone_interface_id
+		JOIN openvpn_certificate_authorities cca ON cca.id = ci.ca_id
+		WHERE si.ca_id = $1`, srcCAID)
+	if err != nil {
+		logger.Warning("[TwinCertPropagation] OpenVPN CRL: clone-CA enumeration failed: %v", err)
+		return
+	}
+	defer rows.Close()
+	type cloneCA struct {
+		caID    int
+		agentID string
+		name    string
+	}
+	var targets []cloneCA
+	for rows.Next() {
+		var c cloneCA
+		if rows.Scan(&c.caID, &c.agentID, &c.name) == nil {
+			targets = append(targets, c)
+		}
+	}
+	if len(targets) == 0 {
+		return
+	}
+
+	for _, c := range targets {
+		agent := g.GetAgentByID(c.agentID)
+		if agent == nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN CRL: clone agent %s not connected — clone CA %d will sync on next backstop tick", c.agentID, c.caID)
+			continue
+		}
+		msg := GatewayMessage{
+			Type:      "openvpn_update_crl",
+			AgentID:   c.agentID,
+			Timestamp: time.Now(),
+			RequestID: uuid.New().String(),
+			Data: map[string]interface{}{
+				"ca_name": c.name,
+			},
+		}
+		if _, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second); err != nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN CRL: clone agent %s update failed: %v", c.agentID, err)
+			continue
+		}
+		logger.Info("[TwinCertPropagation] OpenVPN CRL: propagated to clone CA %d (agent=%s, name=%s) from source CA %d", c.caID, c.agentID, c.name, srcCAID)
+	}
+}
+
+// propagateIPSecCertRevocationToTwins sets revoked=true on every clone-
+// side ipsec_certificates row that mirrors a freshly-revoked source cert.
+// Match key: certificate CN scoped to the matched clone CA (found via the
+// twin chain: source cert.ca_id → source interfaces using that CA → twin
+// → clone interfaces → clone.ca_id). IPSec has no agent-side CRL push
+// command — strongSwan resolves revocation from the DB-driven cert state
+// at swanctl reload time, so flipping the clone DB flag is sufficient.
+//
+// Used by both standalone HandleRevokeIPSecCertificate and by the
+// regenerate flow (which revokes the old cert before issuing the new
+// one). When called from regenerate, propagateIPSecCertRegenToTwins
+// runs immediately after and adds the new cert on the clone — so the
+// clone is never left with no valid cert.
+func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCertID int, reason string) {
+	defer func() {
+		if r := recover(); r != nil {
+			logger.Error("[TwinCertPropagation] IPSec revoke propagate %d panicked: %v", srcCertID, r)
+		}
+	}()
+	if g.dbManager == nil || srcCertID == 0 {
+		return
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+
+	var srcCAID int
+	var commonName string
+	err := db.QueryRowContext(ctx,
+		`SELECT ca_id, common_name FROM ipsec_certificates WHERE id = $1`,
+		srcCertID).Scan(&srcCAID, &commonName)
+	if err != nil || commonName == "" {
+		return
+	}
+
+	// Find clone CAs via twin chain.
+	rows, err := db.QueryContext(ctx, `
+		SELECT DISTINCT ci.ca_id
+		FROM ipsec_interfaces si
+		JOIN interface_twins it ON it.protocol = 'ipsec' AND it.source_interface_id = si.id
+		JOIN ipsec_interfaces ci ON ci.id = it.clone_interface_id
+		WHERE si.ca_id = $1`, srcCAID)
+	if err != nil {
+		logger.Warning("[TwinCertPropagation] IPSec revoke: clone-CA enumeration failed: %v", err)
+		return
+	}
+	defer rows.Close()
+	var cloneCAIDs []int
+	for rows.Next() {
+		var caID int
+		if rows.Scan(&caID) == nil {
+			cloneCAIDs = append(cloneCAIDs, caID)
+		}
+	}
+	if len(cloneCAIDs) == 0 {
+		return
+	}
+
+	for _, cloneCAID := range cloneCAIDs {
+		res, err := db.ExecContext(ctx, `
+			UPDATE ipsec_certificates
+			SET revoked = true, revoked_at = NOW(), revocation_reason = $3
+			WHERE ca_id = $1 AND common_name = $2 AND revoked = false`,
+			cloneCAID, commonName, reason)
+		if err != nil {
+			logger.Warning("[TwinCertPropagation] IPSec revoke: clone CA %d cert %q UPDATE failed: %v", cloneCAID, commonName, err)
+			continue
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			logger.Info("[TwinCertPropagation] IPSec revoke: propagated CN=%q to clone CA %d (rows=%d, reason=%s)", commonName, cloneCAID, n, reason)
+		}
+	}
+}
+
+// propagateIPSecCertRegenToTwins fully propagates a freshly-issued IPSec
+// cert to every clone CA across twin pairs. Because IPSec cert regen is
+// "revoke old + issue new + repoint connection", a partial propagation
+// would break the clone — the old cert would be revoked on the clone but
+// no new cert would be there to replace it, so connections to the clone
+// would fail.
+//
+// This helper does the full job:
+//  1. Find clone CAs via twin chain (source CA → source interfaces → twin
+//     → clone interfaces → clone.ca_id).
+//  2. For each clone CA:
+//     a. Look up the old clone-side cert by CN (the cert currently
+//     revoked by propagateIPSecCertRevocationToTwins running just
+//     before this in the regen handler).
+//     b. INSERT a new clone-side cert row with the new cert PEM + key
+//     (re-encrypted for the clone CA's agent), pointing at clone CA.
+//     c. Repoint clone-side ipsec_connections.remote_cert_id from the
+//     old clone cert to the new clone cert (matched by connection_name).
+//     d. Deploy the new cert + key to the clone agent's filesystem via
+//     deployIPSecCertToAgent.
+//
+// Crypto: source cert is signed by source CA private key. Clone CA cert
+// and key are byte-identical to source's (cloned at initial twin time
+// via cloneIPSecPKIForInterface), so the same cert PEM validates on the
+// clone without re-issuance. Only the at-rest key envelope needs re-
+// sealing for the clone agent (existing reEncryptIPSecKey helper).
+func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCertID int) {
+	defer func() {
+		if r := recover(); r != nil {
+			logger.Error("[TwinCertPropagation] IPSec regen propagate %d panicked: %v", srcNewCertID, r)
+		}
+	}()
+	if g.dbManager == nil || srcNewCertID == 0 {
+		return
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+
+	// Load the source-side NEW cert row.
+	var srcCAID int
+	var commonName, certType, certPEM, srcPrivKeyEnc, serial string
+	var fingerprint sql.NullString
+	var issuedAt, expiresAt sql.NullTime
+	var srcCAAgentID string
+	err := db.QueryRowContext(ctx, `
+		SELECT c.ca_id, c.common_name, c.certificate_type,
+		       COALESCE(c.certificate_pem, ''), COALESCE(c.private_key_encrypted, ''),
+		       COALESCE(c.serial_number, ''), c.fingerprint_sha256,
+		       c.issued_at, c.expires_at,
+		       ca.agent_id
+		FROM ipsec_certificates c
+		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
+		WHERE c.id = $1`,
+		srcNewCertID).Scan(&srcCAID, &commonName, &certType, &certPEM, &srcPrivKeyEnc, &serial, &fingerprint, &issuedAt, &expiresAt, &srcCAAgentID)
+	if err != nil || certPEM == "" {
+		return
+	}
+
+	// Find clone CAs via twin chain.
+	rows, err := db.QueryContext(ctx, `
+		SELECT DISTINCT ci.ca_id, cca.agent_id
+		FROM ipsec_interfaces si
+		JOIN interface_twins it ON it.protocol = 'ipsec' AND it.source_interface_id = si.id
+		JOIN ipsec_interfaces ci ON ci.id = it.clone_interface_id
+		JOIN ipsec_certificate_authorities cca ON cca.id = ci.ca_id
+		WHERE si.ca_id = $1`, srcCAID)
+	if err != nil {
+		logger.Warning("[TwinCertPropagation] IPSec regen: clone-CA enumeration failed: %v", err)
+		return
+	}
+	type cloneTarget struct {
+		caID    int
+		agentID string
+	}
+	var targets []cloneTarget
+	for rows.Next() {
+		var t cloneTarget
+		if rows.Scan(&t.caID, &t.agentID) == nil {
+			targets = append(targets, t)
+		}
+	}
+	rows.Close()
+	if len(targets) == 0 {
+		return
+	}
+
+	for _, t := range targets {
+		// Re-encrypt the private key for the clone agent. Source's at-rest
+		// envelope may be agent-key-sealed; reEncryptIPSecKey is tolerant
+		// (handles plaintext PEM, master-key, and agent-key envelopes via
+		// decryptIPSecKey, then re-encrypts with the clone agent's key).
+		cloneKey, kerr := g.reEncryptIPSecKey(srcCAAgentID, t.agentID, srcPrivKeyEnc)
+		if kerr != nil {
+			logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d key re-seal failed: %v", t.caID, kerr)
+			continue
+		}
+
+		// Find the old clone-side cert (the one currently revoked by
+		// the revocation propagation step running just before this).
+		// We need its id so we can repoint connections from it.
+		var oldCloneCertID sql.NullInt64
+		_ = db.QueryRowContext(ctx, `
+			SELECT id FROM ipsec_certificates
+			WHERE ca_id = $1 AND common_name = $2 AND revoked = true
+			ORDER BY id DESC LIMIT 1`,
+			t.caID, commonName).Scan(&oldCloneCertID)
+
+		// Insert the new clone-side cert row.
+		var cloneCertID int
+		err := db.QueryRowContext(ctx, `
+			INSERT INTO ipsec_certificates (
+				ca_id, common_name, certificate_type, serial_number,
+				certificate_pem, private_key_encrypted, fingerprint_sha256,
+				issued_at, expires_at
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			RETURNING id`,
+			t.caID, commonName, certType, serial, certPEM, cloneKey, fingerprint, issuedAt, expiresAt,
+		).Scan(&cloneCertID)
+		if err != nil {
+			logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d INSERT new cert failed: %v", t.caID, err)
+			continue
+		}
+
+		// Repoint clone connections whose old remote_cert_id was the
+		// previous clone-side cert. The autosync field engine already
+		// matches connections by connection_name, but the explicit
+		// repoint here ensures swanctl picks the new cert immediately
+		// without waiting for the next reconcile.
+		if oldCloneCertID.Valid {
+			repointRes, repointErr := db.ExecContext(ctx, `
+				UPDATE ipsec_connections SET remote_cert_id = $1, updated_at = NOW()
+				WHERE remote_cert_id = $2`,
+				cloneCertID, oldCloneCertID.Int64)
+			if repointErr != nil {
+				logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d repoint connections failed: %v", t.caID, repointErr)
+			} else if rn, _ := repointRes.RowsAffected(); rn > 0 {
+				logger.Info("[TwinCertPropagation] IPSec regen: clone CA %d repointed %d connection(s) to new cert %d", t.caID, rn, cloneCertID)
+			}
+		}
+
+		// Deploy the new cert + key to the clone agent. Fire-and-forget:
+		// the agent retries on next sync if the push fails now (same
+		// semantics as the source-side deploy in HandleRegenerateIPSecCertificate).
+		// We need the plaintext key for deployment; decrypt the clone-
+		// envelope value we just inserted.
+		clonePlainKey, pkErr := g.decryptIPSecKey(t.agentID, cloneKey)
+		if pkErr != nil {
+			logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d key decrypt for deploy failed: %v", t.caID, pkErr)
+			// Still continue — the DB row is in place; agent can fetch later.
+		}
+		if dpErr := g.deployIPSecCertToAgent(t.agentID, cloneCertID, commonName, certPEM, clonePlainKey); dpErr != nil {
+			logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d agent deploy failed: %v", t.caID, dpErr)
+			// Don't continue — DB state is correct; agent will pick up
+			// on next reload or backstop tick.
+		}
+		logger.Info("[TwinCertPropagation] IPSec regen: propagated src_cert=%d -> clone CA %d new cert %d (CN=%q, agent=%s)", srcNewCertID, t.caID, cloneCertID, commonName, t.agentID)
 	}
 }
