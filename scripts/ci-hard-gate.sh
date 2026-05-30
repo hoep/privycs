@@ -52,12 +52,29 @@ if [ ! -x "$GOBIN_DIR/gosec" ] && ! command -v gosec >/dev/null 2>&1; then
   go install github.com/securego/gosec/v2/cmd/gosec@v2.22.11
 fi
 GOSEC_BIN="$(command -v gosec || echo "$GOBIN_DIR/gosec")"
-# -quiet suppresses the per-file progress noise; findings still print.
-if ! "$GOSEC_BIN" -severity=medium -confidence=medium -quiet ./... ; then
-  echo "[ci-hard-gate] FAIL -- gosec found HIGH/MEDIUM findings above." >&2
-  echo "[ci-hard-gate] fix the finding, or annotate intentional cases with" >&2
-  echo "[ci-hard-gate]   // #nosec G<rule> -- <one-line rationale>" >&2
+# Same -no-fail + parse-Issues pattern as CI's security-gate job.
+# gosec exits 1 on parser warnings even when Issues=0; we want a
+# clean pass when there are no real H+M findings.
+gosec_out="$(mktemp)"
+"$GOSEC_BIN" -severity=medium -confidence=medium -no-fail ./... > "$gosec_out" 2>&1 || true
+# Strip ANSI color codes before parsing (gosec adds them around the count).
+issues=$(sed -r 's/\x1B\[[0-9;]*[a-zA-Z]//g' "$gosec_out" 2>/dev/null \
+  | grep -E '^[[:space:]]*Issues[[:space:]]*:[[:space:]]*[0-9]+' \
+  | tail -1 \
+  | grep -oE '[0-9]+' \
+  | tail -1 || true)
+if [ -z "$issues" ]; then
+  echo "[ci-hard-gate] FAIL -- could not parse gosec Issues count; full output:" >&2
+  cat "$gosec_out" >&2
+  rm -f "$gosec_out"
   exit 1
 fi
+if [ "$issues" -gt 0 ]; then
+  echo "[ci-hard-gate] FAIL -- gosec found $issues HIGH/MEDIUM finding(s):" >&2
+  cat "$gosec_out" >&2
+  rm -f "$gosec_out"
+  exit 1
+fi
+rm -f "$gosec_out"
 
 echo "[ci-hard-gate] PASS -- go vet, gofmt, gosec H+M clean"
