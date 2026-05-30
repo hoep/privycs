@@ -142,16 +142,16 @@ jobs:
           go-version: '1.25'
           cache: false
       - name: gosec (severity=medium, confidence=medium, exit non-zero on finding)
-        run: |
-          # Warm the build cache: gosec's package loader wants
-          # *typecheck* metadata, not just module-cache files, so
-          # `go mod download` alone leaves it emitting "could not
-          # import <pkg> (no metadata for ...)" and exiting 1 even
-          # when Issues=0. `go build ./...` populates the build
-          # cache with the typecheck artifacts gosec actually reads.
-          go build ./...
-          go install github.com/securego/gosec/v2/cmd/gosec@v2.22.11
-          gosec -severity=medium -confidence=medium ./...
+        uses: securego/gosec@v2.22.11
+        with:
+          # securego/gosec action runs gosec INSIDE its own Docker image
+          # which embeds the Go toolchain + a fully populated module
+          # cache, so the SSA package loader works regardless of the
+          # runner's build-cache state. Manual `go install gosec` +
+          # `gosec ./...` runs were emitting "no metadata for stdlib"
+          # warnings and exiting 1 even with Issues=0 -- see commit
+          # history on this file.
+          args: -severity=medium -confidence=medium ./...
 
   security:
     name: Security Scan (non-blocking -- LOW + govulncheck)
@@ -167,10 +167,9 @@ jobs:
           cache: false
       - name: gosec (all severities, informational)
         continue-on-error: true
-        run: |
-          go build ./...
-          go install github.com/securego/gosec/v2/cmd/gosec@v2.22.11
-          gosec ./...
+        uses: securego/gosec@v2.22.11
+        with:
+          args: ./...
       - name: govulncheck
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
