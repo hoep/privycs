@@ -9,6 +9,7 @@ package main
 //   generateThreatSummary                  -- human-readable summary
 
 import (
+	"database/sql"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ import (
 
 func TestNewThreatIntelService_BasicConstruction(t *testing.T) {
 	t.Parallel()
-	s := NewThreatIntelService(nil)
+	s := NewThreatIntelService(func() *sql.DB { return nil })
 	if s == nil {
 		t.Fatal("constructor returned nil")
 	}
@@ -32,7 +33,7 @@ func TestNewThreatIntelService_BasicConstruction(t *testing.T) {
 
 func TestCalculateRiskScore_EmptyResultIsZero(t *testing.T) {
 	t.Parallel()
-	s := NewThreatIntelService(nil)
+	s := NewThreatIntelService(func() *sql.DB { return nil })
 	score, level := s.calculateRiskScore(&ThreatIntelResult{})
 	if score != 0 || level != "low" {
 		t.Errorf("empty result -> got score=%d level=%q want 0/low", score, level)
@@ -44,7 +45,7 @@ func TestCalculateRiskScore_EmptyResultIsZero(t *testing.T) {
 // 0.4, totalScore = 40 -> 40/0.4 = 100).
 func TestCalculateRiskScore_AbuseIPDBOnlyMaxScore(t *testing.T) {
 	t.Parallel()
-	s := NewThreatIntelService(nil)
+	s := NewThreatIntelService(func() *sql.DB { return nil })
 	r := &ThreatIntelResult{
 		AbuseIPDB: &AbuseIPDBData{AbuseConfidenceScore: 100},
 	}
@@ -66,7 +67,7 @@ func TestCalculateRiskScore_AbuseIPDBOnlyMaxScore(t *testing.T) {
 //	anything else -> 30
 func TestCalculateRiskScore_GreyNoiseClassificationMapping(t *testing.T) {
 	t.Parallel()
-	s := NewThreatIntelService(nil)
+	s := NewThreatIntelService(func() *sql.DB { return nil })
 	cases := []struct {
 		classification string
 		noise          bool
@@ -102,7 +103,7 @@ func TestCalculateRiskScore_GreyNoiseClassificationMapping(t *testing.T) {
 //	11+   -> 100
 func TestCalculateRiskScore_OTXBuckets(t *testing.T) {
 	t.Parallel()
-	s := NewThreatIntelService(nil)
+	s := NewThreatIntelService(func() *sql.DB { return nil })
 	cases := []struct {
 		pulseCount int
 		wantScore  int
@@ -136,7 +137,7 @@ func TestCalculateRiskScore_OTXBuckets(t *testing.T) {
 // totalWeight = 1.0 makes the normalisation a no-op here.
 func TestCalculateRiskScore_AllThreeMax(t *testing.T) {
 	t.Parallel()
-	s := NewThreatIntelService(nil)
+	s := NewThreatIntelService(func() *sql.DB { return nil })
 	r := &ThreatIntelResult{
 		AbuseIPDB: &AbuseIPDBData{AbuseConfidenceScore: 100},
 		GreyNoise: &GreyNoiseResponse{Classification: "malicious"},
@@ -154,7 +155,7 @@ func TestCalculateRiskScore_AllThreeMax(t *testing.T) {
 
 func TestGenerateThreatSummary_EmptyResultProducesNonEmpty(t *testing.T) {
 	t.Parallel()
-	s := NewThreatIntelService(nil)
+	s := NewThreatIntelService(func() *sql.DB { return nil })
 	// An empty result yields a baseline string (the function gathers
 	// signals from each service when present; with none we still get
 	// the default branch's output).
@@ -172,7 +173,7 @@ func TestGenerateThreatSummary_EmptyResultProducesNonEmpty(t *testing.T) {
 // present.
 func TestGenerateThreatSummary_GreyNoiseMaliciousMentioned(t *testing.T) {
 	t.Parallel()
-	s := NewThreatIntelService(nil)
+	s := NewThreatIntelService(func() *sql.DB { return nil })
 	r := &ThreatIntelResult{
 		IP: "1.1.1.1",
 		GreyNoise: &GreyNoiseResponse{
