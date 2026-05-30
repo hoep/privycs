@@ -142,15 +142,13 @@ jobs:
           go-version: '1.25'
           cache: false
       - name: gosec (severity=medium, confidence=medium, exit non-zero on finding)
-        uses: securego/gosec@v2.22.11
+        # The securego/gosec@<tag> action hard-pins its docker image
+        # to v2.26.1 in action.yml regardless of the tag, and v2.26.1
+        # has a broken SSA package loader that emits 'undefined: X'
+        # warnings and exits 1 even with Issues=0 on this codebase.
+        # Pull the v2.22.11 docker image directly instead.
+        uses: docker://ghcr.io/securego/gosec:2.22.11
         with:
-          # securego/gosec action runs gosec INSIDE its own Docker image
-          # which embeds the Go toolchain + a fully populated module
-          # cache, so the SSA package loader works regardless of the
-          # runner's build-cache state. Manual `go install gosec` +
-          # `gosec ./...` runs were emitting "no metadata for stdlib"
-          # warnings and exiting 1 even with Issues=0 -- see commit
-          # history on this file.
           args: -severity=medium -confidence=medium ./...
 
   security:
@@ -167,7 +165,7 @@ jobs:
           cache: false
       - name: gosec (all severities, informational)
         continue-on-error: true
-        uses: securego/gosec@v2.22.11
+        uses: docker://ghcr.io/securego/gosec:2.22.11
         with:
           args: ./...
       - name: govulncheck
