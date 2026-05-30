@@ -129,6 +129,94 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 }
 
 // ============================================================================
+// Bulk-tested registries (F-150)
+// ============================================================================
+
+func TestTOTPApi_RegisterTOTPRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	api := &TOTPApi{}
+	router := mux.NewRouter()
+	api.RegisterTOTPRoutes(router)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestTOTPIntegration_RegisterTOTPRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	ti := &TOTPIntegration{totpApi: &TOTPApi{}}
+	am := &AuthMiddleware{}
+	router := mux.NewRouter()
+	ti.RegisterTOTPRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterUserGroupsRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &NetworkAccessAPIHandler{}
+	router := mux.NewRouter()
+	h.RegisterUserGroupsRoutes(router)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterSelfServiceRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerSelfServiceRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterUserSettingsRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	api := &UserSettingsAPI{}
+	router := mux.NewRouter()
+	api.RegisterUserSettingsRoutes(router)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterVPNPeersRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &NetworkAccessAPIHandler{}
+	router := mux.NewRouter()
+	h.RegisterVPNPeersRoutes(router)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterWebAccessRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &WebAccessAPIHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+	h.RegisterWebAccessRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterUserManagementEndpoints_Attaches(t *testing.T) {
+	t.Parallel()
+	api := &UserManagementAPI{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: api.gateway}
+	router := mux.NewRouter()
+	api.RegisterUserManagementEndpoints(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+// ============================================================================
 // Bulk-tested registries (F-149)
 // ============================================================================
 
