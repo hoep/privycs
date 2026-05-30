@@ -326,6 +326,79 @@ func (s *SuricataAutoBanService) broadcastAutoBanEvent(alert *SuricataAlertEvent
 //   - alert: Suricata alert that triggered the ban
 //   - decisionID: CrowdSec decision ID
 //   - banDuration: Duration of the ban
+//
+// blockedThreatRateLimit is the minimum interval between consecutive
+// "threat blocked" activity events for the same src IP. Without it,
+// the duplicate-suppression path would write one row per Suricata alert
+// per second from each persistent attacker — operators get a tidy
+// signal that the ban is doing its job, not a torrent.
+const blockedThreatRateLimit = 5 * time.Minute
+
+// shouldEmitBlockedThreat returns true if the per-IP rate limit allows
+// another "threat blocked" activity event. Uses LoadOrStore to make the
+// check-and-set atomic against concurrent goroutines processing alerts
+// for the same src IP — a plain Load+Store race let two emits slip
+// through within ~3 ms during initial smoke-testing.
+func (s *SuricataAutoBanService) shouldEmitBlockedThreat(ipAddress string) bool {
+	now := time.Now()
+	v, loaded := blockedThreatLastEmit.LoadOrStore(ipAddress, now)
+	if !loaded {
+		return true
+	}
+	last, ok := v.(time.Time)
+	if !ok {
+		blockedThreatLastEmit.Store(ipAddress, now)
+		return true
+	}
+	if now.Sub(last) < blockedThreatRateLimit {
+		return false
+	}
+	blockedThreatLastEmit.Store(ipAddress, now)
+	return true
+}
+
+// createBlockedThreatActivityEvent persists a system_activity_events row
+// for an alert whose IP was already actively banned. This restores the
+// Live Activity feedback signal that broke after the 2026-05-28
+// crowdsec_decisions INT32→BIGINT migration: pre-migration, INSERTs
+// silently overflowed so almost every alert created a new ban (and
+// therefore a new activity event); post-migration, repeat alerts hit
+// duplicate suppression and produced no UI feedback at all.
+//
+// Rate-limited per src IP (see blockedThreatRateLimit) to avoid
+// flooding the activity feed with one row per alert.
+func (s *SuricataAutoBanService) createBlockedThreatActivityEvent(alert *SuricataAlertEvent) {
+	if alert == nil || s.gateway == nil {
+		return
+	}
+	if !s.shouldEmitBlockedThreat(alert.SrcIP) {
+		return
+	}
+	activityEvent := &SystemActivityEvent{
+		EventType:      "suricata_threat_blocked",
+		EventCategory:  "security",
+		EventTimestamp: time.Now(),
+		ActorType:      "agent",
+		ActorID:        alert.AgentID,
+		TargetID:       alert.SrcIP,
+		TargetName:     alert.SrcIP,
+		Severity:       "info",
+		Success:        true,
+		Metadata: map[string]interface{}{
+			"alert_id":       alert.AlertID,
+			"signature":      alert.Signature,
+			"signature_id":   alert.SignatureID,
+			"category":       alert.Category,
+			"severity":       alert.Severity,
+			"ip_address":     alert.SrcIP,
+			"blocked_reason": "already_banned",
+		},
+	}
+	if err := s.gateway.LogSystemEvent(activityEvent); err != nil {
+		logger.Error("Failed to log blocked-threat activity event: %v", err)
+	}
+}
+
 func (s *SuricataAutoBanService) createLiveActivityEvent(alert *SuricataAlertEvent, decisionID int, banDuration string) {
 	activityEvent := &SystemActivityEvent{
 		EventType:      "suricata_auto_ban",
