@@ -129,6 +129,153 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 }
 
 // ============================================================================
+// Bulk-tested registries (F-196): more route registries
+// ============================================================================
+
+func TestRegisterCrowdSecRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerCrowdSecRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterWhitelistRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerWhitelistRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterDNSAPIRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	RegisterDNSAPIRoutes(router, func() *sql.DB { return nil }, am, g)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterAuthRoutesCore_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerAuthRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterNetworkAccessRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerNetworkAccessRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterPublicRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerPublicRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterServiceRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerServiceRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterRoutingAPIRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerRoutingAPIRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterGeolocationRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	registerGeolocationRoutes(router, g, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterMigrationRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerMigrationRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterInterfaceTwinRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerInterfaceTwinRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterIPSecRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerIPSecRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterLogRotationAPIRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	RegisterLogRotationAPIRoutes(router, func() *sql.DB { return nil }, am, g)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+// ============================================================================
 // Bulk-tested registries (F-151)
 // ============================================================================
 
