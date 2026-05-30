@@ -1,6 +1,8 @@
 package main
 
 // Tests for auth_middleware.go (plan D-Auth).
+// F-180 added IsSystemUser / RequireAPIAccess / RequireMFA wrappers.
+//
 //
 // We cover the DB-free branches: OPTIONS preflight, missing-token,
 // cookie+missing-CSRF-header, role helpers, rate-limit window behaviour,
@@ -533,4 +535,42 @@ func TestRateLimitHandler_ConcurrentReadersShareBucket(t *testing.T) {
 	wg.Wait()
 	// With limit 50 and 100 attempts, at least one over-limit response must
 	// have happened. The test passes if the limiter didn't race-detect.
+}
+
+// ============================================================================
+// F-180: IsSystemUser / RequireAPIAccess / RequireMFA wrappers
+// ============================================================================
+
+// CONTRACT PIN: IsSystemUser returns true ONLY when claims.Role == "system".
+// No claims -> false. The "system" role is reserved for internal gateway
+// service accounts; mis-detection would let regular users access
+// system-only endpoints.
+func TestIsSystemUser_NoClaimsReturnsFalse(t *testing.T) {
+	t.Parallel()
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	if IsSystemUser(req) {
+		t.Error("missing claims must yield false")
+	}
+}
+
+// CONTRACT PIN: RequireAPIAccess returns a non-nil http.HandlerFunc.
+// The wrapper delegates to RequireRole("admin", "api") -- it doesn't
+// execute auth logic itself, but the returned function must be
+// callable as a handler.
+func TestRequireAPIAccess_ReturnsHandlerFunc(t *testing.T) {
+	t.Parallel()
+	am := &AuthMiddleware{gateway: &Gateway{}}
+	wrapped := am.RequireAPIAccess(func(w http.ResponseWriter, r *http.Request) {})
+	if wrapped == nil {
+		t.Fatal("RequireAPIAccess must return a non-nil handler")
+	}
+}
+
+func TestRequireMFA_ReturnsHandlerFunc(t *testing.T) {
+	t.Parallel()
+	am := &AuthMiddleware{gateway: &Gateway{}}
+	wrapped := am.RequireMFA(func(w http.ResponseWriter, r *http.Request) {})
+	if wrapped == nil {
+		t.Fatal("RequireMFA must return a non-nil handler")
+	}
 }
