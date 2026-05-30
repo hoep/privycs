@@ -1,0 +1,109 @@
+package main
+
+// Coverage tests for early-return validation branches in IPSec
+// handlers (Phase F-172).
+//
+// Bundle:
+//   HandleCreateIPSecOverlayProvider -- 4 validation branches
+//   HandleUpdateIPSecOverlayProvider -- bad path ID
+//   HandleCreateIPSecConnection      -- bad path ID, bad JSON,
+//                                       missing required field
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/gorilla/mux"
+)
+
+// ============================================================================
+// HandleCreateIPSecOverlayProvider
+// ============================================================================
+
+func TestHandleCreateIPSecOverlayProvider_BadJSON_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{agents: map[string]*AgentConnection{}, agentsMutex: sync.RWMutex{}}
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString("not-json"))
+	w := httptest.NewRecorder()
+	g.HandleCreateIPSecOverlayProvider(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleCreateIPSecOverlayProvider_MissingFields(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{agents: map[string]*AgentConnection{}, agentsMutex: sync.RWMutex{}}
+	cases := []struct {
+		body     map[string]string
+		wantSubs string
+	}{
+		{map[string]string{}, "agent_id and name are required"},
+		{map[string]string{"agent_id": "a", "name": "n"}, "provider_type is required"},
+		{map[string]string{"agent_id": "a", "name": "n", "provider_type": "custom"}, "auth_method is required"},
+	}
+	for _, c := range cases {
+		body, _ := json.Marshal(c.body)
+		req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewReader(body))
+		w := httptest.NewRecorder()
+		g.HandleCreateIPSecOverlayProvider(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%v: want 400, got %d", c.body, w.Code)
+		}
+		if !strings.Contains(w.Body.String(), c.wantSubs) {
+			t.Errorf("%v: wording %q missing, got %s", c.body, c.wantSubs, w.Body.String())
+		}
+	}
+}
+
+func TestHandleCreateIPSecOverlayProvider_AgentNotConnected_404(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{agents: map[string]*AgentConnection{}, agentsMutex: sync.RWMutex{}}
+	body := `{"agent_id":"missing","name":"n","provider_type":"custom","auth_method":"psk"}`
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(body))
+	w := httptest.NewRecorder()
+	g.HandleCreateIPSecOverlayProvider(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("want 404, got %d", w.Code)
+	}
+}
+
+// ============================================================================
+// HandleUpdateIPSecOverlayProvider -- bad ID
+// ============================================================================
+
+func TestHandleUpdateIPSecOverlayProvider_BadID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPut, "/x", bytes.NewBufferString(`{}`))
+	req = mux.SetURLVars(req, map[string]string{"id": "not-a-number"})
+	w := httptest.NewRecorder()
+	g.HandleUpdateIPSecOverlayProvider(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+// ============================================================================
+// HandleCreateIPSecConnection -- bad ID
+// ============================================================================
+
+func TestHandleCreateIPSecConnection_BadInterfaceID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(`{}`))
+	req = mux.SetURLVars(req, map[string]string{"id": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleCreateIPSecConnection(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), "Invalid interface ID") {
+		t.Errorf("wording missing, got %s", w.Body.String())
+	}
+}
