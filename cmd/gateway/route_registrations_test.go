@@ -127,6 +127,75 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 }
 
 // ============================================================================
+// registerAgentConfigRoutes (Gateway method)
+// ============================================================================
+
+func TestRegisterAgentConfigRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+
+	g.registerAgentConfigRoutes(router, am)
+
+	endpoints := walkRoutes(t, router)
+	atLeastOne := false
+	for _, p := range endpoints {
+		if strings.HasPrefix(p, "/api/v1/admin/agents") ||
+			strings.HasPrefix(p, "/api/v1/agents") {
+			atLeastOne = true
+			break
+		}
+	}
+	if !atLeastOne {
+		t.Errorf("no /agents routes registered: %v", endpoints)
+	}
+}
+
+// ============================================================================
+// RegisterAgentBackupRoutes / RegisterAgentMetricsRoutes / RegisterAgentUpdatesRoutes
+// ============================================================================
+
+func TestRegisterAgentBackupRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &AgentBackupHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+
+	h.RegisterAgentBackupRoutes(router, am)
+
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("RegisterAgentBackupRoutes attached zero routes")
+	}
+}
+
+func TestRegisterAgentMetricsRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &AgentMetricsAPIHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+
+	h.RegisterAgentMetricsRoutes(router, am)
+
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("RegisterAgentMetricsRoutes attached zero routes")
+	}
+}
+
+func TestRegisterAgentUpdatesRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &AgentUpdatesAPIHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+
+	h.RegisterAgentUpdatesRoutes(router, am)
+
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("RegisterAgentUpdatesRoutes attached zero routes")
+	}
+}
+
+// ============================================================================
 // RegisterAccessControlRoutes
 // ============================================================================
 
