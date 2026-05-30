@@ -129,6 +129,86 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 }
 
 // ============================================================================
+// Bulk-tested registries (F-197)
+// ============================================================================
+
+func TestRegisterCrowdSecDeployRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.RegisterCrowdSecDeployRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestDLQAPIHandlers_RegisterRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &DLQAPIHandlers{authMiddle: &AuthMiddleware{gateway: &Gateway{}}}
+	router := mux.NewRouter()
+	h.RegisterRoutes(router)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterDohProviderRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.RegisterDohProviderRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterEnrollmentRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerEnrollmentRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestExitPoolHandler_RegisterRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &ExitPoolHandler{}
+	am := &AuthMiddleware{gateway: &Gateway{}}
+	router := mux.NewRouter()
+	h.RegisterRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterFirewallRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &FirewallAPIHandler{}
+	am := &AuthMiddleware{gateway: &Gateway{}}
+	router := mux.NewRouter()
+	h.RegisterFirewallRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterGatewayBackupRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &GatewayBackupHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+	h.RegisterGatewayBackupRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+// ============================================================================
 // Bulk-tested registries (F-196): more route registries
 // ============================================================================
 
