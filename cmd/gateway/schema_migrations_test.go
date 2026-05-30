@@ -143,6 +143,55 @@ func TestEnsureIPSecPQSafeSchema_RunsAllFourStatements(t *testing.T) {
 }
 
 // ============================================================================
+// ensureUnifiedVPNConnectionsView -- single CREATE OR REPLACE VIEW
+// ============================================================================
+
+// CONTRACT PIN: the view name unified_vpn_connections is referenced
+// by name from API handlers (unified connections UI). A rename here
+// would silently make the page empty until handlers update.
+func TestEnsureUnifiedVPNConnectionsView_HappyExecutesCreate(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectExec("CREATE OR REPLACE VIEW unified_vpn_connections").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+
+	ensureUnifiedVPNConnectionsView(db)
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations: %v", err)
+	}
+}
+
+func TestEnsureUnifiedVPNConnectionsView_DBErrorSwallowed(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectExec("CREATE OR REPLACE VIEW unified_vpn_connections").
+		WillReturnError(errors.New("permission denied"))
+
+	ensureUnifiedVPNConnectionsView(db) // must not panic
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations: %v", err)
+	}
+}
+
+// ============================================================================
+// ensureOpenVPNExtendedSchema -- 2 ALTER columns on openvpn_interfaces
+// ============================================================================
+
+func TestEnsureOpenVPNExtendedSchema_RunsBothColumns(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectExec("ALTER TABLE openvpn_interfaces ADD COLUMN IF NOT EXISTS tun_mtu").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("ALTER TABLE openvpn_interfaces ADD COLUMN IF NOT EXISTS description").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+
+	ensureOpenVPNExtendedSchema(db)
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("not all 2 ALTERs ran: %v", err)
+	}
+}
+
+// ============================================================================
 // ensureLDAPSyncSchema -- 5 statements: CREATE TABLE + INSERT seed + 3 ALTER
 // ============================================================================
 
