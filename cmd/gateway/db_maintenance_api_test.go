@@ -158,3 +158,107 @@ func TestHandleRunVacuum_NilDBReturns500(t *testing.T) {
 		t.Errorf("expected 500, got %d", w.Code)
 	}
 }
+
+// =========================================================================
+// HandleGetMaintenanceOperations -- trivial read-snapshot endpoint
+// =========================================================================
+
+// CONTRACT PIN: the handler MUST emit a JSON envelope `{"operations": {...}}`,
+// not a bare array. The dashboard widget reads the `.operations` key.
+// Empty state is the cold-page-load contract.
+func TestHandleGetMaintenanceOperations_EmptyReturnsEnvelope(t *testing.T) {
+	// not parallel: writes the package-level map
+	operationsMutex.Lock()
+	runningOperations = map[string]*RunningOperation{}
+	operationsMutex.Unlock()
+
+	h := &DBMaintenanceAPIHandler{}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/db/operations", nil)
+	w := httptest.NewRecorder()
+	h.HandleGetMaintenanceOperations(w, req)
+	if w.Code != http.StatusOK {
+		t.Errorf("want 200, got %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), `"operations"`) {
+		t.Errorf("envelope must contain 'operations' key, got %s", w.Body.String())
+	}
+}
+
+func TestHandleGetMaintenanceOperations_WithRunningOpsIncluded(t *testing.T) {
+	operationsMutex.Lock()
+	runningOperations = map[string]*RunningOperation{}
+	operationsMutex.Unlock()
+	defer func() {
+		operationsMutex.Lock()
+		runningOperations = map[string]*RunningOperation{}
+		operationsMutex.Unlock()
+	}()
+
+	setOperationRunning("repack", "events")
+
+	h := &DBMaintenanceAPIHandler{}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/db/operations", nil)
+	w := httptest.NewRecorder()
+	h.HandleGetMaintenanceOperations(w, req)
+	if !strings.Contains(w.Body.String(), `"repack"`) {
+		t.Errorf("response must include the running 'repack' entry, got %s", w.Body.String())
+	}
+}
+
+// =========================================================================
+// HandleRunReindex -- nil-db + already-running + invalid-table branches
+// =========================================================================
+
+func TestHandleRunReindex_NilDBReturns500(t *testing.T) {
+	t.Parallel()
+	h := &DBMaintenanceAPIHandler{getDB: func() *sql.DB { return nil }}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/db/reindex", nil)
+	w := httptest.NewRecorder()
+	h.HandleRunReindex(w, req)
+	if w.Code != http.StatusInternalServerError {
+		t.Errorf("want 500 on nil DB, got %d", w.Code)
+	}
+}
+
+// =========================================================================
+// isValidTableName -- pure SQL-injection guard
+// =========================================================================
+
+// CONTRACT PIN: only [a-zA-Z0-9_.] are allowed. Any other character
+// (semicolon, quote, space, dash) MUST be rejected. This is the only
+// thing between table=<user-input> and a REINDEX command line.
+func TestIsValidTableName_AcceptsValidNames(t *testing.T) {
+	t.Parallel()
+	valid := []string{
+		"events",
+		"public.events",
+		"my_table_1",
+		"schema.table_name",
+		"a", // 1-char edge
+	}
+	for _, name := range valid {
+		if !isValidTableName(name) {
+			t.Errorf("%q should be valid", name)
+		}
+	}
+}
+
+func TestIsValidTableName_RejectsInjectionPayloads(t *testing.T) {
+	t.Parallel()
+	invalid := []string{
+		"",                         // empty
+		"events; DROP TABLE users", // semicolon
+		"events'; --",              // quote
+		"events OR 1=1",            // space
+		"events--",                 // dash
+		"events\"",                 // dquote
+		"events/*",                 // slash
+		strings.Repeat("a", 200),   // too long (>=128)
+		"очень_длинное_имя_таблицы", // non-ASCII
+	}
+	for _, name := range invalid {
+		if isValidTableName(name) {
+			t.Errorf("%q must be REJECTED -- SQL-injection guard failed", name)
+		}
+	}
+}
