@@ -126,6 +126,65 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 	}
 }
 
+// ============================================================================
+// RegisterDomainRoutingRoutes
+// ============================================================================
+
+// CONTRACT PIN: domain-routing exposes the presets endpoint at a
+// well-known path the frontend hardcodes. Pin its presence so a
+// rename doesn't silently break the routing-policy picker.
+func TestRegisterDomainRoutingRoutes_AttachesPresets(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+
+	g.RegisterDomainRoutingRoutes(router, am)
+
+	endpoints := walkRoutes(t, router)
+	found := false
+	for _, p := range endpoints {
+		if p == "/api/v1/domain-routing/presets" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("presets endpoint missing from registered routes: %v", endpoints)
+	}
+}
+
+// ============================================================================
+// registerSuricataRoutes
+// ============================================================================
+
+// CONTRACT PIN: registerSuricataRoutes attaches the canonical
+// Suricata API surface under /api/v1/admin/suricata/. We don't
+// pin every endpoint (the registry is large and evolving); we
+// just verify the helper runs cleanly and at least one Suricata
+// path is attached.
+func TestRegisterSuricataRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+
+	g.registerSuricataRoutes(router, am)
+
+	endpoints := walkRoutes(t, router)
+	atLeastOne := false
+	for _, p := range endpoints {
+		if strings.HasPrefix(p, "/api/v1/admin/suricata") ||
+			strings.HasPrefix(p, "/api/v1/suricata") {
+			atLeastOne = true
+			break
+		}
+	}
+	if !atLeastOne {
+		t.Errorf("no /suricata routes registered: %v", endpoints)
+	}
+}
+
 // CONTRACT PIN: each route has BOTH the canonical method (e.g. GET,
 // POST) AND OPTIONS (for CORS preflight). Without the OPTIONS method
 // the browser preflight fails and the call is silently blocked.
