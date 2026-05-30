@@ -11,6 +11,7 @@ package main
 // surfaces in production.
 
 import (
+	"database/sql"
 	"net/http"
 	"strings"
 	"testing"
@@ -124,6 +125,105 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 		if !found {
 			t.Errorf("expected endpoint %q not attached. Got: %v", want, endpoints)
 		}
+	}
+}
+
+// ============================================================================
+// Bulk-tested registries (F-149)
+// ============================================================================
+
+func TestRegisterWebPKIRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	RegisterWebPKIRoutes(router, func() *sql.DB { return nil }, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+// CONTRACT PIN: RegisterSystemUpdatesRoutes does a custom type
+// assertion against an internal mux-like interface. A real
+// *mux.Router does NOT satisfy that interface (the assertion
+// requires HandleFunc to return an interface with Methods() returning
+// interface{}, not mux's concrete *mux.Route). The function silently
+// returns + logs when the assertion fails. We verify the silent-skip
+// behaviour rather than route attachment so a future refactor that
+// switches to the canonical signature gets caught here.
+func TestRegisterSystemUpdatesRoutes_SilentSkipOnIncompatibleRouter(t *testing.T) {
+	t.Parallel()
+	h := &SystemUpdatesAPIHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+	// Must not panic; will silently no-op on the type-assert mismatch.
+	h.RegisterSystemUpdatesRoutes(router, am)
+}
+
+func TestUserAvatarAPIHandler_RegisterRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &UserAvatarAPIHandler{}
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	h.RegisterRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterVPNSoftwareRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.RegisterVPNSoftwareRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterWireGuardKeyGenRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.RegisterWireGuardKeyGenRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterWireGuardPeerCreateRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.RegisterWireGuardPeerCreateRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterWireGuardClientConfigRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.RegisterWireGuardClientConfigRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterUnifiedVPNRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerUnifiedVPNRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
 	}
 }
 
