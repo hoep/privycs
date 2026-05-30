@@ -142,6 +142,60 @@ func TestEnsureIPSecPQSafeSchema_RunsAllFourStatements(t *testing.T) {
 	}
 }
 
+// ============================================================================
+// ensureLDAPSyncSchema -- 5 statements: CREATE TABLE + INSERT seed + 3 ALTER
+// ============================================================================
+
+// CONTRACT PIN: the seed INSERT (id=1) MUST run after the CREATE
+// TABLE. The singleton row is required by the API layer; without
+// it, the first GET on /api/v1/ldap/config returns 0 rows and the
+// admin UI shows "ldap not configured" forever even on a freshly
+// migrated DB.
+func TestEnsureLDAPSyncSchema_RunsAllFiveStatements(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectExec("CREATE TABLE IF NOT EXISTS ldap_configurations").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("INSERT INTO ldap_configurations").
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec("ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_source").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_dn").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("ALTER TABLE users ADD COLUMN IF NOT EXISTS role_override").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+
+	ensureLDAPSyncSchema(db)
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expected statement sequence not honoured: %v", err)
+	}
+}
+
+// REGRESSION GUARD: if CREATE TABLE fails (already exists with a
+// different shape, permissions), the seed + ALTERs MUST still run.
+// The migration is by design tolerant to partial completion across
+// reboots; aborting here would leave the users table without LDAP
+// columns and lock out anyone trying to log in via LDAP.
+func TestEnsureLDAPSyncSchema_PartialFailureContinues(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectExec("CREATE TABLE IF NOT EXISTS ldap_configurations").
+		WillReturnError(errors.New("table exists with conflicting schema"))
+	mock.ExpectExec("INSERT INTO ldap_configurations").
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec("ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_source").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_dn").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("ALTER TABLE users ADD COLUMN IF NOT EXISTS role_override").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+
+	ensureLDAPSyncSchema(db)
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("not all statements ran after CREATE failure: %v", err)
+	}
+}
+
 // REGRESSION GUARD: a partial failure in the middle of the
 // migration MUST NOT abort the remaining statements. The
 // idempotency of IF NOT EXISTS protects against double-runs, but
