@@ -171,6 +171,70 @@ func TestHandleCrossProtocolSelectExit_BadClientID_400(t *testing.T) {
 }
 
 // ============================================================================
+// F-192: more cross-protocol validation
+// ============================================================================
+
+func TestHandleCrossProtocolUpdatePolicy_BadProtocol_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(`{}`))
+	req = mux.SetURLVars(req, map[string]string{"protocol": "shadowsocks", "id": "1"})
+	w := httptest.NewRecorder()
+	g.HandleCrossProtocolUpdatePolicy(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleCrossProtocolUpdatePolicy_BadClientID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(`{}`))
+	req = mux.SetURLVars(req, map[string]string{"protocol": "wireguard", "id": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleCrossProtocolUpdatePolicy(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleCrossProtocolGetAssignment_BadProtocol_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"protocol": "rogue", "id": "1"})
+	w := httptest.NewRecorder()
+	g.HandleCrossProtocolGetAssignment(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleCrossProtocolGetAssignment_BadClientID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"protocol": "wireguard", "id": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleCrossProtocolGetAssignment(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleCrossProtocolApplyRouting_BadProtocol_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(`{}`))
+	req = mux.SetURLVars(req, map[string]string{"protocol": "rogue", "id": "1"})
+	w := httptest.NewRecorder()
+	g.HandleCrossProtocolApplyRouting(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+// ============================================================================
 // HandleApplyUnifiedRouting -- bad JSON guard
 // ============================================================================
 
