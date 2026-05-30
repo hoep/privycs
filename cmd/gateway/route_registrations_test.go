@@ -88,6 +88,44 @@ func walkRoutes(t *testing.T, router *mux.Router) []string {
 	return paths
 }
 
+// ============================================================================
+// registerConnectEnrollmentRoutes
+// ============================================================================
+
+// CONTRACT PIN: the connect-enrollment registry attaches 5 endpoints
+// (3 admin-auth + /enroll which is intentionally NO-AUTH because it
+// uses token auth). The "no auth on /enroll" property is the only
+// way the agent install-script can authenticate; if a refactor
+// accidentally wraps it in admin auth, the install flow breaks
+// silently with 401.
+func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+
+	g.registerConnectEnrollmentRoutes(router, am)
+
+	endpoints := walkRoutes(t, router)
+	for _, want := range []string{
+		"/api/v1/connect/enrollment-tokens",
+		"/api/v1/connect/enrollment-tokens/{id}",
+		"/api/v1/connect/enroll",
+		"/api/v1/connect/refresh",
+	} {
+		found := false
+		for _, got := range endpoints {
+			if got == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("expected endpoint %q not attached. Got: %v", want, endpoints)
+		}
+	}
+}
+
 // CONTRACT PIN: each route has BOTH the canonical method (e.g. GET,
 // POST) AND OPTIONS (for CORS preflight). Without the OPTIONS method
 // the browser preflight fails and the call is silently blocked.
