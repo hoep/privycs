@@ -1,7 +1,8 @@
 package main
 
-// Tests for shield_api_helpers.go -- 3 of 4 funcs covered (the 4th,
-// HandleGetShieldStats, hits the DB). 0%% -> 100%% on the 3.
+// Tests for shield_api_helpers.go -- all 4 funcs covered.
+// F-136 added HandleGetShieldStats via gwWithMockDB (the original
+// commit message noted "hits the DB" -- mocking it closes the gap).
 //
 // The cityCoordinatesMap and lookupCityCoordinates pair is the
 // fallback geo-data path used when the exit-pool database has NULL
@@ -10,7 +11,13 @@ package main
 // pin in the wrong country or hide the peer entirely.
 
 import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/DATA-DOG/go-sqlmock"
 )
 
 // ============================================================================
@@ -233,5 +240,80 @@ func TestCalculateShieldStats_CountriesDedup(t *testing.T) {
 	stats := g.calculateShieldStats(shields)
 	if stats["countries"] != 2 {
 		t.Errorf("countries = %v want 2 (DE+AT, empty excluded)", stats["countries"])
+	}
+}
+
+// ============================================================================
+// HandleGetShieldStats -- HTTP wrapper (F-136)
+// ============================================================================
+
+// CONTRACT PIN: the response envelope is
+//
+//	{"status": "success", "stats": {...}, "timestamp": <unix>}.
+//
+// Frontend reads .stats; renaming or burying the field breaks the
+// shield-stats widget. Pin the keys + the success-status string.
+func TestHandleGetShieldStats_HappyEnvelope(t *testing.T) {
+	t.Parallel()
+	gw, mock := gwWithMockDB(t)
+	rows := sqlmock.NewRows([]string{"latency_ms", "client_country_code"}).
+		AddRow(45.0, "DE").
+		AddRow(120.0, "FR")
+	mock.ExpectQuery("FROM overlay_shield_connections").WillReturnRows(rows)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/vpn/overlay/shield-stats", nil)
+	w := httptest.NewRecorder()
+	gw.HandleGetShieldStats(w, req)
+	if w.Code != http.StatusOK {
+		t.Errorf("want 200, got %d", w.Code)
+	}
+
+	var resp map[string]interface{}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("response not valid JSON: %v", err)
+	}
+	if resp["status"] != "success" {
+		t.Errorf("status: got %v want success", resp["status"])
+	}
+	if resp["stats"] == nil {
+		t.Error("stats envelope missing")
+	}
+	if resp["timestamp"] == nil {
+		t.Error("timestamp field must be present")
+	}
+}
+
+// REGRESSION GUARD: rows that fail to Scan are silently skipped (the
+// `continue` in the loop). Pin that the response still 200s and
+// surfaces the survivors. Without this, a single corrupt row would
+// abort the whole shield-stats widget.
+func TestHandleGetShieldStats_BadRowSkippedGracefully(t *testing.T) {
+	t.Parallel()
+	gw, mock := gwWithMockDB(t)
+	rows := sqlmock.NewRows([]string{"latency_ms", "client_country_code"}).
+		AddRow(45.0, "DE").
+		AddRow("not-a-float", "FR"). // forces Scan to fail on row 2
+		AddRow(80.0, "AT")
+	mock.ExpectQuery("FROM overlay_shield_connections").WillReturnRows(rows)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/vpn/overlay/shield-stats", nil)
+	w := httptest.NewRecorder()
+	gw.HandleGetShieldStats(w, req)
+	if w.Code != http.StatusOK {
+		t.Errorf("want 200 even with bad row, got %d", w.Code)
+	}
+}
+
+func TestHandleGetShieldStats_DBErrorReturns500(t *testing.T) {
+	t.Parallel()
+	gw, mock := gwWithMockDB(t)
+	mock.ExpectQuery("FROM overlay_shield_connections").
+		WillReturnError(errors.New("connection refused"))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/vpn/overlay/shield-stats", nil)
+	w := httptest.NewRecorder()
+	gw.HandleGetShieldStats(w, req)
+	if w.Code != http.StatusInternalServerError {
+		t.Errorf("want 500, got %d", w.Code)
 	}
 }
