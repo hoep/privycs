@@ -108,6 +108,73 @@ func TestHandleSetRoundRobin_BadPeerID_400(t *testing.T) {
 	}
 }
 
+// ============================================================================
+// F-218: more handlers bad-ID
+// ============================================================================
+
+func TestHandleListBypassNetworks_BadInterfaceID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"interfaceId": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleListBypassNetworks(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleDeleteBypassNetwork_BadNetworkID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodDelete, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"networkId": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleDeleteBypassNetwork(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleGetPeerGeoInfo_BadPeerID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"peerId": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleGetPeerGeoInfo(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleUpdatePeerGeoInfo_BadPeerID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(`{}`))
+	req = mux.SetURLVars(req, map[string]string{"peerId": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleUpdatePeerGeoInfo(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleSetRoundRobin_MissingServerInterfaceID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(`{}`))
+	req = mux.SetURLVars(req, map[string]string{"peerId": "1"})
+	w := httptest.NewRecorder()
+	g.HandleSetRoundRobin(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), "server_interface_id is required") {
+		t.Errorf("wording missing: %s", w.Body.String())
+	}
+}
+
 func TestHandleAddBypassNetwork_BadInterfaceID_400(t *testing.T) {
 	t.Parallel()
 	g := &Gateway{}
