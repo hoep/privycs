@@ -90,6 +90,52 @@ func TestHandleUpdateIPSecOverlayProvider_BadID_400(t *testing.T) {
 }
 
 // ============================================================================
+// HandleCreateIPSecOverlayExit -- F-195
+// ============================================================================
+
+func TestHandleCreateIPSecOverlayExit_BadJSON_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{agents: map[string]*AgentConnection{}, agentsMutex: sync.RWMutex{}}
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString("not-json"))
+	w := httptest.NewRecorder()
+	g.HandleCreateIPSecOverlayExit(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleCreateIPSecOverlayExit_MissingProviderID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{agents: map[string]*AgentConnection{}, agentsMutex: sync.RWMutex{}}
+	body := `{"exit_name":"x","server_hostname":"vpn.example.com"}`
+	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(body))
+	w := httptest.NewRecorder()
+	g.HandleCreateIPSecOverlayExit(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), "provider_id is required") {
+		t.Errorf("wording missing: %s", w.Body.String())
+	}
+}
+
+func TestHandleCreateIPSecOverlayExit_MissingNameOrHostname_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{agents: map[string]*AgentConnection{}, agentsMutex: sync.RWMutex{}}
+	for _, body := range []string{
+		`{"provider_id":1,"exit_name":"","server_hostname":"x"}`,
+		`{"provider_id":1,"exit_name":"x","server_hostname":""}`,
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(body))
+		w := httptest.NewRecorder()
+		g.HandleCreateIPSecOverlayExit(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("body=%s: want 400, got %d", body, w.Code)
+		}
+	}
+}
+
+// ============================================================================
 // HandleCreateIPSecConnection -- bad ID
 // ============================================================================
 
