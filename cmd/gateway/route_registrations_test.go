@@ -128,6 +128,100 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 }
 
 // ============================================================================
+// Bulk-tested registries (F-148)
+//
+// Each verifies the registration runs to completion and at least one
+// route gets attached. The handlers themselves are exercised elsewhere.
+// ============================================================================
+
+func TestRegisterBackupRestoreRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &BackupRestoreHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+	h.RegisterBackupRestoreRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterCommandTrackingRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.RegisterCommandTrackingRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterMyConfigsRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerMyConfigsRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterSiteToSiteRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &SiteToSiteWizardHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+	h.RegisterSiteToSiteRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterSSLRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &SSLAPIHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+	h.RegisterSSLRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterStaticMapsRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	router := mux.NewRouter()
+	g.RegisterStaticMapsRoutes(router)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterToolsRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerToolsRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterTrafficFlowRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &TrafficFlowAPIHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+	h.RegisterTrafficFlowRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+// ============================================================================
 // RegisterAgentIPRulesAPIRoutes -- standalone func with a callback auth chain
 // ============================================================================
 
