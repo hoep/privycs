@@ -142,14 +142,21 @@ jobs:
           go-version: '1.25'
           cache: false
       - name: gosec (severity=medium, confidence=medium, exit non-zero on finding)
-        # The securego/gosec@<tag> action hard-pins its docker image
-        # to v2.26.1 in action.yml regardless of the tag, and v2.26.1
-        # has a broken SSA package loader that emits 'undefined: X'
-        # warnings and exits 1 even with Issues=0 on this codebase.
-        # Pull the v2.22.11 docker image directly instead.
-        uses: docker://ghcr.io/securego/gosec:2.22.11
-        with:
-          args: -severity=medium -confidence=medium ./...
+        # Manual install pinned to v2.22.11 -- v2.26.1 (the @latest +
+        # action default) has a broken SSA package loader that emits
+        # 'undefined: X' warnings for cross-file symbols and exits 1
+        # even with Issues=0 on this codebase.
+        #
+        # Install in a separate workdir so the install's go.mod
+        # operations don't entangle with the project's module state.
+        # Then warm the build cache + run.
+        run: |
+          mkdir -p /tmp/gosec-install && cd /tmp/gosec-install
+          GO111MODULE=on go install github.com/securego/gosec/v2/cmd/gosec@v2.22.11
+          cd $GITHUB_WORKSPACE
+          # Warm typecheck cache for the SSA loader.
+          go build ./...
+          gosec -severity=medium -confidence=medium ./...
 
   security:
     name: Security Scan (non-blocking -- LOW + govulncheck)
@@ -165,9 +172,12 @@ jobs:
           cache: false
       - name: gosec (all severities, informational)
         continue-on-error: true
-        uses: docker://ghcr.io/securego/gosec:2.22.11
-        with:
-          args: ./...
+        run: |
+          mkdir -p /tmp/gosec-install && cd /tmp/gosec-install
+          GO111MODULE=on go install github.com/securego/gosec/v2/cmd/gosec@v2.22.11
+          cd $GITHUB_WORKSPACE
+          go build ./...
+          gosec ./...
       - name: govulncheck
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
