@@ -116,3 +116,50 @@ func TestEnsureDNSOnlyExitSchema_RunsAllFourStatements(t *testing.T) {
 		t.Errorf("expected statement sequence not honoured: %v", err)
 	}
 }
+
+// ============================================================================
+// ensureIPSecPQSafeSchema -- 4 statements (3 ALTER + 1 CREATE INDEX)
+// ============================================================================
+
+// CONTRACT PIN: the partial index on ppk_id (WHERE ppk_id IS NOT NULL)
+// MUST be created last. Reordering would attempt the index BEFORE
+// the column exists, failing the migration on a fresh DB.
+func TestEnsureIPSecPQSafeSchema_RunsAllFourStatements(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectExec("ALTER TABLE ipsec_interfaces ADD COLUMN IF NOT EXISTS pq_safe").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("ALTER TABLE ipsec_interfaces ADD COLUMN IF NOT EXISTS ppk_id").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("ALTER TABLE ipsec_interfaces ADD COLUMN IF NOT EXISTS ppk_secret_encrypted").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("CREATE INDEX IF NOT EXISTS idx_ipsec_iface_ppk").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+
+	ensureIPSecPQSafeSchema(db)
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expected statement sequence not honoured: %v", err)
+	}
+}
+
+// REGRESSION GUARD: a partial failure in the middle of the
+// migration MUST NOT abort the remaining statements. The
+// idempotency of IF NOT EXISTS protects against double-runs, but
+// only if EVERY statement gets attempted.
+func TestEnsureIPSecPQSafeSchema_PartialFailureContinues(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectExec("ALTER TABLE ipsec_interfaces ADD COLUMN IF NOT EXISTS pq_safe").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("ALTER TABLE ipsec_interfaces ADD COLUMN IF NOT EXISTS ppk_id").
+		WillReturnError(errors.New("simulated permission denied"))
+	mock.ExpectExec("ALTER TABLE ipsec_interfaces ADD COLUMN IF NOT EXISTS ppk_secret_encrypted").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("CREATE INDEX IF NOT EXISTS idx_ipsec_iface_ppk").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+
+	ensureIPSecPQSafeSchema(db)
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("not all 4 statements ran after a mid-loop failure: %v", err)
+	}
+}
