@@ -129,6 +129,32 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 }
 
 // ============================================================================
+// Bulk-tested registries (F-151)
+// ============================================================================
+
+func TestRegisterUnifiedRoutingRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.RegisterUnifiedRoutingRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterWireGuardRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &WireGuardAPIHandler{}
+	am := &AuthMiddleware{}
+	router := mux.NewRouter()
+	h.RegisterWireGuardRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+// ============================================================================
 // Bulk-tested registries (F-150)
 // ============================================================================
 
