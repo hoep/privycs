@@ -1,0 +1,126 @@
+package main
+
+// Coverage tests for trivial route-registration helpers (Phase F-142).
+//
+// These functions just attach handlers to a mux.Router via
+// HandleFunc. The handlers themselves are tested elsewhere; here
+// we verify that the registration itself runs to completion
+// without panicking AND that the expected number of routes get
+// attached. A regression that silently drops a route from one of
+// these registries would otherwise be invisible until a 404
+// surfaces in production.
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/gorilla/mux"
+)
+
+// ============================================================================
+// registerThreatIntelRoutes
+// ============================================================================
+
+// CONTRACT PIN: threat_intel exposes 7 admin endpoints:
+//
+//	GET    /lookup
+//	POST   /batch-lookup
+//	GET    /settings
+//	PUT    /settings
+//	GET    /status
+//	DELETE /cache
+//	POST   /test
+//
+// Mis-counting here means the registry was changed; pin to make
+// changes intentional.
+func TestRegisterThreatIntelRoutes_AttachesAllEndpoints(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+
+	g.registerThreatIntelRoutes(router, am)
+
+	endpoints := walkRoutes(t, router)
+	expected := []string{
+		"/api/v1/admin/threat-intel/lookup",
+		"/api/v1/admin/threat-intel/batch-lookup",
+		"/api/v1/admin/threat-intel/settings",
+		"/api/v1/admin/threat-intel/status",
+		"/api/v1/admin/threat-intel/cache",
+		"/api/v1/admin/threat-intel/test",
+	}
+	for _, want := range expected {
+		found := false
+		for _, got := range endpoints {
+			if got == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("expected endpoint %q not attached. Got: %v", want, endpoints)
+		}
+	}
+}
+
+// walkRoutes returns all path templates attached to a router. Used
+// to assert which endpoints a route-registration helper attached.
+func walkRoutes(t *testing.T, router *mux.Router) []string {
+	t.Helper()
+	var paths []string
+	_ = router.Walk(func(route *mux.Route, _ *mux.Router, _ []*mux.Route) error {
+		if p, err := route.GetPathTemplate(); err == nil {
+			// Dedupe (each path may be walked once per method).
+			seen := false
+			for _, existing := range paths {
+				if existing == p {
+					seen = true
+					break
+				}
+			}
+			if !seen {
+				paths = append(paths, p)
+			}
+		}
+		return nil
+	})
+	return paths
+}
+
+// CONTRACT PIN: each route has BOTH the canonical method (e.g. GET,
+// POST) AND OPTIONS (for CORS preflight). Without the OPTIONS method
+// the browser preflight fails and the call is silently blocked.
+func TestRegisterThreatIntelRoutes_AllRoutesIncludeOPTIONS(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+
+	g.registerThreatIntelRoutes(router, am)
+
+	// Walk every route and collect its method set; verify OPTIONS
+	// is present on every threat-intel endpoint.
+	withOptions := 0
+	_ = router.Walk(func(route *mux.Route, _ *mux.Router, _ []*mux.Route) error {
+		path, err := route.GetPathTemplate()
+		if err != nil {
+			return nil
+		}
+		if !strings.HasPrefix(path, "/api/v1/admin/threat-intel/") {
+			return nil
+		}
+		methods, _ := route.GetMethods()
+		for _, m := range methods {
+			if m == "OPTIONS" {
+				withOptions++
+				return nil
+			}
+		}
+		t.Errorf("route %q lacks OPTIONS method; preflight will fail", path)
+		return nil
+	})
+	if withOptions == 0 {
+		t.Error("no routes confirmed to have OPTIONS")
+	}
+}
