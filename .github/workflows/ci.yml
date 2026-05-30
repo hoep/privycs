@@ -150,7 +150,7 @@ jobs:
           # when Issues=0. `go build ./...` populates the build
           # cache with the typecheck artifacts gosec actually reads.
           go build ./...
-          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.22.11
           gosec -severity=medium -confidence=medium ./...
 
   security:
@@ -169,7 +169,7 @@ jobs:
         continue-on-error: true
         run: |
           go build ./...
-          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.22.11
           gosec ./...
       - name: govulncheck
         run: |

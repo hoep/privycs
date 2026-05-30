@@ -65,6 +65,7 @@ func CalculateVethSubnet(peerID int) (string, string, string, string) {
 
 	// Calculate unique index from hash (use modulo with the total subnet count)
 	// With /28 prefix (16 IPs per subnet): 156 third octets * 16 fourth positions = 2496 unique subnets
+	// #nosec G115 -- hash%2496 is in [0,2495], always fits in int on any supported platform
 	uniqueIndex := int(hash % 2496)
 
 	// Map to third and fourth octets

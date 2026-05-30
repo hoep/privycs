@@ -80,6 +80,7 @@ const (
 
 // domainRoutingMarkHex returns the fwmark for a routing group, in iptables hex form.
 func domainRoutingMarkHex(groupID int) string {
+	// #nosec G115 -- groupID&0xFF is in [0,255], always fits in uint32
 	return fmt.Sprintf("0x%x", uint32(domainRoutingMarkBase)|uint32(groupID&0xFF))
 }
 

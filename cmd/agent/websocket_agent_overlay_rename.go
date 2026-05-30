@@ -381,6 +381,7 @@ func calculateSubnetIndexFromPeerID(peerID int) int {
 	// #nosec G115 -- peerID is a positive database primary key; the conversion is a deliberate bit reinterpretation feeding a deterministic hash
 	hash := uint64(peerID) * primeMult
 	hash ^= (hash >> 16)
+	// #nosec G115 -- hash%9984 is in [0,9983], always fits in int on any supported platform
 	uniqueIndex := int(hash % 9984)
 	thirdOctet := 100 + (uniqueIndex / 64)
 	fourthOctet := (uniqueIndex % 64) * 4

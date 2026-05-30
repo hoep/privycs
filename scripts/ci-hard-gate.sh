@@ -45,7 +45,11 @@ echo "[ci-hard-gate] 3/3 gosec HIGH+MEDIUM gate ..."
 GOBIN_DIR="$(go env GOPATH)/bin"
 if [ ! -x "$GOBIN_DIR/gosec" ] && ! command -v gosec >/dev/null 2>&1; then
   echo "[ci-hard-gate]   gosec not found -- installing to $GOBIN_DIR ..."
-  go install github.com/securego/gosec/v2/cmd/gosec@latest
+  # Pinned to v2.22.11 -- newer versions (v2.24+) require Go 1.25 and
+  # their package loader fails with "no metadata for stdlib" on the
+  # CI runner even after a warm build cache. v2.22.11 is the last
+  # release that scans this codebase cleanly. See ci.yml comment.
+  go install github.com/securego/gosec/v2/cmd/gosec@v2.22.11
 fi
 GOSEC_BIN="$(command -v gosec || echo "$GOBIN_DIR/gosec")"
 # -quiet suppresses the per-file progress noise; findings still print.
