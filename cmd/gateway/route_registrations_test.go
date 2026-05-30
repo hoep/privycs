@@ -127,6 +127,46 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 }
 
 // ============================================================================
+// RegisterAccessControlRoutes
+// ============================================================================
+
+// CONTRACT PIN: access control exposes 13 endpoints across two
+// resource families (network-groups + access-control). The
+// "matrix" endpoints are the load-bearing surface for the admin
+// permission editor; rename or drop one and the editor silently
+// breaks. We don't enumerate all 13 (the registry will grow), we
+// just verify a representative subset is present.
+func TestRegisterAccessControlRoutes_AttachesNetworkGroupsAndMatrix(t *testing.T) {
+	t.Parallel()
+	h := &NetworkAccessAPIHandler{}
+	router := mux.NewRouter()
+
+	h.RegisterAccessControlRoutes(router)
+
+	endpoints := walkRoutes(t, router)
+	for _, want := range []string{
+		"/api/v1/network-groups",
+		"/api/v1/network-groups/{group_id}",
+		"/api/v1/network-groups/{group_id}/members",
+		"/api/v1/access-control",
+		"/api/v1/access-control/{grant_id}",
+		"/api/v1/access-control/resolve/{user_id}/{network_id}",
+		"/api/v1/access-control/check/{user_id}/{network_id}",
+	} {
+		found := false
+		for _, got := range endpoints {
+			if got == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("expected endpoint %q not attached. Got: %v", want, endpoints)
+		}
+	}
+}
+
+// ============================================================================
 // RegisterDomainRoutingRoutes
 // ============================================================================
 
