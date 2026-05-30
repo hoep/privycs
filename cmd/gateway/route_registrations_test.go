@@ -11,6 +11,7 @@ package main
 // surfaces in production.
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
@@ -123,6 +124,112 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 		if !found {
 			t.Errorf("expected endpoint %q not attached. Got: %v", want, endpoints)
 		}
+	}
+}
+
+// ============================================================================
+// RegisterAgentIPRulesAPIRoutes -- standalone func with a callback auth chain
+// ============================================================================
+
+func TestRegisterAgentIPRulesAPIRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	router := mux.NewRouter()
+	// Pass a no-op authMiddleware -- the registration just stores
+	// the wrapped handler; nothing is invoked at registration.
+	noop := func(h http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) { h(w, r) }
+	}
+	RegisterAgentIPRulesAPIRoutes(router, nil, &Gateway{}, noop)
+
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("RegisterAgentIPRulesAPIRoutes attached zero routes")
+	}
+}
+
+// ============================================================================
+// AlertsHandler.RegisterRoutes
+// ============================================================================
+
+func TestAlertsHandler_RegisterRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &AlertsHandler{}
+	am := &AuthMiddleware{}
+	router := mux.NewRouter()
+
+	h.RegisterRoutes(router, am)
+
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("AlertsHandler.RegisterRoutes attached zero routes")
+	}
+}
+
+// ============================================================================
+// RegisterAmneziaWGRoutes
+// ============================================================================
+
+func TestRegisterAmneziaWGRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+
+	g.RegisterAmneziaWGRoutes(router, am)
+
+	endpoints := walkRoutes(t, router)
+	atLeastOne := false
+	for _, p := range endpoints {
+		if strings.Contains(p, "amneziawg") || strings.Contains(p, "amnezia") {
+			atLeastOne = true
+			break
+		}
+	}
+	if !atLeastOne {
+		t.Errorf("no amneziawg routes registered: %v", endpoints)
+	}
+}
+
+// ============================================================================
+// RegisterAnalyticsRoutes / AuditAPIHandlers.RegisterRoutes
+// ============================================================================
+
+func TestRegisterAnalyticsRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	router := mux.NewRouter()
+
+	g.RegisterAnalyticsRoutes(router)
+
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("RegisterAnalyticsRoutes attached zero routes")
+	}
+}
+
+func TestAuditAPIHandlers_RegisterRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	h := &AuditAPIHandlers{authMiddle: &AuthMiddleware{gateway: g}}
+	router := mux.NewRouter()
+
+	h.RegisterRoutes(router)
+
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("AuditAPIHandlers.RegisterRoutes attached zero routes")
+	}
+}
+
+// ============================================================================
+// AuthEndpoints.RegisterAuthRoutes
+// ============================================================================
+
+func TestAuthEndpoints_RegisterAuthRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	ae := &AuthEndpoints{gateway: &Gateway{}}
+	router := mux.NewRouter()
+
+	ae.RegisterAuthRoutes(router)
+
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("RegisterAuthRoutes attached zero routes")
 	}
 }
 
