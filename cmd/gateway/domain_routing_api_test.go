@@ -17,6 +17,46 @@ import (
 	"github.com/gorilla/mux"
 )
 
+// ============================================================================
+// F-211: more handler bad-ID/missing-AgentID validations
+// ============================================================================
+
+func TestHandleListDomainRoutingGroups_MissingAgentID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"agentId": ""})
+	w := httptest.NewRecorder()
+	g.HandleListDomainRoutingGroups(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleRemoveDomainRoutingRule_BadID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodDelete, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"id": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleRemoveDomainRoutingRule(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleForceSyncDomainRouting_BadID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPost, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"id": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleForceSyncDomainRouting(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
 func TestHandleCreateDomainRoutingGroup_MissingAgentID_400(t *testing.T) {
 	t.Parallel()
 	g := &Gateway{}
