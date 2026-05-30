@@ -109,6 +109,22 @@ func TestHandleSetRoundRobin_BadPeerID_400(t *testing.T) {
 }
 
 // ============================================================================
+// F-219: peer bypass network handlers
+// ============================================================================
+
+func TestHandleListPeerBypassNetworks_BadPeerID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"peerId": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleListPeerBypassNetworks(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+// ============================================================================
 // F-218: more handlers bad-ID
 // ============================================================================
 
