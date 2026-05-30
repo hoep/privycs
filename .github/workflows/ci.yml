@@ -141,22 +141,37 @@ jobs:
         with:
           go-version: '1.25'
           cache: false
-      - name: gosec (severity=medium, confidence=medium, exit non-zero on finding)
-        # Manual install pinned to v2.22.11 -- v2.26.1 (the @latest +
-        # action default) has a broken SSA package loader that emits
-        # 'undefined: X' warnings for cross-file symbols and exits 1
-        # even with Issues=0 on this codebase.
+      - name: gosec (severity=medium, confidence=medium, fail when Issues>0)
+        # Background: gosec's SSA package loader emits "Golang errors
+        # in file: undefined: <symbol>" warnings for cross-file
+        # package references in CI even though the SAME version (and
+        # the SAME command) reports zero such errors locally. The
+        # warnings ride along with exit code 1 regardless of the real
+        # finding count (Issues remains 0).
         #
-        # Install in a separate workdir so the install's go.mod
-        # operations don't entangle with the project's module state.
-        # Then warm the build cache + run.
+        # We don't want to silence the gate -- we want it to flag
+        # ACTUAL findings. So: run with -no-fail to ignore the
+        # parser-error exit code, then parse the Summary block and
+        # fail the step ourselves if Issues > 0.
+        #
+        # Pinned to v2.22.11; later versions require Go 1.25 and have
+        # a worse parser-error profile on this codebase.
         run: |
           mkdir -p /tmp/gosec-install && cd /tmp/gosec-install
           GO111MODULE=on go install github.com/securego/gosec/v2/cmd/gosec@v2.22.11
           cd $GITHUB_WORKSPACE
-          # Warm typecheck cache for the SSA loader.
           go build ./...
-          gosec -severity=medium -confidence=medium ./...
+          gosec -severity=medium -confidence=medium -no-fail ./... | tee /tmp/gosec.out
+          issues=$(grep -E '^[[:space:]]*Issues[[:space:]]*:[[:space:]]*[0-9]+' /tmp/gosec.out | tail -1 | grep -oE '[0-9]+$')
+          if [ -z "$issues" ]; then
+            echo "::error::Could not parse gosec Issues count from output"
+            exit 1
+          fi
+          if [ "$issues" -gt 0 ]; then
+            echo "::error::gosec found $issues HIGH/MEDIUM finding(s) -- see log above"
+            exit 1
+          fi
+          echo "gosec H+M gate clean (Issues=$issues)"
 
   security:
     name: Security Scan (non-blocking -- LOW + govulncheck)
