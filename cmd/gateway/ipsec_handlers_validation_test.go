@@ -153,3 +153,31 @@ func TestHandleCreateIPSecConnection_BadInterfaceID_400(t *testing.T) {
 		t.Errorf("wording missing, got %s", w.Body.String())
 	}
 }
+
+// ============================================================================
+// F-216: ipsec_overlay connect/disconnect bad-ID
+// ============================================================================
+
+func TestHandleConnectIPSecOverlayExit_BadID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPost, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"id": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleConnectIPSecOverlayExit(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
+
+func TestHandleDisconnectIPSecOverlayExit_BadID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodPost, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"id": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleDisconnectIPSecOverlayExit(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+}
