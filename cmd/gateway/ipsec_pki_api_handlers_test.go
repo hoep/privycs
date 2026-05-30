@@ -93,6 +93,25 @@ func TestHandleGetIPSecCA_BadID_400(t *testing.T) {
 }
 
 // ============================================================================
+// HandleGetIPSecCRL -- bad ID
+// ============================================================================
+
+func TestHandleGetIPSecCRL_BadID_400(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req = mux.SetURLVars(req, map[string]string{"id": "abc"})
+	w := httptest.NewRecorder()
+	g.HandleGetIPSecCRL(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("want 400, got %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), "Invalid CA ID") {
+		t.Errorf("wording missing: %s", w.Body.String())
+	}
+}
+
+// ============================================================================
 // Helpers
 // ============================================================================
 
