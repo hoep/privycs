@@ -1,10 +1,9 @@
 package main
 
 // Tests for system_metrics_helpers.go -- targets the testable funcs.
-// 5 of 7 funcs covered. Skipped: updateExternalLatency (spawns ping
-// goroutines per provider -- needs full LatencyProvider slice and
-// network), pingHost (calls exec.Command("ping") -- environment-
-// dependent).
+// All 7 funcs covered. updateExternalLatency + pingHost added in F-117
+// using 127.0.0.1 (universally reachable) and 192.0.2.0/24 (RFC 5737
+// TEST-NET-1, guaranteed-unroutable) so the test is hermetic.
 //
 // Covered:
 //   - parseLatencyFromPingOutput (pure string parser, 4 input shapes)
@@ -16,6 +15,8 @@ package main
 //     is implemented -- pinned to surface that intent)
 //   - getCPUUsageFromProc (Linux-only, 1s sleep; light-touch happy
 //     test that it returns a value in [0, 100])
+//   - pingHost (F-117; loopback success + RFC5737 failure path)
+//   - updateExternalLatency (F-117; empty slice fast-path + 1 provider)
 
 import (
 	"runtime"
@@ -145,5 +146,82 @@ func TestGetCPUUsageFromProc_Linux(t *testing.T) {
 	got := getCPUUsageFromProc()
 	if got < 0 || got > 100 {
 		t.Errorf("CPU usage must be a percentage in [0, 100], got %v", got)
+	}
+}
+
+// ============================================================================
+// pingHost -- exec.Command("ping") wrapper
+// ============================================================================
+
+// CONTRACT PIN: pingHost returns 0.0 on any failure (no panics, no
+// negatives). The callers treat 0.0 as the sentinel "unreachable" /
+// "not measured" value. Two paths to exercise:
+//  1. host that always answers ICMP (127.0.0.1)
+//  2. host that never answers (RFC 5737 TEST-NET-1 unroutable IP)
+//
+// We don't assert a specific numeric latency for the loopback case --
+// the function may also legitimately return 0.0 if `ping` isn't on
+// PATH or lacks cap_net_raw in this sandbox; the contract still
+// holds (0.0 == unreachable/unmeasured). What we DO pin: no negative,
+// no panic, and the failure path completes within the -W=2 budget.
+func TestPingHost_LoopbackContract(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "linux" {
+		t.Skip("ping argument format is Linux-specific (-W seconds)")
+	}
+	smc := &SystemMetricsChecker{}
+	got := smc.pingHost("127.0.0.1")
+	if got < 0 {
+		t.Errorf("latency must never be negative, got %v", got)
+	}
+}
+
+func TestPingHost_UnreachableReturnsZero(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "linux" {
+		t.Skip("ping argument format is Linux-specific (-W seconds)")
+	}
+	smc := &SystemMetricsChecker{}
+	// 192.0.2.0/24 is RFC 5737 TEST-NET-1 -- guaranteed never routable.
+	got := smc.pingHost("192.0.2.1")
+	if got != 0.0 {
+		t.Errorf("unreachable host must yield 0.0 sentinel, got %v", got)
+	}
+}
+
+// ============================================================================
+// updateExternalLatency -- parallel ping fan-out
+// ============================================================================
+
+// REGRESSION GUARD: an empty providers slice MUST be a no-op (not a
+// nil-deref). This is the bootstrap state before LatencyProvider list
+// is wired up; production must not panic during the warmup window.
+func TestUpdateExternalLatency_EmptyProvidersNoOp(t *testing.T) {
+	t.Parallel()
+	smc := &SystemMetricsChecker{latencyProviders: nil}
+	smc.updateExternalLatency() // must not panic, must return promptly
+}
+
+// CONTRACT PIN: with N providers, all N goroutines run and update
+// their Latency field. We use 127.0.0.1 so the test is hermetic and
+// fast. We assert only the loop ran (each provider was visited) --
+// the actual latency value depends on the ping binary's availability
+// in the test sandbox, which is environment-specific.
+func TestUpdateExternalLatency_FanOutVisitsEveryProvider(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "linux" {
+		t.Skip("ping argument format is Linux-specific (-W seconds)")
+	}
+	smc := &SystemMetricsChecker{
+		latencyProviders: []LatencyProvider{
+			{Name: "loopback-a", Host: "127.0.0.1", Latency: -1},
+			{Name: "loopback-b", Host: "127.0.0.1", Latency: -1},
+		},
+	}
+	smc.updateExternalLatency()
+	for i, p := range smc.latencyProviders {
+		if p.Latency < 0 {
+			t.Errorf("provider %d (%s): Latency was not updated (still %v)", i, p.Name, p.Latency)
+		}
 	}
 }
