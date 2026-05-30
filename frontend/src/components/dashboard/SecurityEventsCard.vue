@@ -43,13 +43,15 @@
         </p>
       </div>
 
+      <!-- Match LiveActivityCard's max-h-96 ceiling so both cards
+           render at the same visual height even when stacked
+           (mobile/tablet) where grid stretch doesn't apply. -->
       <div v-else class="space-y-3 max-h-96 overflow-y-auto scrollbar-hide">
         <div
           v-for="event in filteredEvents"
           :key="event.id"
           class="flex items-start space-x-3 p-3 rounded-xl subcard hover:bg-card transition-all duration-200 border border-transparent hover:border-border"
         >
-          <!-- Severity Icon -->
           <div class="flex-shrink-0">
             <div
               :class="[
@@ -60,28 +62,22 @@
               <ShieldExclamationIcon class="h-4 w-4" />
             </div>
           </div>
-
-          <!-- Content -->
           <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium text-text">
-              {{ event.ip }}
-              <span class="ml-1 text-xs font-normal px-1.5 py-0.5 rounded-full"
+            <div class="flex items-center flex-wrap gap-2">
+              <p class="text-sm font-medium text-text">{{ event.ip }}</p>
+              <span class="text-xs font-normal px-1.5 py-0.5 rounded-full"
                 :class="severityBadgeClass(event.severity)">
                 {{ event.severity }}
               </span>
-            </p>
+            </div>
             <div class="flex items-center space-x-2 mt-1">
               <p class="text-xs text-text-secondary truncate max-w-[200px]">
                 {{ event.reason }}
               </p>
               <span class="text-xs text-text-tertiary">·</span>
-              <p class="text-xs text-text-secondary">
-                {{ event.agent_name }}
-              </p>
+              <p class="text-xs text-text-secondary">{{ event.agent_name }}</p>
               <span class="text-xs text-text-tertiary">·</span>
-              <p class="text-xs text-text-tertiary">
-                {{ relativeTime(event.timestamp) }}
-              </p>
+              <p class="text-xs text-text-tertiary">{{ relativeTime(event.timestamp) }}</p>
             </div>
           </div>
         </div>
@@ -94,11 +90,13 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ShieldExclamationIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { useWebSocket } from '@/composables/useWebSocket.js'
 
 const allEvents = ref([])
 const loading = ref(true)
 const selectedRange = ref('1h')
 let refreshInterval = null
+
 
 const timeRanges = [
   { label: '1h', value: '1h' },
@@ -124,6 +122,7 @@ function severityBadgeClass(severity) {
     default: return 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
   }
 }
+
 
 function relativeTime(timestamp) {
   if (!timestamp) return ''
@@ -157,6 +156,7 @@ const filteredEvents = computed(() => {
   })
 })
 
+
 function filterEvents() {
   // Reactivity handles it via computed
 }
@@ -186,6 +186,29 @@ async function loadEvents() {
       } catch { /* skip */ }
     }
 
+    // Also pull recent "threat blocked" events from the activity feed so
+    // operators see ongoing attack activity (alerts hitting IPs that are
+    // already on the blocklist) alongside fresh bans. Treated as a
+    // single unified threat stream — no UI distinction between bans
+    // (new blocklist entries) and blocks (repeat alerts dropped).
+    try {
+      const activityRange = selectedRange.value === 'all' ? '7d' : selectedRange.value
+      const actResp = await apiRequest(`/api/v1/activity?range=${activityRange}&limit=200`)
+      const events = actResp?.events || []
+      for (const e of events) {
+        if (e.event_type !== 'suricata_threat_blocked') continue
+        const ip = e.target_name || e.interface_name || 'Unknown'
+        collected.push({
+          id: `blocked-${e.id || (ip + '-' + e.timestamp)}`,
+          ip,
+          reason: e.signature || 'Repeat alert (already on blocklist)',
+          severity: 'low',
+          timestamp: e.timestamp,
+          agent_name: e.agent_id || '',
+        })
+      }
+    } catch { /* skip */ }
+
     collected.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
     allEvents.value = collected
   } catch {
@@ -195,12 +218,61 @@ async function loadEvents() {
   }
 }
 
+// Real-time push: the gateway broadcasts every new ban
+// (security_ban_created) and every duplicate-suppressed alert
+// (suricata_threat_blocked, via system_activity_update) over the
+// frontend WebSocket hub. Subscribing prepends matching events to
+// allEvents instantly, capped to keep the merged list bounded.
+const { on } = useWebSocket()
+const wsUnsubs = []
+
+function prependEvent(item) {
+  // Unified single list. Cap total entries at 200 to bound memory;
+  // newest stays on top because we prepend.
+  if (allEvents.value.find(e => e.id === item.id)) return
+  allEvents.value = [item, ...allEvents.value].slice(0, 200)
+}
+
+function handleSystemWS(data) {
+  if (data.event_type !== 'suricata_threat_blocked') return
+  const ip = data.target_name || (data.metadata && data.metadata.ip_address) || 'Unknown'
+  const sig = (data.metadata && data.metadata.signature) || data.signature || ''
+  prependEvent({
+    id: `blocked-ws-${data.event_id || (ip + '-' + data.event_timestamp)}`,
+    ip,
+    reason: sig || 'Repeat alert (already on blocklist)',
+    severity: 'low',
+    timestamp: data.event_timestamp ? new Date(data.event_timestamp * 1000).toISOString() : new Date().toISOString(),
+    agent_name: data.actor_id || '',
+  })
+}
+
+function handleBanCreatedWS(data) {
+  // Mirrors the LiveActivityCard filter: skip Suricata-origin CrowdSec
+  // bans because they're already represented via suricata_auto_ban.
+  const scenario = data.scenario || (data.metadata && data.metadata.scenario) || ''
+  const origin = (data.metadata && data.metadata.origin) || data.origin || 'crowdsec'
+  if (origin === 'suricata' || (origin === 'cscli' && scenario.includes('Suricata'))) return
+  const ip = data.ip_address || data.value || (data.metadata && data.metadata.ip_address) || 'Unknown'
+  prependEvent({
+    id: `banned-ws-${data.decision_id || (ip + '-' + (data.created_at || Date.now()))}`,
+    ip,
+    reason: scenario || data.decision_type || 'Security event',
+    severity: data.severity || mapSeverity({ decision_type: data.decision_type }),
+    timestamp: data.created_at || new Date().toISOString(),
+    agent_name: data.agent_id || '',
+  })
+}
+
 onMounted(() => {
   loadEvents()
   refreshInterval = setInterval(loadEvents, 30000)
+  wsUnsubs.push(on('system_activity_update', handleSystemWS))
+  wsUnsubs.push(on('security_ban_created', handleBanCreatedWS))
 })
 
 onUnmounted(() => {
   if (refreshInterval) clearInterval(refreshInterval)
+  wsUnsubs.forEach(u => { try { u && u() } catch (_) { /* ignore */ } })
 })
 </script>

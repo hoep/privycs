@@ -28,6 +28,11 @@ type ActivityEvent struct {
 	ActorUsername string `json:"actor_username,omitempty"`
 	TargetName    string `json:"target_name,omitempty"`
 	Severity      string `json:"severity,omitempty"`
+	// Signature is the threat signature for security events
+	// (extracted from metadata->>'signature' on the SQL side so the
+	// activity feed can render a meaningful headline like "ET DROP
+	// Spamhaus..." instead of falling back to a generic message).
+	Signature string `json:"signature,omitempty"`
 }
 
 // HandleGetActivity returns consolidated activity events from peer_activity_events and interface_control_events
@@ -98,13 +103,15 @@ func buildActivityQuery(timeFilter string) string {
 	return `
 		SELECT 'interface' as type, event_id, event_type, interface_name, agent_id, event_timestamp,
 			'' as peer_key, '' as peer_name, 'other' as peer_type, '' as peer_endpoint,
-			triggered_by, success, '' as actor_username, '' as target_name, 'info' as severity
+			triggered_by, success, '' as actor_username, '' as target_name, 'info' as severity,
+			'' as signature
 		FROM interface_control_events WHERE event_timestamp >= ` + timeFilter + `
 		UNION ALL
 		SELECT 'peer' as type, pae.event_id, pae.event_type, pae.interface_name, pae.server_id as agent_id, pae.event_timestamp,
 			pae.peer_public_key as peer_key, COALESCE(wp.peer_name, '') as peer_name, COALESCE(wp.peer_type, 'other') as peer_type,
 			pae.peer_endpoint, '' as triggered_by, true as success,
-			'' as actor_username, '' as target_name, 'info' as severity
+			'' as actor_username, '' as target_name, 'info' as severity,
+			'' as signature
 		FROM peer_activity_events pae LEFT JOIN wireguard_peers wp ON pae.peer_public_key = wp.public_key
 		WHERE pae.event_timestamp >= ` + timeFilter + `
 		UNION ALL
@@ -112,7 +119,8 @@ func buildActivityQuery(timeFilter string) string {
 			COALESCE(actor_id, '') as agent_id, event_timestamp, '' as peer_key, '' as peer_name, 'other' as peer_type,
 			'' as peer_endpoint, COALESCE(actor_type, '') as triggered_by,
 			success, COALESCE(actor_username, '') as actor_username, COALESCE(target_name, '') as target_name,
-			COALESCE(severity, 'info') as severity
+			COALESCE(severity, 'info') as severity,
+			COALESCE(metadata->>'signature', '') as signature
 		FROM system_activity_events WHERE event_timestamp >= ` + timeFilter + `
 		ORDER BY event_timestamp DESC LIMIT $1`
 }
@@ -136,7 +144,7 @@ func scanActivityEvents(rows interface {
 // activityRowFields holds scanned database fields for activity event
 type activityRowFields struct {
 	eventType, triggeredBy, peerKey, peerName, peerType, peerEndpoint string
-	actorUsername, targetName, severity                               string
+	actorUsername, targetName, severity, signature                    string
 	success                                                           bool
 }
 
@@ -147,7 +155,8 @@ func scanActivityRow(rows interface{ Scan(...interface{}) error }) (ActivityEven
 
 	err := rows.Scan(&evt.Type, &evt.ID, &fields.eventType, &evt.InterfaceName, &evt.AgentID, &evt.Timestamp,
 		&fields.peerKey, &fields.peerName, &fields.peerType, &fields.peerEndpoint,
-		&fields.triggeredBy, &fields.success, &fields.actorUsername, &fields.targetName, &fields.severity)
+		&fields.triggeredBy, &fields.success, &fields.actorUsername, &fields.targetName, &fields.severity,
+		&fields.signature)
 
 	if err != nil {
 		return evt, err
@@ -174,5 +183,6 @@ func setActivityEventTypeFields(evt *ActivityEvent, fields *activityRowFields) {
 		evt.TargetName = fields.targetName
 		evt.Severity = fields.severity
 		evt.Success = fields.success
+		evt.Signature = fields.signature
 	}
 }

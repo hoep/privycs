@@ -235,7 +235,11 @@ const loadActivity = async () => {
       const allEvents = response.events || []
       const dbEvents = allEvents.filter(event => {
         // FILTER 1: Remove Suricata alert events (suricata_alert, suricata_alert_banned)
-        if (event.event_type === 'suricata_alert' || event.event_type === 'suricata_alert_banned') {
+        // and threat-blocked events — those live in the Security Events
+        // card (Active Blocklist) so each event has exactly one home.
+        if (event.event_type === 'suricata_alert' ||
+            event.event_type === 'suricata_alert_banned' ||
+            event.event_type === 'suricata_threat_blocked') {
           return false
         }
 
@@ -352,6 +356,14 @@ const handlePeerActivityUpdate = (data) => {
 
 // Handle system activity updates via WebSocket
 const handleSystemActivityUpdate = (data) => {
+  // Threat-blocked events live exclusively in the Security Events card
+  // (Active Blocklist). Without this WebSocket-side filter, real-time
+  // emits would bypass the DB-load filter and leak into Live Activity.
+  if (data.event_type === 'suricata_threat_blocked' ||
+      data.event_type === 'suricata_alert' ||
+      data.event_type === 'suricata_alert_banned') {
+    return
+  }
 
   // Create system activity event from WebSocket data
   const newActivity = {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/hoep/privycs/pkg/logger"
 	"net"
+	"sync"
 	"time"
 )
 
@@ -60,6 +61,17 @@ type SuricataAutoBanService struct {
 	// gateway reference for broadcasting events
 	gateway *Gateway
 }
+
+// blockedThreatLastEmit rate-limits per-IP "threat blocked" activity
+// events emitted on the duplicate-suppression path. Without this,
+// repeated alerts from already-banned IPs would flood
+// system_activity_events with thousands of identical rows per hour.
+// Key: src IP string, Value: time.Time of last emit.
+//
+// Package-level on purpose: NewSuricataAutoBanService is constructed
+// fresh per alert in suricata_websocket_events.go, so a per-instance
+// map would reset every call and provide zero rate limiting.
+var blockedThreatLastEmit sync.Map
 
 // NewSuricataAutoBanService creates a new auto-ban service instance.
 //
@@ -141,6 +153,7 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 	}
 	if existingBan {
 		logger.Info("[AUTOBAN] IP %s already BANNED - duplicate suppressed (alert: %s)", alert.SrcIP, alert.AlertID)
+		s.createBlockedThreatActivityEvent(alert)
 		return nil
 	}
 

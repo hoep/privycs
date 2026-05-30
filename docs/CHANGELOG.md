@@ -4,7 +4,56 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.52 (2026-05-29) -- Current Release
+## v0.9.0.59 (2026-05-30) -- Current Release
+
+### Live security signal restored: blocked-threat events + INT32 dependent-FK fix
+
+Two unrelated regressions caused by the 2026-05-28 `crowdsec_decisions.id`
+INTEGER->BIGINT migration converge in this release.
+
+**Duplicate-suppression starved the Live Activity card.** Pre-migration,
+INT32 overflow on `crowdsec_decisions.id` silently failed every Suricata
+ban INSERT, so `CheckExistingBan` returned false for every IP and every
+alert created a fresh ban + activity event. Post-migration, writes
+succeeded, ban list grew to 76k+, and every new alert hit "already
+BANNED - duplicate suppressed" with no activity row. Fix: emit a new
+`suricata_threat_blocked` activity event on the duplicate-suppression
+path, rate-limited per IP to 1 per 5 min via a package-level sync.Map
+(per-instance field would reset every call — NewSuricataAutoBanService
+is constructed per-alert). LoadOrStore makes check-and-set atomic.
+
+**INT32 overflow on dependent FK columns.** The 2026-05-28 migration
+widened `crowdsec_decisions.id` to BIGINT but missed:
+- `suricata_auto_bans.crowdsec_decision_id` (INTEGER)
+- `suricata_alerts.crowdsec_decision_id` (INTEGER, live max 2,147,476,586
+  — 7,061 below 2^31)
+
+Symptom: brand-new Suricata-triggered bans dropped from the audit trail
+with "out of range for type integer". Parent crowdsec_decisions row
+succeeded; audit/correlation linkage lost. Migration
+`004_widen_decision_id_fks.up.sql` widens both. Gateway restart needed
+to clear cached prepared statement plans.
+
+**Security Events card overhaul.** Merges `suricata_threat_blocked`
+activity events with active CrowdSec decisions into a single unified
+threat stream (no UI distinction between ban and block). Real-time
+WebSocket subscriptions on `system_activity_update` and
+`security_ban_created` prepend instantly. 200-entry global cap.
+
+**Live Activity card cleanup.** `suricata_threat_blocked` filtered out
+in both DB-load and `handleSystemActivityUpdate` WebSocket paths.
+
+**Layout.** Security Events card content uses `space-y-3 max-h-96`
+matching Live Activity so both cards render at the same visual height
+when stacked.
+
+**Activity API.** Exposes top-level `signature` field extracted from
+`metadata->>'signature'` so security entries render with the threat
+name instead of a generic fallback.
+
+---
+
+## v0.9.0.52 (2026-05-29)
 
 ### Full twin PKI rotation parity: IPSec + CRL propagation closes
 

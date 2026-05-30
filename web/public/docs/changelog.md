@@ -4,7 +4,79 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.52 (2026-05-29) -- Current Release
+## v0.9.0.59 (2026-05-30) -- Current Release
+
+### Live security signal restored: blocked-threat events + INT32 dependent-FK fix
+
+Two unrelated regressions caused by the 2026-05-28 `crowdsec_decisions.id`
+INTEGER->BIGINT migration converge in this release. Both surfaced
+together as "Security Events card shows nothing fresh anymore" and
+"new auto-bans aren't being recorded".
+
+**Root cause 1 — duplicate-suppression starved the Live Activity card.**
+Pre-migration, the `crowdsec_decisions.id` sequence had overflowed
+INT32, so every Suricata-triggered ban INSERT silently failed.
+`CheckExistingBan` returned `false` for every IP because the ban list
+never grew, so every alert re-created its ban and emitted a fresh
+`suricata_auto_ban` activity event. Post-migration, the writes
+succeeded, the ban list grew to 76k+, and every new alert hit
+`already BANNED - duplicate suppressed` and returned silently — no
+activity row, no UI feedback. Operators saw a frozen "last security
+event 8 min ago" while attacks were still being blocked in real time.
+
+Fix: emit a new `suricata_threat_blocked` activity event on the
+duplicate-suppression path so the operator gets the same signal the
+old code accidentally produced. Per-IP rate-limited to 1 event per
+5 minutes via a package-level `sync.Map` (a per-instance field would
+have been reset on every alert because `NewSuricataAutoBanService`
+is constructed per-alert in `suricata_websocket_events.go`).
+LoadOrStore makes the check-and-set atomic against concurrent
+goroutines processing the same IP — a plain Load+Store race let
+two emits slip through ~3 ms apart during initial smoke testing.
+
+**Root cause 2 — INT32 overflow on dependent FK columns.**
+The 2026-05-28 migration widened `crowdsec_decisions.id` to BIGINT
+but missed two dependent columns that store references to it:
+
+- `suricata_auto_bans.crowdsec_decision_id` — still INTEGER
+- `suricata_alerts.crowdsec_decision_id` — still INTEGER (live max
+  was 2,147,476,586, just 7,061 below 2^31)
+
+Symptom: brand-new Suricata-triggered bans silently dropped from
+the `suricata_auto_bans` audit trail with
+`pq: value "2347995088" is out of range for type integer`. The
+parent `crowdsec_decisions` row succeeded (ban worked), but the
+audit/correlation linkage was lost. Migration
+`004_widen_decision_id_fks.up.sql` widens both columns; gateway
+restart needed to clear lib/pq's cached prepared statement plans.
+
+**Security Events card overhaul.** The card now merges
+`suricata_threat_blocked` activity events with active CrowdSec
+decisions into a single unified threat stream (no UI distinction
+between "ban" and "block"). Real-time WebSocket subscriptions on
+`system_activity_update` and `security_ban_created` prepend new
+entries instantly instead of waiting for the 30s polling refresh.
+200-entry global cap keeps memory bounded.
+
+**Live Activity card cleanup.** `suricata_threat_blocked` events
+are filtered out of Live Activity in both the DB-load path AND
+the `handleSystemActivityUpdate` WebSocket path — without the
+WS-side filter, real-time emits would leak past the DB filter.
+
+**Layout.** Security Events card content now uses
+`space-y-3 max-h-96` matching Live Activity, so both cards render
+at the same visual height even when stacked on mobile/tablet where
+the grid stretch doesn't apply.
+
+**Activity API.** `/api/v1/activity` exposes a new top-level
+`signature` field (extracted from `metadata->>'signature'` in the
+UNION query) so security entries render with a meaningful headline
+like "ET DROP Spamhaus DROP Listed Traffic Inbound group 17"
+instead of a generic fallback.
+
+---
+
+## v0.9.0.52 (2026-05-29)
 
 ### Full twin PKI rotation parity: IPSec + CRL propagation closes
 
