@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   getSuricataStatus,
   installSuricata,
@@ -14,12 +14,18 @@ import {
   formatCategory
 } from './suricataApi'
 
-// Mock apiRequest
-vi.mock('@/config/api.js', () => ({
+// Mock apiRequest. The path here MUST match the import path used by
+// suricataApi.js -- it uses '@/config/api' (no '.js' extension) so
+// the mock factory targets the same module specifier.
+vi.mock('@/config/api', () => ({
   apiRequest: vi.fn()
 }))
 
-import { apiRequest } from '@/config/api.js'
+import { apiRequest } from '@/config/api'
+
+// Endpoints all live under /api/v1/admin/suricata (per API_BASE in
+// suricataApi.js). Tests assert the admin-prefixed URL.
+const API_BASE = '/api/v1/admin/suricata'
 
 describe('suricataApi', () => {
   beforeEach(() => {
@@ -28,268 +34,353 @@ describe('suricataApi', () => {
 
   describe('getSuricataStatus', () => {
     it('should fetch Suricata status for an agent', async () => {
-      const mockResponse = {
-        status: 'success',
-        data: {
-          installed: true,
-          service_running: true,
-          version: '7.0.0',
-          packets_per_second: 1000
-        }
-      }
+      const mockResponse = { status: 'success', data: { installed: true } }
       apiRequest.mockResolvedValue(mockResponse)
 
       const result = await getSuricataStatus('agent-123')
 
-      expect(apiRequest).toHaveBeenCalledWith('/api/v1/suricata/status', {
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/status`, {
         method: 'GET',
         params: { agent_id: 'agent-123' }
       })
       expect(result).toEqual(mockResponse)
     })
 
-    it('should handle errors', async () => {
-      apiRequest.mockRejectedValue(new Error('Network error'))
+    it('should throw when agentId is missing', async () => {
+      await expect(getSuricataStatus()).rejects.toThrow('Agent ID is required')
+    })
 
+    it('should propagate apiRequest errors', async () => {
+      apiRequest.mockRejectedValue(new Error('Network error'))
       await expect(getSuricataStatus('agent-123')).rejects.toThrow('Network error')
     })
   })
 
   describe('installSuricata', () => {
     it('should install Suricata with valid configuration', async () => {
-      const config = {
-        interface: 'eth0',
-        home_net: '10.8.0.0/24',
-        mode: 'ids'
-      }
-      const mockResponse = {
-        status: 'success',
-        data: { session_id: 'session-123' }
-      }
+      const config = { interface: 'eth0', home_net: '10.8.0.0/24', mode: 'ids' }
+      const mockResponse = { status: 'success', data: { session_id: 'session-123' } }
       apiRequest.mockResolvedValue(mockResponse)
 
       const result = await installSuricata('agent-123', config)
 
-      expect(apiRequest).toHaveBeenCalledWith('/api/v1/suricata/install', {
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/install`, {
         method: 'POST',
-        body: JSON.stringify({ agent_id: 'agent-123', ...config })
+        data: {
+          agent_id: 'agent-123',
+          interface: 'eth0',
+          home_net: '10.8.0.0/24',
+          mode: 'ids'
+        }
       })
       expect(result).toEqual(mockResponse)
     })
 
-    it('should throw error for invalid interface', async () => {
-      const config = {
-        interface: '',
-        home_net: '10.8.0.0/24',
-        mode: 'ids'
-      }
+    it('should default mode to ids when omitted', async () => {
+      apiRequest.mockResolvedValue({ status: 'success' })
 
-      await expect(installSuricata('agent-123', config)).rejects.toThrow('Interface is required')
+      await installSuricata('agent-123', { interface: 'eth0', home_net: '10.8.0.0/24' })
+
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/install`,
+        expect.objectContaining({ data: expect.objectContaining({ mode: 'ids' }) })
+      )
+    })
+
+    it('should throw error for missing interface', async () => {
+      await expect(
+        installSuricata('agent-123', { interface: '', home_net: '10.8.0.0/24', mode: 'ids' })
+      ).rejects.toThrow('Interface is required')
+    })
+
+    it('should throw error for missing home_net', async () => {
+      await expect(
+        installSuricata('agent-123', { interface: 'eth0' })
+      ).rejects.toThrow('Home network CIDR is required')
     })
 
     it('should throw error for invalid CIDR', async () => {
-      const config = {
-        interface: 'eth0',
-        home_net: 'invalid-cidr',
-        mode: 'ids'
-      }
-
-      await expect(installSuricata('agent-123', config)).rejects.toThrow('Invalid CIDR notation')
+      await expect(
+        installSuricata('agent-123', { interface: 'eth0', home_net: 'invalid-cidr', mode: 'ids' })
+      ).rejects.toThrow('Invalid CIDR format for home_net')
     })
 
     it('should throw error for invalid mode', async () => {
-      const config = {
-        interface: 'eth0',
-        home_net: '10.8.0.0/24',
-        mode: 'invalid'
-      }
-
-      await expect(installSuricata('agent-123', config)).rejects.toThrow('Mode must be either ids or ips')
+      await expect(
+        installSuricata('agent-123', { interface: 'eth0', home_net: '10.8.0.0/24', mode: 'invalid' })
+      ).rejects.toThrow('Mode must be "ids" or "ips"')
     })
   })
 
   describe('controlSuricataService', () => {
-    it('should start Suricata service', async () => {
-      const mockResponse = { status: 'success' }
-      apiRequest.mockResolvedValue(mockResponse)
+    it.each([['start'], ['stop'], ['restart']])(
+      'should POST to /%s with agent_id in body',
+      async (action) => {
+        apiRequest.mockResolvedValue({ status: 'success' })
 
-      const result = await controlSuricataService('agent-123', 'start')
+        await controlSuricataService('agent-123', action)
 
-      expect(apiRequest).toHaveBeenCalledWith('/api/v1/suricata/control', {
-        method: 'POST',
-        body: JSON.stringify({ agent_id: 'agent-123', action: 'start' })
-      })
-      expect(result).toEqual(mockResponse)
-    })
+        expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/${action}`, {
+          method: 'POST',
+          data: { agent_id: 'agent-123' }
+        })
+      }
+    )
 
     it('should throw error for invalid action', async () => {
       await expect(controlSuricataService('agent-123', 'invalid')).rejects.toThrow(
-        'Action must be start, stop, or restart'
+        'Action must be "start", "stop", or "restart"'
       )
+    })
+
+    it('should throw when agentId is missing', async () => {
+      await expect(controlSuricataService('', 'start')).rejects.toThrow('Agent ID is required')
     })
   })
 
   describe('getSuricataAlerts', () => {
-    it('should fetch alerts with default filters', async () => {
-      const mockResponse = {
-        status: 'success',
-        data: { alerts: [] }
-      }
-      apiRequest.mockResolvedValue(mockResponse)
+    it('should fetch alerts with default pagination', async () => {
+      apiRequest.mockResolvedValue({ status: 'success', data: { alerts: [] } })
 
-      const result = await getSuricataAlerts('agent-123')
+      await getSuricataAlerts('agent-123')
 
-      expect(apiRequest).toHaveBeenCalled()
-      expect(result).toEqual(mockResponse)
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/alerts`, {
+        method: 'GET',
+        params: { agent_id: 'agent-123', limit: 100, offset: 0 }
+      })
     })
 
-    it('should apply severity filter', async () => {
-      const mockResponse = {
-        status: 'success',
-        data: { alerts: [] }
-      }
-      apiRequest.mockResolvedValue(mockResponse)
+    it('should pass severity / category / time_range / pagination filters', async () => {
+      apiRequest.mockResolvedValue({ status: 'success', data: { alerts: [] } })
 
-      await getSuricataAlerts('agent-123', { severity: 'critical' })
+      await getSuricataAlerts('agent-123', {
+        severity: 'critical',
+        category: 'malware',
+        time_range: '24h',
+        limit: 50,
+        offset: 100
+      })
 
-      expect(apiRequest).toHaveBeenCalledWith(
-        expect.stringContaining('severity=critical'),
-        expect.any(Object)
-      )
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/alerts`, {
+        method: 'GET',
+        params: {
+          agent_id: 'agent-123',
+          severity: 'critical',
+          category: 'malware',
+          time_range: '24h',
+          limit: 50,
+          offset: 100
+        }
+      })
+    })
+
+    it('should throw when agentId is missing', async () => {
+      await expect(getSuricataAlerts()).rejects.toThrow('Agent ID is required')
     })
   })
 
   describe('getSuricataStatistics', () => {
     it('should fetch statistics for time range', async () => {
-      const mockResponse = {
-        status: 'success',
-        data: {
-          total_alerts: 100,
-          critical_alerts: 10,
-          high_alerts: 20
-        }
-      }
-      apiRequest.mockResolvedValue(mockResponse)
+      apiRequest.mockResolvedValue({ status: 'success', data: { total_alerts: 100 } })
 
-      const result = await getSuricataStatistics('agent-123', '24h')
+      await getSuricataStatistics('agent-123', '24h')
 
-      expect(apiRequest).toHaveBeenCalledWith('/api/v1/suricata/statistics', {
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/statistics`, {
         method: 'GET',
-        params: {
-          agent_id: 'agent-123',
-          time_range: '24h'
-        }
+        params: { agent_id: 'agent-123', time_range: '24h' }
       })
-      expect(result).toEqual(mockResponse)
+    })
+
+    it('should default time range to 24h', async () => {
+      apiRequest.mockResolvedValue({ status: 'success' })
+
+      await getSuricataStatistics('agent-123')
+
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/statistics`,
+        expect.objectContaining({ params: expect.objectContaining({ time_range: '24h' }) })
+      )
+    })
+
+    it('should reject invalid time ranges', async () => {
+      await expect(getSuricataStatistics('agent-123', 'forever')).rejects.toThrow('Invalid time range')
     })
   })
 
   describe('updateSuricataConfig', () => {
-    it('should update configuration', async () => {
+    it('should POST configuration with agent_id', async () => {
+      apiRequest.mockResolvedValue({ status: 'success' })
       const config = {
         auto_ban_enabled: true,
         auto_ban_critical: true,
         ban_duration_critical: '48h'
       }
-      const mockResponse = { status: 'success' }
-      apiRequest.mockResolvedValue(mockResponse)
 
-      const result = await updateSuricataConfig('agent-123', config)
+      await updateSuricataConfig('agent-123', config)
 
-      expect(apiRequest).toHaveBeenCalledWith('/api/v1/suricata/config', {
-        method: 'PUT',
-        body: JSON.stringify({ agent_id: 'agent-123', ...config })
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/config`, {
+        method: 'POST',
+        data: { agent_id: 'agent-123', ...config }
       })
-      expect(result).toEqual(mockResponse)
     })
 
-    it('should validate ban duration format', async () => {
-      const config = {
-        ban_duration_critical: 'invalid'
-      }
-
-      await expect(updateSuricataConfig('agent-123', config)).rejects.toThrow(
-        'ban_duration_critical must be valid duration'
+    it.each([
+      'ban_duration_critical',
+      'ban_duration_high',
+      'ban_duration_medium',
+      'ban_duration_low'
+    ])('should validate %s format', async (field) => {
+      await expect(updateSuricataConfig('agent-123', { [field]: 'invalid' })).rejects.toThrow(
+        `Invalid duration format for ${field}`
       )
+    })
+  })
+
+  describe('reloadSuricataRules', () => {
+    it('should POST to /reload-rules with agent_id', async () => {
+      apiRequest.mockResolvedValue({ status: 'success' })
+
+      await reloadSuricataRules('agent-123')
+
+      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/reload-rules`, {
+        method: 'POST',
+        data: { agent_id: 'agent-123' }
+      })
+    })
+
+    it('should throw when agentId is missing', async () => {
+      await expect(reloadSuricataRules()).rejects.toThrow('Agent ID is required')
     })
   })
 
   describe('validateCIDR', () => {
-    it('should validate correct CIDR notation', () => {
+    it('should accept valid CIDRs', () => {
       expect(validateCIDR('10.8.0.0/24')).toBe(true)
       expect(validateCIDR('192.168.1.0/16')).toBe(true)
       expect(validateCIDR('172.16.0.0/12')).toBe(true)
+      expect(validateCIDR('0.0.0.0/0')).toBe(true)
     })
 
-    it('should reject invalid CIDR notation', () => {
-      expect(validateCIDR('10.8.0.0')).toBe(false)
+    it('should reject malformed CIDRs', () => {
+      expect(validateCIDR('10.8.0.0')).toBe(false)        // missing /
       expect(validateCIDR('invalid')).toBe(false)
-      expect(validateCIDR('10.8.0.0/33')).toBe(false)
+      expect(validateCIDR('10.8.0.0/33')).toBe(false)     // mask > 32
+      expect(validateCIDR('256.0.0.0/24')).toBe(false)    // octet > 255
+      expect(validateCIDR('')).toBe(false)
+      expect(validateCIDR(null)).toBe(false)
+    })
+
+    it('should accept comma/semicolon/newline-separated CIDR lists', () => {
+      expect(validateCIDR('10.0.0.0/24,192.168.0.0/16')).toBe(true)
+      expect(validateCIDR('10.0.0.0/24;192.168.0.0/16')).toBe(true)
+      expect(validateCIDR('10.0.0.0/24\n192.168.0.0/16')).toBe(true)
+    })
+
+    it('should reject a list where any element is invalid', () => {
+      expect(validateCIDR('10.0.0.0/24,bogus')).toBe(false)
     })
   })
 
   describe('validateDuration', () => {
-    it('should validate correct duration format', () => {
+    it('should accept valid duration formats', () => {
       expect(validateDuration('24h')).toBe(true)
       expect(validateDuration('48h')).toBe(true)
       expect(validateDuration('1h')).toBe(true)
+      expect(validateDuration('30m')).toBe(true)
+      expect(validateDuration('60s')).toBe(true)
+      expect(validateDuration('7d')).toBe(true)
     })
 
-    it('should reject invalid duration format', () => {
+    it('should reject invalid duration formats', () => {
       expect(validateDuration('invalid')).toBe(false)
-      expect(validateDuration('24')).toBe(false)
-      expect(validateDuration('h24')).toBe(false)
+      expect(validateDuration('24')).toBe(false)          // missing unit
+      expect(validateDuration('h24')).toBe(false)         // wrong order
+      expect(validateDuration('')).toBe(false)
+      expect(validateDuration(null)).toBe(false)
     })
   })
 
   describe('formatSeverity', () => {
-    it('should format severity with correct colors', () => {
+    it('should return theme-token shape for known severities', () => {
       const critical = formatSeverity('critical')
       expect(critical.label).toBe('Critical')
-      expect(critical.bgColor).toContain('red')
+      expect(critical.bgColor).toBe('bg-error-100')
+      expect(critical.textColor).toBe('text-error-800')
 
       const high = formatSeverity('high')
       expect(high.label).toBe('High')
-      expect(high.bgColor).toContain('orange')
+      expect(high.bgColor).toBe('bg-warning-100')
 
       const medium = formatSeverity('medium')
       expect(medium.label).toBe('Medium')
-      expect(medium.bgColor).toContain('yellow')
+      expect(medium.bgColor).toBe('bg-warning-100')
 
       const low = formatSeverity('low')
       expect(low.label).toBe('Low')
-      expect(low.bgColor).toContain('blue')
+      expect(low.bgColor).toBe('bg-info-100')
     })
 
-    it('should handle unknown severity', () => {
+    // REGRESSION GUARD: unknown severities fall back to "medium" not
+    // "Unknown" -- changing this would surprise the badge UI.
+    it('should fall back to the medium entry for unknown severities', () => {
       const unknown = formatSeverity('unknown')
-      expect(unknown.label).toBe('Unknown')
+      expect(unknown.label).toBe('Medium')
+      expect(unknown.bgColor).toBe('bg-warning-100')
     })
   })
 
   describe('formatCategory', () => {
-    it('should format category with proper casing', () => {
-      expect(formatCategory('Malware Command and Control Activity Detected')).toBe(
-        'Malware Command and Control Activity Detected'
-      )
+    it('should convert kebab-case categories to Title Case', () => {
+      expect(formatCategory('web-application-attack')).toBe('Web Application Attack')
       expect(formatCategory('malware')).toBe('Malware')
+    })
+
+    it('should return "Unknown" for empty input', () => {
+      expect(formatCategory('')).toBe('Unknown')
+      expect(formatCategory(null)).toBe('Unknown')
+      expect(formatCategory(undefined)).toBe('Unknown')
     })
   })
 
   describe('connectToInstallProgress', () => {
-    it('should create WebSocket connection', () => {
-      // Mock WebSocket
-      global.WebSocket = vi.fn().mockImplementation(() => ({
-        onopen: null,
-        onmessage: null,
-        onerror: null,
-        onclose: null
-      }))
+    let originalWebSocket
 
-      const ws = connectToInstallProgress('session-123')
+    beforeEach(() => {
+      originalWebSocket = global.WebSocket
+      // Must be a regular function (not arrow) so `new WebSocket(url)`
+      // works as a constructor in the SUT.
+      global.WebSocket = vi.fn(function MockWebSocket () {
+        this.onopen = null
+        this.onmessage = null
+        this.onerror = null
+        this.onclose = null
+      })
+      // jsdom-environment has window.localStorage; explicit set is safe.
+      window.localStorage.setItem('auth-token', 'jwt-test-token')
+    })
 
-      expect(global.WebSocket).toHaveBeenCalledWith(
-        expect.stringContaining('session-123')
+    afterEach(() => {
+      global.WebSocket = originalWebSocket
+      window.localStorage.removeItem('auth-token')
+    })
+
+    it('should open a WebSocket whose URL contains the session id and token', () => {
+      connectToInstallProgress('session-123')
+
+      expect(global.WebSocket).toHaveBeenCalledTimes(1)
+      const wsUrl = global.WebSocket.mock.calls[0][0]
+      expect(wsUrl).toContain('session-123')
+      expect(wsUrl).toContain('token=jwt-test-token')
+      // Either ws: or wss: depending on test env protocol.
+      expect(wsUrl).toMatch(/^wss?:\/\//)
+    })
+
+    it('should throw when sessionId is missing', () => {
+      expect(() => connectToInstallProgress()).toThrow('Session ID is required')
+    })
+
+    it('should throw when no auth token is in localStorage', () => {
+      window.localStorage.removeItem('auth-token')
+      expect(() => connectToInstallProgress('session-123')).toThrow(
+        'Authentication token not found'
       )
     })
   })

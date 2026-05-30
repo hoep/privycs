@@ -327,7 +327,7 @@ export function connectToInstallProgress(sessionId) {
  * @param {string} cidr - CIDR to validate (can be comma/newline/semicolon separated)
  * @returns {boolean} True if valid
  */
-function validateCIDR(cidr) {
+export function validateCIDR(cidr) {
   if (!cidr || typeof cidr !== 'string') {
     return false
   }
@@ -385,7 +385,7 @@ function validateSingleCIDR(cidr) {
  * @param {string} duration - Duration string
  * @returns {boolean} True if valid
  */
-function validateDuration(duration) {
+export function validateDuration(duration) {
   if (!duration || typeof duration !== 'string') {
     return false
   }
