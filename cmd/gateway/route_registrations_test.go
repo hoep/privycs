@@ -129,6 +129,105 @@ func TestRegisterConnectEnrollmentRoutes_Attaches(t *testing.T) {
 }
 
 // ============================================================================
+// Bulk-tested registries (F-199)
+// ============================================================================
+
+func TestRegisterPosturePolicyRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &PosturePolicyAPIHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+	h.RegisterPosturePolicyRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterPushoverRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	api := &PushoverAPI{gateway: &Gateway{}}
+	router := mux.NewRouter()
+	api.RegisterPushoverRoutes(router)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterSecurityRotationRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	api := &SecurityRotationAPI{}
+	router := mux.NewRouter()
+	api.RegisterSecurityRotationRoutes(router)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterServerMetricsRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &ServerMetricsAPIHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+	h.RegisterServerMetricsRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterServerSettingsRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	h := &ServerSettingsAPIHandler{gateway: &Gateway{}}
+	am := &AuthMiddleware{gateway: h.gateway}
+	router := mux.NewRouter()
+	h.RegisterServerSettingsRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterServiceDiscoveryRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerServiceDiscoveryRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterShieldRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	am := &AuthMiddleware{gateway: g}
+	router := mux.NewRouter()
+	g.registerShieldRoutes(router, am)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterShieldProviderLinkRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	router := mux.NewRouter()
+	g.RegisterShieldProviderLinkRoutes(router)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+func TestRegisterSiteGatewayLatencyRoutes_Attaches(t *testing.T) {
+	t.Parallel()
+	g := &Gateway{}
+	router := mux.NewRouter()
+	g.RegisterSiteGatewayLatencyRoutes(router)
+	if len(walkRoutes(t, router)) == 0 {
+		t.Error("zero routes attached")
+	}
+}
+
+// ============================================================================
 // Bulk-tested registries (F-198)
 // ============================================================================
 
