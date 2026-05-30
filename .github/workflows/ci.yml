@@ -143,12 +143,13 @@ jobs:
           cache: false
       - name: gosec (severity=medium, confidence=medium, exit non-zero on finding)
         run: |
-          # Pre-fetch project deps so gosec can resolve imports.
-          # Without this, gosec emits "could not import <pkg> (no
-          # metadata for ...)" for every external dep, and exits 1
-          # even when Issues=0. cache:false above keeps the runner
-          # cold so these downloads must run explicitly.
-          go mod download
+          # Warm the build cache: gosec's package loader wants
+          # *typecheck* metadata, not just module-cache files, so
+          # `go mod download` alone leaves it emitting "could not
+          # import <pkg> (no metadata for ...)" and exiting 1 even
+          # when Issues=0. `go build ./...` populates the build
+          # cache with the typecheck artifacts gosec actually reads.
+          go build ./...
           go install github.com/securego/gosec/v2/cmd/gosec@latest
           gosec -severity=medium -confidence=medium ./...
 
@@ -167,12 +168,11 @@ jobs:
       - name: gosec (all severities, informational)
         continue-on-error: true
         run: |
-          go mod download
+          go build ./...
           go install github.com/securego/gosec/v2/cmd/gosec@latest
           gosec ./...
       - name: govulncheck
         run: |
-          go mod download
           go install golang.org/x/vuln/cmd/govulncheck@latest
           govulncheck ./...
 
