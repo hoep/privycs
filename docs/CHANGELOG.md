@@ -4,7 +4,38 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.59 (2026-05-30) -- Current Release
+## v0.9.1.1 (2026-05-30) -- Current Release
+
+### Tier-1 §1.3 closed: gosec G104 = 0 + hard CI gate on HIGH/MEDIUM
+
+Minor-version bump (0.9.0 -> 0.9.1) marks closure of the unhandled-
+error work item from the production-readiness plan. The "786 G104
+findings" turned out to be stale data — the May 22 dead-code removal
+(~32,850 LOC) + 216 subsequent commits had cut the live count to 1.
+That one was a stray `rows.Close()` in twin_autosync.go from v0.9.0.52;
+fixed in place with proper error logging.
+
+Eight regressions also fixed since the 2026-05-22 Tier-0 §0.2 triage:
+- 2× G115 in pkg/logger/logger.go (LogLevel enum int32 cast)
+- 1× G101 in agent_signing.go (file path mis-flagged as credential)
+- 1× G201 in audit_log_api.go (missing #nosec on count Sprintf)
+- 3× G202 in interface_migration_service.go (internal whitelist tables)
+- 1× G202 in agent_ip_rules_repository.go (ternaryString + SQL || operator)
+
+All annotated with `// #nosec G<rule> -- <rationale>`. Net gosec
+total: 9 -> 0.
+
+NEW REQUIRED CI GATE: .github/workflows/ci.yml adds a `security-gate`
+job that runs `gosec -severity=medium -confidence=medium ./...` and
+fails on any unannotated HIGH/MEDIUM finding. The original `security`
+job stays continue-on-error for LOW + govulncheck visibility.
+Structurally prevents the next Tier-0 §0.2 regression — new findings
+either get fixed or get explicit `// #nosec` annotation in the same
+PR (the `#` is mandatory; gosec silently ignores `//nosec` without it).
+
+---
+
+## v0.9.0.59 (2026-05-30)
 
 ### Live security signal restored: blocked-threat events + INT32 dependent-FK fix
 

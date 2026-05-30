@@ -71,12 +71,14 @@ func NewLogger(component string, level LogLevel) *Logger {
 		component: component,
 		logger:    log.New(os.Stdout, "", 0),
 	}
+	// #nosec G115 -- LogLevel is a small enum (0..5), cannot overflow int32
 	l.level.Store(int32(level))
 	return l
 }
 
 // SetLevel updates the logging level
 func (l *Logger) SetLevel(level LogLevel) {
+	// #nosec G115 -- LogLevel is a small enum (0..5), cannot overflow int32
 	l.level.Store(int32(level))
 }
 

@@ -46,7 +46,7 @@ import (
 const (
 	agentSigningKeyEnv  = "PRIVYCS_AGENT_SIGNING_KEY"
 	agentSigningPubFile = "/etc/privycs/agent_signing_pub.key"
-	agentSecretsFile    = "/etc/privycs/secrets.env"
+	agentSecretsFile    = "/etc/privycs/secrets.env" // #nosec G101 -- file path constant, not a credential value
 )
 
 // agentSigner owns the gateway-side Ed25519 signing key and the per-binary

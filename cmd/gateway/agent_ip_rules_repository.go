@@ -103,6 +103,8 @@ func (r *AgentIPRulesRepository) ListForAgent(ctx context.Context, agentID strin
 		return nil, fmt.Errorf("failed to get database connection")
 	}
 
+	// #nosec G202 -- ternaryString returns one of two fixed strings ("AND enabled = true " or ""), not user input;
+	// the `||` operators inside the SELECT are PostgreSQL string-concat, not Go
 	query := `
 		SELECT
 			id, agent_id, rule_name, description,

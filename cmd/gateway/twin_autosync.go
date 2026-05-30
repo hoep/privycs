@@ -972,7 +972,9 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCert
 			targets = append(targets, t)
 		}
 	}
-	rows.Close()
+	if err := rows.Close(); err != nil {
+		logger.Warning("[TwinCertPropagation] IPSec regen: rows.Close failed: %v", err)
+	}
 	if len(targets) == 0 {
 		return
 	}

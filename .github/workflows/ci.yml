@@ -4,15 +4,20 @@
 # See docs/production_readiness_plan.md.
 #
 # Design -- HARD vs SOFT jobs:
-#   HARD jobs (build, frontend) MUST pass. Mark them as required status
-#     checks in branch protection so no red build can ever merge.
-#   SOFT jobs (test, lint, security) run on every push and surface their
-#     real status, but use job-level continue-on-error so they do NOT
-#     block merges yet. Each is flipped to HARD (remove continue-on-error)
-#     once the matching plan item lands:
+#   HARD jobs (build, frontend, security-gate) MUST pass. Mark them as
+#     required status checks in branch protection so no red build can ever
+#     merge.
+#   SOFT jobs (test, lint, security informational) run on every push and
+#     surface their real status, but use job-level continue-on-error so
+#     they do NOT block merges yet. Each is flipped to HARD (remove
+#     continue-on-error) once the matching plan item lands:
 #       test     -> plan 1.2  (decouple tests from PostgreSQL)
 #       lint     -> plan 1.3  (resolve unhandled-error findings)
-#       security -> plan 0.2  (gosec HIGH/MEDIUM findings to zero)
+#       security -> plan 0.2  -- DONE (2026-05-30): security-gate is now
+#                              HARD and fails on any unannotated
+#                              HIGH/MEDIUM gosec finding. The original
+#                              "security" job stays SOFT for LOW-severity
+#                              + govulncheck visibility.
 #
 # This keeps the gate green and trustworthy from day one: it protects the
 # build, vet and formatting immediately, while making test/lint/security
@@ -118,8 +123,31 @@ jobs:
         with:
           version: latest
 
+  security-gate:
+    name: gosec HIGH+MEDIUM gate (required)
+    runs-on: ubuntu-latest
+    # Required gate: fails the build when gosec reports any unannotated
+    # HIGH/MEDIUM finding. Tier-0 §0.2 (memory: project_production_readiness_plan)
+    # got gosec H+M to zero on 2026-05-22 via real fixes + #nosec annotations;
+    # this gate enforces no-regression going forward.
+    # Findings legitimately not-fixable must be annotated with
+    # `// #nosec G<rule> -- <rationale>` (the `#` is mandatory, see
+    # memory: project_production_readiness_plan).
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: gosec (severity=medium, confidence=medium, exit non-zero on finding)
+        run: |
+          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          gosec -severity=medium -confidence=medium ./...
+
   security:
-    name: Security Scan (non-blocking -- plan 0.2)
+    name: Security Scan (non-blocking -- LOW + govulncheck)
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -130,7 +158,7 @@ jobs:
         with:
           go-version: '1.24'
           cache: false
-      - name: gosec
+      - name: gosec (all severities, informational)
         continue-on-error: true
         run: |
           go install github.com/securego/gosec/v2/cmd/gosec@latest

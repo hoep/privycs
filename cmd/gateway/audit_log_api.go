@@ -83,6 +83,7 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 
 	// Count total
 	var total int
+	// #nosec G201 -- whereClause uses only $N placeholders; values flow through args slice
 	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM auth_audit_log WHERE %s", whereClause)
 	_ = db.QueryRowContext(r.Context(), countQuery, args...).Scan(&total)
 

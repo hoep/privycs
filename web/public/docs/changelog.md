@@ -4,7 +4,58 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.0.59 (2026-05-30) -- Current Release
+## v0.9.1.1 (2026-05-30) -- Current Release
+
+### Tier-1 §1.3 closed: gosec G104 = 0 + hard CI gate on HIGH/MEDIUM
+
+Minor-version bump (0.9.0 → 0.9.1) marks the closure of the unhandled-
+error work item from the production-readiness plan. What looked like
+786 outstanding `G104` findings (from a stale 2026-05-10 cache) turned
+out to be effectively gone — the May 22 dead-code removal (~32,850
+LOC) plus 216 subsequent commits had reduced the live count to 1.
+That one was a stray `rows.Close()` in `cmd/gateway/twin_autosync.go`
+from v0.9.0.52's twin-propagation helpers; fixed in place by wrapping
+in an `if err := ...` block with a `logger.Warning` on failure.
+
+**Eight regressions also fixed.** Tier-0 §0.2 declared
+gosec HIGH+MEDIUM = 0 on 2026-05-22 via real fixes + `#nosec`
+annotations. Eight new findings had crept in since that triage:
+
+- 2× **G115** in `pkg/logger/logger.go` — `int32(level)` cast where
+  `level` is a small `LogLevel` enum (0..5). Annotated with
+  rationale; cannot overflow int32.
+- 1× **G101** in `cmd/gateway/agent_signing.go` — gosec flagged
+  `agentSecretsFile = "/etc/privycs/secrets.env"` as a hardcoded
+  credential. Annotated: it's a file path constant, not a secret.
+- 1× **G201** in `cmd/gateway/audit_log_api.go` — `fmt.Sprintf` for
+  the count query missed the `#nosec` line the sibling Sprintf
+  immediately below already had. Annotated.
+- 3× **G202** in `cmd/gateway/interface_migration_service.go` — SQL
+  concat with `targetTable` / `providerTable` which derive from a
+  fixed switch on protocol enum (one of
+  `wireguard_interfaces`/`openvpn_interfaces`/`ipsec_interfaces`).
+  Annotated.
+- 1× **G202** in `cmd/gateway/agent_ip_rules_repository.go` —
+  `ternaryString` returns one of two fixed strings; the inner SQL
+  `||` operators are PostgreSQL concat, not Go. Annotated.
+
+**New required CI gate.** `.github/workflows/ci.yml` gains a
+`security-gate` job that runs `gosec -severity=medium
+-confidence=medium ./...` and fails the build on any unannotated
+HIGH/MEDIUM finding. The original `security` job stays
+`continue-on-error: true` for LOW + govulncheck informational
+reporting. Structurally prevents the next Tier-0 §0.2 regression —
+new HIGH/MEDIUM either get fixed or get an explicit `// #nosec G<X>
+-- <rationale>` annotation (the `#` is mandatory; without it gosec
+silently ignores the suppression — see memory
+`project_production_readiness_plan`).
+
+Net result: gosec total findings drops from 9 to **0**, and any
+future drift requires a deliberate annotation visible in code review.
+
+---
+
+## v0.9.0.59 (2026-05-30)
 
 ### Live security signal restored: blocked-threat events + INT32 dependent-FK fix
 

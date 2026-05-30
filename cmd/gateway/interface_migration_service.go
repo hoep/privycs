@@ -2774,6 +2774,9 @@ func (ms *MigrationService) resolveTwinOverlayProvider(
 		providerTable = "wireguard_interfaces"
 	}
 
+	// #nosec G202 -- providerTable is one of three internal constants
+	// ("wireguard_interfaces"/"openvpn_interfaces"/"ipsec_interfaces"),
+	// not user input
 	rows, err := db.QueryContext(ctx,
 		"SELECT id FROM "+providerTable+
 			" WHERE agent_id = $1 AND interface_role = 'overlay_providers' ORDER BY id",
@@ -2817,6 +2820,7 @@ func (ms *MigrationService) applyTwinOverlayProvider(
 
 	switch decision {
 	case "explicit", "auto-matched":
+		// #nosec G202 -- targetTable is one of three internal constants, not user input
 		_, _ = db.ExecContext(ctx,
 			"UPDATE "+targetTable+" SET overlay_provider_interface_id = $1 WHERE id = $2",
 			resolvedID, targetInterfaceID)
@@ -2829,6 +2833,7 @@ func (ms *MigrationService) applyTwinOverlayProvider(
 		// Refuse to keep the cross-agent ref the bulk INSERT copied;
 		// NULL it out so the operator gets a clean dangling-free row
 		// and can pick a provider via the UI before re-deploying.
+		// #nosec G202 -- targetTable is one of three internal constants, not user input
 		_, _ = db.ExecContext(ctx,
 			"UPDATE "+targetTable+" SET overlay_provider_interface_id = NULL WHERE id = $1",
 			targetInterfaceID)
