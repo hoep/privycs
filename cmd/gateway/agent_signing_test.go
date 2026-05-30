@@ -25,6 +25,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -235,17 +236,48 @@ func TestAgentSigner_Load_FromEnvVariable(t *testing.T) {
 	}
 }
 
+// TestAgentSigner_Load_EnvVariableUnparseable verifies the production
+// contract that load() is a HARD STOP on an unparseable
+// PRIVYCS_AGENT_SIGNING_KEY -- it MUST call os.Exit(1) via
+// fatalSigningBanner rather than silently regenerate a key (see
+// agent_signing.go banner: regenerating would orphan every deployed
+// agent because their builds embed the gateway's signing pubkey).
+//
+// We can't call load() directly from a test process because os.Exit
+// would take the test binary down with it. The subprocess pattern
+// re-execs this same test under a sentinel env var; the parent
+// asserts the subprocess exited with code 1.
+//
+// Replaces a previous version of this test that called load()
+// in-process and aborted the whole cmd/gateway test binary
+// mid-run; that variant was in the coverage-run skip list
+// (see memory project_pretest_panics_gateway).
 func TestAgentSigner_Load_EnvVariableUnparseable(t *testing.T) {
-	// NOT t.Parallel -- mutates env.
-	t.Setenv(agentSigningKeyEnv, "definitely-not-valid-hex-of-32-bytes")
+	const sentinelEnv = "PRIVYCS_TEST_AGENTSIGNER_LOAD_UNPARSEABLE"
+	if os.Getenv(sentinelEnv) == "1" {
+		// SUBPROCESS path: run the real load() -- it must os.Exit(1).
+		os.Setenv(agentSigningKeyEnv, "definitely-not-valid-hex-of-32-bytes") //nolint:tenv // intentionally exec'd outside t.Setenv lifetime
+		s := &agentSigner{sigCache: make(map[string]string)}
+		s.load()
+		// If we reach here, load() did NOT hard-stop. That's a
+		// regression -- exit 0 so the parent sees the violation.
+		os.Exit(0)
+	}
 
-	s := &agentSigner{sigCache: make(map[string]string)}
-	// We don't assert PubKeyHex's exact value here. The test exercises the
-	// "env value unparseable -> fall through to generate" branch; whether the
-	// subsequent persist+generate sequence finishes depends on whether the
-	// test environment can write secrets.env. The contract being tested:
-	// load() must not panic, hang, or leave the signer in an inconsistent
-	// state.
-	s.load()
-	_ = s.PubKeyHex()
+	// DRIVER path: re-exec ourselves with -test.run scoped to this
+	// single test and the sentinel env set.
+	cmd := exec.Command(os.Args[0], "-test.run=^TestAgentSigner_Load_EnvVariableUnparseable$") //nolint:gosec // os.Args[0] is the test binary
+	cmd.Env = append(os.Environ(), sentinelEnv+"=1")
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("expected subprocess to exit non-zero (load() must os.Exit on unparseable seed). "+
+			"got success with output:\n%s", out)
+	}
+	exitErr, ok := err.(*exec.ExitError)
+	if !ok {
+		t.Fatalf("expected *exec.ExitError, got %T: %v\noutput:\n%s", err, err, out)
+	}
+	if got := exitErr.ExitCode(); got != 1 {
+		t.Errorf("subprocess exit code: got %d, want 1\noutput:\n%s", got, out)
+	}
 }
