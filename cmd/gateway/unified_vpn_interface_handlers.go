@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -429,12 +430,12 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 	switch protocol {
 	case "wireguard":
 		// Delete peers first (foreign key constraint)
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM wireguard_peers WHERE interface_id = $1", id)
+		dbErr = repository.NewWireGuardSQL(db).DeletePeersByInterfaceID(ctx, id)
 		if dbErr != nil {
 			logger.Warning("HandleDeleteUnifiedInterface delete peers: %v", dbErr)
 		}
 		// Delete interface
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM wireguard_interfaces WHERE id = $1", id)
+		dbErr = repository.NewWireGuardSQL(db).DeleteInterface(ctx, id)
 
 	case "openvpn":
 		// Delete clients first (foreign key constraint)

@@ -762,14 +762,14 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 
 deleteFromDB:
 	// Delete associated peers first
-	_, err = g.dbManager.GetDB().ExecContext(r.Context(), "DELETE FROM wireguard_peers WHERE interface_id = $1", interfaceID)
-	if err != nil {
+	ifIDInt, _ := strconv.Atoi(interfaceID)
+	wgRepo := repository.NewWireGuardSQL(g.dbManager.GetDB())
+	if err = wgRepo.DeletePeersByInterfaceID(r.Context(), ifIDInt); err != nil {
 		logger.Warning("Failed to delete peers for interface %s: %v", interfaceID, err)
 	}
 
 	// Delete from database
-	ifIDInt, _ := strconv.Atoi(interfaceID)
-	err = repository.NewWireGuardSQL(g.dbManager.GetDB()).DeleteInterface(r.Context(), ifIDInt)
+	err = wgRepo.DeleteInterface(r.Context(), ifIDInt)
 	if err != nil {
 		logger.Error("Failed to delete interface from database: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete interface from database", nil)

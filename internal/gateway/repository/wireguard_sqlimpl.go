@@ -91,3 +91,14 @@ func (r *WireGuardSQL) ListInterfaceAllowedIPs(ctx context.Context, ifaceID int)
 	}
 	return ips, rows.Err()
 }
+
+// DeletePeersByInterfaceID migrated from multiple sites:
+// site_to_site_wizard_api.go, unified_vpn_interface_handlers.go, and
+// interfaces_handlers_crud.go. SQL preserved verbatim.
+func (r *WireGuardSQL) DeletePeersByInterfaceID(ctx context.Context, ifaceID int) error {
+	_, err := r.db.ExecContext(ctx,
+		"DELETE FROM wireguard_peers WHERE interface_id = $1",
+		ifaceID,
+	)
+	return err
+}

@@ -44,4 +44,9 @@ type WireGuardRepository interface {
 	// Used by the peer-IP allocator to derive currently-claimed
 	// addresses.
 	ListInterfaceAllowedIPs(ctx context.Context, ifaceID int) ([]string, error)
+
+	// DeletePeersByInterfaceID removes every wireguard_peers row attached
+	// to the given interface. Used by handlers that delete a whole
+	// interface (peers first, interface second).
+	DeletePeersByInterfaceID(ctx context.Context, ifaceID int) error
 }

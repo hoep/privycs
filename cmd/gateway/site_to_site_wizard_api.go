@@ -5,12 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // SiteToSiteWizardHandler handles quick site-to-site link creation
@@ -594,12 +595,14 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 
 	// Clean up database
 	if aIfaceID.Valid {
-		_, _ = db.ExecContext(r.Context(), "DELETE FROM wireguard_peers WHERE interface_id = $1", aIfaceID.Int64)
-		_, _ = db.ExecContext(r.Context(), "DELETE FROM wireguard_interfaces WHERE id = $1", aIfaceID.Int64)
+		wgRepo := repository.NewWireGuardSQL(db)
+		_ = wgRepo.DeletePeersByInterfaceID(r.Context(), int(aIfaceID.Int64))
+		_ = wgRepo.DeleteInterface(r.Context(), int(aIfaceID.Int64))
 	}
 	if bIfaceID.Valid {
-		_, _ = db.ExecContext(r.Context(), "DELETE FROM wireguard_peers WHERE interface_id = $1", bIfaceID.Int64)
-		_, _ = db.ExecContext(r.Context(), "DELETE FROM wireguard_interfaces WHERE id = $1", bIfaceID.Int64)
+		wgRepo := repository.NewWireGuardSQL(db)
+		_ = wgRepo.DeletePeersByInterfaceID(r.Context(), int(bIfaceID.Int64))
+		_ = wgRepo.DeleteInterface(r.Context(), int(bIfaceID.Int64))
 	}
 
 	// Mark link as deleted

@@ -45,7 +45,7 @@ DELETE	/api/v1/posture/policies/{id}	authMiddleware.RequireAdmin(http.HandlerFun
 DELETE	/api/v1/posture/policies/{id}/rules/{rule_id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeletePolicyRule))	cmd/gateway/posture_policy_api.go:36
 DELETE	/api/v1/self/devices/{id}	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfDeleteDevice))	cmd/gateway/user_selfservice_routes.go:33
 DELETE	/api/v1/self/sessions/{id}	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfRevokeSession))	cmd/gateway/user_selfservice_routes.go:41
-DELETE	/api/v1/site-to-site/links/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeleteLink))	cmd/gateway/site_to_site_wizard_api.go:31
+DELETE	/api/v1/site-to-site/links/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeleteLink))	cmd/gateway/site_to_site_wizard_api.go:32
 DELETE	/api/v1/sites/{agent_id}/dns	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleDeleteDNSConfig))))	cmd/gateway/dns_api_routes.go:54
 DELETE	/api/v1/sites/{agent_id}/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleDeleteLogRotationConfig))))	cmd/gateway/log_rotation_api_routes.go:42
 DELETE	/api/v1/ssl/logs/{domain}	authMiddleware.RequireAdmin(h.ClearDeploymentLogs)	cmd/gateway/ssl_api_handlers.go:60
@@ -359,10 +359,10 @@ GET	/api/v1/settings/encryption	authMiddleware.CORSMiddleware( authMiddleware.Se
 GET	/api/v1/settings/ldap	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPConfig))	cmd/gateway/gateway_core_routes_services.go:239
 GET	/api/v1/settings/ldap/status	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPSyncStatus))	cmd/gateway/gateway_core_routes_services.go:247
 GET	/api/v1/settings/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetGatewayLogRotation))))	cmd/gateway/gateway_core_routes_services.go:156
-GET	/api/v1/site-to-site/available-agents	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleAvailableAgents))	cmd/gateway/site_to_site_wizard_api.go:32
-GET	/api/v1/site-to-site/links	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListLinks))	cmd/gateway/site_to_site_wizard_api.go:29
-GET	/api/v1/site-to-site/links/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetLink))	cmd/gateway/site_to_site_wizard_api.go:30
-GET	/api/v1/site-to-site/suggest-subnet	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSuggestSubnet))	cmd/gateway/site_to_site_wizard_api.go:33
+GET	/api/v1/site-to-site/available-agents	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleAvailableAgents))	cmd/gateway/site_to_site_wizard_api.go:33
+GET	/api/v1/site-to-site/links	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListLinks))	cmd/gateway/site_to_site_wizard_api.go:30
+GET	/api/v1/site-to-site/links/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetLink))	cmd/gateway/site_to_site_wizard_api.go:31
+GET	/api/v1/site-to-site/suggest-subnet	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSuggestSubnet))	cmd/gateway/site_to_site_wizard_api.go:34
 GET	/api/v1/site/metrics/history	authMiddleware.RequireAdmin(h.HandleServerMetricsHistory)	cmd/gateway/server_metrics_api.go:253
 GET	/api/v1/site/metrics/latest	authMiddleware.RequireAdmin(h.HandleLatestServerMetrics)	cmd/gateway/server_metrics_api.go:252
 GET	/api/v1/site/metrics/timeseries/{metricName}	authMiddleware.RequireAdmin(h.HandleServerMetricsTimeSeries)	cmd/gateway/server_metrics_api.go:254
@@ -1405,7 +1405,7 @@ POST	/api/v1/settings/encryption/generate-key	authMiddleware.CORSMiddleware( aut
 POST	/api/v1/settings/encryption/re-read-keys	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleReReadKeysFromAgents))))	cmd/gateway/tools_api_routes.go:168
 POST	/api/v1/settings/ldap/sync	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerLDAPSync))	cmd/gateway/gateway_core_routes_services.go:245
 POST	/api/v1/settings/ldap/test	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestLDAPConnection))	cmd/gateway/gateway_core_routes_services.go:243
-POST	/api/v1/site-to-site/quick-link	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleCreateQuickLink))	cmd/gateway/site_to_site_wizard_api.go:28
+POST	/api/v1/site-to-site/quick-link	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleCreateQuickLink))	cmd/gateway/site_to_site_wizard_api.go:29
 POST	/api/v1/sites/metrics/cleanup	authMiddleware.RequireAdmin(h.HandleServerMetricsCleanup)	cmd/gateway/server_metrics_api.go:237
 POST	/api/v1/sites/{agentId}/updates/check	authMiddleware.RequireAdmin(h.HandleCheckAgentUpdates)	cmd/gateway/agent_updates_api.go:229
 POST	/api/v1/sites/{agentId}/updates/upgrade	authMiddleware.RequireAdmin(h.HandleUpgradeAgent)	cmd/gateway/agent_updates_api.go:232
