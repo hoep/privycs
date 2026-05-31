@@ -412,6 +412,22 @@ func (r *IPSecSQL) GetConnectionProviderInterfaceID(ctx context.Context, connID 
 	return id, err
 }
 
+// GetConnectionConnectionStateRow migrated from
+// cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
+// post-rule-store branch that triggers routing for already-connected
+// IPSec clients. SQL preserved verbatim including the JOIN to
+// ipsec_interfaces (the agent_id and interface_name live on the parent
+// interface). Pattern-D row-handoff: caller scans into local
+// NullString + bool variables.
+func (r *IPSecSQL) GetConnectionConnectionStateRow(ctx context.Context, connID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.agent_id, ii.interface_name, ic.is_connected
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+	`, connID)
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

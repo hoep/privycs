@@ -185,12 +185,8 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	if clientProtocol == "ipsec" {
 		// IPSec connection: get the overlay_provider_interface_id (WireGuard interface)
 		// because peer_routing_rules.server_interface_id has FK to wireguard_interfaces
-		err := db.QueryRowContext(ctx, `
-			SELECT i.overlay_provider_interface_id
-			FROM ipsec_connections c
-			JOIN ipsec_interfaces i ON c.interface_id = i.id
-			WHERE c.id = $1 AND i.overlay_provider_interface_id IS NOT NULL
-		`, req.ClientPeerID).Scan(&serverInterfaceID)
+		var err error
+		serverInterfaceID, err = repository.NewIPSecSQL(db).GetConnectionProviderInterfaceID(ctx, req.ClientPeerID)
 		if err != nil {
 			logger.Error("Failed to get IPSec connection overlay provider interface: %v", err)
 			respondWithError(w, http.StatusBadRequest, "Failed to get client interface (no overlay provider configured for IPSec interface)", nil)
@@ -237,12 +233,9 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		var connAgentID string
 		var connInterfaceName string
 		var isConnected bool
-		connErr := db.QueryRowContext(ctx, `
-			SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.agent_id, ii.interface_name, ic.is_connected
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ic.id = $1
-		`, req.ClientPeerID).Scan(&connVIP, &connVIPv6, &connAgentID, &connInterfaceName, &isConnected)
+		connErr := repository.NewIPSecSQL(db).GetConnectionConnectionStateRow(ctx, req.ClientPeerID).Scan(
+			&connVIP, &connVIPv6, &connAgentID, &connInterfaceName, &isConnected,
+		)
 		if connErr == nil && isConnected && connVIP.Valid && connVIP.String != "" {
 			vip := connVIP.String
 			vip6 := ""
@@ -257,12 +250,8 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		// OpenVPN client: ALWAYS get the overlay_provider_interface_id (WireGuard interface)
 		// because peer_routing_rules.server_interface_id has FK to wireguard_interfaces
 		// The frontend may send the OpenVPN interface ID, but we need the WireGuard provider ID
-		err := db.QueryRowContext(ctx, `
-			SELECT i.overlay_provider_interface_id
-			FROM openvpn_clients c
-			JOIN openvpn_interfaces i ON c.interface_id = i.id
-			WHERE c.id = $1 AND i.overlay_provider_interface_id IS NOT NULL
-		`, req.ClientPeerID).Scan(&serverInterfaceID)
+		var err error
+		serverInterfaceID, err = repository.NewOpenVPNSQL(db).GetClientProviderInterfaceID(ctx, req.ClientPeerID)
 		if err != nil {
 			logger.Error("Failed to get OpenVPN client overlay provider interface: %v", err)
 			respondWithError(w, http.StatusBadRequest, "Failed to get client interface (no overlay provider configured)", nil)

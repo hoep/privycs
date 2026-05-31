@@ -212,6 +212,13 @@ type IPSecRepository interface {
 	// user-supplied provider.
 	GetConnectionProviderInterfaceID(ctx context.Context, connID int) (int, error)
 
+	// GetConnectionConnectionStateRow returns *sql.Row for the
+	// virtual_ip / virtual_ip_ipv6 / agent_id / interface_name /
+	// is_connected lookup used by HandleSelectExit's "trigger routing
+	// for already-connected IPSec clients" path. Pattern-D row-handoff:
+	// caller scans into local NullString/bool vars.
+	GetConnectionConnectionStateRow(ctx context.Context, connID int) *sql.Row
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's
