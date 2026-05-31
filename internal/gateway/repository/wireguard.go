@@ -220,4 +220,12 @@ type WireGuardRepository interface {
 	// (different column, parallel shape); the IPSec sibling is
 	// IPSecRepository.CountConnectionsByNameOnInterface.
 	CountPeersByPublicKeyOnInterface(ctx context.Context, ifaceID int, publicKey string) (int, error)
+
+	// CountOverlayClientPeersByID counts wireguard_peers with the given
+	// id whose parent interface has interface_role = 'overlay_clients'.
+	// Used by DetectClientType to check whether a numeric id is an
+	// overlay-shield WG peer. Parallel shape to
+	// OpenVPNRepository.CountOverlayClientsByID and
+	// IPSecRepository.CountOverlayConnectionsByID.
+	CountOverlayClientPeersByID(ctx context.Context, id int) (int, error)
 }

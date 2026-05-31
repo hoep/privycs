@@ -165,6 +165,12 @@ type IPSecRepository interface {
 	// OpenVPNRepository.CountClientsByNameOnInterface.
 	CountConnectionsByNameOnInterface(ctx context.Context, ifaceID int, connectionName string) (int, error)
 
+	// CountOverlayConnectionsByID counts ipsec_connections with the
+	// given id whose parent interface has interface_role =
+	// 'overlay_clients'. Used by DetectClientType for the overlay-
+	// shield branch.
+	CountOverlayConnectionsByID(ctx context.Context, id int) (int, error)
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

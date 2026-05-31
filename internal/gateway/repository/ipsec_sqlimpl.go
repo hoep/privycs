@@ -310,6 +310,20 @@ func (r *IPSecSQL) CountConnectionsByNameOnInterface(ctx context.Context, ifaceI
 	return n, err
 }
 
+// CountOverlayConnectionsByID migrated from
+// cmd/gateway/overlay_client_routing.go's DetectClientType. SQL
+// preserved verbatim including the JOIN to ipsec_interfaces and the
+// interface_role = 'overlay_clients' literal.
+func (r *IPSecSQL) CountOverlayConnectionsByID(ctx context.Context, id int) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM ipsec_connections c
+		JOIN ipsec_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1 AND i.interface_role = 'overlay_clients'
+	`, id).Scan(&n)
+	return n, err
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

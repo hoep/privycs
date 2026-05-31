@@ -460,3 +460,17 @@ func (r *WireGuardSQL) CountPeersByPublicKeyOnInterface(ctx context.Context, ifa
 	).Scan(&n)
 	return n, err
 }
+
+// CountOverlayClientPeersByID migrated from
+// cmd/gateway/overlay_client_routing.go's DetectClientType. SQL
+// preserved verbatim including the JOIN to wireguard_interfaces and
+// the interface_role = 'overlay_clients' literal.
+func (r *WireGuardSQL) CountOverlayClientPeersByID(ctx context.Context, id int) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1 AND i.interface_role = 'overlay_clients'
+	`, id).Scan(&n)
+	return n, err
+}

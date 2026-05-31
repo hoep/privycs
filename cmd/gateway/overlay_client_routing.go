@@ -1112,42 +1112,23 @@ func (m *OverlayClientRoutingManager) DetectClientType(ctx context.Context, id i
 	db := m.getDB()
 
 	// First check if it's an OpenVPN client (overlay shield clients have interface_role = 'overlay_clients')
-	var count int
-	err := db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE c.id = $1 AND i.interface_role = 'overlay_clients'
-	`, id).Scan(&count)
-
-	if err == nil && count > 0 {
+	ovRepo := repository.NewOpenVPNSQL(db)
+	if count, err := ovRepo.CountOverlayClientsByID(ctx, id); err == nil && count > 0 {
 		return ClientTypeOpenVPN, true
 	}
 
 	// Check if it's a WireGuard peer (overlay shield clients have interface_role = 'overlay_clients')
-	err = db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1 AND i.interface_role = 'overlay_clients'
-	`, id).Scan(&count)
-
-	if err == nil && count > 0 {
+	if count, err := repository.NewWireGuardSQL(db).CountOverlayClientPeersByID(ctx, id); err == nil && count > 0 {
 		return ClientTypeWireGuard, true
 	}
 
 	// Check if it's an IPSec connection (overlay shield clients have interface_role = 'overlay_clients')
-	err = db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM ipsec_connections c
-		JOIN ipsec_interfaces i ON c.interface_id = i.id
-		WHERE c.id = $1 AND i.interface_role = 'overlay_clients'
-	`, id).Scan(&count)
-
-	if err == nil && count > 0 {
+	if count, err := repository.NewIPSecSQL(db).CountOverlayConnectionsByID(ctx, id); err == nil && count > 0 {
 		return ClientTypeIPSec, true
 	}
 
 	// Fallback: check any OpenVPN client (for excluded networks on non-overlay clients)
-	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE id = $1`, id).Scan(&count)
-	if err == nil && count > 0 {
+	if count, err := ovRepo.CountClientsByID(ctx, id); err == nil && count > 0 {
 		return ClientTypeOpenVPN, true
 	}
 

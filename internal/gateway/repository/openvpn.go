@@ -77,4 +77,14 @@ type OpenVPNRepository interface {
 	// WireGuardRepository.CountPeersByPublicKeyOnInterface and
 	// IPSecRepository.CountConnectionsByNameOnInterface.
 	CountClientsByNameOnInterface(ctx context.Context, ifaceID int, clientName string) (int, error)
+
+	// CountOverlayClientsByID counts openvpn_clients with the given id
+	// whose parent interface has interface_role = 'overlay_clients'.
+	// Used by DetectClientType for the overlay-shield branch.
+	CountOverlayClientsByID(ctx context.Context, id int) (int, error)
+
+	// CountClientsByID counts openvpn_clients rows with the given id
+	// (0 or 1 in practice -- id is the primary key). Used by
+	// DetectClientType's fallback branch for non-overlay clients.
+	CountClientsByID(ctx context.Context, id int) (int, error)
 }

@@ -156,3 +156,28 @@ func (r *OpenVPNSQL) CountClientsByNameOnInterface(ctx context.Context, ifaceID 
 	).Scan(&n)
 	return n, err
 }
+
+// CountOverlayClientsByID migrated from
+// cmd/gateway/overlay_client_routing.go's DetectClientType. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) CountOverlayClientsByID(ctx context.Context, id int) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1 AND i.interface_role = 'overlay_clients'
+	`, id).Scan(&n)
+	return n, err
+}
+
+// CountClientsByID migrated from
+// cmd/gateway/overlay_client_routing.go's DetectClientType fallback.
+// SQL preserved verbatim.
+func (r *OpenVPNSQL) CountClientsByID(ctx context.Context, id int) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM openvpn_clients WHERE id = $1`,
+		id,
+	).Scan(&n)
+	return n, err
+}
