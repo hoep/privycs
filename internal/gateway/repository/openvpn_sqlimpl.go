@@ -860,3 +860,46 @@ func (r *OpenVPNSQL) EnumerateCloneCAsByTwinChainRows(ctx context.Context, srcCA
 		JOIN openvpn_certificate_authorities cca ON cca.id = ci.ca_id
 		WHERE si.ca_id = $1`, srcCAID)
 }
+
+// CountEnabledInterfacesByAgent migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's
+// detectAvailableProtocols sniff. SQL preserved verbatim.
+func (r *OpenVPNSQL) CountEnabledInterfacesByAgent(ctx context.Context, agentID string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM openvpn_interfaces
+		WHERE agent_id = $1 AND is_enabled = true
+	`, agentID).Scan(&n)
+	return n, err
+}
+
+// FirstEnabledInterfaceByAgentRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's provisionConnectOpenVPN
+// "pick an arbitrary default iface" lookup. SQL preserved verbatim
+// including ORDER BY id ASC LIMIT 1 for deterministic selection.
+func (r *OpenVPNSQL) FirstEnabledInterfaceByAgentRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, COALESCE(listen_port, 1194), COALESCE(protocol, 'udp')
+		FROM openvpn_interfaces
+		WHERE agent_id = $1 AND is_enabled = true
+		ORDER BY id ASC LIMIT 1
+	`, agentID)
+}
+
+// GetConnectClientByPeerRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's
+// getConnectOpenVPNConfig per-peer client lookup. SQL preserved
+// verbatim including the (SELECT peer_name FROM wireguard_peers
+// WHERE id=$1) subquery that joins cross-protocol.
+func (r *OpenVPNSQL) GetConnectClientByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT c.id, COALESCE(i.listen_port, 1194), COALESCE(i.protocol, 'udp'),
+		       COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4, ''))
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON i.id = c.interface_id
+		LEFT JOIN agent_configurations ac ON ac.agent_id = i.agent_id
+		WHERE c.client_name = (SELECT peer_name FROM wireguard_peers WHERE id = $1)
+		  AND i.agent_id = $2
+		LIMIT 1
+	`, peerID, agentID)
+}

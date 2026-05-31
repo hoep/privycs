@@ -360,4 +360,29 @@ type OpenVPNRepository interface {
 	// regardless of how many source interfaces reference the source
 	// CA.
 	EnumerateCloneCAsByTwinChainRows(ctx context.Context, srcCAID int) (*sql.Rows, error)
+
+	// CountEnabledInterfacesByAgent returns COUNT(*) of
+	// openvpn_interfaces rows for an agent with is_enabled=true.
+	// Used by detectAvailableProtocols' capability sniff. Typed
+	// int return matches the "0 means unsupported, >0 means add to
+	// list" semantic.
+	CountEnabledInterfacesByAgent(ctx context.Context, agentID string) (int, error)
+
+	// FirstEnabledInterfaceByAgentRow returns *sql.Row with the
+	// 3-column projection (id, COALESCE(listen_port,1194),
+	// COALESCE(protocol,'udp')) for the first enabled OpenVPN
+	// interface on an agent (ORDER BY id ASC LIMIT 1). Used by
+	// provisionConnectOpenVPN to pick an arbitrary "default" iface
+	// when none is specified in the enrollment token. Pattern-D
+	// row-handoff.
+	FirstEnabledInterfaceByAgentRow(ctx context.Context, agentID string) *sql.Row
+
+	// GetConnectClientByPeerRow returns *sql.Row with the 4-column
+	// projection (client.id, COALESCE(iface.listen_port,1194),
+	// COALESCE(iface.protocol,'udp'),
+	// COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4,''))) for the
+	// OpenVPN client linked to a wireguard_peers row via
+	// client_name = (SELECT peer_name FROM wireguard_peers WHERE
+	// id=$1). Used by getConnectOpenVPNConfig. Pattern-D row-handoff.
+	GetConnectClientByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row
 }

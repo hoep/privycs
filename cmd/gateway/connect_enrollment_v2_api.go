@@ -528,21 +528,13 @@ func (g *Gateway) detectAvailableProtocols(ctx context.Context, agentID string) 
 	protocols := []string{"wireguard"} // Always available (base protocol)
 
 	// Check for OpenVPN interfaces
-	var ovpnCount int
-	_ = db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM openvpn_interfaces
-		WHERE agent_id = $1 AND is_enabled = true
-	`, agentID).Scan(&ovpnCount)
+	ovpnCount, _ := repository.NewOpenVPNSQL(db).CountEnabledInterfacesByAgent(ctx, agentID)
 	if ovpnCount > 0 {
 		protocols = append(protocols, "openvpn")
 	}
 
 	// Check for IPSec interfaces
-	var ipsecCount int
-	_ = db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM ipsec_interfaces
-		WHERE agent_id = $1 AND is_enabled = true
-	`, agentID).Scan(&ipsecCount)
+	ipsecCount, _ := repository.NewIPSecSQL(db).CountEnabledInterfacesByAgent(ctx, agentID)
 	if ipsecCount > 0 {
 		protocols = append(protocols, "ipsec")
 	}
@@ -558,12 +550,9 @@ func (g *Gateway) provisionConnectOpenVPN(ctx context.Context, agentID, clientNa
 	var ovpnIfaceID int
 	var ovpnPort int
 	var ovpnProtocol string
-	err := db.QueryRowContext(ctx, `
-		SELECT id, COALESCE(listen_port, 1194), COALESCE(protocol, 'udp')
-		FROM openvpn_interfaces
-		WHERE agent_id = $1 AND is_enabled = true
-		ORDER BY id ASC LIMIT 1
-	`, agentID).Scan(&ovpnIfaceID, &ovpnPort, &ovpnProtocol)
+	err := repository.NewOpenVPNSQL(db).FirstEnabledInterfaceByAgentRow(ctx, agentID).Scan(
+		&ovpnIfaceID, &ovpnPort, &ovpnProtocol,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("no OpenVPN interface found: %w", err)
 	}
@@ -612,28 +601,19 @@ func (g *Gateway) provisionConnectIPSec(ctx context.Context, agentID, connName s
 	db := g.dbManager.GetDB()
 
 	// Find a suitable IPSec interface
+	ipsecRepo := repository.NewIPSecSQL(db)
 	var ipsecIfaceID int
 	var ipsecIfaceName, ikeProposals, espProposals string
-	err := db.QueryRowContext(ctx, `
-		SELECT id, interface_name,
-		       COALESCE(ike_proposals, 'aes256gcm16-sha384-ecp384'),
-		       COALESCE(esp_proposals, 'aes256gcm16-sha384')
-		FROM ipsec_interfaces
-		WHERE agent_id = $1 AND is_enabled = true
-		ORDER BY id ASC LIMIT 1
-	`, agentID).Scan(&ipsecIfaceID, &ipsecIfaceName, &ikeProposals, &espProposals)
+	err := ipsecRepo.FirstEnabledInterfaceByAgentRow(ctx, agentID).Scan(
+		&ipsecIfaceID, &ipsecIfaceName, &ikeProposals, &espProposals,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("no IPSec interface found: %w", err)
 	}
 
 	// Create IPSec connection
 	var connectionID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO ipsec_connections (
-			interface_id, connection_name, device_type, created_at, updated_at
-		) VALUES ($1, $2, 'connect', NOW(), NOW())
-		RETURNING id
-	`, ipsecIfaceID, connName).Scan(&connectionID)
+	err = ipsecRepo.InsertConnectConnectionRow(ctx, ipsecIfaceID, connName).Scan(&connectionID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create IPSec connection: %w", err)
 	}
@@ -650,14 +630,7 @@ func (g *Gateway) provisionConnectIPSec(ctx context.Context, agentID, connName s
 
 	// Load certificate data if available
 	var caCertPEM, clientCertPEM, clientKeyPEM string
-	_ = db.QueryRowContext(ctx, `
-		SELECT COALESCE(c.ca_cert_pem, ''), COALESCE(conn.certificate_pem, ''),
-		       COALESCE(conn.private_key_encrypted, '')
-		FROM ipsec_connections conn
-		LEFT JOIN ipsec_interfaces i ON i.id = conn.interface_id
-		LEFT JOIN ipsec_certificate_authorities c ON c.id = i.ca_id
-		WHERE conn.id = $1
-	`, connectionID).Scan(&caCertPEM, &clientCertPEM, &clientKeyPEM)
+	_ = ipsecRepo.GetConnectionCertBlobRow(ctx, connectionID).Scan(&caCertPEM, &clientCertPEM, &clientKeyPEM)
 
 	// Decrypt the client key to a usable PEM. (The old "enc:" prefix
 	// guard never matched — envelopes are bare base64 — so the decrypt
@@ -731,16 +704,9 @@ func (g *Gateway) getConnectOpenVPNConfig(ctx context.Context, peerID int, agent
 	// Find OpenVPN client linked to this connect peer
 	var clientID, port int
 	var protocol, endpoint string
-	err := db.QueryRowContext(ctx, `
-		SELECT c.id, COALESCE(i.listen_port, 1194), COALESCE(i.protocol, 'udp'),
-		       COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4, ''))
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON i.id = c.interface_id
-		LEFT JOIN agent_configurations ac ON ac.agent_id = i.agent_id
-		WHERE c.client_name = (SELECT peer_name FROM wireguard_peers WHERE id = $1)
-		  AND i.agent_id = $2
-		LIMIT 1
-	`, peerID, agentID).Scan(&clientID, &port, &protocol, &endpoint)
+	err := repository.NewOpenVPNSQL(db).GetConnectClientByPeerRow(ctx, peerID, agentID).Scan(
+		&clientID, &port, &protocol, &endpoint,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("no OpenVPN client found for this enrollment: %w", err)
 	}
@@ -767,21 +733,9 @@ func (g *Gateway) getConnectIPSecConfig(ctx context.Context, peerID int, agentID
 	var connID int
 	var remoteAddr, remoteID, localID, ikeP, espP string
 	var caCert, clientCert, clientKeyEnc string
-	err := db.QueryRowContext(ctx, `
-		SELECT conn.id, COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4, '')),
-		       COALESCE(conn.remote_id, ''), COALESCE(conn.local_id, conn.connection_name),
-		       COALESCE(i.ike_proposals, 'aes256gcm16-sha384-ecp384'),
-		       COALESCE(i.esp_proposals, 'aes256gcm16-sha384'),
-		       COALESCE(ca.ca_cert_pem, ''), COALESCE(conn.certificate_pem, ''),
-		       COALESCE(conn.private_key_encrypted, '')
-		FROM ipsec_connections conn
-		JOIN ipsec_interfaces i ON i.id = conn.interface_id
-		LEFT JOIN ipsec_certificate_authorities ca ON ca.id = i.ca_id
-		LEFT JOIN agent_configurations ac ON ac.agent_id = i.agent_id
-		WHERE conn.connection_name = (SELECT peer_name FROM wireguard_peers WHERE id = $1)
-		  AND i.agent_id = $2
-		LIMIT 1
-	`, peerID, agentID).Scan(&connID, &remoteAddr, &remoteID, &localID, &ikeP, &espP, &caCert, &clientCert, &clientKeyEnc)
+	err := repository.NewIPSecSQL(db).GetConnectConnectionByPeerRow(ctx, peerID, agentID).Scan(
+		&connID, &remoteAddr, &remoteID, &localID, &ikeP, &espP, &caCert, &clientCert, &clientKeyEnc,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("no IPSec connection found for this enrollment: %w", err)
 	}

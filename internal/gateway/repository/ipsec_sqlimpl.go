@@ -1458,3 +1458,83 @@ func (r *IPSecSQL) RepointConnectionsToCloneCert(ctx context.Context, newCertID 
 	n, _ := res.RowsAffected()
 	return n, nil
 }
+
+// CountEnabledInterfacesByAgent migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's
+// detectAvailableProtocols sniff. SQL preserved verbatim.
+func (r *IPSecSQL) CountEnabledInterfacesByAgent(ctx context.Context, agentID string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM ipsec_interfaces
+		WHERE agent_id = $1 AND is_enabled = true
+	`, agentID).Scan(&n)
+	return n, err
+}
+
+// FirstEnabledInterfaceByAgentRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's provisionConnectIPSec
+// "pick an arbitrary default iface" lookup. SQL preserved verbatim
+// including ORDER BY id ASC LIMIT 1 for deterministic selection.
+func (r *IPSecSQL) FirstEnabledInterfaceByAgentRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, interface_name,
+		       COALESCE(ike_proposals, 'aes256gcm16-sha384-ecp384'),
+		       COALESCE(esp_proposals, 'aes256gcm16-sha384')
+		FROM ipsec_interfaces
+		WHERE agent_id = $1 AND is_enabled = true
+		ORDER BY id ASC LIMIT 1
+	`, agentID)
+}
+
+// InsertConnectConnectionRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's provisionConnectIPSec
+// connection-insert. SQL preserved verbatim including the literal
+// device_type='connect' that flags this as a Connect-enrollment
+// connection for downstream cleanup.
+func (r *IPSecSQL) InsertConnectConnectionRow(ctx context.Context, interfaceID int, connectionName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_connections (
+			interface_id, connection_name, device_type, created_at, updated_at
+		) VALUES ($1, $2, 'connect', NOW(), NOW())
+		RETURNING id
+	`, interfaceID, connectionName)
+}
+
+// GetConnectionCertBlobRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's provisionConnectIPSec
+// cert blob lookup. SQL preserved verbatim including the LEFT
+// JOINs that let the call succeed before the agent has issued the
+// cert.
+func (r *IPSecSQL) GetConnectionCertBlobRow(ctx context.Context, connectionID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(c.ca_cert_pem, ''), COALESCE(conn.certificate_pem, ''),
+		       COALESCE(conn.private_key_encrypted, '')
+		FROM ipsec_connections conn
+		LEFT JOIN ipsec_interfaces i ON i.id = conn.interface_id
+		LEFT JOIN ipsec_certificate_authorities c ON c.id = i.ca_id
+		WHERE conn.id = $1
+	`, connectionID)
+}
+
+// GetConnectConnectionByPeerRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's
+// getConnectIPSecConfig per-peer connection lookup. SQL preserved
+// verbatim including the (SELECT peer_name FROM wireguard_peers
+// WHERE id=$1) subquery that joins cross-protocol.
+func (r *IPSecSQL) GetConnectConnectionByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT conn.id, COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4, '')),
+		       COALESCE(conn.remote_id, ''), COALESCE(conn.local_id, conn.connection_name),
+		       COALESCE(i.ike_proposals, 'aes256gcm16-sha384-ecp384'),
+		       COALESCE(i.esp_proposals, 'aes256gcm16-sha384'),
+		       COALESCE(ca.ca_cert_pem, ''), COALESCE(conn.certificate_pem, ''),
+		       COALESCE(conn.private_key_encrypted, '')
+		FROM ipsec_connections conn
+		JOIN ipsec_interfaces i ON i.id = conn.interface_id
+		LEFT JOIN ipsec_certificate_authorities ca ON ca.id = i.ca_id
+		LEFT JOIN agent_configurations ac ON ac.agent_id = i.agent_id
+		WHERE conn.connection_name = (SELECT peer_name FROM wireguard_peers WHERE id = $1)
+		  AND i.agent_id = $2
+		LIMIT 1
+	`, peerID, agentID)
+}

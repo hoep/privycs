@@ -644,6 +644,48 @@ type IPSecRepository interface {
 	// was repointed (zero is fine -- the autosync field engine will
 	// catch up via connection_name match anyway).
 	RepointConnectionsToCloneCert(ctx context.Context, newCertID int, oldCertID int64) (int64, error)
+
+	// CountEnabledInterfacesByAgent returns COUNT(*) of
+	// ipsec_interfaces rows for an agent with is_enabled=true.
+	// Used by detectAvailableProtocols' capability sniff. Same
+	// semantic as the OpenVPN twin (0 = no protocol).
+	CountEnabledInterfacesByAgent(ctx context.Context, agentID string) (int, error)
+
+	// FirstEnabledInterfaceByAgentRow returns *sql.Row with the
+	// 4-column projection (id, interface_name,
+	// COALESCE(ike_proposals,'aes256gcm16-sha384-ecp384'),
+	// COALESCE(esp_proposals,'aes256gcm16-sha384')) for the first
+	// enabled IPSec interface on an agent (ORDER BY id ASC LIMIT 1).
+	// Used by provisionConnectIPSec. Pattern-D row-handoff.
+	FirstEnabledInterfaceByAgentRow(ctx context.Context, agentID string) *sql.Row
+
+	// InsertConnectConnectionRow returns *sql.Row from
+	// INSERT INTO ipsec_connections (...) RETURNING id used by
+	// provisionConnectIPSec. The literal device_type='connect'
+	// distinguishes Connect-enrollment connections from regular
+	// per-user connections, so the agent-side cleanup logic can
+	// recognize them.
+	InsertConnectConnectionRow(ctx context.Context, interfaceID int, connectionName string) *sql.Row
+
+	// GetConnectionCertBlobRow returns *sql.Row with the 3-column
+	// cert blob projection (COALESCE(ca.ca_cert_pem,''),
+	// COALESCE(conn.certificate_pem,''),
+	// COALESCE(conn.private_key_encrypted,'')) for a connection.
+	// Used by provisionConnectIPSec. LEFT joins to ipsec_interfaces
+	// + ipsec_certificate_authorities so the call succeeds even
+	// when the agent hasn't issued the cert yet -- the COALESCEs
+	// hand back blanks and the caller decides whether to ship the
+	// config.
+	GetConnectionCertBlobRow(ctx context.Context, connectionID int) *sql.Row
+
+	// GetConnectConnectionByPeerRow returns *sql.Row with the 9-column
+	// projection (conn.id, agent endpoint, remote_id, local_id, ike,
+	// esp, ca_cert, conn cert, conn private key) for the IPSec
+	// connection linked to a wireguard_peers row via
+	// connection_name = (SELECT peer_name FROM wireguard_peers
+	// WHERE id=$1). Used by getConnectIPSecConfig. Pattern-D
+	// row-handoff.
+	GetConnectConnectionByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row
 }
 
 // InterfaceDNSServers groups the four sql.NullString return fields from
