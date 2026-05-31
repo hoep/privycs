@@ -127,4 +127,16 @@ type WireGuardRepository interface {
 	// '') verbatim and the fallback string differs across original sites
 	// (line 196 uses '', line 777 uses 'server').
 	GetInterfaceRole(ctx context.Context, ifaceID int) (string, error)
+
+	// GetInterfaceRoleRaw returns wireguard_interfaces.interface_role
+	// WITHOUT a COALESCE wrapper. Used by sites in interfaces_peers_api.go
+	// that scan into sql.NullString and inspect .Valid / .String in Go.
+	// Method exists separately from GetInterfaceRole because the SQL
+	// strings differ and Phase 2's pure-move rule preserves both shapes.
+	GetInterfaceRoleRaw(ctx context.Context, ifaceID int) (sql.NullString, error)
+
+	// GetPeerInterfaceID returns wireguard_peers.interface_id for a peer.
+	// Used in at least four sites across overlay_client_routing.go,
+	// overlay_client_routing_api.go, and interface_twins_repo.go.
+	GetPeerInterfaceID(ctx context.Context, peerID int) (int, error)
 }

@@ -119,7 +119,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	// Check interface role for provider-specific validation
 	var interfaceRoleForValidation sql.NullString
-	_ = g.dbManager.GetDB().QueryRowContext(ctx, `SELECT interface_role FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRoleForValidation)
+	interfaceRoleForValidation, _ = repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceRoleRaw(ctx, interfaceID)
 	isVPNProvider := interfaceRoleForValidation.Valid && interfaceRoleForValidation.String == "overlay_providers"
 
 	if err := g.validateAddPeerRequest(&req, isVPNProvider); err != nil {
@@ -206,7 +206,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	// Check if interface is overlay_providers - if so, automatically activate namespace
 	var interfaceRole sql.NullString
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `SELECT interface_role FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
+	interfaceRole, err = repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceRoleRaw(ctx, interfaceID)
 	if err == nil && interfaceRole.Valid && interfaceRole.String == "overlay_providers" {
 		logger.Info("Interface %s has overlay_providers role - activating namespace for peer %d automatically", interfaceName, peerID)
 
@@ -399,7 +399,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 
 	// Check if this is an overlay_providers interface (VPN exit point)
 	var interfaceRole sql.NullString
-	_ = g.dbManager.GetDB().QueryRowContext(ctx, `SELECT interface_role FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
+	interfaceRole, _ = repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceRoleRaw(ctx, interfaceID)
 	isVPNProvider := interfaceRole.Valid && interfaceRole.String == "overlay_providers"
 
 	var allowedIPsStr string

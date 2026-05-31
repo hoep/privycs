@@ -260,3 +260,28 @@ func (r *WireGuardSQL) GetInterfaceRole(ctx context.Context, ifaceID int) (strin
 	).Scan(&role)
 	return role, err
 }
+
+// GetInterfaceRoleRaw migrated from cmd/gateway/interfaces_peers_api.go
+// (three call sites). SQL preserved verbatim WITHOUT the COALESCE that
+// GetInterfaceRole uses -- callers scan into sql.NullString and inspect
+// .Valid / .String in Go.
+func (r *WireGuardSQL) GetInterfaceRoleRaw(ctx context.Context, ifaceID int) (sql.NullString, error) {
+	var role sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		`SELECT interface_role FROM wireguard_interfaces WHERE id = $1`,
+		ifaceID,
+	).Scan(&role)
+	return role, err
+}
+
+// GetPeerInterfaceID migrated from multiple sites in
+// overlay_client_routing.go, overlay_client_routing_api.go, and
+// interface_twins_repo.go. SQL preserved verbatim.
+func (r *WireGuardSQL) GetPeerInterfaceID(ctx context.Context, peerID int) (int, error) {
+	var ifID int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT interface_id FROM wireguard_peers WHERE id = $1`,
+		peerID,
+	).Scan(&ifID)
+	return ifID, err
+}

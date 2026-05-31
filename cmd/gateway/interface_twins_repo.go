@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ============================================================================
@@ -155,8 +157,7 @@ func resolveWGPeerInterface(ctx context.Context, db *sql.DB, peerID int) int {
 	if db == nil || peerID == 0 {
 		return 0
 	}
-	var ifID int
-	_ = db.QueryRowContext(ctx, `SELECT interface_id FROM wireguard_peers WHERE id = $1`, peerID).Scan(&ifID)
+	ifID, _ := repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, peerID)
 	return ifID
 }
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -174,9 +175,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	if clientInterfaceID == 0 {
 		if clientProtocol == "wireguard" {
 			// Get the WireGuard interface the peer belongs to
-			_ = db.QueryRowContext(ctx, `
-				SELECT interface_id FROM wireguard_peers WHERE id = $1
-			`, req.ClientPeerID).Scan(&clientInterfaceID)
+			clientInterfaceID, _ = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, req.ClientPeerID)
 		} else if clientProtocol == "openvpn" {
 			// Get the OpenVPN interface the client belongs to
 			_ = db.QueryRowContext(ctx, `
@@ -328,9 +327,8 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	} else {
 		// WireGuard peer: original logic
 		if serverInterfaceID == 0 {
-			err := db.QueryRowContext(ctx, `
-				SELECT interface_id FROM wireguard_peers WHERE id = $1
-			`, req.ClientPeerID).Scan(&serverInterfaceID)
+			var err error
+			serverInterfaceID, err = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, req.ClientPeerID)
 			if err != nil {
 				logger.Error("Failed to get peer interface: %v", err)
 				respondWithError(w, http.StatusInternalServerError, "Failed to get peer interface", nil)
