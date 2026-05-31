@@ -895,9 +895,7 @@ func (m *OverlayClientRoutingManager) AddBypassNetwork(
 
 // DeleteBypassNetwork removes a bypass network
 func (m *OverlayClientRoutingManager) DeleteBypassNetwork(ctx context.Context, networkID int) error {
-	db := m.getDB()
-	_, err := db.ExecContext(ctx, `DELETE FROM overlay_bypass_networks WHERE id = $1`, networkID)
-	return err
+	return repository.NewOverlayRoutingSQL(m.getDB()).DeleteBypassNetwork(ctx, networkID)
 }
 
 // UpdateClientGeoInfo updates the client's geographic information based on their IP
