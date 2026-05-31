@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -841,11 +842,7 @@ func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCe
 		return
 	}
 
-	var srcCAID int
-	var commonName string
-	err := db.QueryRowContext(ctx,
-		`SELECT ca_id, common_name FROM ipsec_certificates WHERE id = $1`,
-		srcCertID).Scan(&srcCAID, &commonName)
+	srcCAID, commonName, err := repository.NewIPSecSQL(db).GetCertificateCAAndCN(ctx, srcCertID)
 	if err != nil || commonName == "" {
 		return
 	}

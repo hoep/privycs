@@ -121,3 +121,15 @@ func (r *IPSecSQL) SetConnectionRemoteCertID(ctx context.Context, connID, certID
 	)
 	return err
 }
+
+// GetCertificateCAAndCN migrated from cmd/gateway/twin_autosync.go.
+// SQL preserved verbatim.
+func (r *IPSecSQL) GetCertificateCAAndCN(ctx context.Context, certID int) (int, string, error) {
+	var caID int
+	var commonName string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT ca_id, common_name FROM ipsec_certificates WHERE id = $1`,
+		certID,
+	).Scan(&caID, &commonName)
+	return caID, commonName, err
+}

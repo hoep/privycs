@@ -67,6 +67,12 @@ type IPSecRepository interface {
 	// SetConnectionRemoteCertID re-points the remote_cert_id of a single
 	// ipsec_connections row. Used during cert re-issue/clone flows.
 	SetConnectionRemoteCertID(ctx context.Context, connID, certID int) error
+
+	// GetCertificateCAAndCN returns the (ca_id, common_name) pair for the
+	// given certificate. Used by twin_autosync.go to look up a source cert
+	// before locating its clone. sql.ErrNoRows surfaces through err; on
+	// any error the caller treats the cert as missing and returns silently.
+	GetCertificateCAAndCN(ctx context.Context, certID int) (caID int, commonName string, err error)
 }
 
 // ConnectionRemoteCertRef is the scan target for ListConnectionRemoteCertRefs:
