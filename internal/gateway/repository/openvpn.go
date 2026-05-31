@@ -69,4 +69,12 @@ type OpenVPNRepository interface {
 	// IPSecRepository.DeleteConnectionsByInterfaceID -- same shape on a
 	// different table.
 	DeleteClientsByInterfaceID(ctx context.Context, ifaceID int) error
+
+	// CountClientsByNameOnInterface returns the number of openvpn_clients
+	// rows on the given interface that hold the given client_name. Used
+	// by the peer-clone-move path to reject a clone if the target
+	// interface already has a client with that name. Parallel shape to
+	// WireGuardRepository.CountPeersByPublicKeyOnInterface and
+	// IPSecRepository.CountConnectionsByNameOnInterface.
+	CountClientsByNameOnInterface(ctx context.Context, ifaceID int, clientName string) (int, error)
 }

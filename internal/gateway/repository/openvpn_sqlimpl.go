@@ -144,3 +144,15 @@ func (r *OpenVPNSQL) DeleteClientsByInterfaceID(ctx context.Context, ifaceID int
 	)
 	return err
 }
+
+// CountClientsByNameOnInterface migrated from
+// cmd/gateway/peer_clone_move_openvpn.go and
+// cmd/gateway/peer_clone_move_api.go. SQL preserved verbatim.
+func (r *OpenVPNSQL) CountClientsByNameOnInterface(ctx context.Context, ifaceID int, clientName string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND client_name = $2`,
+		ifaceID, clientName,
+	).Scan(&n)
+	return n, err
+}

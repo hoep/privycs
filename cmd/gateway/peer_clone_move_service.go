@@ -168,9 +168,7 @@ func (g *Gateway) processOnePeer(
 	}
 
 	// 2. Check if public key already exists on target interface
-	var existingCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
-		target.ID, src.PublicKey).Scan(&existingCount)
+	existingCount, _ := repository.NewWireGuardSQL(db).CountPeersByPublicKeyOnInterface(ctx, target.ID, src.PublicKey)
 	if existingCount > 0 {
 		result.Status = "error"
 		result.Error = fmt.Sprintf("peer with public key %s... already exists on target interface", src.PublicKey[:12])

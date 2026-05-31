@@ -448,3 +448,15 @@ func (r *WireGuardSQL) UnmarkPeerPendingDeletion(ctx context.Context, peerID int
 	)
 	return err
 }
+
+// CountPeersByPublicKeyOnInterface migrated from the peer-clone-move
+// duplicate-detection sites in cmd/gateway/peer_clone_move_service.go
+// and cmd/gateway/peer_clone_move_api.go. SQL preserved verbatim.
+func (r *WireGuardSQL) CountPeersByPublicKeyOnInterface(ctx context.Context, ifaceID int, publicKey string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
+		ifaceID, publicKey,
+	).Scan(&n)
+	return n, err
+}

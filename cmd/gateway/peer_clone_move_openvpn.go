@@ -50,9 +50,7 @@ func (g *Gateway) processOneOpenVPNClient(
 	}
 
 	// 2. Check if client name already exists on target interface
-	var existingCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND client_name = $2`,
-		target.ID, src.ClientName).Scan(&existingCount)
+	existingCount, _ := repository.NewOpenVPNSQL(db).CountClientsByNameOnInterface(ctx, target.ID, src.ClientName)
 	if existingCount > 0 {
 		result.Status = "error"
 		result.Error = fmt.Sprintf("client '%s' already exists on target interface", src.ClientName)

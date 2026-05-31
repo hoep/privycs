@@ -298,6 +298,18 @@ func (r *IPSecSQL) DeleteConnectionRoutingRules(ctx context.Context, connID int)
 	return err
 }
 
+// CountConnectionsByNameOnInterface migrated from
+// cmd/gateway/peer_clone_move_ipsec.go and
+// cmd/gateway/peer_clone_move_api.go. SQL preserved verbatim.
+func (r *IPSecSQL) CountConnectionsByNameOnInterface(ctx context.Context, ifaceID int, connectionName string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
+		ifaceID, connectionName,
+	).Scan(&n)
+	return n, err
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {

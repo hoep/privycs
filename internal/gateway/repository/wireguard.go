@@ -211,4 +211,13 @@ type WireGuardRepository interface {
 	// pending, and the rollback restores it. Fire-and-forget at the call
 	// sites -- a stale "pending" flag is not worth blocking on.
 	UnmarkPeerPendingDeletion(ctx context.Context, peerID int) error
+
+	// CountPeersByPublicKeyOnInterface returns the number of
+	// wireguard_peers rows on the given interface that hold the given
+	// public_key. Used by the peer-clone-move path to reject a clone if
+	// the target interface already has a peer with the same key. The
+	// OpenVPN sibling is OpenVPNRepository.CountClientsByNameOnInterface
+	// (different column, parallel shape); the IPSec sibling is
+	// IPSecRepository.CountConnectionsByNameOnInterface.
+	CountPeersByPublicKeyOnInterface(ctx context.Context, ifaceID int, publicKey string) (int, error)
 }

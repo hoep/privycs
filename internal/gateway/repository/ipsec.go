@@ -157,6 +157,14 @@ type IPSecRepository interface {
 	// because their WHERE columns differ.
 	DeleteConnectionRoutingRules(ctx context.Context, connID int) error
 
+	// CountConnectionsByNameOnInterface returns the number of
+	// ipsec_connections rows on the given interface with the given
+	// connection_name. Used by the peer-clone-move duplicate-detection
+	// path. Parallel shape to
+	// WireGuardRepository.CountPeersByPublicKeyOnInterface and
+	// OpenVPNRepository.CountClientsByNameOnInterface.
+	CountConnectionsByNameOnInterface(ctx context.Context, ifaceID int, connectionName string) (int, error)
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

@@ -58,9 +58,7 @@ func (g *Gateway) processOneIPSecConnection(
 	}
 
 	// Check if connection name exists on target
-	var existingCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
-		target.ID, src.ConnectionName).Scan(&existingCount)
+	existingCount, _ := repository.NewIPSecSQL(db).CountConnectionsByNameOnInterface(ctx, target.ID, src.ConnectionName)
 	if existingCount > 0 {
 		result.Status = "error"
 		result.Error = fmt.Sprintf("connection '%s' already exists on target interface", src.ConnectionName)
