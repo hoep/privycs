@@ -197,7 +197,8 @@ func (g *Gateway) removeOpenVPNClientFromSource(ctx context.Context, db *sql.DB,
 		"client_id":      clientID,
 	}, 15*time.Second)
 
-	_, _ = db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1`, clientID)
-	_ = repository.NewOpenVPNSQL(db).DeleteClient(ctx, clientID)
+	ovRepo := repository.NewOpenVPNSQL(db)
+	_ = ovRepo.DeleteClientRoutingRules(ctx, clientID)
+	_ = ovRepo.DeleteClient(ctx, clientID)
 	logger.Info("[PeerCloneMove] Removed source OpenVPN client %d from %s", clientID, src.InterfaceName)
 }

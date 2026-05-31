@@ -55,4 +55,10 @@ type OpenVPNRepository interface {
 
 	// DeleteClient removes an openvpn_clients row by id.
 	DeleteClient(ctx context.Context, clientID int) error
+
+	// DeleteClientRoutingRules clears peer_routing_rules rows that point
+	// at the given OpenVPN client. WireGuard's counterpart uses peer_id
+	// and lives on WireGuardRepository.DeletePeerRoutingRules. Fire-and-
+	// forget at the call site (failures are non-fatal in the cascade).
+	DeleteClientRoutingRules(ctx context.Context, clientID int) error
 }

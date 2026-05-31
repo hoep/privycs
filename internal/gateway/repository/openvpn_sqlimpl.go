@@ -120,3 +120,16 @@ func (r *OpenVPNSQL) DeleteClient(ctx context.Context, clientID int) error {
 	)
 	return err
 }
+
+// DeleteClientRoutingRules migrated from
+// cmd/gateway/peer_clone_move_openvpn.go's removeOpenVPNClientFromSource.
+// SQL preserved verbatim. WireGuard's counterpart on
+// WireGuardRepository keys on peer_id; this one keys on
+// openvpn_client_id so the two methods cannot share an implementation.
+func (r *OpenVPNSQL) DeleteClientRoutingRules(ctx context.Context, clientID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1`,
+		clientID,
+	)
+	return err
+}
