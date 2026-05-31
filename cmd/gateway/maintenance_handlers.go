@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
@@ -115,7 +116,7 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 	switch req.TableName {
 	case "network_metrics_daily":
 		// Run daily aggregation (core metrics + OpenVPN + IPSec)
-		_, err = db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
+		err = repository.NewMetricsSQL(db).RunDailyMetricsAggregation(ctx)
 		if err == nil {
 			_ = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_metrics_daily WHERE time >= NOW() - INTERVAL '7 days'").Scan(&rowsAggregated)
 		}
@@ -260,7 +261,7 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 			_, err = db.ExecContext(ctx, "SELECT aggregate_all_5min_to_hourly()")
 		}
 		if err == nil {
-			_, err = db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
+			err = repository.NewMetricsSQL(db).RunDailyMetricsAggregation(ctx)
 		}
 
 	default:
