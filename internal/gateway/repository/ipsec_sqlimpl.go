@@ -231,6 +231,36 @@ func (r *IPSecSQL) DeleteConnectionByOwner(ctx context.Context, connID int, user
 	)
 }
 
+// DeleteOverlayExitsByProvider migrated from cmd/gateway/ipsec_overlay_api.go.
+// SQL preserved verbatim.
+func (r *IPSecSQL) DeleteOverlayExitsByProvider(ctx context.Context, providerID int) error {
+	_, err := r.db.ExecContext(ctx,
+		"DELETE FROM ipsec_overlay_exits WHERE provider_id = $1",
+		providerID,
+	)
+	return err
+}
+
+// DeleteOverlayProvider migrated from cmd/gateway/ipsec_overlay_api.go.
+// SQL preserved verbatim.
+func (r *IPSecSQL) DeleteOverlayProvider(ctx context.Context, providerID int) error {
+	_, err := r.db.ExecContext(ctx,
+		"DELETE FROM ipsec_overlay_providers WHERE id = $1",
+		providerID,
+	)
+	return err
+}
+
+// DeleteOverlayExit migrated from cmd/gateway/ipsec_overlay_api.go.
+// SQL preserved verbatim.
+func (r *IPSecSQL) DeleteOverlayExit(ctx context.Context, exitID int) error {
+	_, err := r.db.ExecContext(ctx,
+		"DELETE FROM ipsec_overlay_exits WHERE id = $1",
+		exitID,
+	)
+	return err
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {

@@ -5,13 +5,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
 
@@ -810,17 +811,15 @@ func (g *Gateway) updateIPSecOverlayProvider(ctx context.Context, id int, req *C
 }
 
 func (g *Gateway) deleteIPSecOverlayProvider(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
 	// Delete exits first
-	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_overlay_exits WHERE provider_id = $1", id)
-	if err != nil {
+	if err := repo.DeleteOverlayExitsByProvider(ctx, id); err != nil {
 		logger.Warning("Failed to delete exits for provider %d: %v", id, err)
 	}
 
 	// Delete provider
-	_, err = db.ExecContext(ctx, "DELETE FROM ipsec_overlay_providers WHERE id = $1", id)
-	return err
+	return repo.DeleteOverlayProvider(ctx, id)
 }
 
 // ============================================================================
@@ -1009,9 +1008,7 @@ func (g *Gateway) createIPSecOverlayExit(ctx context.Context, req *CreateIPSecOv
 }
 
 func (g *Gateway) deleteIPSecOverlayExit(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
-	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_overlay_exits WHERE id = $1", id)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteOverlayExit(ctx, id)
 }
 
 func (g *Gateway) updateIPSecOverlayExitStatus(ctx context.Context, id int, isActive bool, healthStatus string) error {

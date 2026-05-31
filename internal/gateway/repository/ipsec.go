@@ -128,6 +128,16 @@ type IPSecRepository interface {
 	// equivalent.
 	DeleteConnectionByOwner(ctx context.Context, connID int, userID string) (sql.Result, error)
 
+	// DeleteOverlayExitsByProvider removes every ipsec_overlay_exits row
+	// attached to the given provider.
+	DeleteOverlayExitsByProvider(ctx context.Context, providerID int) error
+
+	// DeleteOverlayProvider removes the ipsec_overlay_providers row.
+	DeleteOverlayProvider(ctx context.Context, providerID int) error
+
+	// DeleteOverlayExit removes a single ipsec_overlay_exits row by id.
+	DeleteOverlayExit(ctx context.Context, exitID int) error
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the
