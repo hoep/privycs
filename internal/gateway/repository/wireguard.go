@@ -467,4 +467,13 @@ type WireGuardRepository interface {
 	// COALESCE(country_codes). Used by UnifiedRoutingEngine's
 	// region-based round-robin path.
 	HealthyOverlayProviderPeersInRegionRows(ctx context.Context, agentID, regionCode string) (*sql.Rows, error)
+
+	// GetPeerLastSeenAndCountryAsText returns the same shape as
+	// GetPeerLastSeenAndCountry but adds a ::text cast on
+	// last_seen_ip. Used by UnifiedRoutingEngine's cross-protocol
+	// country lookup path where the column-type-to-string conversion
+	// is more defensive. Pure-move keeps the byte-distinct SQL string
+	// rather than collapsing through a shared scan -- the cast is a
+	// no-op for sql.NullString destinations but the SQL text differs.
+	GetPeerLastSeenAndCountryAsText(ctx context.Context, peerID int) (sql.NullString, sql.NullString, error)
 }

@@ -212,4 +212,13 @@ type OpenVPNRepository interface {
 	// multi-row "healthy OV exits in a region" query, JOINed to
 	// overlay_exit_regions via array-membership.
 	HealthyOverlayExitsInRegionRows(ctx context.Context, agentID, regionCode string) (*sql.Rows, error)
+
+	// GetClientLastSeenAndCountryFromOverlay returns the per-client
+	// (split_part(real_address::text), COALESCE(overlay_country_code,
+	// '')) pair for cross-protocol country lookup. Distinct from
+	// GetClientLastSeenAndCountry which returns the empty-string
+	// country pad -- this method LEFT JOINs to
+	// openvpn_overlay_client_peers so it can pick up a stored country
+	// when one exists.
+	GetClientLastSeenAndCountryFromOverlay(ctx context.Context, clientID int) (sql.NullString, sql.NullString, error)
 }

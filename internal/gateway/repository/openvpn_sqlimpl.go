@@ -433,6 +433,23 @@ func (r *OpenVPNSQL) HealthyOverlayExitsRows(ctx context.Context, agentID string
 	`, agentID)
 }
 
+// GetClientLastSeenAndCountryFromOverlay migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// getClientCountryForCrossProtocol (OpenVPN branch). SQL preserved
+// verbatim including the ::text cast on real_address and the
+// LEFT JOIN to openvpn_overlay_client_peers that surfaces a stored
+// country code when one exists.
+func (r *OpenVPNSQL) GetClientLastSeenAndCountryFromOverlay(ctx context.Context, clientID int) (sql.NullString, sql.NullString, error) {
+	var lastSeenIP, country sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT split_part(c.real_address::text, '/', 1), COALESCE(ocp.client_country_code, '')
+		FROM openvpn_clients c
+		LEFT JOIN openvpn_overlay_client_peers ocp ON c.id = ocp.openvpn_client_id
+		WHERE c.id = $1
+	`, clientID).Scan(&lastSeenIP, &country)
+	return lastSeenIP, country, err
+}
+
 // HealthyOverlayExitsInRegionRows migrated from
 // cmd/gateway/unified_routing_engine.go's getOpenVPNExitsInRegion.
 // SQL preserved verbatim including the array-membership JOIN to

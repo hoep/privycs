@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -80,16 +81,12 @@ func (e *UnifiedRoutingEngine) getClientInterfaceInfo(ctx context.Context, clien
 	var err error
 
 	if clientProtocol == ClientProtocolWireGuard {
-		err = db.QueryRowContext(ctx, `
-			SELECT interface_id FROM wireguard_peers WHERE id = $1
-		`, clientID).Scan(&interfaceID)
+		interfaceID, err = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, clientID)
 		if err == nil {
 			return interfaceID, "wireguard"
 		}
 	} else {
-		err = db.QueryRowContext(ctx, `
-			SELECT interface_id FROM openvpn_clients WHERE id = $1
-		`, clientID).Scan(&interfaceID)
+		interfaceID, err = repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, clientID)
 		if err == nil {
 			return interfaceID, "openvpn"
 		}
@@ -216,19 +213,10 @@ func (e *UnifiedRoutingEngine) getClientCountryForCrossProtocol(ctx context.Cont
 	var storedCountry sql.NullString
 
 	if clientProtocol == ClientProtocolWireGuard {
-		_ = db.QueryRowContext(ctx, `
-			SELECT last_seen_ip::text, client_country_code
-			FROM wireguard_peers
-			WHERE id = $1
-		`, clientID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, _ = repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountryAsText(ctx, clientID)
 	} else {
 		// For OpenVPN, get from overlay_client_peers or extract from real_address
-		_ = db.QueryRowContext(ctx, `
-			SELECT split_part(c.real_address::text, '/', 1), COALESCE(ocp.client_country_code, '')
-			FROM openvpn_clients c
-			LEFT JOIN openvpn_overlay_client_peers ocp ON c.id = ocp.openvpn_client_id
-			WHERE c.id = $1
-		`, clientID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, _ = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountryFromOverlay(ctx, clientID)
 	}
 
 	// Try fresh GeoIP lookup

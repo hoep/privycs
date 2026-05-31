@@ -934,6 +934,20 @@ func (r *WireGuardSQL) HealthyOverlayProviderPeerRows(ctx context.Context, agent
 	`, agentID)
 }
 
+// GetPeerLastSeenAndCountryAsText migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// getClientCountryForCrossProtocol (WG branch). SQL preserved
+// verbatim including the ::text cast on last_seen_ip.
+func (r *WireGuardSQL) GetPeerLastSeenAndCountryAsText(ctx context.Context, peerID int) (sql.NullString, sql.NullString, error) {
+	var lastSeenIP, country sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT last_seen_ip::text, client_country_code
+		FROM wireguard_peers
+		WHERE id = $1
+	`, peerID).Scan(&lastSeenIP, &country)
+	return lastSeenIP, country, err
+}
+
 // HealthyOverlayProviderPeersInRegionRows migrated from
 // cmd/gateway/unified_routing_engine.go's getWireGuardExitsInRegion.
 // SQL preserved verbatim including the array-membership JOIN to
