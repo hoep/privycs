@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -218,8 +219,7 @@ func (g *Gateway) handleDownloadMyConfig(w http.ResponseWriter, r *http.Request)
 // downloadMyWireGuardConfig generates a WireGuard config for the user's peer
 func (g *Gateway) downloadMyWireGuardConfig(ctx context.Context, w http.ResponseWriter, r *http.Request, db *sql.DB, userID string, peerID int) {
 	// Verify ownership: peer must belong to this user
-	var ownerID string
-	err := db.QueryRowContext(ctx, `SELECT COALESCE(user_id, '') FROM wireguard_peers WHERE id = $1`, peerID).Scan(&ownerID)
+	ownerID, err := repository.NewWireGuardSQL(db).GetPeerUserID(ctx, peerID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Config not found", nil)
 		return
@@ -245,8 +245,7 @@ func (g *Gateway) downloadMyWireGuardConfig(ctx context.Context, w http.Response
 // downloadMyOpenVPNConfig generates an OpenVPN config for the user's client
 func (g *Gateway) downloadMyOpenVPNConfig(ctx context.Context, w http.ResponseWriter, r *http.Request, db *sql.DB, userID string, peerID int) {
 	// Verify ownership
-	var ownerID string
-	err := db.QueryRowContext(ctx, `SELECT COALESCE(user_id, '') FROM openvpn_clients WHERE id = $1`, peerID).Scan(&ownerID)
+	ownerID, err := repository.NewOpenVPNSQL(db).GetClientUserID(ctx, peerID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Config not found", nil)
 		return
@@ -295,8 +294,7 @@ func (g *Gateway) downloadMyOpenVPNConfig(ctx context.Context, w http.ResponseWr
 // downloadMyIPSecConfig generates an IPSec config for the user's connection
 func (g *Gateway) downloadMyIPSecConfig(ctx context.Context, w http.ResponseWriter, r *http.Request, db *sql.DB, userID string, peerID int) {
 	// Verify ownership
-	var ownerID string
-	err := db.QueryRowContext(ctx, `SELECT COALESCE(user_id, '') FROM ipsec_connections WHERE id = $1`, peerID).Scan(&ownerID)
+	ownerID, err := repository.NewIPSecSQL(db).GetConnectionUserID(ctx, peerID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Config not found", nil)
 		return

@@ -166,4 +166,8 @@ type WireGuardRepository interface {
 	// given id. SQL preserves the COUNT(*) shape from the original
 	// validate-peer-id call sites.
 	PeerExists(ctx context.Context, peerID int) (bool, error)
+
+	// GetPeerUserID returns COALESCE(user_id, '') from wireguard_peers.
+	// Used by user-self-service config download to verify ownership.
+	GetPeerUserID(ctx context.Context, peerID int) (string, error)
 }

@@ -175,8 +175,8 @@ GET	/api/v1/commands/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.S
 GET	/api/v1/config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.apiHandlers.HandleConfig))))	cmd/gateway/gateway_core_routes_auth.go:65
 GET	/api/v1/config/privycs	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycs))))	cmd/gateway/gateway_core_routes_admin.go:108
 GET	/api/v1/config/privycs	h.handleConfigPrivycs	cmd/gateway/config_api.go:27
-GET	/api/v1/connect/my-configs	authMiddleware.RequireAuthentication(g.handleListMyConfigs)	cmd/gateway/connect_my_configs_api.go:50
-GET	/api/v1/connect/my-configs/{id}	authMiddleware.RequireAuthentication(g.handleDownloadMyConfig)	cmd/gateway/connect_my_configs_api.go:52
+GET	/api/v1/connect/my-configs	authMiddleware.RequireAuthentication(g.handleListMyConfigs)	cmd/gateway/connect_my_configs_api.go:51
+GET	/api/v1/connect/my-configs/{id}	authMiddleware.RequireAuthentication(g.handleDownloadMyConfig)	cmd/gateway/connect_my_configs_api.go:53
 GET	/api/v1/dashboard/geo	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleDashboardGeo))	cmd/gateway/gateway_core_routes_services.go:254
 GET	/api/v1/dashboard/updates	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleDashboardUpdates))))	cmd/gateway/gateway_core_routes_admin.go:435
 GET	/api/v1/data-retention/aggregation-config	authMiddleware.RequireAdmin(h.handleGetAggregationConfig)	cmd/gateway/data_retention_routes.go:92
@@ -670,8 +670,8 @@ OPTIONS	/api/v1/config/privycs/network	h.handleConfigPrivycsNetwork	cmd/gateway/
 OPTIONS	/api/v1/config/privycs/security	h.handleConfigPrivycsSecurity	cmd/gateway/config_api.go:30
 OPTIONS	/api/v1/config/privycs/system	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsSystem))))	cmd/gateway/gateway_core_routes_admin.go:113
 OPTIONS	/api/v1/config/privycs/system	h.handleConfigPrivycsSystem	cmd/gateway/config_api.go:28
-OPTIONS	/api/v1/connect/my-configs	authMiddleware.RequireAuthentication(g.handleListMyConfigs)	cmd/gateway/connect_my_configs_api.go:50
-OPTIONS	/api/v1/connect/my-configs/{id}	authMiddleware.RequireAuthentication(g.handleDownloadMyConfig)	cmd/gateway/connect_my_configs_api.go:52
+OPTIONS	/api/v1/connect/my-configs	authMiddleware.RequireAuthentication(g.handleListMyConfigs)	cmd/gateway/connect_my_configs_api.go:51
+OPTIONS	/api/v1/connect/my-configs/{id}	authMiddleware.RequireAuthentication(g.handleDownloadMyConfig)	cmd/gateway/connect_my_configs_api.go:53
 OPTIONS	/api/v1/dashboard/geo	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleDashboardGeo))	cmd/gateway/gateway_core_routes_services.go:254
 OPTIONS	/api/v1/dashboard/updates	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleDashboardUpdates))))	cmd/gateway/gateway_core_routes_admin.go:435
 OPTIONS	/api/v1/data-retention/aggregate	authMiddleware.RequireAdmin(h.handleTriggerAggregation)	cmd/gateway/data_retention_routes.go:76

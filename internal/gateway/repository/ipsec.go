@@ -115,6 +115,11 @@ type IPSecRepository interface {
 	// a client cert.
 	GetInterfaceCAID(ctx context.Context, ifaceID int) (sql.NullInt64, error)
 
+	// GetConnectionUserID returns COALESCE(user_id, '') from
+	// ipsec_connections. Used by user-self-service config download to
+	// verify ownership.
+	GetConnectionUserID(ctx context.Context, connID int) (string, error)
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

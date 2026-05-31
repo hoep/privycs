@@ -36,4 +36,8 @@ type OpenVPNRepository interface {
 
 	// BackfillServerNetworkIPv6 is the IPv6 analog of BackfillServerNetwork.
 	BackfillServerNetworkIPv6(ctx context.Context, value, agentID, interfaceName string) (int64, error)
+
+	// GetClientUserID returns COALESCE(user_id, '') from openvpn_clients.
+	// Used by user-self-service config download to verify ownership.
+	GetClientUserID(ctx context.Context, clientID int) (string, error)
 }

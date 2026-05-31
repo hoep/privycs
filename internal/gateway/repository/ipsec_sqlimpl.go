@@ -212,6 +212,17 @@ func (r *IPSecSQL) GetInterfaceCAID(ctx context.Context, ifaceID int) (sql.NullI
 	return caID, err
 }
 
+// GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
+// SQL preserved verbatim, including COALESCE(user_id, ”).
+func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {
+	var ownerID string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(user_id, '') FROM ipsec_connections WHERE id = $1`,
+		connID,
+	).Scan(&ownerID)
+	return ownerID, err
+}
+
 // GetLatestClientCertForConnection migrated from
 // cmd/gateway/ipsec_rename_cert_reissue.go. SQL preserved verbatim. The
 // same JOIN chain is duplicated in ipsec_mobile_profiles_api.go and could

@@ -343,3 +343,14 @@ func (r *WireGuardSQL) PeerExists(ctx context.Context, peerID int) (bool, error)
 	).Scan(&n)
 	return n > 0, err
 }
+
+// GetPeerUserID migrated from cmd/gateway/connect_my_configs_api.go.
+// SQL preserved verbatim, including COALESCE(user_id, ”).
+func (r *WireGuardSQL) GetPeerUserID(ctx context.Context, peerID int) (string, error) {
+	var ownerID string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(user_id, '') FROM wireguard_peers WHERE id = $1`,
+		peerID,
+	).Scan(&ownerID)
+	return ownerID, err
+}

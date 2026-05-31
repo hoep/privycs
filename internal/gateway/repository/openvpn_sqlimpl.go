@@ -66,3 +66,14 @@ func (r *OpenVPNSQL) BackfillServerNetworkIPv6(ctx context.Context, value, agent
 	n, _ := res.RowsAffected()
 	return n, nil
 }
+
+// GetClientUserID migrated from cmd/gateway/connect_my_configs_api.go.
+// SQL preserved verbatim, including COALESCE(user_id, ”).
+func (r *OpenVPNSQL) GetClientUserID(ctx context.Context, clientID int) (string, error) {
+	var ownerID string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(user_id, '') FROM openvpn_clients WHERE id = $1`,
+		clientID,
+	).Scan(&ownerID)
+	return ownerID, err
+}
