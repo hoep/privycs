@@ -591,6 +591,120 @@ func (r *WireGuardSQL) AdvanceRoundRobinRotation(ctx context.Context, routingRul
 	return err
 }
 
+// ManualExitForPeerRow migrated from
+// cmd/gateway/overlay_client_routing.go's selectManualExit. SQL
+// preserved verbatim including the JOIN, COALESCE country fallback,
+// and the enabled = true filter on peer_routing_rules.
+func (r *WireGuardSQL) ManualExitForPeerRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			prr.routing_provider_peer_id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms
+		FROM peer_routing_rules prr
+		JOIN wireguard_peers p ON prr.routing_provider_peer_id = p.id
+		WHERE prr.peer_id = $1 AND prr.enabled = true
+		LIMIT 1
+	`, peerID)
+}
+
+// LowestLatencyExitForInterfaceRow migrated from
+// cmd/gateway/overlay_client_routing.go's selectLowestLatencyExit. SQL
+// preserved verbatim including the latency_ms IS NOT NULL filter and
+// ORDER BY ASC tail.
+func (r *WireGuardSQL) LowestLatencyExitForInterfaceRow(ctx context.Context, providerInterfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.id = $1
+		  AND i.interface_role = 'overlay_providers'
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		  AND p.latency_ms IS NOT NULL
+		ORDER BY p.latency_ms ASC
+		LIMIT 1
+	`, providerInterfaceID)
+}
+
+// ExitByCountryForInterfaceRow migrated from
+// cmd/gateway/overlay_client_routing.go's findExitByCountry. SQL
+// preserved verbatim including:
+//   - UPPER(...) for case-insensitive country match
+//   - health_status IN ('healthy', 'unknown') (broader than the
+//     latency selector's 'healthy' only)
+//   - COALESCE(dns_only, false) exclusion
+//   - latency_ms > 0 OR IS NULL (accepts unmeasured peers)
+//   - ORDER BY latency_ms ASC NULLS LAST (deterministic preference
+//     for measured peers when both are available)
+func (r *WireGuardSQL) ExitByCountryForInterfaceRow(ctx context.Context, providerInterfaceID int, upperCountryCode string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			p.provider_city,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.id = $1
+		  AND UPPER(COALESCE(p.provider_country_code, p.country_code)) = $2
+		  AND p.is_connected = true
+		  AND p.health_status IN ('healthy', 'unknown')
+		  AND COALESCE(p.dns_only, false) = false
+		  AND (p.latency_ms > 0 OR p.latency_ms IS NULL)
+		ORDER BY p.latency_ms ASC NULLS LAST
+		LIMIT 1
+	`, providerInterfaceID, upperCountryCode)
+}
+
+// AvailableExitsForInterfaceRows migrated from the geo-routing debug
+// branch in findExitByCountry. SQL preserved verbatim including the
+// LIMIT 10 cap (the debug log only needs the first handful for
+// diagnostics).
+func (r *WireGuardSQL) AvailableExitsForInterfaceRows(ctx context.Context, providerInterfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT p.peer_name, COALESCE(p.provider_country_code, p.country_code) as country,
+		       p.is_connected, p.health_status, p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.id = $1
+		LIMIT 10
+	`, providerInterfaceID)
+}
+
+// LowestLatencyHealthyExitForInterfaceRow migrated from
+// cmd/gateway/overlay_client_routing.go's findLowestLatencyExitFromDB.
+// SQL preserved verbatim. Distinct from LowestLatencyExitForInterfaceRow:
+// this filter requires latency_ms > 0 (excludes unmeasured) while the
+// other accepts IS NOT NULL (includes 0); the ORDER BY also uses
+// NULLS LAST here vs plain ASC there. Keeping them as separate
+// methods preserves both query strings byte-for-byte.
+func (r *WireGuardSQL) LowestLatencyHealthyExitForInterfaceRow(ctx context.Context, providerInterfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.id = $1
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		  AND p.latency_ms > 0
+		ORDER BY p.latency_ms ASC NULLS LAST
+		LIMIT 1
+	`, providerInterfaceID)
+}
+
 // UpsertRoundRobinRoutingRule migrated from
 // cmd/gateway/overlay_client_routing.go's SetRoundRobinConfig. SQL
 // preserved verbatim including:

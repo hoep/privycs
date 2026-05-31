@@ -234,18 +234,9 @@ func (m *OverlayClientRoutingManager) selectManualExit(ctx context.Context, clie
 	var exitPeerName, exitCountryCode, exitCity sql.NullString
 	var exitLatencyMs sql.NullFloat64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			prr.routing_provider_peer_id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms
-		FROM peer_routing_rules prr
-		JOIN wireguard_peers p ON prr.routing_provider_peer_id = p.id
-		WHERE prr.peer_id = $1 AND prr.enabled = true
-		LIMIT 1
-	`, clientPeerID).Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs)
+	err := repository.NewWireGuardSQL(db).ManualExitForPeerRow(ctx, clientPeerID).Scan(
+		&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs,
+	)
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("no manual exit assigned for peer %d", clientPeerID)
@@ -371,23 +362,9 @@ func (m *OverlayClientRoutingManager) selectLowestLatencyExit(
 	var exitPeerName, exitCountryCode, exitCity sql.NullString
 	var exitLatencyMs sql.NullFloat64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.id = $1
-		  AND i.interface_role = 'overlay_providers'
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND p.latency_ms IS NOT NULL
-		ORDER BY p.latency_ms ASC
-		LIMIT 1
-	`, providerInterfaceID).Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs)
+	err := repository.NewWireGuardSQL(db).LowestLatencyExitForInterfaceRow(ctx, providerInterfaceID).Scan(
+		&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs,
+	)
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("no healthy connected exits available")
@@ -484,37 +461,16 @@ func (m *OverlayClientRoutingManager) findExitByCountry(
 	// Use UPPER for case-insensitive matching of country codes
 	upperCountryCode := strings.ToUpper(strings.TrimSpace(countryCode))
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			p.provider_city,
-			p.latency_ms
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.id = $1
-		  AND UPPER(COALESCE(p.provider_country_code, p.country_code)) = $2
-		  AND p.is_connected = true
-		  AND p.health_status IN ('healthy', 'unknown')
-		  AND COALESCE(p.dns_only, false) = false
-		  AND (p.latency_ms > 0 OR p.latency_ms IS NULL)
-		ORDER BY p.latency_ms ASC NULLS LAST
-		LIMIT 1
-	`, providerInterfaceID, upperCountryCode).Scan(&exitPeerID, &exitPeerName, &exitCity, &exitLatencyMs)
+	err := repository.NewWireGuardSQL(db).ExitByCountryForInterfaceRow(ctx, providerInterfaceID, upperCountryCode).Scan(
+		&exitPeerID, &exitPeerName, &exitCity, &exitLatencyMs,
+	)
 
 	if err == sql.ErrNoRows {
 		// Debug: Log available exits for this interface to help troubleshoot
 		logger.Debug("[GeoRouting] No exit found in country %s for interface %d", upperCountryCode, providerInterfaceID)
 
 		// Log what exits ARE available
-		rows, debugErr := db.QueryContext(ctx, `
-			SELECT p.peer_name, COALESCE(p.provider_country_code, p.country_code) as country,
-			       p.is_connected, p.health_status, p.latency_ms
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			WHERE i.id = $1
-			LIMIT 10
-		`, providerInterfaceID)
+		rows, debugErr := repository.NewWireGuardSQL(db).AvailableExitsForInterfaceRows(ctx, providerInterfaceID)
 		if debugErr == nil {
 			defer rows.Close()
 			for rows.Next() {
@@ -559,22 +515,9 @@ func (m *OverlayClientRoutingManager) findLowestLatencyExitFromDB(
 	var exitPeerName, exitCountryCode, exitCity sql.NullString
 	var exitLatencyMs sql.NullFloat64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.id = $1
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND p.latency_ms > 0
-		ORDER BY p.latency_ms ASC NULLS LAST
-		LIMIT 1
-	`, providerInterfaceID).Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs)
+	err := repository.NewWireGuardSQL(db).LowestLatencyHealthyExitForInterfaceRow(ctx, providerInterfaceID).Scan(
+		&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs,
+	)
 
 	if err != nil {
 		return nil, err

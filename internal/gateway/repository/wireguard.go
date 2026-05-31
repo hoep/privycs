@@ -297,4 +297,39 @@ type WireGuardRepository interface {
 	// peer_routing_rules row id. Fire-and-forget at the call site --
 	// the rotation continues even if persistence fails for one tick.
 	AdvanceRoundRobinRotation(ctx context.Context, routingRuleID, index int) error
+
+	// ManualExitForPeerRow returns the manually-assigned exit details
+	// for a peer (JOIN of peer_routing_rules + wireguard_peers).
+	// Pattern-D row-handoff: caller scans (exit_peer_id, peer_name,
+	// country_code, city, latency_ms).
+	ManualExitForPeerRow(ctx context.Context, peerID int) *sql.Row
+
+	// LowestLatencyExitForInterfaceRow returns the healthy connected
+	// overlay-provider exit with the lowest stored latency_ms on the
+	// given provider interface. Pattern-D row-handoff with the same
+	// 5-column scan shape as ManualExitForPeerRow.
+	LowestLatencyExitForInterfaceRow(ctx context.Context, providerInterfaceID int) *sql.Row
+
+	// ExitByCountryForInterfaceRow returns the lowest-latency healthy
+	// or unknown exit on the given interface whose
+	// COALESCE(provider_country_code, country_code) matches the
+	// uppercase country argument. dns_only peers are excluded.
+	// Pattern-D row-handoff with a 4-column scan (id, peer_name, city,
+	// latency_ms) -- the country comes from the request.
+	ExitByCountryForInterfaceRow(ctx context.Context, providerInterfaceID int, upperCountryCode string) *sql.Row
+
+	// AvailableExitsForInterfaceRows returns *sql.Rows of every peer on
+	// the given interface with the columns relevant to the geo-routing
+	// debug log (peer_name, country, is_connected, health_status,
+	// latency_ms). Pattern-D row-handoff: caller owns Close() and per-
+	// row Scan. Capped at LIMIT 10.
+	AvailableExitsForInterfaceRows(ctx context.Context, providerInterfaceID int) (*sql.Rows, error)
+
+	// LowestLatencyHealthyExitForInterfaceRow returns the lowest
+	// stored latency_ms exit on the given interface that is connected,
+	// healthy, and has latency_ms > 0. Distinct from
+	// LowestLatencyExitForInterfaceRow which has slightly different
+	// filters (IS NOT NULL vs > 0) -- pure-move preserves the byte
+	// difference rather than collapsing through a CASE.
+	LowestLatencyHealthyExitForInterfaceRow(ctx context.Context, providerInterfaceID int) *sql.Row
 }
