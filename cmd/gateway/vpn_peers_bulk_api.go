@@ -525,7 +525,7 @@ func (g *Gateway) deleteOverlayPeerViaAgent(ctx context.Context, db *sql.DB, age
 	if err := agent.SendMessage(message); err != nil {
 		logger.Info("[BULK] Failed to send delete_overlay_namespace command for peer %d: %v", info.PeerID, err)
 		// Rollback: unmark pending_deletion
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, info.PeerID)
+		_ = repository.NewWireGuardSQL(db).UnmarkPeerPendingDeletion(ctx, info.PeerID)
 		return false
 	}
 
@@ -575,7 +575,7 @@ func (g *Gateway) deleteRegularPeerViaAgent(ctx context.Context, db *sql.DB, age
 	if err := agent.SendMessage(message); err != nil {
 		logger.Info("[BULK] Failed to send delete_peer command for peer %d: %v", info.PeerID, err)
 		// Rollback: unmark pending_deletion
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, info.PeerID)
+		_ = repository.NewWireGuardSQL(db).UnmarkPeerPendingDeletion(ctx, info.PeerID)
 		return false
 	}
 

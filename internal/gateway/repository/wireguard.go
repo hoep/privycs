@@ -203,4 +203,12 @@ type WireGuardRepository interface {
 	// for the given peer. Part of the peer-cleanup cascade in
 	// cmd/gateway/peer_clone_move_service.go's removePeerFromSource.
 	DeleteConnectClientCredentials(ctx context.Context, peerID int) error
+
+	// UnmarkPeerPendingDeletion restores a wireguard_peers row to its
+	// active state (pending_deletion = false, is_active = true). Used as a
+	// rollback path in cmd/gateway/vpn_peers_bulk_api.go when sending the
+	// agent delete command fails: the row was speculatively marked
+	// pending, and the rollback restores it. Fire-and-forget at the call
+	// sites -- a stale "pending" flag is not worth blocking on.
+	UnmarkPeerPendingDeletion(ctx context.Context, peerID int) error
 }

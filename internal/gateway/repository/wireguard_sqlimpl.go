@@ -428,3 +428,14 @@ func (r *WireGuardSQL) DeleteConnectClientCredentials(ctx context.Context, peerI
 	)
 	return err
 }
+
+// UnmarkPeerPendingDeletion migrated from the rollback paths in
+// cmd/gateway/vpn_peers_bulk_api.go's deleteOverlayPeerViaAgent and
+// deleteRegularPeerViaAgent. SQL preserved verbatim.
+func (r *WireGuardSQL) UnmarkPeerPendingDeletion(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`,
+		peerID,
+	)
+	return err
+}
