@@ -33,6 +33,18 @@ func (r *AgentSQL) SetSuricataInstalled(ctx context.Context, agentID string, ins
 	return err
 }
 
+// TouchCredentialLastUsed migrated from cmd/gateway/enrollment_service.go
+// (called from both API-key bootstrap and JWT validation paths). SQL
+// preserved verbatim. NOW() is server-side -- not time.Now() -- to keep
+// last_used_at consistent with the original query.
+func (r *AgentSQL) TouchCredentialLastUsed(ctx context.Context, agentID string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE agent_credentials SET last_used_at = NOW() WHERE agent_id = $1`,
+		agentID,
+	)
+	return err
+}
+
 // GetPublicFQDN migrated from cmd/gateway/ipsec_mobile_profiles_api.go.
 // SQL preserved verbatim.
 func (r *AgentSQL) GetPublicFQDN(ctx context.Context, agentID string) (sql.NullString, error) {

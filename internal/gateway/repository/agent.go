@@ -23,6 +23,15 @@ type AgentRepository interface {
 	// cmd/gateway/suricata_websocket_helpers.go.
 	SetSuricataInstalled(ctx context.Context, agentID string, installed bool) error
 
+	// TouchCredentialLastUsed bumps agent_credentials.last_used_at to NOW()
+	// for the given agent. Both the API-key bootstrap path and the JWT
+	// validation path call this on each successful authentication, so the
+	// query is identical at both sites in cmd/gateway/enrollment_service.go.
+	// Errors are intentionally non-fatal at the call sites (auth still
+	// succeeds); returning err here just preserves the original "_, _ ="
+	// behavior at one consolidated boundary.
+	TouchCredentialLastUsed(ctx context.Context, agentID string) error
+
 	// GetPublicFQDN returns agent_configurations.public_fqdn for the given
 	// agent. Returns Valid=false if the row is missing or the column is
 	// NULL; the caller usually falls back to local addresses.

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
@@ -409,7 +410,7 @@ func (s *EnrollmentService) IssueAgentJWT(ctx context.Context, agentID string) (
 	}
 
 	// Update last_used_at
-	_, _ = s.db.ExecContext(ctx, `UPDATE agent_credentials SET last_used_at = NOW() WHERE agent_id = $1`, agentID)
+	_ = repository.NewAgentSQL(s.db).TouchCredentialLastUsed(ctx, agentID)
 
 	var location string
 	_ = s.db.QueryRowContext(ctx, `SELECT COALESCE(location, '') FROM agent_configurations WHERE agent_id = $1`, agentID).Scan(&location)
@@ -489,7 +490,7 @@ func (s *EnrollmentService) ValidateAgentJWT(ctx context.Context, tokenString st
 	}
 
 	// Update last_used_at
-	_, _ = s.db.ExecContext(ctx, `UPDATE agent_credentials SET last_used_at = NOW() WHERE agent_id = $1`, agentID)
+	_ = repository.NewAgentSQL(s.db).TouchCredentialLastUsed(ctx, agentID)
 
 	return agentID, nil
 }
