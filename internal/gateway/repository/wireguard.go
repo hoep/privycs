@@ -277,4 +277,24 @@ type WireGuardRepository interface {
 	// last_seen_ip; pure-move preserves the byte-level difference
 	// rather than collapsing the two through a CASE.
 	SetPeerGeoInfoWithoutIP(ctx context.Context, peerID int, countryCode, city string, latitude, longitude float64) error
+
+	// GetPeerRTT returns wireguard_peers.client_rtt_ms as a
+	// sql.NullFloat64 (NULL when never measured). Used by latency-
+	// aware exit selection so the caller can fall back to 0 latency
+	// when the value is missing.
+	GetPeerRTT(ctx context.Context, peerID int) (sql.NullFloat64, error)
+
+	// GetRoundRobinConfigByPeerRow returns *sql.Row for the round-robin
+	// config row keyed on (peer_id, enabled = true). The handler scans
+	// (id, round_robin_region, round_robin_interval_seconds,
+	// round_robin_current_index, round_robin_last_rotation). Pattern-D
+	// row-handoff -- the destination types
+	// (sql.NullString/NullInt64/NullTime) stay at the call site.
+	GetRoundRobinConfigByPeerRow(ctx context.Context, peerID int) *sql.Row
+
+	// AdvanceRoundRobinRotation updates the round_robin_current_index
+	// and stamps round_robin_last_rotation = NOW() for the given
+	// peer_routing_rules row id. Fire-and-forget at the call site --
+	// the rotation continues even if persistence fails for one tick.
+	AdvanceRoundRobinRotation(ctx context.Context, routingRuleID, index int) error
 }

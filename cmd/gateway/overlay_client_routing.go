@@ -363,11 +363,7 @@ func (m *OverlayClientRoutingManager) selectLowestLatencyExit(
 	db := m.getDB()
 
 	// Get client RTT
-	var clientRTT sql.NullFloat64
-	_ = db.QueryRowContext(ctx, `
-		SELECT client_rtt_ms FROM wireguard_peers WHERE id = $1
-	`, clientPeerID).Scan(&clientRTT)
-
+	clientRTT, _ := repository.NewWireGuardSQL(db).GetPeerRTT(ctx, clientPeerID)
 	clientLatency := clientRTT.Float64 // 0 if not measured
 
 	// Find exit with lowest total latency
@@ -429,13 +425,9 @@ func (m *OverlayClientRoutingManager) selectRoundRobinExit(
 	var lastRotation sql.NullTime
 	var routingRuleID int
 
-	err := db.QueryRowContext(ctx, `
-		SELECT id, round_robin_region, round_robin_interval_seconds,
-		       round_robin_current_index, round_robin_last_rotation
-		FROM peer_routing_rules
-		WHERE peer_id = $1 AND enabled = true
-		LIMIT 1
-	`, clientPeerID).Scan(&routingRuleID, &region, &intervalSeconds, &currentIndex, &lastRotation)
+	err := repository.NewWireGuardSQL(db).GetRoundRobinConfigByPeerRow(ctx, clientPeerID).Scan(
+		&routingRuleID, &region, &intervalSeconds, &currentIndex, &lastRotation,
+	)
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("no round robin config for peer %d", clientPeerID)
@@ -467,11 +459,7 @@ func (m *OverlayClientRoutingManager) selectRoundRobinExit(
 	if needsRotation {
 		index = (index + 1) % len(exits)
 		// Update rotation state
-		_, _ = db.ExecContext(ctx, `
-			UPDATE peer_routing_rules
-			SET round_robin_current_index = $1, round_robin_last_rotation = NOW()
-			WHERE id = $2
-		`, index, routingRuleID)
+		_ = repository.NewWireGuardSQL(db).AdvanceRoundRobinRotation(ctx, routingRuleID, index)
 	}
 
 	selectedExit := exits[index]

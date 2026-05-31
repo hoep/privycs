@@ -554,6 +554,43 @@ func (r *WireGuardSQL) SetPeerGeoInfoWithoutIP(ctx context.Context, peerID int, 
 	return err
 }
 
+// GetPeerRTT migrated from
+// cmd/gateway/overlay_client_routing.go's selectLowestLatencyExit. SQL
+// preserved verbatim.
+func (r *WireGuardSQL) GetPeerRTT(ctx context.Context, peerID int) (sql.NullFloat64, error) {
+	var rtt sql.NullFloat64
+	err := r.db.QueryRowContext(ctx, `
+		SELECT client_rtt_ms FROM wireguard_peers WHERE id = $1
+	`, peerID).Scan(&rtt)
+	return rtt, err
+}
+
+// GetRoundRobinConfigByPeerRow migrated from
+// cmd/gateway/overlay_client_routing.go's selectRoundRobinExit. SQL
+// preserved verbatim including the enabled = true filter and the
+// LIMIT 1 tail. Pattern-D row-handoff.
+func (r *WireGuardSQL) GetRoundRobinConfigByPeerRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, round_robin_region, round_robin_interval_seconds,
+		       round_robin_current_index, round_robin_last_rotation
+		FROM peer_routing_rules
+		WHERE peer_id = $1 AND enabled = true
+		LIMIT 1
+	`, peerID)
+}
+
+// AdvanceRoundRobinRotation migrated from
+// cmd/gateway/overlay_client_routing.go's selectRoundRobinExit (rotation
+// branch). SQL preserved verbatim including the NOW() stamp.
+func (r *WireGuardSQL) AdvanceRoundRobinRotation(ctx context.Context, routingRuleID, index int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET round_robin_current_index = $1, round_robin_last_rotation = NOW()
+		WHERE id = $2
+	`, index, routingRuleID)
+	return err
+}
+
 // UpsertRoundRobinRoutingRule migrated from
 // cmd/gateway/overlay_client_routing.go's SetRoundRobinConfig. SQL
 // preserved verbatim including:
