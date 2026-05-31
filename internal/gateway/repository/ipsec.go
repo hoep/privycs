@@ -864,6 +864,72 @@ type IPSecRepository interface {
 	// is omitted. The method takes isActive and branches internally
 	// so the caller doesn't need to know about the two SQL strings.
 	UpdateOverlayExitStatus(ctx context.Context, exitID int, isActive bool, healthStatus string) error
+
+	// FindCAByAgentAndNameExceptIDRow returns *sql.Row with the
+	// single-column id of an ipsec_certificate_authorities row
+	// matching (agent_id, name) and NOT having the given id.
+	// Used by ensureIPSecCAForAgent's rename-collision guard.
+	// Pattern-D row-handoff so the caller distinguishes
+	// sql.ErrNoRows ("no collision") from other failures.
+	FindCAByAgentAndNameExceptIDRow(ctx context.Context, agentID, name string, excludeID int) *sql.Row
+
+	// FindCAIDByAgentAndNameRow returns *sql.Row with the single-
+	// column id of an ipsec_certificate_authorities row matching
+	// (agent_id, name). Used by ensureIPSecCAForAgent's UNIQUE-
+	// constraint collision check.
+	FindCAIDByAgentAndNameRow(ctx context.Context, agentID, name string) *sql.Row
+
+	// InsertCloneCertificateAuthorityRow returns *sql.Row from the
+	// large INSERT...SELECT...RETURNING id used by
+	// ensureIPSecCAForAgent. SQL preserved verbatim including the
+	// 27-column projection with mixed parameter + source-column
+	// references. The $5 placeholder is written to BOTH ca_cert
+	// and ca_certificate columns to support legacy and current
+	// readers.
+	InsertCloneCertificateAuthorityRow(ctx context.Context, targetAgentID, name, tgtKey string, srcCAID int, caCertPEM string) *sql.Row
+
+	// GetSourceIPSecCertForCloneRow returns *sql.Row with the
+	// 6-col projection used by cloneIPSecCertUnderCA's source-cert
+	// load. JOIN to ipsec_certificate_authorities for the
+	// source-agent id (needed for the key-envelope re-encrypt).
+	GetSourceIPSecCertForCloneRow(ctx context.Context, certID int) *sql.Row
+
+	// FindIPSecCertByFingerprintRow returns *sql.Row with the
+	// single-col id of an ipsec_certificates row matching
+	// (ca_id, fingerprint_sha256). Used by cloneIPSecCertUnderCA's
+	// idempotency check.
+	FindIPSecCertByFingerprintRow(ctx context.Context, caID int, fingerprintSHA256 string) *sql.Row
+
+	// FindIPSecCertByPEMRow returns *sql.Row with the single-col id
+	// of an ipsec_certificates row matching (ca_id,
+	// certificate_pem). Used by cloneIPSecCertUnderCA's secondary
+	// idempotency check (when the source cert has no fingerprint).
+	FindIPSecCertByPEMRow(ctx context.Context, caID int, certificatePEM string) *sql.Row
+
+	// InsertCloneIPSecCertRow returns *sql.Row from the
+	// INSERT...SELECT...RETURNING id used by cloneIPSecCertUnderCA.
+	InsertCloneIPSecCertRow(ctx context.Context, newCAID int, tgtStoredKey string, srcCertID int) *sql.Row
+
+	// GetInterfacePKIRefsRow returns *sql.Row with the 4-col
+	// projection (ca_id, local_cert_id, interface_name, local_id)
+	// for an ipsec_interfaces row. Used by
+	// cloneIPSecPKIForInterface's source-interface load.
+	GetInterfacePKIRefsRow(ctx context.Context, interfaceID int) *sql.Row
+
+	// GetInterfaceNameAndLocalIDRow returns *sql.Row with the
+	// 2-col projection (interface_name, local_id) for an
+	// ipsec_interfaces row. Used by cloneIPSecPKIForInterface
+	// to read the clone's own name + the local_id the migration
+	// copied verbatim.
+	GetInterfaceNameAndLocalIDRow(ctx context.Context, interfaceID int) *sql.Row
+
+	// GetAgentPublicFQDNRow returns *sql.Row with the single-col
+	// public_fqdn from agent_configurations. Used by
+	// cloneIPSecPKIForInterface to resolve the target agent's
+	// public hostname for the freshly-issued twin server cert's
+	// SAN list. Pattern-D so the caller distinguishes
+	// sql.ErrNoRows ("no public_fqdn set") from other failures.
+	GetAgentPublicFQDNRow(ctx context.Context, agentID string) *sql.Row
 }
 
 // IPSecOverlayProviderListFilter carries the optional filters for

@@ -1961,3 +1961,129 @@ func (r *IPSecSQL) UpdateOverlayExitStatus(ctx context.Context, exitID int, isAc
 	_, err := r.db.ExecContext(ctx, query, exitID, isActive, healthStatus)
 	return err
 }
+
+// FindCAByAgentAndNameExceptIDRow migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go's ensureIPSecCAForAgent
+// rename-collision guard. SQL preserved verbatim including the
+// "id <> $3" exclusion and LIMIT 1.
+func (r *IPSecSQL) FindCAByAgentAndNameExceptIDRow(ctx context.Context, agentID, name string, excludeID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id FROM ipsec_certificate_authorities
+		WHERE agent_id = $1 AND name = $2 AND id <> $3 LIMIT 1`,
+		agentID, name, excludeID)
+}
+
+// FindCAIDByAgentAndNameRow migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go's ensureIPSecCAForAgent
+// UNIQUE-constraint collision check. SQL preserved verbatim.
+func (r *IPSecSQL) FindCAIDByAgentAndNameRow(ctx context.Context, agentID, name string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id FROM ipsec_certificate_authorities
+		WHERE agent_id = $1 AND name = $2 LIMIT 1`,
+		agentID, name)
+}
+
+// InsertCloneCertificateAuthorityRow migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go's ensureIPSecCAForAgent
+// INSERT...SELECT. SQL preserved verbatim including the $5
+// double-write to ca_cert and ca_certificate and the dual NOW()
+// timestamps.
+func (r *IPSecSQL) InsertCloneCertificateAuthorityRow(ctx context.Context, targetAgentID, name, tgtKey string, srcCAID int, caCertPEM string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_certificate_authorities
+			(agent_id, name, description, ca_cert, ca_certificate, ca_key_encrypted, ca_serial,
+			 country, state, locality, organization, organizational_unit, common_name,
+			 key_type, key_size, digest, days_valid, validity_days, crl, crl_updated_at, crl_next_update,
+			 is_active, issued_at, expires_at, created_at, updated_at, created_by)
+		SELECT $1, $2, description, $5, $5, $3, ca_serial,
+			 country, state, locality, organization, organizational_unit, common_name,
+			 key_type, key_size, digest, days_valid, validity_days, crl, crl_updated_at, crl_next_update,
+			 is_active, issued_at, expires_at, NOW(), NOW(), created_by
+		FROM ipsec_certificate_authorities WHERE id = $4
+		RETURNING id`,
+		targetAgentID, name, tgtKey, srcCAID, caCertPEM)
+}
+
+// GetSourceIPSecCertForCloneRow migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go's cloneIPSecCertUnderCA
+// source-cert load. SQL preserved verbatim including the JOIN to
+// ipsec_certificate_authorities for the source-agent id.
+func (r *IPSecSQL) GetSourceIPSecCertForCloneRow(ctx context.Context, certID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT c.certificate_pem, COALESCE(c.private_key_encrypted, ''),
+		       c.certificate_type, c.common_name, COALESCE(c.fingerprint_sha256, ''),
+		       ca.agent_id
+		FROM ipsec_certificates c
+		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
+		WHERE c.id = $1`, certID)
+}
+
+// FindIPSecCertByFingerprintRow migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go's cloneIPSecCertUnderCA
+// idempotency primary check. SQL preserved verbatim.
+func (r *IPSecSQL) FindIPSecCertByFingerprintRow(ctx context.Context, caID int, fingerprintSHA256 string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id FROM ipsec_certificates
+		WHERE ca_id = $1 AND fingerprint_sha256 = $2 LIMIT 1`,
+		caID, fingerprintSHA256)
+}
+
+// FindIPSecCertByPEMRow migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go's cloneIPSecCertUnderCA
+// idempotency secondary check (when the source cert has no
+// fingerprint). SQL preserved verbatim.
+func (r *IPSecSQL) FindIPSecCertByPEMRow(ctx context.Context, caID int, certificatePEM string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id FROM ipsec_certificates
+		WHERE ca_id = $1 AND certificate_pem = $2 LIMIT 1`,
+		caID, certificatePEM)
+}
+
+// InsertCloneIPSecCertRow migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go's cloneIPSecCertUnderCA
+// INSERT...SELECT. SQL preserved verbatim.
+func (r *IPSecSQL) InsertCloneIPSecCertRow(ctx context.Context, newCAID int, tgtStoredKey string, srcCertID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_certificates
+			(ca_id, certificate_type, common_name, organization, organizational_unit,
+			 certificate_pem, private_key_encrypted, serial_number, fingerprint_sha256,
+			 issued_at, expires_at, revoked, revoked_at, revocation_reason,
+			 created_at, created_by)
+		SELECT $1, certificate_type, common_name, organization, organizational_unit,
+			 certificate_pem, $2, serial_number, fingerprint_sha256,
+			 issued_at, expires_at, revoked, revoked_at, revocation_reason,
+			 NOW(), created_by
+		FROM ipsec_certificates WHERE id = $3
+		RETURNING id`,
+		newCAID, tgtStoredKey, srcCertID)
+}
+
+// GetInterfacePKIRefsRow migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go's
+// cloneIPSecPKIForInterface source-interface load. SQL preserved
+// verbatim.
+func (r *IPSecSQL) GetInterfacePKIRefsRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ca_id, local_cert_id, interface_name, local_id
+		FROM ipsec_interfaces WHERE id = $1`, interfaceID)
+}
+
+// GetInterfaceNameAndLocalIDRow migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go's
+// cloneIPSecPKIForInterface clone-interface name lookup. SQL
+// preserved verbatim.
+func (r *IPSecSQL) GetInterfaceNameAndLocalIDRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT interface_name, local_id FROM ipsec_interfaces WHERE id = $1`,
+		interfaceID)
+}
+
+// GetAgentPublicFQDNRow migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go's
+// cloneIPSecPKIForInterface target-agent-FQDN resolve. SQL
+// preserved verbatim.
+func (r *IPSecSQL) GetAgentPublicFQDNRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT public_fqdn FROM agent_configurations WHERE agent_id = $1`,
+		agentID)
+}

@@ -131,10 +131,7 @@ func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID
 			// Only rename if the derived label is free under this agent;
 			// otherwise leave the existing label so we don't conflict.
 			var clash int
-			if db.QueryRowContext(ctx, `
-				SELECT id FROM ipsec_certificate_authorities
-				WHERE agent_id = $1 AND name = $2 AND id <> $3 LIMIT 1`,
-				targetAgentID, twinCAName, existing).Scan(&clash) != nil || clash == 0 {
+			if repository.NewIPSecSQL(db).FindCAByAgentAndNameExceptIDRow(ctx, targetAgentID, twinCAName, existing).Scan(&clash) != nil || clash == 0 {
 				if uerr := repo.RenameCertificateAuthority(ctx, existing, twinCAName); uerr == nil {
 					logger.Info("[TwinPKI] renamed cloned CA %d label %q -> %q (twin agent %s)",
 						existing, existingName, twinCAName, targetAgentID)
@@ -159,10 +156,7 @@ func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID
 		name = srcName
 	}
 	var clash int
-	if db.QueryRowContext(ctx, `
-		SELECT id FROM ipsec_certificate_authorities
-		WHERE agent_id = $1 AND name = $2 LIMIT 1`,
-		targetAgentID, name).Scan(&clash) == nil && clash != 0 {
+	if repository.NewIPSecSQL(db).FindCAIDByAgentAndNameRow(ctx, targetAgentID, name).Scan(&clash) == nil && clash != 0 {
 		name = fmt.Sprintf("%s (twin %d)", name, srcCAID)
 	}
 
@@ -171,19 +165,9 @@ func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID
 	// issued_at / expires_at / validity_days are copied verbatim — a
 	// clone CA missing those would later crash getIPSecCAByID, whose
 	// IssuedAt/ExpiresAt scan targets are non-nullable time.Time.
-	if err = db.QueryRowContext(ctx, `
-		INSERT INTO ipsec_certificate_authorities
-			(agent_id, name, description, ca_cert, ca_certificate, ca_key_encrypted, ca_serial,
-			 country, state, locality, organization, organizational_unit, common_name,
-			 key_type, key_size, digest, days_valid, validity_days, crl, crl_updated_at, crl_next_update,
-			 is_active, issued_at, expires_at, created_at, updated_at, created_by)
-		SELECT $1, $2, description, $5, $5, $3, ca_serial,
-			 country, state, locality, organization, organizational_unit, common_name,
-			 key_type, key_size, digest, days_valid, validity_days, crl, crl_updated_at, crl_next_update,
-			 is_active, issued_at, expires_at, NOW(), NOW(), created_by
-		FROM ipsec_certificate_authorities WHERE id = $4
-		RETURNING id`,
-		targetAgentID, name, tgtKey, srcCAID, caCertPEM).Scan(&caID); err != nil {
+	if err = repository.NewIPSecSQL(db).InsertCloneCertificateAuthorityRow(ctx,
+		targetAgentID, name, tgtKey, srcCAID, caCertPEM,
+	).Scan(&caID); err != nil {
 		return 0, "", "", "", fmt.Errorf("clone IPSec CA %d for agent %s: %w", srcCAID, targetAgentID, err)
 	}
 	logger.Info("[TwinPKI] cloned IPSec CA %d -> %d for agent %s (%q)", srcCAID, caID, targetAgentID, name)
@@ -198,14 +182,9 @@ func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID
 // reused.
 func (g *Gateway) cloneIPSecCertUnderCA(ctx context.Context, db *sql.DB, srcCertID, newCAID int) (certID int, certPEM, keyPEM, certType, commonName string, err error) {
 	var fp, srcStoredKey, srcAgentID string
-	if err = db.QueryRowContext(ctx, `
-		SELECT c.certificate_pem, COALESCE(c.private_key_encrypted, ''),
-		       c.certificate_type, c.common_name, COALESCE(c.fingerprint_sha256, ''),
-		       ca.agent_id
-		FROM ipsec_certificates c
-		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
-		WHERE c.id = $1`,
-		srcCertID).Scan(&certPEM, &srcStoredKey, &certType, &commonName, &fp, &srcAgentID); err != nil {
+	if err = repository.NewIPSecSQL(db).GetSourceIPSecCertForCloneRow(ctx, srcCertID).Scan(
+		&certPEM, &srcStoredKey, &certType, &commonName, &fp, &srcAgentID,
+	); err != nil {
 		return 0, "", "", "", "", fmt.Errorf("load source cert %d: %w", srcCertID, err)
 	}
 
@@ -221,36 +200,19 @@ func (g *Gateway) cloneIPSecCertUnderCA(ctx context.Context, db *sql.DB, srcCert
 	}
 	keyPEM = plainKey // returned plaintext is what the agent deploy needs
 
+	ipsecRepo := repository.NewIPSecSQL(db)
 	var existing int
 	if fp != "" {
-		_ = db.QueryRowContext(ctx, `
-			SELECT id FROM ipsec_certificates
-			WHERE ca_id = $1 AND fingerprint_sha256 = $2 LIMIT 1`,
-			newCAID, fp).Scan(&existing)
+		_ = ipsecRepo.FindIPSecCertByFingerprintRow(ctx, newCAID, fp).Scan(&existing)
 	}
 	if existing == 0 {
-		_ = db.QueryRowContext(ctx, `
-			SELECT id FROM ipsec_certificates
-			WHERE ca_id = $1 AND certificate_pem = $2 LIMIT 1`,
-			newCAID, certPEM).Scan(&existing)
+		_ = ipsecRepo.FindIPSecCertByPEMRow(ctx, newCAID, certPEM).Scan(&existing)
 	}
 	if existing != 0 {
 		return existing, certPEM, keyPEM, certType, commonName, nil
 	}
 
-	if err = db.QueryRowContext(ctx, `
-		INSERT INTO ipsec_certificates
-			(ca_id, certificate_type, common_name, organization, organizational_unit,
-			 certificate_pem, private_key_encrypted, serial_number, fingerprint_sha256,
-			 issued_at, expires_at, revoked, revoked_at, revocation_reason,
-			 created_at, created_by)
-		SELECT $1, certificate_type, common_name, organization, organizational_unit,
-			 certificate_pem, $2, serial_number, fingerprint_sha256,
-			 issued_at, expires_at, revoked, revoked_at, revocation_reason,
-			 NOW(), created_by
-		FROM ipsec_certificates WHERE id = $3
-		RETURNING id`,
-		newCAID, tgtStoredKey, srcCertID).Scan(&certID); err != nil {
+	if err = ipsecRepo.InsertCloneIPSecCertRow(ctx, newCAID, tgtStoredKey, srcCertID).Scan(&certID); err != nil {
 		return 0, "", "", "", "", fmt.Errorf("clone IPSec cert %d under CA %d: %w", srcCertID, newCAID, err)
 	}
 	logger.Info("[TwinPKI] cloned IPSec cert %d -> %d under CA %d (%s/%s)", srcCertID, certID, newCAID, certType, commonName)
@@ -283,10 +245,9 @@ func (g *Gateway) cloneIPSecCertUnderCA(ctx context.Context, db *sql.DB, srcCert
 func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, srcInterfaceID, targetInterfaceID int, targetAgentID string) error {
 	var srcCAID, srcLocalCertID sql.NullInt64
 	var srcIfaceName, srcLocalID sql.NullString
-	if err := db.QueryRowContext(ctx, `
-		SELECT ca_id, local_cert_id, interface_name, local_id
-		FROM ipsec_interfaces WHERE id = $1`,
-		srcInterfaceID).Scan(&srcCAID, &srcLocalCertID, &srcIfaceName, &srcLocalID); err != nil {
+	if err := repository.NewIPSecSQL(db).GetInterfacePKIRefsRow(ctx, srcInterfaceID).Scan(
+		&srcCAID, &srcLocalCertID, &srcIfaceName, &srcLocalID,
+	); err != nil {
 		return fmt.Errorf("load source interface PKI refs: %w", err)
 	}
 	if !srcCAID.Valid || srcCAID.Int64 == 0 {
@@ -298,9 +259,9 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 	// verbatim from source. The local_id is rewritten here so the
 	// freshly-issued server cert's SAN matches the new identity end-to-end.
 	var cloneIfaceName, cloneLocalIDStored sql.NullString
-	_ = db.QueryRowContext(ctx, `
-		SELECT interface_name, local_id FROM ipsec_interfaces WHERE id = $1`,
-		targetInterfaceID).Scan(&cloneIfaceName, &cloneLocalIDStored)
+	_ = repository.NewIPSecSQL(db).GetInterfaceNameAndLocalIDRow(ctx, targetInterfaceID).Scan(
+		&cloneIfaceName, &cloneLocalIDStored,
+	)
 	twinLocalID := deriveTwinLocalID(
 		nullStr(srcLocalID), nullStr(srcIfaceName), nullStr(cloneIfaceName))
 
@@ -327,9 +288,7 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 		// Resolve target agent's public_fqdn so the new cert validates
 		// against the same hostname the profile's RemoteAddress carries.
 		var publicFQDN sql.NullString
-		_ = db.QueryRowContext(ctx,
-			`SELECT public_fqdn FROM agent_configurations WHERE agent_id = $1`,
-			targetAgentID).Scan(&publicFQDN)
+		_ = repository.NewIPSecSQL(db).GetAgentPublicFQDNRow(ctx, targetAgentID).Scan(&publicFQDN)
 		id, cn, cerr := g.issueServerCertForTwin(
 			ctx, db, newCAID, nullStr(cloneIfaceName), twinLocalID, nullStr(publicFQDN))
 		if cerr != nil {
