@@ -138,6 +138,11 @@ type IPSecRepository interface {
 	// DeleteOverlayExit removes a single ipsec_overlay_exits row by id.
 	DeleteOverlayExit(ctx context.Context, exitID int) error
 
+	// SetEAPUserEncryptedPassword writes a pre-encrypted password blob to
+	// the ipsec_eap_users row. Does NOT encrypt; caller envelopes via
+	// key_material.go.
+	SetEAPUserEncryptedPassword(ctx context.Context, userID int, encryptedPassword string) error
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

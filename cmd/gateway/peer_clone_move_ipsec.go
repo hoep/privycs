@@ -315,7 +315,7 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 			continue
 		}
 		if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, u.pwd); re != u.pwd {
-			_, _ = db.ExecContext(ctx, `UPDATE ipsec_eap_users SET password_encrypted = $1 WHERE id = $2`, re, u.id)
+			_ = repository.NewIPSecSQL(db).SetEAPUserEncryptedPassword(ctx, u.id, re)
 		}
 	}
 }

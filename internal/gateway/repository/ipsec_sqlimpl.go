@@ -261,6 +261,18 @@ func (r *IPSecSQL) DeleteOverlayExit(ctx context.Context, exitID int) error {
 	return err
 }
 
+// SetEAPUserEncryptedPassword migrated from
+// cmd/gateway/peer_clone_move_ipsec.go's EAP re-encryption loop. SQL
+// preserved verbatim. Does NOT encrypt -- caller supplies an enveloped
+// blob.
+func (r *IPSecSQL) SetEAPUserEncryptedPassword(ctx context.Context, userID int, encryptedPassword string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_eap_users SET password_encrypted = $1 WHERE id = $2`,
+		encryptedPassword, userID,
+	)
+	return err
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {
