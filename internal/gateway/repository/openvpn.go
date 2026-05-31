@@ -1,6 +1,9 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // OpenVPNRepository abstracts SQL access against the OpenVPN subsystem
 // tables: openvpn_interfaces (31 source files in cmd/gateway), openvpn_peers,
@@ -87,4 +90,12 @@ type OpenVPNRepository interface {
 	// (0 or 1 in practice -- id is the primary key). Used by
 	// DetectClientType's fallback branch for non-overlay clients.
 	CountClientsByID(ctx context.Context, id int) (int, error)
+
+	// GetClientLastSeenAndCountry returns split_part(real_address, '/', 1)
+	// and the empty-string country pad for an openvpn_clients row.
+	// Used by the overlay-routing manager's getClientCountry helper as
+	// the second fallback in the WG -> OpenVPN -> IPSec chain. The
+	// shape mirrors WireGuardRepository.GetPeerLastSeenAndCountry so the
+	// caller can scan into the same sql.NullString pair.
+	GetClientLastSeenAndCountry(ctx context.Context, clientID int) (sql.NullString, sql.NullString, error)
 }

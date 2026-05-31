@@ -171,6 +171,14 @@ type IPSecRepository interface {
 	// shield branch.
 	CountOverlayConnectionsByID(ctx context.Context, id int) (int, error)
 
+	// GetConnectionLastSeenAndCountry returns COALESCE(remote_address, '')
+	// and the empty-string country pad for an ipsec_connections row.
+	// Used by the overlay-routing manager's getClientCountry helper as
+	// the third (last) fallback in the WG -> OpenVPN -> IPSec chain.
+	// Parallel shape to WireGuardRepository.GetPeerLastSeenAndCountry
+	// and OpenVPNRepository.GetClientLastSeenAndCountry.
+	GetConnectionLastSeenAndCountry(ctx context.Context, connID int) (sql.NullString, sql.NullString, error)
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

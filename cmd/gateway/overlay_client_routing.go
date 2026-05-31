@@ -205,32 +205,15 @@ func (m *OverlayClientRoutingManager) selectExitFromPool(
 func (m *OverlayClientRoutingManager) getClientCountry(ctx context.Context, clientPeerID int) string {
 	db := m.getDB()
 
-	var lastSeenIP sql.NullString
-	var storedCountry sql.NullString
-
 	// Try WireGuard peers first
-	err := db.QueryRowContext(ctx, `
-		SELECT last_seen_ip, client_country_code
-		FROM wireguard_peers
-		WHERE id = $1
-	`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
-
+	lastSeenIP, storedCountry, err := repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountry(ctx, clientPeerID)
 	if err != nil {
 		// Try OpenVPN clients
-		err = db.QueryRowContext(ctx, `
-			SELECT split_part(real_address, '/', 1), ''
-			FROM openvpn_clients
-			WHERE id = $1
-		`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, err = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountry(ctx, clientPeerID)
 	}
-
 	if err != nil {
 		// Try IPSec connections
-		_ = db.QueryRowContext(ctx, `
-			SELECT COALESCE(remote_address, ''), ''
-			FROM ipsec_connections
-			WHERE id = $1
-		`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, _ = repository.NewIPSecSQL(db).GetConnectionLastSeenAndCountry(ctx, clientPeerID)
 	}
 
 	// Try fresh GeoIP lookup

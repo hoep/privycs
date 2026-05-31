@@ -526,6 +526,19 @@ func (r *WireGuardSQL) InsertManualPeerRoutingRule(ctx context.Context, serverIn
 	return err
 }
 
+// GetPeerLastSeenAndCountry migrated from
+// cmd/gateway/overlay_client_routing.go's getClientCountry (WG branch).
+// SQL preserved verbatim.
+func (r *WireGuardSQL) GetPeerLastSeenAndCountry(ctx context.Context, peerID int) (sql.NullString, sql.NullString, error) {
+	var lastSeenIP, country sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT last_seen_ip, client_country_code
+		FROM wireguard_peers
+		WHERE id = $1
+	`, peerID).Scan(&lastSeenIP, &country)
+	return lastSeenIP, country, err
+}
+
 // UpsertRoundRobinRoutingRule migrated from
 // cmd/gateway/overlay_client_routing.go's SetRoundRobinConfig. SQL
 // preserved verbatim including:

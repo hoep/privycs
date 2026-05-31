@@ -324,6 +324,20 @@ func (r *IPSecSQL) CountOverlayConnectionsByID(ctx context.Context, id int) (int
 	return n, err
 }
 
+// GetConnectionLastSeenAndCountry migrated from
+// cmd/gateway/overlay_client_routing.go's getClientCountry (IPSec
+// branch). SQL preserved verbatim including the empty-string country
+// pad column and the COALESCE on remote_address.
+func (r *IPSecSQL) GetConnectionLastSeenAndCountry(ctx context.Context, connID int) (sql.NullString, sql.NullString, error) {
+	var lastSeenIP, country sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(remote_address, ''), ''
+		FROM ipsec_connections
+		WHERE id = $1
+	`, connID).Scan(&lastSeenIP, &country)
+	return lastSeenIP, country, err
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

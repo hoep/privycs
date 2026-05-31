@@ -259,4 +259,12 @@ type WireGuardRepository interface {
 	// (current_index, last_rotation) are reset to start the rotation
 	// over.
 	UpsertRoundRobinRoutingRule(ctx context.Context, serverInterfaceID, peerID int, region string, intervalSeconds int) error
+
+	// GetPeerLastSeenAndCountry returns the last_seen_ip and
+	// client_country_code columns for a wireguard_peers row. Used by
+	// the overlay-routing manager's getClientCountry helper to decide
+	// between a fresh GeoIP lookup and a stored country fallback.
+	// sql.ErrNoRows surfaces unchanged so the caller can fall through
+	// to the OpenVPN/IPSec lookups.
+	GetPeerLastSeenAndCountry(ctx context.Context, peerID int) (sql.NullString, sql.NullString, error)
 }

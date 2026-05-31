@@ -181,3 +181,17 @@ func (r *OpenVPNSQL) CountClientsByID(ctx context.Context, id int) (int, error) 
 	).Scan(&n)
 	return n, err
 }
+
+// GetClientLastSeenAndCountry migrated from
+// cmd/gateway/overlay_client_routing.go's getClientCountry (OpenVPN
+// branch). SQL preserved verbatim including the empty-string country
+// pad column.
+func (r *OpenVPNSQL) GetClientLastSeenAndCountry(ctx context.Context, clientID int) (sql.NullString, sql.NullString, error) {
+	var lastSeenIP, country sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT split_part(real_address, '/', 1), ''
+		FROM openvpn_clients
+		WHERE id = $1
+	`, clientID).Scan(&lastSeenIP, &country)
+	return lastSeenIP, country, err
+}
