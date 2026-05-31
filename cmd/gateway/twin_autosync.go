@@ -128,29 +128,21 @@ type twinEntity struct {
 // listTwinEntities returns the pairing keys for one interface, per
 // protocol (WG peers / OVPN clients / IPSec connections).
 func (g *Gateway) listTwinEntities(ctx context.Context, db *sql.DB, protocol string, interfaceID int) []twinEntity {
-	var q string
+	// Per-protocol enumeration: SQL preserved inside each repository
+	// so the table-scoped row shape and pending-deletion semantics
+	// live with the table. The protocol-switch stays here because the
+	// engine's policy (which protocol to enumerate for this twin)
+	// belongs to the worker, not the repository.
+	var rows *sql.Rows
+	var err error
 	switch protocol {
 	case "openvpn":
-		// Exclude in-flight deletes: the async two-phase handler marks
-		// pending_deletion before the agent confirms; counting such a
-		// row would re-fire the delete every reconcile. Match key is
-		// client_name (the per-interface unique name the clone path
-		// collision-checks on) — NOT common_name/name, which do not
-		// exist on openvpn_clients and made this query error out.
-		q = `SELECT id, COALESCE(client_name, ''), '' FROM openvpn_clients
-		      WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false`
+		rows, err = repository.NewOpenVPNSQL(db).ListTwinEntitiesByInterfaceRows(ctx, interfaceID)
 	case "ipsec":
-		// IPSec delete is synchronous (no pending flag) — once the
-		// handler returns the row is gone, so no exclusion is needed.
-		// Match key is connection_name; "name" is not a column and
-		// previously made this query error out (autosync saw zero
-		// connections and silently did nothing).
-		q = `SELECT id, COALESCE(connection_name, remote_id, ''), '' FROM ipsec_connections WHERE interface_id = $1`
+		rows, err = repository.NewIPSecSQL(db).ListTwinEntitiesByInterfaceRows(ctx, interfaceID)
 	default: // wireguard / amneziawg
-		q = `SELECT id, COALESCE(peer_name, ''), COALESCE(public_key, '') FROM wireguard_peers
-		      WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false`
+		rows, err = repository.NewWireGuardSQL(db).ListTwinEntitiesByInterfaceRows(ctx, interfaceID)
 	}
-	rows, err := db.QueryContext(ctx, q, interfaceID)
 	if err != nil {
 		return nil
 	}
@@ -390,50 +382,12 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 // it touches the row — and reports true — only on an actual divergence,
 // keeping a steady-state reconcile from triggering a needless re-deploy.
 func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, srcConnID, cloneConnID int) bool {
-	res, err := db.ExecContext(ctx, `
-		UPDATE ipsec_connections AS c SET
-			remote_id          = s.remote_id,
-			remote_id_type     = s.remote_id_type,
-			remote_address     = s.remote_address,
-			remote_port        = s.remote_port,
-			local_ts           = s.local_ts,
-			remote_ts          = s.remote_ts,
-			connection_type    = s.connection_type,
-			start_action       = s.start_action,
-			close_action       = s.close_action,
-			dpd_action         = s.dpd_action,
-			auth_method        = s.auth_method,
-			eap_identity       = s.eap_identity,
-			virtual_ip         = s.virtual_ip,
-			virtual_ip_ipv6    = s.virtual_ip_ipv6,
-			request_virtual_ip = s.request_virtual_ip,
-			peer_networks      = s.peer_networks,
-			updated_at         = now()
-		FROM ipsec_connections AS s
-		WHERE c.id = $1 AND s.id = $2 AND (
-			c.remote_id          IS DISTINCT FROM s.remote_id          OR
-			c.remote_id_type     IS DISTINCT FROM s.remote_id_type     OR
-			c.remote_address     IS DISTINCT FROM s.remote_address     OR
-			c.remote_port        IS DISTINCT FROM s.remote_port        OR
-			c.local_ts           IS DISTINCT FROM s.local_ts           OR
-			c.remote_ts          IS DISTINCT FROM s.remote_ts          OR
-			c.connection_type    IS DISTINCT FROM s.connection_type    OR
-			c.start_action       IS DISTINCT FROM s.start_action       OR
-			c.close_action       IS DISTINCT FROM s.close_action       OR
-			c.dpd_action         IS DISTINCT FROM s.dpd_action         OR
-			c.auth_method        IS DISTINCT FROM s.auth_method        OR
-			c.eap_identity       IS DISTINCT FROM s.eap_identity       OR
-			c.virtual_ip         IS DISTINCT FROM s.virtual_ip         OR
-			c.virtual_ip_ipv6    IS DISTINCT FROM s.virtual_ip_ipv6    OR
-			c.request_virtual_ip IS DISTINCT FROM s.request_virtual_ip OR
-			c.peer_networks      IS DISTINCT FROM s.peer_networks
-		)`, cloneConnID, srcConnID)
+	changed, err := repository.NewIPSecSQL(db).SyncConnectionFieldsToClone(ctx, srcConnID, cloneConnID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] IPSec connection field sync %d->%d failed: %v", srcConnID, cloneConnID, err)
 		return false
 	}
-	n, _ := res.RowsAffected()
-	return n > 0
+	return changed
 }
 
 // syncIPSecInterfaceFields copies the source IPSec interface's syncable
@@ -443,44 +397,12 @@ func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, src
 // synced — the clone keeps its own re-homed identity. Guarded by
 // IS DISTINCT FROM: returns true only when a field actually diverged.
 func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcID, cloneID int) bool {
-	res, err := db.ExecContext(ctx, `
-		UPDATE ipsec_interfaces AS c SET
-			auth_method       = s.auth_method,
-			ike_proposals     = s.ike_proposals,
-			esp_proposals     = s.esp_proposals,
-			ike_lifetime      = s.ike_lifetime,
-			child_sa_lifetime = s.child_sa_lifetime,
-			rekey_margin      = s.rekey_margin,
-			rekey_fuzz        = s.rekey_fuzz,
-			dpd_delay         = s.dpd_delay,
-			dpd_timeout       = s.dpd_timeout,
-			nat_traversal     = s.nat_traversal,
-			push_dns          = s.push_dns,
-			push_routes       = s.push_routes,
-			psk_encrypted     = s.psk_encrypted,
-			updated_at        = now()
-		FROM ipsec_interfaces AS s
-		WHERE c.id = $1 AND s.id = $2 AND (
-			c.auth_method       IS DISTINCT FROM s.auth_method       OR
-			c.ike_proposals     IS DISTINCT FROM s.ike_proposals     OR
-			c.esp_proposals     IS DISTINCT FROM s.esp_proposals     OR
-			c.ike_lifetime      IS DISTINCT FROM s.ike_lifetime      OR
-			c.child_sa_lifetime IS DISTINCT FROM s.child_sa_lifetime OR
-			c.rekey_margin      IS DISTINCT FROM s.rekey_margin      OR
-			c.rekey_fuzz        IS DISTINCT FROM s.rekey_fuzz        OR
-			c.dpd_delay         IS DISTINCT FROM s.dpd_delay         OR
-			c.dpd_timeout       IS DISTINCT FROM s.dpd_timeout       OR
-			c.nat_traversal     IS DISTINCT FROM s.nat_traversal     OR
-			c.push_dns          IS DISTINCT FROM s.push_dns          OR
-			c.push_routes       IS DISTINCT FROM s.push_routes       OR
-			c.psk_encrypted     IS DISTINCT FROM s.psk_encrypted
-		)`, cloneID, srcID)
+	changed, err := repository.NewIPSecSQL(db).SyncInterfaceFieldsToClone(ctx, srcID, cloneID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] IPSec interface field sync %d->%d failed: %v", srcID, cloneID, err)
 		return false
 	}
-	n, _ := res.RowsAffected()
-	return n > 0
+	return changed
 }
 
 // syncOpenVPNClientFields copies the source OpenVPN client's syncable
@@ -512,46 +434,12 @@ func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcI
 // diverged. NULL-safe (text[] columns + nullable timestamps + nullable
 // strings all handled by IS DISTINCT FROM).
 func (g *Gateway) syncOpenVPNClientFields(ctx context.Context, db *sql.DB, srcClientID, cloneClientID int) bool {
-	res, err := db.ExecContext(ctx, `
-		UPDATE openvpn_clients AS c SET
-			push_routes               = s.push_routes,
-			iroute                    = s.iroute,
-			ccd_config                = s.ccd_config,
-			push_reset                = s.push_reset,
-			ifconfig_push_netmask     = s.ifconfig_push_netmask,
-			persistent_tunnel         = s.persistent_tunnel,
-			user_id                   = s.user_id,
-			client_country_code       = s.client_country_code,
-			client_type               = s.client_type,
-			static_ip                 = s.static_ip,
-			expires_at                = s.expires_at,
-			certificate_revoked       = s.certificate_revoked,
-			certificate_revoked_at    = s.certificate_revoked_at,
-			certificate_revoked_reason = s.certificate_revoked_reason,
-			updated_at                = now()
-		FROM openvpn_clients AS s
-		WHERE c.id = $1 AND s.id = $2 AND (
-			c.push_routes               IS DISTINCT FROM s.push_routes               OR
-			c.iroute                    IS DISTINCT FROM s.iroute                    OR
-			c.ccd_config                IS DISTINCT FROM s.ccd_config                OR
-			c.push_reset                IS DISTINCT FROM s.push_reset                OR
-			c.ifconfig_push_netmask     IS DISTINCT FROM s.ifconfig_push_netmask     OR
-			c.persistent_tunnel         IS DISTINCT FROM s.persistent_tunnel         OR
-			c.user_id                   IS DISTINCT FROM s.user_id                   OR
-			c.client_country_code       IS DISTINCT FROM s.client_country_code       OR
-			c.client_type               IS DISTINCT FROM s.client_type               OR
-			c.static_ip                 IS DISTINCT FROM s.static_ip                 OR
-			c.expires_at                IS DISTINCT FROM s.expires_at                OR
-			c.certificate_revoked       IS DISTINCT FROM s.certificate_revoked       OR
-			c.certificate_revoked_at    IS DISTINCT FROM s.certificate_revoked_at    OR
-			c.certificate_revoked_reason IS DISTINCT FROM s.certificate_revoked_reason
-		)`, cloneClientID, srcClientID)
+	changed, err := repository.NewOpenVPNSQL(db).SyncClientFieldsToClone(ctx, srcClientID, cloneClientID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] OpenVPN client field sync %d->%d failed: %v", srcClientID, cloneClientID, err)
 		return false
 	}
-	n, _ := res.RowsAffected()
-	return n > 0
+	return changed
 }
 
 // propagateOpenVPNClientCertToTwins copies a freshly-issued client cert

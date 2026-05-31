@@ -283,4 +283,27 @@ type OpenVPNRepository interface {
 	// OR a round_robin rule whose last rotation is older than 5
 	// minutes.
 	OverlayClientsNeedingRotationRows(ctx context.Context) (*sql.Rows, error)
+
+	// ListTwinEntitiesByInterfaceRows returns *sql.Rows for the
+	// per-interface entity enumeration used by twin_autosync.go's
+	// listTwinEntities (openvpn branch). Three-column projection:
+	// (id, client_name, ''). The empty third column preserves the
+	// (id, name, pub) shape shared across protocols even though
+	// OpenVPN has no public-key match key. Excludes rows with
+	// pending_deletion=true to avoid re-firing the delete on
+	// every reconcile while the async two-phase delete is in flight.
+	ListTwinEntitiesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
+
+	// SyncClientFieldsToClone copies the source openvpn_clients row's
+	// syncable per-client configuration onto a matched clone client.
+	// IS-DISTINCT-FROM-guarded -- returns (changed, error) where
+	// changed == (RowsAffected > 0). Synced columns: push_routes,
+	// iroute, ccd_config, push_reset, ifconfig_push_netmask,
+	// persistent_tunnel, user_id, client_country_code, client_type,
+	// static_ip, expires_at, certificate_revoked,
+	// certificate_revoked_at, certificate_revoked_reason. Excluded:
+	// assigned IPs, certificate_pem/private_key (clone-side PKI),
+	// runtime stats, interface_id/client_name/id (match-key / clone
+	// identity).
+	SyncClientFieldsToClone(ctx context.Context, srcClientID, cloneClientID int) (bool, error)
 }

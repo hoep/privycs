@@ -1533,3 +1533,16 @@ func (r *WireGuardSQL) UpsertRoundRobinRoutingRule(ctx context.Context, serverIn
 	`, serverInterfaceID, peerID, region, intervalSeconds)
 	return err
 }
+
+// ListTwinEntitiesByInterfaceRows migrated from
+// cmd/gateway/twin_autosync.go's listTwinEntities (wireguard /
+// amneziawg default branch). SQL preserved verbatim. Returns the
+// three-column (id, peer_name, public_key) projection where
+// public_key feeds matchTwinEntity's secondary match path used when
+// peer_name doesn't line up.
+func (r *WireGuardSQL) ListTwinEntitiesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, COALESCE(peer_name, ''), COALESCE(public_key, '') FROM wireguard_peers
+		 WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false
+	`, interfaceID)
+}

@@ -617,4 +617,14 @@ type WireGuardRepository interface {
 	// round_robin_current_index -- the geo policy doesn't advance an
 	// index.
 	SetRoutingRuleExitAndRotation(ctx context.Context, exitPeerID, ruleID int) error
+
+	// ListTwinEntitiesByInterfaceRows returns *sql.Rows for the
+	// per-interface entity enumeration used by twin_autosync.go's
+	// listTwinEntities (wireguard/amneziawg branch). Three-column
+	// projection: (id, peer_name, public_key). Public key is the
+	// secondary match key (after peer_name) the matchTwinEntity
+	// fallback uses. Excludes rows with pending_deletion=true to
+	// avoid re-firing the delete on every reconcile while the async
+	// two-phase delete is in flight.
+	ListTwinEntitiesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
 }

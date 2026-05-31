@@ -724,3 +724,61 @@ func (r *OpenVPNSQL) AllOverlayExitsForUIRows(ctx context.Context, agentID strin
 		ORDER BY e.exit_name ASC
 	`, agentID)
 }
+
+// ListTwinEntitiesByInterfaceRows migrated from
+// cmd/gateway/twin_autosync.go's listTwinEntities (openvpn branch).
+// SQL preserved verbatim. The empty third-column literal keeps the
+// row shape (id, name, pub) consistent across protocols even though
+// OpenVPN has no public-key match key.
+func (r *OpenVPNSQL) ListTwinEntitiesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, COALESCE(client_name, ''), '' FROM openvpn_clients
+		 WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false
+	`, interfaceID)
+}
+
+// SyncClientFieldsToClone migrated from
+// cmd/gateway/twin_autosync.go's syncOpenVPNClientFields. SQL
+// preserved verbatim including all 14 IS DISTINCT FROM guard
+// expressions.
+func (r *OpenVPNSQL) SyncClientFieldsToClone(ctx context.Context, srcClientID, cloneClientID int) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_clients AS c SET
+			push_routes               = s.push_routes,
+			iroute                    = s.iroute,
+			ccd_config                = s.ccd_config,
+			push_reset                = s.push_reset,
+			ifconfig_push_netmask     = s.ifconfig_push_netmask,
+			persistent_tunnel         = s.persistent_tunnel,
+			user_id                   = s.user_id,
+			client_country_code       = s.client_country_code,
+			client_type               = s.client_type,
+			static_ip                 = s.static_ip,
+			expires_at                = s.expires_at,
+			certificate_revoked       = s.certificate_revoked,
+			certificate_revoked_at    = s.certificate_revoked_at,
+			certificate_revoked_reason = s.certificate_revoked_reason,
+			updated_at                = now()
+		FROM openvpn_clients AS s
+		WHERE c.id = $1 AND s.id = $2 AND (
+			c.push_routes               IS DISTINCT FROM s.push_routes               OR
+			c.iroute                    IS DISTINCT FROM s.iroute                    OR
+			c.ccd_config                IS DISTINCT FROM s.ccd_config                OR
+			c.push_reset                IS DISTINCT FROM s.push_reset                OR
+			c.ifconfig_push_netmask     IS DISTINCT FROM s.ifconfig_push_netmask     OR
+			c.persistent_tunnel         IS DISTINCT FROM s.persistent_tunnel         OR
+			c.user_id                   IS DISTINCT FROM s.user_id                   OR
+			c.client_country_code       IS DISTINCT FROM s.client_country_code       OR
+			c.client_type               IS DISTINCT FROM s.client_type               OR
+			c.static_ip                 IS DISTINCT FROM s.static_ip                 OR
+			c.expires_at                IS DISTINCT FROM s.expires_at                OR
+			c.certificate_revoked       IS DISTINCT FROM s.certificate_revoked       OR
+			c.certificate_revoked_at    IS DISTINCT FROM s.certificate_revoked_at    OR
+			c.certificate_revoked_reason IS DISTINCT FROM s.certificate_revoked_reason
+		)`, cloneClientID, srcClientID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}

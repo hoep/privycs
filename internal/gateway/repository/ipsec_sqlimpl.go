@@ -1248,3 +1248,109 @@ func (r *IPSecSQL) UpdateInterfacePartial(ctx context.Context, args ...interface
 		WHERE id = $1
 	`, args...)
 }
+
+// ListTwinEntitiesByInterfaceRows migrated from
+// cmd/gateway/twin_autosync.go's listTwinEntities (ipsec branch).
+// SQL preserved verbatim. The COALESCE on the name column matches
+// IPSec's "connection_name or remote_id" identity precedence; the
+// empty third-column literal keeps the row shape consistent across
+// protocols.
+func (r *IPSecSQL) ListTwinEntitiesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, COALESCE(connection_name, remote_id, ''), '' FROM ipsec_connections WHERE interface_id = $1
+	`, interfaceID)
+}
+
+// SyncConnectionFieldsToClone migrated from
+// cmd/gateway/twin_autosync.go's syncIPSecConnectionFields. SQL
+// preserved verbatim including all 16 IS DISTINCT FROM guard
+// expressions.
+func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, cloneConnID int) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE ipsec_connections AS c SET
+			remote_id          = s.remote_id,
+			remote_id_type     = s.remote_id_type,
+			remote_address     = s.remote_address,
+			remote_port        = s.remote_port,
+			local_ts           = s.local_ts,
+			remote_ts          = s.remote_ts,
+			connection_type    = s.connection_type,
+			start_action       = s.start_action,
+			close_action       = s.close_action,
+			dpd_action         = s.dpd_action,
+			auth_method        = s.auth_method,
+			eap_identity       = s.eap_identity,
+			virtual_ip         = s.virtual_ip,
+			virtual_ip_ipv6    = s.virtual_ip_ipv6,
+			request_virtual_ip = s.request_virtual_ip,
+			peer_networks      = s.peer_networks,
+			updated_at         = now()
+		FROM ipsec_connections AS s
+		WHERE c.id = $1 AND s.id = $2 AND (
+			c.remote_id          IS DISTINCT FROM s.remote_id          OR
+			c.remote_id_type     IS DISTINCT FROM s.remote_id_type     OR
+			c.remote_address     IS DISTINCT FROM s.remote_address     OR
+			c.remote_port        IS DISTINCT FROM s.remote_port        OR
+			c.local_ts           IS DISTINCT FROM s.local_ts           OR
+			c.remote_ts          IS DISTINCT FROM s.remote_ts          OR
+			c.connection_type    IS DISTINCT FROM s.connection_type    OR
+			c.start_action       IS DISTINCT FROM s.start_action       OR
+			c.close_action       IS DISTINCT FROM s.close_action       OR
+			c.dpd_action         IS DISTINCT FROM s.dpd_action         OR
+			c.auth_method        IS DISTINCT FROM s.auth_method        OR
+			c.eap_identity       IS DISTINCT FROM s.eap_identity       OR
+			c.virtual_ip         IS DISTINCT FROM s.virtual_ip         OR
+			c.virtual_ip_ipv6    IS DISTINCT FROM s.virtual_ip_ipv6    OR
+			c.request_virtual_ip IS DISTINCT FROM s.request_virtual_ip OR
+			c.peer_networks      IS DISTINCT FROM s.peer_networks
+		)`, cloneConnID, srcConnID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// SyncInterfaceFieldsToClone migrated from
+// cmd/gateway/twin_autosync.go's syncIPSecInterfaceFields. SQL
+// preserved verbatim including all 13 IS DISTINCT FROM guard
+// expressions.
+func (r *IPSecSQL) SyncInterfaceFieldsToClone(ctx context.Context, srcID, cloneID int) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE ipsec_interfaces AS c SET
+			auth_method       = s.auth_method,
+			ike_proposals     = s.ike_proposals,
+			esp_proposals     = s.esp_proposals,
+			ike_lifetime      = s.ike_lifetime,
+			child_sa_lifetime = s.child_sa_lifetime,
+			rekey_margin      = s.rekey_margin,
+			rekey_fuzz        = s.rekey_fuzz,
+			dpd_delay         = s.dpd_delay,
+			dpd_timeout       = s.dpd_timeout,
+			nat_traversal     = s.nat_traversal,
+			push_dns          = s.push_dns,
+			push_routes       = s.push_routes,
+			psk_encrypted     = s.psk_encrypted,
+			updated_at        = now()
+		FROM ipsec_interfaces AS s
+		WHERE c.id = $1 AND s.id = $2 AND (
+			c.auth_method       IS DISTINCT FROM s.auth_method       OR
+			c.ike_proposals     IS DISTINCT FROM s.ike_proposals     OR
+			c.esp_proposals     IS DISTINCT FROM s.esp_proposals     OR
+			c.ike_lifetime      IS DISTINCT FROM s.ike_lifetime      OR
+			c.child_sa_lifetime IS DISTINCT FROM s.child_sa_lifetime OR
+			c.rekey_margin      IS DISTINCT FROM s.rekey_margin      OR
+			c.rekey_fuzz        IS DISTINCT FROM s.rekey_fuzz        OR
+			c.dpd_delay         IS DISTINCT FROM s.dpd_delay         OR
+			c.dpd_timeout       IS DISTINCT FROM s.dpd_timeout       OR
+			c.nat_traversal     IS DISTINCT FROM s.nat_traversal     OR
+			c.push_dns          IS DISTINCT FROM s.push_dns          OR
+			c.push_routes       IS DISTINCT FROM s.push_routes       OR
+			c.psk_encrypted     IS DISTINCT FROM s.psk_encrypted
+		)`, cloneID, srcID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}

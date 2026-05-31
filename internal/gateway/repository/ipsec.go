@@ -557,6 +557,36 @@ type IPSecRepository interface {
 	// agent_configurations row that owns the interface. Used by the
 	// iOS mobileconfig builder.
 	GetInterfaceDNSServers(ctx context.Context, interfaceName string) (InterfaceDNSServers, error)
+
+	// ListTwinEntitiesByInterfaceRows returns *sql.Rows for the
+	// per-interface entity enumeration used by twin_autosync.go's
+	// listTwinEntities (ipsec branch). Three-column projection:
+	// (id, COALESCE(connection_name, remote_id, ''), ''). The empty
+	// third column preserves the (id, name, pub) shape shared across
+	// protocols. IPSec delete is synchronous (no pending_deletion
+	// flag) so no exclusion filter is needed -- once the handler
+	// returns the row is already gone.
+	ListTwinEntitiesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
+
+	// SyncConnectionFieldsToClone copies the source ipsec_connections
+	// row's syncable (non-secret, non-identity) fields onto a matched
+	// clone connection. The UPDATE is IS-DISTINCT-FROM-guarded so the
+	// row -- and the returned rows-affected -- only change on an
+	// actual divergence, keeping a steady-state reconcile from
+	// triggering a needless re-deploy. Returns (changed, error)
+	// where changed == (RowsAffected > 0). Excluded fields:
+	// connection_name (match key), remote_cert_id (clone owns its
+	// own mirrored cert), psk/eap secrets (agent-key sealed), user_id.
+	SyncConnectionFieldsToClone(ctx context.Context, srcConnID, cloneConnID int) (bool, error)
+
+	// SyncInterfaceFieldsToClone copies the source ipsec_interfaces
+	// row's syncable crypto/timing config onto a matched clone
+	// interface. IS-DISTINCT-FROM-guarded. Returns (changed, error)
+	// where changed == (RowsAffected > 0). Agent-/network-/PKI-
+	// specific columns (agent_id, interface_name, listen addrs,
+	// virtual_ip_pool, ca_id, local_cert_id, local_id) are NOT
+	// synced -- the clone keeps its own re-homed identity.
+	SyncInterfaceFieldsToClone(ctx context.Context, srcID, cloneID int) (bool, error)
 }
 
 // InterfaceDNSServers groups the four sql.NullString return fields from
