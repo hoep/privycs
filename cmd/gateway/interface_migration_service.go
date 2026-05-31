@@ -294,9 +294,7 @@ func (ms *MigrationService) previewWireguard(ctx context.Context, db *sql.DB, re
 		WHERE wp.interface_id = $1`, req.InterfaceID).Scan(&routingRulesCount)
 
 	// Check overlay provider link
-	var overlayProviderID sql.NullInt64
-	_ = db.QueryRowContext(ctx, `SELECT overlay_provider_interface_id FROM wireguard_interfaces WHERE id = $1`,
-		req.InterfaceID).Scan(&overlayProviderID)
+	overlayProviderID, _ := repository.NewWireGuardSQL(db).GetInterfaceOverlayProviderID(ctx, req.InterfaceID)
 
 	// Check port conflicts on target
 	targetPort := port
@@ -304,9 +302,7 @@ func (ms *MigrationService) previewWireguard(ctx context.Context, db *sql.DB, re
 		targetPort = req.PortOverride
 	}
 	var conflicts []MigrationConflict
-	var portConflict int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port = $2`,
-		req.TargetAgentID, targetPort).Scan(&portConflict)
+	portConflict, _ := repository.NewWireGuardSQL(db).CountInterfacesOnAgentByPort(ctx, req.TargetAgentID, targetPort)
 	if portConflict > 0 {
 		nextPort := ms.findNextFreePort(db, req.TargetAgentID, targetPort)
 		conflicts = append(conflicts, MigrationConflict{
@@ -317,9 +313,7 @@ func (ms *MigrationService) previewWireguard(ctx context.Context, db *sql.DB, re
 	}
 
 	// Check name conflicts
-	var nameConflict int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2`,
-		req.TargetAgentID, name).Scan(&nameConflict)
+	nameConflict, _ := repository.NewWireGuardSQL(db).CountInterfacesOnAgentByName(ctx, req.TargetAgentID, name)
 	if nameConflict > 0 {
 		conflicts = append(conflicts, MigrationConflict{
 			Type:    "name",

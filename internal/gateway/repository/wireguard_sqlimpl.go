@@ -180,3 +180,36 @@ func (r *WireGuardSQL) GetInterfaceName(ctx context.Context, ifaceID int) (strin
 	).Scan(&name)
 	return name, err
 }
+
+// GetInterfaceOverlayProviderID migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceOverlayProviderID(ctx context.Context, ifaceID int) (sql.NullInt64, error) {
+	var id sql.NullInt64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT overlay_provider_interface_id FROM wireguard_interfaces WHERE id = $1`,
+		ifaceID,
+	).Scan(&id)
+	return id, err
+}
+
+// CountInterfacesOnAgentByPort migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim.
+func (r *WireGuardSQL) CountInterfacesOnAgentByPort(ctx context.Context, agentID string, port int) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port = $2`,
+		agentID, port,
+	).Scan(&n)
+	return n, err
+}
+
+// CountInterfacesOnAgentByName migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim.
+func (r *WireGuardSQL) CountInterfacesOnAgentByName(ctx context.Context, agentID, name string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2`,
+		agentID, name,
+	).Scan(&n)
+	return n, err
+}

@@ -90,4 +90,18 @@ type WireGuardRepository interface {
 	// during twin/clone to derive the source name for PostUp/PostDown
 	// rule rewrites.
 	GetInterfaceName(ctx context.Context, ifaceID int) (string, error)
+
+	// GetInterfaceOverlayProviderID returns the
+	// overlay_provider_interface_id column. Sets Valid=false on NULL.
+	GetInterfaceOverlayProviderID(ctx context.Context, ifaceID int) (sql.NullInt64, error)
+
+	// CountInterfacesOnAgentByPort returns COUNT(*) of interfaces on the
+	// given agent that already use the listen_port. Used by the migration
+	// service's port-conflict detection.
+	CountInterfacesOnAgentByPort(ctx context.Context, agentID string, port int) (int, error)
+
+	// CountInterfacesOnAgentByName returns COUNT(*) of interfaces on the
+	// given agent that already use the interface_name. Used by the
+	// migration service's name-conflict detection.
+	CountInterfacesOnAgentByName(ctx context.Context, agentID, name string) (int, error)
 }
