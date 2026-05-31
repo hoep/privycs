@@ -1,6 +1,9 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // ShieldProviderLinkRepository covers SQL against
 // overlay_shield_provider_links -- the table that tracks
@@ -38,4 +41,89 @@ type ShieldProviderLinkRepository interface {
 	// Both inline call sites (link create handler + integration helper)
 	// fall back to 6000 on error -- the caller continues that pattern.
 	NextRoutingTableNumber(ctx context.Context) (int, error)
+
+	// GetShieldInterfaceInfoWGRow returns *sql.Row with the 4-column
+	// projection (id, interface_name, agent_id, address) for a
+	// wireguard_interfaces row constrained to interface_role =
+	// 'overlay_clients'. Used by ShieldProviderLinkManager.
+	// getShieldInterfaceInfo's WG branch. Pattern-D row-handoff.
+	GetShieldInterfaceInfoWGRow(ctx context.Context, interfaceID int) *sql.Row
+
+	// GetShieldInterfaceInfoOVPNRow returns *sql.Row with the
+	// 4-column projection (id, interface_name, agent_id,
+	// network_address::TEXT) for an openvpn_overlay_clients row
+	// constrained to enabled=true. The :: TEXT cast preserves
+	// CIDR-printing of an inet column. Pattern-D row-handoff.
+	GetShieldInterfaceInfoOVPNRow(ctx context.Context, interfaceID int) *sql.Row
+
+	// GetShieldInterfaceInfoOVPNLegacyRow returns *sql.Row with the
+	// 4-column projection (id, interface_name, agent_id,
+	// server_network) for an openvpn_interfaces row constrained to
+	// interface_role = 'overlay_clients'. Distinct from
+	// GetShieldInterfaceInfoOVPNRow because it's the legacy
+	// fallback for OpenVPN setups that pre-date the dedicated
+	// openvpn_overlay_clients table. Pattern-D row-handoff.
+	GetShieldInterfaceInfoOVPNLegacyRow(ctx context.Context, interfaceID int) *sql.Row
+
+	// GetProviderInfoWGRow returns *sql.Row with the 12-column
+	// projection used by ShieldProviderLinkManager.getProviderInfo's
+	// WG branch. The trailing COALESCE(wp.interface_id, 0) supplies
+	// the WG-specific interface_id (0 when the join hits a non-WG
+	// or detached peer). Pattern-D row-handoff.
+	GetProviderInfoWGRow(ctx context.Context, providerType string, providerID int) *sql.Row
+
+	// GetProviderInfoNonWGRow returns *sql.Row with the 11-column
+	// projection used by ShieldProviderLinkManager.getProviderInfo's
+	// non-WG branch. Same as the WG branch minus the WG-specific
+	// interface_id column (the LEFT JOIN to wireguard_peers makes
+	// no sense for OpenVPN providers). Pattern-D row-handoff.
+	GetProviderInfoNonWGRow(ctx context.Context, providerType string, providerID int) *sql.Row
+
+	// InsertLinkRow returns *sql.Row from
+	// INSERT INTO overlay_shield_provider_links (...) RETURNING id.
+	// Inserts the 17 link columns with literal link_status='pending'.
+	// Pattern-D so the caller scans the RETURNING id into its local
+	// linkID. The variadic-style positional signature mirrors the
+	// existing handler's parameter order verbatim.
+	InsertLinkRow(ctx context.Context, shieldInterfaceID int, shieldInterfaceType, shieldInterfaceName, shieldAgentID, shieldClientSubnet, providerType, providerAgentID string, providerWGPeerID, providerWGInterfaceID, providerOvpnExitID sql.NullInt64, providerNamespace, providerVethHost, providerVethNs, providerVethHostIP, providerVethNsIP, providerTunnelDevice string, routingTableBase int) *sql.Row
+
+	// GetLinkByIDRow returns *sql.Row with the 17-column projection
+	// used by ShieldProviderLinkManager.getLinkByID for operations
+	// against an existing link (activate / deactivate paths). The
+	// projection includes routing_priority -- distinct from the
+	// list-handler projection which omits it. Pattern-D row-handoff.
+	GetLinkByIDRow(ctx context.Context, linkID int) *sql.Row
+
+	// UpdateLinkStatusAndError sets link_status + last_error
+	// (NULLIF-blanked) + updated_at on an existing link row. Used
+	// by ShieldProviderLinkManager.updateLinkStatus to capture
+	// post-agent-action state transitions. Distinct from
+	// MarkLinkActive / MarkLinkInactive because those also reset
+	// the rule-count columns -- this method touches only the
+	// status + error pair.
+	UpdateLinkStatusAndError(ctx context.Context, status, lastError string, linkID int) error
+
+	// ListOpenVPNClientPushRoutesRows returns *sql.Rows with the
+	// single-column push_routes text[] projection for an
+	// openvpn_clients interface, filtered to rows that have a
+	// non-NULL non-empty array. Used by
+	// ShieldProviderLinkManager.getBypassNetworks's openvpn
+	// branch. Pattern-D row-handoff so the caller pq-scans into
+	// its own []string.
+	ListOpenVPNClientPushRoutesRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
+
+	// ListWireGuardPeerServerNetworksRows returns *sql.Rows with
+	// the single-column server_networks text[] projection for a
+	// wireguard_peers interface, filtered to rows that have a
+	// non-NULL non-empty array. Used by
+	// ShieldProviderLinkManager.getBypassNetworks's wireguard
+	// branch. Pattern-D row-handoff.
+	ListWireGuardPeerServerNetworksRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
+
+	// ListActiveLinksByInterfaceRows returns *sql.Rows with the
+	// 3-column (id, shield_agent_id, shield_client_subnet)
+	// projection for active shield-provider links on a given
+	// (shield_interface_id, shield_interface_type) pair. Used by
+	// TriggerShieldBypassNetworkUpdate. Pattern-D row-handoff.
+	ListActiveLinksByInterfaceRows(ctx context.Context, interfaceID int, interfaceType string) (*sql.Rows, error)
 }
