@@ -539,6 +539,21 @@ func (r *WireGuardSQL) GetPeerLastSeenAndCountry(ctx context.Context, peerID int
 	return lastSeenIP, country, err
 }
 
+// SetPeerGeoInfoWithoutIP migrated from
+// cmd/gateway/overlay_client_routing.go's selectGeoExit (refresh-on-
+// GeoIP-change branch). SQL preserved verbatim, 4-column SET WITHOUT
+// last_seen_ip (the calling code only refreshes the country/city/
+// lat/lon when GeoIP differs from stored).
+func (r *WireGuardSQL) SetPeerGeoInfoWithoutIP(ctx context.Context, peerID int, countryCode, city string, latitude, longitude float64) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET client_country_code = $1, client_city = $2,
+		    client_latitude = $3, client_longitude = $4
+		WHERE id = $5
+	`, countryCode, city, latitude, longitude, peerID)
+	return err
+}
+
 // UpsertRoundRobinRoutingRule migrated from
 // cmd/gateway/overlay_client_routing.go's SetRoundRobinConfig. SQL
 // preserved verbatim including:

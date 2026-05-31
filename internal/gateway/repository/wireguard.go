@@ -267,4 +267,14 @@ type WireGuardRepository interface {
 	// sql.ErrNoRows surfaces unchanged so the caller can fall through
 	// to the OpenVPN/IPSec lookups.
 	GetPeerLastSeenAndCountry(ctx context.Context, peerID int) (sql.NullString, sql.NullString, error)
+
+	// SetPeerGeoInfoWithoutIP updates the 4-column geo block on a
+	// wireguard_peers row WITHOUT touching last_seen_ip
+	// (client_country_code, client_city, client_latitude,
+	// client_longitude). Used by selectGeoExit's "refresh stored geo on
+	// fresh GeoIP lookup" path where the last_seen_ip is already
+	// current. Distinct from SetPeerGeoInfo which also writes
+	// last_seen_ip; pure-move preserves the byte-level difference
+	// rather than collapsing the two through a CASE.
+	SetPeerGeoInfoWithoutIP(ctx context.Context, peerID int, countryCode, city string, latitude, longitude float64) error
 }

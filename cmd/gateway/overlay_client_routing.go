@@ -275,32 +275,17 @@ func (m *OverlayClientRoutingManager) selectGeoExit(
 
 	// Get client's last seen IP and stored country
 	// Try WireGuard peers first, then OpenVPN clients
-	var lastSeenIP sql.NullString
-	var storedCountry sql.NullString
 	var clientProtocol string
 
-	err := db.QueryRowContext(ctx, `
-		SELECT last_seen_ip, client_country_code
-		FROM wireguard_peers
-		WHERE id = $1
-	`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
-
+	lastSeenIP, storedCountry, err := repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountry(ctx, clientPeerID)
 	if err == sql.ErrNoRows {
 		// Try OpenVPN clients - use real_address for geolocation
-		err = db.QueryRowContext(ctx, `
-			SELECT split_part(real_address, '/', 1), ''
-			FROM openvpn_clients
-			WHERE id = $1
-		`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, err = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountry(ctx, clientPeerID)
 		if err == nil {
 			clientProtocol = "openvpn"
 		} else if err == sql.ErrNoRows {
 			// Try IPSec connections - use remote_address for geolocation
-			err = db.QueryRowContext(ctx, `
-				SELECT COALESCE(remote_address, ''), ''
-				FROM ipsec_connections
-				WHERE id = $1
-			`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+			lastSeenIP, storedCountry, err = repository.NewIPSecSQL(db).GetConnectionLastSeenAndCountry(ctx, clientPeerID)
 			if err == nil {
 				clientProtocol = "ipsec"
 			}
@@ -324,12 +309,9 @@ func (m *OverlayClientRoutingManager) selectGeoExit(
 			country = geoInfo.CountryCode
 			// Update geo info if country changed or was empty
 			if country != storedCountry.String {
-				_, _ = db.ExecContext(ctx, `
-					UPDATE wireguard_peers
-					SET client_country_code = $1, client_city = $2,
-					    client_latitude = $3, client_longitude = $4
-					WHERE id = $5
-				`, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude, clientPeerID)
+				_ = repository.NewWireGuardSQL(db).SetPeerGeoInfoWithoutIP(
+					ctx, clientPeerID, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude,
+				)
 			}
 		}
 	}
