@@ -73,6 +73,19 @@ type IPSecRepository interface {
 	// before locating its clone. sql.ErrNoRows surfaces through err; on
 	// any error the caller treats the cert as missing and returns silently.
 	GetCertificateCAAndCN(ctx context.Context, certID int) (caID int, commonName string, err error)
+
+	// GetConnectionRemoteCertID returns the remote_cert_id linked to a
+	// connection -- the cert that the connection's peer side currently
+	// authenticates against. Returns sql.ErrNoRows if the link is missing
+	// (the caller usually falls back to GetLatestClientCertForConnection).
+	GetConnectionRemoteCertID(ctx context.Context, connID int) (int, error)
+
+	// GetLatestClientCertForConnection is the FK-bypass fallback used by
+	// ipsec_rename_cert_reissue.go and ipsec_mobile_profiles_api.go:
+	// "latest non-revoked client cert under the CA tied to this
+	// connection's interface". Used when a connection lost its remote_cert_id
+	// link via manual cleanup or schema drift.
+	GetLatestClientCertForConnection(ctx context.Context, connID int) (int, error)
 }
 
 // ConnectionRemoteCertRef is the scan target for ListConnectionRemoteCertRefs:

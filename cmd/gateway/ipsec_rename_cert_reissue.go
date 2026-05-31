@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -61,26 +62,13 @@ func (g *Gateway) reissueIPSecCertForConnection(ctx context.Context, connID int,
 	// cert by CA" query the mobile-profile generator uses, so connections
 	// that lost their FK link (e.g. via earlier manual cleanup) still get
 	// repaired by this rename path.
-	var oldCertID int
-	err := db.QueryRowContext(ctx, `
-		SELECT remote_cert_id FROM ipsec_connections
-		WHERE id = $1 AND remote_cert_id IS NOT NULL
-	`, connID).Scan(&oldCertID)
+	repo := repository.NewIPSecSQL(db)
+	oldCertID, err := repo.GetConnectionRemoteCertID(ctx, connID)
 	if err != nil {
 		// Fall back: latest client cert under the CA tied to this connection's
 		// interface. Same logic as ipsec_mobile_profiles_api.go uses.
-		fallbackErr := db.QueryRowContext(ctx, `
-			SELECT c.id
-			FROM ipsec_certificates c
-			JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
-			JOIN ipsec_interfaces ii ON ii.agent_id = ca.agent_id
-			JOIN ipsec_connections ic ON ic.interface_id = ii.id
-			WHERE ic.id = $1
-			  AND c.certificate_type = 'client'
-			  AND c.revoked = false
-			ORDER BY c.created_at DESC
-			LIMIT 1
-		`, connID).Scan(&oldCertID)
+		var fallbackErr error
+		oldCertID, fallbackErr = repo.GetLatestClientCertForConnection(ctx, connID)
 		if fallbackErr != nil {
 			return 0, fmt.Errorf("no existing client cert found for connection %d (fk: %v, fallback: %v)", connID, err, fallbackErr)
 		}

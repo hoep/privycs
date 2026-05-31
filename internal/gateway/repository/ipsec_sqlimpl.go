@@ -133,3 +133,36 @@ func (r *IPSecSQL) GetCertificateCAAndCN(ctx context.Context, certID int) (int, 
 	).Scan(&caID, &commonName)
 	return caID, commonName, err
 }
+
+// GetConnectionRemoteCertID migrated from
+// cmd/gateway/ipsec_rename_cert_reissue.go. SQL preserved verbatim.
+func (r *IPSecSQL) GetConnectionRemoteCertID(ctx context.Context, connID int) (int, error) {
+	var certID int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT remote_cert_id FROM ipsec_connections
+		WHERE id = $1 AND remote_cert_id IS NOT NULL
+	`, connID).Scan(&certID)
+	return certID, err
+}
+
+// GetLatestClientCertForConnection migrated from
+// cmd/gateway/ipsec_rename_cert_reissue.go. SQL preserved verbatim. The
+// same JOIN chain is duplicated in ipsec_mobile_profiles_api.go and could
+// be deduplicated as a follow-up, but that crosses the pure-move boundary
+// and is deferred to Phase 3.
+func (r *IPSecSQL) GetLatestClientCertForConnection(ctx context.Context, connID int) (int, error) {
+	var certID int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT c.id
+		FROM ipsec_certificates c
+		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
+		JOIN ipsec_interfaces ii ON ii.agent_id = ca.agent_id
+		JOIN ipsec_connections ic ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+		  AND c.certificate_type = 'client'
+		  AND c.revoked = false
+		ORDER BY c.created_at DESC
+		LIMIT 1
+	`, connID).Scan(&certID)
+	return certID, err
+}
