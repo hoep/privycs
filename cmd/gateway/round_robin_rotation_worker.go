@@ -283,14 +283,7 @@ func (w *RoundRobinRotationWorker) rotateRoundRobinPeer(ctx context.Context, pee
 		peer.PeerID, peer.PeerName, peer.CurrentExitName, newExit.ExitPeerName)
 
 	// Step 6: ONLY NOW update database (after Agent confirmation)
-	_, err = db.ExecContext(ctx, `
-		UPDATE peer_routing_rules
-		SET round_robin_current_index = $1,
-		    round_robin_last_rotation = NOW(),
-		    routing_provider_peer_id = $2,
-		    updated_at = NOW()
-		WHERE id = $3
-	`, nextIndex, newExit.ExitPeerID, peer.RuleID)
+	err = repository.NewWireGuardSQL(db).UpdateRoundRobinRotationState(ctx, nextIndex, newExit.ExitPeerID, peer.RuleID)
 
 	if err != nil {
 		// Log error but rotation was successful on agent side
@@ -316,21 +309,9 @@ func (w *RoundRobinRotationWorker) optimizeLowestLatencyPeer(ctx context.Context
 	var bestExitPeerName string
 	var bestExitLatency float64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			p.latency_ms
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.id = $1
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND p.latency_ms > 0
-		  AND COALESCE(p.dns_only, false) = false
-		ORDER BY p.latency_ms ASC NULLS LAST
-		LIMIT 1
-	`, peer.ProviderInterfaceID).Scan(&bestExitPeerID, &bestExitPeerName, &bestExitLatency)
+	err := repository.NewWireGuardSQL(db).BestHealthyExitForInterfaceNoDNSRow(ctx, peer.ProviderInterfaceID).Scan(
+		&bestExitPeerID, &bestExitPeerName, &bestExitLatency,
+	)
 
 	if err != nil {
 		return fmt.Errorf("failed to find best exit: %w", err)
@@ -401,12 +382,7 @@ func (w *RoundRobinRotationWorker) optimizeLowestLatencyPeer(ctx context.Context
 		peer.PeerID, peer.PeerName, peer.CurrentExitName, bestExitPeerName)
 
 	// Step 7: ONLY NOW update database (after Agent confirmation)
-	_, err = db.ExecContext(ctx, `
-		UPDATE peer_routing_rules
-		SET routing_provider_peer_id = $1,
-		    updated_at = NOW()
-		WHERE id = $2
-	`, bestExitPeerID, peer.RuleID)
+	err = repository.NewWireGuardSQL(db).SetRoutingRuleExitPeer(ctx, bestExitPeerID, peer.RuleID)
 
 	if err != nil {
 		// Log error but rotation was successful on agent side

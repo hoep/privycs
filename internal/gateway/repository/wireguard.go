@@ -536,4 +536,28 @@ type WireGuardRepository interface {
 	// (COALESCE round_robin_interval_seconds, 300) since the geo
 	// policy historically had no per-rule interval.
 	PeersNeedingGeoOptimizationRows(ctx context.Context) (*sql.Rows, error)
+
+	// BestHealthyExitForInterfaceNoDNSRow returns *sql.Row for the
+	// "find the lowest-latency healthy exit on this interface that
+	// is NOT dns_only" query used by optimizeLowestLatencyPeer.
+	// Distinct from LowestLatencyHealthyExitForInterfaceRow because
+	// of the additional COALESCE(p.dns_only, false) = false filter
+	// -- pure-move preserves the byte-distinct SQL.
+	BestHealthyExitForInterfaceNoDNSRow(ctx context.Context, providerInterfaceID int) *sql.Row
+
+	// UpdateRoundRobinRotationState advances the peer_routing_rules
+	// row's round_robin_current_index, refreshes
+	// round_robin_last_rotation = NOW(), and writes the new
+	// routing_provider_peer_id (3-column UPDATE). Distinct from
+	// AdvanceRoundRobinRotation which sets only 2 columns -- the
+	// rotation worker also writes the new exit pointer atomically
+	// with the rotation stamp.
+	UpdateRoundRobinRotationState(ctx context.Context, nextIndex, exitPeerID, ruleID int) error
+
+	// SetRoutingRuleExitPeer writes routing_provider_peer_id +
+	// updated_at = NOW() on a peer_routing_rules row by id. Used by
+	// optimizeLowestLatencyPeer when the latency optimizer picks a
+	// new exit but the policy is not round-robin (no index/rotation
+	// stamp to update).
+	SetRoutingRuleExitPeer(ctx context.Context, exitPeerID, ruleID int) error
 }

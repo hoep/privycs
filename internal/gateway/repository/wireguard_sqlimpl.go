@@ -1070,6 +1070,59 @@ func (r *WireGuardSQL) PeersNeedingLatencyOptimizationRows(ctx context.Context) 
 	`)
 }
 
+// BestHealthyExitForInterfaceNoDNSRow migrated from
+// cmd/gateway/round_robin_rotation_worker.go's
+// optimizeLowestLatencyPeer. SQL preserved verbatim including the
+// COALESCE(p.dns_only, false) = false filter that excludes dns_only
+// peers (which are reserved for DNS-only routing, not exit-routing).
+func (r *WireGuardSQL) BestHealthyExitForInterfaceNoDNSRow(ctx context.Context, providerInterfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.id = $1
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		  AND p.latency_ms > 0
+		  AND COALESCE(p.dns_only, false) = false
+		ORDER BY p.latency_ms ASC NULLS LAST
+		LIMIT 1
+	`, providerInterfaceID)
+}
+
+// UpdateRoundRobinRotationState migrated from
+// cmd/gateway/round_robin_rotation_worker.go's rotateRoundRobinPeer
+// step 6 atomic UPDATE. SQL preserved verbatim including the dual
+// NOW() stamps and the 3-column SET that writes the next index,
+// rotation timestamp, and new exit pointer atomically.
+func (r *WireGuardSQL) UpdateRoundRobinRotationState(ctx context.Context, nextIndex, exitPeerID, ruleID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET round_robin_current_index = $1,
+		    round_robin_last_rotation = NOW(),
+		    routing_provider_peer_id = $2,
+		    updated_at = NOW()
+		WHERE id = $3
+	`, nextIndex, exitPeerID, ruleID)
+	return err
+}
+
+// SetRoutingRuleExitPeer migrated from
+// cmd/gateway/round_robin_rotation_worker.go's
+// optimizeLowestLatencyPeer step 7 UPDATE. SQL preserved verbatim.
+func (r *WireGuardSQL) SetRoutingRuleExitPeer(ctx context.Context, exitPeerID, ruleID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET routing_provider_peer_id = $1,
+		    updated_at = NOW()
+		WHERE id = $2
+	`, exitPeerID, ruleID)
+	return err
+}
+
 // PeersNeedingGeoOptimizationRows migrated from
 // cmd/gateway/round_robin_rotation_worker.go's
 // processGeoOptimizations. SQL preserved verbatim. 16-col projection
