@@ -27,4 +27,13 @@ type OpenVPNRepository interface {
 	// DeleteInterface removes an openvpn_interfaces row. Used by the
 	// migration service's rollback paths.
 	DeleteInterface(ctx context.Context, ifaceID int) error
+
+	// BackfillServerNetwork sets server_network on the matching
+	// (agent_id, interface_name) row IFF the column is currently NULL or
+	// empty. Returns rows-affected so the caller can detect a hit.
+	// Used by openvpn_network_backfill.go's stale-row repair pass.
+	BackfillServerNetwork(ctx context.Context, value, agentID, interfaceName string) (int64, error)
+
+	// BackfillServerNetworkIPv6 is the IPv6 analog of BackfillServerNetwork.
+	BackfillServerNetworkIPv6(ctx context.Context, value, agentID, interfaceName string) (int64, error)
 }

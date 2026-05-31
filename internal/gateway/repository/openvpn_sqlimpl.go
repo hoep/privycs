@@ -34,3 +34,35 @@ func (r *OpenVPNSQL) DeleteInterface(ctx context.Context, ifaceID int) error {
 	)
 	return err
 }
+
+// BackfillServerNetwork migrated from
+// cmd/gateway/openvpn_network_backfill.go. SQL preserved verbatim.
+func (r *OpenVPNSQL) BackfillServerNetwork(ctx context.Context, value, agentID, interfaceName string) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_interfaces
+		SET server_network = $1, updated_at = NOW()
+		WHERE agent_id = $2 AND interface_name = $3
+		  AND (server_network IS NULL OR server_network = '')
+	`, value, agentID, interfaceName)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// BackfillServerNetworkIPv6 migrated from
+// cmd/gateway/openvpn_network_backfill.go. SQL preserved verbatim.
+func (r *OpenVPNSQL) BackfillServerNetworkIPv6(ctx context.Context, value, agentID, interfaceName string) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_interfaces
+		SET server_network_ipv6 = $1, updated_at = NOW()
+		WHERE agent_id = $2 AND interface_name = $3
+		  AND (server_network_ipv6 IS NULL OR server_network_ipv6 = '')
+	`, value, agentID, interfaceName)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}

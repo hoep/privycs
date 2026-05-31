@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -48,15 +49,11 @@ func (g *Gateway) backfillOpenVPNInterfaceNetworks(agentID string, snapshots []o
 		//   2. the DB column is currently NULL or empty string
 		// This pattern repairs stale rows without clobbering intentional
 		// configuration.
+		ovRepo := repository.NewOpenVPNSQL(db)
 		if snap.ServerNetwork != "" {
-			res, err := db.ExecContext(ctx, `
-				UPDATE openvpn_interfaces
-				SET server_network = $1, updated_at = NOW()
-				WHERE agent_id = $2 AND interface_name = $3
-				  AND (server_network IS NULL OR server_network = '')
-			`, snap.ServerNetwork, agentID, snap.InterfaceName)
+			n, err := ovRepo.BackfillServerNetwork(ctx, snap.ServerNetwork, agentID, snap.InterfaceName)
 			if err == nil {
-				if n, _ := res.RowsAffected(); n > 0 {
+				if n > 0 {
 					filled++
 					logger.Info("Backfilled OpenVPN server_network for agent=%s iface=%s -> %s",
 						agentID, snap.InterfaceName, snap.ServerNetwork)
@@ -67,14 +64,9 @@ func (g *Gateway) backfillOpenVPNInterfaceNetworks(agentID string, snapshots []o
 			}
 		}
 		if snap.ServerNetworkIPv6 != "" {
-			res, err := db.ExecContext(ctx, `
-				UPDATE openvpn_interfaces
-				SET server_network_ipv6 = $1, updated_at = NOW()
-				WHERE agent_id = $2 AND interface_name = $3
-				  AND (server_network_ipv6 IS NULL OR server_network_ipv6 = '')
-			`, snap.ServerNetworkIPv6, agentID, snap.InterfaceName)
+			n, err := ovRepo.BackfillServerNetworkIPv6(ctx, snap.ServerNetworkIPv6, agentID, snap.InterfaceName)
 			if err == nil {
-				if n, _ := res.RowsAffected(); n > 0 {
+				if n > 0 {
 					filled++
 					logger.Info("Backfilled OpenVPN server_network_ipv6 for agent=%s iface=%s -> %s",
 						agentID, snap.InterfaceName, snap.ServerNetworkIPv6)
