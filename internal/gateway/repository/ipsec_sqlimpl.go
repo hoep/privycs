@@ -472,6 +472,62 @@ func (r *IPSecSQL) GetConnectionRoutingDetailsRow(ctx context.Context, connID in
 	`, connID)
 }
 
+// FindConnectionByRemoteIDRow migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go's strategy 1
+// of the 4-stage connection-lookup chain. SQL preserved verbatim
+// including LIMIT 1.
+func (r *IPSecSQL) FindConnectionByRemoteIDRow(ctx context.Context, interfaceName, agentID, remoteID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.id, ic.interface_id, ii.interface_role
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		  AND ic.remote_id = $3
+		LIMIT 1
+	`, interfaceName, agentID, remoteID)
+}
+
+// FindConnectionByConnectionNameRow migrated from strategy 2 of the
+// chain. SQL preserved verbatim including the LOWER(...) =
+// LOWER($3) case-insensitive match.
+func (r *IPSecSQL) FindConnectionByConnectionNameRow(ctx context.Context, interfaceName, agentID, connectionName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.id, ic.interface_id, ii.interface_role
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		  AND LOWER(ic.connection_name) = LOWER($3)
+		LIMIT 1
+	`, interfaceName, agentID, connectionName)
+}
+
+// FindConnectionByCertCNRow migrated from strategy 2b of the chain.
+// SQL preserved verbatim including the JOIN to ipsec_certificates on
+// remote_cert_id.
+func (r *IPSecSQL) FindConnectionByCertCNRow(ctx context.Context, interfaceName, agentID, commonName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.id, ic.interface_id, ii.interface_role
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		JOIN ipsec_certificates cert ON ic.remote_cert_id = cert.id
+		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		  AND cert.common_name = $3
+		LIMIT 1
+	`, interfaceName, agentID, commonName)
+}
+
+// FindAnyConnectionOnInterfaceRow migrated from strategy 3 (fallback)
+// of the chain. SQL preserved verbatim.
+func (r *IPSecSQL) FindAnyConnectionOnInterfaceRow(ctx context.Context, interfaceName, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.id, ic.interface_id, ii.interface_role
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		LIMIT 1
+	`, interfaceName, agentID)
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

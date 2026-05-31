@@ -242,6 +242,32 @@ type IPSecRepository interface {
 	// NullString because the IPv6 path tolerates absence.
 	GetConnectionRoutingDetailsRow(ctx context.Context, connID int) *sql.Row
 
+	// FindConnectionByRemoteIDRow runs the most precise strategy of
+	// handleIPSecClientConnected's 4-stage lookup: match by
+	// (interface_name, agent_id, remote_id). Pattern-D row-handoff:
+	// caller scans (connection_id, interface_id, interface_role).
+	FindConnectionByRemoteIDRow(ctx context.Context, interfaceName, agentID, remoteID string) *sql.Row
+
+	// FindConnectionByConnectionNameRow matches by
+	// (interface_name, agent_id, LOWER(connection_name)). Strategy 2
+	// of the connection-lookup chain -- used when remoteID is a
+	// user@... and the DB stores just the user part in
+	// connection_name.
+	FindConnectionByConnectionNameRow(ctx context.Context, interfaceName, agentID, connectionName string) *sql.Row
+
+	// FindConnectionByCertCNRow matches by (interface_name, agent_id,
+	// certificate common_name) via JOIN to ipsec_certificates.
+	// Strategy 2b -- used when the client authenticates with a
+	// machine cert and strongSwan reports a DN as the remote_id but
+	// the DB stores the email SAN.
+	FindConnectionByCertCNRow(ctx context.Context, interfaceName, agentID, commonName string) *sql.Row
+
+	// FindAnyConnectionOnInterfaceRow matches any connection on the
+	// given interface (single-client case). Strategy 3 fallback at the
+	// end of the lookup chain when neither remote_id nor connection_name
+	// matches.
+	FindAnyConnectionOnInterfaceRow(ctx context.Context, interfaceName, agentID string) *sql.Row
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

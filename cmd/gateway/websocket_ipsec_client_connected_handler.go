@@ -85,15 +85,12 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 	var connectionID, interfaceID int
 	var interfaceRole string
 
+	ipsecRepo := repository.NewIPSecSQL(db)
+
 	// Strategy 1: Match by interface_name + remote_id (most precise)
-	err := db.QueryRowContext(ctx, `
-		SELECT ic.id, ic.interface_id, ii.interface_role
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ii.interface_name = $1 AND ii.agent_id = $2
-		  AND ic.remote_id = $3
-		LIMIT 1
-	`, interfaceLookupName, agent.ID, remoteID).Scan(&connectionID, &interfaceID, &interfaceRole)
+	err := ipsecRepo.FindConnectionByRemoteIDRow(ctx, interfaceLookupName, agent.ID, remoteID).Scan(
+		&connectionID, &interfaceID, &interfaceRole,
+	)
 
 	if err == sql.ErrNoRows && remoteID != "" {
 		// Strategy 2: Match by interface_name + connection_name containing remote_id prefix
@@ -102,14 +99,9 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		if atIdx := strings.Index(remoteID, "@"); atIdx > 0 {
 			remoteUser = remoteID[:atIdx]
 		}
-		err = db.QueryRowContext(ctx, `
-			SELECT ic.id, ic.interface_id, ii.interface_role
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ii.interface_name = $1 AND ii.agent_id = $2
-			  AND LOWER(ic.connection_name) = LOWER($3)
-			LIMIT 1
-		`, interfaceLookupName, agent.ID, remoteUser).Scan(&connectionID, &interfaceID, &interfaceRole)
+		err = ipsecRepo.FindConnectionByConnectionNameRow(ctx, interfaceLookupName, agent.ID, remoteUser).Scan(
+			&connectionID, &interfaceID, &interfaceRole,
+		)
 	}
 
 	if err == sql.ErrNoRows && remoteID != "" {
@@ -122,27 +114,17 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		// Extract the CN from the DN and match via the certificate table.
 		cn := extractCNFromDN(remoteID)
 		if cn != "" {
-			err = db.QueryRowContext(ctx, `
-				SELECT ic.id, ic.interface_id, ii.interface_role
-				FROM ipsec_connections ic
-				JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-				JOIN ipsec_certificates cert ON ic.remote_cert_id = cert.id
-				WHERE ii.interface_name = $1 AND ii.agent_id = $2
-				  AND cert.common_name = $3
-				LIMIT 1
-			`, interfaceLookupName, agent.ID, cn).Scan(&connectionID, &interfaceID, &interfaceRole)
+			err = ipsecRepo.FindConnectionByCertCNRow(ctx, interfaceLookupName, agent.ID, cn).Scan(
+				&connectionID, &interfaceID, &interfaceRole,
+			)
 		}
 	}
 
 	if err == sql.ErrNoRows {
 		// Strategy 3: Match any connection on this interface (single-client case)
-		err = db.QueryRowContext(ctx, `
-			SELECT ic.id, ic.interface_id, ii.interface_role
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ii.interface_name = $1 AND ii.agent_id = $2
-			LIMIT 1
-		`, interfaceLookupName, agent.ID).Scan(&connectionID, &interfaceID, &interfaceRole)
+		err = ipsecRepo.FindAnyConnectionOnInterfaceRow(ctx, interfaceLookupName, agent.ID).Scan(
+			&connectionID, &interfaceID, &interfaceRole,
+		)
 	}
 
 	if err != nil {
