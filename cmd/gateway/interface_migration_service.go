@@ -192,8 +192,7 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 
 		if req.Protocol == "wireguard" && targetID > 0 {
 			// Check if migrated interface is a provider — update client references
-			var sourceRole string
-			_ = db.QueryRowContext(ctx, `SELECT COALESCE(interface_role, '') FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&sourceRole)
+			sourceRole, _ := repository.NewWireGuardSQL(db).GetInterfaceRole(ctx, req.InterfaceID)
 			if sourceRole == "overlay_providers" {
 				ms.updateJobProgress(job.ID, 88, "Updating client interface references...")
 				for _, table := range []string{"wireguard_interfaces", "openvpn_interfaces", "ipsec_interfaces"} {
@@ -2025,9 +2024,9 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 // The GEO/latency optimizer will auto-select the correct exit on first client connect.
 func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	// Detect if this is a cross-agent clone (source and target on different agents)
-	var sourceAgentID, targetAgentID string
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	wgRepo := repository.NewWireGuardSQL(db)
+	sourceAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, sourceInterfaceID)
+	targetAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, targetInterfaceID)
 	isCrossAgent := sourceAgentID != targetAgentID
 
 	if isCrossAgent {
@@ -2069,9 +2068,9 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 // For cross-agent clones, routing_provider_peer_id is set to NULL (auto-select on connect).
 func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	// Detect cross-agent clone
-	var sourceAgentID, targetAgentID string
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	wgRepo := repository.NewWireGuardSQL(db)
+	sourceAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, sourceInterfaceID)
+	targetAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, targetInterfaceID)
 	isCrossAgent := sourceAgentID != targetAgentID
 
 	result, err := db.ExecContext(ctx, `
@@ -2109,9 +2108,9 @@ func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, 
 // For cross-agent clones, routing_provider_peer_id is set to NULL (auto-select on connect).
 func (ms *MigrationService) remapIPSecConnectionRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	// Detect cross-agent clone
-	var sourceAgentID, targetAgentID string
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	wgRepo := repository.NewWireGuardSQL(db)
+	sourceAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, sourceInterfaceID)
+	targetAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, targetInterfaceID)
 	isCrossAgent := sourceAgentID != targetAgentID
 
 	result, err := db.ExecContext(ctx, `

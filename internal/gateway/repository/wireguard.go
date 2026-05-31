@@ -115,4 +115,16 @@ type WireGuardRepository interface {
 	// by the optimistic-write path in interfaces_peers_api.go and the
 	// revert path in websocket_special_handlers.go.
 	SetPeerInConfigFile(ctx context.Context, peerID int, inConfigFile bool) error
+
+	// GetInterfaceAgentID returns wireguard_interfaces.agent_id. Used in
+	// at least four sites inside interface_migration_service.go where the
+	// migration code resolves source vs target agent IDs.
+	GetInterfaceAgentID(ctx context.Context, ifaceID int) (string, error)
+
+	// GetInterfaceRole returns wireguard_interfaces.interface_role
+	// (COALESCEd to ''). Callers that need a 'server' fallback handle
+	// it locally; the migration intentionally preserves the COALESCE(...,
+	// '') verbatim and the fallback string differs across original sites
+	// (line 196 uses '', line 777 uses 'server').
+	GetInterfaceRole(ctx context.Context, ifaceID int) (string, error)
 }

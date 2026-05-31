@@ -235,3 +235,28 @@ func (r *WireGuardSQL) SetPeerInConfigFile(ctx context.Context, peerID int, inCo
 	)
 	return err
 }
+
+// GetInterfaceAgentID migrated from
+// cmd/gateway/interface_migration_service.go (four call sites). SQL
+// preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceAgentID(ctx context.Context, ifaceID int) (string, error) {
+	var agentID string
+	err := r.db.QueryRowContext(ctx,
+		"SELECT agent_id FROM wireguard_interfaces WHERE id = $1",
+		ifaceID,
+	).Scan(&agentID)
+	return agentID, err
+}
+
+// GetInterfaceRole migrated from
+// cmd/gateway/interface_migration_service.go. Returns the
+// COALESCE(interface_role, ”) value -- callers default the empty
+// string locally so the migration stays verbatim per site.
+func (r *WireGuardSQL) GetInterfaceRole(ctx context.Context, ifaceID int) (string, error) {
+	var role string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(interface_role, '') FROM wireguard_interfaces WHERE id = $1`,
+		ifaceID,
+	).Scan(&role)
+	return role, err
+}
