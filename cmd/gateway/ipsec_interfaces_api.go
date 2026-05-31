@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strconv"
@@ -14,6 +13,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
 
@@ -1650,29 +1651,24 @@ func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, 
 }
 
 func (g *Gateway) deleteIPSecInterface(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
-	// Delete connections first
-	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE interface_id = $1", id)
-	if err != nil {
+	// Delete connections first. Original handler logs but proceeds on
+	// failure (operator-visible semantics during interface removal).
+	if err := repo.DeleteConnectionsByInterfaceID(ctx, id); err != nil {
 		logger.Warning("Failed to delete connections for interface %d: %v", id, err)
 	}
 
 	// Delete interface
-	_, err = db.ExecContext(ctx, "DELETE FROM ipsec_interfaces WHERE id = $1", id)
-	return err
+	return repo.DeleteInterface(ctx, id)
 }
 
 func (g *Gateway) updateIPSecInterfaceStatus(ctx context.Context, id int, status string) error {
-	db := g.dbManager.GetDB()
-	_, err := db.ExecContext(ctx, "UPDATE ipsec_interfaces SET status = $2, updated_at = NOW() WHERE id = $1", id, status)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).SetInterfaceStatus(ctx, id, status)
 }
 
 func (g *Gateway) updateIPSecInterfaceAutostart(ctx context.Context, id int, enabled bool) error {
-	db := g.dbManager.GetDB()
-	_, err := db.ExecContext(ctx, "UPDATE ipsec_interfaces SET autostart = $2, updated_at = NOW() WHERE id = $1", id, enabled)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).SetInterfaceAutostart(ctx, id, enabled)
 }
 
 // ============================================================================
@@ -2230,8 +2226,7 @@ func (g *Gateway) HandleDeleteIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	_, err = db.ExecContext(r.Context(), "DELETE FROM ipsec_eap_users WHERE id = $1", userID)
-	if err != nil {
+	if err := repository.NewIPSecSQL(db).DeleteEAPUser(r.Context(), userID); err != nil {
 		logger.Error("Failed to delete EAP user %d: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete EAP user", nil)
 		return

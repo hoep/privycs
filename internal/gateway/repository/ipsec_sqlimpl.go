@@ -216,3 +216,40 @@ func (r *IPSecSQL) InsertConnectionEvent(ctx context.Context, evt ConnectionEven
 	)
 	return err
 }
+
+// DeleteConnectionsByInterfaceID migrated from
+// cmd/gateway/ipsec_interfaces_api.go. SQL preserved verbatim.
+func (r *IPSecSQL) DeleteConnectionsByInterfaceID(ctx context.Context, ifaceID int) error {
+	_, err := r.db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE interface_id = $1", ifaceID)
+	return err
+}
+
+// DeleteInterface migrated from cmd/gateway/ipsec_interfaces_api.go.
+func (r *IPSecSQL) DeleteInterface(ctx context.Context, ifaceID int) error {
+	_, err := r.db.ExecContext(ctx, "DELETE FROM ipsec_interfaces WHERE id = $1", ifaceID)
+	return err
+}
+
+// SetInterfaceStatus migrated from cmd/gateway/ipsec_interfaces_api.go.
+func (r *IPSecSQL) SetInterfaceStatus(ctx context.Context, ifaceID int, status string) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE ipsec_interfaces SET status = $2, updated_at = NOW() WHERE id = $1",
+		ifaceID, status,
+	)
+	return err
+}
+
+// SetInterfaceAutostart migrated from cmd/gateway/ipsec_interfaces_api.go.
+func (r *IPSecSQL) SetInterfaceAutostart(ctx context.Context, ifaceID int, enabled bool) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE ipsec_interfaces SET autostart = $2, updated_at = NOW() WHERE id = $1",
+		ifaceID, enabled,
+	)
+	return err
+}
+
+// DeleteEAPUser migrated from cmd/gateway/ipsec_interfaces_api.go.
+func (r *IPSecSQL) DeleteEAPUser(ctx context.Context, userID int) error {
+	_, err := r.db.ExecContext(ctx, "DELETE FROM ipsec_eap_users WHERE id = $1", userID)
+	return err
+}

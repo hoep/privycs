@@ -106,6 +106,25 @@ type IPSecRepository interface {
 	// clock-independent fields the caller has already extracted from the
 	// agent's event payload.
 	InsertConnectionEvent(ctx context.Context, evt ConnectionEvent) error
+
+	// DeleteConnectionsByInterfaceID removes every ipsec_connections row
+	// that references the given interface. Paired with DeleteInterface at
+	// the deleteIPSecInterface call site; the original handler logs a
+	// warning if this fails but still proceeds to DeleteInterface.
+	DeleteConnectionsByInterfaceID(ctx context.Context, ifaceID int) error
+
+	// DeleteInterface removes the ipsec_interfaces row itself.
+	DeleteInterface(ctx context.Context, ifaceID int) error
+
+	// SetInterfaceStatus updates the status column on ipsec_interfaces and
+	// touches updated_at. Used by the SA-monitor and admin handlers.
+	SetInterfaceStatus(ctx context.Context, ifaceID int, status string) error
+
+	// SetInterfaceAutostart flips the autostart column and touches updated_at.
+	SetInterfaceAutostart(ctx context.Context, ifaceID int, enabled bool) error
+
+	// DeleteEAPUser removes an ipsec_eap_users row by id.
+	DeleteEAPUser(ctx context.Context, userID int) error
 }
 
 // ConnectionEvent groups the columns that
