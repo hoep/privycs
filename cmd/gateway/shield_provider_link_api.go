@@ -500,7 +500,7 @@ func (g *Gateway) HandleDeleteShieldProviderLink(w http.ResponseWriter, r *http.
 
 	// Delete from database
 	db := g.dbManager.GetDB()
-	_, err = db.ExecContext(ctx, `DELETE FROM overlay_shield_provider_links WHERE id = $1`, linkID)
+	err = repository.NewShieldProviderLinkSQL(db).DeleteLink(ctx, linkID)
 	if err != nil {
 		logger.Error("Failed to delete link: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete link", nil)
@@ -963,10 +963,7 @@ func (g *Gateway) activateShieldProviderLinkAsync(linkID int) {
 		}
 
 		db := g.dbManager.GetDB()
-		_, err = db.ExecContext(ctx, `UPDATE overlay_shield_provider_links SET
-			link_status = 'active', routing_rules_count = $1, nat_rules_count = $2,
-			activated_at = NOW(), updated_at = NOW()
-			WHERE id = $3`, routingRules, natRules, linkID)
+		err = repository.NewShieldProviderLinkSQL(db).MarkLinkActive(ctx, linkID, routingRules, natRules)
 		if err != nil {
 			logger.Error("Failed to update link status: %v", err)
 		}
@@ -1026,10 +1023,7 @@ func (g *Gateway) deactivateShieldProviderLinkSync(linkID int) {
 
 	// Update status
 	db := g.dbManager.GetDB()
-	_, _ = db.ExecContext(ctx, `UPDATE overlay_shield_provider_links SET
-		link_status = 'inactive', routing_rules_count = 0, nat_rules_count = 0,
-		deactivated_at = NOW(), updated_at = NOW()
-		WHERE id = $1`, linkID)
+	_ = repository.NewShieldProviderLinkSQL(db).MarkLinkInactive(ctx, linkID)
 
 	logger.Info("Shield-provider link %d deactivated", linkID)
 
