@@ -296,6 +296,12 @@ for line in sys.stdin:
     except json.JSONDecodeError:
         print(line)
         continue
+    # Drop `size` -- many 200-OK endpoints aggregate live data (logs, metrics,
+    # decisions) whose byte count grows continuously between runs. Keeping it
+    # would mean every diff falsely flags drift. Status code is the load-bearing
+    # signal for smoke; body-shape assertions belong in probe_critical_writes.
+    if isinstance(obj, dict):
+        obj.pop("size", None)
     print(json.dumps(scrub(obj), sort_keys=True))
 PYTHON
 )
