@@ -1538,3 +1538,164 @@ func (r *IPSecSQL) GetConnectConnectionByPeerRow(ctx context.Context, peerID int
 		LIMIT 1
 	`, peerID, agentID)
 }
+
+// GetConnectionForRoutingApplyRow migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's
+// HandleApplyIPSecOverlayClientRouting initial load. SQL preserved
+// verbatim including the COALESCE on push_dns that hands an empty
+// array rather than NULL.
+func (r *IPSecSQL) GetConnectionForRoutingApplyRow(ctx context.Context, connectionID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.interface_name, ii.agent_id, ii.interface_role,
+		       COALESCE(ii.push_dns, '{}')
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+	`, connectionID)
+}
+
+// GetOverlayExitDetailsRow migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's exit-validation
+// lookup. SQL preserved verbatim.
+func (r *IPSecSQL) GetOverlayExitDetailsRow(ctx context.Context, exitID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT exit_name, network_namespace, is_active
+		FROM ipsec_overlay_exits
+		WHERE id = $1
+	`, exitID)
+}
+
+// DeleteIPSecRoutingRulesByConnection migrated from two sites in
+// cmd/gateway/ipsec_overlay_client_routing_api.go: the apply
+// handler's "clear existing rule" step and the remove handler's
+// "delete routing rule" step. Byte-identical SQL preserved verbatim
+// including the client_protocol = 'ipsec' filter. Returns
+// rowsAffected so the remove handler can surface a count; the
+// apply handler ignores the return.
+func (r *IPSecSQL) DeleteIPSecRoutingRulesByConnection(ctx context.Context, connectionID int) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		DELETE FROM peer_routing_rules
+		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec'
+	`, connectionID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// InsertIPSecRoutingRuleViaInterfaceRow migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's primary
+// routing-rule INSERT. SQL preserved verbatim including the
+// SELECT subquery that pulls the server_interface_id from the
+// connection's parent interface's overlay_provider_interface_id.
+func (r *IPSecSQL) InsertIPSecRoutingRuleViaInterfaceRow(ctx context.Context, connectionID, exitID int, routingPolicy string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO peer_routing_rules (
+			server_interface_id, ipsec_connection_id, ipsec_overlay_exit_id,
+			client_protocol, routing_policy, enabled, created_at, updated_at
+		)
+		SELECT ii.overlay_provider_interface_id, $1, $2,
+			'ipsec', $3, true, NOW(), NOW()
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+		RETURNING id
+	`, connectionID, exitID, routingPolicy)
+}
+
+// InsertIPSecRoutingRuleFallbackRow migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's fallback
+// routing-rule INSERT. SQL preserved verbatim including the
+// SELECT wi.id FROM wireguard_interfaces LIMIT 1 subquery.
+func (r *IPSecSQL) InsertIPSecRoutingRuleFallbackRow(ctx context.Context, connectionID, exitID int, routingPolicy string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO peer_routing_rules (
+			server_interface_id, ipsec_connection_id, ipsec_overlay_exit_id,
+			client_protocol, routing_policy, enabled, created_at, updated_at
+		)
+		SELECT wi.id, $1, $2, 'ipsec', $3, true, NOW(), NOW()
+		FROM wireguard_interfaces wi
+		LIMIT 1
+		RETURNING id
+	`, connectionID, exitID, routingPolicy)
+}
+
+// GetConnectionVIPsAndAgentRow migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's
+// HandleRemoveIPSecOverlayClientRouting load. SQL preserved
+// verbatim.
+func (r *IPSecSQL) GetConnectionVIPsAndAgentRow(ctx context.Context, connectionID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.agent_id
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+	`, connectionID)
+}
+
+// GetClientRoutingAssignmentFnRow migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's
+// HandleGetIPSecConnectionRouting. The SQL invokes the Postgres
+// function get_client_routing_assignment which returns a 7-col
+// row table for any client protocol; the second arg fixes
+// protocol='ipsec'. Pattern-D row-handoff.
+func (r *IPSecSQL) GetClientRoutingAssignmentFnRow(ctx context.Context, connectionID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT exit_protocol, exit_id, exit_name, routing_policy, namespace, veth_host, veth_ns
+		FROM get_client_routing_assignment($1, 'ipsec')
+	`, connectionID)
+}
+
+// InsertBypassNetworkWithPriorityRow migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's
+// HandleAddIPSecBypassNetwork. SQL preserved verbatim.
+func (r *IPSecSQL) InsertBypassNetworkWithPriorityRow(ctx context.Context, connectionID int, network, description string, priority int, networkType string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_bypass_networks (connection_id, network, description, priority, network_type)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id
+	`, connectionID, network, description, priority, networkType)
+}
+
+// DeleteBypassNetworkByIDAndConnection migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's
+// HandleDeleteIPSecBypassNetwork. SQL preserved verbatim. Returns
+// rowsAffected so the handler can 404 when nothing matched.
+func (r *IPSecSQL) DeleteBypassNetworkByIDAndConnection(ctx context.Context, networkID, connectionID int) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		DELETE FROM ipsec_bypass_networks
+		WHERE id = $1 AND connection_id = $2
+	`, networkID, connectionID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// ListEnabledBypassNetworksByTypeRows migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's
+// getIPSecNetworksByType. SQL preserved verbatim including the
+// WHERE-clause COALESCE(network_type, 'bypass') = $2 filter that
+// treats NULL network_type as 'bypass'.
+func (r *IPSecSQL) ListEnabledBypassNetworksByTypeRows(ctx context.Context, connectionID int, networkType string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT network
+		FROM ipsec_bypass_networks
+		WHERE connection_id = $1 AND enabled = true AND COALESCE(network_type, 'bypass') = $2
+		ORDER BY priority ASC
+	`, connectionID, networkType)
+}
+
+// GetConnectionVIPsAgentAndInterfaceRow migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's
+// syncIPSecBypassNetworksToAgent. SQL preserved verbatim.
+func (r *IPSecSQL) GetConnectionVIPsAgentAndInterfaceRow(ctx context.Context, connectionID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.agent_id, ic.interface_id
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+	`, connectionID)
+}

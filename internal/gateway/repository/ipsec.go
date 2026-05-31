@@ -686,6 +686,101 @@ type IPSecRepository interface {
 	// WHERE id=$1). Used by getConnectIPSecConfig. Pattern-D
 	// row-handoff.
 	GetConnectConnectionByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row
+
+	// GetConnectionForRoutingApplyRow returns *sql.Row with the
+	// 6-col projection (virtual_ip, virtual_ip_ipv6, interface_name,
+	// agent_id, interface_role, COALESCE(push_dns, '{}')) for the
+	// IPSec routing-apply hot path. Both virtual_ip and
+	// virtual_ip_ipv6 are exposed so the agent can install
+	// symmetric v4 + v6 source rules / VIP MASQ entries. The
+	// COALESCE on push_dns hands an empty array (not NULL) so the
+	// caller can pq.StringArray-scan unconditionally.
+	GetConnectionForRoutingApplyRow(ctx context.Context, connectionID int) *sql.Row
+
+	// GetOverlayExitDetailsRow returns *sql.Row with the 3-col
+	// projection (exit_name, network_namespace, is_active) for a
+	// single ipsec_overlay_exits row. Used by the IPSec routing-
+	// apply hot path to validate the chosen exit before issuing
+	// the agent command. Pattern-D row-handoff so the caller
+	// distinguishes sql.ErrNoRows from other failures.
+	GetOverlayExitDetailsRow(ctx context.Context, exitID int) *sql.Row
+
+	// DeleteIPSecRoutingRulesByConnection clears the
+	// peer_routing_rules row for an IPSec connection filtered to
+	// client_protocol = 'ipsec'. Returns rowsAffected so the
+	// caller can report a meaningful count (the remove handler
+	// uses it; the apply handler ignores it). Distinct from
+	// DeleteConnectionRoutingRules because the latter doesn't
+	// carry the client_protocol filter.
+	DeleteIPSecRoutingRulesByConnection(ctx context.Context, connectionID int) (int64, error)
+
+	// InsertIPSecRoutingRuleViaInterfaceRow returns *sql.Row from
+	// INSERT INTO peer_routing_rules SELECT ... RETURNING id with
+	// the server_interface_id pulled from the connection's parent
+	// interface's overlay_provider_interface_id via JOIN. The
+	// SELECT subquery is preserved verbatim; if the JOIN finds no
+	// row the INSERT yields zero rows and Scan returns
+	// sql.ErrNoRows, which the caller treats as "fall through to
+	// the fallback insert".
+	InsertIPSecRoutingRuleViaInterfaceRow(ctx context.Context, connectionID, exitID int, routingPolicy string) *sql.Row
+
+	// InsertIPSecRoutingRuleFallbackRow returns *sql.Row from
+	// INSERT INTO peer_routing_rules SELECT ... RETURNING id with
+	// the server_interface_id pulled from any wireguard_interfaces
+	// row (LIMIT 1). Used by the IPSec routing-apply hot path's
+	// fallback branch when the proper interface lookup yields no
+	// rows.
+	InsertIPSecRoutingRuleFallbackRow(ctx context.Context, connectionID, exitID int, routingPolicy string) *sql.Row
+
+	// GetConnectionVIPsAndAgentRow returns *sql.Row with the
+	// 3-col projection (virtual_ip, virtual_ip_ipv6, agent_id)
+	// used by the IPSec routing-remove handler. Both VIPs are
+	// exposed so the agent can tear down v4 AND v6 source rules
+	// / VIP MASQ symmetrically.
+	GetConnectionVIPsAndAgentRow(ctx context.Context, connectionID int) *sql.Row
+
+	// GetClientRoutingAssignmentFnRow returns *sql.Row with the
+	// 7-col projection from the get_client_routing_assignment
+	// Postgres function. Used by HandleGetIPSecConnectionRouting
+	// to surface the current routing assignment to the UI.
+	// Pattern-D row-handoff so the caller distinguishes
+	// sql.ErrNoRows + NULL-exit_id from real failures.
+	GetClientRoutingAssignmentFnRow(ctx context.Context, connectionID int) *sql.Row
+
+	// InsertBypassNetworkWithPriorityRow returns *sql.Row from
+	// INSERT INTO ipsec_bypass_networks (...) RETURNING id used by
+	// HandleAddIPSecBypassNetwork. Distinct from
+	// InsertConnectionBypassNetwork because that method literally
+	// fixes enabled=true and priority=100 with ON CONFLICT DO
+	// NOTHING; this method parameterizes priority + description,
+	// has no ON CONFLICT, and returns the inserted id (the caller
+	// surfaces it in the JSON response).
+	InsertBypassNetworkWithPriorityRow(ctx context.Context, connectionID int, network, description string, priority int, networkType string) *sql.Row
+
+	// DeleteBypassNetworkByIDAndConnection removes an
+	// ipsec_bypass_networks row by (id, connection_id). Returns
+	// rowsAffected so HandleDeleteIPSecBypassNetwork can return
+	// 404 when nothing matched.
+	DeleteBypassNetworkByIDAndConnection(ctx context.Context, networkID, connectionID int) (int64, error)
+
+	// ListEnabledBypassNetworksByTypeRows returns *sql.Rows with
+	// the single-column (network) projection for enabled bypass
+	// networks of a given type. Distinct from the existing
+	// BypassNetworksByConnectionAndTypeRows method:
+	//   - this method returns network only (1 col)
+	//   - it filters enabled = true at SQL level
+	//   - ORDER BY priority ASC only (no secondary created_at)
+	// Used by getIPSecNetworksByType to assemble the agent-side
+	// bypass list.
+	ListEnabledBypassNetworksByTypeRows(ctx context.Context, connectionID int, networkType string) (*sql.Rows, error)
+
+	// GetConnectionVIPsAgentAndInterfaceRow returns *sql.Row with
+	// the 4-col projection (virtual_ip, virtual_ip_ipv6,
+	// agent_id, interface_id) used by syncIPSecBypassNetworksToAgent
+	// to assemble the agent command payload. Distinct from
+	// GetConnectionVIPsAndAgentRow because this variant also
+	// projects interface_id.
+	GetConnectionVIPsAgentAndInterfaceRow(ctx context.Context, connectionID int) *sql.Row
 }
 
 // InterfaceDNSServers groups the four sql.NullString return fields from
