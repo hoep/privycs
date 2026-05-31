@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ipsecConnectionSource holds data for cloning an IPSec connection
@@ -271,14 +273,15 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 		// plaintext secret (the common case — PSK/EAP are plaintext)
 		// and a re-sealed blob for a genuine envelope; write only when
 		// it actually changed.
+		ipsecRepo := repository.NewIPSecSQL(db)
 		if c.psk != "" {
 			if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, c.psk); re != c.psk {
-				_, _ = db.ExecContext(ctx, `UPDATE ipsec_connections SET psk_encrypted = $1 WHERE id = $2`, re, c.id)
+				_ = ipsecRepo.SetConnectionEncryptedPSK(ctx, c.id, re)
 			}
 		}
 		if c.eap != "" {
 			if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, c.eap); re != c.eap {
-				_, _ = db.ExecContext(ctx, `UPDATE ipsec_connections SET eap_password_encrypted = $1 WHERE id = $2`, re, c.id)
+				_ = ipsecRepo.SetConnectionEncryptedEAPPassword(ctx, c.id, re)
 			}
 		}
 	}

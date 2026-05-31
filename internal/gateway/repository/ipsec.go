@@ -101,6 +101,15 @@ type IPSecRepository interface {
 	// service after a successful IPSec deploy.
 	SetInterfaceActiveAndRunning(ctx context.Context, ifaceID int) error
 
+	// SetConnectionEncryptedPSK writes a pre-encrypted PSK blob to an
+	// ipsec_connections row. Does NOT encrypt; caller envelopes via
+	// key_material.go's tolerant accessors.
+	SetConnectionEncryptedPSK(ctx context.Context, connID int, encryptedPSK string) error
+
+	// SetConnectionEncryptedEAPPassword writes a pre-encrypted EAP
+	// password blob to an ipsec_connections row. Does NOT encrypt.
+	SetConnectionEncryptedEAPPassword(ctx context.Context, connID int, encryptedPassword string) error
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

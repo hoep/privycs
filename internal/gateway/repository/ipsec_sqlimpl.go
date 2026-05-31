@@ -180,6 +180,27 @@ func (r *IPSecSQL) SetInterfaceActiveAndRunning(ctx context.Context, ifaceID int
 	return err
 }
 
+// SetConnectionEncryptedPSK migrated from
+// cmd/gateway/peer_clone_move_ipsec.go. SQL preserved verbatim. Does NOT
+// encrypt -- caller supplies an enveloped blob.
+func (r *IPSecSQL) SetConnectionEncryptedPSK(ctx context.Context, connID int, encryptedPSK string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_connections SET psk_encrypted = $1 WHERE id = $2`,
+		encryptedPSK, connID,
+	)
+	return err
+}
+
+// SetConnectionEncryptedEAPPassword migrated from
+// cmd/gateway/peer_clone_move_ipsec.go. SQL preserved verbatim.
+func (r *IPSecSQL) SetConnectionEncryptedEAPPassword(ctx context.Context, connID int, encryptedPassword string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_connections SET eap_password_encrypted = $1 WHERE id = $2`,
+		encryptedPassword, connID,
+	)
+	return err
+}
+
 // GetLatestClientCertForConnection migrated from
 // cmd/gateway/ipsec_rename_cert_reissue.go. SQL preserved verbatim. The
 // same JOIN chain is duplicated in ipsec_mobile_profiles_api.go and could
