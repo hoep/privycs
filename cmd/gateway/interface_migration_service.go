@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
@@ -954,7 +955,7 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 		// Skip wg-quick entirely — just trigger overlay_config_sync which
 		// creates namespaces via the standard agent boot mechanism.
 		logger.Info("[MigrationService] Overlay provider interface — skipping wg-quick, triggering namespace sync")
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
+		_ = repository.NewWireGuardSQL(db).SetInterfaceStatus(ctx, interfaceID, "active")
 
 		go ms.gateway.sendOverlayPeersToAgent(agent)
 		time.Sleep(2 * time.Second)
@@ -994,9 +995,7 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 				// systemd_enabled=false because the symlink doesn't exist yet;
 				// after the agent runs `systemctl enable`, the DB must catch up
 				// or the UI shows a stale autostart-disabled badge.
-				if _, dbErr := db.ExecContext(ctx,
-					`UPDATE wireguard_interfaces SET systemd_enabled = true WHERE id = $1`,
-					interfaceID); dbErr != nil {
+				if dbErr := repository.NewWireGuardSQL(db).SetInterfaceSystemdEnabled(ctx, interfaceID, true); dbErr != nil {
 					logger.Warning("Failed to persist systemd_enabled=true after migration for interface %d: %v", interfaceID, dbErr)
 				}
 			} else {
@@ -1004,7 +1003,7 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 			}
 		}
 
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
+		_ = repository.NewWireGuardSQL(db).SetInterfaceStatus(ctx, interfaceID, "active")
 	}
 
 	return nil
@@ -2307,7 +2306,7 @@ func (ms *MigrationService) cleanupSource(ctx context.Context, db *sql.DB, req M
 	// Delete DB records (CASCADE handles peers/clients/connections)
 	switch req.Protocol {
 	case "wireguard":
-		_, err := db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID)
+		err := repository.NewWireGuardSQL(db).DeleteInterface(ctx, req.InterfaceID)
 		return err
 	case "openvpn":
 		_, err := db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID)
@@ -2334,7 +2333,7 @@ func (ms *MigrationService) rollbackWireguard(ctx context.Context, db *sql.DB, r
 			}, 10*time.Second)
 		}
 		_, _ = db.ExecContext(ctx, `DELETE FROM interface_pool_assignments WHERE interface_id = $1`, rb.TargetInterfaceID)
-		_, _ = db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		_ = repository.NewWireGuardSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		logger.Info("[MigrationService] Rollback: stopped and deleted interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}
 }
@@ -2463,7 +2462,7 @@ func (ms *MigrationService) Rollback(ctx context.Context, jobID string) error {
 	if rb.TargetInterfaceID > 0 {
 		switch protocol {
 		case "wireguard":
-			_, _ = db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+			_ = repository.NewWireGuardSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		case "openvpn":
 			_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, rb.TargetInterfaceID)
 		case "ipsec":

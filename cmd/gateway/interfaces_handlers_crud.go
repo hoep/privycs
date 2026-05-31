@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -767,7 +768,8 @@ deleteFromDB:
 	}
 
 	// Delete from database
-	_, err = g.dbManager.GetDB().ExecContext(r.Context(), "DELETE FROM wireguard_interfaces WHERE id = $1", interfaceID)
+	ifIDInt, _ := strconv.Atoi(interfaceID)
+	err = repository.NewWireGuardSQL(g.dbManager.GetDB()).DeleteInterface(r.Context(), ifIDInt)
 	if err != nil {
 		logger.Error("Failed to delete interface from database: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete interface from database", nil)

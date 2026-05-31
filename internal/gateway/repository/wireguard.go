@@ -1,5 +1,7 @@
 package repository
 
+import "context"
+
 // WireGuardRepository abstracts SQL access against the WireGuard subsystem
 // tables: wireguard_interfaces (53 source files in cmd/gateway -- the
 // largest single-table footprint), wireguard_peers, wireguard_pools,
@@ -11,6 +13,20 @@ package repository
 // project_agent_key_encryption (MEMORY.md). Migration MUST route through
 // the tolerant accessors in key_material.go -- do not direct-decrypt at
 // the repository layer (see feedback_key_material_tolerant_accessor).
-//
-// Empty in Phase 2.1; methods land per PR.
-type WireGuardRepository interface{}
+type WireGuardRepository interface {
+	// SetInterfaceStatus updates wireguard_interfaces.status. Used by the
+	// migration service to mark interfaces 'active' after a successful
+	// deploy. Note: does NOT touch updated_at because the original sites
+	// don't either -- preserved verbatim.
+	SetInterfaceStatus(ctx context.Context, ifaceID int, status string) error
+
+	// SetInterfaceSystemdEnabled flips wireguard_interfaces.systemd_enabled.
+	// Used by the migration service after the agent confirms it ran
+	// `systemctl enable` so the UI's autostart-enabled badge matches reality.
+	SetInterfaceSystemdEnabled(ctx context.Context, ifaceID int, enabled bool) error
+
+	// DeleteInterface removes a wireguard_interfaces row by id. Used by
+	// interfaces_handlers_crud.go's DELETE handler and the migration
+	// service's rollback path.
+	DeleteInterface(ctx context.Context, ifaceID int) error
+}
