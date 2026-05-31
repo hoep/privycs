@@ -408,4 +408,87 @@ type OpenVPNRepository interface {
 	// the id binds to -- is what splits this method from
 	// UpdateRoutingPolicyByPeerID.
 	UpdateRoutingPolicyByClientID(ctx context.Context, policy, protocolPref string, region, intervalSeconds interface{}, openvpnClientID int) (int64, error)
+
+	// GetClientForAutoRoutingRow returns *sql.Row with the 7-col
+	// projection used by processOpenVPNAutoRouting's initial load
+	// (id, interface.id, interface_role,
+	// overlay_provider_interface_id, overlay_provider_vpn_type,
+	// COALESCE(overlay_routing_policy, 'lowest_latency'),
+	// assigned_ip_ipv6::text). The ::text cast preserves IPv6 in
+	// canonical printed form; the v6 column is exposed so the agent
+	// can emit IPv6 bypass rules matching the tunnel-assigned VIP.
+	// Pattern-D row-handoff.
+	GetClientForAutoRoutingRow(ctx context.Context, interfaceName, agentID, commonName string) *sql.Row
+
+	// GetClientByCNAndAgentRow returns *sql.Row with the 7-col
+	// projection used by processOpenVPNAutoRoutingByCommonName for
+	// the "interface_name unknown -- search all interfaces" path.
+	// Distinct from GetClientForAutoRoutingRow because the WHERE
+	// clause omits the interface_name binding and the ORDER BY +
+	// LIMIT 1 disambiguate when multiple interfaces have a row
+	// with the same CN. Pattern-D row-handoff.
+	GetClientByCNAndAgentRow(ctx context.Context, agentID, commonName string) *sql.Row
+
+	// UpdateClientConnectionStatus marks an openvpn_clients row as
+	// connected and stamps the connection metadata: real_address,
+	// virtual_address, connected_since = NOW(), last_ref = NOW(),
+	// updated_at = NOW(). Used by the OpenVPN client-connected
+	// event handler.
+	UpdateClientConnectionStatus(ctx context.Context, realAddress, virtualAddress string, clientID int) error
+
+	// GetClientPushRoutesRow returns *sql.Row with the single-column
+	// COALESCE(push_routes, '{}') text[] projection for an
+	// openvpn_clients row. Used by getOpenVPNClientBypassNetworks.
+	// Pattern-D row-handoff so the caller pq.Array-scans into its
+	// own []string. The COALESCE-to-empty-array sentinel guarantees
+	// the scan succeeds unconditionally.
+	GetClientPushRoutesRow(ctx context.Context, clientID int) *sql.Row
+
+	// ListInterfaceOverlayBypassNetworksRows returns *sql.Rows with
+	// the single-column network::text projection for an interface's
+	// enabled overlay_bypass_networks rows. Used by
+	// getOpenVPNClientBypassNetworks step 2 (interface-level bypass).
+	ListInterfaceOverlayBypassNetworksRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
+
+	// ListClientPeerBypassNetworksRows returns *sql.Rows with the
+	// single-column network projection for an openvpn_clients row's
+	// peer_bypass_networks (configured via the VPN Exit Routing
+	// modal). Used by getOpenVPNClientBypassNetworks step 3.
+	ListClientPeerBypassNetworksRows(ctx context.Context, clientID int) (*sql.Rows, error)
+
+	// InsertClientEvent appends an openvpn_client_events audit row.
+	// Used by storeOpenVPNClientEvent for both connect and disconnect
+	// events. SQL parameterizes event_type so the same method covers
+	// the two event variants without separate insert methods.
+	InsertClientEvent(ctx context.Context, interfaceName, agentID, commonName, eventType, realAddress, virtualAddress string) error
+
+	// InsertOpenVPNAutoRoutingEvent appends a 10-col routing_events
+	// audit row for the OpenVPN auto-routing handler. Includes
+	// success bool + error_message text columns that are absent
+	// from the WG variant (InsertWireGuardAutoRoutingEvent on
+	// WireGuardRepository) -- the OpenVPN handler captures both
+	// success and failure paths through the same INSERT.
+	InsertOpenVPNAutoRoutingEvent(ctx context.Context, agentID, eventType string, clientID, exitID int, exitProtocol, routingPolicy, triggerType, clientIP string, success bool, errorMsg string) error
+
+	// InsertCrossProtocolRerouteEvent appends a routing_events row
+	// for the cross-protocol unhealthy-exit reroute path. The
+	// peer_id and openvpn_client_id columns receive nullable
+	// values keyed on the client's protocol (WG -> peer_id valid,
+	// OpenVPN -> openvpn_client_id valid). event_type = 'reroute',
+	// trigger_type = 'unhealthy_exit'.
+	InsertCrossProtocolRerouteEvent(ctx context.Context, agentID string, peerID, openvpnClientID sql.NullInt64, exitID int, exitProtocol, routingPolicy string) error
+
+	// ListConnectedOverlayClientsWithoutRoutingRows returns *sql.Rows
+	// with the 9-col projection used by TriggerMissingOpenVPNRouting.
+	// Filters: interface_role='overlay_clients',
+	// overlay_provider_interface_id IS NOT NULL, c.is_connected=true,
+	// r.id IS NULL (no routing rule yet).
+	ListConnectedOverlayClientsWithoutRoutingRows(ctx context.Context) (*sql.Rows, error)
+
+	// ListConnectedOverlayClientsWithRoutingRows returns *sql.Rows
+	// with the 11-col projection used by RepairEmptyOpenVPNRoutingTables.
+	// Same base joins as the "without" variant but the JOIN to
+	// peer_routing_rules is inner (clients WITH routing) and the
+	// projection adds routing_provider_peer_id + exit_protocol.
+	ListConnectedOverlayClientsWithRoutingRows(ctx context.Context) (*sql.Rows, error)
 }

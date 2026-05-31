@@ -956,3 +956,213 @@ func (r *OpenVPNSQL) UpdateRoutingPolicyByClientID(ctx context.Context, policy, 
 	n, _ := res.RowsAffected()
 	return n, nil
 }
+
+// GetClientForAutoRoutingRow migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// processOpenVPNAutoRouting initial load. SQL preserved verbatim
+// including the assigned_ip_ipv6::text cast.
+func (r *OpenVPNSQL) GetClientForAutoRoutingRow(ctx context.Context, interfaceName, agentID, commonName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			c.id,
+			i.id,
+			i.interface_role,
+			i.overlay_provider_interface_id,
+			i.overlay_provider_vpn_type,
+			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
+			c.assigned_ip_ipv6::text
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE i.interface_name = $1 AND i.agent_id = $2 AND c.certificate_cn = $3
+	`, interfaceName, agentID, commonName)
+}
+
+// GetClientByCNAndAgentRow migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// processOpenVPNAutoRoutingByCommonName. SQL preserved verbatim
+// including ORDER BY updated_at DESC LIMIT 1 disambiguation.
+func (r *OpenVPNSQL) GetClientByCNAndAgentRow(ctx context.Context, agentID, commonName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			c.id,
+			i.id,
+			i.interface_name,
+			i.interface_role,
+			i.overlay_provider_interface_id,
+			i.overlay_provider_vpn_type,
+			COALESCE(i.overlay_routing_policy, 'lowest_latency')
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE i.agent_id = $1 AND c.certificate_cn = $2
+		ORDER BY c.updated_at DESC
+		LIMIT 1
+	`, agentID, commonName)
+}
+
+// UpdateClientConnectionStatus migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// processOpenVPNAutoRouting status update. SQL preserved verbatim
+// including the dual NOW() timestamps on connected_since and
+// last_ref.
+func (r *OpenVPNSQL) UpdateClientConnectionStatus(ctx context.Context, realAddress, virtualAddress string, clientID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_clients
+		SET is_connected = true,
+			real_address = $1,
+			virtual_address = $2,
+			connected_since = NOW(),
+			last_ref = NOW(),
+			updated_at = NOW()
+		WHERE id = $3
+	`, realAddress, virtualAddress, clientID)
+	return err
+}
+
+// GetClientPushRoutesRow migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// getOpenVPNClientBypassNetworks step 1. SQL preserved verbatim.
+func (r *OpenVPNSQL) GetClientPushRoutesRow(ctx context.Context, clientID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(push_routes, '{}')
+		FROM openvpn_clients
+		WHERE id = $1
+	`, clientID)
+}
+
+// ListInterfaceOverlayBypassNetworksRows migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// getOpenVPNClientBypassNetworks step 2. SQL preserved verbatim
+// including the network::text cast.
+func (r *OpenVPNSQL) ListInterfaceOverlayBypassNetworksRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT network::text
+		FROM overlay_bypass_networks
+		WHERE interface_id = $1 AND enabled = true
+		ORDER BY priority ASC
+	`, interfaceID)
+}
+
+// ListClientPeerBypassNetworksRows migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// getOpenVPNClientBypassNetworks step 3. SQL preserved verbatim.
+func (r *OpenVPNSQL) ListClientPeerBypassNetworksRows(ctx context.Context, clientID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT network
+		FROM peer_bypass_networks
+		WHERE openvpn_client_id = $1 AND enabled = true
+		ORDER BY priority ASC
+	`, clientID)
+}
+
+// InsertClientEvent migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// storeOpenVPNClientEvent. SQL preserved verbatim including the
+// literal NOW() created_at.
+func (r *OpenVPNSQL) InsertClientEvent(ctx context.Context, interfaceName, agentID, commonName, eventType, realAddress, virtualAddress string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO openvpn_client_events (
+			interface_name, agent_id, common_name, event_type,
+			real_address, virtual_address, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, NOW())
+	`, interfaceName, agentID, commonName, eventType, realAddress, virtualAddress)
+	return err
+}
+
+// InsertOpenVPNAutoRoutingEvent migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// logOpenVPNRoutingEvent. SQL preserved verbatim including the
+// 10-col projection. Distinct from
+// WireGuardRepository.InsertWireGuardAutoRoutingEvent because the
+// OpenVPN variant carries success bool + error_message text columns
+// capturing both success and failure paths through the same INSERT.
+func (r *OpenVPNSQL) InsertOpenVPNAutoRoutingEvent(ctx context.Context, agentID, eventType string, clientID, exitID int, exitProtocol, routingPolicy, triggerType, clientIP string, success bool, errorMsg string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO routing_events (
+			agent_id,
+			event_type,
+			openvpn_client_id,
+			exit_peer_id,
+			exit_protocol,
+			routing_policy,
+			trigger_type,
+			client_ip,
+			success,
+			error_message,
+			created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
+	`, agentID, eventType, clientID, exitID, exitProtocol, routingPolicy, triggerType, clientIP, success, errorMsg)
+	return err
+}
+
+// InsertCrossProtocolRerouteEvent migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// unhealthy-exit reroute log. SQL preserved verbatim including the
+// literal 'unhealthy_exit' trigger_type and 'reroute' event_type.
+// The peer_id / openvpn_client_id columns receive sql.NullInt64 so
+// only the correct one is set based on the client's protocol.
+func (r *OpenVPNSQL) InsertCrossProtocolRerouteEvent(ctx context.Context, agentID string, peerID, openvpnClientID sql.NullInt64, exitID int, exitProtocol, routingPolicy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO routing_events (
+			agent_id, peer_id, openvpn_client_id, exit_peer_id, exit_protocol,
+			routing_policy, trigger_type, event_type, success, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, 'unhealthy_exit', 'reroute', true, NOW())
+	`, agentID, peerID, openvpnClientID, exitID, exitProtocol, routingPolicy)
+	return err
+}
+
+// ListConnectedOverlayClientsWithoutRoutingRows migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// TriggerMissingOpenVPNRouting. SQL preserved verbatim including
+// the LEFT JOIN to peer_routing_rules + WHERE r.id IS NULL filter
+// that selects clients without a routing rule.
+func (r *OpenVPNSQL) ListConnectedOverlayClientsWithoutRoutingRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			c.id AS client_id,
+			c.certificate_cn AS common_name,
+			c.real_address,
+			c.virtual_address::text,
+			i.interface_name,
+			i.agent_id,
+			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
+			i.overlay_provider_interface_id,
+			i.overlay_provider_vpn_type
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		LEFT JOIN peer_routing_rules r ON r.openvpn_client_id = c.id AND r.enabled = true
+		WHERE i.interface_role = 'overlay_clients'
+		  AND i.overlay_provider_interface_id IS NOT NULL
+		  AND c.is_connected = true
+		  AND r.id IS NULL
+	`)
+}
+
+// ListConnectedOverlayClientsWithRoutingRows migrated from
+// cmd/gateway/websocket_openvpn_client_connected_handler.go's
+// RepairEmptyOpenVPNRoutingTables. SQL preserved verbatim. Same
+// base joins as the "without" variant but with an INNER JOIN to
+// peer_routing_rules (clients WITH routing) and the projection adds
+// routing_provider_peer_id + exit_protocol.
+func (r *OpenVPNSQL) ListConnectedOverlayClientsWithRoutingRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			c.id AS client_id,
+			c.certificate_cn AS common_name,
+			c.real_address,
+			c.virtual_address::text,
+			i.interface_name,
+			i.agent_id,
+			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
+			i.overlay_provider_interface_id,
+			i.overlay_provider_vpn_type,
+			r.routing_provider_peer_id,
+			r.exit_protocol
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		JOIN peer_routing_rules r ON r.openvpn_client_id = c.id AND r.enabled = true
+		WHERE i.interface_role = 'overlay_clients'
+		  AND i.overlay_provider_interface_id IS NOT NULL
+		  AND c.is_connected = true
+		  AND r.routing_provider_peer_id IS NOT NULL
+	`)
+}
