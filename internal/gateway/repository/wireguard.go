@@ -385,4 +385,20 @@ type WireGuardRepository interface {
 	// "WireGuard peer targeting an OpenVPN exit" (cross-protocol).
 	// Same conflict target as the WG-exit sibling.
 	UpsertPeerRoutingRuleOVExit(ctx context.Context, serverInterfaceID, peerID, exitOpenVPNID int, policy string) error
+
+	// GetInterfaceAgentAndName returns the (agent_id, interface_name)
+	// pair for a wireguard_interfaces row. Sister of GetInterfaceAgentID
+	// but used by triggerBypassNetworkUpdate where the agent command
+	// needs the interface name too.
+	GetInterfaceAgentAndName(ctx context.Context, ifaceID int) (string, string, error)
+
+	// TwinPeerRoutingDetailsRow returns *sql.Row for the cross-peer
+	// JOIN used by triggerRoutingUpdate: client peer's interface_name +
+	// wg_interface_ip + allowed_ips + interface.dns plus the exit
+	// peer's resolved namespace (COALESCE network_namespace, "ns-" +
+	// peer_name). Pattern-D row-handoff because the destination is a
+	// mix of plain strings and NullStrings consumed by handler-local
+	// post-Scan logic. sql.ErrNoRows here means the exit isn't a WG
+	// peer -- the handler logs a cross-protocol-not-wired error.
+	TwinPeerRoutingDetailsRow(ctx context.Context, exitPeerID, clientPeerID int) *sql.Row
 }

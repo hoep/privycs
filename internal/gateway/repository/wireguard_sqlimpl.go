@@ -810,6 +810,46 @@ func (r *WireGuardSQL) UpsertPeerRoutingRuleOVExit(ctx context.Context, serverIn
 	return err
 }
 
+// GetInterfaceAgentAndName migrated from
+// cmd/gateway/overlay_client_routing_api.go's triggerBypassNetworkUpdate.
+// SQL preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceAgentAndName(ctx context.Context, ifaceID int) (string, string, error) {
+	var agentID, name string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1
+	`, ifaceID).Scan(&agentID, &name)
+	return agentID, name, err
+}
+
+// TwinPeerRoutingDetailsRow migrated from
+// cmd/gateway/overlay_client_routing_api.go's triggerRoutingUpdate.
+// SQL preserved verbatim including:
+//   - The triple JOIN pattern where wireguard_peers is joined twice
+//     under aliases cp (client peer) and ep (exit peer)
+//   - COALESCE(ep.network_namespace, CONCAT('ns-', ep.peer_name)) for
+//     the resolved namespace fallback
+//   - i.interface_name, cp.wg_interface_ip, cp.allowed_ips, i.dns
+//     output columns in scan order
+//
+// Pattern-D row-handoff: caller scans (string, string, NullString,
+// NullString, NullString) into local vars; the cross-protocol
+// fallback path (where ep is NOT a wireguard peer) surfaces as
+// sql.ErrNoRows and is logged by the handler.
+func (r *WireGuardSQL) TwinPeerRoutingDetailsRow(ctx context.Context, exitPeerID, clientPeerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			i.interface_name,
+			COALESCE(ep.network_namespace, CONCAT('ns-', ep.peer_name)),
+			cp.wg_interface_ip,
+			cp.allowed_ips,
+			i.dns
+		FROM wireguard_interfaces i
+		JOIN wireguard_peers cp ON cp.interface_id = i.id
+		JOIN wireguard_peers ep ON ep.id = $1
+		WHERE cp.id = $2
+	`, exitPeerID, clientPeerID)
+}
+
 // UpsertRoundRobinRoutingRule migrated from
 // cmd/gateway/overlay_client_routing.go's SetRoundRobinConfig. SQL
 // preserved verbatim including:

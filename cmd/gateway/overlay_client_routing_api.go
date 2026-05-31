@@ -821,11 +821,7 @@ func (g *Gateway) HandleUpdatePeerGeoInfo(w http.ResponseWriter, r *http.Request
 // triggerRoutingUpdate sends a WebSocket command to the agent to update routing
 func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPeerID, serverInterfaceID int) {
 	// Get agent ID for this interface
-	var agentID string
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT agent_id FROM wireguard_interfaces WHERE id = $1
-	`, serverInterfaceID).Scan(&agentID)
-
+	agentID, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceAgentID(ctx, serverInterfaceID)
 	if err != nil {
 		logger.Error("Failed to get agent ID for routing update: %v", err)
 		return
@@ -842,18 +838,9 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 	var wgInterfaceIP, allowedIPs sql.NullString
 
 	var interfaceDNS sql.NullString
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT
-			i.interface_name,
-			COALESCE(ep.network_namespace, CONCAT('ns-', ep.peer_name)),
-			cp.wg_interface_ip,
-			cp.allowed_ips,
-			i.dns
-		FROM wireguard_interfaces i
-		JOIN wireguard_peers cp ON cp.interface_id = i.id
-		JOIN wireguard_peers ep ON ep.id = $1
-		WHERE cp.id = $2
-	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace, &wgInterfaceIP, &allowedIPs, &interfaceDNS)
+	err = repository.NewWireGuardSQL(g.dbManager.GetDB()).TwinPeerRoutingDetailsRow(ctx, exitPeerID, clientPeerID).Scan(
+		&interfaceName, &exitNamespace, &wgInterfaceIP, &allowedIPs, &interfaceDNS,
+	)
 
 	if err != nil {
 		// CRITICAL — cross-protocol case (exit is OpenVPN/IPSec, not WireGuard):
@@ -943,11 +930,7 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 // triggerBypassNetworkUpdate sends a WebSocket command to update bypass networks
 func (g *Gateway) triggerBypassNetworkUpdate(ctx context.Context, interfaceID int) {
 	// Get agent ID and bypass networks
-	var agentID, interfaceName string
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1
-	`, interfaceID).Scan(&agentID, &interfaceName)
-
+	agentID, interfaceName, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceAgentAndName(ctx, interfaceID)
 	if err != nil {
 		logger.Error("Failed to get agent ID for bypass update: %v", err)
 		return
