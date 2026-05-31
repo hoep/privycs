@@ -587,6 +587,63 @@ type IPSecRepository interface {
 	// virtual_ip_pool, ca_id, local_cert_id, local_id) are NOT
 	// synced -- the clone keeps its own re-homed identity.
 	SyncInterfaceFieldsToClone(ctx context.Context, srcID, cloneID int) (bool, error)
+
+	// EnumerateCloneCAIDsByTwinChainRows returns *sql.Rows with the
+	// single-column DISTINCT ci.ca_id projection used by
+	// propagateIPSecCertRevocationToTwins. Distinct from the
+	// 2-column EnumerateCloneCAsWithAgentByTwinChainRows because
+	// the revoke path only needs the clone CA id (DB flag flip
+	// only -- no agent push).
+	EnumerateCloneCAIDsByTwinChainRows(ctx context.Context, srcCAID int) (*sql.Rows, error)
+
+	// RevokeCertsOnCloneCAByCN marks every non-revoked cert on a
+	// given clone CA with a matching common_name as revoked, stamps
+	// revoked_at = NOW() and persists the revocation reason. Returns
+	// rowsAffected so the caller can decide whether to log a
+	// successful propagation. NOT idempotent on revoked_at -- the
+	// "revoked = false" guard prevents re-stamping.
+	RevokeCertsOnCloneCAByCN(ctx context.Context, cloneCAID int, commonName, reason string) (int64, error)
+
+	// EnumerateCloneCAsWithAgentByTwinChainRows returns *sql.Rows
+	// with the 2-column DISTINCT (ci.ca_id, cca.agent_id) projection
+	// used by propagateIPSecCertRegenToTwins. Distinct from the
+	// 1-column EnumerateCloneCAIDsByTwinChainRows because the regen
+	// path also needs the clone agent id for the cert-deploy push.
+	EnumerateCloneCAsWithAgentByTwinChainRows(ctx context.Context, srcCAID int) (*sql.Rows, error)
+
+	// GetCertificateForRegenPropagationRow returns *sql.Row with the
+	// 10-column source-cert + source-CA-agent projection used by
+	// propagateIPSecCertRegenToTwins. Joins ipsec_certificates to
+	// ipsec_certificate_authorities to fetch the source CA's
+	// agent_id (needed for the key-envelope re-seal). Pattern-D
+	// row-handoff -- destination struct mixes string + sql.Null
+	// types and lives in package main.
+	GetCertificateForRegenPropagationRow(ctx context.Context, certID int) *sql.Row
+
+	// FindLastRevokedCloneCertRow returns *sql.Row with the id of
+	// the most recent revoked clone-side cert matching
+	// (ca_id, common_name). Used by propagateIPSecCertRegenToTwins
+	// to locate the OLD clone cert (just revoked by the revocation-
+	// propagation step running just before regen) so its remote_cert_id
+	// references can be repointed to the freshly-inserted new cert.
+	// Pattern-D row-handoff with sql.NullInt64 receiver.
+	FindLastRevokedCloneCertRow(ctx context.Context, cloneCAID int, commonName string) *sql.Row
+
+	// InsertCloneCertificateRow returns *sql.Row from an
+	// INSERT ... RETURNING id against ipsec_certificates. Inserts
+	// the 9 cert columns: ca_id, common_name, certificate_type,
+	// serial_number, certificate_pem, private_key_encrypted,
+	// fingerprint_sha256, issued_at, expires_at. Pattern-D so the
+	// caller scans the RETURNING id into its local int.
+	InsertCloneCertificateRow(ctx context.Context, caID int, commonName, certType, serial, certPEM, privKeyEnc string, fingerprint sql.NullString, issuedAt, expiresAt sql.NullTime) *sql.Row
+
+	// RepointConnectionsToCloneCert updates every ipsec_connections
+	// row whose remote_cert_id points at the old (just revoked) clone
+	// cert to point at the new clone cert + touches updated_at.
+	// Returns rowsAffected so the caller can log whether anything
+	// was repointed (zero is fine -- the autosync field engine will
+	// catch up via connection_name match anyway).
+	RepointConnectionsToCloneCert(ctx context.Context, newCertID int, oldCertID int64) (int64, error)
 }
 
 // InterfaceDNSServers groups the four sql.NullString return fields from

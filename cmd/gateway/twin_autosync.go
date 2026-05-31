@@ -702,18 +702,14 @@ func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCe
 		return
 	}
 
-	srcCAID, commonName, err := repository.NewIPSecSQL(db).GetCertificateCAAndCN(ctx, srcCertID)
+	ipsecRepo := repository.NewIPSecSQL(db)
+	srcCAID, commonName, err := ipsecRepo.GetCertificateCAAndCN(ctx, srcCertID)
 	if err != nil || commonName == "" {
 		return
 	}
 
 	// Find clone CAs via twin chain.
-	rows, err := db.QueryContext(ctx, `
-		SELECT DISTINCT ci.ca_id
-		FROM ipsec_interfaces si
-		JOIN interface_twins it ON it.protocol = 'ipsec' AND it.source_interface_id = si.id
-		JOIN ipsec_interfaces ci ON ci.id = it.clone_interface_id
-		WHERE si.ca_id = $1`, srcCAID)
+	rows, err := ipsecRepo.EnumerateCloneCAIDsByTwinChainRows(ctx, srcCAID)
 	if err != nil {
 		logger.Warning("[TwinCertPropagation] IPSec revoke: clone-CA enumeration failed: %v", err)
 		return
@@ -731,16 +727,12 @@ func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCe
 	}
 
 	for _, cloneCAID := range cloneCAIDs {
-		res, err := db.ExecContext(ctx, `
-			UPDATE ipsec_certificates
-			SET revoked = true, revoked_at = NOW(), revocation_reason = $3
-			WHERE ca_id = $1 AND common_name = $2 AND revoked = false`,
-			cloneCAID, commonName, reason)
+		n, err := ipsecRepo.RevokeCertsOnCloneCAByCN(ctx, cloneCAID, commonName, reason)
 		if err != nil {
 			logger.Warning("[TwinCertPropagation] IPSec revoke: clone CA %d cert %q UPDATE failed: %v", cloneCAID, commonName, err)
 			continue
 		}
-		if n, _ := res.RowsAffected(); n > 0 {
+		if n > 0 {
 			logger.Info("[TwinCertPropagation] IPSec revoke: propagated CN=%q to clone CA %d (rows=%d, reason=%s)", commonName, cloneCAID, n, reason)
 		}
 	}
@@ -786,34 +778,24 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCert
 		return
 	}
 
+	ipsecRepo := repository.NewIPSecSQL(db)
+
 	// Load the source-side NEW cert row.
 	var srcCAID int
 	var commonName, certType, certPEM, srcPrivKeyEnc, serial string
 	var fingerprint sql.NullString
 	var issuedAt, expiresAt sql.NullTime
 	var srcCAAgentID string
-	err := db.QueryRowContext(ctx, `
-		SELECT c.ca_id, c.common_name, c.certificate_type,
-		       COALESCE(c.certificate_pem, ''), COALESCE(c.private_key_encrypted, ''),
-		       COALESCE(c.serial_number, ''), c.fingerprint_sha256,
-		       c.issued_at, c.expires_at,
-		       ca.agent_id
-		FROM ipsec_certificates c
-		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
-		WHERE c.id = $1`,
-		srcNewCertID).Scan(&srcCAID, &commonName, &certType, &certPEM, &srcPrivKeyEnc, &serial, &fingerprint, &issuedAt, &expiresAt, &srcCAAgentID)
+	err := ipsecRepo.GetCertificateForRegenPropagationRow(ctx, srcNewCertID).Scan(
+		&srcCAID, &commonName, &certType, &certPEM, &srcPrivKeyEnc, &serial,
+		&fingerprint, &issuedAt, &expiresAt, &srcCAAgentID,
+	)
 	if err != nil || certPEM == "" {
 		return
 	}
 
 	// Find clone CAs via twin chain.
-	rows, err := db.QueryContext(ctx, `
-		SELECT DISTINCT ci.ca_id, cca.agent_id
-		FROM ipsec_interfaces si
-		JOIN interface_twins it ON it.protocol = 'ipsec' AND it.source_interface_id = si.id
-		JOIN ipsec_interfaces ci ON ci.id = it.clone_interface_id
-		JOIN ipsec_certificate_authorities cca ON cca.id = ci.ca_id
-		WHERE si.ca_id = $1`, srcCAID)
+	rows, err := ipsecRepo.EnumerateCloneCAsWithAgentByTwinChainRows(ctx, srcCAID)
 	if err != nil {
 		logger.Warning("[TwinCertPropagation] IPSec regen: clone-CA enumeration failed: %v", err)
 		return
@@ -851,22 +833,13 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCert
 		// the revocation propagation step running just before this).
 		// We need its id so we can repoint connections from it.
 		var oldCloneCertID sql.NullInt64
-		_ = db.QueryRowContext(ctx, `
-			SELECT id FROM ipsec_certificates
-			WHERE ca_id = $1 AND common_name = $2 AND revoked = true
-			ORDER BY id DESC LIMIT 1`,
-			t.caID, commonName).Scan(&oldCloneCertID)
+		_ = ipsecRepo.FindLastRevokedCloneCertRow(ctx, t.caID, commonName).Scan(&oldCloneCertID)
 
 		// Insert the new clone-side cert row.
 		var cloneCertID int
-		err := db.QueryRowContext(ctx, `
-			INSERT INTO ipsec_certificates (
-				ca_id, common_name, certificate_type, serial_number,
-				certificate_pem, private_key_encrypted, fingerprint_sha256,
-				issued_at, expires_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-			RETURNING id`,
-			t.caID, commonName, certType, serial, certPEM, cloneKey, fingerprint, issuedAt, expiresAt,
+		err := ipsecRepo.InsertCloneCertificateRow(ctx,
+			t.caID, commonName, certType, serial, certPEM, cloneKey,
+			fingerprint, issuedAt, expiresAt,
 		).Scan(&cloneCertID)
 		if err != nil {
 			logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d INSERT new cert failed: %v", t.caID, err)
@@ -879,13 +852,10 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCert
 		// repoint here ensures swanctl picks the new cert immediately
 		// without waiting for the next reconcile.
 		if oldCloneCertID.Valid {
-			repointRes, repointErr := db.ExecContext(ctx, `
-				UPDATE ipsec_connections SET remote_cert_id = $1, updated_at = NOW()
-				WHERE remote_cert_id = $2`,
-				cloneCertID, oldCloneCertID.Int64)
+			rn, repointErr := ipsecRepo.RepointConnectionsToCloneCert(ctx, cloneCertID, oldCloneCertID.Int64)
 			if repointErr != nil {
 				logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d repoint connections failed: %v", t.caID, repointErr)
-			} else if rn, _ := repointRes.RowsAffected(); rn > 0 {
+			} else if rn > 0 {
 				logger.Info("[TwinCertPropagation] IPSec regen: clone CA %d repointed %d connection(s) to new cert %d", t.caID, rn, cloneCertID)
 			}
 		}

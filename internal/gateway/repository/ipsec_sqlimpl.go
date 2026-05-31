@@ -1354,3 +1354,107 @@ func (r *IPSecSQL) SyncInterfaceFieldsToClone(ctx context.Context, srcID, cloneI
 	n, _ := res.RowsAffected()
 	return n > 0, nil
 }
+
+// EnumerateCloneCAIDsByTwinChainRows migrated from
+// cmd/gateway/twin_autosync.go's propagateIPSecCertRevocationToTwins
+// twin-chain walker. SQL preserved verbatim including DISTINCT.
+func (r *IPSecSQL) EnumerateCloneCAIDsByTwinChainRows(ctx context.Context, srcCAID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT DISTINCT ci.ca_id
+		FROM ipsec_interfaces si
+		JOIN interface_twins it ON it.protocol = 'ipsec' AND it.source_interface_id = si.id
+		JOIN ipsec_interfaces ci ON ci.id = it.clone_interface_id
+		WHERE si.ca_id = $1`, srcCAID)
+}
+
+// RevokeCertsOnCloneCAByCN migrated from
+// cmd/gateway/twin_autosync.go's per-clone-CA revoke UPDATE. SQL
+// preserved verbatim including the "revoked = false" guard that
+// prevents re-stamping revoked_at on already-revoked rows.
+func (r *IPSecSQL) RevokeCertsOnCloneCAByCN(ctx context.Context, cloneCAID int, commonName, reason string) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE ipsec_certificates
+		SET revoked = true, revoked_at = NOW(), revocation_reason = $3
+		WHERE ca_id = $1 AND common_name = $2 AND revoked = false`,
+		cloneCAID, commonName, reason)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// EnumerateCloneCAsWithAgentByTwinChainRows migrated from
+// cmd/gateway/twin_autosync.go's propagateIPSecCertRegenToTwins
+// twin-chain walker. SQL preserved verbatim including DISTINCT
+// and the extra JOIN to ipsec_certificate_authorities for the
+// agent_id projection.
+func (r *IPSecSQL) EnumerateCloneCAsWithAgentByTwinChainRows(ctx context.Context, srcCAID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT DISTINCT ci.ca_id, cca.agent_id
+		FROM ipsec_interfaces si
+		JOIN interface_twins it ON it.protocol = 'ipsec' AND it.source_interface_id = si.id
+		JOIN ipsec_interfaces ci ON ci.id = it.clone_interface_id
+		JOIN ipsec_certificate_authorities cca ON cca.id = ci.ca_id
+		WHERE si.ca_id = $1`, srcCAID)
+}
+
+// GetCertificateForRegenPropagationRow migrated from
+// cmd/gateway/twin_autosync.go's propagateIPSecCertRegenToTwins
+// initial source-cert + source-CA-agent load. SQL preserved
+// verbatim including the COALESCE-to-empty-string sentinels on
+// certificate_pem, private_key_encrypted, and serial_number.
+func (r *IPSecSQL) GetCertificateForRegenPropagationRow(ctx context.Context, certID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT c.ca_id, c.common_name, c.certificate_type,
+		       COALESCE(c.certificate_pem, ''), COALESCE(c.private_key_encrypted, ''),
+		       COALESCE(c.serial_number, ''), c.fingerprint_sha256,
+		       c.issued_at, c.expires_at,
+		       ca.agent_id
+		FROM ipsec_certificates c
+		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
+		WHERE c.id = $1`, certID)
+}
+
+// FindLastRevokedCloneCertRow migrated from
+// cmd/gateway/twin_autosync.go's per-clone-CA OLD-cert lookup. SQL
+// preserved verbatim including ORDER BY id DESC LIMIT 1 to pick
+// the most recently revoked match.
+func (r *IPSecSQL) FindLastRevokedCloneCertRow(ctx context.Context, cloneCAID int, commonName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id FROM ipsec_certificates
+		WHERE ca_id = $1 AND common_name = $2 AND revoked = true
+		ORDER BY id DESC LIMIT 1`,
+		cloneCAID, commonName)
+}
+
+// InsertCloneCertificateRow migrated from
+// cmd/gateway/twin_autosync.go's per-clone-CA new-cert INSERT. SQL
+// preserved verbatim including the RETURNING id which the caller
+// scans into its local cloneCertID.
+func (r *IPSecSQL) InsertCloneCertificateRow(ctx context.Context, caID int, commonName, certType, serial, certPEM, privKeyEnc string, fingerprint sql.NullString, issuedAt, expiresAt sql.NullTime) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_certificates (
+			ca_id, common_name, certificate_type, serial_number,
+			certificate_pem, private_key_encrypted, fingerprint_sha256,
+			issued_at, expires_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		RETURNING id`,
+		caID, commonName, certType, serial, certPEM, privKeyEnc, fingerprint, issuedAt, expiresAt)
+}
+
+// RepointConnectionsToCloneCert migrated from
+// cmd/gateway/twin_autosync.go's per-clone-CA repoint UPDATE. SQL
+// preserved verbatim including the updated_at touch. Returns
+// rowsAffected so the caller can log whether anything was repointed.
+func (r *IPSecSQL) RepointConnectionsToCloneCert(ctx context.Context, newCertID int, oldCertID int64) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE ipsec_connections SET remote_cert_id = $1, updated_at = NOW()
+		WHERE remote_cert_id = $2`,
+		newCertID, oldCertID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
