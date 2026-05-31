@@ -29,3 +29,37 @@ func (r *IPSecSQL) DeleteCertificateAuthority(ctx context.Context, caID int) err
 	_, err := r.db.ExecContext(ctx, "DELETE FROM ipsec_certificate_authorities WHERE id = $1", caID)
 	return err
 }
+
+// RevokeCertificate migrated from cmd/gateway/ipsec_pki_api.go's
+// revokeIPSecCertificate. SQL preserved verbatim.
+func (r *IPSecSQL) RevokeCertificate(ctx context.Context, certID int, reason string) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE ipsec_certificates SET revoked = true, revoked_at = NOW(), revocation_reason = $2 WHERE id = $1",
+		certID, reason,
+	)
+	return err
+}
+
+// ListRevokedSerials migrated from cmd/gateway/ipsec_pki_api.go's
+// getIPSecRevokedCertificates. SQL preserved verbatim. Per-row scan errors
+// are silently skipped to match the original handler.
+func (r *IPSecSQL) ListRevokedSerials(ctx context.Context, caID int) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT serial_number FROM ipsec_certificates WHERE ca_id = $1 AND revoked_at IS NOT NULL",
+		caID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	serials := []string{}
+	for rows.Next() {
+		var serial string
+		if err := rows.Scan(&serial); err != nil {
+			continue
+		}
+		serials = append(serials, serial)
+	}
+	return serials, nil
+}

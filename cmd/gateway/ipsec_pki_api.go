@@ -1014,40 +1014,11 @@ func (g *Gateway) repointIPSecCertReferences(ctx context.Context, oldID, newID i
 }
 
 func (g *Gateway) revokeIPSecCertificate(ctx context.Context, id int, reason string) error {
-	db := g.dbManager.GetDB()
-
-	// NOTE: ipsec_certificates does not have an updated_at column. Older code
-	// referenced it here and failed silently for callers that discarded errors.
-	// Also set revoked=true (not just revoked_at) so queries that filter on
-	// "revoked = false" (e.g. ipsec_mobile_profiles_api.go) correctly skip
-	// revoked certs.
-	_, err := db.ExecContext(ctx,
-		"UPDATE ipsec_certificates SET revoked = true, revoked_at = NOW(), revocation_reason = $2 WHERE id = $1",
-		id, reason,
-	)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).RevokeCertificate(ctx, id, reason)
 }
 
 func (g *Gateway) getIPSecRevokedCertificates(ctx context.Context, caID int) ([]string, error) {
-	db := g.dbManager.GetDB()
-
-	query := "SELECT serial_number FROM ipsec_certificates WHERE ca_id = $1 AND revoked_at IS NOT NULL"
-	rows, err := db.QueryContext(ctx, query, caID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	serials := []string{}
-	for rows.Next() {
-		var serial string
-		if err := rows.Scan(&serial); err != nil {
-			continue
-		}
-		serials = append(serials, serial)
-	}
-
-	return serials, nil
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).ListRevokedSerials(ctx, caID)
 }
 
 // ============================================================================

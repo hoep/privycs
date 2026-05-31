@@ -26,4 +26,19 @@ type IPSecRepository interface {
 	// ordering and error handling explicitly; this repository does not
 	// wrap the pair in a transaction.
 	DeleteCertificateAuthority(ctx context.Context, caID int) error
+
+	// RevokeCertificate marks the certificate row as revoked. NOTE: the
+	// ipsec_certificates table has no updated_at column; older callers
+	// that referenced one failed silently. The query intentionally sets
+	// both `revoked = true` AND `revoked_at = NOW()` so consumers that
+	// filter on either flag (e.g. ipsec_mobile_profiles_api.go's
+	// `revoked = false`) correctly skip revoked rows.
+	RevokeCertificate(ctx context.Context, certID int, reason string) error
+
+	// ListRevokedSerials returns the serial numbers of every revoked
+	// certificate that belongs to the given CA. Used by the CRL builder
+	// in cmd/gateway/ipsec_pki_api.go's getIPSecRevokedCertificates.
+	// Scan errors are silently skipped to match the original handler's
+	// behavior.
+	ListRevokedSerials(ctx context.Context, caID int) ([]string, error)
 }
