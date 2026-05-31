@@ -420,7 +420,7 @@ func (e *UnifiedRoutingEngine) FindClientsOnUnhealthyExits(ctx context.Context) 
 	db := e.getDB()
 
 	// Use the database function we created in the migration
-	rows, err := db.QueryContext(ctx, `SELECT * FROM find_clients_on_unhealthy_exits()`)
+	rows, err := repository.NewOverlayRoutingSQL(db).FindClientsOnUnhealthyExitsFnRows(ctx)
 	if err != nil {
 		// Fallback to inline query if function doesn't exist
 		logger.Debug("find_clients_on_unhealthy_exits function not found, using inline query")
@@ -548,74 +548,18 @@ func (e *UnifiedRoutingEngine) GetRoutingAssignment(
 		ClientProtocol: clientProtocol,
 	}
 
-	// Build query based on client protocol
-	var query string
+	// Build row source based on client protocol
+	var row *sql.Row
 	if clientProtocol == ClientProtocolWireGuard {
-		query = `
-			SELECT
-				p.peer_name,
-				i.agent_id,
-				r.routing_policy,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN 'wireguard'
-					WHEN r.openvpn_exit_id IS NOT NULL THEN 'openvpn'
-					ELSE NULL
-				END as exit_protocol,
-				COALESCE(r.routing_provider_peer_id, r.openvpn_exit_id) as exit_id,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.peer_name
-					WHEN r.openvpn_exit_id IS NOT NULL THEN oe.exit_name
-					ELSE NULL
-				END as exit_name,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.network_namespace
-					WHEN r.openvpn_exit_id IS NOT NULL THEN oe.network_namespace
-					ELSE NULL
-				END as namespace
-			FROM peer_routing_rules r
-			JOIN wireguard_peers p ON r.peer_id = p.id
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			LEFT JOIN wireguard_peers wp ON r.routing_provider_peer_id = wp.id
-			LEFT JOIN openvpn_overlay_exits oe ON r.openvpn_exit_id = oe.id
-			WHERE r.peer_id = $1 AND r.enabled = true
-			LIMIT 1
-		`
+		row = repository.NewWireGuardSQL(db).GetPeerRoutingAssignmentRow(ctx, clientID)
 	} else {
-		query = `
-			SELECT
-				c.client_name,
-				oi.agent_id,
-				r.routing_policy,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN 'wireguard'
-					WHEN r.openvpn_exit_id IS NOT NULL THEN 'openvpn'
-					ELSE NULL
-				END as exit_protocol,
-				COALESCE(r.routing_provider_peer_id, r.openvpn_exit_id) as exit_id,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.peer_name
-					WHEN r.openvpn_exit_id IS NOT NULL THEN oe.exit_name
-					ELSE NULL
-				END as exit_name,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.network_namespace
-					WHEN r.openvpn_exit_id IS NOT NULL THEN oe.network_namespace
-					ELSE NULL
-				END as namespace
-			FROM peer_routing_rules r
-			JOIN openvpn_clients c ON r.openvpn_client_id = c.id
-			JOIN openvpn_interfaces oi ON c.interface_id = oi.id
-			LEFT JOIN wireguard_peers wp ON r.routing_provider_peer_id = wp.id
-			LEFT JOIN openvpn_overlay_exits oe ON r.openvpn_exit_id = oe.id
-			WHERE r.openvpn_client_id = $1 AND r.client_protocol = 'openvpn' AND r.enabled = true
-			LIMIT 1
-		`
+		row = repository.NewOpenVPNSQL(db).GetClientRoutingAssignmentRow(ctx, clientID)
 	}
 
 	var exitProtocol, exitName, namespace sql.NullString
 	var exitID sql.NullInt64
 
-	err := db.QueryRowContext(ctx, query, clientID).Scan(
+	err := row.Scan(
 		&assignment.ClientName,
 		&assignment.AgentID,
 		&assignment.RoutingPolicy,

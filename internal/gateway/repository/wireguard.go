@@ -495,4 +495,12 @@ type WireGuardRepository interface {
 	// literal -- the column is determined at runtime by which
 	// pointer is non-nil.
 	UpsertPeerCrossProtocolRoutingRule(ctx context.Context, peerID int, wgExitID, ovpnExitID *int, policy, protocolPref string) error
+
+	// GetPeerRoutingAssignmentRow returns *sql.Row for the WG-client
+	// side of GetRoutingAssignment: a Pattern-D row-handoff that
+	// scans into (peer_name, agent_id, routing_policy, exit_protocol,
+	// exit_id, exit_name, namespace). Uses CASE expressions to project
+	// which exit pointer is non-NULL and a corresponding LEFT JOIN to
+	// the right detail table per protocol.
+	GetPeerRoutingAssignmentRow(ctx context.Context, peerID int) *sql.Row
 }

@@ -961,6 +961,45 @@ func (r *WireGuardSQL) SetPeerClientCountryCode(ctx context.Context, peerID int,
 	return err
 }
 
+// GetPeerRoutingAssignmentRow migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// GetRoutingAssignment (WG branch). SQL preserved verbatim including
+// the CASE expressions that pick exit_protocol / exit_id / exit_name /
+// namespace depending on which pointer column is non-NULL, and the
+// LEFT JOINs to wireguard_peers (as wp, the WG exit) and
+// openvpn_overlay_exits (as oe, the OV exit). Pattern-D row-handoff.
+func (r *WireGuardSQL) GetPeerRoutingAssignmentRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.peer_name,
+			i.agent_id,
+			r.routing_policy,
+			CASE
+				WHEN r.routing_provider_peer_id IS NOT NULL THEN 'wireguard'
+				WHEN r.openvpn_exit_id IS NOT NULL THEN 'openvpn'
+				ELSE NULL
+			END as exit_protocol,
+			COALESCE(r.routing_provider_peer_id, r.openvpn_exit_id) as exit_id,
+			CASE
+				WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.peer_name
+				WHEN r.openvpn_exit_id IS NOT NULL THEN oe.exit_name
+				ELSE NULL
+			END as exit_name,
+			CASE
+				WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.network_namespace
+				WHEN r.openvpn_exit_id IS NOT NULL THEN oe.network_namespace
+				ELSE NULL
+			END as namespace
+		FROM peer_routing_rules r
+		JOIN wireguard_peers p ON r.peer_id = p.id
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		LEFT JOIN wireguard_peers wp ON r.routing_provider_peer_id = wp.id
+		LEFT JOIN openvpn_overlay_exits oe ON r.openvpn_exit_id = oe.id
+		WHERE r.peer_id = $1 AND r.enabled = true
+		LIMIT 1
+	`, peerID)
+}
+
 // UpsertPeerCrossProtocolRoutingRule migrated from
 // cmd/gateway/unified_routing_engine_cross_protocol.go's
 // UpdateRoutingRule (WG branch). SQL preserved verbatim including

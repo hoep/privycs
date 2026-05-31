@@ -467,3 +467,13 @@ func (r *OverlayRoutingSQL) FindClientsOnUnhealthyExitsRows(ctx context.Context)
 		  AND (oe.health_status = 'unhealthy' OR oe.is_active = false)
 	`)
 }
+
+// FindClientsOnUnhealthyExitsFnRows migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// FindClientsOnUnhealthyExits primary path. SQL preserved verbatim:
+// SELECT * FROM find_clients_on_unhealthy_exits(). The Postgres
+// function returns 9 columns (no client_network), distinct from the
+// 10-col inline UNION ALL fallback.
+func (r *OverlayRoutingSQL) FindClientsOnUnhealthyExitsFnRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `SELECT * FROM find_clients_on_unhealthy_exits()`)
+}

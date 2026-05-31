@@ -507,6 +507,44 @@ func (r *OpenVPNSQL) GetClientRoundRobinConfigRow(ctx context.Context, clientID 
 	`, clientID)
 }
 
+// GetClientRoutingAssignmentRow migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// GetRoutingAssignment (OV branch). SQL preserved verbatim. Sister of
+// WireGuardRepository.GetPeerRoutingAssignmentRow with identical
+// CASE projection shape -- the call site scans into the same vars
+// regardless of which branch fired.
+func (r *OpenVPNSQL) GetClientRoutingAssignmentRow(ctx context.Context, clientID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			c.client_name,
+			oi.agent_id,
+			r.routing_policy,
+			CASE
+				WHEN r.routing_provider_peer_id IS NOT NULL THEN 'wireguard'
+				WHEN r.openvpn_exit_id IS NOT NULL THEN 'openvpn'
+				ELSE NULL
+			END as exit_protocol,
+			COALESCE(r.routing_provider_peer_id, r.openvpn_exit_id) as exit_id,
+			CASE
+				WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.peer_name
+				WHEN r.openvpn_exit_id IS NOT NULL THEN oe.exit_name
+				ELSE NULL
+			END as exit_name,
+			CASE
+				WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.network_namespace
+				WHEN r.openvpn_exit_id IS NOT NULL THEN oe.network_namespace
+				ELSE NULL
+			END as namespace
+		FROM peer_routing_rules r
+		JOIN openvpn_clients c ON r.openvpn_client_id = c.id
+		JOIN openvpn_interfaces oi ON c.interface_id = oi.id
+		LEFT JOIN wireguard_peers wp ON r.routing_provider_peer_id = wp.id
+		LEFT JOIN openvpn_overlay_exits oe ON r.openvpn_exit_id = oe.id
+		WHERE r.openvpn_client_id = $1 AND r.client_protocol = 'openvpn' AND r.enabled = true
+		LIMIT 1
+	`, clientID)
+}
+
 // UpsertClientCrossProtocolRoutingRule migrated from
 // cmd/gateway/unified_routing_engine_cross_protocol.go's
 // UpdateRoutingRule (OV branch). SQL preserved verbatim including the

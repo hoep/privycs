@@ -266,4 +266,12 @@ type OpenVPNRepository interface {
 	// at the call site) and writes both client_protocol and
 	// exit_protocol literals.
 	UpsertClientCrossProtocolRoutingRule(ctx context.Context, serverInterfaceID, clientID int, wgExitID, ovpnExitID *int, policy, protocolPref, exitProtocol string) error
+
+	// GetClientRoutingAssignmentRow is the OV-client sibling of
+	// WireGuardRepository.GetPeerRoutingAssignmentRow: Pattern-D
+	// row-handoff for the GetRoutingAssignment OV branch. Same
+	// 7-column projection shape so the call site can scan into the
+	// same RoutingAssignment-driving local vars regardless of which
+	// branch fired.
+	GetClientRoutingAssignmentRow(ctx context.Context, clientID int) *sql.Row
 }

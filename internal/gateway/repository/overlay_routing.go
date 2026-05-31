@@ -115,4 +115,12 @@ type OverlayRoutingRepository interface {
 	// All four project a uniform 10-column shape. Pattern-D
 	// row-handoff: caller scans into UnhealthyExitClient.
 	FindClientsOnUnhealthyExitsRows(ctx context.Context) (*sql.Rows, error)
+
+	// FindClientsOnUnhealthyExitsFnRows returns *sql.Rows from the
+	// Postgres function find_clients_on_unhealthy_exits() -- a 9-col
+	// alternative to the inline 10-col UNION ALL. The function returns
+	// no client_network column; callers resolve that lazily. If the
+	// function does not exist on the database (older migration set)
+	// the caller falls back to FindClientsOnUnhealthyExitsRows.
+	FindClientsOnUnhealthyExitsFnRows(ctx context.Context) (*sql.Rows, error)
 }
