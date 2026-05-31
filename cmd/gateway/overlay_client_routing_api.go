@@ -1260,13 +1260,9 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	var persistentTunnel bool
 	var interfaceID int
 
-	err := db.QueryRowContext(ctx, `
-		SELECT c.client_name, i.interface_name, i.agent_id, c.assigned_ip,
-		       c.persistent_tunnel, c.interface_id, i.interface_role
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE c.id = $1
-	`, clientID).Scan(&clientName, &interfaceName, &agentID, &assignedIP, &persistentTunnel, &interfaceID, &interfaceRole)
+	err := repository.NewOpenVPNSQL(db).GetClientCCDDetailsRow(ctx, clientID).Scan(
+		&clientName, &interfaceName, &agentID, &assignedIP, &persistentTunnel, &interfaceID, &interfaceRole,
+	)
 
 	if err != nil {
 		logger.Error("Failed to get OpenVPN client details for excluded network CCD update: %v", err)
@@ -1274,24 +1270,14 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	}
 
 	// Get push_routes and iroutes from client
-	var pushRoutesRaw, iroutesRaw sql.NullString
-	pushRoutesErr := db.QueryRowContext(ctx, `
-		SELECT
-			array_to_string(push_routes, ','),
-			array_to_string(iroute, ',')
-		FROM openvpn_clients WHERE id = $1
-	`, clientID).Scan(&pushRoutesRaw, &iroutesRaw)
+	pushRoutesRaw, iroutesRaw, pushRoutesErr := repository.NewOpenVPNSQL(db).GetClientPushRoutesAndIroute(ctx, clientID)
 	if pushRoutesErr != nil {
 		logger.Error("Failed to get push_routes for client %d: %v", clientID, pushRoutesErr)
 	}
 
 	// Get interface DNS servers and resolve with agent's CoreDNS IP
-	var pushDNSRaw sql.NullString
+	pushDNSRaw, _ := repository.NewOpenVPNSQL(db).GetInterfacePushDNS(ctx, interfaceID)
 	var ifacePushDNS []string
-	_ = db.QueryRowContext(ctx, `
-		SELECT array_to_string(push_dns, ',')
-		FROM openvpn_interfaces WHERE id = $1
-	`, interfaceID).Scan(&pushDNSRaw)
 	if pushDNSRaw.Valid && pushDNSRaw.String != "" {
 		for _, dns := range strings.Split(pushDNSRaw.String, ",") {
 			dns = strings.TrimSpace(dns)
@@ -1342,11 +1328,7 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	// through the tunnel via the overlay exit.
 	if interfaceRole == "overlay_clients" {
 		if _, hasPR := ccdData["push_routes"]; !hasPR {
-			var ifacePushRoutes sql.NullString
-			_ = db.QueryRowContext(ctx, `
-				SELECT array_to_string(push_routes, ',')
-				FROM openvpn_interfaces WHERE id = $1
-			`, interfaceID).Scan(&ifacePushRoutes)
+			ifacePushRoutes, _ := repository.NewOpenVPNSQL(db).GetInterfacePushRoutes(ctx, interfaceID)
 			if ifacePushRoutes.Valid && ifacePushRoutes.String != "" {
 				ccdData["push_routes"] = ifacePushRoutes.String
 				logger.Debug("Using interface push_routes for overlay_client CCD: %s", ifacePushRoutes.String)

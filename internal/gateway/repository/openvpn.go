@@ -153,4 +153,28 @@ type OpenVPNRepository interface {
 	// '' to give the caller a non-NULL default for empty
 	// virtual_address rows.
 	GetClientBypassUpdateDetailsRow(ctx context.Context, clientID int) *sql.Row
+
+	// GetClientCCDDetailsRow returns *sql.Row with the 7-column lookup
+	// used by triggerExcludedNetworkCCDUpdate to assemble a CCD agent
+	// command payload: client_name, interface_name, agent_id,
+	// assigned_ip, persistent_tunnel, interface_id, interface_role.
+	// Pattern-D row-handoff.
+	GetClientCCDDetailsRow(ctx context.Context, clientID int) *sql.Row
+
+	// GetClientPushRoutesAndIroute returns the comma-joined push_routes
+	// and iroute arrays for an openvpn_clients row. SQL preserves the
+	// array_to_string transform so the caller can build the CCD
+	// "push route" directives without dealing with pq.Array unmarshal.
+	GetClientPushRoutesAndIroute(ctx context.Context, clientID int) (sql.NullString, sql.NullString, error)
+
+	// GetInterfacePushDNS returns the comma-joined push_dns array for
+	// an openvpn_interfaces row. Used by triggerExcludedNetworkCCDUpdate
+	// to derive the CCD's pushed DNS list.
+	GetInterfacePushDNS(ctx context.Context, ifaceID int) (sql.NullString, error)
+
+	// GetInterfacePushRoutes returns the comma-joined push_routes
+	// array for an openvpn_interfaces row. Used by the
+	// overlay_clients-role CCD fallback that pushes interface-level
+	// routes when the per-client push_routes is empty.
+	GetInterfacePushRoutes(ctx context.Context, ifaceID int) (sql.NullString, error)
 }

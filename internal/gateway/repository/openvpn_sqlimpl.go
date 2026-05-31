@@ -307,3 +307,60 @@ func (r *OpenVPNSQL) GetClientBypassUpdateDetailsRow(ctx context.Context, client
 		WHERE c.id = $1
 	`, clientID)
 }
+
+// GetClientCCDDetailsRow migrated from
+// cmd/gateway/overlay_client_routing_api.go's
+// triggerExcludedNetworkCCDUpdate. SQL preserved verbatim including
+// the 7-column scan list (client_name, interface_name, agent_id,
+// assigned_ip, persistent_tunnel, interface_id, interface_role) and
+// the JOIN to openvpn_interfaces.
+func (r *OpenVPNSQL) GetClientCCDDetailsRow(ctx context.Context, clientID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT c.client_name, i.interface_name, i.agent_id, c.assigned_ip,
+		       c.persistent_tunnel, c.interface_id, i.interface_role
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1
+	`, clientID)
+}
+
+// GetClientPushRoutesAndIroute migrated from
+// cmd/gateway/overlay_client_routing_api.go's
+// triggerExcludedNetworkCCDUpdate (push_routes/iroute pull). SQL
+// preserved verbatim including the array_to_string transforms.
+func (r *OpenVPNSQL) GetClientPushRoutesAndIroute(ctx context.Context, clientID int) (sql.NullString, sql.NullString, error) {
+	var pushRoutes, iroute sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT
+			array_to_string(push_routes, ','),
+			array_to_string(iroute, ',')
+		FROM openvpn_clients WHERE id = $1
+	`, clientID).Scan(&pushRoutes, &iroute)
+	return pushRoutes, iroute, err
+}
+
+// GetInterfacePushDNS migrated from
+// cmd/gateway/overlay_client_routing_api.go's
+// triggerExcludedNetworkCCDUpdate (interface DNS pull). SQL preserved
+// verbatim including the array_to_string transform.
+func (r *OpenVPNSQL) GetInterfacePushDNS(ctx context.Context, ifaceID int) (sql.NullString, error) {
+	var dns sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT array_to_string(push_dns, ',')
+		FROM openvpn_interfaces WHERE id = $1
+	`, ifaceID).Scan(&dns)
+	return dns, err
+}
+
+// GetInterfacePushRoutes migrated from
+// cmd/gateway/overlay_client_routing_api.go's
+// triggerExcludedNetworkCCDUpdate (overlay_clients role fallback).
+// SQL preserved verbatim including the array_to_string transform.
+func (r *OpenVPNSQL) GetInterfacePushRoutes(ctx context.Context, ifaceID int) (sql.NullString, error) {
+	var routes sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT array_to_string(push_routes, ',')
+		FROM openvpn_interfaces WHERE id = $1
+	`, ifaceID).Scan(&routes)
+	return routes, err
+}
