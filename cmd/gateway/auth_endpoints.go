@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
@@ -676,9 +677,9 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 	// Check for ID conflicts and append number if needed
 	originalID := userID
 	counter := 1
+	userRepo := repository.NewUserSQL(db)
 	for {
-		var count int
-		err := db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
+		count, err := userRepo.CountByID(r.Context(), userID)
 		if err != nil || count == 0 {
 			break
 		}

@@ -316,9 +316,9 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 			// Ensure unique user ID
 			originalID := userID
 			counter := 1
+			userRepo := repository.NewUserSQL(db)
 			for {
-				var count int
-				_ = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
+				count, _ := userRepo.CountByID(ctx, userID)
 				if count == 0 {
 					break
 				}

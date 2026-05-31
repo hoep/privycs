@@ -115,3 +115,30 @@ func (r *UserSQL) CountRecentSuccessfulLogins(ctx context.Context) (int, error) 
 	`).Scan(&n)
 	return n, err
 }
+
+// CountByID migrated from three sites:
+//   - cmd/gateway/ldap_sync_service.go
+//   - cmd/gateway/auth_endpoints.go
+//   - cmd/gateway/user_management_service_mutations.go
+//
+// SQL preserved verbatim.
+func (r *UserSQL) CountByID(ctx context.Context, userID string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM users WHERE id = $1",
+		userID,
+	).Scan(&n)
+	return n, err
+}
+
+// GetOldestAdminID migrated from the two notification-health-monitor
+// sites in cmd/gateway/notification_health_monitor.go. SQL preserved
+// verbatim including the role='admin' literal and the
+// ORDER BY created_at ASC LIMIT 1 tail.
+func (r *UserSQL) GetOldestAdminID(ctx context.Context) (string, error) {
+	var id string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id FROM users WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1`,
+	).Scan(&id)
+	return id, err
+}

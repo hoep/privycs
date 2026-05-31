@@ -50,4 +50,16 @@ type UserRepository interface {
 	// the past 24 hours. The interval is hardcoded to match the source
 	// site; parameterizing it crosses the pure-move boundary.
 	CountRecentSuccessfulLogins(ctx context.Context) (int, error)
+
+	// CountByID returns the row-count of users with the given id (0 or 1
+	// in practice -- id is the primary key). Used by auth-handler and
+	// user-management mutations as a cheap "does this user exist?"
+	// guard. Three sites previously inlined this same SQL.
+	CountByID(ctx context.Context, userID string) (int, error)
+
+	// GetOldestAdminID returns the user_id of the oldest user with
+	// role = 'admin' (ordered ASC by created_at, LIMIT 1). Used by the
+	// notification-health monitor to address admin-targeted alerts to a
+	// deterministic admin -- the "send to whoever was admin first" rule.
+	GetOldestAdminID(ctx context.Context) (string, error)
 }

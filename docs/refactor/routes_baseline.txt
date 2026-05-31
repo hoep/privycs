@@ -154,10 +154,10 @@ GET	/api/v1/audit/log	authMiddleware.CORSMiddleware( authMiddleware.SecurityHead
 GET	/api/v1/audit/stats	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetAuditStats))))	cmd/gateway/gateway_core_routes_services.go:281
 GET	/api/v1/audit/stats	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleGetStatistics), ), ),	cmd/gateway/audit_api_handlers.go:68
 GET	/api/v1/auth/api-keys	authMiddleware.CORSMiddleware( authMiddleware.RequireAuthentication(g.HandleListAPIKeys))	cmd/gateway/gateway_core_routes_auth.go:126
-GET	/api/v1/auth/health	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware(ae.HandleAuthHealthCheck))	cmd/gateway/auth_endpoints.go:497
-GET	/api/v1/auth/me	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.OptionalAuthentication(ae.HandleMe)))	cmd/gateway/auth_endpoints.go:492
-GET	/api/v1/auth/profile	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleUserProfile))))	cmd/gateway/auth_endpoints.go:514
-GET	/api/v1/auth/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.OptionalAuthentication(ae.HandleAuthStatus)))	cmd/gateway/auth_endpoints.go:487
+GET	/api/v1/auth/health	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware(ae.HandleAuthHealthCheck))	cmd/gateway/auth_endpoints.go:498
+GET	/api/v1/auth/me	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.OptionalAuthentication(ae.HandleMe)))	cmd/gateway/auth_endpoints.go:493
+GET	/api/v1/auth/profile	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleUserProfile))))	cmd/gateway/auth_endpoints.go:515
+GET	/api/v1/auth/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.OptionalAuthentication(ae.HandleAuthStatus)))	cmd/gateway/auth_endpoints.go:488
 GET	/api/v1/backup/agent/download/{name}	auth.RequireAdmin(h.HandleDownloadAgentBackup)	cmd/gateway/agent_backup_api.go:63
 GET	/api/v1/backup/agent/list	auth.RequireAdmin(h.HandleListAgentBackups)	cmd/gateway/agent_backup_api.go:62
 GET	/api/v1/backup/download/{name}	auth.RequireAdmin(h.HandleDownloadBackup)	cmd/gateway/backup_restore_api.go:40
@@ -624,25 +624,25 @@ OPTIONS	/api/v1/audit/export	h.authMiddle.SecurityHeadersMiddleware( h.authMiddl
 OPTIONS	/api/v1/audit/log	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleListAuditLog))))	cmd/gateway/gateway_core_routes_services.go:276
 OPTIONS	/api/v1/audit/stats	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetAuditStats))))	cmd/gateway/gateway_core_routes_services.go:281
 OPTIONS	/api/v1/audit/stats	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleGetStatistics), ), ),	cmd/gateway/audit_api_handlers.go:68
-OPTIONS	/api/v1/auth/admin/session	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleCreateAdminSession)))	cmd/gateway/auth_endpoints.go:502
+OPTIONS	/api/v1/auth/admin/session	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleCreateAdminSession)))	cmd/gateway/auth_endpoints.go:503
 OPTIONS	/api/v1/auth/api-keys	authMiddleware.CORSMiddleware( authMiddleware.RequireAuthentication(g.HandleCreateAPIKey))	cmd/gateway/gateway_core_routes_auth.go:123
 OPTIONS	/api/v1/auth/api-keys	authMiddleware.CORSMiddleware( authMiddleware.RequireAuthentication(g.HandleListAPIKeys))	cmd/gateway/gateway_core_routes_auth.go:126
 OPTIONS	/api/v1/auth/api-keys/{id}	authMiddleware.CORSMiddleware( authMiddleware.RequireAuthentication(g.HandleRevokeAPIKey))	cmd/gateway/gateway_core_routes_auth.go:129
-OPTIONS	/api/v1/auth/change-password	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleChangePassword))))	cmd/gateway/auth_endpoints.go:520
-OPTIONS	/api/v1/auth/health	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware(ae.HandleAuthHealthCheck))	cmd/gateway/auth_endpoints.go:497
-OPTIONS	/api/v1/auth/login	authMiddleware.CORSMiddleware( authMiddleware.AuthRateLimitMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleLogin))))	cmd/gateway/auth_endpoints.go:470
-OPTIONS	/api/v1/auth/logout	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleLogout))))	cmd/gateway/auth_endpoints.go:508
-OPTIONS	/api/v1/auth/me	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.OptionalAuthentication(ae.HandleMe)))	cmd/gateway/auth_endpoints.go:492
+OPTIONS	/api/v1/auth/change-password	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleChangePassword))))	cmd/gateway/auth_endpoints.go:521
+OPTIONS	/api/v1/auth/health	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware(ae.HandleAuthHealthCheck))	cmd/gateway/auth_endpoints.go:498
+OPTIONS	/api/v1/auth/login	authMiddleware.CORSMiddleware( authMiddleware.AuthRateLimitMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleLogin))))	cmd/gateway/auth_endpoints.go:471
+OPTIONS	/api/v1/auth/logout	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleLogout))))	cmd/gateway/auth_endpoints.go:509
+OPTIONS	/api/v1/auth/me	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.OptionalAuthentication(ae.HandleMe)))	cmd/gateway/auth_endpoints.go:493
 OPTIONS	/api/v1/auth/mfa/backup-code	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.OptionalAuthentication(api.BackupCodeChallenge))))	cmd/gateway/totp_api.go:119
 OPTIONS	/api/v1/auth/mfa/backup-code	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ti.totpApi.BackupCodeChallenge)))	cmd/gateway/totp_integration.go:73
 OPTIONS	/api/v1/auth/mfa/totp	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.OptionalAuthentication(api.TOTPChallenge))))	cmd/gateway/totp_api.go:113
 OPTIONS	/api/v1/auth/mfa/totp	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ti.totpApi.TOTPChallenge)))	cmd/gateway/totp_integration.go:68
 OPTIONS	/api/v1/auth/passkey/login/begin	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(api.BeginPasskeyLogin)))	cmd/gateway/passkey_api.go:57
 OPTIONS	/api/v1/auth/passkey/login/finish	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(api.FinishPasskeyLogin)))	cmd/gateway/passkey_api.go:62
-OPTIONS	/api/v1/auth/profile	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleUserProfile))))	cmd/gateway/auth_endpoints.go:514
-OPTIONS	/api/v1/auth/refresh	authMiddleware.CORSMiddleware( authMiddleware.AuthRateLimitMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleRefreshToken))))	cmd/gateway/auth_endpoints.go:476
-OPTIONS	/api/v1/auth/register	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleRegister)))	cmd/gateway/auth_endpoints.go:482
-OPTIONS	/api/v1/auth/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.OptionalAuthentication(ae.HandleAuthStatus)))	cmd/gateway/auth_endpoints.go:487
+OPTIONS	/api/v1/auth/profile	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleUserProfile))))	cmd/gateway/auth_endpoints.go:515
+OPTIONS	/api/v1/auth/refresh	authMiddleware.CORSMiddleware( authMiddleware.AuthRateLimitMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleRefreshToken))))	cmd/gateway/auth_endpoints.go:477
+OPTIONS	/api/v1/auth/register	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleRegister)))	cmd/gateway/auth_endpoints.go:483
+OPTIONS	/api/v1/auth/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.OptionalAuthentication(ae.HandleAuthStatus)))	cmd/gateway/auth_endpoints.go:488
 OPTIONS	/api/v1/backup/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupMount))	cmd/gateway/gateway_core_routes_services.go:211
 OPTIONS	/api/v1/backup/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupMount))	cmd/gateway/gateway_core_routes_services.go:213
 OPTIONS	/api/v1/backup/mount/migrate	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMigrateBackups))	cmd/gateway/gateway_core_routes_services.go:223
@@ -1238,19 +1238,19 @@ POST	/api/v1/agent/{agent_id}/endpoints	authMiddleware.CORSMiddleware( authMiddl
 POST	/api/v1/agent/{agent_id}/endpoints	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(g.handleAgentReportPublicEndpoints)))	cmd/gateway/agent_config_routes.go:37
 POST	/api/v1/agents/{agent_id}/tcp-tunnels	wrap(g.HandleCreateTCPTunnel)	cmd/gateway/nat_traversal_api_routes.go:39
 POST	/api/v1/audit/cleanup	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleCleanupExpired), ), ),	cmd/gateway/audit_api_handlers.go:84
-POST	/api/v1/auth/admin/session	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleCreateAdminSession)))	cmd/gateway/auth_endpoints.go:502
+POST	/api/v1/auth/admin/session	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleCreateAdminSession)))	cmd/gateway/auth_endpoints.go:503
 POST	/api/v1/auth/api-keys	authMiddleware.CORSMiddleware( authMiddleware.RequireAuthentication(g.HandleCreateAPIKey))	cmd/gateway/gateway_core_routes_auth.go:123
-POST	/api/v1/auth/change-password	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleChangePassword))))	cmd/gateway/auth_endpoints.go:520
-POST	/api/v1/auth/login	authMiddleware.CORSMiddleware( authMiddleware.AuthRateLimitMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleLogin))))	cmd/gateway/auth_endpoints.go:470
-POST	/api/v1/auth/logout	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleLogout))))	cmd/gateway/auth_endpoints.go:508
+POST	/api/v1/auth/change-password	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleChangePassword))))	cmd/gateway/auth_endpoints.go:521
+POST	/api/v1/auth/login	authMiddleware.CORSMiddleware( authMiddleware.AuthRateLimitMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleLogin))))	cmd/gateway/auth_endpoints.go:471
+POST	/api/v1/auth/logout	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAnyRole(ae.HandleLogout))))	cmd/gateway/auth_endpoints.go:509
 POST	/api/v1/auth/mfa/backup-code	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.OptionalAuthentication(api.BackupCodeChallenge))))	cmd/gateway/totp_api.go:119
 POST	/api/v1/auth/mfa/backup-code	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ti.totpApi.BackupCodeChallenge)))	cmd/gateway/totp_integration.go:73
 POST	/api/v1/auth/mfa/totp	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.OptionalAuthentication(api.TOTPChallenge))))	cmd/gateway/totp_api.go:113
 POST	/api/v1/auth/mfa/totp	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ti.totpApi.TOTPChallenge)))	cmd/gateway/totp_integration.go:68
 POST	/api/v1/auth/passkey/login/begin	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(api.BeginPasskeyLogin)))	cmd/gateway/passkey_api.go:57
 POST	/api/v1/auth/passkey/login/finish	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(api.FinishPasskeyLogin)))	cmd/gateway/passkey_api.go:62
-POST	/api/v1/auth/refresh	authMiddleware.CORSMiddleware( authMiddleware.AuthRateLimitMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleRefreshToken))))	cmd/gateway/auth_endpoints.go:476
-POST	/api/v1/auth/register	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleRegister)))	cmd/gateway/auth_endpoints.go:482
+POST	/api/v1/auth/refresh	authMiddleware.CORSMiddleware( authMiddleware.AuthRateLimitMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleRefreshToken))))	cmd/gateway/auth_endpoints.go:477
+POST	/api/v1/auth/register	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleRegister)))	cmd/gateway/auth_endpoints.go:483
 POST	/api/v1/backup/agent/create	auth.RequireAdmin(h.HandleCreateAgentBackup)	cmd/gateway/agent_backup_api.go:61
 POST	/api/v1/backup/agent/restore	auth.RequireAdmin(h.HandleRestoreAgentBackup)	cmd/gateway/agent_backup_api.go:64
 POST	/api/v1/backup/create	auth.RequireAdmin(h.HandleCreateBackup)	cmd/gateway/backup_restore_api.go:38
