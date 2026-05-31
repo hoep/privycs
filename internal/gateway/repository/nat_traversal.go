@@ -21,5 +21,12 @@ type NATTraversalRepository interface {
 	// `if agentID != ""` -- the method preserves that contract by
 	// returning the agentID even when err is non-nil (it will be
 	// the empty zero-value), so callers can drop the err themselves.
+	//
+	// Note: cmd/gateway/nat_traversal_db.go holds the rest of the
+	// NAT-traversal data layer behind (g *Gateway) methods. Those
+	// already form a typed seam at the handler boundary -- no inline
+	// SQL in handlers -- so they are intentionally NOT mirrored here.
+	// Phase 3 (service-layer extraction) is the right place to flatten
+	// them if needed.
 	GetTunnelAgentID(ctx context.Context, tunnelID int) (string, error)
 }
