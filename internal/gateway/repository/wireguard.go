@@ -627,4 +627,64 @@ type WireGuardRepository interface {
 	// avoid re-firing the delete on every reconcile while the async
 	// two-phase delete is in flight.
 	ListTwinEntitiesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
+
+	// GetInterfaceForEnrollmentRow returns *sql.Row with the 5-column
+	// projection (agent_id, interface_name, COALESCE(address,''),
+	// COALESCE(listen_port,51820), COALESCE(public_key,'')) used by
+	// HandleConnectEnroll. Pattern-D row-handoff so the caller scans
+	// directly into its local mixture of int + string vars.
+	GetInterfaceForEnrollmentRow(ctx context.Context, interfaceID int) *sql.Row
+
+	// InsertPeerForEnrollmentRow returns *sql.Row from
+	// INSERT INTO wireguard_peers (...) RETURNING id used by
+	// HandleConnectEnroll. Inserts the 9 peer columns:
+	// interface_id, public_key, peer_name, preshared_key_encrypted,
+	// allowed_ips, persistent_keepalive, peer_type,
+	// private_key_encrypted, encryption_method (plus created_at
+	// and updated_at set to NOW()). Pattern-D so the caller scans
+	// the RETURNING id into its local peerID.
+	InsertPeerForEnrollmentRow(ctx context.Context, interfaceID int, publicKey, peerName, presharedKeyEncrypted, allowedIPs string, persistentKeepalive int, peerType, privateKeyEncrypted, encryptionMethod string) *sql.Row
+
+	// UpdatePeerEnrollmentMetadata sets connected_ip + last_seen_ip
+	// + server_networks on a newly-enrolled peer row. SQL preserves
+	// the COALESCE(NULLIF(...), col) pattern so a blank input does
+	// not overwrite a previously-set value, matching the
+	// enrollment-handler semantics.
+	UpdatePeerEnrollmentMetadata(ctx context.Context, clientIP, serverNetworks string, peerID int) error
+
+	// GetInterfaceObfuscationEnabled returns the single-column
+	// COALESCE(obfuscation_enabled, false) bool. Distinct from
+	// GetInterfaceObfuscationConfigRow which also returns the JSONB
+	// obfuscation_config -- this 1-column variant is used by
+	// HandleConnectEnroll's peer-add hot path where the JSONB isn't
+	// needed and an extra hydration would be wasted bytes.
+	GetInterfaceObfuscationEnabled(ctx context.Context, interfaceID int) (bool, error)
+
+	// GetPeerForConnectWGConfigRow returns *sql.Row with the 6-column
+	// projection (private_key_encrypted, preshared_key_encrypted,
+	// allowed_ips, interface.public_key, interface.listen_port,
+	// peer.server_networks) used by getConnectWireGuardConfig. Joins
+	// wireguard_peers to wireguard_interfaces. Pattern-D row-handoff.
+	GetPeerForConnectWGConfigRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetInterfaceObfuscationConfigRow returns *sql.Row with the
+	// 2-column projection (COALESCE(obfuscation_enabled, false),
+	// obfuscation_config) for resolveAWGObfuscationLines. The JSONB
+	// column scans into []byte for downstream entities.AWG*
+	// unmarshal. Pattern-D row-handoff so the caller distinguishes
+	// "missing row" from "obfuscation off + empty config".
+	GetInterfaceObfuscationConfigRow(ctx context.Context, interfaceID int) *sql.Row
+
+	// GetPeerObfuscationOverridesRow returns *sql.Row with the
+	// single-column JSONB obfuscation_overrides for
+	// resolveAWGObfuscationLines. Pattern-D so the caller can
+	// distinguish "no overrides set" (JSONB literal null) from
+	// other failures.
+	GetPeerObfuscationOverridesRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetPeerAgentAndInterfaceRow returns *sql.Row with the 2-column
+	// projection (interface.agent_id, peer.interface_id) used by
+	// HandleConnectGetConfig. Joins wireguard_peers to
+	// wireguard_interfaces by interface_id. Pattern-D row-handoff.
+	GetPeerAgentAndInterfaceRow(ctx context.Context, peerID int) *sql.Row
 }

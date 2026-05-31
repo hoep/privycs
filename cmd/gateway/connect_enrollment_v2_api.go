@@ -53,13 +53,12 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 
 	// 2. Get WireGuard interface details
 	db := g.dbManager.GetDB()
+	wgRepo := repository.NewWireGuardSQL(db)
 	var agentID, ifaceName, address, serverPublicKey string
 	var listenPort int
-	err = db.QueryRowContext(ctx, `
-		SELECT agent_id, interface_name, COALESCE(address, ''), COALESCE(listen_port, 51820), COALESCE(public_key, '')
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, token.InterfaceID).Scan(&agentID, &ifaceName, &address, &listenPort, &serverPublicKey)
+	err = wgRepo.GetInterfaceForEnrollmentRow(ctx, token.InterfaceID).Scan(
+		&agentID, &ifaceName, &address, &listenPort, &serverPublicKey,
+	)
 	if err != nil {
 		logger.Error("Connect v2 enrollment: interface %d not found: %v", token.InterfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"interface not found"}`, nil)
@@ -114,17 +113,11 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	allowedIPs := nextIP
 
 	var peerID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_peers (
-			interface_id, public_key, peer_name, preshared_key_encrypted,
-			allowed_ips, persistent_keepalive, peer_type,
-			private_key_encrypted, encryption_method,
-			created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-		RETURNING id
-	`, token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
+	err = wgRepo.InsertPeerForEnrollmentRow(ctx,
+		token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
 		allowedIPs, 25, token.PeerType,
-		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
+		privateKeyEncrypted, "aes-256-gcm",
+	).Scan(&peerID)
 	if err != nil {
 		logger.Error("Connect v2 enrollment: failed to create peer: %v", err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to create peer"}`, nil)
@@ -139,13 +132,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 		clientIP = host
 	}
 	if clientIP != "" || token.ServerNetworks != "" {
-		_, _ = db.ExecContext(ctx, `
-			UPDATE wireguard_peers
-			SET connected_ip = COALESCE(NULLIF($1, ''), connected_ip),
-			    last_seen_ip = COALESCE(NULLIF($1, ''), last_seen_ip),
-			    server_networks = COALESCE(NULLIF($2, ''), server_networks)
-			WHERE id = $3
-		`, clientIP, token.ServerNetworks, peerID)
+		_ = wgRepo.UpdatePeerEnrollmentMetadata(ctx, clientIP, token.ServerNetworks, peerID)
 
 		if clientIP != "" {
 			go func(ip string, pid int) {
@@ -161,10 +148,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	// 8. Add peer to running WireGuard interface. obfuscation_enabled
 	// tells the agent whether to write to /etc/amnezia/amneziawg/ +
 	// awg syncconf (AWG) or /etc/wireguard/ + wg syncconf (vanilla).
-	var parentObfEnabled bool
-	_ = g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
-		token.InterfaceID).Scan(&parentObfEnabled)
+	parentObfEnabled, _ := wgRepo.GetInterfaceObfuscationEnabled(ctx, token.InterfaceID)
 	addPeerArgs := map[string]interface{}{
 		"interface_name":       ifaceName,
 		"public_key":           publicKey,
@@ -293,11 +277,7 @@ func (g *Gateway) HandleConnectGetConfig(w http.ResponseWriter, r *http.Request)
 	db := g.dbManager.GetDB()
 	var agentID string
 	var interfaceID int
-	err = db.QueryRowContext(ctx, `
-		SELECT i.agent_id, p.interface_id FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON i.id = p.interface_id
-		WHERE p.id = $1
-	`, peerID).Scan(&agentID, &interfaceID)
+	err = repository.NewWireGuardSQL(db).GetPeerAgentAndInterfaceRow(ctx, peerID).Scan(&agentID, &interfaceID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "peer not found", nil)
 		return
@@ -705,14 +685,9 @@ func (g *Gateway) getConnectWireGuardConfig(ctx context.Context, peerID int, age
 
 	var privateKeyEnc, presharedKeyEnc, allowedIPs, serverPubKey, serverNetworks string
 	var listenPort int
-	err := db.QueryRowContext(ctx, `
-		SELECT p.private_key_encrypted, COALESCE(p.preshared_key_encrypted, ''),
-		       p.allowed_ips, COALESCE(i.public_key, ''), i.listen_port,
-		       COALESCE(p.server_networks, '')
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON i.id = p.interface_id
-		WHERE p.id = $1
-	`, peerID).Scan(&privateKeyEnc, &presharedKeyEnc, &allowedIPs, &serverPubKey, &listenPort, &serverNetworks)
+	err := repository.NewWireGuardSQL(db).GetPeerForConnectWGConfigRow(ctx, peerID).Scan(
+		&privateKeyEnc, &presharedKeyEnc, &allowedIPs, &serverPubKey, &listenPort, &serverNetworks,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("peer not found: %w", err)
 	}
@@ -856,13 +831,10 @@ func (g *Gateway) resolveAWGObfuscationLines(ctx context.Context, interfaceID, p
 		return ""
 	}
 
+	wgRepo := repository.NewWireGuardSQL(db)
 	var enabled bool
 	var ifaceObfJSON []byte
-	err := db.QueryRowContext(ctx, `
-		SELECT COALESCE(obfuscation_enabled, false), obfuscation_config
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&enabled, &ifaceObfJSON)
+	err := wgRepo.GetInterfaceObfuscationConfigRow(ctx, interfaceID).Scan(&enabled, &ifaceObfJSON)
 	if err != nil || !enabled || len(ifaceObfJSON) == 0 {
 		return ""
 	}
@@ -876,9 +848,7 @@ func (g *Gateway) resolveAWGObfuscationLines(ctx context.Context, interfaceID, p
 	var overrides *entities.AWGPeerObfuscationOverrides
 	if peerID > 0 {
 		var peerObfJSON []byte
-		oErr := db.QueryRowContext(ctx, `
-			SELECT obfuscation_overrides FROM wireguard_peers WHERE id = $1
-		`, peerID).Scan(&peerObfJSON)
+		oErr := wgRepo.GetPeerObfuscationOverridesRow(ctx, peerID).Scan(&peerObfJSON)
 		if oErr == nil && len(peerObfJSON) > 0 && string(peerObfJSON) != "null" {
 			var po entities.AWGPeerObfuscationOverrides
 			if pErr := json.Unmarshal(peerObfJSON, &po); pErr == nil && !po.IsEmpty() {

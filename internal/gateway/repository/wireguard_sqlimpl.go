@@ -1546,3 +1546,109 @@ func (r *WireGuardSQL) ListTwinEntitiesByInterfaceRows(ctx context.Context, inte
 		 WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false
 	`, interfaceID)
 }
+
+// GetInterfaceForEnrollmentRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's HandleConnectEnroll
+// interface load. SQL preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceForEnrollmentRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT agent_id, interface_name, COALESCE(address, ''), COALESCE(listen_port, 51820), COALESCE(public_key, '')
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, interfaceID)
+}
+
+// InsertPeerForEnrollmentRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's HandleConnectEnroll
+// peer INSERT. SQL preserved verbatim including the literal NOW()
+// timestamps for created_at + updated_at and RETURNING id.
+func (r *WireGuardSQL) InsertPeerForEnrollmentRow(ctx context.Context, interfaceID int, publicKey, peerName, presharedKeyEncrypted, allowedIPs string, persistentKeepalive int, peerType, privateKeyEncrypted, encryptionMethod string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO wireguard_peers (
+			interface_id, public_key, peer_name, preshared_key_encrypted,
+			allowed_ips, persistent_keepalive, peer_type,
+			private_key_encrypted, encryption_method,
+			created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+		RETURNING id
+	`, interfaceID, publicKey, peerName, presharedKeyEncrypted,
+		allowedIPs, persistentKeepalive, peerType,
+		privateKeyEncrypted, encryptionMethod)
+}
+
+// UpdatePeerEnrollmentMetadata migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's HandleConnectEnroll
+// post-IP-detection metadata UPDATE. SQL preserved verbatim
+// including the COALESCE(NULLIF($1,”), col) pattern that protects
+// existing values when the caller passes a blank string.
+func (r *WireGuardSQL) UpdatePeerEnrollmentMetadata(ctx context.Context, clientIP, serverNetworks string, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET connected_ip = COALESCE(NULLIF($1, ''), connected_ip),
+		    last_seen_ip = COALESCE(NULLIF($1, ''), last_seen_ip),
+		    server_networks = COALESCE(NULLIF($2, ''), server_networks)
+		WHERE id = $3
+	`, clientIP, serverNetworks, peerID)
+	return err
+}
+
+// GetInterfaceObfuscationEnabled migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's HandleConnectEnroll
+// pre-peer-add hot-path lookup. SQL preserved verbatim. Distinct
+// from GetInterfaceObfuscationConfigRow which returns the JSONB
+// config alongside the bool -- the hot path discards the JSON.
+func (r *WireGuardSQL) GetInterfaceObfuscationEnabled(ctx context.Context, interfaceID int) (bool, error) {
+	var enabled bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
+		interfaceID).Scan(&enabled)
+	return enabled, err
+}
+
+// GetPeerForConnectWGConfigRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's
+// getConnectWireGuardConfig reconstruction load. SQL preserved
+// verbatim.
+func (r *WireGuardSQL) GetPeerForConnectWGConfigRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT p.private_key_encrypted, COALESCE(p.preshared_key_encrypted, ''),
+		       p.allowed_ips, COALESCE(i.public_key, ''), i.listen_port,
+		       COALESCE(p.server_networks, '')
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
+		WHERE p.id = $1
+	`, peerID)
+}
+
+// GetInterfaceObfuscationConfigRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's
+// resolveAWGObfuscationLines interface-config load. SQL preserved
+// verbatim.
+func (r *WireGuardSQL) GetInterfaceObfuscationConfigRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(obfuscation_enabled, false), obfuscation_config
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, interfaceID)
+}
+
+// GetPeerObfuscationOverridesRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's
+// resolveAWGObfuscationLines per-peer override load. SQL preserved
+// verbatim.
+func (r *WireGuardSQL) GetPeerObfuscationOverridesRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT obfuscation_overrides FROM wireguard_peers WHERE id = $1
+	`, peerID)
+}
+
+// GetPeerAgentAndInterfaceRow migrated from
+// cmd/gateway/connect_enrollment_v2_api.go's HandleConnectGetConfig
+// peer->interface lookup. SQL preserved verbatim.
+func (r *WireGuardSQL) GetPeerAgentAndInterfaceRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT i.agent_id, p.interface_id FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
+		WHERE p.id = $1
+	`, peerID)
+}
