@@ -367,3 +367,103 @@ func (r *OverlayRoutingSQL) AvailableRegionsWithExitCountRows(ctx context.Contex
 		ORDER BY r.region_name
 	`, providerInterfaceID)
 }
+
+// FindClientsOnUnhealthyExitsRows migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// findClientsOnUnhealthyExitsInline. SQL preserved verbatim including
+// the 4-part UNION ALL projecting a uniform 10-column shape, the
+// COALESCE on protocol_preference (defaults to 'any'), and the
+// per-branch unhealthy-OR-disconnected filter
+// (ep.is_connected = false vs oe.is_active = false). Pattern-D
+// row-handoff.
+func (r *OverlayRoutingSQL) FindClientsOnUnhealthyExitsRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		-- WireGuard clients on unhealthy WireGuard exits
+		SELECT
+			'wireguard'::VARCHAR(20) AS client_protocol,
+			r.peer_id AS client_id,
+			p.peer_name AS client_name,
+			COALESCE(p.allowed_ips, '') AS client_network,
+			i.agent_id,
+			'wireguard'::VARCHAR(20) AS current_exit_protocol,
+			r.routing_provider_peer_id AS current_exit_id,
+			ep.peer_name AS current_exit_name,
+			r.routing_policy,
+			COALESCE(r.protocol_preference, 'any') AS protocol_preference
+		FROM peer_routing_rules r
+		JOIN wireguard_peers p ON r.peer_id = p.id
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		JOIN wireguard_peers ep ON r.routing_provider_peer_id = ep.id
+		WHERE r.enabled = true
+		  AND r.routing_provider_peer_id IS NOT NULL
+		  AND (ep.health_status = 'unhealthy' OR ep.is_connected = false)
+
+		UNION ALL
+
+		-- WireGuard clients on unhealthy OpenVPN exits
+		SELECT
+			'wireguard'::VARCHAR(20) AS client_protocol,
+			r.peer_id AS client_id,
+			p.peer_name AS client_name,
+			COALESCE(p.allowed_ips, '') AS client_network,
+			i.agent_id,
+			'openvpn'::VARCHAR(20) AS current_exit_protocol,
+			r.openvpn_exit_id AS current_exit_id,
+			oe.exit_name AS current_exit_name,
+			r.routing_policy,
+			COALESCE(r.protocol_preference, 'any') AS protocol_preference
+		FROM peer_routing_rules r
+		JOIN wireguard_peers p ON r.peer_id = p.id
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		JOIN openvpn_overlay_exits oe ON r.openvpn_exit_id = oe.id
+		WHERE r.enabled = true
+		  AND r.openvpn_exit_id IS NOT NULL
+		  AND (oe.health_status = 'unhealthy' OR oe.is_active = false)
+
+		UNION ALL
+
+		-- OpenVPN clients on unhealthy WireGuard exits
+		SELECT
+			'openvpn'::VARCHAR(20) AS client_protocol,
+			r.openvpn_client_id AS client_id,
+			c.client_name,
+			COALESCE(host(c.virtual_address), '') AS client_network,
+			oi.agent_id,
+			'wireguard'::VARCHAR(20) AS current_exit_protocol,
+			r.routing_provider_peer_id AS current_exit_id,
+			ep.peer_name AS current_exit_name,
+			r.routing_policy,
+			COALESCE(r.protocol_preference, 'any') AS protocol_preference
+		FROM peer_routing_rules r
+		JOIN openvpn_clients c ON r.openvpn_client_id = c.id
+		JOIN openvpn_interfaces oi ON c.interface_id = oi.id
+		JOIN wireguard_peers ep ON r.routing_provider_peer_id = ep.id
+		WHERE r.enabled = true
+		  AND r.client_protocol = 'openvpn'
+		  AND r.routing_provider_peer_id IS NOT NULL
+		  AND (ep.health_status = 'unhealthy' OR ep.is_connected = false)
+
+		UNION ALL
+
+		-- OpenVPN clients on unhealthy OpenVPN exits
+		SELECT
+			'openvpn'::VARCHAR(20) AS client_protocol,
+			r.openvpn_client_id AS client_id,
+			c.client_name,
+			COALESCE(host(c.virtual_address), '') AS client_network,
+			oi.agent_id,
+			'openvpn'::VARCHAR(20) AS current_exit_protocol,
+			r.openvpn_exit_id AS current_exit_id,
+			oe.exit_name AS current_exit_name,
+			r.routing_policy,
+			COALESCE(r.protocol_preference, 'any') AS protocol_preference
+		FROM peer_routing_rules r
+		JOIN openvpn_clients c ON r.openvpn_client_id = c.id
+		JOIN openvpn_interfaces oi ON c.interface_id = oi.id
+		JOIN openvpn_overlay_exits oe ON r.openvpn_exit_id = oe.id
+		WHERE r.enabled = true
+		  AND r.client_protocol = 'openvpn'
+		  AND r.openvpn_exit_id IS NOT NULL
+		  AND (oe.health_status = 'unhealthy' OR oe.is_active = false)
+	`)
+}

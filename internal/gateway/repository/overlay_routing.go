@@ -103,4 +103,16 @@ type OverlayRoutingRepository interface {
 	// UNION ALL works. Pattern-D row-handoff: caller scans into
 	// UnifiedPoolExit which lives in package main.
 	UnifiedInterfacePoolExitsRows(ctx context.Context, clientInterfaceID, clientVPNType interface{}) (*sql.Rows, error)
+
+	// FindClientsOnUnhealthyExitsRows returns *sql.Rows for the 4-part
+	// UNION ALL "which (client, exit) pairs are currently routing
+	// through an unhealthy exit?" query. The four branches cover:
+	//   1. WG client + WG exit (unhealthy WG provider peer)
+	//   2. WG client + OV exit (unhealthy OV overlay exit)
+	//   3. OV client + WG exit
+	//   4. OV client + OV exit
+	//
+	// All four project a uniform 10-column shape. Pattern-D
+	// row-handoff: caller scans into UnhealthyExitClient.
+	FindClientsOnUnhealthyExitsRows(ctx context.Context) (*sql.Rows, error)
 }
