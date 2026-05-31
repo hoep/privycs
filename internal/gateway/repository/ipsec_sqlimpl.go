@@ -404,6 +404,55 @@ func (r *IPSecSQL) GetCertificateAuthorityName(ctx context.Context, caID int) (s
 	return name, err
 }
 
+// GetInterfaceIDByName migrated from
+// cmd/gateway/ipsec_interfaces_api.go's getIPSecInterfaceByName. SQL
+// preserved verbatim.
+func (r *IPSecSQL) GetInterfaceIDByName(ctx context.Context, agentID, name string) (int, error) {
+	var id int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id FROM ipsec_interfaces WHERE agent_id = $1 AND interface_name = $2`,
+		agentID, name,
+	).Scan(&id)
+	return id, err
+}
+
+// GetInterfaceRowByID migrated from
+// cmd/gateway/ipsec_interfaces_api.go's getIPSecInterfaceByID. SQL
+// preserved verbatim including:
+//   - The 55-column SELECT list with COALESCE handling for nullable
+//     bool/int columns (eap_enabled, pq_safe, ca_name)
+//   - The two correlated subqueries that count total connections and
+//     currently-connected ones
+//   - The LEFT JOIN to ipsec_certificate_authorities for ca_name
+//
+// Returns *sql.Row -- the caller is responsible for the Scan because
+// the destination struct (IPSecInterface) lives in package main and
+// cannot be imported here. The handler's existing 55-field Scan stays
+// at the call site unchanged; only the SQL string moves.
+func (r *IPSecSQL) GetInterfaceRowByID(ctx context.Context, id int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode,
+		       i.listen_port, i.local_id, i.remote_id, i.local_addrs, i.remote_addrs,
+		       i.virtual_ip_pool, i.virtual_ip_pool_ipv6, i.push_dns, i.push_routes,
+		       i.ike_version, i.ike_proposals, i.ike_lifetime, i.rekey_time, i.dpd_delay, i.dpd_timeout,
+		       i.fragmentation, i.mobike, i.encap, i.send_cert_request, i.send_cert,
+		       i.esp_proposals, i.esp_lifetime, i.local_ts, i.remote_ts, i.start_action, i.close_action,
+		       i.dpd_action, i.mode, i.replay_window, i.compress,
+		       i.auth_method, i.local_auth_method, i.remote_auth_method, i.local_cert_id, i.remote_cert_id,
+		       i.ca_id, i.psk_encrypted, i.local_key_encrypted, i.eap_identity, i.eap_method,
+		       COALESCE(i.eap_enabled, false) as eap_enabled,
+		       i.status, i.autostart, COALESCE(i.pq_safe, false) AS pq_safe,
+		       i.ppk_id, i.ppk_secret_encrypted, i.created_at, i.updated_at,
+		       i.overlay_provider_interface_id, i.overlay_provider_vpn_type, i.overlay_routing_policy,
+		       COALESCE(ca.name, '') as ca_name,
+		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id), 0) as connection_count,
+		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id AND c.is_connected = true), 0) as connected_count
+		FROM ipsec_interfaces i
+		LEFT JOIN ipsec_certificate_authorities ca ON i.ca_id = ca.id
+		WHERE i.id = $1
+	`, id)
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {

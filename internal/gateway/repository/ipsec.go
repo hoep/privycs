@@ -213,6 +213,22 @@ type IPSecRepository interface {
 	// swanctl x509ca basename from a DB-stored CA reference.
 	GetCertificateAuthorityName(ctx context.Context, caID int) (string, error)
 
+	// GetInterfaceIDByName returns the ipsec_interfaces.id for the
+	// agent/name pair. Used by getIPSecInterfaceByName as the
+	// hand-off to GetInterfaceByID. sql.ErrNoRows on miss.
+	GetInterfaceIDByName(ctx context.Context, agentID, name string) (int, error)
+
+	// GetInterfaceRowByID owns the heavy 55-column "interface +
+	// CA-name + connection-count + connected-count" SELECT used by
+	// the CRUD getIPSecInterfaceByID handler. Returns *sql.Row so the
+	// caller can Scan into its package-local IPSecInterface struct;
+	// the SQL string moves out of cmd/gateway while the cross-package
+	// struct coupling stays where it lives. This is a deliberate
+	// pure-move concession noted in
+	// docs/gateway_refactor_plan.md "Pattern-D: row-handoff" -- the
+	// Scan stays at the handler; only the SQL string moves.
+	GetInterfaceRowByID(ctx context.Context, id int) *sql.Row
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the
