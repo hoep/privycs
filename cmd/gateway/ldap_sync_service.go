@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
@@ -236,11 +237,12 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 	db := g.connectionPool.GetDB()
 
 	// Mark sync as running
-	_, _ = db.ExecContext(ctx, `UPDATE ldap_configurations SET sync_running = true, updated_at = NOW() WHERE id = 1`)
+	adminRepo := repository.NewAdminConfigSQL(db)
+	_ = adminRepo.SetLDAPSyncRunning(ctx, true)
 
 	// Ensure sync_running is cleared on exit
 	defer func() {
-		_, _ = db.ExecContext(ctx, `UPDATE ldap_configurations SET sync_running = false, updated_at = NOW() WHERE id = 1`)
+		_ = adminRepo.SetLDAPSyncRunning(ctx, false)
 	}()
 
 	conn, err := connectLDAP(config)
