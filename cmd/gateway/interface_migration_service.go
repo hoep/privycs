@@ -2301,7 +2301,7 @@ func (ms *MigrationService) cleanupSource(ctx context.Context, db *sql.DB, req M
 		err := repository.NewOpenVPNSQL(db).DeleteInterface(ctx, req.InterfaceID)
 		return err
 	case "ipsec":
-		_, err := db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID)
+		err := repository.NewIPSecSQL(db).DeleteInterface(ctx, req.InterfaceID)
 		return err
 	}
 	return nil
@@ -2378,7 +2378,7 @@ func (ms *MigrationService) rollbackIPSec(ctx context.Context, db *sql.DB, rb ro
 				"interface": ifaceName,
 			}, 10*time.Second)
 		}
-		_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		_ = repository.NewIPSecSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		logger.Info("[MigrationService] Rollback: stopped and deleted IPSec interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}
 }
@@ -2455,7 +2455,7 @@ func (ms *MigrationService) Rollback(ctx context.Context, jobID string) error {
 		case "openvpn":
 			_ = repository.NewOpenVPNSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		case "ipsec":
-			_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+			_ = repository.NewIPSecSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		}
 	}
 
