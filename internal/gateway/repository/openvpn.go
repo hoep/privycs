@@ -201,4 +201,10 @@ type OpenVPNRepository interface {
 	// COALESCE on is_active and dns_only for UI status rendering.
 	// Strict contract: must NOT be called from auto-selection paths.
 	AllOverlayExitsForUIRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
+	// HealthyOverlayExitByCountryRow returns *sql.Row for the best
+	// (lowest-latency) healthy active enabled OpenVPN overlay exit
+	// matching a country code. Returns sql.ErrNoRows when no exit in
+	// that country exists.
+	HealthyOverlayExitByCountryRow(ctx context.Context, agentID, countryCode string) *sql.Row
 }

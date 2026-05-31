@@ -433,6 +433,39 @@ func (r *OpenVPNSQL) HealthyOverlayExitsRows(ctx context.Context, agentID string
 	`, agentID)
 }
 
+// HealthyOverlayExitByCountryRow migrated from
+// cmd/gateway/unified_routing_engine.go's findOpenVPNExitByCountry.
+// SQL preserved verbatim. Distinct from
+// WireGuardRepository.HealthyOverlayProviderPeerByCountryRow because
+// the SELECT projection differs (OpenVPN exits expose namespace and
+// veth_* fields the WG exits don't have).
+func (r *OpenVPNSQL) HealthyOverlayExitByCountryRow(ctx context.Context, agentID, countryCode string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			e.id,
+			e.exit_name,
+			e.country_code,
+			e.city,
+			e.latency_ms,
+			e.health_status,
+			e.provider_id,
+			e.namespace,
+			e.veth_host,
+			e.veth_namespace,
+			e.veth_subnet,
+			e.tunnel_ip
+		FROM openvpn_overlay_exits e
+		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
+		WHERE p.agent_id = $1
+		  AND e.country_code = $2
+		  AND e.is_active = true
+		  AND e.is_enabled = true
+		  AND e.health_status = 'healthy'
+		ORDER BY e.latency_ms ASC NULLS LAST
+		LIMIT 1
+	`, agentID, countryCode)
+}
+
 // AllOverlayExitsForUIRows migrated from
 // cmd/gateway/unified_routing_engine.go's getAllOpenVPNExitsForUI. SQL
 // preserved verbatim including the additional COALESCE columns for

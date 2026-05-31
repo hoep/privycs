@@ -452,4 +452,12 @@ type WireGuardRepository interface {
 	// COALESCE(dns_only, false) so the UI can render status badges).
 	// Strict contract: never call from auto-selection paths.
 	AllOverlayProviderPeersForUIRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
+	// HealthyOverlayProviderPeerByCountryRow returns *sql.Row for the
+	// best (lowest-latency) healthy connected overlay-provider peer
+	// matching a country code. Filters on connected + healthy +
+	// COALESCE(provider_country_code, country_code) = $2. Returns
+	// sql.ErrNoRows when no exit in that country exists, which the
+	// caller translates to "fall through to next geo strategy".
+	HealthyOverlayProviderPeerByCountryRow(ctx context.Context, agentID, countryCode string) *sql.Row
 }

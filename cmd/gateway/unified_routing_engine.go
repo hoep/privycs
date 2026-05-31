@@ -663,26 +663,7 @@ func (e *UnifiedRoutingEngine) findWireGuardExitByCountry(ctx context.Context, a
 	var healthStatus sql.NullString
 	var mtu sql.NullInt64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			p.health_status,
-			p.interface_id,
-			COALESCE(i.mtu, 1420)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		  AND COALESCE(p.provider_country_code, p.country_code) = $2
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		ORDER BY p.latency_ms ASC NULLS LAST
-		LIMIT 1
-	`, agentID, countryCode).Scan(
+	err := repository.NewWireGuardSQL(db).HealthyOverlayProviderPeerByCountryRow(ctx, agentID, countryCode).Scan(
 		&exit.ExitID, &exit.ExitName, &country, &city,
 		&latencyMs, &healthStatus, &exit.ProviderID, &mtu,
 	)
@@ -715,30 +696,7 @@ func (e *UnifiedRoutingEngine) findOpenVPNExitByCountry(ctx context.Context, age
 	var healthStatus sql.NullString
 	var namespace, vethHost, vethNs, vethSubnet, tunnelIP sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			e.id,
-			e.exit_name,
-			e.country_code,
-			e.city,
-			e.latency_ms,
-			e.health_status,
-			e.provider_id,
-			e.namespace,
-			e.veth_host,
-			e.veth_namespace,
-			e.veth_subnet,
-			e.tunnel_ip
-		FROM openvpn_overlay_exits e
-		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		  AND e.country_code = $2
-		  AND e.is_active = true
-		  AND e.is_enabled = true
-		  AND e.health_status = 'healthy'
-		ORDER BY e.latency_ms ASC NULLS LAST
-		LIMIT 1
-	`, agentID, countryCode).Scan(
+	err := repository.NewOpenVPNSQL(db).HealthyOverlayExitByCountryRow(ctx, agentID, countryCode).Scan(
 		&exit.ExitID, &exit.ExitName, &country, &city,
 		&latencyMs, &healthStatus, &exit.ProviderID,
 		&namespace, &vethHost, &vethNs, &vethSubnet, &tunnelIP,

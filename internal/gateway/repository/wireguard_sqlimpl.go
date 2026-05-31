@@ -934,6 +934,36 @@ func (r *WireGuardSQL) HealthyOverlayProviderPeerRows(ctx context.Context, agent
 	`, agentID)
 }
 
+// HealthyOverlayProviderPeerByCountryRow migrated from
+// cmd/gateway/unified_routing_engine.go's findWireGuardExitByCountry.
+// SQL preserved verbatim. The match condition uses
+// COALESCE(provider_country_code, country_code) to fall back from a
+// provider-override country to the peer's base country -- the SAME
+// COALESCE used by every other WG-exit projection so country
+// reads are consistent across selection paths.
+func (r *WireGuardSQL) HealthyOverlayProviderPeerByCountryRow(ctx context.Context, agentID, countryCode string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms,
+			p.health_status,
+			p.interface_id,
+			COALESCE(i.mtu, 1420)
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1
+		  AND i.interface_role = 'overlay_providers'
+		  AND COALESCE(p.provider_country_code, p.country_code) = $2
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		ORDER BY p.latency_ms ASC NULLS LAST
+		LIMIT 1
+	`, agentID, countryCode)
+}
+
 // AllOverlayProviderPeersForUIRows migrated from
 // cmd/gateway/unified_routing_engine.go's getAllWireGuardExitsForUI.
 // SQL preserved verbatim including the additional COALESCE columns
