@@ -26,10 +26,7 @@ type RoundRobinRotationWorker struct {
 // resolution until the next full setup. Empty list (nil) is fine; the agent
 // silently skips pinning.
 func (w *RoundRobinRotationWorker) loadInterfacePushDNS(ctx context.Context, interfaceID int) []string {
-	var dns sql.NullString
-	err := w.gateway.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT dns FROM wireguard_interfaces WHERE id = $1`, interfaceID,
-	).Scan(&dns)
+	dns, err := repository.NewWireGuardSQL(w.gateway.dbManager.GetDB()).GetInterfaceDNS(ctx, interfaceID)
 	if err != nil {
 		logger.Debug("loadInterfacePushDNS: lookup for interface %d failed: %v", interfaceID, err)
 		return nil
@@ -306,10 +303,7 @@ func (w *RoundRobinRotationWorker) rotateRoundRobinPeer(ctx context.Context, pee
 	}
 
 	// Step 4: Get new exit namespace
-	var exitNamespace string
-	err = db.QueryRowContext(ctx, `
-		SELECT 'ns-' || peer_name FROM wireguard_peers WHERE id = $1
-	`, newExit.ExitPeerID).Scan(&exitNamespace)
+	exitNamespace, err := repository.NewWireGuardSQL(db).GetPeerNamespaceName(ctx, newExit.ExitPeerID)
 	if err != nil {
 		return fmt.Errorf("failed to get exit namespace: %w", err)
 	}
@@ -428,10 +422,7 @@ func (w *RoundRobinRotationWorker) optimizeLowestLatencyPeer(ctx context.Context
 	}
 
 	// Step 5: Get new exit namespace
-	var exitNamespace string
-	err = db.QueryRowContext(ctx, `
-		SELECT 'ns-' || peer_name FROM wireguard_peers WHERE id = $1
-	`, bestExitPeerID).Scan(&exitNamespace)
+	exitNamespace, err := repository.NewWireGuardSQL(db).GetPeerNamespaceName(ctx, bestExitPeerID)
 	if err != nil {
 		return fmt.Errorf("failed to get exit namespace: %w", err)
 	}

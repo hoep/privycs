@@ -961,6 +961,33 @@ func (r *WireGuardSQL) SetPeerClientCountryCode(ctx context.Context, peerID int,
 	return err
 }
 
+// GetInterfaceDNS migrated from
+// cmd/gateway/round_robin_rotation_worker.go's loadInterfacePushDNS.
+// SQL preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceDNS(ctx context.Context, ifaceID int) (sql.NullString, error) {
+	var dns sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		`SELECT dns FROM wireguard_interfaces WHERE id = $1`,
+		ifaceID,
+	).Scan(&dns)
+	return dns, err
+}
+
+// GetPeerNamespaceName migrated from
+// cmd/gateway/round_robin_rotation_worker.go's two namespace lookups
+// (rotateRoundRobinPeer + optimizeLowestLatencyPeer). SQL preserved
+// verbatim including the postgres string-concat
+// ('ns-' || peer_name) that builds the namespace name at the SQL
+// layer.
+func (r *WireGuardSQL) GetPeerNamespaceName(ctx context.Context, peerID int) (string, error) {
+	var ns string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT 'ns-' || peer_name FROM wireguard_peers WHERE id = $1`,
+		peerID,
+	).Scan(&ns)
+	return ns, err
+}
+
 // GetPeerRoutingAssignmentRow migrated from
 // cmd/gateway/unified_routing_engine_cross_protocol.go's
 // GetRoutingAssignment (WG branch). SQL preserved verbatim including

@@ -503,4 +503,18 @@ type WireGuardRepository interface {
 	// which exit pointer is non-NULL and a corresponding LEFT JOIN to
 	// the right detail table per protocol.
 	GetPeerRoutingAssignmentRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetInterfaceDNS returns wireguard_interfaces.dns as sql.NullString
+	// for the given interface id. Used by the rotation worker's
+	// loadInterfacePushDNS helper to pin DNS through rotation cycles.
+	// NULL or empty is treated as "no pinning" at the call site.
+	GetInterfaceDNS(ctx context.Context, ifaceID int) (sql.NullString, error)
+
+	// GetPeerNamespaceName returns the implicit
+	// 'ns-' || peer_name string for a wireguard_peers row by id. Used
+	// by the rotation worker when constructing agent commands that
+	// reference the exit peer's network namespace. Computed at the SQL
+	// layer (Postgres string concat) so the caller doesn't need to
+	// fetch peer_name + concat separately.
+	GetPeerNamespaceName(ctx context.Context, peerID int) (string, error)
 }
