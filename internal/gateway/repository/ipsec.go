@@ -186,6 +186,20 @@ type IPSecRepository interface {
 	// itself.
 	InsertControlEvent(ctx context.Context, agentID, interfaceName, action string, success bool, details, userAgent, clientIP string) error
 
+	// GetInterfacePoolDNSAndAgent fetches an ipsec_interfaces row's
+	// push_dns array, agent_id, and virtual_ip_pool_ipv6 column. Used
+	// by the swanctl override-builder to decide whether v6 SAs should
+	// be advertised and to resolve pool DNS servers reachable through
+	// the tunnel. The original COALESCE handling (default empty
+	// array, default empty agent id) is preserved at the SQL layer.
+	GetInterfacePoolDNSAndAgent(ctx context.Context, ifaceID int) (pushDNS []string, agentID string, virtualIPPoolIPv6 sql.NullString, err error)
+
+	// GetCertificatePEM returns the certificate_pem column for an
+	// ipsec_certificates row by id. Empty string if the row is missing
+	// (caller checks for "" before parsing). Used by extractCertSubjectDN
+	// when building strongSwan-format identity strings.
+	GetCertificatePEM(ctx context.Context, certID int) (string, error)
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

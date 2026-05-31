@@ -2278,10 +2278,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 	// Resolve the pool DNS servers for this interface so we can ensure they're always
 	// reachable through the tunnel, even if their subnets are configured as bypass networks.
 	var poolDNSServers []string
-	var ifacePushDNS []string
-	var ifaceAgentID string
-	var ifaceV6Pool sql.NullString
-	err = db.QueryRowContext(ctx, `SELECT COALESCE(push_dns, '{}'), COALESCE(agent_id, ''), virtual_ip_pool_ipv6 FROM ipsec_interfaces WHERE id = $1`, interfaceID).Scan(pq.Array(&ifacePushDNS), &ifaceAgentID, &ifaceV6Pool)
+	ifacePushDNS, ifaceAgentID, ifaceV6Pool, err := repository.NewIPSecSQL(db).GetInterfacePoolDNSAndAgent(ctx, interfaceID)
 	if err == nil {
 		poolDNSServers = g.resolveIPSecPoolDNS(ctx, ifacePushDNS, ifaceAgentID)
 	}
@@ -2401,10 +2398,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 // extractCertSubjectDN loads a certificate by ID and returns its Subject DN in the
 // format strongSwan uses for identity matching (e.g., "O=Privycs, CN=name").
 func (g *Gateway) extractCertSubjectDN(ctx context.Context, certID int) string {
-	var certPEM string
-	err := g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT certificate_pem FROM ipsec_certificates WHERE id = $1`, certID,
-	).Scan(&certPEM)
+	certPEM, err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetCertificatePEM(ctx, certID)
 	if err != nil || certPEM == "" {
 		return ""
 	}

@@ -351,6 +351,35 @@ func (r *IPSecSQL) InsertControlEvent(ctx context.Context, agentID, interfaceNam
 	return err
 }
 
+// GetInterfacePoolDNSAndAgent migrated from the swanctl override
+// builder site in cmd/gateway/ipsec_interfaces_api.go. SQL preserved
+// verbatim including both COALESCE wrappers (push_dns -> '{}',
+// agent_id -> ”). pq.Array is applied at scan time so the caller
+// receives the push_dns column as a Go []string.
+func (r *IPSecSQL) GetInterfacePoolDNSAndAgent(ctx context.Context, ifaceID int) ([]string, string, sql.NullString, error) {
+	var pushDNS []string
+	var agentID string
+	var v6Pool sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(push_dns, '{}'), COALESCE(agent_id, ''), virtual_ip_pool_ipv6 FROM ipsec_interfaces WHERE id = $1`,
+		ifaceID,
+	).Scan(pq.Array(&pushDNS), &agentID, &v6Pool)
+	return pushDNS, agentID, v6Pool, err
+}
+
+// GetCertificatePEM migrated from
+// cmd/gateway/ipsec_interfaces_api.go's extractCertSubjectDN. SQL
+// preserved verbatim. The caller treats both err != nil and "" as
+// "no usable PEM" and returns an empty DN -- same behavior preserved.
+func (r *IPSecSQL) GetCertificatePEM(ctx context.Context, certID int) (string, error) {
+	var pem string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT certificate_pem FROM ipsec_certificates WHERE id = $1`,
+		certID,
+	).Scan(&pem)
+	return pem, err
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {
