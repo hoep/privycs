@@ -440,27 +440,7 @@ func (e *UnifiedRoutingEngine) getOpenVPNExitDetails(ctx context.Context, exitID
 func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			p.health_status,
-			p.interface_id,
-			COALESCE(i.mtu, 1420)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND p.latency_ms IS NOT NULL
-		  AND p.latency_ms > 0
-		  AND COALESCE(p.dns_only, false) = false
-		ORDER BY p.latency_ms ASC
-	`, agentID)
+	rows, err := repository.NewWireGuardSQL(db).HealthyOverlayProviderPeerRows(ctx, agentID)
 
 	if err != nil {
 		return nil, err
@@ -511,24 +491,7 @@ func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, age
 func (e *UnifiedRoutingEngine) getAllWireGuardExitsForUI(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			p.health_status,
-			p.interface_id,
-			COALESCE(i.mtu, 1420),
-			COALESCE(p.is_connected, false),
-			COALESCE(p.dns_only, false)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		ORDER BY p.peer_name ASC
-	`, agentID)
+	rows, err := repository.NewWireGuardSQL(db).AllOverlayProviderPeersForUIRows(ctx, agentID)
 
 	if err != nil {
 		return nil, err
@@ -570,29 +533,7 @@ func (e *UnifiedRoutingEngine) getAllWireGuardExitsForUI(ctx context.Context, ag
 func (e *UnifiedRoutingEngine) getHealthyOpenVPNExits(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			e.id,
-			e.exit_name,
-			e.country_code,
-			e.city,
-			e.latency_ms,
-			e.health_status,
-			e.provider_id,
-			e.namespace,
-			e.veth_host,
-			e.veth_namespace,
-			e.veth_subnet,
-			e.tunnel_ip
-		FROM openvpn_overlay_exits e
-		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		  AND e.is_active = true
-		  AND e.is_enabled = true
-		  AND e.health_status IN ('healthy', 'degraded')
-		  AND COALESCE(e.dns_only, false) = false
-		ORDER BY e.latency_ms ASC NULLS LAST
-	`, agentID)
+	rows, err := repository.NewOpenVPNSQL(db).HealthyOverlayExitsRows(ctx, agentID)
 
 	if err != nil {
 		return nil, err
@@ -641,27 +582,7 @@ func (e *UnifiedRoutingEngine) getHealthyOpenVPNExits(ctx context.Context, agent
 func (e *UnifiedRoutingEngine) getAllOpenVPNExitsForUI(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			e.id,
-			e.exit_name,
-			e.country_code,
-			e.city,
-			e.latency_ms,
-			e.health_status,
-			e.provider_id,
-			e.namespace,
-			e.veth_host,
-			e.veth_namespace,
-			e.veth_subnet,
-			e.tunnel_ip,
-			COALESCE(e.is_active, false),
-			COALESCE(e.dns_only, false)
-		FROM openvpn_overlay_exits e
-		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		ORDER BY e.exit_name ASC
-	`, agentID)
+	rows, err := repository.NewOpenVPNSQL(db).AllOverlayExitsForUIRows(ctx, agentID)
 
 	if err != nil {
 		return nil, err

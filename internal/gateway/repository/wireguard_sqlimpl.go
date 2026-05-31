@@ -903,6 +903,71 @@ func (r *WireGuardSQL) GetWGExitFullDetailsRow(ctx context.Context, peerID int) 
 	`, peerID)
 }
 
+// HealthyOverlayProviderPeerRows migrated from
+// cmd/gateway/unified_routing_engine.go's getHealthyWireGuardExits.
+// SQL preserved verbatim including all five strict filters
+// (is_connected = true, health_status = 'healthy',
+// latency_ms IS NOT NULL, latency_ms > 0, dns_only false-default).
+// Used by all auto-selection code paths to ensure no disconnected /
+// unhealthy / dns_only peer is silently selected.
+func (r *WireGuardSQL) HealthyOverlayProviderPeerRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms,
+			p.health_status,
+			p.interface_id,
+			COALESCE(i.mtu, 1420)
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1
+		  AND i.interface_role = 'overlay_providers'
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		  AND p.latency_ms IS NOT NULL
+		  AND p.latency_ms > 0
+		  AND COALESCE(p.dns_only, false) = false
+		ORDER BY p.latency_ms ASC
+	`, agentID)
+}
+
+// AllOverlayProviderPeersForUIRows migrated from
+// cmd/gateway/unified_routing_engine.go's getAllWireGuardExitsForUI.
+// SQL preserved verbatim including the additional COALESCE columns
+// for is_connected and dns_only that the UI uses to render
+// status badges. No health/connected/dns_only filter -- the UI
+// dropdown shows every peer.
+//
+// CRITICAL contract: this method must NOT be called by any
+// auto-selection path (round-robin worker, lowest-latency selector,
+// geo policy). Those paths must call HealthyOverlayProviderPeerRows
+// instead so a disconnected or dns-only peer is never auto-bound as
+// an exit. The two methods exist as a pair specifically to make this
+// architectural boundary visible at the repository layer.
+func (r *WireGuardSQL) AllOverlayProviderPeersForUIRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms,
+			p.health_status,
+			p.interface_id,
+			COALESCE(i.mtu, 1420),
+			COALESCE(p.is_connected, false),
+			COALESCE(p.dns_only, false)
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1
+		  AND i.interface_role = 'overlay_providers'
+		ORDER BY p.peer_name ASC
+	`, agentID)
+}
+
 // TwinPeerRoutingDetailsRow migrated from
 // cmd/gateway/overlay_client_routing_api.go's triggerRoutingUpdate.
 // SQL preserved verbatim including:

@@ -401,3 +401,64 @@ func (r *OpenVPNSQL) GetOverlayExitFullDetailsRow(ctx context.Context, exitID in
 		WHERE id = $1
 	`, exitID)
 }
+
+// HealthyOverlayExitsRows migrated from
+// cmd/gateway/unified_routing_engine.go's getHealthyOpenVPNExits. SQL
+// preserved verbatim including the four strict filters
+// (is_active = true, is_enabled = true, health IN healthy/degraded,
+// dns_only false-default).
+func (r *OpenVPNSQL) HealthyOverlayExitsRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			e.id,
+			e.exit_name,
+			e.country_code,
+			e.city,
+			e.latency_ms,
+			e.health_status,
+			e.provider_id,
+			e.namespace,
+			e.veth_host,
+			e.veth_namespace,
+			e.veth_subnet,
+			e.tunnel_ip
+		FROM openvpn_overlay_exits e
+		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
+		WHERE p.agent_id = $1
+		  AND e.is_active = true
+		  AND e.is_enabled = true
+		  AND e.health_status IN ('healthy', 'degraded')
+		  AND COALESCE(e.dns_only, false) = false
+		ORDER BY e.latency_ms ASC NULLS LAST
+	`, agentID)
+}
+
+// AllOverlayExitsForUIRows migrated from
+// cmd/gateway/unified_routing_engine.go's getAllOpenVPNExitsForUI. SQL
+// preserved verbatim including the additional COALESCE columns for
+// is_active and dns_only used for UI status rendering. No health
+// filter -- the UI dropdown shows every exit. Strict contract: do
+// NOT call from auto-selection paths.
+func (r *OpenVPNSQL) AllOverlayExitsForUIRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			e.id,
+			e.exit_name,
+			e.country_code,
+			e.city,
+			e.latency_ms,
+			e.health_status,
+			e.provider_id,
+			e.namespace,
+			e.veth_host,
+			e.veth_namespace,
+			e.veth_subnet,
+			e.tunnel_ip,
+			COALESCE(e.is_active, false),
+			COALESCE(e.dns_only, false)
+		FROM openvpn_overlay_exits e
+		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
+		WHERE p.agent_id = $1
+		ORDER BY e.exit_name ASC
+	`, agentID)
+}

@@ -189,4 +189,16 @@ type OpenVPNRepository interface {
 	// health_status, provider_id, namespace, veth_host, veth_namespace,
 	// veth_subnet, tunnel_ip.
 	GetOverlayExitFullDetailsRow(ctx context.Context, exitID int) *sql.Row
+
+	// HealthyOverlayExitsRows returns *sql.Rows for the strict
+	// "healthy or degraded + active + enabled + non-dns_only" OpenVPN
+	// overlay-exit list, JOINed to openvpn_overlay_providers and
+	// ORDERed by latency NULLS LAST. Used by auto-selection paths.
+	HealthyOverlayExitsRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
+	// AllOverlayExitsForUIRows returns *sql.Rows for every overlay
+	// exit on an agent (no health filter), projecting 14 columns with
+	// COALESCE on is_active and dns_only for UI status rendering.
+	// Strict contract: must NOT be called from auto-selection paths.
+	AllOverlayExitsForUIRows(ctx context.Context, agentID string) (*sql.Rows, error)
 }

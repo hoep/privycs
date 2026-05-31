@@ -438,4 +438,18 @@ type WireGuardRepository interface {
 	// COALESCE preserves the engine's "default to 1420 if interface
 	// has no override" semantic at the SQL layer.
 	GetWGExitFullDetailsRow(ctx context.Context, peerID int) *sql.Row
+
+	// HealthyOverlayProviderPeerRows returns *sql.Rows for the
+	// auto-selection paths (round-robin, lowest-latency, geo). The
+	// filter is strict: connected, healthy, has positive latency
+	// reading, not dns_only. Pattern-D row-handoff: caller scans 8
+	// columns into local UnifiedExitSelection vars.
+	HealthyOverlayProviderPeerRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
+	// AllOverlayProviderPeersForUIRows returns *sql.Rows for the
+	// UI-dropdown counterpart -- no health/connected/dns_only filter,
+	// projects 10 columns (adds COALESCE(is_connected, false) +
+	// COALESCE(dns_only, false) so the UI can render status badges).
+	// Strict contract: never call from auto-selection paths.
+	AllOverlayProviderPeersForUIRows(ctx context.Context, agentID string) (*sql.Rows, error)
 }
