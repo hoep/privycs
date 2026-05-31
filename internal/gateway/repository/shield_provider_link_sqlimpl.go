@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
 )
 
 // ShieldProviderLinkSQL is the production *sql.DB-backed
@@ -230,4 +231,79 @@ func (r *ShieldProviderLinkSQL) ListActiveLinksByInterfaceRows(ctx context.Conte
 		  AND shield_interface_type = $2
 		  AND link_status = 'active'
 	`, interfaceID, interfaceType)
+}
+
+// ListShieldProviderLinksRows migrated from
+// cmd/gateway/shield_provider_link_api.go's
+// HandleListShieldProviderLinks dynamic-SQL builder. The 18-column
+// base projection, 1=1 anchor, optional AND clauses, $N placeholder
+// indexing and ORDER BY created_at DESC are preserved verbatim --
+// only the construction lives here now, the URL-param parsing
+// stays in the handler.
+func (r *ShieldProviderLinkSQL) ListShieldProviderLinksRows(ctx context.Context, filter ShieldLinkListFilter) (*sql.Rows, error) {
+	query := `SELECT id, shield_interface_id, shield_interface_type, shield_interface_name,
+	                 shield_client_subnet, shield_agent_id, provider_type, provider_agent_id,
+	                 provider_wg_peer_id, provider_ovpn_exit_id, provider_namespace,
+	                 provider_tunnel_device, link_status, routing_rules_count, nat_rules_count,
+	                 last_error, created_at, activated_at
+	          FROM overlay_shield_provider_links WHERE 1=1`
+	args := []interface{}{}
+	argNum := 1
+	if filter.ShieldInterfaceID != 0 {
+		query += fmt.Sprintf(" AND shield_interface_id = $%d", argNum)
+		args = append(args, filter.ShieldInterfaceID)
+		argNum++
+	}
+	if filter.ShieldInterfaceType != "" {
+		query += fmt.Sprintf(" AND shield_interface_type = $%d", argNum)
+		args = append(args, filter.ShieldInterfaceType)
+		argNum++
+	}
+	if filter.ProviderType != "" {
+		query += fmt.Sprintf(" AND provider_type = $%d", argNum)
+		args = append(args, filter.ProviderType)
+		argNum++
+	}
+	if filter.Status != "" {
+		query += fmt.Sprintf(" AND link_status = $%d", argNum)
+		args = append(args, filter.Status)
+		argNum++
+	}
+	if filter.AgentID != "" {
+		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
+		query += fmt.Sprintf(" AND shield_agent_id = $%d", argNum)
+		args = append(args, filter.AgentID)
+		argNum++
+	}
+	query += " ORDER BY created_at DESC"
+	return r.db.QueryContext(ctx, query, args...)
+}
+
+// ListAvailableProvidersRows migrated from
+// cmd/gateway/shield_provider_link_api.go's
+// HandleListAvailableProviders dynamic-SQL builder. The 11-column
+// base projection, 1=1 anchor, optional AND clauses, $N placeholder
+// indexing and ORDER BY is_active DESC, latency_ms ASC NULLS LAST
+// are preserved verbatim. The "all" sentinel for ProviderType is
+// treated as omit -- matches the handler's existing semantic.
+func (r *ShieldProviderLinkSQL) ListAvailableProvidersRows(ctx context.Context, filter AvailableProvidersFilter) (*sql.Rows, error) {
+	query := `SELECT provider_type, provider_id, provider_name, namespace,
+	                 tunnel_device, agent_id, country_code, city, latency_ms,
+	                 health_status, is_active
+	          FROM v_overlay_providers WHERE 1=1`
+	args := []interface{}{}
+	argNum := 1
+	if filter.ProviderType != "" && filter.ProviderType != "all" {
+		query += fmt.Sprintf(" AND provider_type = $%d", argNum)
+		args = append(args, filter.ProviderType)
+		argNum++
+	}
+	if filter.AgentID != "" {
+		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
+		query += fmt.Sprintf(" AND agent_id = $%d", argNum)
+		args = append(args, filter.AgentID)
+		argNum++
+	}
+	query += " ORDER BY is_active DESC, latency_ms ASC NULLS LAST"
+	return r.db.QueryContext(ctx, query, args...)
 }

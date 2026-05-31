@@ -126,4 +126,39 @@ type ShieldProviderLinkRepository interface {
 	// (shield_interface_id, shield_interface_type) pair. Used by
 	// TriggerShieldBypassNetworkUpdate. Pattern-D row-handoff.
 	ListActiveLinksByInterfaceRows(ctx context.Context, interfaceID int, interfaceType string) (*sql.Rows, error)
+
+	// ListShieldProviderLinksRows returns *sql.Rows with the 18-column
+	// list-handler projection used by HandleListShieldProviderLinks.
+	// SQL is built dynamically: a base 1=1-anchored WHERE is extended
+	// with optional AND clauses for each non-empty filter field, then
+	// ORDER BY created_at DESC. Parameter binding is positional ($N)
+	// so each non-empty field bumps a placeholder index. The filter
+	// struct mirrors the URL query params parsed by the handler.
+	ListShieldProviderLinksRows(ctx context.Context, filter ShieldLinkListFilter) (*sql.Rows, error)
+
+	// ListAvailableProvidersRows returns *sql.Rows with the 11-column
+	// projection used by HandleListAvailableProviders. SQL is built
+	// dynamically (1=1-anchored WHERE, optional AND clauses) and
+	// ordered by is_active DESC, latency_ms ASC NULLS LAST.
+	ListAvailableProvidersRows(ctx context.Context, filter AvailableProvidersFilter) (*sql.Rows, error)
+}
+
+// ShieldLinkListFilter carries the optional URL query parameters for
+// HandleListShieldProviderLinks. Empty / zero fields are omitted from
+// the WHERE clause.
+type ShieldLinkListFilter struct {
+	ShieldInterfaceID   int    // 0 = omit
+	ShieldInterfaceType string // "" = omit
+	ProviderType        string // "" = omit
+	Status              string // "" = omit
+	AgentID             string // "" = omit
+}
+
+// AvailableProvidersFilter carries the optional URL query parameters
+// for HandleListAvailableProviders. Empty fields are omitted; the
+// special "all" value for ProviderType is treated as omit (matches
+// the handler's existing semantic).
+type AvailableProvidersFilter struct {
+	ProviderType string // "" or "all" = omit
+	AgentID      string // "" = omit
 }

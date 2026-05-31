@@ -183,49 +183,21 @@ func (g *Gateway) HandleListShieldProviderLinks(w http.ResponseWriter, r *http.R
 
 	db := g.dbManager.GetDB()
 
-	// Build query with filters
-	query := `SELECT id, shield_interface_id, shield_interface_type, shield_interface_name,
-	                 shield_client_subnet, shield_agent_id, provider_type, provider_agent_id,
-	                 provider_wg_peer_id, provider_ovpn_exit_id, provider_namespace,
-	                 provider_tunnel_device, link_status, routing_rules_count, nat_rules_count,
-	                 last_error, created_at, activated_at
-	          FROM overlay_shield_provider_links WHERE 1=1`
-
-	args := []interface{}{}
-	argNum := 1
-
+	// URL params -> repository filter struct. The dynamic-SQL builder
+	// (1=1 anchor + optional AND clauses) lives in the repository.
+	filter := repository.ShieldLinkListFilter{
+		ShieldInterfaceType: shieldType,
+		ProviderType:        providerType,
+		Status:              status,
+		AgentID:             agentID,
+	}
 	if shieldInterfaceID != "" {
 		if id, err := strconv.Atoi(shieldInterfaceID); err == nil {
-			query += fmt.Sprintf(" AND shield_interface_id = $%d", argNum)
-			args = append(args, id)
-			argNum++
+			filter.ShieldInterfaceID = id
 		}
 	}
-	if shieldType != "" {
-		query += fmt.Sprintf(" AND shield_interface_type = $%d", argNum)
-		args = append(args, shieldType)
-		argNum++
-	}
-	if providerType != "" {
-		query += fmt.Sprintf(" AND provider_type = $%d", argNum)
-		args = append(args, providerType)
-		argNum++
-	}
-	if status != "" {
-		query += fmt.Sprintf(" AND link_status = $%d", argNum)
-		args = append(args, status)
-		argNum++
-	}
-	if agentID != "" {
-		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-		query += fmt.Sprintf(" AND shield_agent_id = $%d", argNum)
-		args = append(args, agentID)
-		argNum++
-	}
 
-	query += " ORDER BY created_at DESC"
-
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := repository.NewShieldProviderLinkSQL(db).ListShieldProviderLinksRows(ctx, filter)
 	if err != nil {
 		logger.Error("Failed to list shield-provider links: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list links", nil)
@@ -285,29 +257,10 @@ func (g *Gateway) HandleListAvailableProviders(w http.ResponseWriter, r *http.Re
 
 	db := g.dbManager.GetDB()
 
-	query := `SELECT provider_type, provider_id, provider_name, namespace,
-	                 tunnel_device, agent_id, country_code, city, latency_ms,
-	                 health_status, is_active
-	          FROM v_overlay_providers WHERE 1=1`
-
-	args := []interface{}{}
-	argNum := 1
-
-	if providerType != "" && providerType != "all" {
-		query += fmt.Sprintf(" AND provider_type = $%d", argNum)
-		args = append(args, providerType)
-		argNum++
-	}
-	if agentID != "" {
-		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-		query += fmt.Sprintf(" AND agent_id = $%d", argNum)
-		args = append(args, agentID)
-		argNum++
-	}
-
-	query += " ORDER BY is_active DESC, latency_ms ASC NULLS LAST"
-
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := repository.NewShieldProviderLinkSQL(db).ListAvailableProvidersRows(ctx, repository.AvailableProvidersFilter{
+		ProviderType: providerType,
+		AgentID:      agentID,
+	})
 	if err != nil {
 		logger.Error("Failed to list available providers: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list providers", nil)
