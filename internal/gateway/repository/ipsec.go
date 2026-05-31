@@ -229,6 +229,22 @@ type IPSecRepository interface {
 	// Scan stays at the handler; only the SQL string moves.
 	GetInterfaceRowByID(ctx context.Context, id int) *sql.Row
 
+	// QueryEAPUsersByInterfaceID returns *sql.Rows from the
+	// "enabled EAP users for this interface" SELECT used by the
+	// IPSec start/restart handler when assembling the agent payload.
+	// Caller owns the rows.Close() and the per-row Scan (which
+	// deserializes password_encrypted through the package-main
+	// EncryptedString tolerant decoder).
+	QueryEAPUsersByInterfaceID(ctx context.Context, ifaceID int) (*sql.Rows, error)
+
+	// QueryConnectionsWithBypassNetworksByInterfaceID returns *sql.Rows
+	// from the DISTINCT-and-EXISTS query in
+	// buildIPSecConnectionTSOverrides: connections on the given
+	// interface that (a) have a non-empty remote_id and (b) have at
+	// least one enabled ipsec_bypass_networks row. Caller scans (id,
+	// remote_id, remote_cert_id) per row.
+	QueryConnectionsWithBypassNetworksByInterfaceID(ctx context.Context, ifaceID int) (*sql.Rows, error)
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

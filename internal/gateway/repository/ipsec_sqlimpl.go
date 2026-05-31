@@ -634,3 +634,30 @@ func (r *IPSecSQL) GetInterfaceDNSServers(ctx context.Context, interfaceName str
 	`, interfaceName).Scan(&out.IPv4Primary, &out.IPv4Secondary, &out.IPv6Primary, &out.IPv6Secondary)
 	return out, err
 }
+
+// QueryEAPUsersByInterfaceID migrated from
+// cmd/gateway/ipsec_interfaces_api.go's getIPSecEAPUsers. SQL preserved
+// verbatim including the enabled=true filter and ORDER BY username.
+// Pattern-D row-handoff: caller owns Close() and per-row Scan.
+func (r *IPSecSQL) QueryEAPUsersByInterfaceID(ctx context.Context, ifaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, interface_id, username, password_encrypted, enabled, created_at, updated_at
+		FROM ipsec_eap_users
+		WHERE interface_id = $1 AND enabled = true
+		ORDER BY username
+	`, ifaceID)
+}
+
+// QueryConnectionsWithBypassNetworksByInterfaceID migrated from
+// cmd/gateway/ipsec_interfaces_api.go's buildIPSecConnectionTSOverrides.
+// SQL preserved verbatim including DISTINCT, remote_id non-empty check,
+// and correlated EXISTS for enabled bypass networks. Pattern-D
+// row-handoff: caller owns Close() and per-row Scan.
+func (r *IPSecSQL) QueryConnectionsWithBypassNetworksByInterfaceID(ctx context.Context, ifaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT DISTINCT c.id, c.remote_id, c.remote_cert_id
+		FROM ipsec_connections c
+		WHERE c.interface_id = $1 AND c.remote_id IS NOT NULL AND c.remote_id != ''
+		  AND EXISTS (SELECT 1 FROM ipsec_bypass_networks bn WHERE bn.connection_id = c.id AND bn.enabled = true)
+	`, ifaceID)
+}

@@ -1977,13 +1977,7 @@ func generateIPv6PoolFromIPv4(ipv4Pool string) string {
 // getIPSecEAPUsers returns all enabled EAP users for a given interface.
 // Used internally by Start/Restart handlers to include credentials in agent commands.
 func (g *Gateway) getIPSecEAPUsers(ctx context.Context, interfaceID int) []IPSecEAPUser {
-	db := g.dbManager.GetDB()
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, interface_id, username, password_encrypted, enabled, created_at, updated_at
-		FROM ipsec_eap_users
-		WHERE interface_id = $1 AND enabled = true
-		ORDER BY username
-	`, interfaceID)
+	rows, err := repository.NewIPSecSQL(g.dbManager.GetDB()).QueryEAPUsersByInterfaceID(ctx, interfaceID)
 	if err != nil {
 		logger.Warning("Failed to query EAP users for interface %d: %v", interfaceID, err)
 		return nil
@@ -2197,12 +2191,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 
 	// Query all connections for this interface that have bypass networks enabled.
 	// For each, compute per-identity local_ts overrides (CIDR complement).
-	rows, err := db.QueryContext(ctx, `
-		SELECT DISTINCT c.id, c.remote_id, c.remote_cert_id
-		FROM ipsec_connections c
-		WHERE c.interface_id = $1 AND c.remote_id IS NOT NULL AND c.remote_id != ''
-		  AND EXISTS (SELECT 1 FROM ipsec_bypass_networks bn WHERE bn.connection_id = c.id AND bn.enabled = true)
-	`, interfaceID)
+	rows, err := repository.NewIPSecSQL(db).QueryConnectionsWithBypassNetworksByInterfaceID(ctx, interfaceID)
 	if err != nil {
 		logger.Warning("Failed to query connections with bypass networks for interface %d: %v", interfaceID, err)
 		return nil
