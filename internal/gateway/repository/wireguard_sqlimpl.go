@@ -112,3 +112,38 @@ func (r *WireGuardSQL) DeletePeer(ctx context.Context, peerID int) (sql.Result, 
 		peerID,
 	)
 }
+
+// SetPeerEncryptedPrivateKey migrated from
+// cmd/gateway/interface_migration_service.go's re-encryption loop. SQL
+// preserved verbatim. Does NOT encrypt -- caller supplies an enveloped
+// blob.
+func (r *WireGuardSQL) SetPeerEncryptedPrivateKey(ctx context.Context, peerID int, encryptedKey string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET private_key_encrypted = $1 WHERE id = $2`,
+		encryptedKey, peerID,
+	)
+	return err
+}
+
+// SetPeerEncryptedPresharedKey migrated from
+// cmd/gateway/encryption_management_api.go and
+// cmd/gateway/interface_migration_service.go. Returns sql.Result so the
+// encryption_management_api caller can inspect RowsAffected. SQL preserved
+// verbatim.
+func (r *WireGuardSQL) SetPeerEncryptedPresharedKey(ctx context.Context, peerID int, encryptedKey string) (sql.Result, error) {
+	return r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET preshared_key_encrypted = $1 WHERE id = $2`,
+		encryptedKey, peerID,
+	)
+}
+
+// SetPeerEncryptedKeys migrated from
+// cmd/gateway/interface_migration_service.go's combined-update branch.
+// SQL preserved verbatim.
+func (r *WireGuardSQL) SetPeerEncryptedKeys(ctx context.Context, peerID int, encryptedPrivKey, encryptedPSK string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET private_key_encrypted = $1, preshared_key_encrypted = $2 WHERE id = $3`,
+		encryptedPrivKey, encryptedPSK, peerID,
+	)
+	return err
+}

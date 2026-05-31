@@ -2012,12 +2012,13 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 		}
 
 		if newPrivKey != "" || newPSK != "" {
+			wgRepo := repository.NewWireGuardSQL(db)
 			if newPrivKey != "" && newPSK != "" {
-				_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET private_key_encrypted = $1, preshared_key_encrypted = $2 WHERE id = $3`, newPrivKey, newPSK, peerID)
+				_ = wgRepo.SetPeerEncryptedKeys(ctx, peerID, newPrivKey, newPSK)
 			} else if newPrivKey != "" {
-				_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET private_key_encrypted = $1 WHERE id = $2`, newPrivKey, peerID)
+				_ = wgRepo.SetPeerEncryptedPrivateKey(ctx, peerID, newPrivKey)
 			} else {
-				_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET preshared_key_encrypted = $1 WHERE id = $2`, newPSK, peerID)
+				_, _ = wgRepo.SetPeerEncryptedPresharedKey(ctx, peerID, newPSK)
 			}
 			reEncryptedCount++
 		}

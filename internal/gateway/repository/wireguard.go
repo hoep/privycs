@@ -58,4 +58,21 @@ type WireGuardRepository interface {
 	// remove inside an interface), and vpn_peers_bulk_api.go (cleanup
 	// of agent-rejected peers).
 	DeletePeer(ctx context.Context, peerID int) (sql.Result, error)
+
+	// SetPeerEncryptedPrivateKey writes a pre-encrypted private-key blob
+	// to the peer's private_key_encrypted column. Callers MUST encrypt
+	// upstream via key_material.go's tolerant accessors -- this repository
+	// does NOT encrypt.
+	SetPeerEncryptedPrivateKey(ctx context.Context, peerID int, encryptedKey string) error
+
+	// SetPeerEncryptedPresharedKey writes a pre-encrypted PSK blob to the
+	// peer's preshared_key_encrypted column. Same encryption-responsibility
+	// note as SetPeerEncryptedPrivateKey.
+	SetPeerEncryptedPresharedKey(ctx context.Context, peerID int, encryptedKey string) (sql.Result, error)
+
+	// SetPeerEncryptedKeys writes both private_key_encrypted and
+	// preshared_key_encrypted in one statement. Used by the
+	// interface_migration_service.go re-encryption loop when a peer
+	// has both keys to refresh.
+	SetPeerEncryptedKeys(ctx context.Context, peerID int, encryptedPrivKey, encryptedPSK string) error
 }
