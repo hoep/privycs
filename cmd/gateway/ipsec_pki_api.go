@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +12,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
 
@@ -822,17 +823,16 @@ func (g *Gateway) createIPSecCA(ctx context.Context, req *CreateIPSecCARequest) 
 }
 
 func (g *Gateway) deleteIPSecCA(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
-	// Delete certificates first
-	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_certificates WHERE ca_id = $1", id)
-	if err != nil {
+	// Delete certificates first. The original handler logs a warning if this
+	// fails but still proceeds with the CA delete; preserved verbatim.
+	if err := repo.DeleteCertificatesByCAID(ctx, id); err != nil {
 		logger.Warning("Failed to delete certificates for CA %d: %v", id, err)
 	}
 
 	// Delete CA
-	_, err = db.ExecContext(ctx, "DELETE FROM ipsec_certificate_authorities WHERE id = $1", id)
-	return err
+	return repo.DeleteCertificateAuthority(ctx, id)
 }
 
 // ============================================================================
