@@ -188,4 +188,19 @@ type WireGuardRepository interface {
 	// RowsAffected for the "not found OR not owned" UX. Used by the
 	// user-self-service device-delete handler.
 	DeletePeerByOwner(ctx context.Context, peerID int, userID string) (sql.Result, error)
+
+	// DeletePeerBypassNetworks clears peer_bypass_networks rows that point
+	// at the given peer. Used by peer-clone-move cleanup. Fire-and-forget
+	// at the call site (failures are logged but do not block the cascade).
+	DeletePeerBypassNetworks(ctx context.Context, peerID int) error
+
+	// DeletePeerRoutingRules clears peer_routing_rules rows that point at
+	// the given WireGuard peer. Counterpart on OpenVPN side uses
+	// openvpn_client_id and lives on OpenVPNRepository.
+	DeletePeerRoutingRules(ctx context.Context, peerID int) error
+
+	// DeleteConnectClientCredentials clears connect_client_credentials rows
+	// for the given peer. Part of the peer-cleanup cascade in
+	// cmd/gateway/peer_clone_move_service.go's removePeerFromSource.
+	DeleteConnectClientCredentials(ctx context.Context, peerID int) error
 }

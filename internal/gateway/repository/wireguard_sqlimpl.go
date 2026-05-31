@@ -393,3 +393,38 @@ func (r *WireGuardSQL) DeletePeerByOwner(ctx context.Context, peerID int, userID
 		peerID, userID,
 	)
 }
+
+// DeletePeerBypassNetworks migrated from
+// cmd/gateway/peer_clone_move_service.go's removePeerFromSource cascade.
+// SQL preserved verbatim.
+func (r *WireGuardSQL) DeletePeerBypassNetworks(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM peer_bypass_networks WHERE peer_id = $1`,
+		peerID,
+	)
+	return err
+}
+
+// DeletePeerRoutingRules migrated from
+// cmd/gateway/peer_clone_move_service.go's removePeerFromSource cascade.
+// SQL preserved verbatim. Uses peer_id column (WireGuard side); the
+// OpenVPN counterpart uses openvpn_client_id and lives on
+// OpenVPNRepository.
+func (r *WireGuardSQL) DeletePeerRoutingRules(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM peer_routing_rules WHERE peer_id = $1`,
+		peerID,
+	)
+	return err
+}
+
+// DeleteConnectClientCredentials migrated from
+// cmd/gateway/peer_clone_move_service.go's removePeerFromSource cascade.
+// SQL preserved verbatim.
+func (r *WireGuardSQL) DeleteConnectClientCredentials(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM connect_client_credentials WHERE peer_id = $1`,
+		peerID,
+	)
+	return err
+}

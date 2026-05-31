@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
@@ -604,12 +605,13 @@ func (g *Gateway) removePeerFromSource(ctx context.Context, db *sql.DB, peerID i
 	}
 
 	// 2. Remove related data from DB
-	_, _ = db.ExecContext(ctx, `DELETE FROM peer_bypass_networks WHERE peer_id = $1`, peerID)
-	_, _ = db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE peer_id = $1`, peerID)
-	_, _ = db.ExecContext(ctx, `DELETE FROM connect_client_credentials WHERE peer_id = $1`, peerID)
+	wgRepo := repository.NewWireGuardSQL(db)
+	_ = wgRepo.DeletePeerBypassNetworks(ctx, peerID)
+	_ = wgRepo.DeletePeerRoutingRules(ctx, peerID)
+	_ = wgRepo.DeleteConnectClientCredentials(ctx, peerID)
 
 	// 3. Remove peer record
-	_, err = db.ExecContext(ctx, `DELETE FROM wireguard_peers WHERE id = $1`, peerID)
+	_, err = wgRepo.DeletePeer(ctx, peerID)
 	if err != nil {
 		logger.Info("[PeerCloneMove] WARNING: Failed to delete source peer %d from DB: %v", peerID, err)
 	} else {
