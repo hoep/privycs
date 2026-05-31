@@ -474,3 +474,83 @@ func (r *WireGuardSQL) CountOverlayClientPeersByID(ctx context.Context, id int) 
 	`, id).Scan(&n)
 	return n, err
 }
+
+// SetPeerGeoInfo migrated from
+// cmd/gateway/overlay_client_routing.go's UpdateClientGeoInfo. SQL
+// preserved verbatim including the 5-column SET block.
+func (r *WireGuardSQL) SetPeerGeoInfo(ctx context.Context, peerID int, lastSeenIP, countryCode, city string, latitude, longitude float64) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET last_seen_ip = $1,
+		    client_country_code = $2,
+		    client_city = $3,
+		    client_latitude = $4,
+		    client_longitude = $5
+		WHERE id = $6
+	`, lastSeenIP, countryCode, city, latitude, longitude, peerID)
+	return err
+}
+
+// SetPeerRTT migrated from
+// cmd/gateway/overlay_client_routing.go's UpdateClientRTT. SQL preserved
+// verbatim.
+func (r *WireGuardSQL) SetPeerRTT(ctx context.Context, peerID int, rttMs float64) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET client_rtt_ms = $1 WHERE id = $2
+	`, rttMs, peerID)
+	return err
+}
+
+// SetPeerRoutingProviderManual migrated from
+// cmd/gateway/overlay_client_routing.go's SetManualExit (update branch).
+// SQL preserved verbatim including the routing_policy = 'manual'
+// literal, NOW() stamp, and the enabled = true filter that scopes the
+// update to active rules only.
+func (r *WireGuardSQL) SetPeerRoutingProviderManual(ctx context.Context, peerID, exitPeerID int) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET routing_provider_peer_id = $1, routing_policy = 'manual', updated_at = NOW()
+		WHERE peer_id = $2 AND enabled = true
+	`, exitPeerID, peerID)
+}
+
+// InsertManualPeerRoutingRule migrated from
+// cmd/gateway/overlay_client_routing.go's SetManualExit (insert branch).
+// SQL preserved verbatim including the routing_policy = 'manual' and
+// enabled = true literals.
+func (r *WireGuardSQL) InsertManualPeerRoutingRule(ctx context.Context, serverInterfaceID, peerID, exitPeerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, enabled)
+		VALUES ($1, $2, $3, 'manual', true)
+	`, serverInterfaceID, peerID, exitPeerID)
+	return err
+}
+
+// UpsertRoundRobinRoutingRule migrated from
+// cmd/gateway/overlay_client_routing.go's SetRoundRobinConfig. SQL
+// preserved verbatim including:
+//   - The partial-unique conflict target
+//     "(server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND
+//     enabled = true"
+//   - The reset of round_robin_current_index = 0 and
+//     round_robin_last_rotation = NULL on conflict so the rotation
+//     starts over with the new region/interval
+//   - The routing_policy = 'round_robin' literal
+func (r *WireGuardSQL) UpsertRoundRobinRoutingRule(ctx context.Context, serverInterfaceID, peerID int, region string, intervalSeconds int) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (
+			server_interface_id, peer_id, routing_policy,
+			round_robin_region, round_robin_interval_seconds, enabled
+		)
+		VALUES ($1, $2, 'round_robin', $3, $4, true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET
+			routing_policy = 'round_robin',
+			round_robin_region = $3,
+			round_robin_interval_seconds = $4,
+			round_robin_current_index = 0,
+			round_robin_last_rotation = NULL,
+			updated_at = NOW()
+	`, serverInterfaceID, peerID, region, intervalSeconds)
+	return err
+}

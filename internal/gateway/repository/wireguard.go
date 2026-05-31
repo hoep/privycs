@@ -228,4 +228,35 @@ type WireGuardRepository interface {
 	// OpenVPNRepository.CountOverlayClientsByID and
 	// IPSecRepository.CountOverlayConnectionsByID.
 	CountOverlayClientPeersByID(ctx context.Context, id int) (int, error)
+
+	// SetPeerGeoInfo updates the 5-column geo block on a wireguard_peers
+	// row (last_seen_ip, client_country_code, client_city,
+	// client_latitude, client_longitude). Called from the overlay-
+	// client-routing periodic GeoIP lookup.
+	SetPeerGeoInfo(ctx context.Context, peerID int, lastSeenIP, countryCode, city string, latitude, longitude float64) error
+
+	// SetPeerRTT writes wireguard_peers.client_rtt_ms for the given
+	// peer. Called from the overlay-client-routing latency probe loop.
+	SetPeerRTT(ctx context.Context, peerID int, rttMs float64) error
+
+	// SetPeerRoutingProviderManual flips any existing enabled
+	// peer_routing_rules row for the given peer to routing_policy =
+	// 'manual' targeting exitPeerID. Returns sql.Result so the caller
+	// can branch on RowsAffected -- the overlay handler inserts a fresh
+	// rule when no row was updated.
+	SetPeerRoutingProviderManual(ctx context.Context, peerID, exitPeerID int) (sql.Result, error)
+
+	// InsertManualPeerRoutingRule creates a fresh peer_routing_rules
+	// row with routing_policy = 'manual' and enabled = true. Used by
+	// the overlay handler's SetManualExit fall-through when no existing
+	// rule matched the UPDATE.
+	InsertManualPeerRoutingRule(ctx context.Context, serverInterfaceID, peerID, exitPeerID int) error
+
+	// UpsertRoundRobinRoutingRule inserts or updates a peer_routing_rules
+	// row for round-robin policy, scoped to the (server_interface_id,
+	// peer_id) partial unique. On conflict the row is rewritten with
+	// fresh region + interval, and the round-robin progress counters
+	// (current_index, last_rotation) are reset to start the rotation
+	// over.
+	UpsertRoundRobinRoutingRule(ctx context.Context, serverInterfaceID, peerID int, region string, intervalSeconds int) error
 }

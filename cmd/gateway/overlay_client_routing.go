@@ -905,27 +905,14 @@ func (m *OverlayClientRoutingManager) UpdateClientGeoInfo(ctx context.Context, p
 		return nil // No geo info available
 	}
 
-	db := m.getDB()
-	_, err := db.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET last_seen_ip = $1,
-		    client_country_code = $2,
-		    client_city = $3,
-		    client_latitude = $4,
-		    client_longitude = $5
-		WHERE id = $6
-	`, clientIP, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude, peerID)
-
-	return err
+	return repository.NewWireGuardSQL(m.getDB()).SetPeerGeoInfo(
+		ctx, peerID, clientIP, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude,
+	)
 }
 
 // UpdateClientRTT updates the client's measured round-trip time
 func (m *OverlayClientRoutingManager) UpdateClientRTT(ctx context.Context, peerID int, rttMs float64) error {
-	db := m.getDB()
-	_, err := db.ExecContext(ctx, `
-		UPDATE wireguard_peers SET client_rtt_ms = $1 WHERE id = $2
-	`, rttMs, peerID)
-	return err
+	return repository.NewWireGuardSQL(m.getDB()).SetPeerRTT(ctx, peerID, rttMs)
 }
 
 // SetManualExit manually assigns an exit to a peer.
@@ -936,14 +923,10 @@ func (m *OverlayClientRoutingManager) SetManualExit(
 	exitPeerID int,
 	serverInterfaceID int,
 ) error {
-	db := m.getDB()
+	wgRepo := repository.NewWireGuardSQL(m.getDB())
 
 	// Update existing rule for this peer (regardless of server_interface_id)
-	res, err := db.ExecContext(ctx, `
-		UPDATE peer_routing_rules
-		SET routing_provider_peer_id = $1, routing_policy = 'manual', updated_at = NOW()
-		WHERE peer_id = $2 AND enabled = true
-	`, exitPeerID, clientPeerID)
+	res, err := wgRepo.SetPeerRoutingProviderManual(ctx, clientPeerID, exitPeerID)
 	if err != nil {
 		return err
 	}
@@ -954,12 +937,7 @@ func (m *OverlayClientRoutingManager) SetManualExit(
 	}
 
 	// No existing rule - insert new one
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, enabled)
-		VALUES ($1, $2, $3, 'manual', true)
-	`, serverInterfaceID, clientPeerID, exitPeerID)
-
-	return err
+	return wgRepo.InsertManualPeerRoutingRule(ctx, serverInterfaceID, clientPeerID, exitPeerID)
 }
 
 // SetRoundRobinConfig configures round robin routing for a peer
@@ -970,25 +948,9 @@ func (m *OverlayClientRoutingManager) SetRoundRobinConfig(
 	region string,
 	intervalSeconds int,
 ) error {
-	db := m.getDB()
-
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO peer_routing_rules (
-			server_interface_id, peer_id, routing_policy,
-			round_robin_region, round_robin_interval_seconds, enabled
-		)
-		VALUES ($1, $2, 'round_robin', $3, $4, true)
-		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-		DO UPDATE SET
-			routing_policy = 'round_robin',
-			round_robin_region = $3,
-			round_robin_interval_seconds = $4,
-			round_robin_current_index = 0,
-			round_robin_last_rotation = NULL,
-			updated_at = NOW()
-	`, serverInterfaceID, clientPeerID, region, intervalSeconds)
-
-	return err
+	return repository.NewWireGuardSQL(m.getDB()).UpsertRoundRobinRoutingRule(
+		ctx, serverInterfaceID, clientPeerID, region, intervalSeconds,
+	)
 }
 
 // GetAvailableExits returns all available VPN exits for selection
