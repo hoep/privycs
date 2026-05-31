@@ -883,12 +883,10 @@ func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string
 	var providerInterfaceID int
 	var clientInterfaceID int
 	var interfacePolicy sql.NullString
-	err := db.QueryRowContext(ctx, `
-		SELECT ic.interface_id, ii.overlay_provider_interface_id, ii.overlay_routing_policy
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
-	`, connectionID).Scan(&clientInterfaceID, &providerInterfaceID, &interfacePolicy)
+	ipsecRepo := repository.NewIPSecSQL(db)
+	err := ipsecRepo.GetConnectionInterfaceProviderAndPolicyRow(ctx, connectionID).Scan(
+		&clientInterfaceID, &providerInterfaceID, &interfacePolicy,
+	)
 
 	if err != nil {
 		logger.Error("Cannot auto-create routing rule for IPSec connection %d: no overlay provider configured: %v", connectionID, err)
@@ -905,12 +903,9 @@ func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string
 	var existingRuleID int
 	var existingPolicy sql.NullString
 	var existingExitPeerID sql.NullInt64
-	_ = db.QueryRowContext(ctx, `
-		SELECT id, routing_policy, routing_provider_peer_id
-		FROM peer_routing_rules
-		WHERE ipsec_connection_id = $1 AND enabled = true
-		LIMIT 1
-	`, connectionID).Scan(&existingRuleID, &existingPolicy, &existingExitPeerID)
+	_ = ipsecRepo.GetExistingRoutingRuleRow(ctx, connectionID).Scan(
+		&existingRuleID, &existingPolicy, &existingExitPeerID,
+	)
 	if existingRuleID > 0 && existingPolicy.Valid && strings.TrimSpace(existingPolicy.String) != "" {
 		logger.Info("autoCreateIPSec: existing rule %d found for connection %d (policy=%s) — keeping it",
 			existingRuleID, connectionID, existingPolicy.String)
@@ -938,20 +933,7 @@ func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string
 		// connection-level rule wasn't successfully remap-copied (e.g.
 		// because a previous twin instance got deleted with cascade).
 		var srcPolicy sql.NullString
-		_ = db.QueryRowContext(ctx, `
-			SELECT src_prr.routing_policy
-			FROM interface_twins it
-			JOIN ipsec_connections cur_conn ON cur_conn.id = $1
-			JOIN ipsec_connections src_conn
-			  ON src_conn.interface_id = it.source_interface_id
-			 AND src_conn.connection_name = cur_conn.connection_name
-			JOIN peer_routing_rules src_prr
-			  ON src_prr.ipsec_connection_id = src_conn.id
-			WHERE it.clone_interface_id = cur_conn.interface_id
-			  AND it.protocol = 'ipsec'
-			  AND src_prr.enabled = true
-			LIMIT 1
-		`, connectionID).Scan(&srcPolicy)
+		_ = ipsecRepo.GetTwinSourceRoutingPolicyRow(ctx, connectionID).Scan(&srcPolicy)
 		if srcPolicy.Valid && strings.TrimSpace(srcPolicy.String) != "" {
 			policy = RoutingPolicy(srcPolicy.String)
 			logger.Info("autoCreateIPSec: connection %d inherits policy %q from twin source",
@@ -972,13 +954,7 @@ func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string
 	// short-circuit above is the primary defense; this is the second-line
 	// guard against an INSERT race.
 	var ruleID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
-		VALUES ($1, $2, $3, $4, 'ipsec', true)
-		ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
-		DO NOTHING
-		RETURNING id
-	`, providerInterfaceID, connectionID, exit.ExitPeerID, string(policy)).Scan(&ruleID)
+	err = ipsecRepo.InsertAutoRoutingRuleRow(ctx, providerInterfaceID, connectionID, exit.ExitPeerID, string(policy)).Scan(&ruleID)
 
 	if err == sql.ErrNoRows {
 		logger.Info("autoCreateIPSec: lost INSERT race for connection %d — using existing rule", connectionID)

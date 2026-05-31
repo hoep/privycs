@@ -723,6 +723,69 @@ func (r *IPSecSQL) InsertRoutingEvent(ctx context.Context, agentID, eventType st
 	return err
 }
 
+// GetConnectionInterfaceProviderAndPolicyRow migrated from
+// autoCreateIPSecRoutingRule's connection-and-policy lookup. SQL
+// preserved verbatim including the IS NOT NULL filter on the
+// provider override.
+func (r *IPSecSQL) GetConnectionInterfaceProviderAndPolicyRow(ctx context.Context, connID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.interface_id, ii.overlay_provider_interface_id, ii.overlay_routing_policy
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
+	`, connID)
+}
+
+// GetExistingRoutingRuleRow migrated from
+// autoCreateIPSecRoutingRule's "honor existing rule" short-circuit
+// guard. SQL preserved verbatim including the enabled = true filter.
+func (r *IPSecSQL) GetExistingRoutingRuleRow(ctx context.Context, connID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, routing_policy, routing_provider_peer_id
+		FROM peer_routing_rules
+		WHERE ipsec_connection_id = $1 AND enabled = true
+		LIMIT 1
+	`, connID)
+}
+
+// GetTwinSourceRoutingPolicyRow migrated from
+// autoCreateIPSecRoutingRule's "inherit twin-source policy" branch.
+// SQL preserved verbatim including the triple JOIN through
+// interface_twins to resolve the source-side connection's routing rule.
+// The protocol = 'ipsec' literal anchors this to the IPSec branch of
+// the twin schema.
+func (r *IPSecSQL) GetTwinSourceRoutingPolicyRow(ctx context.Context, connID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT src_prr.routing_policy
+		FROM interface_twins it
+		JOIN ipsec_connections cur_conn ON cur_conn.id = $1
+		JOIN ipsec_connections src_conn
+		  ON src_conn.interface_id = it.source_interface_id
+		 AND src_conn.connection_name = cur_conn.connection_name
+		JOIN peer_routing_rules src_prr
+		  ON src_prr.ipsec_connection_id = src_conn.id
+		WHERE it.clone_interface_id = cur_conn.interface_id
+		  AND it.protocol = 'ipsec'
+		  AND src_prr.enabled = true
+		LIMIT 1
+	`, connID)
+}
+
+// InsertAutoRoutingRuleRow migrated from autoCreateIPSecRoutingRule's
+// rule-creation INSERT. SQL preserved verbatim including the
+// ON CONFLICT DO NOTHING RETURNING id pattern -- a sql.ErrNoRows scan
+// result means "lost the INSERT race" (existing-rule short-circuit
+// is the primary defense, this is the second-line guard).
+func (r *IPSecSQL) InsertAutoRoutingRuleRow(ctx context.Context, serverInterfaceID, connID, exitPeerID int, policy string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'ipsec', true)
+		ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
+		DO NOTHING
+		RETURNING id
+	`, serverInterfaceID, connID, exitPeerID, policy)
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

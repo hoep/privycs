@@ -350,6 +350,39 @@ type IPSecRepository interface {
 	// event_type, trigger 'ipsec_client_connected', success bool.
 	InsertRoutingEvent(ctx context.Context, agentID, eventType string, connectionID, exitID int, routingPolicy, triggerType string, success bool) error
 
+	// GetConnectionInterfaceProviderAndPolicyRow returns *sql.Row for
+	// the (interface_id, overlay_provider_interface_id,
+	// overlay_routing_policy) triple used by autoCreateIPSecRoutingRule.
+	// Identical join shape to GetConnectionInterfaceAndProviderRow but
+	// projects the interface-level policy column too (used to honor
+	// the operator's geo_nearest / round_robin / manual choice rather
+	// than always defaulting to lowest_latency).
+	GetConnectionInterfaceProviderAndPolicyRow(ctx context.Context, connID int) *sql.Row
+
+	// GetExistingRoutingRuleRow returns *sql.Row for
+	// (id, routing_policy, routing_provider_peer_id) of a
+	// peer_routing_rules row that already exists for this IPSec
+	// connection. Pattern-D row-handoff used as the short-circuit
+	// guard in autoCreateIPSecRoutingRule to avoid overwriting a
+	// twin-cloned operator-set policy.
+	GetExistingRoutingRuleRow(ctx context.Context, connID int) *sql.Row
+
+	// GetTwinSourceRoutingPolicyRow returns *sql.Row for the
+	// routing_policy of the SOURCE-side connection of a twin clone
+	// (resolved via interface_twins + matching connection_name).
+	// Pattern-D row-handoff used by autoCreateIPSecRoutingRule when
+	// neither the interface-level policy nor a pre-existing rule is
+	// set: inherit the source's policy so geo_nearest / round_robin /
+	// manual choices propagate across twin cross-agent creation.
+	GetTwinSourceRoutingPolicyRow(ctx context.Context, connID int) *sql.Row
+
+	// InsertAutoRoutingRule inserts a peer_routing_rules row with
+	// ON CONFLICT DO NOTHING RETURNING id. Used by
+	// autoCreateIPSecRoutingRule as the INSERT path. sql.ErrNoRows
+	// from the RETURNING means "lost the INSERT race -- another
+	// goroutine created the row"; the caller logs and falls through.
+	InsertAutoRoutingRuleRow(ctx context.Context, serverInterfaceID, connID, exitPeerID int, policy string) *sql.Row
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's
