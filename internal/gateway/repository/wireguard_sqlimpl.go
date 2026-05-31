@@ -1964,3 +1964,142 @@ func (r *WireGuardSQL) GetClientNetworkByPeerIDRow(ctx context.Context, peerID i
 		FROM wireguard_peers WHERE id = $1
 	`, peerID)
 }
+
+// InsertWireGuardClonePeerRow migrated from
+// cmd/gateway/peer_clone_move_service.go's executePeerCloneMove
+// peer-INSERT. SQL preserved verbatim including the 18-col binding
+// list and dual CURRENT_TIMESTAMP stamps.
+func (r *WireGuardSQL) InsertWireGuardClonePeerRow(ctx context.Context, interfaceID int, publicKey, peerName, privateKeyEncrypted, presharedKeyEncrypted, encryptionMethod, endpoint, allowedIPs string, persistentKeepalive int, peerType, userID interface{}, countryCode, wgInterfaceIP, peerNetworks, serverNetworks, networkNamespace string, overlayAutostart bool, obfuscationOverrides interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO wireguard_peers
+			(interface_id, public_key, peer_name, private_key_encrypted, preshared_key_encrypted,
+			 encryption_method, endpoint, allowed_ips, persistent_keepalive,
+			 peer_type, user_id, country_code, wg_interface_ip, peer_networks, server_networks,
+			 network_namespace, overlay_autostart, obfuscation_overrides, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		RETURNING id`,
+		interfaceID, publicKey, peerName, privateKeyEncrypted, presharedKeyEncrypted,
+		encryptionMethod, endpoint, allowedIPs, persistentKeepalive,
+		peerType, userID, countryCode, wgInterfaceIP, peerNetworks, serverNetworks,
+		networkNamespace, overlayAutostart, obfuscationOverrides)
+}
+
+// GetInterfaceForCloneTargetRow migrated from
+// cmd/gateway/peer_clone_move_service.go's loadTargetInterface WG
+// branch. SQL preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceForCloneTargetRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, interface_name, agent_id, COALESCE(address, ''), COALESCE(interface_role, 'server')
+		FROM wireguard_interfaces WHERE id = $1`, interfaceID)
+}
+
+// GetSourcePeerForCloneRow migrated from
+// cmd/gateway/peer_clone_move_service.go's loadSourcePeer. SQL
+// preserved verbatim including the JOIN to wireguard_interfaces
+// for the source agent_id + interface_name.
+func (r *WireGuardSQL) GetSourcePeerForCloneRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT p.id, COALESCE(p.peer_name, ''), p.public_key,
+			COALESCE(p.private_key_encrypted, ''), COALESCE(p.preshared_key_encrypted, ''),
+			COALESCE(p.encryption_method, ''), COALESCE(p.endpoint, ''),
+			COALESCE(p.allowed_ips, ''), COALESCE(p.persistent_keepalive, 0),
+			COALESCE(p.peer_type, ''), p.user_id, COALESCE(p.country_code, ''),
+			COALESCE(p.wg_interface_ip, ''), COALESCE(p.peer_networks, ''),
+			COALESCE(p.server_networks, ''), COALESCE(p.network_namespace, ''),
+			COALESCE(p.overlay_autostart, false),
+			p.interface_id, i.interface_name, i.agent_id,
+			p.obfuscation_overrides
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1`, peerID)
+}
+
+// ListPeerAllowedIPsByInterfaceRows migrated from
+// cmd/gateway/peer_clone_move_service.go's collectUsedIPs. SQL
+// preserved verbatim including the non-NULL non-empty filter on
+// allowed_ips.
+func (r *WireGuardSQL) ListPeerAllowedIPsByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT allowed_ips FROM wireguard_peers
+		WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''`, interfaceID)
+}
+
+// CopyPeerBypassNetworksToClone migrated from
+// cmd/gateway/peer_clone_move_service.go's copyPeerRelatedData
+// bypass-networks copy. SQL preserved verbatim including the
+// (peer_id, network) ON CONFLICT DO NOTHING guard.
+func (r *WireGuardSQL) CopyPeerBypassNetworksToClone(ctx context.Context, newPeerID, srcPeerID int) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_bypass_networks (peer_id, network, description, enabled, priority, created_at, updated_at)
+		SELECT $1, network, description, enabled, priority, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM peer_bypass_networks WHERE peer_id = $2
+		ON CONFLICT (peer_id, network) DO NOTHING`,
+		newPeerID, srcPeerID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// GetSourcePeerRoutingRuleRow migrated from
+// cmd/gateway/peer_clone_move_service.go's copyPeerRelatedData
+// routing-rule read. SQL preserved verbatim including the 6 COALESCE
+// sentinels.
+func (r *WireGuardSQL) GetSourcePeerRoutingRuleRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(routing_policy, 'geo_nearest'), COALESCE(round_robin_region, ''),
+			COALESCE(round_robin_interval_seconds, 300),
+			COALESCE(client_protocol, 'wireguard'), COALESCE(exit_protocol, 'wireguard'),
+			COALESCE(protocol_preference, 'any')
+		FROM peer_routing_rules WHERE peer_id = $1 AND enabled = true LIMIT 1`,
+		peerID)
+}
+
+// UpsertCopyOfPeerRoutingRule migrated from
+// cmd/gateway/peer_clone_move_service.go's copyPeerRelatedData
+// routing-rule UPSERT. SQL preserved verbatim. Distinct from
+// UpsertManualRoutingRuleWG / UpsertPolicyOnlyRoutingRule because
+// this method also writes client_protocol + exit_protocol +
+// protocol_preference (these are clone-specific columns that the
+// other upsert paths don't touch).
+func (r *WireGuardSQL) UpsertCopyOfPeerRoutingRule(ctx context.Context, targetInterfaceID, newPeerID int, routingPolicy, roundRobinRegion string, roundRobinInterval int, clientProtocol, exitProtocol, protocolPreference string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules
+			(server_interface_id, peer_id, routing_policy, round_robin_region,
+			 round_robin_interval_seconds, client_protocol, exit_protocol, protocol_preference,
+			 enabled, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_policy = $3, updated_at = CURRENT_TIMESTAMP`,
+		targetInterfaceID, newPeerID, routingPolicy, roundRobinRegion,
+		roundRobinInterval, clientProtocol, exitProtocol, protocolPreference)
+	return err
+}
+
+// ExistsConnectClientCredentialsByPeer migrated from
+// cmd/gateway/peer_clone_move_service.go's copyPeerRelatedData
+// credentials-presence check. SQL preserved verbatim.
+func (r *WireGuardSQL) ExistsConnectClientCredentialsByPeer(ctx context.Context, peerID int) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM connect_client_credentials WHERE peer_id = $1)`,
+		peerID).Scan(&exists)
+	return exists, err
+}
+
+// CopyConnectClientCredentials migrated from
+// cmd/gateway/peer_clone_move_service.go's copyPeerRelatedData
+// credentials copy. SQL preserved verbatim including the
+// INSERT...SELECT pattern that copies hostname/os/arch/enrolled_via
+// columns from the source row with the fresh JWT secret bound from
+// the caller.
+func (r *WireGuardSQL) CopyConnectClientCredentials(ctx context.Context, newPeerID, srcPeerID int, newJWTSecret string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO connect_client_credentials (peer_id, jwt_secret, hostname, os, arch, enrolled_via, created_at, updated_at)
+		SELECT $1, $3, hostname, os, arch, enrolled_via, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM connect_client_credentials WHERE peer_id = $2
+		ON CONFLICT (peer_id) DO NOTHING`,
+		newPeerID, srcPeerID, newJWTSecret)
+	return err
+}

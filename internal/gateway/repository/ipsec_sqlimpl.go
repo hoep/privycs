@@ -1699,3 +1699,13 @@ func (r *IPSecSQL) GetConnectionVIPsAgentAndInterfaceRow(ctx context.Context, co
 		WHERE ic.id = $1
 	`, connectionID)
 }
+
+// GetInterfaceForCloneTargetRow migrated from
+// cmd/gateway/peer_clone_move_service.go's loadTargetInterface
+// IPSec branch. SQL preserved verbatim including the literal ”
+// for the address slot.
+func (r *IPSecSQL) GetInterfaceForCloneTargetRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
+		FROM ipsec_interfaces WHERE id = $1`, interfaceID)
+}

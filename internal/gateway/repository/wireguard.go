@@ -841,4 +841,70 @@ type WireGuardRepository interface {
 	// ',', 1)) projection for a WG peer. Used by
 	// triggerCrossProtocolRoutingForWGPeer. Pattern-D row-handoff.
 	GetClientNetworkByPeerIDRow(ctx context.Context, peerID int) *sql.Row
+
+	// InsertWireGuardClonePeerRow returns *sql.Row from
+	// INSERT INTO wireguard_peers (...) RETURNING id used by
+	// peer_clone_move_service.go's executePeerCloneMove. The 18-col
+	// INSERT carries every peer attribute the clone path copies
+	// verbatim (or re-encrypted, in the cross-agent case). SQL
+	// preserved verbatim including the dual CURRENT_TIMESTAMP
+	// stamps on created_at + updated_at.
+	InsertWireGuardClonePeerRow(ctx context.Context, interfaceID int, publicKey, peerName, privateKeyEncrypted, presharedKeyEncrypted, encryptionMethod, endpoint, allowedIPs string, persistentKeepalive int, peerType, userID interface{}, countryCode, wgInterfaceIP, peerNetworks, serverNetworks, networkNamespace string, overlayAutostart bool, obfuscationOverrides interface{}) *sql.Row
+
+	// GetInterfaceForCloneTargetRow returns *sql.Row with the 5-col
+	// projection (id, interface_name, agent_id,
+	// COALESCE(address, ''), COALESCE(interface_role, 'server'))
+	// for the WG branch of loadTargetInterface. Distinct from
+	// existing GetInterfaceXxx methods because this projection is
+	// used by the cross-protocol dispatch -- the WG/OpenVPN/IPSec
+	// variants share the row shape via COALESCE on missing columns.
+	GetInterfaceForCloneTargetRow(ctx context.Context, interfaceID int) *sql.Row
+
+	// GetSourcePeerForCloneRow returns *sql.Row with the 21-col
+	// projection used by loadSourcePeer. Joins wireguard_peers to
+	// wireguard_interfaces for the interface_name + agent_id.
+	// Pattern-D row-handoff so the caller scans into a struct that
+	// mixes int/string/bool/NullString receivers.
+	GetSourcePeerForCloneRow(ctx context.Context, peerID int) *sql.Row
+
+	// ListPeerAllowedIPsByInterfaceRows returns *sql.Rows with the
+	// single-column allowed_ips text projection for an interface,
+	// filtered to non-NULL non-empty values. Used by collectUsedIPs
+	// to assemble the v4/v6 used-IP maps.
+	ListPeerAllowedIPsByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
+
+	// CopyPeerBypassNetworksToClone migrates source peer's
+	// peer_bypass_networks rows to a cloned peer using INSERT...
+	// SELECT with ON CONFLICT (peer_id, network) DO NOTHING. Returns
+	// rowsAffected so the caller can log the copy count.
+	CopyPeerBypassNetworksToClone(ctx context.Context, newPeerID, srcPeerID int) (int64, error)
+
+	// GetSourcePeerRoutingRuleRow returns *sql.Row with the 6-col
+	// projection (routing_policy, round_robin_region,
+	// round_robin_interval_seconds, client_protocol, exit_protocol,
+	// protocol_preference) for an enabled peer_routing_rules row.
+	// Used by copyPeerRelatedData to read the source rule before
+	// upserting it onto the clone.
+	GetSourcePeerRoutingRuleRow(ctx context.Context, peerID int) *sql.Row
+
+	// UpsertCopyOfPeerRoutingRule migrates a source peer's routing
+	// rule attributes onto a cloned peer with the same ON CONFLICT
+	// partial-unique-index predicate as the manual / round-robin
+	// UPSERTs. Distinct from those methods because this carries
+	// client_protocol + exit_protocol + protocol_preference
+	// columns from the source rule.
+	UpsertCopyOfPeerRoutingRule(ctx context.Context, targetInterfaceID, newPeerID int, routingPolicy, roundRobinRegion string, roundRobinInterval int, clientProtocol, exitProtocol, protocolPreference string) error
+
+	// ExistsConnectClientCredentialsByPeer returns true if a
+	// connect_client_credentials row exists for the given peer_id.
+	// Used by copyPeerRelatedData to gate the credential copy.
+	ExistsConnectClientCredentialsByPeer(ctx context.Context, peerID int) (bool, error)
+
+	// CopyConnectClientCredentials migrates a source peer's
+	// connect_client_credentials row to a cloned peer using
+	// INSERT...SELECT. The new jwt_secret is supplied by the caller
+	// (32-byte random hex) so the clone has a fresh credential;
+	// hostname/os/arch/enrolled_via columns are copied verbatim
+	// from the source. ON CONFLICT (peer_id) DO NOTHING.
+	CopyConnectClientCredentials(ctx context.Context, newPeerID, srcPeerID int, newJWTSecret string) error
 }

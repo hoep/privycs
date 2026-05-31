@@ -1166,3 +1166,14 @@ func (r *OpenVPNSQL) ListConnectedOverlayClientsWithRoutingRows(ctx context.Cont
 		  AND r.routing_provider_peer_id IS NOT NULL
 	`)
 }
+
+// GetInterfaceForCloneTargetRow migrated from
+// cmd/gateway/peer_clone_move_service.go's loadTargetInterface
+// OpenVPN branch. SQL preserved verbatim including the literal ”
+// for the address slot (openvpn_interfaces has no address column;
+// the cross-protocol row shape requires a 5-col return).
+func (r *OpenVPNSQL) GetInterfaceForCloneTargetRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
+		FROM openvpn_interfaces WHERE id = $1`, interfaceID)
+}

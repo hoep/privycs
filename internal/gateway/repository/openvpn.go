@@ -491,4 +491,13 @@ type OpenVPNRepository interface {
 	// peer_routing_rules is inner (clients WITH routing) and the
 	// projection adds routing_provider_peer_id + exit_protocol.
 	ListConnectedOverlayClientsWithRoutingRows(ctx context.Context) (*sql.Rows, error)
+
+	// GetInterfaceForCloneTargetRow returns *sql.Row with the 5-col
+	// projection (id, interface_name, agent_id, '' literal for
+	// address, COALESCE(interface_role, 'server')) for the OpenVPN
+	// branch of loadTargetInterface. The empty-string literal for
+	// the third column preserves the row shape shared across
+	// WG/OpenVPN/IPSec protocols even though OpenVPN has no
+	// address column on openvpn_interfaces.
+	GetInterfaceForCloneTargetRow(ctx context.Context, interfaceID int) *sql.Row
 }

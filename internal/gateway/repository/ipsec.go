@@ -781,6 +781,14 @@ type IPSecRepository interface {
 	// GetConnectionVIPsAndAgentRow because this variant also
 	// projects interface_id.
 	GetConnectionVIPsAgentAndInterfaceRow(ctx context.Context, connectionID int) *sql.Row
+
+	// GetInterfaceForCloneTargetRow returns *sql.Row with the 5-col
+	// projection (id, interface_name, agent_id, '' literal for
+	// address, COALESCE(interface_role, 'server')) for the IPSec
+	// branch of loadTargetInterface. The empty-string literal for
+	// the third column preserves the row shape shared across
+	// WG/OpenVPN/IPSec protocols.
+	GetInterfaceForCloneTargetRow(ctx context.Context, interfaceID int) *sql.Row
 }
 
 // InterfaceDNSServers groups the four sql.NullString return fields from
