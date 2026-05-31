@@ -139,4 +139,10 @@ type WireGuardRepository interface {
 	// Used in at least four sites across overlay_client_routing.go,
 	// overlay_client_routing_api.go, and interface_twins_repo.go.
 	GetPeerInterfaceID(ctx context.Context, peerID int) (int, error)
+
+	// GetPeerName returns wireguard_peers.peer_name. Used in at least
+	// four sites: overlay_namespace_manager.go, overlay_providers_
+	// simplified_api.go, vpn_peers_bulk_api.go, round_robin_rotation_
+	// worker.go.
+	GetPeerName(ctx context.Context, peerID int) (string, error)
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -524,9 +525,9 @@ func (w *RoundRobinRotationWorker) logRotationEvent(
 	}
 
 	// Also log to overlay_endpoint_history for unified client exit tracking
-	var peerName, exitPeerName, exitEndpoint, exitCountry string
+	var exitPeerName, exitEndpoint, exitCountry string
 	var exitLatency sql.NullFloat64
-	_ = db.QueryRowContext(ctx, `SELECT peer_name FROM wireguard_peers WHERE id = $1`, peerID).Scan(&peerName)
+	peerName, _ := repository.NewWireGuardSQL(db).GetPeerName(ctx, peerID)
 	_ = db.QueryRowContext(ctx, `
 		SELECT peer_name, COALESCE(endpoint, ''), COALESCE(provider_country_code, country_code, ''), latency_ms
 		FROM wireguard_peers WHERE id = $1

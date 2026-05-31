@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -1490,11 +1491,7 @@ func (m *OverlayClientRoutingManager) GetAllBypassNetworksForPeer(
 	db := m.getDB()
 
 	// Get interface ID for this peer
-	var interfaceID int
-	err := db.QueryRowContext(ctx, `
-		SELECT interface_id FROM wireguard_peers WHERE id = $1
-	`, peerID).Scan(&interfaceID)
-
+	interfaceID, err := repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, peerID)
 	if err != nil {
 		return nil, err
 	}

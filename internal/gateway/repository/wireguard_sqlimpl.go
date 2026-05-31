@@ -285,3 +285,15 @@ func (r *WireGuardSQL) GetPeerInterfaceID(ctx context.Context, peerID int) (int,
 	).Scan(&ifID)
 	return ifID, err
 }
+
+// GetPeerName migrated from multiple sites (overlay_namespace_manager.go,
+// overlay_providers_simplified_api.go, vpn_peers_bulk_api.go,
+// round_robin_rotation_worker.go). SQL preserved verbatim.
+func (r *WireGuardSQL) GetPeerName(ctx context.Context, peerID int) (string, error) {
+	var name string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT peer_name FROM wireguard_peers WHERE id = $1`,
+		peerID,
+	).Scan(&name)
+	return name, err
+}

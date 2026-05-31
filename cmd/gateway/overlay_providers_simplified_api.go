@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -543,8 +544,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWri
 		}
 
 		// Log client assignment to history
-		var clientPeerName string
-		_ = db.QueryRowContext(r.Context(), `SELECT peer_name FROM wireguard_peers WHERE id = $1`, *req.PeerID).Scan(&clientPeerName)
+		clientPeerName, _ := repository.NewWireGuardSQL(db).GetPeerName(r.Context(), *req.PeerID)
 
 		var latencyVal interface{} = nil
 		if exitLatency.Valid {
