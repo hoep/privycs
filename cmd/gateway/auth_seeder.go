@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -292,17 +294,17 @@ func (s *AuthSeeder) CleanupOldAuditLogs() error {
 func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 	stats := make(map[string]interface{})
 
+	userRepo := repository.NewUserSQL(s.getDB())
+
 	// Total users
-	var totalUsers int
-	err := s.getDB().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM users").Scan(&totalUsers)
+	totalUsers, err := userRepo.CountUsers(context.Background())
 	if err != nil {
 		return nil, fmt.Errorf("failed to get total users: %w", err)
 	}
 	stats["total_users"] = totalUsers
 
 	// Active users
-	var activeUsers int
-	err = s.getDB().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM users WHERE is_active = true").Scan(&activeUsers)
+	activeUsers, err := userRepo.CountActiveUsers(context.Background())
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active users: %w", err)
 	}
@@ -339,22 +341,14 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 	stats["users_by_role"] = roleStats
 
 	// MFA enabled users
-	var mfaUsers int
-	err = s.getDB().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM users WHERE mfa_enabled = true AND is_active = true").Scan(&mfaUsers)
+	mfaUsers, err := userRepo.CountMFAEnabledUsers(context.Background())
 	if err != nil {
 		return nil, fmt.Errorf("failed to get MFA users: %w", err)
 	}
 	stats["mfa_enabled_users"] = mfaUsers
 
 	// Recent logins (last 24 hours)
-	var recentLogins int
-	err = s.getDB().QueryRowContext(context.Background(), `
-		SELECT COUNT(DISTINCT user_id)
-		FROM auth_audit_log
-		WHERE action = 'login'
-		  AND success = true
-		  AND created_at > CURRENT_TIMESTAMP - INTERVAL '24 hours'
-	`).Scan(&recentLogins)
+	recentLogins, err := userRepo.CountRecentSuccessfulLogins(context.Background())
 	if err != nil {
 		return nil, fmt.Errorf("failed to get recent logins: %w", err)
 	}

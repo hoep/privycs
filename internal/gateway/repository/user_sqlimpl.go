@@ -78,3 +78,40 @@ func (r *UserSQL) ListTOTPBackupCodes(ctx context.Context, userID string) ([]str
 	}
 	return codes, nil
 }
+
+// CountUsers migrated from cmd/gateway/auth_seeder.go.
+func (r *UserSQL) CountUsers(ctx context.Context) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users").Scan(&n)
+	return n, err
+}
+
+// CountActiveUsers migrated from cmd/gateway/auth_seeder.go.
+func (r *UserSQL) CountActiveUsers(ctx context.Context) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE is_active = true").Scan(&n)
+	return n, err
+}
+
+// CountMFAEnabledUsers migrated from cmd/gateway/auth_seeder.go.
+func (r *UserSQL) CountMFAEnabledUsers(ctx context.Context) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM users WHERE mfa_enabled = true AND is_active = true",
+	).Scan(&n)
+	return n, err
+}
+
+// CountRecentSuccessfulLogins migrated from cmd/gateway/auth_seeder.go.
+// SQL preserved verbatim including the literal '24 hours' interval.
+func (r *UserSQL) CountRecentSuccessfulLogins(ctx context.Context) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(DISTINCT user_id)
+		FROM auth_audit_log
+		WHERE action = 'login'
+		  AND success = true
+		  AND created_at > CURRENT_TIMESTAMP - INTERVAL '24 hours'
+	`).Scan(&n)
+	return n, err
+}

@@ -34,4 +34,20 @@ type UserRepository interface {
 	// so callers receive a []string they can match individual codes
 	// against.
 	ListTOTPBackupCodes(ctx context.Context, userID string) ([]string, error)
+
+	// CountUsers returns the total user count (no filter).
+	CountUsers(ctx context.Context) (int, error)
+
+	// CountActiveUsers returns the count of users where is_active = true.
+	CountActiveUsers(ctx context.Context) (int, error)
+
+	// CountMFAEnabledUsers returns the count of active users with
+	// mfa_enabled = true.
+	CountMFAEnabledUsers(ctx context.Context) (int, error)
+
+	// CountRecentSuccessfulLogins returns the count of distinct user_id
+	// rows in auth_audit_log where action='login' AND success=true within
+	// the past 24 hours. The interval is hardcoded to match the source
+	// site; parameterizing it crosses the pure-move boundary.
+	CountRecentSuccessfulLogins(ctx context.Context) (int, error)
 }
