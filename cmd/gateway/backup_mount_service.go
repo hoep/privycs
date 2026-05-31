@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
@@ -77,9 +78,7 @@ func (g *Gateway) readMountConfig(ctx context.Context) BackupMountConfig {
 
 // updateMountStatus updates mount status and error in DB
 func (g *Gateway) updateMountStatus(ctx context.Context, status, lastError string) {
-	db := g.connectionPool.GetDB()
-	_, _ = db.ExecContext(ctx, "UPDATE server_settings SET backup_mount_status = $1, backup_mount_last_error = $2 WHERE id = 1",
-		status, lastError)
+	_ = repository.NewAdminConfigSQL(g.connectionPool.GetDB()).SetBackupMountStatus(ctx, status, lastError)
 }
 
 // mountRemoteStorage mounts the configured remote share
@@ -405,8 +404,7 @@ func (g *Gateway) ensureMountOnBoot() {
 	if mounted {
 		g.updateMountStatus(ctx, "mounted", "")
 		// Ensure backup_location points to mount
-		db := g.connectionPool.GetDB()
-		_, _ = db.ExecContext(ctx, "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		_ = repository.NewAdminConfigSQL(g.connectionPool.GetDB()).SetBackupLocation(ctx, config.MountPoint)
 		logger.Info("[BackupMount] Already mounted at %s", config.MountPoint)
 		return
 	}

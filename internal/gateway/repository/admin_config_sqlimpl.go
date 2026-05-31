@@ -30,3 +30,25 @@ func (r *AdminConfigSQL) SetLDAPSyncRunning(ctx context.Context, running bool) e
 	)
 	return err
 }
+
+// SetBackupMountStatus migrated from cmd/gateway/backup_mount_service.go's
+// updateMountStatus helper. SQL preserved verbatim including the
+// id = 1 singleton key.
+func (r *AdminConfigSQL) SetBackupMountStatus(ctx context.Context, status, lastError string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE server_settings SET backup_mount_status = $1, backup_mount_last_error = $2 WHERE id = 1`,
+		status, lastError,
+	)
+	return err
+}
+
+// SetBackupLocation migrated from cmd/gateway/backup_mount_service.go's
+// mount-success branch. SQL preserved verbatim including the id = 1
+// singleton key.
+func (r *AdminConfigSQL) SetBackupLocation(ctx context.Context, mountPoint string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE server_settings SET backup_location = $1 WHERE id = 1`,
+		mountPoint,
+	)
+	return err
+}

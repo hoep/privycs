@@ -23,4 +23,17 @@ type AdminConfigRepository interface {
 	// forget at the call site -- a transient failure must not stop
 	// the sync attempt itself.
 	SetLDAPSyncRunning(ctx context.Context, running bool) error
+
+	// SetBackupMountStatus updates the backup-mount status/error
+	// columns on the server_settings singleton row (id = 1). Called
+	// from cmd/gateway/backup_mount_service.go's updateMountStatus
+	// helper. lastError may be empty when status is "mounted" /
+	// "unmounted".
+	SetBackupMountStatus(ctx context.Context, status, lastError string) error
+
+	// SetBackupLocation writes server_settings.backup_location on the
+	// singleton row (id = 1). Used by the mount-success branch in
+	// cmd/gateway/backup_mount_service.go to record where backups
+	// should land. Fire-and-forget at the call site.
+	SetBackupLocation(ctx context.Context, mountPoint string) error
 }
