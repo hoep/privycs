@@ -48,4 +48,30 @@ type IPSecRepository interface {
 	// upstream via key_material.go's tolerant accessors -- this repository
 	// does NOT encrypt, it only persists the blob the caller hands it.
 	SetCertificateEncryptedPrivateKey(ctx context.Context, certID int, encryptedKey string) error
+
+	// AssignInterfacePKIRefs atomically updates an ipsec_interfaces row's
+	// ca_id, local_cert_id (with NULLIF(0)), and local_id. Used during
+	// twin/clone migrations (peer_clone_move_ipsec_pki.go). The localID
+	// argument is passed through to the driver as-is so callers can use
+	// sqlNullIfEmpty() to produce a sql.NullString and have the column
+	// stored as NULL when the IKE identity is unset.
+	AssignInterfacePKIRefs(ctx context.Context, ifaceID, caID, localCertID int, localID interface{}) error
+
+	// ListConnectionRemoteCertRefs returns (connID, remote_cert_id) pairs
+	// for every ipsec_connections row attached to the given interface that
+	// has a non-NULL, non-zero remote_cert_id. Per-row scan failures are
+	// silently skipped to match the original handler in
+	// cmd/gateway/peer_clone_move_ipsec_pki.go.
+	ListConnectionRemoteCertRefs(ctx context.Context, ifaceID int) ([]ConnectionRemoteCertRef, error)
+
+	// SetConnectionRemoteCertID re-points the remote_cert_id of a single
+	// ipsec_connections row. Used during cert re-issue/clone flows.
+	SetConnectionRemoteCertID(ctx context.Context, connID, certID int) error
+}
+
+// ConnectionRemoteCertRef is the scan target for ListConnectionRemoteCertRefs:
+// the connection's primary key plus the cert id it currently points at.
+type ConnectionRemoteCertRef struct {
+	ConnID       int
+	RemoteCertID int
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -358,39 +359,24 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 	// IKE identity the swanctl-config-generator emits; without this
 	// the freshly-issued cert's SAN would not match what the server
 	// presents at IKE_AUTH.
-	if _, err := db.ExecContext(ctx, `
-		UPDATE ipsec_interfaces
-		   SET ca_id = $1, local_cert_id = NULLIF($2, 0), local_id = $3
-		 WHERE id = $4`,
-		newCAID, newServerCertID, sqlNullIfEmpty(twinLocalID), targetInterfaceID); err != nil {
+	repo := repository.NewIPSecSQL(db)
+	if err := repo.AssignInterfacePKIRefs(ctx, targetInterfaceID, newCAID, newServerCertID, sqlNullIfEmpty(twinLocalID)); err != nil {
 		return fmt.Errorf("repoint interface PKI refs + local_id: %w", err)
 	}
 
 	// Re-point + deploy each cloned connection's remote/client cert.
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, remote_cert_id FROM ipsec_connections
-		WHERE interface_id = $1 AND remote_cert_id IS NOT NULL AND remote_cert_id <> 0`,
-		targetInterfaceID)
+	refs, err := repo.ListConnectionRemoteCertRefs(ctx, targetInterfaceID)
 	if err != nil {
 		return nil // connections without certs are fine
 	}
-	type connRef struct{ connID, oldCert int }
-	var refs []connRef
-	for rows.Next() {
-		var c connRef
-		if rows.Scan(&c.connID, &c.oldCert) == nil {
-			refs = append(refs, c)
-		}
-	}
-	_ = rows.Close()
 	for _, c := range refs {
-		id, certPEM, keyPEM, _, cn, cerr := g.cloneIPSecCertUnderCA(ctx, db, c.oldCert, newCAID)
+		id, certPEM, keyPEM, _, cn, cerr := g.cloneIPSecCertUnderCA(ctx, db, c.RemoteCertID, newCAID)
 		if cerr != nil {
-			logger.Warning("[TwinPKI] connection %d remote cert clone failed: %v", c.connID, cerr)
+			logger.Warning("[TwinPKI] connection %d remote cert clone failed: %v", c.ConnID, cerr)
 			continue
 		}
 		_ = g.deployIPSecCertToAgent(targetAgentID, id, cn, certPEM, keyPEM)
-		_, _ = db.ExecContext(ctx, `UPDATE ipsec_connections SET remote_cert_id = $1 WHERE id = $2`, id, c.connID)
+		_ = repo.SetConnectionRemoteCertID(ctx, c.ConnID, id)
 	}
 	return nil
 }

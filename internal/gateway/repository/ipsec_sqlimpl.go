@@ -75,3 +75,49 @@ func (r *IPSecSQL) SetCertificateEncryptedPrivateKey(ctx context.Context, certID
 	)
 	return err
 }
+
+// AssignInterfacePKIRefs migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go. SQL preserved verbatim.
+func (r *IPSecSQL) AssignInterfacePKIRefs(ctx context.Context, ifaceID, caID, localCertID int, localID interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE ipsec_interfaces
+		   SET ca_id = $1, local_cert_id = NULLIF($2, 0), local_id = $3
+		 WHERE id = $4`,
+		caID, localCertID, localID, ifaceID,
+	)
+	return err
+}
+
+// ListConnectionRemoteCertRefs migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go. SQL preserved verbatim.
+// Per-row scan failures are silently skipped (original handler behavior).
+func (r *IPSecSQL) ListConnectionRemoteCertRefs(ctx context.Context, ifaceID int) ([]ConnectionRemoteCertRef, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, remote_cert_id FROM ipsec_connections
+		WHERE interface_id = $1 AND remote_cert_id IS NOT NULL AND remote_cert_id <> 0`,
+		ifaceID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var refs []ConnectionRemoteCertRef
+	for rows.Next() {
+		var c ConnectionRemoteCertRef
+		if rows.Scan(&c.ConnID, &c.RemoteCertID) == nil {
+			refs = append(refs, c)
+		}
+	}
+	return refs, nil
+}
+
+// SetConnectionRemoteCertID migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go. SQL preserved verbatim.
+func (r *IPSecSQL) SetConnectionRemoteCertID(ctx context.Context, connID, certID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_connections SET remote_cert_id = $1 WHERE id = $2`,
+		certID, connID,
+	)
+	return err
+}
