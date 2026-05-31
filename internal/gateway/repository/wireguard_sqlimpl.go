@@ -735,6 +735,52 @@ func (r *WireGuardSQL) GetPeerServerNetworksAndRole(ctx context.Context, peerID 
 	return serverNetworks, role, err
 }
 
+// InsertPeerBypassNetwork migrated from
+// cmd/gateway/overlay_client_routing.go's AddPeerBypassNetwork (WG
+// branch). SQL preserved verbatim including the partial-unique
+// conflict target with WHERE peer_id IS NOT NULL.
+func (r *WireGuardSQL) InsertPeerBypassNetwork(ctx context.Context, peerID int, network, networkType string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type)
+		VALUES ($1, $2, true, 100, $3)
+		ON CONFLICT (peer_id, network, network_type) WHERE peer_id IS NOT NULL DO NOTHING
+	`, peerID, network, networkType)
+	return err
+}
+
+// DeletePeerBypassNetwork migrated from
+// cmd/gateway/overlay_client_routing.go's DeletePeerBypassNetwork
+// (WG branch). SQL preserved verbatim including COALESCE on
+// network_type.
+func (r *WireGuardSQL) DeletePeerBypassNetwork(ctx context.Context, peerID int, network, networkType string) (sql.Result, error) {
+	return r.db.ExecContext(ctx,
+		`DELETE FROM peer_bypass_networks WHERE peer_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`,
+		peerID, network, networkType,
+	)
+}
+
+// GetPeerServerNetworks migrated from
+// cmd/gateway/overlay_client_routing.go's DeletePeerBypassNetwork
+// legacy fallback (SELECT). SQL preserved verbatim.
+func (r *WireGuardSQL) GetPeerServerNetworks(ctx context.Context, peerID int) (sql.NullString, error) {
+	var serverNetworks sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT server_networks FROM wireguard_peers WHERE id = $1
+	`, peerID).Scan(&serverNetworks)
+	return serverNetworks, err
+}
+
+// SetPeerServerNetworks migrated from
+// cmd/gateway/overlay_client_routing.go's DeletePeerBypassNetwork
+// legacy fallback (UPDATE). SQL preserved verbatim including the
+// NOW() stamp.
+func (r *WireGuardSQL) SetPeerServerNetworks(ctx context.Context, peerID int, serverNetworks *string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET server_networks = $1, updated_at = NOW() WHERE id = $2
+	`, serverNetworks, peerID)
+	return err
+}
+
 // UpsertRoundRobinRoutingRule migrated from
 // cmd/gateway/overlay_client_routing.go's SetRoundRobinConfig. SQL
 // preserved verbatim including:

@@ -208,3 +208,27 @@ func (r *OpenVPNSQL) ClientBypassNetworksByTypeRows(ctx context.Context, clientI
 		ORDER BY priority DESC, network ASC
 	`, clientID, networkType)
 }
+
+// InsertClientBypassNetwork migrated from
+// cmd/gateway/overlay_client_routing.go's AddPeerBypassNetwork
+// (OpenVPN branch). SQL preserved verbatim including the partial-
+// unique conflict target with WHERE openvpn_client_id IS NOT NULL.
+func (r *OpenVPNSQL) InsertClientBypassNetwork(ctx context.Context, clientID int, network, networkType string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_bypass_networks (openvpn_client_id, network, enabled, priority, network_type)
+		VALUES ($1, $2, true, 100, $3)
+		ON CONFLICT (openvpn_client_id, network, network_type) WHERE openvpn_client_id IS NOT NULL DO NOTHING
+	`, clientID, network, networkType)
+	return err
+}
+
+// DeleteClientBypassNetwork migrated from
+// cmd/gateway/overlay_client_routing.go's DeletePeerBypassNetwork
+// (OpenVPN branch). SQL preserved verbatim including COALESCE on
+// network_type.
+func (r *OpenVPNSQL) DeleteClientBypassNetwork(ctx context.Context, clientID int, network, networkType string) (sql.Result, error) {
+	return r.db.ExecContext(ctx,
+		`DELETE FROM peer_bypass_networks WHERE openvpn_client_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`,
+		clientID, network, networkType,
+	)
+}

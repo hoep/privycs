@@ -346,4 +346,30 @@ type WireGuardRepository interface {
 	// truly stores bypass networks (non-overlay roles) or client-side
 	// AllowedIPs (overlay_clients role).
 	GetPeerServerNetworksAndRole(ctx context.Context, peerID int) (sql.NullString, sql.NullString, error)
+
+	// InsertPeerBypassNetwork creates a peer_bypass_networks row keyed
+	// on peer_id (the WG branch). ON CONFLICT (peer_id, network,
+	// network_type) WHERE peer_id IS NOT NULL DO NOTHING -- the partial
+	// unique index lives only on rows where peer_id is set so the
+	// conflict target includes the WHERE clause.
+	InsertPeerBypassNetwork(ctx context.Context, peerID int, network, networkType string) error
+
+	// DeletePeerBypassNetwork removes a peer_bypass_networks row by
+	// (peer_id, network, COALESCE(network_type, 'bypass')). Returns
+	// sql.Result so the caller can branch on RowsAffected -- the
+	// overlay handler uses this to decide whether to fall through to
+	// the legacy server_networks fallback.
+	DeletePeerBypassNetwork(ctx context.Context, peerID int, network, networkType string) (sql.Result, error)
+
+	// GetPeerServerNetworks returns wireguard_peers.server_networks
+	// for the given peer id as sql.NullString. Used by the legacy
+	// comma-list fallback path in DeletePeerBypassNetwork to find a
+	// row to rewrite.
+	GetPeerServerNetworks(ctx context.Context, peerID int) (sql.NullString, error)
+
+	// SetPeerServerNetworks writes wireguard_peers.server_networks to
+	// a (possibly NULL) value and stamps updated_at = NOW(). Used by
+	// the legacy comma-list fallback path in DeletePeerBypassNetwork
+	// to rewrite the comma-separated value when a network is removed.
+	SetPeerServerNetworks(ctx context.Context, peerID int, serverNetworks *string) error
 }

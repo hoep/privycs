@@ -358,6 +358,31 @@ func (r *IPSecSQL) BypassNetworksByConnectionAndTypeRows(ctx context.Context, co
 	`, connectionID, networkType)
 }
 
+// InsertConnectionBypassNetwork migrated from
+// cmd/gateway/overlay_client_routing.go's AddPeerBypassNetwork (IPSec
+// branch). SQL preserved verbatim including the enabled=true and
+// priority=100 literals and the (connection_id, network, network_type)
+// conflict target.
+func (r *IPSecSQL) InsertConnectionBypassNetwork(ctx context.Context, connectionID int, network, networkType string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO ipsec_bypass_networks (connection_id, network, enabled, priority, network_type)
+		VALUES ($1, $2, true, 100, $3)
+		ON CONFLICT (connection_id, network, network_type) DO NOTHING
+	`, connectionID, network, networkType)
+	return err
+}
+
+// DeleteConnectionBypassNetwork migrated from
+// cmd/gateway/overlay_client_routing.go's DeletePeerBypassNetwork
+// (IPSec branch). SQL preserved verbatim including the COALESCE
+// network_type matching to handle NULL-typed legacy rows.
+func (r *IPSecSQL) DeleteConnectionBypassNetwork(ctx context.Context, connectionID int, network, networkType string) (sql.Result, error) {
+	return r.db.ExecContext(ctx,
+		`DELETE FROM ipsec_bypass_networks WHERE connection_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`,
+		connectionID, network, networkType,
+	)
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

@@ -105,4 +105,14 @@ type OpenVPNRepository interface {
 	// COALESCE(network_type, 'bypass')). Same priority DESC, network
 	// ASC ordering as the WG sibling.
 	ClientBypassNetworksByTypeRows(ctx context.Context, clientID int, networkType string) (*sql.Rows, error)
+
+	// InsertClientBypassNetwork creates a peer_bypass_networks row
+	// keyed on openvpn_client_id (the OpenVPN branch). ON CONFLICT
+	// uses the partial unique with WHERE openvpn_client_id IS NOT NULL.
+	InsertClientBypassNetwork(ctx context.Context, clientID int, network, networkType string) error
+
+	// DeleteClientBypassNetwork removes a peer_bypass_networks row
+	// keyed on (openvpn_client_id, network, network_type).
+	// Returns sql.Result so the caller can check RowsAffected.
+	DeleteClientBypassNetwork(ctx context.Context, clientID int, network, networkType string) (sql.Result, error)
 }

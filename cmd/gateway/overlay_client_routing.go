@@ -1050,28 +1050,13 @@ func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 	}
 
 	// Insert into appropriate bypass networks table
-	var query string
-	if clientType == ClientTypeIPSec {
-		query = `
-			INSERT INTO ipsec_bypass_networks (connection_id, network, enabled, priority, network_type)
-			VALUES ($1, $2, true, 100, $3)
-			ON CONFLICT (connection_id, network, network_type) DO NOTHING
-		`
-		_, err = db.ExecContext(ctx, query, clientID, network, nt)
-	} else if clientType == ClientTypeOpenVPN {
-		query = `
-			INSERT INTO peer_bypass_networks (openvpn_client_id, network, enabled, priority, network_type)
-			VALUES ($1, $2, true, 100, $3)
-			ON CONFLICT (openvpn_client_id, network, network_type) WHERE openvpn_client_id IS NOT NULL DO NOTHING
-		`
-		_, err = db.ExecContext(ctx, query, clientID, network, nt)
-	} else {
-		query = `
-			INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type)
-			VALUES ($1, $2, true, 100, $3)
-			ON CONFLICT (peer_id, network, network_type) WHERE peer_id IS NOT NULL DO NOTHING
-		`
-		_, err = db.ExecContext(ctx, query, clientID, network, nt)
+	switch clientType {
+	case ClientTypeIPSec:
+		err = repository.NewIPSecSQL(db).InsertConnectionBypassNetwork(ctx, clientID, network, nt)
+	case ClientTypeOpenVPN:
+		err = repository.NewOpenVPNSQL(db).InsertClientBypassNetwork(ctx, clientID, network, nt)
+	default:
+		err = repository.NewWireGuardSQL(db).InsertPeerBypassNetwork(ctx, clientID, network, nt)
 	}
 
 	if err != nil {
@@ -1104,18 +1089,16 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 	}
 
 	// Delete from appropriate bypass networks table based on client type
-	var query string
-	if clientType == ClientTypeIPSec {
-		query = `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`
-	} else if clientType == ClientTypeOpenVPN {
-		query = `DELETE FROM peer_bypass_networks WHERE openvpn_client_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`
-	} else {
-		query = `DELETE FROM peer_bypass_networks WHERE peer_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`
-	}
-
 	var result sql.Result
 	var err error
-	result, err = db.ExecContext(ctx, query, clientID, network, nt)
+	switch clientType {
+	case ClientTypeIPSec:
+		result, err = repository.NewIPSecSQL(db).DeleteConnectionBypassNetwork(ctx, clientID, network, nt)
+	case ClientTypeOpenVPN:
+		result, err = repository.NewOpenVPNSQL(db).DeleteClientBypassNetwork(ctx, clientID, network, nt)
+	default:
+		result, err = repository.NewWireGuardSQL(db).DeletePeerBypassNetwork(ctx, clientID, network, nt)
+	}
 
 	if err == nil {
 		rowsAffected, _ := result.RowsAffected()
@@ -1126,11 +1109,8 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 
 	// For WireGuard peers only: fall back to server_networks field (legacy implementation, bypass only)
 	if clientType == ClientTypeWireGuard && nt == "bypass" {
-		var serverNetworks sql.NullString
-		err = db.QueryRowContext(ctx, `
-			SELECT server_networks FROM wireguard_peers WHERE id = $1
-		`, clientID).Scan(&serverNetworks)
-
+		wgRepo := repository.NewWireGuardSQL(db)
+		serverNetworks, err := wgRepo.GetPeerServerNetworks(ctx, clientID)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				return nil
@@ -1165,11 +1145,7 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 			newServerNetworks = &joined
 		}
 
-		_, err = db.ExecContext(ctx, `
-			UPDATE wireguard_peers SET server_networks = $1, updated_at = NOW() WHERE id = $2
-		`, newServerNetworks, clientID)
-
-		return err
+		return wgRepo.SetPeerServerNetworks(ctx, clientID, newServerNetworks)
 	}
 
 	return nil

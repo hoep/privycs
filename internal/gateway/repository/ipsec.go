@@ -187,6 +187,18 @@ type IPSecRepository interface {
 	// rows that have a NULL network_type still surface as 'bypass'.
 	BypassNetworksByConnectionAndTypeRows(ctx context.Context, connectionID int, networkType string) (*sql.Rows, error)
 
+	// InsertConnectionBypassNetwork creates an ipsec_bypass_networks
+	// row with enabled = true, priority = 100, and the given
+	// network/networkType. ON CONFLICT (connection_id, network,
+	// network_type) DO NOTHING -- idempotent under repeat adds.
+	InsertConnectionBypassNetwork(ctx context.Context, connectionID int, network, networkType string) error
+
+	// DeleteConnectionBypassNetwork removes an ipsec_bypass_networks
+	// row by (connection_id, network, COALESCE(network_type, 'bypass')).
+	// Returns sql.Result so the caller can check RowsAffected to
+	// distinguish "not present" from "fully removed".
+	DeleteConnectionBypassNetwork(ctx context.Context, connectionID int, network, networkType string) (sql.Result, error)
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's
