@@ -401,4 +401,9 @@ type WireGuardRepository interface {
 	// post-Scan logic. sql.ErrNoRows here means the exit isn't a WG
 	// peer -- the handler logs a cross-protocol-not-wired error.
 	TwinPeerRoutingDetailsRow(ctx context.Context, exitPeerID, clientPeerID int) *sql.Row
+
+	// GetPeerBypassUpdateDetailsRow returns *sql.Row for
+	// (agent_id, interface_name, allowed_ips) used by
+	// triggerPeerBypassNetworkUpdate's WG branch. Pattern-D row-handoff.
+	GetPeerBypassUpdateDetailsRow(ctx context.Context, peerID int) *sql.Row
 }

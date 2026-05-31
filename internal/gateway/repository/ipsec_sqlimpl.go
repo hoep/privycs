@@ -457,6 +457,21 @@ func (r *IPSecSQL) UpsertConnectionRoutingRuleOVExit(ctx context.Context, server
 	return err
 }
 
+// GetConnectionRoutingDetailsRow migrated from
+// cmd/gateway/overlay_client_routing_api.go's
+// triggerPeerBypassNetworkUpdate (IPSec branch). SQL preserved
+// verbatim including COALESCE(virtual_ip, ”) on the IPv4 column;
+// virtual_ip_ipv6 stays NullString so the IPv6 path can tolerate
+// absence. Pattern-D row-handoff.
+func (r *IPSecSQL) GetConnectionRoutingDetailsRow(ctx context.Context, connID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ii.agent_id, ii.interface_name, COALESCE(ic.virtual_ip, ''), ic.virtual_ip_ipv6
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+	`, connID)
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

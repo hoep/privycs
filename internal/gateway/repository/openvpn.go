@@ -144,4 +144,13 @@ type OpenVPNRepository interface {
 	// an OpenVPN exit": writes openvpn_exit_id and clears
 	// routing_provider_peer_id. Same partial-unique conflict target.
 	UpsertClientRoutingRuleOVExit(ctx context.Context, serverInterfaceID, clientID, exitOpenVPNID int, policy string) error
+
+	// GetClientBypassUpdateDetailsRow returns *sql.Row for
+	// (agent_id, interface_name, host(virtual_address)::text) used by
+	// triggerPeerBypassNetworkUpdate's OpenVPN branch. The
+	// host()::text cast strips the CIDR mask off virtual_address so
+	// the destination is a plain IP string -- COALESCE-wrapped with
+	// '' to give the caller a non-NULL default for empty
+	// virtual_address rows.
+	GetClientBypassUpdateDetailsRow(ctx context.Context, clientID int) *sql.Row
 }

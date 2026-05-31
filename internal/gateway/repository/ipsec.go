@@ -234,6 +234,14 @@ type IPSecRepository interface {
 	// routing_provider_peer_id. Same partial-unique conflict target.
 	UpsertConnectionRoutingRuleOVExit(ctx context.Context, serverInterfaceID, connID, exitOpenVPNID int, policy string) error
 
+	// GetConnectionRoutingDetailsRow returns *sql.Row for the
+	// (agent_id, interface_name, virtual_ip, virtual_ip_ipv6) lookup
+	// needed by triggerPeerBypassNetworkUpdate's IPSec branch. The
+	// virtual_ip is COALESCE-wrapped to empty-string so the caller
+	// can branch on != "" without nil-check; virtual_ip_ipv6 stays
+	// NullString because the IPv6 path tolerates absence.
+	GetConnectionRoutingDetailsRow(ctx context.Context, connID int) *sql.Row
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

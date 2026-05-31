@@ -293,3 +293,17 @@ func (r *OpenVPNSQL) UpsertClientRoutingRuleOVExit(ctx context.Context, serverIn
 	`, serverInterfaceID, clientID, exitOpenVPNID, policy)
 	return err
 }
+
+// GetClientBypassUpdateDetailsRow migrated from
+// cmd/gateway/overlay_client_routing_api.go's
+// triggerPeerBypassNetworkUpdate (OpenVPN branch). SQL preserved
+// verbatim including the host()::text cast and COALESCE on empty
+// virtual_address rows.
+func (r *OpenVPNSQL) GetClientBypassUpdateDetailsRow(ctx context.Context, clientID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT i.agent_id, i.interface_name, COALESCE(host(c.virtual_address)::text, '')
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1
+	`, clientID)
+}

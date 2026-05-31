@@ -821,6 +821,18 @@ func (r *WireGuardSQL) GetInterfaceAgentAndName(ctx context.Context, ifaceID int
 	return agentID, name, err
 }
 
+// GetPeerBypassUpdateDetailsRow migrated from
+// cmd/gateway/overlay_client_routing_api.go's
+// triggerPeerBypassNetworkUpdate (WG branch). SQL preserved verbatim.
+func (r *WireGuardSQL) GetPeerBypassUpdateDetailsRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT i.agent_id, i.interface_name, p.allowed_ips
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1
+	`, peerID)
+}
+
 // TwinPeerRoutingDetailsRow migrated from
 // cmd/gateway/overlay_client_routing_api.go's triggerRoutingUpdate.
 // SQL preserved verbatim including:

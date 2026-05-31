@@ -1179,13 +1179,9 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 		// Get IPSec connection details - use virtual_ip as clientAllowedIPs,
 		// and virtual_ip_ipv6 so IPv6 bypass rules get the correct source.
 		var clientIPv6Raw sql.NullString
-		err := db.QueryRowContext(ctx, `
-			SELECT ii.agent_id, ii.interface_name, COALESCE(ic.virtual_ip, ''), ic.virtual_ip_ipv6
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ic.id = $1
-		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs, &clientIPv6Raw)
-
+		err := repository.NewIPSecSQL(db).GetConnectionRoutingDetailsRow(ctx, clientID).Scan(
+			&agentID, &interfaceName, &clientAllowedIPs, &clientIPv6Raw,
+		)
 		if err != nil {
 			logger.Error("Failed to get IPSec connection details for bypass update: %v", err)
 			return
@@ -1205,26 +1201,18 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 		return
 	} else if clientType == ClientTypeOpenVPN {
 		// Get OpenVPN client details
-		err := db.QueryRowContext(ctx, `
-			SELECT i.agent_id, i.interface_name, COALESCE(host(c.virtual_address)::text, '')
-			FROM openvpn_clients c
-			JOIN openvpn_interfaces i ON c.interface_id = i.id
-			WHERE c.id = $1
-		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs)
-
+		err := repository.NewOpenVPNSQL(db).GetClientBypassUpdateDetailsRow(ctx, clientID).Scan(
+			&agentID, &interfaceName, &clientAllowedIPs,
+		)
 		if err != nil {
 			logger.Error("Failed to get OpenVPN client details for bypass update: %v", err)
 			return
 		}
 	} else {
 		// Get WireGuard peer details
-		err := db.QueryRowContext(ctx, `
-			SELECT i.agent_id, i.interface_name, p.allowed_ips
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			WHERE p.id = $1
-		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs)
-
+		err := repository.NewWireGuardSQL(db).GetPeerBypassUpdateDetailsRow(ctx, clientID).Scan(
+			&agentID, &interfaceName, &clientAllowedIPs,
+		)
 		if err != nil {
 			logger.Error("Failed to get WireGuard peer details for bypass update: %v", err)
 			return
