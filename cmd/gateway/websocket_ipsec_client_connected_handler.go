@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
-	"github.com/lib/pq"
 )
 
 // loadIPSecConnectionPushDNS returns the pushed-DNS list (from the parent
@@ -18,18 +18,12 @@ import (
 // list (nil) is fine — the agent silently skips pinning. Errors are logged
 // at debug level and yield nil so a failed lookup never blocks routing setup.
 func (g *Gateway) loadIPSecConnectionPushDNS(ctx context.Context, connectionID int) []string {
-	var dns pq.StringArray
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT COALESCE(ii.push_dns, '{}')
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1
-	`, connectionID).Scan(&dns)
+	dns, err := repository.NewIPSecSQL(g.dbManager.GetDB()).LoadConnectionPushDNS(ctx, connectionID)
 	if err != nil {
 		logger.Debug("loadIPSecConnectionPushDNS: lookup for connection %d failed: %v", connectionID, err)
 		return nil
 	}
-	return []string(dns)
+	return dns
 }
 
 // ============================================================================
@@ -191,8 +185,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 
 	// Step 2: Read old VIP from DB before updating. If VIP changed (e.g., from rekey
 	// or pool reassignment), we need to clean up old routing rules for the previous VIP.
-	var oldVIP sql.NullString
-	_ = db.QueryRowContext(ctx, `SELECT virtual_ip FROM ipsec_connections WHERE id = $1`, connectionID).Scan(&oldVIP)
+	oldVIP, _ := repository.NewIPSecSQL(db).GetConnectionVirtualIP(ctx, connectionID)
 	vipChanged := oldVIP.Valid && oldVIP.String != "" && oldVIP.String != clientVirtualIP
 	if vipChanged {
 		logger.Info("IPSec connection %d VIP changed: %s -> %s, will clean up old routing", connectionID, oldVIP.String, clientVirtualIP)
@@ -939,15 +932,17 @@ func (g *Gateway) storeIPSecConnectionEvent(eventType string, connectionID, inte
 		}
 	}
 
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO ipsec_connection_events (
-			connection_id, interface_id, interface_name, agent_id,
-			remote_id, connection_name, event_type,
-			remote_address, virtual_ip, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
-	`, connectionID, ifaceIDPtr, interfaceName, agentID,
-		remoteID, connectionName, eventType,
-		remoteAddress, virtualIP)
+	err := repository.NewIPSecSQL(db).InsertConnectionEvent(ctx, repository.ConnectionEvent{
+		ConnectionID:   connectionID,
+		InterfaceID:    ifaceIDPtr,
+		InterfaceName:  interfaceName,
+		AgentID:        agentID,
+		RemoteID:       remoteID,
+		ConnectionName: connectionName,
+		EventType:      eventType,
+		RemoteAddress:  remoteAddress,
+		VirtualIP:      virtualIP,
+	})
 
 	if err != nil {
 		logger.Warning("Failed to store ipsec_connection_events: %v", err)

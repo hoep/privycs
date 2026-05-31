@@ -1,6 +1,9 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // IPSecRepository abstracts SQL access against the IPSec subsystem tables:
 // ipsec_interfaces (21 source files in cmd/gateway), ipsec_certificates (7),
@@ -86,6 +89,38 @@ type IPSecRepository interface {
 	// connection's interface". Used when a connection lost its remote_cert_id
 	// link via manual cleanup or schema drift.
 	GetLatestClientCertForConnection(ctx context.Context, connID int) (int, error)
+
+	// LoadConnectionPushDNS returns the push_dns array of the interface the
+	// connection belongs to. Used by the SA-monitor's client-connected
+	// handler. Empty array (not nil) on missing push_dns thanks to the
+	// COALESCE in the original query.
+	LoadConnectionPushDNS(ctx context.Context, connID int) ([]string, error)
+
+	// GetConnectionVirtualIP returns the virtual_ip column of an
+	// ipsec_connections row. Used by the connected-handler to detect VIP
+	// changes that require old-route cleanup.
+	GetConnectionVirtualIP(ctx context.Context, connID int) (sql.NullString, error)
+
+	// InsertConnectionEvent records an ipsec_connection_events audit row.
+	// created_at is populated by the SQL itself via NOW(); pass the wall
+	// clock-independent fields the caller has already extracted from the
+	// agent's event payload.
+	InsertConnectionEvent(ctx context.Context, evt ConnectionEvent) error
+}
+
+// ConnectionEvent groups the columns that
+// IPSecRepository.InsertConnectionEvent writes into
+// ipsec_connection_events. Field order mirrors the original VALUES list.
+type ConnectionEvent struct {
+	ConnectionID   int
+	InterfaceID    interface{} // *int sentinel: nil if not yet resolved
+	InterfaceName  string
+	AgentID        string
+	RemoteID       string
+	ConnectionName string
+	EventType      string
+	RemoteAddress  string
+	VirtualIP      string
 }
 
 // ConnectionRemoteCertRef is the scan target for ListConnectionRemoteCertRefs:

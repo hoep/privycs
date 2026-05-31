@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"database/sql"
+
+	"github.com/lib/pq"
 )
 
 // IPSecSQL is the production *sql.DB-backed implementation of IPSecRepository.
@@ -165,4 +167,52 @@ func (r *IPSecSQL) GetLatestClientCertForConnection(ctx context.Context, connID 
 		LIMIT 1
 	`, connID).Scan(&certID)
 	return certID, err
+}
+
+// LoadConnectionPushDNS migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go. SQL preserved
+// verbatim. Returns nil on any error so the caller can preserve its
+// pre-migration behavior (no push_dns => skip push_dns processing).
+func (r *IPSecSQL) LoadConnectionPushDNS(ctx context.Context, connID int) ([]string, error) {
+	var dns pq.StringArray
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(ii.push_dns, '{}')
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+	`, connID).Scan(&dns)
+	if err != nil {
+		return nil, err
+	}
+	return []string(dns), nil
+}
+
+// GetConnectionVirtualIP migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go. SQL preserved
+// verbatim.
+func (r *IPSecSQL) GetConnectionVirtualIP(ctx context.Context, connID int) (sql.NullString, error) {
+	var vip sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		`SELECT virtual_ip FROM ipsec_connections WHERE id = $1`,
+		connID,
+	).Scan(&vip)
+	return vip, err
+}
+
+// InsertConnectionEvent migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go. SQL preserved
+// verbatim. created_at is set by the SQL itself via NOW().
+func (r *IPSecSQL) InsertConnectionEvent(ctx context.Context, evt ConnectionEvent) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO ipsec_connection_events (
+			connection_id, interface_id, interface_name, agent_id,
+			remote_id, connection_name, event_type,
+			remote_address, virtual_ip, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+	`,
+		evt.ConnectionID, evt.InterfaceID, evt.InterfaceName, evt.AgentID,
+		evt.RemoteID, evt.ConnectionName, evt.EventType,
+		evt.RemoteAddress, evt.VirtualIP,
+	)
+	return err
 }
