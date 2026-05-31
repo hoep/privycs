@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -380,8 +381,7 @@ func (g *Gateway) HandleUpdateTCPTunnel(w http.ResponseWriter, r *http.Request) 
 
 	// Find agent_id for this tunnel to push config
 	db := g.dbManager.GetDB()
-	var agentID string
-	_ = db.QueryRowContext(ctx, `SELECT agent_id FROM tcp_tunnels WHERE id = $1`, id).Scan(&agentID)
+	agentID, _ := repository.NewNATTraversalSQL(db).GetTunnelAgentID(ctx, id)
 	if agentID != "" {
 		g.pushTCPTunnelsToAgent(agentID)
 	}
@@ -400,8 +400,7 @@ func (g *Gateway) HandleDeleteTCPTunnel(w http.ResponseWriter, r *http.Request) 
 
 	// Find agent_id before deletion
 	db := g.dbManager.GetDB()
-	var agentID string
-	_ = db.QueryRowContext(ctx, `SELECT agent_id FROM tcp_tunnels WHERE id = $1`, id).Scan(&agentID)
+	agentID, _ := repository.NewNATTraversalSQL(db).GetTunnelAgentID(ctx, id)
 
 	if err := g.DeleteTCPTunnel(ctx, id); err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete TCP tunnel", nil)
