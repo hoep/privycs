@@ -507,6 +507,51 @@ func (r *OpenVPNSQL) GetClientRoundRobinConfigRow(ctx context.Context, clientID 
 	`, clientID)
 }
 
+// OverlayClientsNeedingRotationRows migrated from
+// cmd/gateway/round_robin_rotation_worker.go's
+// processOpenVPNClientRotations. SQL preserved verbatim including:
+//   - The COALESCE-default 'lowest_latency' for missing per-interface
+//     overlay_routing_policy
+//   - The COALESCE-default 'any' for protocol preference
+//   - The 5-minute hard-coded interval gate (round-robin clients
+//     rotate every 5 minutes regardless of per-rule interval)
+//   - The IN ('round_robin', 'lowest_latency', 'geo_nearest') policy
+//     allowlist that skips manual/other policies
+func (r *OpenVPNSQL) OverlayClientsNeedingRotationRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			c.id as client_id,
+			c.certificate_cn as common_name,
+			i.agent_id,
+			i.id as interface_id,
+			i.interface_name,
+			c.virtual_address,
+			COALESCE(i.overlay_routing_policy, 'lowest_latency') as routing_policy,
+			COALESCE(i.overlay_provider_vpn_type, 'any') as protocol_preference,
+			prr.routing_provider_peer_id as current_exit_id,
+			prr.exit_protocol as current_exit_protocol
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		LEFT JOIN peer_routing_rules prr ON prr.openvpn_client_id = c.id
+		WHERE i.interface_role = 'overlay_clients'
+		  AND i.overlay_provider_interface_id IS NOT NULL
+		  AND c.is_connected = true
+		  AND COALESCE(i.overlay_routing_policy, 'lowest_latency') IN ('round_robin', 'lowest_latency', 'geo_nearest')
+		  AND (
+		      prr.id IS NULL  -- No routing rule yet
+		      OR (
+		          prr.routing_policy = 'round_robin'
+		          AND (
+		              prr.round_robin_last_rotation IS NULL
+		              OR NOW() - prr.round_robin_last_rotation >= INTERVAL '5 minutes'
+		          )
+		      )
+		  )
+		ORDER BY prr.round_robin_last_rotation ASC NULLS FIRST
+		LIMIT 10
+	`)
+}
+
 // GetClientRoutingAssignmentRow migrated from
 // cmd/gateway/unified_routing_engine_cross_protocol.go's
 // GetRoutingAssignment (OV branch). SQL preserved verbatim. Sister of

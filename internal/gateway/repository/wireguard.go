@@ -517,4 +517,23 @@ type WireGuardRepository interface {
 	// layer (Postgres string concat) so the caller doesn't need to
 	// fetch peer_name + concat separately.
 	GetPeerNamespaceName(ctx context.Context, peerID int) (string, error)
+
+	// PeersNeedingRoundRobinRotationRows returns *sql.Rows for the
+	// rotation-due batch query (15 cols, LIMIT 10). The interval gate
+	// fires when round_robin_last_rotation is NULL OR aged beyond the
+	// per-rule round_robin_interval_seconds.
+	PeersNeedingRoundRobinRotationRows(ctx context.Context) (*sql.Rows, error)
+
+	// PeersNeedingLatencyOptimizationRows returns *sql.Rows for the
+	// lowest-latency-policy rotation query (12 cols, LIMIT 20). No
+	// time-based gate -- the worker checks every cycle whether a
+	// better latency exit is available.
+	PeersNeedingLatencyOptimizationRows(ctx context.Context) (*sql.Rows, error)
+
+	// PeersNeedingGeoOptimizationRows returns *sql.Rows for the
+	// geo_nearest-policy rotation query (16 cols, LIMIT 10). Same
+	// interval gate as round-robin but with a 300s default
+	// (COALESCE round_robin_interval_seconds, 300) since the geo
+	// policy historically had no per-rule interval.
+	PeersNeedingGeoOptimizationRows(ctx context.Context) (*sql.Rows, error)
 }

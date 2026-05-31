@@ -111,41 +111,7 @@ func (w *RoundRobinRotationWorker) processRoundRobinRotations(ctx context.Contex
 	db := w.gateway.dbManager.GetDB()
 
 	// Find peers that need rotation
-	query := `
-		SELECT
-			prr.id as rule_id,
-			prr.peer_id,
-			p.peer_name,
-			i_client.agent_id,
-			p.interface_id as client_interface_id,
-			i_client.interface_name as client_interface_name,
-			p.allowed_ips as client_allowed_ip,
-			prr.server_interface_id,
-			i_server.overlay_provider_interface_id,
-			prr.round_robin_region,
-			prr.round_robin_interval_seconds,
-			prr.round_robin_current_index,
-			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
-			COALESCE(p_exit.peer_name, 'none') as current_exit_name,
-			COALESCE(p.server_networks, '') as server_networks
-		FROM peer_routing_rules prr
-		JOIN wireguard_peers p ON prr.peer_id = p.id
-		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
-		JOIN wireguard_interfaces i_server ON prr.server_interface_id = i_server.id
-		LEFT JOIN wireguard_peers p_exit ON prr.routing_provider_peer_id = p_exit.id
-		WHERE prr.routing_policy = 'round_robin'
-		  AND prr.enabled = true
-		  AND p.is_connected = true
-		  AND (
-		      prr.round_robin_last_rotation IS NULL
-		      OR NOW() - prr.round_robin_last_rotation >=
-		         INTERVAL '1 second' * prr.round_robin_interval_seconds
-		  )
-		ORDER BY prr.round_robin_last_rotation ASC NULLS FIRST
-		LIMIT 10
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewWireGuardSQL(db).PeersNeedingRoundRobinRotationRows(ctx)
 	if err != nil {
 		logger.Error("[ROUND-ROBIN] Failed to query peers needing rotation: %v", err)
 		return
@@ -200,33 +166,7 @@ func (w *RoundRobinRotationWorker) processLowestLatencyOptimizations(ctx context
 	db := w.gateway.dbManager.GetDB()
 
 	// Find peers with lowest_latency policy
-	query := `
-		SELECT
-			prr.id as rule_id,
-			prr.peer_id,
-			p.peer_name,
-			i_client.agent_id,
-			p.interface_id as client_interface_id,
-			i_client.interface_name as client_interface_name,
-			p.allowed_ips as client_allowed_ip,
-			prr.server_interface_id,
-			i_server.overlay_provider_interface_id,
-			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
-			COALESCE(p_exit.peer_name, 'none') as current_exit_name,
-			COALESCE(p_exit.latency_ms, 999999) as current_exit_latency
-		FROM peer_routing_rules prr
-		JOIN wireguard_peers p ON prr.peer_id = p.id
-		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
-		JOIN wireguard_interfaces i_server ON prr.server_interface_id = i_server.id
-		LEFT JOIN wireguard_peers p_exit ON prr.routing_provider_peer_id = p_exit.id
-		WHERE prr.routing_policy = 'lowest_latency'
-		  AND prr.enabled = true
-		  AND p.is_connected = true
-		ORDER BY prr.updated_at ASC
-		LIMIT 20
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewWireGuardSQL(db).PeersNeedingLatencyOptimizationRows(ctx)
 	if err != nil {
 		logger.Error("[LOWEST-LATENCY] Failed to query peers: %v", err)
 		return
@@ -628,42 +568,7 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 	db := w.gateway.dbManager.GetDB()
 
 	// Find peers with geo policy that need rotation check
-	query := `
-		SELECT
-			prr.id as rule_id,
-			prr.peer_id,
-			p.peer_name,
-			i_client.agent_id,
-			p.interface_id as client_interface_id,
-			i_client.interface_name as client_interface_name,
-			p.allowed_ips as client_allowed_ip,
-			prr.server_interface_id,
-			i_server.overlay_provider_interface_id,
-			prr.round_robin_region,
-			prr.round_robin_interval_seconds,
-			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
-			COALESCE(p_exit.peer_name, 'none') as current_exit_name,
-			COALESCE(p_exit.latency_ms, 999999) as current_exit_latency,
-			COALESCE(p.server_networks, '') as server_networks,
-			COALESCE(p.client_country_code, '') as client_country_code
-		FROM peer_routing_rules prr
-		JOIN wireguard_peers p ON prr.peer_id = p.id
-		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
-		JOIN wireguard_interfaces i_server ON prr.server_interface_id = i_server.id
-		LEFT JOIN wireguard_peers p_exit ON prr.routing_provider_peer_id = p_exit.id
-		WHERE prr.routing_policy = 'geo_nearest'
-		  AND prr.enabled = true
-		  AND p.is_connected = true
-		  AND (
-		      prr.round_robin_last_rotation IS NULL
-		      OR NOW() - prr.round_robin_last_rotation >=
-		         INTERVAL '1 second' * COALESCE(prr.round_robin_interval_seconds, 300)
-		  )
-		ORDER BY prr.round_robin_last_rotation ASC NULLS FIRST
-		LIMIT 10
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewWireGuardSQL(db).PeersNeedingGeoOptimizationRows(ctx)
 	if err != nil {
 		logger.Error("[GEO] Failed to query peers needing optimization: %v", err)
 		return
@@ -960,40 +865,7 @@ func (w *RoundRobinRotationWorker) processOpenVPNClientRotations(ctx context.Con
 	db := w.gateway.dbManager.GetDB()
 
 	// Find OpenVPN clients on overlay_clients interfaces that need routing updates
-	query := `
-		SELECT
-			c.id as client_id,
-			c.certificate_cn as common_name,
-			i.agent_id,
-			i.id as interface_id,
-			i.interface_name,
-			c.virtual_address,
-			COALESCE(i.overlay_routing_policy, 'lowest_latency') as routing_policy,
-			COALESCE(i.overlay_provider_vpn_type, 'any') as protocol_preference,
-			prr.routing_provider_peer_id as current_exit_id,
-			prr.exit_protocol as current_exit_protocol
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		LEFT JOIN peer_routing_rules prr ON prr.openvpn_client_id = c.id
-		WHERE i.interface_role = 'overlay_clients'
-		  AND i.overlay_provider_interface_id IS NOT NULL
-		  AND c.is_connected = true
-		  AND COALESCE(i.overlay_routing_policy, 'lowest_latency') IN ('round_robin', 'lowest_latency', 'geo_nearest')
-		  AND (
-		      prr.id IS NULL  -- No routing rule yet
-		      OR (
-		          prr.routing_policy = 'round_robin'
-		          AND (
-		              prr.round_robin_last_rotation IS NULL
-		              OR NOW() - prr.round_robin_last_rotation >= INTERVAL '5 minutes'
-		          )
-		      )
-		  )
-		ORDER BY prr.round_robin_last_rotation ASC NULLS FIRST
-		LIMIT 10
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewOpenVPNSQL(db).OverlayClientsNeedingRotationRows(ctx)
 	if err != nil {
 		logger.Error("[OVPN-ROTATION] Failed to query OpenVPN clients needing rotation: %v", err)
 		return

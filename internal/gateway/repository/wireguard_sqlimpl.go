@@ -988,6 +988,131 @@ func (r *WireGuardSQL) GetPeerNamespaceName(ctx context.Context, peerID int) (st
 	return ns, err
 }
 
+// PeersNeedingRoundRobinRotationRows migrated from
+// cmd/gateway/round_robin_rotation_worker.go's
+// processRoundRobinRotations. SQL preserved verbatim including:
+//   - The triple-JOIN through peer_routing_rules + wireguard_peers +
+//     two aliased wireguard_interfaces (i_client and i_server)
+//   - LEFT JOIN to the exit peer (p_exit) for the current_exit_name
+//     COALESCE
+//   - INTERVAL '1 second' * round_robin_interval_seconds for the
+//     per-rule rotation cadence
+//   - ORDER BY round_robin_last_rotation ASC NULLS FIRST so the
+//     never-rotated peers run before stale ones
+func (r *WireGuardSQL) PeersNeedingRoundRobinRotationRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			prr.id as rule_id,
+			prr.peer_id,
+			p.peer_name,
+			i_client.agent_id,
+			p.interface_id as client_interface_id,
+			i_client.interface_name as client_interface_name,
+			p.allowed_ips as client_allowed_ip,
+			prr.server_interface_id,
+			i_server.overlay_provider_interface_id,
+			prr.round_robin_region,
+			prr.round_robin_interval_seconds,
+			prr.round_robin_current_index,
+			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
+			COALESCE(p_exit.peer_name, 'none') as current_exit_name,
+			COALESCE(p.server_networks, '') as server_networks
+		FROM peer_routing_rules prr
+		JOIN wireguard_peers p ON prr.peer_id = p.id
+		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
+		JOIN wireguard_interfaces i_server ON prr.server_interface_id = i_server.id
+		LEFT JOIN wireguard_peers p_exit ON prr.routing_provider_peer_id = p_exit.id
+		WHERE prr.routing_policy = 'round_robin'
+		  AND prr.enabled = true
+		  AND p.is_connected = true
+		  AND (
+		      prr.round_robin_last_rotation IS NULL
+		      OR NOW() - prr.round_robin_last_rotation >=
+		         INTERVAL '1 second' * prr.round_robin_interval_seconds
+		  )
+		ORDER BY prr.round_robin_last_rotation ASC NULLS FIRST
+		LIMIT 10
+	`)
+}
+
+// PeersNeedingLatencyOptimizationRows migrated from
+// cmd/gateway/round_robin_rotation_worker.go's
+// processLowestLatencyOptimizations. SQL preserved verbatim. Same
+// JOIN shape as PeersNeedingRoundRobinRotationRows but projects 12
+// columns (no region/interval/index/server_networks) and includes
+// current_exit_latency. ORDER BY prr.updated_at ASC (FIFO on last-
+// optimized).
+func (r *WireGuardSQL) PeersNeedingLatencyOptimizationRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			prr.id as rule_id,
+			prr.peer_id,
+			p.peer_name,
+			i_client.agent_id,
+			p.interface_id as client_interface_id,
+			i_client.interface_name as client_interface_name,
+			p.allowed_ips as client_allowed_ip,
+			prr.server_interface_id,
+			i_server.overlay_provider_interface_id,
+			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
+			COALESCE(p_exit.peer_name, 'none') as current_exit_name,
+			COALESCE(p_exit.latency_ms, 999999) as current_exit_latency
+		FROM peer_routing_rules prr
+		JOIN wireguard_peers p ON prr.peer_id = p.id
+		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
+		JOIN wireguard_interfaces i_server ON prr.server_interface_id = i_server.id
+		LEFT JOIN wireguard_peers p_exit ON prr.routing_provider_peer_id = p_exit.id
+		WHERE prr.routing_policy = 'lowest_latency'
+		  AND prr.enabled = true
+		  AND p.is_connected = true
+		ORDER BY prr.updated_at ASC
+		LIMIT 20
+	`)
+}
+
+// PeersNeedingGeoOptimizationRows migrated from
+// cmd/gateway/round_robin_rotation_worker.go's
+// processGeoOptimizations. SQL preserved verbatim. 16-col projection
+// adds client_country_code so the geo selector can compare. Interval
+// gate uses COALESCE(round_robin_interval_seconds, 300) since the geo
+// policy didn't have a per-rule interval historically.
+func (r *WireGuardSQL) PeersNeedingGeoOptimizationRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			prr.id as rule_id,
+			prr.peer_id,
+			p.peer_name,
+			i_client.agent_id,
+			p.interface_id as client_interface_id,
+			i_client.interface_name as client_interface_name,
+			p.allowed_ips as client_allowed_ip,
+			prr.server_interface_id,
+			i_server.overlay_provider_interface_id,
+			prr.round_robin_region,
+			prr.round_robin_interval_seconds,
+			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
+			COALESCE(p_exit.peer_name, 'none') as current_exit_name,
+			COALESCE(p_exit.latency_ms, 999999) as current_exit_latency,
+			COALESCE(p.server_networks, '') as server_networks,
+			COALESCE(p.client_country_code, '') as client_country_code
+		FROM peer_routing_rules prr
+		JOIN wireguard_peers p ON prr.peer_id = p.id
+		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
+		JOIN wireguard_interfaces i_server ON prr.server_interface_id = i_server.id
+		LEFT JOIN wireguard_peers p_exit ON prr.routing_provider_peer_id = p_exit.id
+		WHERE prr.routing_policy = 'geo_nearest'
+		  AND prr.enabled = true
+		  AND p.is_connected = true
+		  AND (
+		      prr.round_robin_last_rotation IS NULL
+		      OR NOW() - prr.round_robin_last_rotation >=
+		         INTERVAL '1 second' * COALESCE(prr.round_robin_interval_seconds, 300)
+		  )
+		ORDER BY prr.round_robin_last_rotation ASC NULLS FIRST
+		LIMIT 10
+	`)
+}
+
 // GetPeerRoutingAssignmentRow migrated from
 // cmd/gateway/unified_routing_engine_cross_protocol.go's
 // GetRoutingAssignment (WG branch). SQL preserved verbatim including

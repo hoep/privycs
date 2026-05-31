@@ -274,4 +274,13 @@ type OpenVPNRepository interface {
 	// same RoutingAssignment-driving local vars regardless of which
 	// branch fired.
 	GetClientRoutingAssignmentRow(ctx context.Context, clientID int) *sql.Row
+
+	// OverlayClientsNeedingRotationRows returns *sql.Rows for the
+	// "OpenVPN overlay clients needing routing updates" batch query
+	// used by processOpenVPNClientRotations. Filter: overlay_clients
+	// role + provider interface set + connected + one of three
+	// supported policies. Rotation gate: either no routing rule yet
+	// OR a round_robin rule whose last rotation is older than 5
+	// minutes.
+	OverlayClientsNeedingRotationRows(ctx context.Context) (*sql.Rows, error)
 }
