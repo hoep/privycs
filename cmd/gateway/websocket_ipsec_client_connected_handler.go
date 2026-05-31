@@ -294,15 +294,12 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 	var connectionID int
 	var storedVIP sql.NullString
 
+	ipsecRepo := repository.NewIPSecSQL(db)
+
 	// Strategy 1: Match by interface_name + remote_id (most precise)
-	err := db.QueryRowContext(ctx, `
-		SELECT ic.id, ic.virtual_ip
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ii.interface_name = $1 AND ii.agent_id = $2
-		  AND ic.remote_id = $3
-		LIMIT 1
-	`, interfaceLookupName, agent.ID, remoteID).Scan(&connectionID, &storedVIP)
+	err := ipsecRepo.FindConnectionForDisconnectByRemoteIDRow(ctx, interfaceLookupName, agent.ID, remoteID).Scan(
+		&connectionID, &storedVIP,
+	)
 
 	if err == sql.ErrNoRows && remoteID != "" {
 		// Strategy 2: Match by connection_name containing remote_id prefix
@@ -310,14 +307,9 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 		if atIdx := strings.Index(remoteID, "@"); atIdx > 0 {
 			remoteUser = remoteID[:atIdx]
 		}
-		err = db.QueryRowContext(ctx, `
-			SELECT ic.id, ic.virtual_ip
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ii.interface_name = $1 AND ii.agent_id = $2
-			  AND LOWER(ic.connection_name) = LOWER($3)
-			LIMIT 1
-		`, interfaceLookupName, agent.ID, remoteUser).Scan(&connectionID, &storedVIP)
+		err = ipsecRepo.FindConnectionForDisconnectByConnectionNameRow(ctx, interfaceLookupName, agent.ID, remoteUser).Scan(
+			&connectionID, &storedVIP,
+		)
 	}
 
 	if err == sql.ErrNoRows && remoteID != "" {
@@ -325,27 +317,17 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 		// See connect handler for full explanation.
 		cn := extractCNFromDN(remoteID)
 		if cn != "" {
-			err = db.QueryRowContext(ctx, `
-				SELECT ic.id, ic.virtual_ip
-				FROM ipsec_connections ic
-				JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-				JOIN ipsec_certificates cert ON ic.remote_cert_id = cert.id
-				WHERE ii.interface_name = $1 AND ii.agent_id = $2
-				  AND cert.common_name = $3
-				LIMIT 1
-			`, interfaceLookupName, agent.ID, cn).Scan(&connectionID, &storedVIP)
+			err = ipsecRepo.FindConnectionForDisconnectByCertCNRow(ctx, interfaceLookupName, agent.ID, cn).Scan(
+				&connectionID, &storedVIP,
+			)
 		}
 	}
 
 	if err == sql.ErrNoRows {
 		// Strategy 3: Match any connection on this interface (single-client case)
-		err = db.QueryRowContext(ctx, `
-			SELECT ic.id, ic.virtual_ip
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ii.interface_name = $1 AND ii.agent_id = $2
-			LIMIT 1
-		`, interfaceLookupName, agent.ID).Scan(&connectionID, &storedVIP)
+		err = ipsecRepo.FindAnyConnectionForDisconnectOnInterfaceRow(ctx, interfaceLookupName, agent.ID).Scan(
+			&connectionID, &storedVIP,
+		)
 	}
 
 	if err != nil {
@@ -370,11 +352,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 
 	// Step 2: Update DB - mark as disconnected immediately (UI accuracy),
 	// but KEEP virtual_ip intact so reconnect handler can detect routing-still-intact.
-	_, err = db.ExecContext(ctx, `
-		UPDATE ipsec_connections
-		SET is_connected = false, connected_since = NULL, updated_at = NOW()
-		WHERE id = $1
-	`, connectionID)
+	err = ipsecRepo.MarkConnectionDisconnected(ctx, connectionID)
 
 	if err != nil {
 		logger.Error("Failed to update IPSec connection %d on disconnect: %v", connectionID, err)

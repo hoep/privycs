@@ -291,6 +291,24 @@ type IPSecRepository interface {
 	// that column rather than clearing it.
 	SetConnectionConnectedNoAddr(ctx context.Context, connectionID int, clientVirtualIP string, clientVirtualIPv6 interface{}) error
 
+	// FindConnectionForDisconnect* methods are siblings of the
+	// FindConnection* family above, but project (id, virtual_ip)
+	// instead of (id, interface_id, interface_role) because the
+	// disconnect path needs the stored VIP for routing teardown
+	// rather than role information.
+	FindConnectionForDisconnectByRemoteIDRow(ctx context.Context, interfaceName, agentID, remoteID string) *sql.Row
+	FindConnectionForDisconnectByConnectionNameRow(ctx context.Context, interfaceName, agentID, connectionName string) *sql.Row
+	FindConnectionForDisconnectByCertCNRow(ctx context.Context, interfaceName, agentID, commonName string) *sql.Row
+	FindAnyConnectionForDisconnectOnInterfaceRow(ctx context.Context, interfaceName, agentID string) *sql.Row
+
+	// MarkConnectionDisconnected sets is_connected = false and clears
+	// connected_since on the IPSec connection but PRESERVES virtual_ip
+	// so the 30s grace-window reconnect handler can detect "routing
+	// still intact". Used by handleIPSecClientDisconnected's
+	// immediate-status-update step (the actual VIP clear happens 30s
+	// later in the grace-window timer).
+	MarkConnectionDisconnected(ctx context.Context, connectionID int) error
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

@@ -569,6 +569,73 @@ func (r *IPSecSQL) SetConnectionConnectedNoAddr(ctx context.Context, connectionI
 	return err
 }
 
+// FindConnectionForDisconnectByRemoteIDRow migrated from
+// handleIPSecClientDisconnected's strategy 1. SQL preserved verbatim.
+func (r *IPSecSQL) FindConnectionForDisconnectByRemoteIDRow(ctx context.Context, interfaceName, agentID, remoteID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.id, ic.virtual_ip
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		  AND ic.remote_id = $3
+		LIMIT 1
+	`, interfaceName, agentID, remoteID)
+}
+
+// FindConnectionForDisconnectByConnectionNameRow migrated from strategy 2.
+// SQL preserved verbatim.
+func (r *IPSecSQL) FindConnectionForDisconnectByConnectionNameRow(ctx context.Context, interfaceName, agentID, connectionName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.id, ic.virtual_ip
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		  AND LOWER(ic.connection_name) = LOWER($3)
+		LIMIT 1
+	`, interfaceName, agentID, connectionName)
+}
+
+// FindConnectionForDisconnectByCertCNRow migrated from strategy 2b.
+// SQL preserved verbatim.
+func (r *IPSecSQL) FindConnectionForDisconnectByCertCNRow(ctx context.Context, interfaceName, agentID, commonName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.id, ic.virtual_ip
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		JOIN ipsec_certificates cert ON ic.remote_cert_id = cert.id
+		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		  AND cert.common_name = $3
+		LIMIT 1
+	`, interfaceName, agentID, commonName)
+}
+
+// FindAnyConnectionForDisconnectOnInterfaceRow migrated from strategy 3.
+// SQL preserved verbatim.
+func (r *IPSecSQL) FindAnyConnectionForDisconnectOnInterfaceRow(ctx context.Context, interfaceName, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.id, ic.virtual_ip
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		LIMIT 1
+	`, interfaceName, agentID)
+}
+
+// MarkConnectionDisconnected migrated from
+// handleIPSecClientDisconnected's immediate-status-update step. SQL
+// preserved verbatim. Crucially does NOT touch virtual_ip -- the 30s
+// grace-window reconnect uses oldVIP comparison to detect "routing
+// still intact" (see the IPSec disconnect timer for the eventual VIP
+// clear path that fires only after the grace window expires).
+func (r *IPSecSQL) MarkConnectionDisconnected(ctx context.Context, connectionID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE ipsec_connections
+		SET is_connected = false, connected_since = NULL, updated_at = NOW()
+		WHERE id = $1
+	`, connectionID)
+	return err
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.
