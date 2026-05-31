@@ -372,4 +372,17 @@ type WireGuardRepository interface {
 	// the legacy comma-list fallback path in DeletePeerBypassNetwork
 	// to rewrite the comma-separated value when a network is removed.
 	SetPeerServerNetworks(ctx context.Context, peerID int, serverNetworks *string) error
+
+	// UpsertPeerRoutingRuleWGExit upserts a peer_routing_rules row for
+	// "WireGuard peer targeting a WireGuard exit" (same-protocol
+	// classic). Conflict target (server_interface_id, peer_id) WHERE
+	// peer_id IS NOT NULL AND enabled = true mirrors the existing
+	// UpsertRoundRobinRoutingRule shape but with a different SET
+	// payload (manual/lowest-latency policy + provider pointer).
+	UpsertPeerRoutingRuleWGExit(ctx context.Context, serverInterfaceID, peerID, exitPeerID int, policy string) error
+
+	// UpsertPeerRoutingRuleOVExit upserts a peer_routing_rules row for
+	// "WireGuard peer targeting an OpenVPN exit" (cross-protocol).
+	// Same conflict target as the WG-exit sibling.
+	UpsertPeerRoutingRuleOVExit(ctx context.Context, serverInterfaceID, peerID, exitOpenVPNID int, policy string) error
 }

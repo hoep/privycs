@@ -201,20 +201,11 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			exitProtocol = "wireguard"
 		}
 
+		ipsecRepo := repository.NewIPSecSQL(db)
 		if exitProtocol == "openvpn" {
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'ipsec', 'openvpn', true)
-				ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
-				DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', server_interface_id = $1, updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = ipsecRepo.UpsertConnectionRoutingRuleOVExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		} else {
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'ipsec', 'wireguard', true)
-				ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
-				DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', server_interface_id = $1, updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = ipsecRepo.UpsertConnectionRoutingRuleWGExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		}
 
 		if err != nil {
@@ -266,22 +257,13 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			exitProtocol = "wireguard"
 		}
 
+		ovRepo := repository.NewOpenVPNSQL(db)
 		if exitProtocol == "openvpn" {
 			// OpenVPN client → OpenVPN exit
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'openvpn', 'openvpn', true)
-				ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
-				DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', server_interface_id = $1, updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = ovRepo.UpsertClientRoutingRuleOVExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		} else {
 			// OpenVPN client → WireGuard exit
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'openvpn', 'wireguard', true)
-				ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
-				DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', server_interface_id = $1, updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = ovRepo.UpsertClientRoutingRuleWGExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		}
 
 		if err != nil {
@@ -311,22 +293,13 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			exitProtocol = "wireguard" // Default for backwards compatibility
 		}
 
+		wgRepo := repository.NewWireGuardSQL(db)
 		if exitProtocol == "openvpn" {
 			// Cross-protocol: WireGuard client using OpenVPN exit
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, peer_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'wireguard', 'openvpn', true)
-				ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-				DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = wgRepo.UpsertPeerRoutingRuleOVExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		} else {
 			// Same-protocol: WireGuard client using WireGuard exit
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'wireguard', 'wireguard', true)
-				ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-				DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = wgRepo.UpsertPeerRoutingRuleWGExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		}
 
 		if err != nil {

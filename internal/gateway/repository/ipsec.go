@@ -219,6 +219,21 @@ type IPSecRepository interface {
 	// caller scans into local NullString/bool vars.
 	GetConnectionConnectionStateRow(ctx context.Context, connID int) *sql.Row
 
+	// UpsertConnectionRoutingRuleWGExit upserts a peer_routing_rules
+	// row for "IPSec client targeting a WireGuard exit". The ON
+	// CONFLICT path matches on (ipsec_connection_id) WHERE
+	// ipsec_connection_id IS NOT NULL AND enabled = true and rewrites
+	// the WG-exit pointer (routing_provider_peer_id) while clearing
+	// the OpenVPN-exit pointer (openvpn_exit_id = NULL) so the row's
+	// exit-protocol direction is unambiguous.
+	UpsertConnectionRoutingRuleWGExit(ctx context.Context, serverInterfaceID, connID, exitPeerID int, policy string) error
+
+	// UpsertConnectionRoutingRuleOVExit mirrors
+	// UpsertConnectionRoutingRuleWGExit but for "IPSec client
+	// targeting an OpenVPN exit": writes openvpn_exit_id and clears
+	// routing_provider_peer_id. Same partial-unique conflict target.
+	UpsertConnectionRoutingRuleOVExit(ctx context.Context, serverInterfaceID, connID, exitOpenVPNID int, policy string) error
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

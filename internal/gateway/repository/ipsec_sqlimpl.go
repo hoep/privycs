@@ -428,6 +428,35 @@ func (r *IPSecSQL) GetConnectionConnectionStateRow(ctx context.Context, connID i
 	`, connID)
 }
 
+// UpsertConnectionRoutingRuleWGExit migrated from
+// cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
+// (IPSec + WG-exit branch). SQL preserved verbatim including the
+// partial-unique conflict target and the openvpn_exit_id = NULL clear
+// on UPDATE so the exit-protocol direction is unambiguous.
+func (r *IPSecSQL) UpsertConnectionRoutingRuleWGExit(ctx context.Context, serverInterfaceID, connID, exitPeerID int, policy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'ipsec', 'wireguard', true)
+		ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', server_interface_id = $1, updated_at = NOW()
+	`, serverInterfaceID, connID, exitPeerID, policy)
+	return err
+}
+
+// UpsertConnectionRoutingRuleOVExit migrated from the IPSec + OpenVPN-
+// exit branch of HandleSelectExit. SQL preserved verbatim. Mirrors the
+// WG-exit sibling but writes openvpn_exit_id and clears
+// routing_provider_peer_id.
+func (r *IPSecSQL) UpsertConnectionRoutingRuleOVExit(ctx context.Context, serverInterfaceID, connID, exitOpenVPNID int, policy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'ipsec', 'openvpn', true)
+		ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
+		DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', server_interface_id = $1, updated_at = NOW()
+	`, serverInterfaceID, connID, exitOpenVPNID, policy)
+	return err
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

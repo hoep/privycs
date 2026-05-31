@@ -781,6 +781,35 @@ func (r *WireGuardSQL) SetPeerServerNetworks(ctx context.Context, peerID int, se
 	return err
 }
 
+// UpsertPeerRoutingRuleWGExit migrated from
+// cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
+// (WG + WG-exit branch -- same-protocol classic). SQL preserved
+// verbatim including the (server_interface_id, peer_id) partial
+// conflict target.
+func (r *WireGuardSQL) UpsertPeerRoutingRuleWGExit(ctx context.Context, serverInterfaceID, peerID, exitPeerID int, policy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'wireguard', 'wireguard', true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', updated_at = NOW()
+	`, serverInterfaceID, peerID, exitPeerID, policy)
+	return err
+}
+
+// UpsertPeerRoutingRuleOVExit migrated from
+// cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
+// (WG + OpenVPN-exit branch -- cross-protocol). SQL preserved
+// verbatim.
+func (r *WireGuardSQL) UpsertPeerRoutingRuleOVExit(ctx context.Context, serverInterfaceID, peerID, exitOpenVPNID int, policy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'wireguard', 'openvpn', true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', updated_at = NOW()
+	`, serverInterfaceID, peerID, exitOpenVPNID, policy)
+	return err
+}
+
 // UpsertRoundRobinRoutingRule migrated from
 // cmd/gateway/overlay_client_routing.go's SetRoundRobinConfig. SQL
 // preserved verbatim including:

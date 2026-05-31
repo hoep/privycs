@@ -265,3 +265,31 @@ func (r *OpenVPNSQL) GetClientProviderInterfaceID(ctx context.Context, clientID 
 	`, clientID).Scan(&id)
 	return id, err
 }
+
+// UpsertClientRoutingRuleWGExit migrated from
+// cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
+// (OpenVPN + WG-exit branch). SQL preserved verbatim including the
+// (openvpn_client_id) partial-unique conflict target.
+func (r *OpenVPNSQL) UpsertClientRoutingRuleWGExit(ctx context.Context, serverInterfaceID, clientID, exitPeerID int, policy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'openvpn', 'wireguard', true)
+		ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', server_interface_id = $1, updated_at = NOW()
+	`, serverInterfaceID, clientID, exitPeerID, policy)
+	return err
+}
+
+// UpsertClientRoutingRuleOVExit migrated from
+// cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
+// (OpenVPN + OpenVPN-exit branch -- same-protocol). SQL preserved
+// verbatim.
+func (r *OpenVPNSQL) UpsertClientRoutingRuleOVExit(ctx context.Context, serverInterfaceID, clientID, exitOpenVPNID int, policy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'openvpn', 'openvpn', true)
+		ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
+		DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', server_interface_id = $1, updated_at = NOW()
+	`, serverInterfaceID, clientID, exitOpenVPNID, policy)
+	return err
+}

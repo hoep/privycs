@@ -131,4 +131,17 @@ type OpenVPNRepository interface {
 	// branch on the returned value > 0 to decide whether to override
 	// a user-supplied provider interface.
 	GetClientProviderInterfaceID(ctx context.Context, clientID int) (int, error)
+
+	// UpsertClientRoutingRuleWGExit upserts a peer_routing_rules row
+	// for "OpenVPN client targeting a WireGuard exit". The partial-
+	// unique conflict target is (openvpn_client_id) WHERE
+	// openvpn_client_id IS NOT NULL AND enabled = true. Writes
+	// routing_provider_peer_id and clears openvpn_exit_id on update.
+	UpsertClientRoutingRuleWGExit(ctx context.Context, serverInterfaceID, clientID, exitPeerID int, policy string) error
+
+	// UpsertClientRoutingRuleOVExit mirrors
+	// UpsertClientRoutingRuleWGExit but for "OpenVPN client targeting
+	// an OpenVPN exit": writes openvpn_exit_id and clears
+	// routing_provider_peer_id. Same partial-unique conflict target.
+	UpsertClientRoutingRuleOVExit(ctx context.Context, serverInterfaceID, clientID, exitOpenVPNID int, policy string) error
 }
