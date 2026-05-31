@@ -485,4 +485,14 @@ type WireGuardRepository interface {
 	// protocol routing engine. The two columns serve different
 	// purposes and must not be conflated.
 	SetPeerClientCountryCode(ctx context.Context, peerID int, country string) error
+
+	// UpsertPeerCrossProtocolRoutingRule upserts a peer_routing_rules
+	// row for the WG-client side of UpdateRoutingRule. Two-pointer
+	// shape (WG exit OR OV exit) -- the caller passes exactly one
+	// non-nil exit-id pointer. Distinct from
+	// UpsertPeerRoutingRuleWGExit/OVExit because the column list
+	// includes protocol_preference and there's no exit_protocol
+	// literal -- the column is determined at runtime by which
+	// pointer is non-nil.
+	UpsertPeerCrossProtocolRoutingRule(ctx context.Context, peerID int, wgExitID, ovpnExitID *int, policy, protocolPref string) error
 }

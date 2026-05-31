@@ -961,6 +961,28 @@ func (r *WireGuardSQL) SetPeerClientCountryCode(ctx context.Context, peerID int,
 	return err
 }
 
+// UpsertPeerCrossProtocolRoutingRule migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// UpdateRoutingRule (WG branch). SQL preserved verbatim including
+// the partial-unique conflict target with peer_id IS NOT NULL.
+// Sister of the OV variant UpsertClientCrossProtocolRoutingRule.
+func (r *WireGuardSQL) UpsertPeerCrossProtocolRoutingRule(ctx context.Context, peerID int, wgExitID, ovpnExitID *int, policy, protocolPref string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (
+			peer_id, routing_provider_peer_id, openvpn_exit_id,
+			routing_policy, protocol_preference, client_protocol, enabled, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, 'wireguard', true, NOW(), NOW())
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = TRUE
+		DO UPDATE SET
+			routing_provider_peer_id = EXCLUDED.routing_provider_peer_id,
+			openvpn_exit_id = EXCLUDED.openvpn_exit_id,
+			routing_policy = EXCLUDED.routing_policy,
+			protocol_preference = EXCLUDED.protocol_preference,
+			updated_at = NOW()
+	`, peerID, wgExitID, ovpnExitID, policy, protocolPref)
+	return err
+}
+
 // HealthyOverlayProviderPeersInRegionRows migrated from
 // cmd/gateway/unified_routing_engine.go's getWireGuardExitsInRegion.
 // SQL preserved verbatim including the array-membership JOIN to

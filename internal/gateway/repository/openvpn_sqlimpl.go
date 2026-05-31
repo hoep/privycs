@@ -507,6 +507,29 @@ func (r *OpenVPNSQL) GetClientRoundRobinConfigRow(ctx context.Context, clientID 
 	`, clientID)
 }
 
+// UpsertClientCrossProtocolRoutingRule migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// UpdateRoutingRule (OV branch). SQL preserved verbatim including the
+// partial-unique conflict target with openvpn_client_id IS NOT NULL
+// and the client_protocol = 'openvpn' literal.
+func (r *OpenVPNSQL) UpsertClientCrossProtocolRoutingRule(ctx context.Context, serverInterfaceID, clientID int, wgExitID, ovpnExitID *int, policy, protocolPref, exitProtocol string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (
+			server_interface_id, openvpn_client_id, routing_provider_peer_id, openvpn_exit_id,
+			routing_policy, protocol_preference, client_protocol, exit_protocol, enabled, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, 'openvpn', $7, true, NOW(), NOW())
+		ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
+		DO UPDATE SET
+			routing_provider_peer_id = EXCLUDED.routing_provider_peer_id,
+			openvpn_exit_id = EXCLUDED.openvpn_exit_id,
+			routing_policy = EXCLUDED.routing_policy,
+			protocol_preference = EXCLUDED.protocol_preference,
+			exit_protocol = EXCLUDED.exit_protocol,
+			updated_at = NOW()
+	`, serverInterfaceID, clientID, wgExitID, ovpnExitID, policy, protocolPref, exitProtocol)
+	return err
+}
+
 // GetClientLastSeenAndCountryFromOverlay migrated from
 // cmd/gateway/unified_routing_engine_cross_protocol.go's
 // getClientCountryForCrossProtocol (OpenVPN branch). SQL preserved

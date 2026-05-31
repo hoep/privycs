@@ -258,4 +258,12 @@ type OpenVPNRepository interface {
 	// of WireGuardRepository.GetPeerRoundRobinConfigRow scoped to OV
 	// clients.
 	GetClientRoundRobinConfigRow(ctx context.Context, clientID int) *sql.Row
+
+	// UpsertClientCrossProtocolRoutingRule upserts a peer_routing_rules
+	// row for the OV-client side of UpdateRoutingRule. Distinct from
+	// the WG sibling because the OV branch INSERTs server_interface_id
+	// (resolved from openvpn_interfaces.overlay_provider_interface_id
+	// at the call site) and writes both client_protocol and
+	// exit_protocol literals.
+	UpsertClientCrossProtocolRoutingRule(ctx context.Context, serverInterfaceID, clientID int, wgExitID, ovpnExitID *int, policy, protocolPref, exitProtocol string) error
 }
