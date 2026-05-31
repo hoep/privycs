@@ -1615,22 +1615,15 @@ func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, 
 		return
 	}
 
-	db := g.dbManager.GetDB()
+	netRepo := repository.NewNetworksSQL(g.dbManager.GetDB())
 	networkName := interfaceName + " VPN Net"
 	description := fmt.Sprintf("Auto-discovered from %s interface %s", vpnType, interfaceName)
 
 	// Check if network already exists for this CIDR
-	var existingID string
-	err := db.QueryRowContext(ctx,
-		"SELECT id FROM networks WHERE network_cidr = $1 LIMIT 1", subnetCIDR,
-	).Scan(&existingID)
-
+	existingID, err := netRepo.FindIDByCIDR(ctx, subnetCIDR)
 	if err == nil {
 		// Network exists - update it
-		_, err = db.ExecContext(ctx, `
-			UPDATE networks SET network_name = $1, description = $2, is_active = true, updated_at = NOW()
-			WHERE id = $3
-		`, networkName, description, existingID)
+		err = netRepo.UpdateVPNNetworkBasics(ctx, existingID, networkName, description)
 		if err != nil {
 			logger.Info("[%s] Failed to update VPN network for %s: %v", vpnType, interfaceName, err)
 		} else {
@@ -1638,10 +1631,7 @@ func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, 
 		}
 	} else {
 		// Network doesn't exist - create it
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO networks (network_name, network_cidr, network_type, description, is_active, discovered_by_agent)
-			VALUES ($1, $2, 'vpn_subnet', $3, true, $4)
-		`, networkName, subnetCIDR, description, agentID)
+		err = netRepo.InsertVPNNetwork(ctx, networkName, subnetCIDR, description, agentID)
 		if err != nil {
 			logger.Info("[%s] Failed to create VPN network for %s: %v", vpnType, interfaceName, err)
 		} else {

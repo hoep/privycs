@@ -1,0 +1,40 @@
+package repository
+
+import "context"
+
+// NetworksRepository covers SQL against the `networks` table -- a
+// cross-cutting registry of CIDRs (VPN subnets, agent-discovered
+// LANs, manually-added entries) used by the routing / access-control
+// engines.
+//
+// Scope (Phase 2.4): three methods covering four inline SQL sites
+// across cmd/gateway/ipsec_interfaces_api.go (ensureVPNNetwork) and
+// cmd/gateway/route_discovery_handler.go.
+//
+// The richer routing_repository.go and access_control_repository.go
+// files already form `*_repository.go`-style seams in package main and
+// touch the same table with different shapes; consolidating them is
+// service-layer (Phase 3) work, not pure-move material.
+type NetworksRepository interface {
+	// FindIDByCIDR returns the id of the existing networks row that
+	// matches the given network_cidr. The LIMIT 1 is preserved so
+	// duplicates (which the schema doesn't enforce against) resolve
+	// to a single id. Returns sql.ErrNoRows when the CIDR is not yet
+	// registered -- callers branch on that to decide insert vs update.
+	FindIDByCIDR(ctx context.Context, networkCIDR string) (string, error)
+
+	// UpdateVPNNetworkBasics rewrites the name/description fields on
+	// an existing networks row, re-activating it and stamping
+	// updated_at = NOW(). Used by the IPSec/OpenVPN auto-discovery
+	// path when a VPN subnet's interface is re-created or renamed.
+	UpdateVPNNetworkBasics(ctx context.Context, id, networkName, description string) error
+
+	// InsertVPNNetwork creates a networks row with a hard-coded
+	// network_type = 'vpn_subnet' and discovered_by_agent = $4. Used
+	// by ensureVPNNetwork to register a freshly-created VPN subnet.
+	// Note: this differs from the discovery-handler INSERT (which
+	// returns the new id via RETURNING and parameterizes network_type)
+	// -- the two will live as distinct methods until Phase 3 service
+	// extraction unifies the call sites.
+	InsertVPNNetwork(ctx context.Context, networkName, networkCIDR, description, discoveredByAgent string) error
+}

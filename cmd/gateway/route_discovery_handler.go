@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -135,10 +136,7 @@ func (g *Gateway) storeDiscoveredNetwork(agentID string, networkCIDR string, net
 	defer cancel()
 
 	// Check if network already exists (by CIDR)
-	var existingID string
-	checkQuery := `SELECT id FROM networks WHERE network_cidr = $1 LIMIT 1`
-	err := db.QueryRowContext(ctx, checkQuery, networkCIDR).Scan(&existingID)
-
+	existingID, err := repository.NewNetworksSQL(db).FindIDByCIDR(ctx, networkCIDR)
 	if err == nil {
 		// Network already exists - skip insert
 		logger.Debug("Network %s already exists with ID %s", networkCIDR, existingID)
