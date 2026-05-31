@@ -444,12 +444,9 @@ func (g *Gateway) processIPSecAutoRouting(ctx context.Context, agentID string, c
 	var ipsecOverlayExitID sql.NullInt64    // IPSec exit
 	var enabled bool
 
-	err := db.QueryRowContext(ctx, `
-		SELECT id, routing_policy, routing_provider_peer_id, openvpn_exit_id, ipsec_overlay_exit_id, enabled
-		FROM peer_routing_rules
-		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec' AND enabled = true
-		LIMIT 1
-	`, connectionID).Scan(&ruleID, &routingPolicy, &routingProviderPeerID, &openvpnExitID, &ipsecOverlayExitID, &enabled)
+	err := repository.NewIPSecSQL(db).GetRoutingRuleForConnectionRow(ctx, connectionID).Scan(
+		&ruleID, &routingPolicy, &routingProviderPeerID, &openvpnExitID, &ipsecOverlayExitID, &enabled,
+	)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -497,11 +494,9 @@ func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID
 	var networkNamespace sql.NullString
 	var overlayVethSubnet sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT peer_name, network_namespace, overlay_veth_subnet::text
-		FROM wireguard_peers
-		WHERE id = $1
-	`, exitPeerID).Scan(&peerName, &networkNamespace, &overlayVethSubnet)
+	err := repository.NewWireGuardSQL(db).GetExitPeerDetailsRow(ctx, exitPeerID).Scan(
+		&peerName, &networkNamespace, &overlayVethSubnet,
+	)
 
 	if err != nil {
 		logger.Error("Failed to query WireGuard exit peer %d: %v", exitPeerID, err)
@@ -579,11 +574,9 @@ func (g *Gateway) setupIPSecRoutingViaIPSecExit(ctx context.Context, agentID str
 	var exitName string
 	var networkNamespace sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT exit_name, network_namespace
-		FROM ipsec_overlay_exits
-		WHERE id = $1
-	`, exitID).Scan(&exitName, &networkNamespace)
+	err := repository.NewIPSecSQL(db).GetIPSecExitDetailsRow(ctx, exitID).Scan(
+		&exitName, &networkNamespace,
+	)
 
 	if err != nil {
 		logger.Error("Failed to query IPSec exit %d: %v", exitID, err)
@@ -641,11 +634,9 @@ func (g *Gateway) setupIPSecRoutingViaOpenVPNExit(ctx context.Context, agentID s
 	var networkNamespace sql.NullString
 	var vethSubnet sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT exit_name, network_namespace, veth_subnet
-		FROM openvpn_overlay_exits
-		WHERE id = $1
-	`, exitID).Scan(&exitName, &networkNamespace, &vethSubnet)
+	err := repository.NewOpenVPNSQL(db).GetOverlayExitDetailsRow(ctx, exitID).Scan(
+		&exitName, &networkNamespace, &vethSubnet,
+	)
 
 	if err != nil {
 		logger.Error("Failed to query OpenVPN exit %d: %v", exitID, err)

@@ -309,6 +309,18 @@ type IPSecRepository interface {
 	// later in the grace-window timer).
 	MarkConnectionDisconnected(ctx context.Context, connectionID int) error
 
+	// GetRoutingRuleForConnectionRow returns *sql.Row for the IPSec-
+	// connection routing rule (id, routing_policy,
+	// routing_provider_peer_id, openvpn_exit_id, ipsec_overlay_exit_id,
+	// enabled). Pattern-D row-handoff scoped to client_protocol =
+	// 'ipsec' AND enabled = true.
+	GetRoutingRuleForConnectionRow(ctx context.Context, connID int) *sql.Row
+
+	// GetIPSecExitDetailsRow returns *sql.Row for an IPSec overlay
+	// exit (exit_name, network_namespace). Used by
+	// setupIPSecRoutingViaIPSecExit.
+	GetIPSecExitDetailsRow(ctx context.Context, exitID int) *sql.Row
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

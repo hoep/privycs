@@ -406,4 +406,11 @@ type WireGuardRepository interface {
 	// (agent_id, interface_name, allowed_ips) used by
 	// triggerPeerBypassNetworkUpdate's WG branch. Pattern-D row-handoff.
 	GetPeerBypassUpdateDetailsRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetExitPeerDetailsRow returns *sql.Row for the WG-exit peer
+	// details used by setupIPSecRoutingViaWireGuardExit:
+	// (peer_name, network_namespace, overlay_veth_subnet::text). The
+	// ::text cast renders the cidr column as a plain string so the
+	// caller doesn't need a pq.Inet wrapper. Pattern-D row-handoff.
+	GetExitPeerDetailsRow(ctx context.Context, peerID int) *sql.Row
 }

@@ -364,3 +364,14 @@ func (r *OpenVPNSQL) GetInterfacePushRoutes(ctx context.Context, ifaceID int) (s
 	`, ifaceID).Scan(&routes)
 	return routes, err
 }
+
+// GetOverlayExitDetailsRow migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go's
+// setupIPSecRoutingViaOpenVPNExit. SQL preserved verbatim.
+func (r *OpenVPNSQL) GetOverlayExitDetailsRow(ctx context.Context, exitID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT exit_name, network_namespace, veth_subnet
+		FROM openvpn_overlay_exits
+		WHERE id = $1
+	`, exitID)
+}

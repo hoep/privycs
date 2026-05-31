@@ -636,6 +636,30 @@ func (r *IPSecSQL) MarkConnectionDisconnected(ctx context.Context, connectionID 
 	return err
 }
 
+// GetRoutingRuleForConnectionRow migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go's
+// processIPSecAutoRouting. SQL preserved verbatim including the
+// client_protocol = 'ipsec' AND enabled = true filter.
+func (r *IPSecSQL) GetRoutingRuleForConnectionRow(ctx context.Context, connID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, routing_policy, routing_provider_peer_id, openvpn_exit_id, ipsec_overlay_exit_id, enabled
+		FROM peer_routing_rules
+		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec' AND enabled = true
+		LIMIT 1
+	`, connID)
+}
+
+// GetIPSecExitDetailsRow migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go's
+// setupIPSecRoutingViaIPSecExit. SQL preserved verbatim.
+func (r *IPSecSQL) GetIPSecExitDetailsRow(ctx context.Context, exitID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT exit_name, network_namespace
+		FROM ipsec_overlay_exits
+		WHERE id = $1
+	`, exitID)
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

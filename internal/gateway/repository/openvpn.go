@@ -177,4 +177,9 @@ type OpenVPNRepository interface {
 	// overlay_clients-role CCD fallback that pushes interface-level
 	// routes when the per-client push_routes is empty.
 	GetInterfacePushRoutes(ctx context.Context, ifaceID int) (sql.NullString, error)
+
+	// GetOverlayExitDetailsRow returns *sql.Row for an OpenVPN overlay
+	// exit (exit_name, network_namespace, veth_subnet). Used by
+	// setupIPSecRoutingViaOpenVPNExit.
+	GetOverlayExitDetailsRow(ctx context.Context, exitID int) *sql.Row
 }

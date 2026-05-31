@@ -833,6 +833,19 @@ func (r *WireGuardSQL) GetPeerBypassUpdateDetailsRow(ctx context.Context, peerID
 	`, peerID)
 }
 
+// GetExitPeerDetailsRow migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go's
+// setupIPSecRoutingViaWireGuardExit. SQL preserved verbatim including
+// the ::text cast on overlay_veth_subnet (the column is a cidr type;
+// the cast renders it as the formatted string the agent expects).
+func (r *WireGuardSQL) GetExitPeerDetailsRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT peer_name, network_namespace, overlay_veth_subnet::text
+		FROM wireguard_peers
+		WHERE id = $1
+	`, peerID)
+}
+
 // TwinPeerRoutingDetailsRow migrated from
 // cmd/gateway/overlay_client_routing_api.go's triggerRoutingUpdate.
 // SQL preserved verbatim including:
