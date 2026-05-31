@@ -757,4 +757,88 @@ type WireGuardRepository interface {
 	// branch. Returns rowsAffected so the caller can detect
 	// "no rule found" and report 404.
 	UpdateRoutingPolicyByPeerID(ctx context.Context, policy, protocolPref string, region, intervalSeconds interface{}, peerID int) (int64, error)
+
+	// GetInterfaceRoleByNameAndAgent returns the single-column
+	// interface_role for an agent + interface_name pair. Used by
+	// websocket_peer_connected_handler.go's
+	// syncBypassTableIfRoutingInterface to decide whether the
+	// peer-connect event triggers a bypass-table sync.
+	GetInterfaceRoleByNameAndAgent(ctx context.Context, interfaceName, agentID string) (string, error)
+
+	// GetPeerForAutoRoutingRow returns *sql.Row with the 3-col
+	// projection (peer.id, peer.interface_id, peer.peer_name) for
+	// the auto-routing handler's lookup-by-(interface_name,
+	// agent_id, public_key). Pattern-D row-handoff so the caller
+	// can distinguish sql.ErrNoRows ("peer not yet provisioned --
+	// skip silently") from other failures.
+	GetPeerForAutoRoutingRow(ctx context.Context, interfaceName, agentID, peerPublicKey string) *sql.Row
+
+	// UpdatePeerLastSeenIP updates wireguard_peers.last_seen_ip
+	// and touches updated_at. Used by the peer-connect auto-
+	// routing flow to refresh the endpoint trace on every peer-
+	// connected event.
+	UpdatePeerLastSeenIP(ctx context.Context, endpointIP string, peerID int) error
+
+	// GetRoutingPolicyAndProviderRow returns *sql.Row with the
+	// 2-col projection (peer_routing_rules.routing_policy,
+	// wireguard_interfaces.overlay_provider_interface_id) for the
+	// auto-routing policy lookup. Pattern-D row-handoff so the
+	// caller can branch on sql.ErrNoRows ("no rule -- consider
+	// auto-creating one") vs other failures.
+	GetRoutingPolicyAndProviderRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetRoutingProviderPeerIDByPeer returns the single-column
+	// routing_provider_peer_id from peer_routing_rules for an
+	// enabled rule on a given peer. Used by both manual and
+	// round-robin paths in the auto-routing handler (byte-
+	// identical SQL; consolidated onto one method).
+	GetRoutingProviderPeerIDByPeer(ctx context.Context, peerID int) (int, error)
+
+	// UpdateRoutingProviderByPeer writes routing_provider_peer_id +
+	// updated_at onto an enabled peer_routing_rules row. Distinct
+	// from SetRoutingRuleExitPeer (which writes by rule_id) because
+	// this variant writes by peer_id -- the caller doesn't have the
+	// rule_id at the point of write.
+	UpdateRoutingProviderByPeer(ctx context.Context, exitPeerID, peerID int) error
+
+	// InsertWireGuardAutoRoutingEvent appends an audit row to
+	// routing_events for the WireGuard auto-routing handler. SQL
+	// preserved verbatim including event_type='wireguard_routing'
+	// (parameterized so callers can subclassify) and
+	// trigger_type='peer_connected'. Distinct from
+	// InsertRotationEvent which uses event_type='rotation' and
+	// stores JSONB metadata instead of a client_ip text column --
+	// the schemas overlap but the columns written are different,
+	// so the methods stay distinct.
+	InsertWireGuardAutoRoutingEvent(ctx context.Context, agentID, eventType string, peerID, exitPeerID int, routingPolicy, triggerType, clientIP string) error
+
+	// GetInterfaceForAutoRoutingRow returns *sql.Row with the
+	// 3-col projection (interface_role,
+	// COALESCE(overlay_routing_policy, 'lowest_latency'),
+	// overlay_provider_interface_id) used by
+	// autoCreateWireGuardRoutingRule. Pattern-D row-handoff.
+	GetInterfaceForAutoRoutingRow(ctx context.Context, interfaceID int) *sql.Row
+
+	// UpsertWGRoutingRuleOpenVPNExit migrated INSERT...ON CONFLICT
+	// from the auto-create branch where the WG client peer's chosen
+	// exit is OpenVPN. Writes openvpn_exit_id, forces
+	// routing_provider_peer_id to NULL; client_protocol='wireguard',
+	// exit_protocol='openvpn'.
+	UpsertWGRoutingRuleOpenVPNExit(ctx context.Context, serverInterfaceID, peerID, openvpnExitID int, policy string) error
+
+	// UpsertWGRoutingRuleWGExit migrated INSERT...ON CONFLICT from
+	// the auto-create branch where the WG client peer's chosen
+	// exit is also WG. Writes routing_provider_peer_id, forces
+	// openvpn_exit_id to NULL; client_protocol='wireguard',
+	// exit_protocol='wireguard'. Distinct from
+	// UpsertManualRoutingRuleWG because that method writes
+	// routing_policy='manual' and doesn't touch client_protocol
+	// or exit_protocol.
+	UpsertWGRoutingRuleWGExit(ctx context.Context, serverInterfaceID, peerID, providerPeerID int, policy string) error
+
+	// GetClientNetworkByPeerIDRow returns *sql.Row with the
+	// single-col COALESCE(wg_interface_ip, SPLIT_PART(allowed_ips,
+	// ',', 1)) projection for a WG peer. Used by
+	// triggerCrossProtocolRoutingForWGPeer. Pattern-D row-handoff.
+	GetClientNetworkByPeerIDRow(ctx context.Context, peerID int) *sql.Row
 }

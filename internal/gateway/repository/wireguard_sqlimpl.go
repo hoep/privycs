@@ -1800,3 +1800,167 @@ func (r *WireGuardSQL) UpdateRoutingPolicyByPeerID(ctx context.Context, policy, 
 	n, _ := res.RowsAffected()
 	return n, nil
 }
+
+// GetInterfaceRoleByNameAndAgent migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's
+// syncBypassTableIfRoutingInterface. SQL preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceRoleByNameAndAgent(ctx context.Context, interfaceName, agentID string) (string, error) {
+	var role string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT interface_role
+		FROM wireguard_interfaces
+		WHERE interface_name = $1 AND agent_id = $2
+	`, interfaceName, agentID).Scan(&role)
+	return role, err
+}
+
+// GetPeerForAutoRoutingRow migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's
+// processAutoRouting peer-lookup. SQL preserved verbatim including
+// the JOIN to wireguard_interfaces on the agent_id + interface_name
+// pair.
+func (r *WireGuardSQL) GetPeerForAutoRoutingRow(ctx context.Context, interfaceName, agentID, peerPublicKey string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT p.id, p.interface_id, p.peer_name
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.interface_name = $1 AND i.agent_id = $2 AND p.public_key = $3
+	`, interfaceName, agentID, peerPublicKey)
+}
+
+// UpdatePeerLastSeenIP migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's endpoint trace
+// refresh. SQL preserved verbatim including the updated_at = NOW()
+// touch.
+func (r *WireGuardSQL) UpdatePeerLastSeenIP(ctx context.Context, endpointIP string, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET last_seen_ip = $1, updated_at = NOW()
+		WHERE id = $2
+	`, endpointIP, peerID)
+	return err
+}
+
+// GetRoutingPolicyAndProviderRow migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's
+// processAutoRouting policy lookup. SQL preserved verbatim
+// including the JOIN to wireguard_interfaces on
+// server_interface_id.
+func (r *WireGuardSQL) GetRoutingPolicyAndProviderRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT prr.routing_policy, i.overlay_provider_interface_id
+		FROM peer_routing_rules prr
+		JOIN wireguard_interfaces i ON prr.server_interface_id = i.id
+		WHERE prr.peer_id = $1 AND prr.enabled = true
+		LIMIT 1
+	`, peerID)
+}
+
+// GetRoutingProviderPeerIDByPeer migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's manual and
+// round-robin policy branches (byte-identical SQL; consolidated
+// onto one method). SQL preserved verbatim.
+func (r *WireGuardSQL) GetRoutingProviderPeerIDByPeer(ctx context.Context, peerID int) (int, error) {
+	var exitPeerID int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT routing_provider_peer_id
+		FROM peer_routing_rules
+		WHERE peer_id = $1 AND enabled = true
+		LIMIT 1
+	`, peerID).Scan(&exitPeerID)
+	return exitPeerID, err
+}
+
+// UpdateRoutingProviderByPeer migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's post-exit-
+// selection routing-rule update. SQL preserved verbatim.
+func (r *WireGuardSQL) UpdateRoutingProviderByPeer(ctx context.Context, exitPeerID, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET routing_provider_peer_id = $1, updated_at = NOW()
+		WHERE peer_id = $2 AND enabled = true
+	`, exitPeerID, peerID)
+	return err
+}
+
+// InsertWireGuardAutoRoutingEvent migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's
+// logAutoRoutingEvent. SQL preserved verbatim including the literal
+// NOW() timestamp. Distinct from InsertRotationEvent because the
+// columns written are different: this method writes client_ip
+// (text) instead of metadata (jsonb), and event_type is
+// parameterized rather than hard-coded.
+func (r *WireGuardSQL) InsertWireGuardAutoRoutingEvent(ctx context.Context, agentID, eventType string, peerID, exitPeerID int, routingPolicy, triggerType, clientIP string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO routing_events (
+			agent_id,
+			event_type,
+			peer_id,
+			exit_peer_id,
+			routing_policy,
+			trigger_type,
+			client_ip,
+			success,
+			created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+	`, agentID, eventType, peerID, exitPeerID, routingPolicy, triggerType, clientIP, true)
+	return err
+}
+
+// GetInterfaceForAutoRoutingRow migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's
+// autoCreateWireGuardRoutingRule. SQL preserved verbatim including
+// the COALESCE(overlay_routing_policy, 'lowest_latency') default.
+func (r *WireGuardSQL) GetInterfaceForAutoRoutingRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT interface_role, COALESCE(overlay_routing_policy, 'lowest_latency'), overlay_provider_interface_id
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, interfaceID)
+}
+
+// UpsertWGRoutingRuleOpenVPNExit migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's
+// autoCreateWireGuardRoutingRule OpenVPN-exit branch. SQL preserved
+// verbatim. Stores openvpn_exit_id, forces routing_provider_peer_id
+// to NULL on conflict; client_protocol='wireguard',
+// exit_protocol='openvpn'.
+func (r *WireGuardSQL) UpsertWGRoutingRuleOpenVPNExit(ctx context.Context, serverInterfaceID, peerID, openvpnExitID int, policy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'wireguard', 'openvpn', true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', updated_at = NOW()
+	`, serverInterfaceID, peerID, openvpnExitID, policy)
+	return err
+}
+
+// UpsertWGRoutingRuleWGExit migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's
+// autoCreateWireGuardRoutingRule WG-exit branch. SQL preserved
+// verbatim. Stores routing_provider_peer_id, forces openvpn_exit_id
+// to NULL on conflict; client_protocol='wireguard',
+// exit_protocol='wireguard'. Distinct from UpsertManualRoutingRuleWG
+// because that method writes routing_policy='manual' and doesn't
+// touch the client_protocol / exit_protocol columns.
+func (r *WireGuardSQL) UpsertWGRoutingRuleWGExit(ctx context.Context, serverInterfaceID, peerID, providerPeerID int, policy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'wireguard', 'wireguard', true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', updated_at = NOW()
+	`, serverInterfaceID, peerID, providerPeerID, policy)
+	return err
+}
+
+// GetClientNetworkByPeerIDRow migrated from
+// cmd/gateway/websocket_peer_connected_handler.go's
+// triggerCrossProtocolRoutingForWGPeer. SQL preserved verbatim
+// including the COALESCE(wg_interface_ip,
+// SPLIT_PART(allowed_ips, ',', 1)) fallback chain.
+func (r *WireGuardSQL) GetClientNetworkByPeerIDRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(wg_interface_ip, SPLIT_PART(allowed_ips, ',', 1))
+		FROM wireguard_peers WHERE id = $1
+	`, peerID)
+}
