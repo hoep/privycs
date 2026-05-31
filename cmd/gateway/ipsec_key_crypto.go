@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"strings"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -144,8 +145,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 				logger.Warning("[IPSecKeyMigrate] cert %d (agent %s) encrypt skipped: %v", x.id, x.agent, e)
 				continue
 			}
-			if _, e := db.ExecContext(ctx,
-				`UPDATE ipsec_certificates SET private_key_encrypted = $1 WHERE id = $2`, enc, x.id); e == nil {
+			if e := repository.NewIPSecSQL(db).SetCertificateEncryptedPrivateKey(ctx, x.id, enc); e == nil {
 				certCount++
 			}
 		}

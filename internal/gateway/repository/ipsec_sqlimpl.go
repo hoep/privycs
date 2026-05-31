@@ -63,3 +63,15 @@ func (r *IPSecSQL) ListRevokedSerials(ctx context.Context, caID int) ([]string, 
 	}
 	return serials, nil
 }
+
+// SetCertificateEncryptedPrivateKey migrated from
+// cmd/gateway/ipsec_key_crypto.go's encryption migration loop. SQL preserved
+// verbatim. This method does NOT encrypt; the caller is responsible for
+// providing an already-enveloped key blob.
+func (r *IPSecSQL) SetCertificateEncryptedPrivateKey(ctx context.Context, certID int, encryptedKey string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_certificates SET private_key_encrypted = $1 WHERE id = $2`,
+		encryptedKey, certID,
+	)
+	return err
+}

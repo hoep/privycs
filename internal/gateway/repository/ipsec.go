@@ -41,4 +41,11 @@ type IPSecRepository interface {
 	// Scan errors are silently skipped to match the original handler's
 	// behavior.
 	ListRevokedSerials(ctx context.Context, caID int) ([]string, error)
+
+	// SetCertificateEncryptedPrivateKey writes a pre-encrypted private key
+	// blob into the ipsec_certificates row. Used by the at-rest envelope
+	// migration in cmd/gateway/ipsec_key_crypto.go. Callers MUST encrypt
+	// upstream via key_material.go's tolerant accessors -- this repository
+	// does NOT encrypt, it only persists the blob the caller hands it.
+	SetCertificateEncryptedPrivateKey(ctx context.Context, certID int, encryptedKey string) error
 }
