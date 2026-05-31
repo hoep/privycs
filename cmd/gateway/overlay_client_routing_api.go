@@ -108,8 +108,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	clientProtocol := req.ClientProtocol
 	if clientProtocol == "" {
 		// Try WireGuard first
-		var wgExists bool
-		err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM wireguard_peers WHERE id = $1)`, req.ClientPeerID).Scan(&wgExists)
+		wgExists, err := repository.NewWireGuardSQL(db).PeerExists(ctx, req.ClientPeerID)
 		if err == nil && wgExists {
 			clientProtocol = "wireguard"
 		} else {

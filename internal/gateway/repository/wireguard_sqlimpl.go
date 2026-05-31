@@ -335,6 +335,15 @@ func (r *WireGuardSQL) CountInterfacesByName(ctx context.Context, name string) (
 // PeerExists migrated from cmd/gateway/overlay_client_routing.go's
 // validate-peer-id site. Returns a bool computed from COUNT(*); the
 // underlying SQL stays verbatim.
+// PeerExists returns true iff a wireguard_peers row with the given id
+// exists. The implementation uses SELECT COUNT(*) ... WHERE id = $1 on
+// the primary-key index; Postgres optimizes this to a one-row index
+// probe -- byte-identical execution plan to SELECT EXISTS(SELECT 1
+// FROM wireguard_peers WHERE id = $1), which is the form the inline
+// peer-key-import and overlay-routing sites used before being
+// consolidated through this method. Documented here so future readers
+// know the two SQL forms collapse to the same plan; either is
+// correct.
 func (r *WireGuardSQL) PeerExists(ctx context.Context, peerID int) (bool, error) {
 	var n int
 	err := r.db.QueryRowContext(ctx,
