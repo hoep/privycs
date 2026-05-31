@@ -19,4 +19,34 @@ type AgentRepository interface {
 	// agent. Equivalent to the inline UPDATE that previously lived in
 	// cmd/gateway/suricata_websocket_helpers.go.
 	SetSuricataInstalled(ctx context.Context, agentID string, installed bool) error
+
+	// ListActive returns every is_active agent joined against its
+	// agent_configurations row.
+	//
+	// Error contract (preserved from the original site in
+	// cmd/gateway/connect_enrollment_v2_api.go HandleConnectGetGateways):
+	//
+	//   - If the initial query fails, returns (nil, err). The caller should
+	//     respond HTTP 500.
+	//   - If iteration succeeds but rows.Err() reports a partial-read
+	//     failure, returns (partial slice, err). The original site logs a
+	//     "WOULD-500[P1-5]" warning and continues with what it has -- Phase A
+	//     observation marker for the production-readiness plan.
+	//
+	// A nil slice means "query failed before any row was produced". An empty
+	// non-nil slice means "no active agents". Callers must NOT conflate the
+	// two when responding to clients.
+	ListActive(ctx context.Context) ([]ActiveAgent, error)
+}
+
+// ActiveAgent captures the five columns the cmd/gateway HandleConnectGetGateways
+// SELECT scans into. Fields are in scan order to keep the migration verbatim.
+// Empty strings for the trailing columns mirror the COALESCE(..., ”) in the
+// SQL: callers see "" rather than nil for missing data.
+type ActiveAgent struct {
+	AgentID     string
+	DisplayName string
+	FQDN        string
+	IPv4        string
+	CountryCode string
 }

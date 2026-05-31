@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 	qrcode "github.com/skip2/go-qrcode"
@@ -476,21 +477,18 @@ func (g *Gateway) HandleConnectGetGateways(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	db := g.dbManager.GetDB()
-	rows, err := db.QueryContext(ctx, `
-		SELECT a.agent_id, COALESCE(a.display_name, a.agent_id),
-		       COALESCE(ac.public_fqdn, ''), COALESCE(ac.public_ipv4, ''),
-		       COALESCE(ac.country_code, '')
-		FROM agents a
-		LEFT JOIN agent_configurations ac ON ac.agent_id = a.agent_id
-		WHERE a.is_active = true
-		ORDER BY a.display_name
-	`)
-	if err != nil {
+	// SQL behind AgentRepository.ListActive as of Phase 2.2b. The interface
+	// preserves the two-tier error contract the original site had:
+	//   - non-nil err with nil slice -> query failure (respond 500).
+	//   - non-nil err with non-nil slice -> partial-read on rows.Err(),
+	//     log the WOULD-500[P1-5] marker and continue with the partial
+	//     accumulation (Production-readiness Phase A observation).
+	agentRepo := repository.NewAgentSQL(g.dbManager.GetDB())
+	activeAgents, queryErr := agentRepo.ListActive(ctx)
+	if queryErr != nil && activeAgents == nil {
 		respondWithError(w, http.StatusInternalServerError, "failed to query gateways", nil)
 		return
 	}
-	defer rows.Close()
 
 	// Snapshot the set of currently connected agent IDs under the map
 	// lock. Reading g.agents without holding g.agentsMutex races with
@@ -507,11 +505,14 @@ func (g *Gateway) HandleConnectGetGateways(w http.ResponseWriter, r *http.Reques
 	}
 	g.agentsMutex.RUnlock()
 
-	var gateways []ConnectGatewayInfo
-	for rows.Next() {
-		var gw ConnectGatewayInfo
-		if err := rows.Scan(&gw.AgentID, &gw.Name, &gw.FQDN, &gw.IPv4, &gw.CountryCode); err != nil {
-			continue
+	gateways := make([]ConnectGatewayInfo, 0, len(activeAgents))
+	for _, a := range activeAgents {
+		gw := ConnectGatewayInfo{
+			AgentID:     a.AgentID,
+			Name:        a.DisplayName,
+			FQDN:        a.FQDN,
+			IPv4:        a.IPv4,
+			CountryCode: a.CountryCode,
 		}
 		gw.Protocols = g.detectAvailableProtocols(ctx, gw.AgentID)
 		_, gw.IsConnected = connectedAgents[gw.AgentID]
@@ -519,14 +520,14 @@ func (g *Gateway) HandleConnectGetGateways(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Production-readiness finding P1-5 (Iteration 3 Phase A, log-only):
-	// A partial-read error during rows.Next() iteration was previously
-	// silently swallowed and the handler returned whatever it had
-	// accumulated with HTTP 200. WOULD-500 marker lets us observe
-	// whether rows.Err() ever fires under real load. Phase B will
-	// promote this to an actual 500 response.
-	if err := rows.Err(); err != nil {
+	// A partial-read error during rows.Next() iteration is silently
+	// swallowed and the handler returns whatever it accumulated with
+	// HTTP 200. WOULD-500 marker lets us observe whether rows.Err() ever
+	// fires under real load. Phase B will promote this to an actual 500
+	// response.
+	if queryErr != nil {
 		logger.Warning("WOULD-500[P1-5]: HandleConnectGetGateways rows.Err()=%v after returning %d gateways — Phase A observation",
-			err, len(gateways))
+			queryErr, len(gateways))
 	}
 
 	if gateways == nil {

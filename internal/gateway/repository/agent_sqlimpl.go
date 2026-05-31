@@ -32,3 +32,41 @@ func (r *AgentSQL) SetSuricataInstalled(ctx context.Context, agentID string, ins
 	`, installed, time.Now(), agentID)
 	return err
 }
+
+// ListActive is the migrated body from cmd/gateway/connect_enrollment_v2_api.go's
+// HandleConnectGetGateways. The SELECT, COALESCE pattern, JOIN, and ORDER BY
+// are preserved verbatim per the pure-move rule.
+//
+// See AgentRepository.ListActive's interface doc for the two-tier error
+// contract (query failure vs rows.Err partial read).
+func (r *AgentSQL) ListActive(ctx context.Context) ([]ActiveAgent, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT a.agent_id, COALESCE(a.display_name, a.agent_id),
+		       COALESCE(ac.public_fqdn, ''), COALESCE(ac.public_ipv4, ''),
+		       COALESCE(ac.country_code, '')
+		FROM agents a
+		LEFT JOIN agent_configurations ac ON ac.agent_id = a.agent_id
+		WHERE a.is_active = true
+		ORDER BY a.display_name
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ActiveAgent
+	for rows.Next() {
+		var a ActiveAgent
+		if err := rows.Scan(&a.AgentID, &a.DisplayName, &a.FQDN, &a.IPv4, &a.CountryCode); err != nil {
+			// The original site silently `continue`s on scan failure --
+			// preserved here so behavior is identical post-migration.
+			continue
+		}
+		out = append(out, a)
+	}
+	// The original site logs a WOULD-500 warning if rows.Err() is non-nil
+	// after partial iteration. We surface that as the second return value;
+	// the caller is responsible for the log message (it includes a count
+	// that only the caller knows the meaning of).
+	return out, rows.Err()
+}
