@@ -113,15 +113,11 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			clientProtocol = "wireguard"
 		} else {
 			// Check OpenVPN
-			var ovpnExists bool
-			err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM openvpn_clients WHERE id = $1)`, req.ClientPeerID).Scan(&ovpnExists)
-			if err == nil && ovpnExists {
+			if ovpnExists, err := repository.NewOpenVPNSQL(db).ClientExists(ctx, req.ClientPeerID); err == nil && ovpnExists {
 				clientProtocol = "openvpn"
 			} else {
 				// Check IPSec
-				var ipsecExists bool
-				err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM ipsec_connections WHERE id = $1)`, req.ClientPeerID).Scan(&ipsecExists)
-				if err == nil && ipsecExists {
+				if ipsecExists, err := repository.NewIPSecSQL(db).ConnectionExists(ctx, req.ClientPeerID); err == nil && ipsecExists {
 					clientProtocol = "ipsec"
 				}
 			}
@@ -139,26 +135,14 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	// one it finds), but each protocol-specific interface has its own FK to the
 	// correct provider (e.g., IPSec -> WireGuard provider 2939, not OpenVPN 24).
 	if clientProtocol == "ipsec" {
-		var actualProviderID int
-		err := db.QueryRowContext(ctx, `
-			SELECT ii.overlay_provider_interface_id
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
-		`, req.ClientPeerID).Scan(&actualProviderID)
+		actualProviderID, err := repository.NewIPSecSQL(db).GetConnectionProviderInterfaceID(ctx, req.ClientPeerID)
 		if err == nil && actualProviderID > 0 {
 			logger.Debug("SelectExit: Overriding provider_interface_id %d -> %d for IPSec connection %d",
 				req.ProviderInterfaceID, actualProviderID, req.ClientPeerID)
 			req.ProviderInterfaceID = actualProviderID
 		}
 	} else if clientProtocol == "openvpn" {
-		var actualProviderID int
-		err := db.QueryRowContext(ctx, `
-			SELECT oi.overlay_provider_interface_id
-			FROM openvpn_clients oc
-			JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
-			WHERE oc.id = $1 AND oi.overlay_provider_interface_id IS NOT NULL
-		`, req.ClientPeerID).Scan(&actualProviderID)
+		actualProviderID, err := repository.NewOpenVPNSQL(db).GetClientProviderInterfaceID(ctx, req.ClientPeerID)
 		if err == nil && actualProviderID > 0 {
 			logger.Debug("SelectExit: Overriding provider_interface_id %d -> %d for OpenVPN client %d",
 				req.ProviderInterfaceID, actualProviderID, req.ClientPeerID)

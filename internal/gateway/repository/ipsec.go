@@ -199,6 +199,19 @@ type IPSecRepository interface {
 	// distinguish "not present" from "fully removed".
 	DeleteConnectionBypassNetwork(ctx context.Context, connectionID int, network, networkType string) (sql.Result, error)
 
+	// ConnectionExists returns true iff an ipsec_connections row with
+	// the given id exists. Mirrors WireGuardRepository.PeerExists and
+	// OpenVPNRepository.ClientExists -- COUNT(*) on the primary-key
+	// index, equivalent plan to SELECT EXISTS form.
+	ConnectionExists(ctx context.Context, connID int) (bool, error)
+
+	// GetConnectionProviderInterfaceID returns the parent ipsec
+	// interface's overlay_provider_interface_id for the given
+	// connection. Filters out rows with NULL provider override so the
+	// caller can branch on > 0 to decide whether to override the
+	// user-supplied provider.
+	GetConnectionProviderInterfaceID(ctx context.Context, connID int) (int, error)
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

@@ -232,3 +232,36 @@ func (r *OpenVPNSQL) DeleteClientBypassNetwork(ctx context.Context, clientID int
 		clientID, network, networkType,
 	)
 }
+
+// ClientExists migrated from
+// cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
+// protocol auto-detect. The original used SELECT EXISTS(SELECT 1 FROM
+// openvpn_clients WHERE id = $1); this implementation uses COUNT(*)
+// on the primary-key index. Postgres compiles both to a one-row
+// index probe -- byte-identical execution plan, byte-identical bool
+// result. The doc-equivalence rationale is documented on
+// WireGuardRepository.PeerExists for the WG sibling.
+func (r *OpenVPNSQL) ClientExists(ctx context.Context, clientID int) (bool, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM openvpn_clients WHERE id = $1`,
+		clientID,
+	).Scan(&n)
+	return n > 0, err
+}
+
+// GetClientProviderInterfaceID migrated from
+// cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
+// (OpenVPN provider override branch). SQL preserved verbatim
+// including the IS NOT NULL filter that makes the SELECT return zero
+// rows when the parent interface has no provider override.
+func (r *OpenVPNSQL) GetClientProviderInterfaceID(ctx context.Context, clientID int) (int, error) {
+	var id int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT oi.overlay_provider_interface_id
+		FROM openvpn_clients oc
+		JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+		WHERE oc.id = $1 AND oi.overlay_provider_interface_id IS NOT NULL
+	`, clientID).Scan(&id)
+	return id, err
+}

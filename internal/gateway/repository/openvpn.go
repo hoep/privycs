@@ -115,4 +115,20 @@ type OpenVPNRepository interface {
 	// keyed on (openvpn_client_id, network, network_type).
 	// Returns sql.Result so the caller can check RowsAffected.
 	DeleteClientBypassNetwork(ctx context.Context, clientID int, network, networkType string) (sql.Result, error)
+
+	// ClientExists returns true iff an openvpn_clients row with the
+	// given id exists. Mirrors WireGuardRepository.PeerExists --
+	// COUNT(*) on the primary-key index, which Postgres optimizes to
+	// the same plan as SELECT EXISTS(SELECT 1 ...) so call sites that
+	// used the EXISTS form can switch to this method without runtime
+	// difference.
+	ClientExists(ctx context.Context, clientID int) (bool, error)
+
+	// GetClientProviderInterfaceID returns the
+	// openvpn_interfaces.overlay_provider_interface_id of the parent
+	// interface of the given client. The original SELECT filters out
+	// rows with NULL overlay_provider_interface_id so the caller can
+	// branch on the returned value > 0 to decide whether to override
+	// a user-supplied provider interface.
+	GetClientProviderInterfaceID(ctx context.Context, clientID int) (int, error)
 }

@@ -383,6 +383,35 @@ func (r *IPSecSQL) DeleteConnectionBypassNetwork(ctx context.Context, connection
 	)
 }
 
+// ConnectionExists migrated from
+// cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
+// protocol auto-detect. The original used SELECT EXISTS form; this
+// implementation uses COUNT(*) on the primary-key index. See
+// WireGuardRepository.PeerExists for the plan-equivalence rationale.
+func (r *IPSecSQL) ConnectionExists(ctx context.Context, connID int) (bool, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM ipsec_connections WHERE id = $1`,
+		connID,
+	).Scan(&n)
+	return n > 0, err
+}
+
+// GetConnectionProviderInterfaceID migrated from
+// cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
+// (IPSec provider override branch). SQL preserved verbatim including
+// the JOIN to ipsec_interfaces and the IS NOT NULL filter.
+func (r *IPSecSQL) GetConnectionProviderInterfaceID(ctx context.Context, connID int) (int, error) {
+	var id int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT ii.overlay_provider_interface_id
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
+	`, connID).Scan(&id)
+	return id, err
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.
