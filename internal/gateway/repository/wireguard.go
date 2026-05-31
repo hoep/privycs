@@ -476,4 +476,13 @@ type WireGuardRepository interface {
 	// rather than collapsing through a shared scan -- the cast is a
 	// no-op for sql.NullString destinations but the SQL text differs.
 	GetPeerLastSeenAndCountryAsText(ctx context.Context, peerID int) (sql.NullString, sql.NullString, error)
+
+	// SetPeerClientCountryCode persists a fresh GeoIP-derived country
+	// code onto wireguard_peers.client_country_code. Distinct from
+	// SetPeerCountryCode (which writes the country_code column used by
+	// the connect-enrollment registration-time stamp): this method
+	// caches the most recent runtime GeoIP lookup for the cross-
+	// protocol routing engine. The two columns serve different
+	// purposes and must not be conflated.
+	SetPeerClientCountryCode(ctx context.Context, peerID int, country string) error
 }

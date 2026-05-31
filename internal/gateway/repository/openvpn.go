@@ -221,4 +221,41 @@ type OpenVPNRepository interface {
 	// openvpn_overlay_client_peers so it can pick up a stored country
 	// when one exists.
 	GetClientLastSeenAndCountryFromOverlay(ctx context.Context, clientID int) (sql.NullString, sql.NullString, error)
+
+	// GetManualExitFromClientRoutingRuleRow returns *sql.Row for the
+	// COALESCE-and-CASE manual-exit discriminator on
+	// peer_routing_rules keyed on openvpn_client_id. OV-side sibling
+	// of WireGuardRepository.GetManualExitFromRoutingRuleRow with
+	// distinct WHERE clause (openvpn_client_id + client_protocol =
+	// 'openvpn').
+	GetManualExitFromClientRoutingRuleRow(ctx context.Context, clientID int) *sql.Row
+
+	// GetClientLastSeenAndCountryWithStored returns the
+	// (split_part(real_address::text), client_country_code) pair from
+	// openvpn_clients directly (no JOIN). Distinct from
+	// GetClientLastSeenAndCountryFromOverlay which JOINs to
+	// openvpn_overlay_client_peers; the geo-exit selector uses this
+	// direct-table version because the country gets persisted right
+	// on openvpn_clients.
+	GetClientLastSeenAndCountryWithStored(ctx context.Context, clientID int) (sql.NullString, sql.NullString, error)
+
+	// SetClientCountryCode persists a fresh GeoIP-derived country
+	// code onto the openvpn_clients row. Used by selectGeoExitForClient
+	// after a successful lookup so subsequent reads have the value
+	// cached.
+	SetClientCountryCode(ctx context.Context, clientID int, country string) error
+
+	// GetClientGeoNearestExitIDRow returns *sql.Row scanning into a
+	// NullInt64 for the routing_provider_peer_id of an OpenVPN
+	// client's geo_nearest rule. Used by selectGeoExitForClient's
+	// "preserve existing geo route" branch when no current country is
+	// known.
+	GetClientGeoNearestExitIDRow(ctx context.Context, clientID int) *sql.Row
+
+	// GetClientRoundRobinConfigRow returns *sql.Row for the
+	// (round_robin_region, round_robin_interval_seconds) pair from
+	// the peer_routing_rules row keyed on openvpn_client_id. Sister
+	// of WireGuardRepository.GetPeerRoundRobinConfigRow scoped to OV
+	// clients.
+	GetClientRoundRobinConfigRow(ctx context.Context, clientID int) *sql.Row
 }

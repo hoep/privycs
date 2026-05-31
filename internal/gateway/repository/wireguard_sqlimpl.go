@@ -948,6 +948,19 @@ func (r *WireGuardSQL) GetPeerLastSeenAndCountryAsText(ctx context.Context, peer
 	return lastSeenIP, country, err
 }
 
+// SetPeerClientCountryCode migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// selectGeoExitForClient (WG branch UPDATE). SQL preserved verbatim.
+// Writes wireguard_peers.client_country_code (distinct from the
+// country_code column written by SetPeerCountryCode -- see interface
+// doc for the column-purpose distinction).
+func (r *WireGuardSQL) SetPeerClientCountryCode(ctx context.Context, peerID int, country string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET client_country_code = $2 WHERE id = $1
+	`, peerID, country)
+	return err
+}
+
 // HealthyOverlayProviderPeersInRegionRows migrated from
 // cmd/gateway/unified_routing_engine.go's getWireGuardExitsInRegion.
 // SQL preserved verbatim including the array-membership JOIN to

@@ -433,6 +433,80 @@ func (r *OpenVPNSQL) HealthyOverlayExitsRows(ctx context.Context, agentID string
 	`, agentID)
 }
 
+// GetManualExitFromClientRoutingRuleRow migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// selectManualExitForClient (OV branch). SQL preserved verbatim
+// including the client_protocol = 'openvpn' filter that scopes the
+// match to the OV side of the cross-protocol routing schema.
+func (r *OpenVPNSQL) GetManualExitFromClientRoutingRuleRow(ctx context.Context, clientID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(routing_provider_peer_id, openvpn_exit_id) as exit_id,
+			CASE
+				WHEN routing_provider_peer_id IS NOT NULL THEN 'wireguard'
+				WHEN openvpn_exit_id IS NOT NULL THEN 'openvpn'
+				ELSE 'unknown'
+			END as exit_type
+		FROM peer_routing_rules
+		WHERE openvpn_client_id = $1 AND client_protocol = 'openvpn' AND enabled = true
+		LIMIT 1
+	`, clientID)
+}
+
+// GetClientLastSeenAndCountryWithStored migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// selectGeoExitForClient (OV branch direct-table read). SQL preserved
+// verbatim. Distinct from GetClientLastSeenAndCountryFromOverlay
+// because the geo-exit selector reads the country code from
+// openvpn_clients directly (where SetClientCountryCode persists it)
+// rather than the overlay JOIN.
+func (r *OpenVPNSQL) GetClientLastSeenAndCountryWithStored(ctx context.Context, clientID int) (sql.NullString, sql.NullString, error) {
+	var lastSeenIP, country sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT split_part(c.real_address::text, '/', 1),
+		       c.client_country_code
+		FROM openvpn_clients c
+		WHERE c.id = $1
+	`, clientID).Scan(&lastSeenIP, &country)
+	return lastSeenIP, country, err
+}
+
+// SetClientCountryCode migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// selectGeoExitForClient (OV branch UPDATE). SQL preserved verbatim.
+// Fire-and-forget at the call site.
+func (r *OpenVPNSQL) SetClientCountryCode(ctx context.Context, clientID int, country string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_clients SET client_country_code = $2 WHERE id = $1
+	`, clientID, country)
+	return err
+}
+
+// GetClientGeoNearestExitIDRow migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// selectGeoExitForClient "preserve existing geo route" branch. SQL
+// preserved verbatim including the routing_policy = 'geo_nearest'
+// literal that scopes the lookup.
+func (r *OpenVPNSQL) GetClientGeoNearestExitIDRow(ctx context.Context, clientID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT routing_provider_peer_id FROM peer_routing_rules
+		WHERE openvpn_client_id = $1 AND routing_policy = 'geo_nearest'
+	`, clientID)
+}
+
+// GetClientRoundRobinConfigRow migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// selectRoundRobinExitForClient (OV branch). SQL preserved verbatim
+// including the client_protocol = 'openvpn' filter.
+func (r *OpenVPNSQL) GetClientRoundRobinConfigRow(ctx context.Context, clientID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT round_robin_region, round_robin_interval_seconds
+		FROM peer_routing_rules
+		WHERE openvpn_client_id = $1 AND client_protocol = 'openvpn' AND enabled = true
+		LIMIT 1
+	`, clientID)
+}
+
 // GetClientLastSeenAndCountryFromOverlay migrated from
 // cmd/gateway/unified_routing_engine_cross_protocol.go's
 // getClientCountryForCrossProtocol (OpenVPN branch). SQL preserved

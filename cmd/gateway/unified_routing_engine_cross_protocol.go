@@ -241,36 +241,13 @@ func (e *UnifiedRoutingEngine) selectManualExitForClient(
 	var exitType string
 
 	// Query based on client protocol
-	var query string
+	var row *sql.Row
 	if clientProtocol == ClientProtocolWireGuard {
-		query = `
-			SELECT
-				COALESCE(routing_provider_peer_id, openvpn_exit_id) as exit_id,
-				CASE
-					WHEN routing_provider_peer_id IS NOT NULL THEN 'wireguard'
-					WHEN openvpn_exit_id IS NOT NULL THEN 'openvpn'
-					ELSE 'unknown'
-				END as exit_type
-			FROM peer_routing_rules
-			WHERE peer_id = $1 AND enabled = true
-			LIMIT 1
-		`
+		row = repository.NewWireGuardSQL(db).GetManualExitFromRoutingRuleRow(ctx, clientID)
 	} else {
-		query = `
-			SELECT
-				COALESCE(routing_provider_peer_id, openvpn_exit_id) as exit_id,
-				CASE
-					WHEN routing_provider_peer_id IS NOT NULL THEN 'wireguard'
-					WHEN openvpn_exit_id IS NOT NULL THEN 'openvpn'
-					ELSE 'unknown'
-				END as exit_type
-			FROM peer_routing_rules
-			WHERE openvpn_client_id = $1 AND client_protocol = 'openvpn' AND enabled = true
-			LIMIT 1
-		`
+		row = repository.NewOpenVPNSQL(db).GetManualExitFromClientRoutingRuleRow(ctx, clientID)
 	}
-
-	err := db.QueryRowContext(ctx, query, clientID).Scan(&exitID, &exitType)
+	err := row.Scan(&exitID, &exitType)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("no manual exit assigned for %s client %d", clientProtocol, clientID)
 	}
@@ -301,21 +278,14 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 	// Get client's location based on protocol
 	// Note: Both last_seen_ip (WireGuard) and real_address (OpenVPN) are INET type
 	// Explicit TEXT cast ensures consistent string conversion for GeoIP lookup
-	var query string
+	var err error
 	if clientProtocol == ClientProtocolWireGuard {
-		query = `SELECT last_seen_ip::text, client_country_code FROM wireguard_peers WHERE id = $1`
+		lastSeenIP, storedCountry, err = repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountryAsText(ctx, clientID)
 	} else {
 		// For OpenVPN: real_address may include CIDR suffix, use split_part to extract IP
 		// Country code stored directly on openvpn_clients table
-		query = `
-			SELECT split_part(c.real_address::text, '/', 1),
-			       c.client_country_code
-			FROM openvpn_clients c
-			WHERE c.id = $1
-		`
+		lastSeenIP, storedCountry, err = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountryWithStored(ctx, clientID)
 	}
-
-	err := db.QueryRowContext(ctx, query, clientID).Scan(&lastSeenIP, &storedCountry)
 	if err != nil && err != sql.ErrNoRows {
 		return nil, fmt.Errorf("failed to get client info: %w", err)
 	}
@@ -335,13 +305,9 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 			// Persist country code for future fallback
 			if country != "" {
 				if clientProtocol == ClientProtocolWireGuard {
-					_, _ = db.ExecContext(ctx, `
-						UPDATE wireguard_peers SET client_country_code = $2 WHERE id = $1
-					`, clientID, country)
+					_ = repository.NewWireGuardSQL(db).SetPeerClientCountryCode(ctx, clientID, country)
 				} else {
-					_, _ = db.ExecContext(ctx, `
-						UPDATE openvpn_clients SET client_country_code = $2 WHERE id = $1
-					`, clientID, country)
+					_ = repository.NewOpenVPNSQL(db).SetClientCountryCode(ctx, clientID, country)
 				}
 			}
 		} else {
@@ -369,10 +335,7 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 	// geo-matched route - don't overwrite a good route with a fallback
 	if country == "" {
 		var existingExitID sql.NullInt64
-		_ = db.QueryRowContext(ctx, `
-			SELECT routing_provider_peer_id FROM peer_routing_rules
-			WHERE openvpn_client_id = $1 AND routing_policy = 'geo_nearest'
-		`, clientID).Scan(&existingExitID)
+		_ = repository.NewOpenVPNSQL(db).GetClientGeoNearestExitIDRow(ctx, clientID).Scan(&existingExitID)
 		if existingExitID.Valid && existingExitID.Int64 > 0 {
 			// Client already has a geo route, return that exit instead of overwriting with fallback
 			exitDetails, exErr := e.getWireGuardExitDetails(ctx, int(existingExitID.Int64), "preserved existing geo route")
@@ -409,24 +372,13 @@ func (e *UnifiedRoutingEngine) selectRoundRobinExitForClient(
 	var intervalSeconds sql.NullInt64
 
 	// Get round robin config
-	var query string
+	var row *sql.Row
 	if clientProtocol == ClientProtocolWireGuard {
-		query = `
-			SELECT round_robin_region, round_robin_interval_seconds
-			FROM peer_routing_rules
-			WHERE peer_id = $1 AND enabled = true
-			LIMIT 1
-		`
+		row = repository.NewWireGuardSQL(db).GetPeerRoundRobinConfigRow(ctx, clientID)
 	} else {
-		query = `
-			SELECT round_robin_region, round_robin_interval_seconds
-			FROM peer_routing_rules
-			WHERE openvpn_client_id = $1 AND client_protocol = 'openvpn' AND enabled = true
-			LIMIT 1
-		`
+		row = repository.NewOpenVPNSQL(db).GetClientRoundRobinConfigRow(ctx, clientID)
 	}
-
-	err := db.QueryRowContext(ctx, query, clientID).Scan(&region, &intervalSeconds)
+	err := row.Scan(&region, &intervalSeconds)
 	if err == sql.ErrNoRows {
 		region.String = "europe"
 		region.Valid = true
