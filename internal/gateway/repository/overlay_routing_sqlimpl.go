@@ -195,6 +195,157 @@ func (r *OverlayRoutingSQL) AvailableExitsForInterfaceWithRegionRows(ctx context
 	`, providerInterfaceID)
 }
 
+// UnifiedInterfacePoolExitsRows migrated from
+// cmd/gateway/unified_routing_engine.go's getExitsFromInterfacePool.
+// SQL preserved verbatim. This is the 3-part UNION ALL that drives
+// the unified exit pool, projecting a single 15-column shape across:
+//
+//  1. Explicit pool exits from overlay_provider_interface_exits with
+//     per-protocol CASE projection.
+//  2. Implicit WireGuard exits via wireguard_interfaces.
+//     overlay_provider_interface_id (for WG client interfaces).
+//  3. Implicit WireGuard exits via openvpn_interfaces.
+//     overlay_provider_interface_id (for OV client interfaces).
+//
+// The id::VARCHAR(36) casts preserve a subtle schema-level constraint:
+// overlay_provider_interface_exits.exit_id is text-typed for cross-
+// protocol uniformity, while the protocol-owned exit tables use
+// integer ids.
+//
+// The "ELSE 1400" branch in the overlay_mtu CASE preserves a 1400-
+// default MTU for non-WireGuard pool exits (OpenVPN exits don't
+// expose an interface MTU column).
+func (r *OverlayRoutingSQL) UnifiedInterfacePoolExitsRows(ctx context.Context, clientInterfaceID, clientVPNType interface{}) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		-- Part 1: Explicit exits from overlay_provider_interface_exits table
+		SELECT
+			a.exit_id,
+			a.exit_vpn_type,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.peer_name
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.exit_name
+			END AS exit_name,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wp.provider_country_code, wp.country_code)
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.country_code
+			END AS country_code,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.provider_city
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.city
+			END AS city,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.latency_ms
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.latency_ms::FLOAT
+			END AS latency_ms,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.health_status
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.health_status
+			END AS health_status,
+			COALESCE(a.priority, 100) as priority,
+			COALESCE(a.weight, 100) as weight,
+			CASE
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.network_namespace
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.network_namespace
+			END AS namespace,
+			CASE
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_host
+				WHEN a.exit_vpn_type = 'wireguard' THEN NULL
+			END AS veth_host,
+			CASE
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_namespace
+				WHEN a.exit_vpn_type = 'wireguard' THEN NULL
+			END AS veth_namespace,
+			CASE
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_subnet
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.overlay_veth_subnet::TEXT
+			END AS veth_subnet,
+			CASE
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.tunnel_ip
+				WHEN a.exit_vpn_type = 'wireguard' THEN NULL
+			END AS tunnel_ip,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wi.mtu, 1420)
+				ELSE 1400
+			END AS overlay_mtu
+		FROM overlay_provider_interface_exits a
+		LEFT JOIN wireguard_peers wp ON a.exit_vpn_type = 'wireguard' AND a.exit_id = wp.id::VARCHAR(36)
+		LEFT JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+		LEFT JOIN openvpn_overlay_exits oe ON a.exit_vpn_type = 'openvpn' AND a.exit_id = oe.id::VARCHAR(36)
+		WHERE a.interface_id = $1
+		  AND a.interface_vpn_type = $2
+		  AND a.enabled = true
+		  AND (
+		    (a.exit_vpn_type = 'wireguard' AND wp.is_connected = true AND wp.health_status IN ('healthy', 'unknown') AND COALESCE(wp.dns_only, false) = false)
+		    OR
+		    (a.exit_vpn_type = 'openvpn' AND oe.is_active = true AND oe.health_status IN ('healthy', 'degraded') AND COALESCE(oe.dns_only, false) = false)
+		  )
+
+		UNION ALL
+
+		-- Part 2: Implicit WireGuard exits from overlay_provider_interface_id (for WireGuard client interfaces)
+		SELECT
+			wp.id::VARCHAR(36) AS exit_id,
+			'wireguard'::VARCHAR(20) AS exit_vpn_type,
+			wp.peer_name AS exit_name,
+			COALESCE(wp.provider_country_code, wp.country_code) AS country_code,
+			wp.provider_city AS city,
+			wp.latency_ms,
+			wp.health_status,
+			50 AS priority,  -- Higher priority (lower number) for native WireGuard exits
+			100 AS weight,
+			wp.network_namespace AS namespace,
+			NULL AS veth_host,
+			NULL AS veth_namespace,
+			wp.overlay_veth_subnet::TEXT AS veth_subnet,
+			NULL AS tunnel_ip,
+			COALESCE(provider_if.mtu, 1420) AS overlay_mtu
+		FROM wireguard_interfaces client_if
+		JOIN wireguard_peers wp ON wp.interface_id = client_if.overlay_provider_interface_id
+		JOIN wireguard_interfaces provider_if ON wp.interface_id = provider_if.id
+		WHERE client_if.id = $1
+		  AND $2 = 'wireguard'
+		  AND client_if.overlay_provider_interface_id IS NOT NULL
+		  AND wp.is_connected = true
+		  AND wp.health_status IN ('healthy', 'unknown')
+		  AND wp.latency_ms IS NOT NULL
+		  AND wp.latency_ms > 0
+		  AND COALESCE(wp.dns_only, false) = false
+
+		UNION ALL
+
+		-- Part 3: Implicit WireGuard exits from overlay_provider_interface_id (for OpenVPN client interfaces)
+		SELECT
+			wp.id::VARCHAR(36) AS exit_id,
+			'wireguard'::VARCHAR(20) AS exit_vpn_type,
+			wp.peer_name AS exit_name,
+			COALESCE(wp.provider_country_code, wp.country_code) AS country_code,
+			wp.provider_city AS city,
+			wp.latency_ms,
+			wp.health_status,
+			50 AS priority,  -- Higher priority for native WireGuard exits
+			100 AS weight,
+			wp.network_namespace AS namespace,
+			NULL AS veth_host,
+			NULL AS veth_namespace,
+			wp.overlay_veth_subnet::TEXT AS veth_subnet,
+			NULL AS tunnel_ip,
+			COALESCE(provider_if.mtu, 1420) AS overlay_mtu
+		FROM openvpn_interfaces client_if
+		JOIN wireguard_peers wp ON wp.interface_id = client_if.overlay_provider_interface_id
+		JOIN wireguard_interfaces provider_if ON wp.interface_id = provider_if.id
+		WHERE client_if.id = $1
+		  AND $2 = 'openvpn'
+		  AND client_if.overlay_provider_interface_id IS NOT NULL
+		  AND wp.is_connected = true
+		  AND wp.health_status IN ('healthy', 'unknown')
+		  AND wp.latency_ms IS NOT NULL
+		  AND wp.latency_ms > 0
+		  AND COALESCE(wp.dns_only, false) = false
+
+		ORDER BY priority ASC, latency_ms ASC NULLS LAST
+	`, clientInterfaceID, clientVPNType)
+}
+
 // AvailableRegionsWithExitCountRows migrated from
 // cmd/gateway/overlay_client_routing.go's GetAvailableRegions. SQL
 // preserved verbatim including the three "OR ... IS NULL" clauses

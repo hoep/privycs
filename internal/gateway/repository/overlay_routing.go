@@ -83,4 +83,24 @@ type OverlayRoutingRepository interface {
 	// Pattern-D row-handoff: caller scans (region_code, region_name,
 	// exit_count).
 	AvailableRegionsWithExitCountRows(ctx context.Context, providerInterfaceID int) (*sql.Rows, error)
+
+	// UnifiedInterfacePoolExitsRows returns *sql.Rows for the
+	// 3-part UNION ALL pool query in
+	// UnifiedRoutingEngine.getExitsFromInterfacePool. The three
+	// branches:
+	//
+	//   1. Explicit exits from overlay_provider_interface_exits with
+	//      cross-protocol CASE projection (15 cols including
+	//      overlay_mtu).
+	//   2. Implicit WireGuard exits from
+	//      wireguard_interfaces.overlay_provider_interface_id (for
+	//      WG client interfaces).
+	//   3. Implicit WireGuard exits from
+	//      openvpn_interfaces.overlay_provider_interface_id (for OV
+	//      client interfaces).
+	//
+	// All three branches project the same 15-column shape so the
+	// UNION ALL works. Pattern-D row-handoff: caller scans into
+	// UnifiedPoolExit which lives in package main.
+	UnifiedInterfacePoolExitsRows(ctx context.Context, clientInterfaceID, clientVPNType interface{}) (*sql.Rows, error)
 }

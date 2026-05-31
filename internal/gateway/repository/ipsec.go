@@ -383,6 +383,17 @@ type IPSecRepository interface {
 	// goroutine created the row"; the caller logs and falls through.
 	InsertAutoRoutingRuleRow(ctx context.Context, serverInterfaceID, connID, exitPeerID int, policy string) *sql.Row
 
+	// HealthyOverlayExitsRows returns *sql.Rows for the multi-row
+	// "healthy IPSec overlay exits for an agent" query. Filter:
+	// active + healthy/degraded. Pattern-D row-handoff.
+	HealthyOverlayExitsRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
+	// AllOverlayExitsForUIRows returns *sql.Rows for every IPSec
+	// overlay exit on an agent (no health filter). Strict contract:
+	// do NOT call from auto-selection paths -- the UI-only counterpart
+	// to HealthyOverlayExitsRows.
+	AllOverlayExitsForUIRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

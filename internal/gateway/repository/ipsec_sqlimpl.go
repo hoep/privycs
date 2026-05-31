@@ -786,6 +786,49 @@ func (r *IPSecSQL) InsertAutoRoutingRuleRow(ctx context.Context, serverInterface
 	`, serverInterfaceID, connID, exitPeerID, policy)
 }
 
+// HealthyOverlayExitsRows migrated from
+// cmd/gateway/unified_routing_engine.go's getHealthyIPSecExits. SQL
+// preserved verbatim including:
+//   - The is_active = true + health_status IN healthy/degraded filter
+//     pair
+//   - The ORDER BY COALESCE(latency_ms, 999999) -- a NULL latency
+//     sorts to the end (as if it were the worst measurement) rather
+//     than NULLS LAST, which is a deliberate choice for IPSec where
+//     latency is reported by the SA monitor (a NULL means "never
+//     measured", treated as max latency).
+func (r *IPSecSQL) HealthyOverlayExitsRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT e.id, e.exit_name, e.provider_id, e.country_code, e.city,
+		       e.latency_ms, e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
+		       e.is_active, e.health_status
+		FROM ipsec_overlay_exits e
+		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
+		WHERE p.agent_id = $1
+		  AND e.is_active = true
+		  AND e.health_status IN ('healthy', 'degraded')
+		ORDER BY COALESCE(e.latency_ms, 999999)
+	`, agentID)
+}
+
+// AllOverlayExitsForUIRows migrated from
+// cmd/gateway/unified_routing_engine.go's getAllIPSecExitsForUI. SQL
+// preserved verbatim. No health/active filter -- the UI dropdown
+// shows every exit. IPSec overlays have no dns_only concept (the
+// engine note clarifies this) so the COALESCE on is_active is the
+// only nullable handler. Strict contract: do NOT call from auto-
+// selection paths.
+func (r *IPSecSQL) AllOverlayExitsForUIRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT e.id, e.exit_name, e.provider_id, e.country_code, e.city,
+		       e.latency_ms, e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
+		       COALESCE(e.is_active, false), e.health_status
+		FROM ipsec_overlay_exits e
+		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
+		WHERE p.agent_id = $1
+		ORDER BY e.exit_name ASC
+	`, agentID)
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.
