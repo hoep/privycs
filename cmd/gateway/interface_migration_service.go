@@ -1783,7 +1783,7 @@ func (ms *MigrationService) deployIPSecToAgent(ctx context.Context, db *sql.DB, 
 	if err := ms.gateway.deployIPSecInterfaceToAgent(ctx, interfaceID); err != nil {
 		return err
 	}
-	_, _ = db.ExecContext(ctx, `UPDATE ipsec_interfaces SET status = 'active', is_running = true WHERE id = $1`, interfaceID)
+	_ = repository.NewIPSecSQL(db).SetInterfaceActiveAndRunning(ctx, interfaceID)
 	return nil
 }
 
@@ -2288,7 +2288,7 @@ func (ms *MigrationService) cleanupSource(ctx context.Context, db *sql.DB, req M
 			ms.gateway.sendCommandToAgent(agent, "openvpn_stop", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "openvpn_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		case "ipsec":
-			_ = db.QueryRowContext(ctx, `SELECT interface_name FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			name, _ = repository.NewIPSecSQL(db).GetInterfaceNameByID(ctx, req.InterfaceID)
 			ms.gateway.sendCommandToAgent(agent, "ipsec_stop_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "ipsec_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		}

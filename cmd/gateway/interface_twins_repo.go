@@ -174,8 +174,7 @@ func resolveIPSecConnInterface(ctx context.Context, db *sql.DB, connID int) int 
 	if db == nil || connID == 0 {
 		return 0
 	}
-	var ifID int
-	_ = db.QueryRowContext(ctx, `SELECT interface_id FROM ipsec_connections WHERE id = $1`, connID).Scan(&ifID)
+	ifID, _ := repository.NewIPSecSQL(db).GetConnectionInterfaceID(ctx, connID)
 	return ifID
 }
 

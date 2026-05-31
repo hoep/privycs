@@ -183,9 +183,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			`, req.ClientPeerID).Scan(&clientInterfaceID)
 		} else if clientProtocol == "ipsec" {
 			// Get the IPSec interface the connection belongs to
-			_ = db.QueryRowContext(ctx, `
-				SELECT interface_id FROM ipsec_connections WHERE id = $1
-			`, req.ClientPeerID).Scan(&clientInterfaceID)
+			clientInterfaceID, _ = repository.NewIPSecSQL(db).GetConnectionInterfaceID(ctx, req.ClientPeerID)
 		}
 	}
 

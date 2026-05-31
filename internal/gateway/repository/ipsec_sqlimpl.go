@@ -147,6 +147,39 @@ func (r *IPSecSQL) GetConnectionRemoteCertID(ctx context.Context, connID int) (i
 	return certID, err
 }
 
+// GetConnectionInterfaceID migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim.
+func (r *IPSecSQL) GetConnectionInterfaceID(ctx context.Context, connID int) (int, error) {
+	var ifID int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT interface_id FROM ipsec_connections WHERE id = $1`,
+		connID,
+	).Scan(&ifID)
+	return ifID, err
+}
+
+// GetInterfaceNameByID migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim.
+func (r *IPSecSQL) GetInterfaceNameByID(ctx context.Context, ifaceID int) (string, error) {
+	var name string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT interface_name FROM ipsec_interfaces WHERE id = $1`,
+		ifaceID,
+	).Scan(&name)
+	return name, err
+}
+
+// SetInterfaceActiveAndRunning migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim
+// including the combined SET clause.
+func (r *IPSecSQL) SetInterfaceActiveAndRunning(ctx context.Context, ifaceID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_interfaces SET status = 'active', is_running = true WHERE id = $1`,
+		ifaceID,
+	)
+	return err
+}
+
 // GetLatestClientCertForConnection migrated from
 // cmd/gateway/ipsec_rename_cert_reissue.go. SQL preserved verbatim. The
 // same JOIN chain is duplicated in ipsec_mobile_profiles_api.go and could

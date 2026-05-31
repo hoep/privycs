@@ -90,6 +90,17 @@ type IPSecRepository interface {
 	// link via manual cleanup or schema drift.
 	GetLatestClientCertForConnection(ctx context.Context, connID int) (int, error)
 
+	// GetConnectionInterfaceID returns ipsec_connections.interface_id.
+	GetConnectionInterfaceID(ctx context.Context, connID int) (int, error)
+
+	// GetInterfaceNameByID returns ipsec_interfaces.interface_name.
+	GetInterfaceNameByID(ctx context.Context, ifaceID int) (string, error)
+
+	// SetInterfaceActiveAndRunning sets status = 'active' AND
+	// is_running = true on an ipsec_interfaces row. Used by the migration
+	// service after a successful IPSec deploy.
+	SetInterfaceActiveAndRunning(ctx context.Context, ifaceID int) error
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the
