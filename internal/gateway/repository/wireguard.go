@@ -907,4 +907,56 @@ type WireGuardRepository interface {
 	// hostname/os/arch/enrolled_via columns are copied verbatim
 	// from the source. ON CONFLICT (peer_id) DO NOTHING.
 	CopyConnectClientCredentials(ctx context.Context, newPeerID, srcPeerID int, newJWTSecret string) error
+
+	// GetPeerForNamespaceActivationRow returns *sql.Row with the
+	// 12-col projection used by ActivatePeerNamespace. Joins
+	// wireguard_peers to wireguard_interfaces for interface-level
+	// dns + mtu defaults. The COALESCE chain on private_key_encrypted
+	// is the source's "peer's key first, fall back to interface key"
+	// pattern preserved verbatim; same for provider_country_code +
+	// persistent_keepalive defaults.
+	GetPeerForNamespaceActivationRow(ctx context.Context, peerID, interfaceID int) *sql.Row
+
+	// SetPeerNamespaceActive marks an overlay-provider peer as
+	// active in a given namespace. Used by ActivatePeerNamespace
+	// after the agent confirms the namespace creation + WireGuard
+	// start.
+	SetPeerNamespaceActive(ctx context.Context, namespace string, peerID int) error
+
+	// ClearPeerNamespaceInactive marks a previously-active peer
+	// as inactive and clears the namespace pointer. Used by
+	// DeactivatePeerNamespace.
+	ClearPeerNamespaceInactive(ctx context.Context, peerID int) error
+
+	// ListRoutingInterfacesByProviderPeerRows returns *sql.Rows
+	// with the single-col interface_name projection for the
+	// DISTINCT set of server interfaces routing through a given
+	// provider peer. Used by getRoutingInterfaces.
+	ListRoutingInterfacesByProviderPeerRows(ctx context.Context, providerPeerID int) (*sql.Rows, error)
+
+	// ListActiveOverlayProviderNamespacesRows returns *sql.Rows
+	// with the single-col network_namespace projection for all
+	// active overlay-provider peers. Used by
+	// ListActiveNamespacesFromDB.
+	ListActiveOverlayProviderNamespacesRows(ctx context.Context) (*sql.Rows, error)
+
+	// CleanupOrphanedNamespacesForUnhealthyPeers clears the
+	// network_namespace column for any peer whose health_status is
+	// not 'healthy' but still carries a non-NULL namespace pointer.
+	// Used by CleanupOrphanedNamespaces. Agent-side cleanup happens
+	// separately via the namespace-delete WS command.
+	CleanupOrphanedNamespacesForUnhealthyPeers(ctx context.Context) error
+
+	// ListOverlayPeersWithActiveNamespaceByAgentRows returns
+	// *sql.Rows with the 3-col (id, peer_name, network_namespace)
+	// projection for overlay-provider peers on a given agent that
+	// have an active namespace. Used by SyncOverlayPeerStatus.
+	ListOverlayPeersWithActiveNamespaceByAgentRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
+	// TouchPeerLastHandshake refreshes wireguard_peers.last_handshake
+	// = NOW() for a given peer. Used by SyncOverlayPeerStatus when
+	// the agent reports the namespace's WG interface is up.
+	// DirectHealthChecker owns is_connected / health_status so this
+	// method deliberately does NOT touch those columns.
+	TouchPeerLastHandshake(ctx context.Context, peerID int) error
 }

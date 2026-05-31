@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -61,22 +62,14 @@ func (m *OverlayNamespaceManager) sendAgentCommand(ctx context.Context, agentID,
 
 // getAgentIDForInterface gets the agent ID for a given interface
 func (m *OverlayNamespaceManager) getAgentIDForInterface(ctx context.Context, interfaceID int) (string, error) {
-	db := m.getDB()
-
-	var agentID sql.NullString
-	err := db.QueryRowContext(ctx, `
-		SELECT agent_id FROM wireguard_interfaces WHERE id = $1
-	`, interfaceID).Scan(&agentID)
-
+	agentID, err := repository.NewWireGuardSQL(m.getDB()).GetInterfaceAgentID(ctx, interfaceID)
 	if err != nil {
 		return "", fmt.Errorf("failed to get agent_id for interface %d: %w", interfaceID, err)
 	}
-
-	if !agentID.Valid || agentID.String == "" {
+	if agentID == "" {
 		return "", fmt.Errorf("no agent_id set for interface %d", interfaceID)
 	}
-
-	return agentID.String, nil
+	return agentID, nil
 }
 
 // CreateNamespaceViaAgent creates a namespace via agent WebSocket command
@@ -213,24 +206,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	var peerPublicKey, peerEndpoint sql.NullString
 	var presharedKey sql.NullString
 	var keepalive sql.NullInt64
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.peer_name,
-			p.endpoint,
-			COALESCE(p.provider_country_code, p.country_code),
-			COALESCE(NULLIF(p.private_key_encrypted, ''), i.private_key_encrypted),
-			p.wg_interface_ip,
-			p.allowed_ips,
-			i.dns,
-			i.mtu,
-			p.public_key,
-			p.endpoint,
-			p.preshared_key_encrypted,
-			COALESCE(p.persistent_keepalive, 25)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1 AND p.interface_id = $2
-	`, peerID, interfaceID).Scan(
+	err := repository.NewWireGuardSQL(db).GetPeerForNamespaceActivationRow(ctx, peerID, interfaceID).Scan(
 		&peerName, &endpoint, &countryCode,
 		&privateKey, &wgInterfaceIP, &allowedIPs, &dns, &mtu,
 		&peerPublicKey, &peerEndpoint, &presharedKey, &keepalive,
@@ -330,11 +306,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 
 	// Update namespace and set peer as active in database
 	nsName := fmt.Sprintf("ns-%s", peerNameStr)
-	_, _ = db.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET network_namespace = $1, is_active = true, health_status = 'healthy', last_health_check = NOW()
-		WHERE id = $2
-	`, nsName, peerID)
+	_ = repository.NewWireGuardSQL(db).SetPeerNamespaceActive(ctx, nsName, peerID)
 
 	logger.Info("Successfully activated peer %s in namespace %s via agent %s", peerNameStr, nsName, agentID)
 	return nil
@@ -427,14 +399,7 @@ func (m *OverlayNamespaceManager) getRoutingInterfaces(ctx context.Context, peer
 
 	// Query peer_routing_rules table to find which server interfaces link to this provider peer
 	// Uses new routing_provider_peer_id column
-	rows, err := db.QueryContext(ctx, `
-		SELECT DISTINCT wi.interface_name
-		FROM peer_routing_rules prr
-		JOIN wireguard_interfaces wi ON prr.server_interface_id = wi.id
-		WHERE prr.routing_provider_peer_id = $1
-		  AND prr.enabled = true
-		ORDER BY wi.interface_name
-	`, peerID)
+	rows, err := repository.NewWireGuardSQL(db).ListRoutingInterfacesByProviderPeerRows(ctx, peerID)
 
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
@@ -463,20 +428,13 @@ func (m *OverlayNamespaceManager) DeactivatePeerNamespace(
 	db := m.getDB()
 
 	// Get peer name for namespace naming
-	var peerName sql.NullString
-	err := db.QueryRowContext(ctx, `
-		SELECT peer_name FROM wireguard_peers WHERE id = $1
-	`, peerID).Scan(&peerName)
-
+	peerNameStr, err := repository.NewWireGuardSQL(db).GetPeerName(ctx, peerID)
 	if err != nil {
 		return fmt.Errorf("failed to get peer name: %w", err)
 	}
-
-	if !peerName.Valid || peerName.String == "" {
+	if peerNameStr == "" {
 		return fmt.Errorf("peer_name is required for namespace deactivation")
 	}
-
-	peerNameStr := peerName.String
 
 	// Get agent ID for this interface
 	agentID, err := m.getAgentIDForInterface(ctx, interfaceID)
@@ -493,11 +451,7 @@ func (m *OverlayNamespaceManager) DeactivatePeerNamespace(
 	}
 
 	// Clear namespace and set peer as inactive in database
-	_, _ = db.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET network_namespace = NULL, is_active = false, health_status = 'inactive'
-		WHERE id = $1
-	`, peerID)
+	_ = repository.NewWireGuardSQL(db).ClearPeerNamespaceInactive(ctx, peerID)
 
 	logger.Info("Successfully deactivated peer %s", peerNameStr)
 	return nil
@@ -508,15 +462,7 @@ func (m *OverlayNamespaceManager) DeactivatePeerNamespace(
 func (m *OverlayNamespaceManager) ListActiveNamespacesFromDB(ctx context.Context) ([]string, error) {
 	db := m.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT p.network_namespace
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.network_namespace IS NOT NULL
-		  AND p.network_namespace != ''
-		  AND i.interface_role = 'overlay_providers'
-		ORDER BY p.network_namespace
-	`)
+	rows, err := repository.NewWireGuardSQL(db).ListActiveOverlayProviderNamespacesRows(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query namespaces: %w", err)
 	}
@@ -540,12 +486,7 @@ func (m *OverlayNamespaceManager) CleanupOrphanedNamespaces(ctx context.Context)
 	db := m.getDB()
 
 	// Clear namespace field for unhealthy peers
-	_, err := db.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET network_namespace = NULL
-		WHERE network_namespace IS NOT NULL
-		  AND health_status != 'healthy'
-	`)
+	err := repository.NewWireGuardSQL(db).CleanupOrphanedNamespacesForUnhealthyPeers(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to cleanup orphaned namespaces: %w", err)
 	}
@@ -560,15 +501,7 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 	db := m.getDB()
 
 	// Get overlay peers with active namespaces for this agent
-	rows, err := db.QueryContext(ctx, `
-		SELECT p.id, p.peer_name, p.network_namespace
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		  AND p.network_namespace IS NOT NULL
-		  AND p.network_namespace != ''
-	`, agentID)
+	rows, err := repository.NewWireGuardSQL(db).ListOverlayPeersWithActiveNamespaceByAgentRows(ctx, agentID)
 	if err != nil {
 		return fmt.Errorf("failed to query overlay peers: %w", err)
 	}
@@ -604,11 +537,7 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 		// DirectHealthChecker is the SOLE source of truth for overlay peer connection status
 		// We only update last_handshake here for tracking purposes (not is_connected)
 		if status.InterfaceUp {
-			_, _ = db.ExecContext(ctx, `
-				UPDATE wireguard_peers
-				SET last_handshake = NOW()
-				WHERE id = $1
-			`, peer.ID)
+			_ = repository.NewWireGuardSQL(db).TouchPeerLastHandshake(ctx, peer.ID)
 		}
 		// For down interfaces, don't update anything - let DirectHealthChecker handle it
 

@@ -2103,3 +2103,130 @@ func (r *WireGuardSQL) CopyConnectClientCredentials(ctx context.Context, newPeer
 		newPeerID, srcPeerID, newJWTSecret)
 	return err
 }
+
+// GetPeerForNamespaceActivationRow migrated from
+// cmd/gateway/overlay_namespace_manager.go's ActivatePeerNamespace
+// initial load. SQL preserved verbatim including the COALESCE
+// chains on country and private_key (peer-first fallback to
+// interface-level) and the COALESCE-default on persistent_keepalive.
+func (r *WireGuardSQL) GetPeerForNamespaceActivationRow(ctx context.Context, peerID, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.peer_name,
+			p.endpoint,
+			COALESCE(p.provider_country_code, p.country_code),
+			COALESCE(NULLIF(p.private_key_encrypted, ''), i.private_key_encrypted),
+			p.wg_interface_ip,
+			p.allowed_ips,
+			i.dns,
+			i.mtu,
+			p.public_key,
+			p.endpoint,
+			p.preshared_key_encrypted,
+			COALESCE(p.persistent_keepalive, 25)
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1 AND p.interface_id = $2
+	`, peerID, interfaceID)
+}
+
+// SetPeerNamespaceActive migrated from
+// cmd/gateway/overlay_namespace_manager.go's ActivatePeerNamespace
+// post-activation UPDATE. SQL preserved verbatim including the
+// is_active=true + health_status='healthy' + last_health_check=NOW()
+// stamps.
+func (r *WireGuardSQL) SetPeerNamespaceActive(ctx context.Context, namespace string, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET network_namespace = $1, is_active = true, health_status = 'healthy', last_health_check = NOW()
+		WHERE id = $2
+	`, namespace, peerID)
+	return err
+}
+
+// ClearPeerNamespaceInactive migrated from
+// cmd/gateway/overlay_namespace_manager.go's DeactivatePeerNamespace
+// post-deactivation UPDATE. SQL preserved verbatim including the
+// health_status='inactive' stamp.
+func (r *WireGuardSQL) ClearPeerNamespaceInactive(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET network_namespace = NULL, is_active = false, health_status = 'inactive'
+		WHERE id = $1
+	`, peerID)
+	return err
+}
+
+// ListRoutingInterfacesByProviderPeerRows migrated from
+// cmd/gateway/overlay_namespace_manager.go's getRoutingInterfaces.
+// SQL preserved verbatim including DISTINCT + ORDER BY.
+func (r *WireGuardSQL) ListRoutingInterfacesByProviderPeerRows(ctx context.Context, providerPeerID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT DISTINCT wi.interface_name
+		FROM peer_routing_rules prr
+		JOIN wireguard_interfaces wi ON prr.server_interface_id = wi.id
+		WHERE prr.routing_provider_peer_id = $1
+		  AND prr.enabled = true
+		ORDER BY wi.interface_name
+	`, providerPeerID)
+}
+
+// ListActiveOverlayProviderNamespacesRows migrated from
+// cmd/gateway/overlay_namespace_manager.go's
+// ListActiveNamespacesFromDB. SQL preserved verbatim.
+func (r *WireGuardSQL) ListActiveOverlayProviderNamespacesRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT p.network_namespace
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.network_namespace IS NOT NULL
+		  AND p.network_namespace != ''
+		  AND i.interface_role = 'overlay_providers'
+		ORDER BY p.network_namespace
+	`)
+}
+
+// CleanupOrphanedNamespacesForUnhealthyPeers migrated from
+// cmd/gateway/overlay_namespace_manager.go's
+// CleanupOrphanedNamespaces. SQL preserved verbatim. The
+// "network_namespace IS NOT NULL" filter spares a no-op UPDATE for
+// peers that already have NULL namespaces.
+func (r *WireGuardSQL) CleanupOrphanedNamespacesForUnhealthyPeers(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET network_namespace = NULL
+		WHERE network_namespace IS NOT NULL
+		  AND health_status != 'healthy'
+	`)
+	return err
+}
+
+// ListOverlayPeersWithActiveNamespaceByAgentRows migrated from
+// cmd/gateway/overlay_namespace_manager.go's SyncOverlayPeerStatus.
+// SQL preserved verbatim including the IS NOT NULL + != ” filter
+// pair on network_namespace.
+func (r *WireGuardSQL) ListOverlayPeersWithActiveNamespaceByAgentRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT p.id, p.peer_name, p.network_namespace
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1
+		  AND i.interface_role = 'overlay_providers'
+		  AND p.network_namespace IS NOT NULL
+		  AND p.network_namespace != ''
+	`, agentID)
+}
+
+// TouchPeerLastHandshake migrated from
+// cmd/gateway/overlay_namespace_manager.go's SyncOverlayPeerStatus
+// interface-up branch. SQL preserved verbatim. Deliberately does
+// NOT touch is_connected / health_status -- those are owned by
+// DirectHealthChecker per the inline source comment.
+func (r *WireGuardSQL) TouchPeerLastHandshake(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET last_handshake = NOW()
+		WHERE id = $1
+	`, peerID)
+	return err
+}
