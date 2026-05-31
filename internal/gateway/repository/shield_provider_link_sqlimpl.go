@@ -57,3 +57,18 @@ func (r *ShieldProviderLinkSQL) MarkLinkInactive(ctx context.Context, linkID int
 	)
 	return err
 }
+
+// NextRoutingTableNumber migrated from two sites:
+//   - cmd/gateway/shield_provider_link_api.go (link create handler)
+//   - cmd/gateway/shield_provider_link_integration.go
+//
+// SQL preserved verbatim. The Postgres function
+// get_next_routing_table_number() reserves and returns the next routing-
+// table base id for shield-provider links.
+func (r *ShieldProviderLinkSQL) NextRoutingTableNumber(ctx context.Context) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT get_next_routing_table_number()`,
+	).Scan(&n)
+	return n, err
+}

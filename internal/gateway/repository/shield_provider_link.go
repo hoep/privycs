@@ -31,4 +31,11 @@ type ShieldProviderLinkRepository interface {
 	// NOW(). Counts are zeroed -- not preserved -- to mirror the
 	// post-tear-down state.
 	MarkLinkInactive(ctx context.Context, linkID int) error
+
+	// NextRoutingTableNumber invokes the Postgres
+	// get_next_routing_table_number() sequence-like function used to
+	// assign isolated routing-table bases to shield-provider links.
+	// Both inline call sites (link create handler + integration helper)
+	// fall back to 6000 on error -- the caller continues that pattern.
+	NextRoutingTableNumber(ctx context.Context) (int, error)
 }

@@ -347,8 +347,7 @@ func (g *Gateway) createShieldProviderLinkRecord(ctx context.Context, config Shi
 	db := g.dbManager.GetDB()
 
 	// Get next routing table number
-	var routingTableBase int
-	err := db.QueryRowContext(ctx, `SELECT get_next_routing_table_number()`).Scan(&routingTableBase)
+	routingTableBase, err := repository.NewShieldProviderLinkSQL(db).NextRoutingTableNumber(ctx)
 	if err != nil {
 		routingTableBase = 6000
 	}

@@ -39,7 +39,7 @@ DELETE	/api/v1/overlay/providers/{provider_id:[0-9]+}	authChain(handler.HandleDe
 DELETE	/api/v1/overlay/routing-rules/{rule_id}	authChain(api.HandleDeleteRoutingRule)	cmd/gateway/overlay_providers_simplified_api.go:979
 DELETE	/api/v1/overlay/routing/bypass-networks/{networkId}	authMiddleware.RequireAdmin(g.HandleDeleteBypassNetwork)	cmd/gateway/overlay_client_routing_api.go:45
 DELETE	/api/v1/overlay/routing/peer/{peerId}/bypass-networks	authMiddleware.RequireAdmin(g.HandleDeletePeerBypassNetwork)	cmd/gateway/overlay_client_routing_api.go:53
-DELETE	/api/v1/overlay/shield-links/{id}	authMiddleware.RequireAdmin(g.HandleDeleteShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1164
+DELETE	/api/v1/overlay/shield-links/{id}	authMiddleware.RequireAdmin(g.HandleDeleteShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1163
 DELETE	/api/v1/peers/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleDeletePeer))))	cmd/gateway/gateway_core_routes_admin.go:243
 DELETE	/api/v1/posture/policies/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeletePolicy))	cmd/gateway/posture_policy_api.go:31
 DELETE	/api/v1/posture/policies/{id}/rules/{rule_id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeletePolicyRule))	cmd/gateway/posture_policy_api.go:36
@@ -299,7 +299,7 @@ GET	/api/v1/openvpn/metrics	wrap(g.HandleGetOpenVPNMetrics)	cmd/gateway/openvpn_
 GET	/api/v1/openvpn/pki	wrap(g.HandleGetOpenVPNCAs)	cmd/gateway/openvpn_api_routes.go:72
 GET	/api/v1/openvpn/users/{user_id}/configs	wrap(g.HandleGetUserOpenVPNConfig)	cmd/gateway/openvpn_api_routes.go:65
 GET	/api/v1/overlay/available-exits	authChain(gateway.HandleGetAvailableExits)	cmd/gateway/overlay_provider_api_routes.go:135
-GET	/api/v1/overlay/available-providers	authMiddleware.RequireAdmin(g.HandleListAvailableProviders)	cmd/gateway/shield_provider_link_api.go:1156
+GET	/api/v1/overlay/available-providers	authMiddleware.RequireAdmin(g.HandleListAvailableProviders)	cmd/gateway/shield_provider_link_api.go:1155
 GET	/api/v1/overlay/endpoint-history	authChain(handler.HandleGetEndpointHistory)	cmd/gateway/overlay_provider_api_routes.go:79
 GET	/api/v1/overlay/endpoint-history/unified	authChain(api.historyHandler.HandleGetOverlayEndpointHistory)	cmd/gateway/overlay_providers_simplified_api.go:985
 GET	/api/v1/overlay/endpoint-history/unified	authChain(handler.HandleGetOverlayEndpointHistory)	cmd/gateway/overlay_provider_api_routes.go:83
@@ -322,7 +322,7 @@ GET	/api/v1/overlay/routing/peer/{peerId}/exit	authMiddleware.RequireAdmin(g.Han
 GET	/api/v1/overlay/routing/peer/{peerId}/geo	authMiddleware.RequireAdmin(g.HandleGetPeerGeoInfo)	cmd/gateway/overlay_client_routing_api.go:57
 GET	/api/v1/overlay/routing/peer/{peerId}/routing	authMiddleware.RequireAdmin(g.HandleGetPeerRouting)	cmd/gateway/overlay_client_routing_api.go:33
 GET	/api/v1/overlay/routing/regions	authMiddleware.RequireAdmin(g.HandleListAvailableRegions)	cmd/gateway/overlay_client_routing_api.go:25
-GET	/api/v1/overlay/shield-links	authMiddleware.RequireAdmin(g.HandleListShieldProviderLinks)	cmd/gateway/shield_provider_link_api.go:1152
+GET	/api/v1/overlay/shield-links	authMiddleware.RequireAdmin(g.HandleListShieldProviderLinks)	cmd/gateway/shield_provider_link_api.go:1151
 GET	/api/v1/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetPeers))))	cmd/gateway/gateway_core_routes_admin.go:227
 GET	/api/v1/peers/geo-graph	authMiddleware.RequireAdmin(g.HandlePeersGeoGraph)	cmd/gateway/peers_geo_api.go:60
 GET	/api/v1/peers/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetPeer))))	cmd/gateway/gateway_core_routes_admin.go:233
@@ -894,7 +894,7 @@ OPTIONS	/api/v1/openvpn/routing/repair-empty	wrap(g.HandleRepairEmptyOpenVPNRout
 OPTIONS	/api/v1/openvpn/routing/trigger-missing	wrap(g.HandleTriggerMissingOpenVPNRouting)	cmd/gateway/openvpn_api_routes.go:103
 OPTIONS	/api/v1/openvpn/users/{user_id}/configs	wrap(g.HandleGetUserOpenVPNConfig)	cmd/gateway/openvpn_api_routes.go:65
 OPTIONS	/api/v1/overlay/available-exits	authChain(gateway.HandleGetAvailableExits)	cmd/gateway/overlay_provider_api_routes.go:135
-OPTIONS	/api/v1/overlay/available-providers	authMiddleware.RequireAdmin(g.HandleListAvailableProviders)	cmd/gateway/shield_provider_link_api.go:1156
+OPTIONS	/api/v1/overlay/available-providers	authMiddleware.RequireAdmin(g.HandleListAvailableProviders)	cmd/gateway/shield_provider_link_api.go:1155
 OPTIONS	/api/v1/overlay/endpoint-history	authChain(handler.HandleGetEndpointHistory)	cmd/gateway/overlay_provider_api_routes.go:79
 OPTIONS	/api/v1/overlay/endpoint-history/unified	authChain(api.historyHandler.HandleGetOverlayEndpointHistory)	cmd/gateway/overlay_providers_simplified_api.go:985
 OPTIONS	/api/v1/overlay/endpoint-history/unified	authChain(handler.HandleGetOverlayEndpointHistory)	cmd/gateway/overlay_provider_api_routes.go:83
@@ -945,11 +945,11 @@ OPTIONS	/api/v1/overlay/routing/regions	authMiddleware.RequireAdmin(g.HandleList
 OPTIONS	/api/v1/overlay/routing/select-exit	authMiddleware.RequireAdmin(g.HandleSelectExit)	cmd/gateway/overlay_client_routing_api.go:21
 OPTIONS	/api/v1/overlay/select-endpoint	authChain(handler.HandleSelectBestEndpoint)	cmd/gateway/overlay_provider_api_routes.go:66
 OPTIONS	/api/v1/overlay/select-provider	authChain(api.HandleSelectBestProvider)	cmd/gateway/overlay_providers_simplified_api.go:974
-OPTIONS	/api/v1/overlay/shield-links	authMiddleware.RequireAdmin(g.HandleCreateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1150
-OPTIONS	/api/v1/overlay/shield-links	authMiddleware.RequireAdmin(g.HandleListShieldProviderLinks)	cmd/gateway/shield_provider_link_api.go:1152
-OPTIONS	/api/v1/overlay/shield-links/{id}	authMiddleware.RequireAdmin(g.HandleDeleteShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1164
-OPTIONS	/api/v1/overlay/shield-links/{id}/activate	authMiddleware.RequireAdmin(g.HandleActivateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1160
-OPTIONS	/api/v1/overlay/shield-links/{id}/deactivate	authMiddleware.RequireAdmin(g.HandleDeactivateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1162
+OPTIONS	/api/v1/overlay/shield-links	authMiddleware.RequireAdmin(g.HandleCreateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1149
+OPTIONS	/api/v1/overlay/shield-links	authMiddleware.RequireAdmin(g.HandleListShieldProviderLinks)	cmd/gateway/shield_provider_link_api.go:1151
+OPTIONS	/api/v1/overlay/shield-links/{id}	authMiddleware.RequireAdmin(g.HandleDeleteShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1163
+OPTIONS	/api/v1/overlay/shield-links/{id}/activate	authMiddleware.RequireAdmin(g.HandleActivateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1159
+OPTIONS	/api/v1/overlay/shield-links/{id}/deactivate	authMiddleware.RequireAdmin(g.HandleDeactivateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1161
 OPTIONS	/api/v1/overlay/sync-status	authChain(api.HandleSyncOverlayStatus)	cmd/gateway/overlay_providers_simplified_api.go:982
 OPTIONS	/api/v1/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetPeers))))	cmd/gateway/gateway_core_routes_admin.go:227
 OPTIONS	/api/v1/peers/clone-move/execute	authMiddleware.CORSMiddleware( authMiddleware.RequireAdmin(g.HandlePeerCloneMoveExecute))	cmd/gateway/peer_clone_move_routes.go:13
@@ -1379,9 +1379,9 @@ POST	/api/v1/overlay/routing/peer/{peerId}/bypass-networks	authMiddleware.Requir
 POST	/api/v1/overlay/routing/select-exit	authMiddleware.RequireAdmin(g.HandleSelectExit)	cmd/gateway/overlay_client_routing_api.go:21
 POST	/api/v1/overlay/select-endpoint	authChain(handler.HandleSelectBestEndpoint)	cmd/gateway/overlay_provider_api_routes.go:66
 POST	/api/v1/overlay/select-provider	authChain(api.HandleSelectBestProvider)	cmd/gateway/overlay_providers_simplified_api.go:974
-POST	/api/v1/overlay/shield-links	authMiddleware.RequireAdmin(g.HandleCreateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1150
-POST	/api/v1/overlay/shield-links/{id}/activate	authMiddleware.RequireAdmin(g.HandleActivateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1160
-POST	/api/v1/overlay/shield-links/{id}/deactivate	authMiddleware.RequireAdmin(g.HandleDeactivateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1162
+POST	/api/v1/overlay/shield-links	authMiddleware.RequireAdmin(g.HandleCreateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1149
+POST	/api/v1/overlay/shield-links/{id}/activate	authMiddleware.RequireAdmin(g.HandleActivateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1159
+POST	/api/v1/overlay/shield-links/{id}/deactivate	authMiddleware.RequireAdmin(g.HandleDeactivateShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1161
 POST	/api/v1/overlay/sync-status	authChain(api.HandleSyncOverlayStatus)	cmd/gateway/overlay_providers_simplified_api.go:982
 POST	/api/v1/peers/clone-move/execute	authMiddleware.CORSMiddleware( authMiddleware.RequireAdmin(g.HandlePeerCloneMoveExecute))	cmd/gateway/peer_clone_move_routes.go:13
 POST	/api/v1/peers/clone-move/preview	authMiddleware.CORSMiddleware( authMiddleware.RequireAdmin(g.HandlePeerCloneMovePreview))	cmd/gateway/peer_clone_move_routes.go:8

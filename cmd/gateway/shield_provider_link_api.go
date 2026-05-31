@@ -655,8 +655,7 @@ func (m *ShieldProviderLinkManager) createLink(ctx context.Context, shield *Shie
 	db := m.getDB()
 
 	// Get next routing table number
-	var routingTableBase int
-	err := db.QueryRowContext(ctx, `SELECT get_next_routing_table_number()`).Scan(&routingTableBase)
+	routingTableBase, err := repository.NewShieldProviderLinkSQL(db).NextRoutingTableNumber(ctx)
 	if err != nil {
 		routingTableBase = 6000
 	}
