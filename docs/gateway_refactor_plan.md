@@ -149,10 +149,10 @@ For any of these, the refactor PR plus the smoke regression must explicitly cove
 3. End of Phase 3 (service extraction): proceed to Phase 4?
 4. At any PR within a phase that produces an unexpected diff in the route audit, ws_messages audit, or smoke harness: pause and reconcile before continuing.
 
-## Open questions before starting
+## Decisions locked in (2026-05-31)
 
-- Per-PR review cadence — individual review of every PR, or batch Phase 1 (audit scripts only, no production code) as one approval?
-- Branching model — separate `refactor/gateway` long-lived branch, or directly on `main`? (Direct-on-main matches current project flow but means each PR must be independently shippable; the long-lived branch is safer but creates merge debt with concurrent fixes.)
-- Smoke harness scope — minimal (auth + 5 most-used routes), medium (~20 routes covering all CRUD), or full (every documented endpoint)? Larger harness = better safety but slower to build and slower per-PR.
+- **Per-PR review cadence**: Phase 1 (audit scripts + baselines + coverage floor — no production code) lands as one batched approval. Phase 2+ PRs reviewed individually.
+- **Branching model**: long-lived `refactor/gateway` branch, rebased on `main` as needed. Each phase merges back to `main` when complete and approved.
+- **Smoke harness scope**: full — every documented HTTP endpoint plus every WebSocket message type. Larger upfront cost, but eliminates the "we didn't test that one" failure mode during refactor moves.
 
-These are the only decisions blocking Phase 1.1. Everything else has a documented default in this plan.
+These commitments override the cost/payoff defaults above where they conflict.
