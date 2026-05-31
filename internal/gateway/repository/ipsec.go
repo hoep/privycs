@@ -245,6 +245,26 @@ type IPSecRepository interface {
 	// remote_id, remote_cert_id) per row.
 	QueryConnectionsWithBypassNetworksByInterfaceID(ctx context.Context, ifaceID int) (*sql.Rows, error)
 
+	// InsertInterfaceRow owns the 36-parameter INSERT ... RETURNING
+	// SQL for createIPSecInterface. Pattern-D row-handoff: the SQL
+	// string moves to the repository, but the variadic args list is
+	// composed at the handler because the column-to-parameter mapping
+	// (including pq.Array wraps and pointer-vs-value semantics) is
+	// type-coupled to the handler-local CreateIPSecInterfaceRequest
+	// struct. The returned *sql.Row carries the RETURNING id,
+	// created_at, updated_at trio.
+	InsertInterfaceRow(ctx context.Context, args ...interface{}) *sql.Row
+
+	// UpdateInterfacePartial owns the 24-COALESCE-parameter partial-
+	// UPDATE SQL for updateIPSecInterface. Pattern-D variant: returns
+	// (sql.Result, error) because the UPDATE has no RETURNING -- the
+	// handler ignores rows affected at the call site and re-loads the
+	// row via GetInterfaceRowByID. SQL preserved verbatim including
+	// COALESCE-wraps on every settable column and the embedded
+	// numeric placeholders ($25 used out of order to keep the
+	// virtual_ip_pool_ipv6 column adjacent to its v4 sibling).
+	UpdateInterfacePartial(ctx context.Context, args ...interface{}) (sql.Result, error)
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

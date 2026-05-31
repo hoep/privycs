@@ -661,3 +661,71 @@ func (r *IPSecSQL) QueryConnectionsWithBypassNetworksByInterfaceID(ctx context.C
 		  AND EXISTS (SELECT 1 FROM ipsec_bypass_networks bn WHERE bn.connection_id = c.id AND bn.enabled = true)
 	`, ifaceID)
 }
+
+// InsertInterfaceRow migrated from
+// cmd/gateway/ipsec_interfaces_api.go's createIPSecInterface. SQL
+// preserved verbatim including the 36-column INSERT shape, the
+// numbered-placeholder layout (grouped for readability in the source),
+// and the RETURNING id, created_at, updated_at tail. The handler
+// constructs the args slice (with pq.Array wraps on slice columns)
+// and Scans the returned row -- Pattern-D row-handoff.
+func (r *IPSecSQL) InsertInterfaceRow(ctx context.Context, args ...interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_interfaces (
+			agent_id, interface_name, interface_type, interface_role, interface_mode,
+			listen_port, local_id, remote_id, local_addrs, remote_addrs,
+			virtual_ip_pool, push_dns, push_routes,
+			ike_version, ike_proposals, ike_lifetime, dpd_delay, dpd_timeout,
+			esp_proposals, esp_lifetime, local_ts, remote_ts,
+			auth_method, ca_id, local_cert_id, psk_encrypted, eap_identity, eap_method,
+			status, autostart, address, mobike, encap, pq_safe, ppk_id, ppk_secret_encrypted
+		) VALUES (
+			$1, $2, $3, $4, $5,
+			$6, $7, $8, $9, $10,
+			$11, $12, $13,
+			$14, $15, $16, $17, $18,
+			$19, $20, $21, $22,
+			$23, $24, $25, $26, $27, $28,
+			$29, $30, $31, $32, $33, $34, $35, $36
+		) RETURNING id, created_at, updated_at
+	`, args...)
+}
+
+// UpdateInterfacePartial migrated from
+// cmd/gateway/ipsec_interfaces_api.go's updateIPSecInterface. SQL
+// preserved verbatim including the 24-COALESCE partial-update layout
+// and the deliberate $25 placement (virtual_ip_pool_ipv6 was added
+// later and kept adjacent to its v4 sibling rather than appended to
+// the end). No RETURNING -- the handler re-loads via
+// GetInterfaceRowByID after a successful update.
+func (r *IPSecSQL) UpdateInterfacePartial(ctx context.Context, args ...interface{}) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE ipsec_interfaces SET
+			listen_port = COALESCE($2, listen_port),
+			local_id = COALESCE($3, local_id),
+			remote_id = COALESCE($4, remote_id),
+			local_addrs = COALESCE($5, local_addrs),
+			remote_addrs = COALESCE($6, remote_addrs),
+			virtual_ip_pool = COALESCE($7, virtual_ip_pool),
+			virtual_ip_pool_ipv6 = COALESCE($25, virtual_ip_pool_ipv6),
+			push_dns = COALESCE($8, push_dns),
+			push_routes = COALESCE($9, push_routes),
+			ike_proposals = COALESCE($10, ike_proposals),
+			ike_lifetime = COALESCE($11, ike_lifetime),
+			dpd_delay = COALESCE($12, dpd_delay),
+			dpd_timeout = COALESCE($13, dpd_timeout),
+			esp_proposals = COALESCE($14, esp_proposals),
+			esp_lifetime = COALESCE($15, esp_lifetime),
+			local_ts = COALESCE($16, local_ts),
+			remote_ts = COALESCE($17, remote_ts),
+			autostart = COALESCE($18, autostart),
+			ca_id = COALESCE($19, ca_id),
+			local_cert_id = COALESCE($20, local_cert_id),
+			auth_method = COALESCE($21, auth_method),
+			eap_enabled = COALESCE($22, eap_enabled),
+			mobike = COALESCE($23, mobike),
+			encap = COALESCE($24, encap),
+			updated_at = NOW()
+		WHERE id = $1
+	`, args...)
+}
