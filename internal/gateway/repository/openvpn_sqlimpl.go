@@ -195,3 +195,16 @@ func (r *OpenVPNSQL) GetClientLastSeenAndCountry(ctx context.Context, clientID i
 	`, clientID).Scan(&lastSeenIP, &country)
 	return lastSeenIP, country, err
 }
+
+// ClientBypassNetworksByTypeRows migrated from
+// cmd/gateway/overlay_client_routing.go's GetPeerBypassNetworks
+// (OpenVPN branch). SQL preserved verbatim including ORDER BY
+// priority DESC, network ASC.
+func (r *OpenVPNSQL) ClientBypassNetworksByTypeRows(ctx context.Context, clientID int, networkType string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT network, enabled, COALESCE(network_type, 'bypass')
+		FROM peer_bypass_networks
+		WHERE openvpn_client_id = $1 AND COALESCE(network_type, 'bypass') = $2
+		ORDER BY priority DESC, network ASC
+	`, clientID, networkType)
+}

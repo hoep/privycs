@@ -179,6 +179,14 @@ type IPSecRepository interface {
 	// and OpenVPNRepository.GetClientLastSeenAndCountry.
 	GetConnectionLastSeenAndCountry(ctx context.Context, connID int) (sql.NullString, sql.NullString, error)
 
+	// BypassNetworksByConnectionAndTypeRows returns *sql.Rows for the
+	// IPSec-side bypass networks of a connection, filtered by
+	// network_type (or 'bypass' default). Pattern-D row-handoff:
+	// caller scans (network, enabled, COALESCE(network_type, 'bypass')).
+	// The COALESCE in the SELECT mirrors the WHERE-clause COALESCE so
+	// rows that have a NULL network_type still surface as 'bypass'.
+	BypassNetworksByConnectionAndTypeRows(ctx context.Context, connectionID int, networkType string) (*sql.Rows, error)
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

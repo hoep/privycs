@@ -338,6 +338,26 @@ func (r *IPSecSQL) GetConnectionLastSeenAndCountry(ctx context.Context, connID i
 	return lastSeenIP, country, err
 }
 
+// BypassNetworksByConnectionAndTypeRows migrated from
+// cmd/gateway/overlay_client_routing.go's GetPeerBypassNetworks
+// IPSec branch. SQL preserved verbatim including the WHERE-clause
+// COALESCE(network_type, 'bypass') = $2 filter and the
+// (priority, created_at) ORDER BY.
+//
+// Historical note (from inline source comment): the original handler
+// had a binding bug where the variadic networkType slice was bound to
+// $2 instead of the resolved string, causing the UI to show an empty
+// list even after the user added bypass networks. This method takes
+// a plain string so the bug cannot recur.
+func (r *IPSecSQL) BypassNetworksByConnectionAndTypeRows(ctx context.Context, connectionID int, networkType string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT network, enabled, COALESCE(network_type, 'bypass')
+		FROM ipsec_bypass_networks
+		WHERE connection_id = $1 AND COALESCE(network_type, 'bypass') = $2
+		ORDER BY priority ASC, created_at ASC
+	`, connectionID, networkType)
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

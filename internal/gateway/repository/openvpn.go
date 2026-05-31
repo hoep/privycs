@@ -98,4 +98,11 @@ type OpenVPNRepository interface {
 	// shape mirrors WireGuardRepository.GetPeerLastSeenAndCountry so the
 	// caller can scan into the same sql.NullString pair.
 	GetClientLastSeenAndCountry(ctx context.Context, clientID int) (sql.NullString, sql.NullString, error)
+
+	// ClientBypassNetworksByTypeRows returns *sql.Rows for the
+	// peer_bypass_networks OpenVPN-keyed branch (openvpn_client_id
+	// column). Pattern-D row-handoff: caller scans (network, enabled,
+	// COALESCE(network_type, 'bypass')). Same priority DESC, network
+	// ASC ordering as the WG sibling.
+	ClientBypassNetworksByTypeRows(ctx context.Context, clientID int, networkType string) (*sql.Rows, error)
 }

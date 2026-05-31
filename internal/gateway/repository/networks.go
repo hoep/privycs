@@ -1,6 +1,9 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // NetworksRepository covers SQL against the `networks` table -- a
 // cross-cutting registry of CIDRs (VPN subnets, agent-discovered
@@ -37,4 +40,12 @@ type NetworksRepository interface {
 	// -- the two will live as distinct methods until Phase 3 service
 	// extraction unifies the call sites.
 	InsertVPNNetwork(ctx context.Context, networkName, networkCIDR, description, discoveredByAgent string) error
+
+	// ListCIDRsAndNamesRows returns *sql.Rows for every networks row,
+	// projecting (network_cidr, network_name). Used by the overlay
+	// peer-bypass enumerator to build a CIDR->name map for UI
+	// labelling -- no filter is applied since the consumer materializes
+	// the full table into a map. Pattern-D row-handoff: caller owns
+	// Close() and per-row Scan.
+	ListCIDRsAndNamesRows(ctx context.Context) (*sql.Rows, error)
 }

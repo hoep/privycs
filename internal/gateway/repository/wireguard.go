@@ -332,4 +332,18 @@ type WireGuardRepository interface {
 	// filters (IS NOT NULL vs > 0) -- pure-move preserves the byte
 	// difference rather than collapsing through a CASE.
 	LowestLatencyHealthyExitForInterfaceRow(ctx context.Context, providerInterfaceID int) *sql.Row
+
+	// PeerBypassNetworksByTypeRows returns *sql.Rows for the
+	// peer_bypass_networks WG-keyed branch (peer_id column). Pattern-D
+	// row-handoff: caller scans (network, enabled, COALESCE
+	// (network_type, 'bypass')). Ordering: priority DESC, network ASC.
+	PeerBypassNetworksByTypeRows(ctx context.Context, peerID int, networkType string) (*sql.Rows, error)
+
+	// GetPeerServerNetworksAndRole returns wireguard_peers.server_networks
+	// alongside its parent wireguard_interfaces.interface_role for the
+	// given peer id. Used by the legacy "server_networks comma-list"
+	// fallback in GetPeerBypassNetworks to decide whether the field
+	// truly stores bypass networks (non-overlay roles) or client-side
+	// AllowedIPs (overlay_clients role).
+	GetPeerServerNetworksAndRole(ctx context.Context, peerID int) (sql.NullString, sql.NullString, error)
 }

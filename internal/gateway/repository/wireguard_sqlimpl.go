@@ -705,6 +705,36 @@ func (r *WireGuardSQL) LowestLatencyHealthyExitForInterfaceRow(ctx context.Conte
 	`, providerInterfaceID)
 }
 
+// PeerBypassNetworksByTypeRows migrated from
+// cmd/gateway/overlay_client_routing.go's GetPeerBypassNetworks
+// (WG branch). SQL preserved verbatim including ORDER BY priority DESC,
+// network ASC (opposite priority ordering from the IPSec sibling --
+// the WG path treats higher-priority rules as preferred while the
+// IPSec path uses ASC priority).
+func (r *WireGuardSQL) PeerBypassNetworksByTypeRows(ctx context.Context, peerID int, networkType string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT network, enabled, COALESCE(network_type, 'bypass')
+		FROM peer_bypass_networks
+		WHERE peer_id = $1 AND COALESCE(network_type, 'bypass') = $2
+		ORDER BY priority DESC, network ASC
+	`, peerID, networkType)
+}
+
+// GetPeerServerNetworksAndRole migrated from
+// cmd/gateway/overlay_client_routing.go's GetPeerBypassNetworks
+// legacy fallback. SQL preserved verbatim including the JOIN to
+// wireguard_interfaces to surface the role discriminator.
+func (r *WireGuardSQL) GetPeerServerNetworksAndRole(ctx context.Context, peerID int) (sql.NullString, sql.NullString, error) {
+	var serverNetworks, role sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT wp.server_networks, wi.interface_role
+		FROM wireguard_peers wp
+		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+		WHERE wp.id = $1
+	`, peerID).Scan(&serverNetworks, &role)
+	return serverNetworks, role, err
+}
+
 // UpsertRoundRobinRoutingRule migrated from
 // cmd/gateway/overlay_client_routing.go's SetRoundRobinConfig. SQL
 // preserved verbatim including:

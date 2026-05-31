@@ -51,3 +51,12 @@ func (r *NetworksSQL) InsertVPNNetwork(ctx context.Context, networkName, network
 	`, networkName, networkCIDR, description, discoveredByAgent)
 	return err
 }
+
+// ListCIDRsAndNamesRows migrated from
+// cmd/gateway/overlay_client_routing.go's GetPeerBypassNetworks
+// CIDR-name map builder. SQL preserved verbatim (no filter, no
+// ORDER BY -- the consumer materializes the entire result into a
+// map).
+func (r *NetworksSQL) ListCIDRsAndNamesRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `SELECT network_cidr, network_name FROM networks`)
+}

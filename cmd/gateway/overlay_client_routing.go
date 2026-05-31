@@ -903,7 +903,7 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 
 	// Build a map of CIDR -> network name from networks table
 	networkNames := make(map[string]string)
-	rows, err := db.QueryContext(ctx, `SELECT network_cidr, network_name FROM networks`)
+	rows, err := repository.NewNetworksSQL(db).ListCIDRsAndNamesRows(ctx)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -925,12 +925,7 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 		// (it used a separate local `nt` variable), so networks were saved
 		// to ipsec_bypass_networks but invisible in the routing-policy edit
 		// modal.
-		ipsecRows, err := db.QueryContext(ctx, `
-			SELECT network, enabled, COALESCE(network_type, 'bypass')
-			FROM ipsec_bypass_networks
-			WHERE connection_id = $1 AND COALESCE(network_type, 'bypass') = $2
-			ORDER BY priority ASC, created_at ASC
-		`, clientID, ntFilter)
+		ipsecRows, err := repository.NewIPSecSQL(db).BypassNetworksByConnectionAndTypeRows(ctx, clientID, ntFilter)
 		if err == nil {
 			defer ipsecRows.Close()
 			for ipsecRows.Next() {
@@ -955,24 +950,12 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	}
 
 	// Query based on client type (WireGuard or OpenVPN) with network_type filter
-	var query string
+	var networkRows *sql.Rows
 	if clientType == ClientTypeOpenVPN {
-		query = `
-			SELECT network, enabled, COALESCE(network_type, 'bypass')
-			FROM peer_bypass_networks
-			WHERE openvpn_client_id = $1 AND COALESCE(network_type, 'bypass') = $2
-			ORDER BY priority DESC, network ASC
-		`
+		networkRows, err = repository.NewOpenVPNSQL(db).ClientBypassNetworksByTypeRows(ctx, clientID, ntFilter)
 	} else {
-		query = `
-			SELECT network, enabled, COALESCE(network_type, 'bypass')
-			FROM peer_bypass_networks
-			WHERE peer_id = $1 AND COALESCE(network_type, 'bypass') = $2
-			ORDER BY priority DESC, network ASC
-		`
+		networkRows, err = repository.NewWireGuardSQL(db).PeerBypassNetworksByTypeRows(ctx, clientID, ntFilter)
 	}
-
-	networkRows, err := db.QueryContext(ctx, query, clientID, ntFilter)
 
 	if err == nil {
 		defer networkRows.Close()
@@ -1004,15 +987,7 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	// NOT bypass networks. Only use this fallback for routing/server interfaces where server_networks
 	// truly represents bypass networks.
 	if len(networks) == 0 && clientType == ClientTypeWireGuard && ntFilter == "bypass" {
-		var serverNetworks sql.NullString
-		var interfaceRole sql.NullString
-		err := db.QueryRowContext(ctx, `
-			SELECT wp.server_networks, wi.interface_role
-			FROM wireguard_peers wp
-			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-			WHERE wp.id = $1
-		`, clientID).Scan(&serverNetworks, &interfaceRole)
-
+		serverNetworks, interfaceRole, err := repository.NewWireGuardSQL(db).GetPeerServerNetworksAndRole(ctx, clientID)
 		if err != nil && err != sql.ErrNoRows {
 			return nil, err
 		}
