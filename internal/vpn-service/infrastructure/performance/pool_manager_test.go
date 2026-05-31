@@ -9,9 +9,6 @@ import (
 )
 
 func TestPoolManagerCreation(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	if pm == nil {
@@ -48,9 +45,6 @@ func TestPoolManagerCreation(t *testing.T) {
 }
 
 func TestPoolManagerStatisticsPool(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Get statistics object
@@ -121,9 +115,6 @@ func TestPoolManagerStatisticsPool(t *testing.T) {
 }
 
 func TestPoolManagerMessagePool(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Get message object
@@ -181,9 +172,6 @@ func TestPoolManagerMessagePool(t *testing.T) {
 }
 
 func TestPoolManagerBufferPool(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Get buffer
@@ -240,9 +228,6 @@ func TestPoolManagerBufferPool(t *testing.T) {
 }
 
 func TestPoolManagerStringBuilderPool(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Get string builder
@@ -300,9 +285,6 @@ func TestPoolManagerStringBuilderPool(t *testing.T) {
 }
 
 func TestPoolManagerMapPool(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Get map
@@ -361,9 +343,6 @@ func TestPoolManagerMapPool(t *testing.T) {
 }
 
 func TestPoolManagerSlicePool(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Get slice
@@ -422,9 +401,6 @@ func TestPoolManagerSlicePool(t *testing.T) {
 }
 
 func TestPoolManagerGetMetrics(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Use pools to generate metrics
@@ -457,9 +433,6 @@ func TestPoolManagerGetMetrics(t *testing.T) {
 }
 
 func TestPoolManagerResetMetrics(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Use pools to generate metrics
@@ -488,9 +461,6 @@ func TestPoolManagerResetMetrics(t *testing.T) {
 }
 
 func TestPoolManagerGetPoolStats(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Use pools to generate stats
@@ -546,9 +516,6 @@ func TestPoolManagerGetPoolStats(t *testing.T) {
 }
 
 func TestPoolManagerOptimizePoolSizes(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Generate some activity to create hit ratios
@@ -572,9 +539,6 @@ func TestPoolManagerOptimizePoolSizes(t *testing.T) {
 }
 
 func TestPoolManagerEnableAutoOptimization(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Enable auto optimization with short interval
@@ -588,9 +552,6 @@ func TestPoolManagerEnableAutoOptimization(t *testing.T) {
 }
 
 func TestPoolManagerConcurrentAccess(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 	const numGoroutines = 50
 	const opsPerGoroutine = 100
@@ -698,9 +659,6 @@ func TestPoolManagerConcurrentAccess(t *testing.T) {
 }
 
 func TestPoolManagerPooledPeerStats(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	stats := pm.GetStatistics()
@@ -766,9 +724,6 @@ func TestPoolManagerPooledPeerStats(t *testing.T) {
 }
 
 func TestPoolManagerMemoryEfficiency(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pm := NewPoolManager()
 
 	// Create many objects to test pool efficiency

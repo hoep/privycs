@@ -1,15 +1,13 @@
 package wireguard
 
 import (
+	"context"
 	"strconv"
 	"testing"
 	"time"
 )
 
 func TestNewStatisticsCollector(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	// Test with default interval
 	sc1 := NewStatisticsCollector(0)
 	if sc1.updateInterval != 30*time.Second {
@@ -25,9 +23,6 @@ func TestNewStatisticsCollector(t *testing.T) {
 }
 
 func TestStatisticsCollector_validateInterfaceName(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	tests := []struct {
@@ -68,9 +63,6 @@ func TestStatisticsCollector_validateInterfaceName(t *testing.T) {
 }
 
 func TestStatisticsCollector_parseInterfaceLine(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	tests := []struct {
@@ -146,9 +138,6 @@ func TestStatisticsCollector_parseInterfaceLine(t *testing.T) {
 }
 
 func TestStatisticsCollector_parsePeerLine(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	// Create test timestamp
@@ -225,9 +214,6 @@ func TestStatisticsCollector_parsePeerLine(t *testing.T) {
 }
 
 func TestStatisticsCollector_determineConnectionStatus(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	tests := []struct {
@@ -273,9 +259,6 @@ func TestStatisticsCollector_determineConnectionStatus(t *testing.T) {
 }
 
 func TestStatisticsCollector_countActivePeers(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	peers := []PeerStatistics{
@@ -295,9 +278,6 @@ func TestStatisticsCollector_countActivePeers(t *testing.T) {
 }
 
 func TestStatisticsCollector_parseWireGuardOutput(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	// Mock wg show dump output
@@ -345,9 +325,6 @@ wg0	peer2-public-key		5.6.7.8:51820	10.0.0.3/32	0	0	0	0`
 }
 
 func TestStatisticsCollector_ConvertToEntityStats(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	// Test with nil input
@@ -408,9 +385,6 @@ func TestStatisticsCollector_ConvertToEntityStats(t *testing.T) {
 }
 
 func TestStatisticsCollector_parseAllWireGuardOutput(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	// Mock output for multiple interfaces
@@ -455,9 +429,6 @@ wg1	peer2-public-key	preshared2	5.6.7.8:51821	10.1.0.2/32	1609459200	512	1024	30
 }
 
 func TestStatisticsCollector_parseEmptyOutput(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	tests := []struct {
@@ -498,9 +469,6 @@ func TestStatisticsCollector_parseEmptyOutput(t *testing.T) {
 }
 
 func TestStatisticsCollector_CollectInterfaceStatistics(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	collector := NewStatisticsCollector(30 * time.Second)
 
 	// Test with invalid interface name
@@ -517,9 +485,6 @@ func TestStatisticsCollector_CollectInterfaceStatistics(t *testing.T) {
 }
 
 func TestStatisticsCollector_CollectAllStatistics(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	collector := NewStatisticsCollector(30 * time.Second)
 
 	// Test collecting all statistics (will fail without wg, but coverage tracked)
@@ -530,32 +495,28 @@ func TestStatisticsCollector_CollectAllStatistics(t *testing.T) {
 }
 
 func TestStatisticsCollector_StartRealtimeCollection(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	collector := NewStatisticsCollector(1 * time.Millisecond) // Very short interval for testing
 
 	callback := func(stats *InterfaceStatistics, err error) {
 		// Callback for testing
 	}
 
-	// Start collection (will run in goroutine)
-	collector.StartRealtimeCollection("wg0", callback)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
 
-	// Give it a tiny bit of time to execute
-	time.Sleep(10 * time.Millisecond)
+	// Start collection (will run in goroutine, stops on ctx cancel)
+	collector.StartRealtimeCollection(ctx, "wg0", callback)
 
-	// We can't verify the callback was called since it's async and might fail
-	// but we've achieved code coverage for the method
-	t.Log("StartRealtimeCollection executed")
+	// Wait for ctx to expire so the goroutine has time to exit cleanly
+	<-ctx.Done()
+	time.Sleep(5 * time.Millisecond)
+
+	t.Log("StartRealtimeCollection executed and stopped via context")
 }
 
 // Additional coverage improvement tests
 
 func TestStatisticsCollector_ParseWireGuardOutput_ErrorCoverage(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	collector := NewStatisticsCollector(30 * time.Second)
 
 	// Test parseWireGuardOutput with invalid output
@@ -572,9 +533,6 @@ func TestStatisticsCollector_ParseWireGuardOutput_ErrorCoverage(t *testing.T) {
 }
 
 func TestStatisticsCollector_ParseAllWireGuardOutput_ErrorCoverage(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	collector := NewStatisticsCollector(30 * time.Second)
 
 	// Test parseAllWireGuardOutput with invalid output
@@ -595,9 +553,6 @@ func TestStatisticsCollector_ParseAllWireGuardOutput_ErrorCoverage(t *testing.T)
 }
 
 func TestStatisticsCollector_EnsureInterfaceExists_Coverage(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	stats := make(map[string]*InterfaceStatistics)
 
@@ -630,9 +585,6 @@ func TestStatisticsCollector_EnsureInterfaceExists_Coverage(t *testing.T) {
 }
 
 func TestStatisticsCollector_CalculateInterfaceTotals_Coverage(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	stats := make(map[string]*InterfaceStatistics)
 
@@ -668,9 +620,6 @@ func TestStatisticsCollector_CalculateInterfaceTotals_Coverage(t *testing.T) {
 }
 
 func TestStatisticsCollector_CountActivePeers_Coverage(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	collector := NewStatisticsCollector(30 * time.Second)
 
 	peers := []PeerStatistics{
@@ -690,9 +639,6 @@ func TestStatisticsCollector_CountActivePeers_Coverage(t *testing.T) {
 }
 
 func TestStatisticsCollector_ProcessWireGuardLine_Coverage(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	collector := NewStatisticsCollector(30 * time.Second)
 	stats := make(map[string]*InterfaceStatistics)
 

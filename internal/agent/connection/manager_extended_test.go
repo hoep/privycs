@@ -109,14 +109,17 @@ func TestSend_BufferFull(t *testing.T) {
 func TestSend_ContextDone(t *testing.T) {
 	t.Parallel()
 	m := NewManager("wss://example/ws", nil)
+	// Fill the buffer directly (Send's select would race with the cancelled
+	// context, so use channel writes to guarantee the buffer is full).
+	for i := 0; i < cap(m.sendChan); i++ {
+		m.sendChan <- &Message{}
+	}
+	// Now cancel the context. With a full buffer, Send's select can only
+	// fire the ctx.Done() or default branch — both return an error.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	m.ctx = ctx
-	// Fill the buffer first
-	for i := 0; i < cap(m.sendChan); i++ {
-		_ = m.Send(MessageTypeEvent, nil)
-	}
-	// Cancelled context + full buffer -> "connection closed" or "send buffer full" depending on select scheduling.
+
 	err := m.Send(MessageTypeEvent, nil)
 	if err == nil {
 		t.Error("expected error")

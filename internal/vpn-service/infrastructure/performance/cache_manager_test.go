@@ -8,9 +8,6 @@ import (
 )
 
 func TestCacheGetOrSet(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	cache := &Cache{
 		name:          "test_cache",
 		data:          make(map[string]*CacheEntry),
@@ -54,9 +51,6 @@ func TestCacheGetOrSet(t *testing.T) {
 }
 
 func TestCacheGetOrSetWithTTL(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	cache := &Cache{
 		name:          "test_cache",
 		data:          make(map[string]*CacheEntry),
@@ -96,9 +90,6 @@ func TestCacheGetOrSetWithTTL(t *testing.T) {
 }
 
 func TestCacheDelete(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	cache := &Cache{
 		name:          "test_cache",
 		data:          make(map[string]*CacheEntry),
@@ -156,9 +147,6 @@ func TestCacheDelete(t *testing.T) {
 }
 
 func TestCacheClear(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	cache := &Cache{
 		name:          "test_cache",
 		data:          make(map[string]*CacheEntry),
@@ -204,9 +192,6 @@ func TestCacheClear(t *testing.T) {
 }
 
 func TestCacheSize(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	cache := &Cache{
 		name:          "test_cache",
 		data:          make(map[string]*CacheEntry),
@@ -267,9 +252,6 @@ func TestCacheSize(t *testing.T) {
 }
 
 func TestCacheCleanupExpired(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	cache := &Cache{
 		name:          "test_cache",
 		data:          make(map[string]*CacheEntry),
@@ -345,9 +327,6 @@ func TestCacheCleanupExpired(t *testing.T) {
 }
 
 func TestCacheCleanupRoutine(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
-	}
 	cache := &Cache{
 		name:          "test_cache",
 		data:          make(map[string]*CacheEntry),
@@ -408,9 +387,6 @@ func TestCacheCleanupRoutine(t *testing.T) {
 }
 
 func TestCacheManagerPrewarmCache(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	cm := NewCacheManager()
 
 	// Create a test cache
@@ -466,9 +442,6 @@ func TestCacheManagerPrewarmCache(t *testing.T) {
 }
 
 func TestCacheEstimateSize(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	cache := &Cache{
 		name:          "test_cache",
 		data:          make(map[string]*CacheEntry),
@@ -513,22 +486,18 @@ func TestCacheEstimateSize(t *testing.T) {
 }
 
 func TestCacheConcurrentAccess(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
-	}
+	const numGoroutines = 100
+	const opsPerGoroutine = 100
 	cache := &Cache{
 		name:          "concurrent_cache",
 		data:          make(map[string]*CacheEntry),
-		maxSize:       1000,
+		maxSize:       numGoroutines * opsPerGoroutine * 2, // headroom so eviction doesn't shrink the test set
 		defaultTTL:    5 * time.Minute,
 		hitCount:      new(int64),
 		missCount:     new(int64),
 		evictionCount: new(int64),
 		stopCleanup:   make(chan bool),
 	}
-
-	const numGoroutines = 100
-	const opsPerGoroutine = 100
 
 	var wg sync.WaitGroup
 	wg.Add(numGoroutines)
@@ -601,9 +570,6 @@ func TestCacheConcurrentAccess(t *testing.T) {
 }
 
 func TestCacheStop(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	cache := &Cache{
 		name:          "stop_test_cache",
 		data:          make(map[string]*CacheEntry),

@@ -10,9 +10,6 @@ import (
 )
 
 func TestGoroutinePoolCreation(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(10, 100)
 	if pool == nil {
 		t.Fatal("Goroutine pool should not be nil")
@@ -50,9 +47,6 @@ func TestGoroutinePoolCreation(t *testing.T) {
 }
 
 func TestJobImplInterface(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	executed := false
 	job := &JobImpl{
 		Func: func(ctx context.Context) error {
@@ -94,9 +88,6 @@ func TestJobImplInterface(t *testing.T) {
 }
 
 func TestGoroutinePoolSubmitFunc(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(5, 50)
 	defer pool.Shutdown(5 * time.Second)
 
@@ -121,16 +112,15 @@ func TestGoroutinePoolSubmitFunc(t *testing.T) {
 }
 
 func TestGoroutinePoolJobSubmission(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(3, 10)
 	defer pool.Shutdown(5 * time.Second)
 
 	var executedJobs int64
 	const numJobs = 20
 
-	// Submit multiple jobs
+	// Submit multiple jobs. With 3 workers and a 10-slot queue, capacity is 13
+	// in-flight jobs; the remaining 7 hit ErrQueueFull until workers drain. Retry
+	// briefly so all numJobs eventually enter the pool.
 	for i := 0; i < numJobs; i++ {
 		job := &JobImpl{
 			Func: func(ctx context.Context) error {
@@ -142,9 +132,21 @@ func TestGoroutinePoolJobSubmission(t *testing.T) {
 			Timeout:  1 * time.Second,
 		}
 
-		err := pool.Submit(job)
-		if err != nil {
-			t.Errorf("Failed to submit job %d: %v", i, err)
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			err := pool.Submit(job)
+			if err == nil {
+				break
+			}
+			if err != ErrQueueFull {
+				t.Errorf("Failed to submit job %d: %v", i, err)
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Errorf("Submit job %d kept returning ErrQueueFull for 2s", i)
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
 		}
 	}
 
@@ -167,9 +169,6 @@ func TestGoroutinePoolJobSubmission(t *testing.T) {
 }
 
 func TestGoroutinePoolJobPriorities(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(1, 100) // Single worker to test ordering
 	defer pool.Shutdown(5 * time.Second)
 
@@ -213,9 +212,6 @@ func TestGoroutinePoolJobPriorities(t *testing.T) {
 }
 
 func TestGoroutinePoolJobTimeout(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(2, 10)
 	defer pool.Shutdown(5 * time.Second)
 
@@ -255,9 +251,6 @@ func TestGoroutinePoolJobTimeout(t *testing.T) {
 }
 
 func TestGoroutinePoolJobError(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(2, 10)
 	defer pool.Shutdown(5 * time.Second)
 
@@ -287,9 +280,6 @@ func TestGoroutinePoolJobError(t *testing.T) {
 }
 
 func TestGoroutinePoolGetStats(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(5, 25)
 	defer pool.Shutdown(5 * time.Second)
 
@@ -343,9 +333,6 @@ func TestGoroutinePoolGetStats(t *testing.T) {
 }
 
 func TestGoroutinePoolSuccessRate(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(3, 15)
 	defer pool.Shutdown(5 * time.Second)
 
@@ -388,9 +375,6 @@ func TestGoroutinePoolSuccessRate(t *testing.T) {
 }
 
 func TestGoroutinePoolUtilization(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(4, 20)
 	defer pool.Shutdown(5 * time.Second)
 
@@ -423,9 +407,6 @@ func TestGoroutinePoolUtilization(t *testing.T) {
 }
 
 func TestGoroutinePoolCanScaleUp(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(3, 15)
 	defer pool.Shutdown(5 * time.Second)
 
@@ -454,30 +435,29 @@ func TestGoroutinePoolCanScaleUp(t *testing.T) {
 }
 
 func TestGoroutinePoolAutoScaling(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
-	// Create pool with short scaling interval for testing
-	pool := NewGoroutinePool(2, 100)
+	// Create pool with short scaling interval for testing.
+	// maxWorkers > workerCount headroom is required for autoScaler to scale up.
+	pool := NewGoroutinePool(10, 100)
 	pool.scaleInterval = 100 * time.Millisecond
 	defer pool.Shutdown(5 * time.Second)
 
 	initialWorkers := pool.workerCount
 
-	// Fill queue to trigger scale up
-	for i := 0; i < 85; i++ { // More than 80% of queue (80% of 100 = 80)
+	// Fill queue well past the 80% threshold so the autoScaler ticker sees
+	// queueLength > 80 even after a few jobs have drained.
+	for i := 0; i < 99; i++ {
 		job := &JobImpl{
 			Func: func(ctx context.Context) error {
-				time.Sleep(200 * time.Millisecond) // Long running to keep queue full
+				time.Sleep(500 * time.Millisecond) // Long enough that queue stays full across ticker
 				return nil
 			},
 			Priority: PriorityNormal,
-			Timeout:  1 * time.Second,
+			Timeout:  2 * time.Second,
 		}
 		pool.Submit(job)
 	}
 
-	// Wait for auto scaling to kick in
+	// Wait for auto scaling to kick in (at least 2 ticker intervals)
 	time.Sleep(300 * time.Millisecond)
 
 	currentWorkers := pool.workerCount
@@ -492,9 +472,6 @@ func TestGoroutinePoolAutoScaling(t *testing.T) {
 }
 
 func TestGoroutinePoolShutdown(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(3, 15)
 
 	// Submit some long-running jobs
@@ -527,8 +504,10 @@ func TestGoroutinePoolShutdown(t *testing.T) {
 	pool2 := NewGoroutinePool(2, 10)
 
 	// Submit job that runs longer than shutdown timeout
+	jobStarted := make(chan struct{})
 	job := &JobImpl{
 		Func: func(ctx context.Context) error {
+			close(jobStarted)
 			time.Sleep(200 * time.Millisecond)
 			return nil
 		},
@@ -536,6 +515,11 @@ func TestGoroutinePoolShutdown(t *testing.T) {
 		Timeout:  1 * time.Second,
 	}
 	pool2.Submit(job)
+
+	// Wait until the worker actually picks up the job, otherwise Shutdown's
+	// cancel() can win the dispatch race and the queue is drained before any
+	// worker becomes busy.
+	<-jobStarted
 
 	err = pool2.Shutdown(50 * time.Millisecond) // Short timeout
 	if err == nil {
@@ -548,9 +532,6 @@ func TestGoroutinePoolShutdown(t *testing.T) {
 }
 
 func TestGoroutinePoolConcurrentSubmission(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(5, 1000)
 	defer pool.Shutdown(10 * time.Second)
 
@@ -610,9 +591,6 @@ func TestGoroutinePoolConcurrentSubmission(t *testing.T) {
 }
 
 func TestGoroutinePoolMetricsCollection(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(3, 30)
 	defer pool.Shutdown(5 * time.Second)
 
@@ -650,9 +628,6 @@ func TestGoroutinePoolMetricsCollection(t *testing.T) {
 }
 
 func TestGoroutinePoolWorkerManagement(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(2, 20)
 	defer pool.Shutdown(5 * time.Second)
 
@@ -690,9 +665,6 @@ func TestGoroutinePoolWorkerManagement(t *testing.T) {
 }
 
 func TestGoroutinePoolQueueManagement(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(1, 5) // Small queue for testing
 	defer pool.Shutdown(5 * time.Second)
 
@@ -725,9 +697,6 @@ func TestGoroutinePoolQueueManagement(t *testing.T) {
 }
 
 func TestGoroutinePoolErrorHandling(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	pool := NewGoroutinePool(2, 10)
 	defer pool.Shutdown(5 * time.Second)
 
@@ -768,9 +737,6 @@ func TestGoroutinePoolErrorHandling(t *testing.T) {
 }
 
 func TestNewGoroutinePoolMetrics(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
 	metrics := NewGoroutinePoolMetrics()
 
 	if metrics == nil {
