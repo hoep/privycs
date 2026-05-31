@@ -123,4 +123,30 @@ type OverlayRoutingRepository interface {
 	// function does not exist on the database (older migration set)
 	// the caller falls back to FindClientsOnUnhealthyExitsRows.
 	FindClientsOnUnhealthyExitsFnRows(ctx context.Context) (*sql.Rows, error)
+
+	// CountClientsByProtocolRow returns *sql.Row with the FILTERed
+	// COUNT of clients per protocol (wg_clients, ovpn_clients) from
+	// peer_routing_rules WHERE enabled = true. The WG branch matches
+	// 'wireguard' OR NULL (NULL is legacy: pre-cross-protocol rows
+	// have no client_protocol value).
+	CountClientsByProtocolRow(ctx context.Context) *sql.Row
+
+	// CountExitsByProtocolRow returns *sql.Row with (wg_exits,
+	// ovpn_exits) for an agent via two correlated subqueries: WG
+	// counts overlay_providers peers with is_connected = true; OV
+	// counts openvpn_overlay_exits with is_active = true.
+	CountExitsByProtocolRow(ctx context.Context, agentID string) *sql.Row
+
+	// CountActiveRoutingCombinationsRow returns *sql.Row with the
+	// 4-cell breakdown of (wg_to_wg, wg_to_ovpn, ovpn_to_wg,
+	// ovpn_to_ovpn) routing combinations from peer_routing_rules
+	// WHERE enabled = true.
+	CountActiveRoutingCombinationsRow(ctx context.Context) *sql.Row
+
+	// CountExitHealthCountsRow returns *sql.Row with (healthy,
+	// unhealthy) exit counts for an agent, summing across WG and OV
+	// overlay-exit tables via correlated subqueries. WG-side checks
+	// wireguard_peers.health_status; OV-side checks
+	// openvpn_overlay_exits.health_status.
+	CountExitHealthCountsRow(ctx context.Context, agentID string) *sql.Row
 }

@@ -477,3 +477,72 @@ func (r *OverlayRoutingSQL) FindClientsOnUnhealthyExitsRows(ctx context.Context)
 func (r *OverlayRoutingSQL) FindClientsOnUnhealthyExitsFnRows(ctx context.Context) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `SELECT * FROM find_clients_on_unhealthy_exits()`)
 }
+
+// CountClientsByProtocolRow migrated from
+// cmd/gateway/unified_routing_engine_cross_protocol.go's
+// GetCrossProtocolStats (clients-by-protocol query). SQL preserved
+// verbatim including the OR client_protocol IS NULL legacy match
+// (pre-cross-protocol rows have NULL client_protocol; the WG branch
+// counts them since WG was the original implementation).
+func (r *OverlayRoutingSQL) CountClientsByProtocolRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			COUNT(*) FILTER (WHERE client_protocol = 'wireguard' OR client_protocol IS NULL) as wg_clients,
+			COUNT(*) FILTER (WHERE client_protocol = 'openvpn') as ovpn_clients
+		FROM peer_routing_rules
+		WHERE enabled = true
+	`)
+}
+
+// CountExitsByProtocolRow migrated from the exits-by-protocol query.
+// SQL preserved verbatim including the two correlated subqueries that
+// count overlay_providers WG peers with is_connected = true and OV
+// overlay exits with is_active = true.
+func (r *OverlayRoutingSQL) CountExitsByProtocolRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			(SELECT COUNT(*) FROM wireguard_peers p
+			 JOIN wireguard_interfaces i ON p.interface_id = i.id
+			 WHERE i.agent_id = $1 AND i.interface_role = 'overlay_providers' AND p.is_connected = true),
+			(SELECT COUNT(*) FROM openvpn_overlay_exits e
+			 JOIN openvpn_overlay_providers pr ON e.provider_id = pr.id
+			 WHERE pr.agent_id = $1 AND e.is_active = true)
+	`, agentID)
+}
+
+// CountActiveRoutingCombinationsRow migrated from the routing-
+// combinations query. SQL preserved verbatim including the 4-FILTERed
+// COUNT projection (wg_to_wg, wg_to_ovpn, ovpn_to_wg, ovpn_to_ovpn).
+func (r *OverlayRoutingSQL) CountActiveRoutingCombinationsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			COUNT(*) FILTER (WHERE (client_protocol = 'wireguard' OR client_protocol IS NULL) AND routing_provider_peer_id IS NOT NULL) as wg_to_wg,
+			COUNT(*) FILTER (WHERE (client_protocol = 'wireguard' OR client_protocol IS NULL) AND openvpn_exit_id IS NOT NULL) as wg_to_ovpn,
+			COUNT(*) FILTER (WHERE client_protocol = 'openvpn' AND routing_provider_peer_id IS NOT NULL) as ovpn_to_wg,
+			COUNT(*) FILTER (WHERE client_protocol = 'openvpn' AND openvpn_exit_id IS NOT NULL) as ovpn_to_ovpn
+		FROM peer_routing_rules
+		WHERE enabled = true
+	`)
+}
+
+// CountExitHealthCountsRow migrated from the exit-health-counts query.
+// SQL preserved verbatim including the four nested subqueries that
+// sum healthy + unhealthy exits across the two protocol-specific
+// overlay-exit tables.
+func (r *OverlayRoutingSQL) CountExitHealthCountsRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			(SELECT COUNT(*) FROM wireguard_peers p
+			 JOIN wireguard_interfaces i ON p.interface_id = i.id
+			 WHERE i.agent_id = $1 AND i.interface_role = 'overlay_providers' AND p.health_status = 'healthy') +
+			(SELECT COUNT(*) FROM openvpn_overlay_exits e
+			 JOIN openvpn_overlay_providers pr ON e.provider_id = pr.id
+			 WHERE pr.agent_id = $1 AND e.health_status = 'healthy') as healthy,
+			(SELECT COUNT(*) FROM wireguard_peers p
+			 JOIN wireguard_interfaces i ON p.interface_id = i.id
+			 WHERE i.agent_id = $1 AND i.interface_role = 'overlay_providers' AND p.health_status = 'unhealthy') +
+			(SELECT COUNT(*) FROM openvpn_overlay_exits e
+			 JOIN openvpn_overlay_providers pr ON e.provider_id = pr.id
+			 WHERE pr.agent_id = $1 AND e.health_status = 'unhealthy') as unhealthy
+	`, agentID)
+}

@@ -637,14 +637,10 @@ func (e *UnifiedRoutingEngine) GetCrossProtocolStats(ctx context.Context, agentI
 
 	stats := &CrossProtocolRoutingStats{}
 
+	overlayRepo := repository.NewOverlayRoutingSQL(db)
+
 	// Count clients by protocol
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			COUNT(*) FILTER (WHERE client_protocol = 'wireguard' OR client_protocol IS NULL) as wg_clients,
-			COUNT(*) FILTER (WHERE client_protocol = 'openvpn') as ovpn_clients
-		FROM peer_routing_rules
-		WHERE enabled = true
-	`).Scan(&stats.WireGuardClients, &stats.OpenVPNClients)
+	err := overlayRepo.CountClientsByProtocolRow(ctx).Scan(&stats.WireGuardClients, &stats.OpenVPNClients)
 	if err != nil {
 		return nil, fmt.Errorf("failed to count clients: %w", err)
 	}
@@ -652,15 +648,7 @@ func (e *UnifiedRoutingEngine) GetCrossProtocolStats(ctx context.Context, agentI
 
 	// Count exits by protocol
 	var wgExits, ovpnExits int
-	err = db.QueryRowContext(ctx, `
-		SELECT
-			(SELECT COUNT(*) FROM wireguard_peers p
-			 JOIN wireguard_interfaces i ON p.interface_id = i.id
-			 WHERE i.agent_id = $1 AND i.interface_role = 'overlay_providers' AND p.is_connected = true),
-			(SELECT COUNT(*) FROM openvpn_overlay_exits e
-			 JOIN openvpn_overlay_providers pr ON e.provider_id = pr.id
-			 WHERE pr.agent_id = $1 AND e.is_active = true)
-	`, agentID).Scan(&wgExits, &ovpnExits)
+	err = overlayRepo.CountExitsByProtocolRow(ctx, agentID).Scan(&wgExits, &ovpnExits)
 	if err != nil {
 		return nil, fmt.Errorf("failed to count exits: %w", err)
 	}
@@ -669,15 +657,7 @@ func (e *UnifiedRoutingEngine) GetCrossProtocolStats(ctx context.Context, agentI
 	stats.TotalExits = wgExits + ovpnExits
 
 	// Count active routing combinations
-	err = db.QueryRowContext(ctx, `
-		SELECT
-			COUNT(*) FILTER (WHERE (client_protocol = 'wireguard' OR client_protocol IS NULL) AND routing_provider_peer_id IS NOT NULL) as wg_to_wg,
-			COUNT(*) FILTER (WHERE (client_protocol = 'wireguard' OR client_protocol IS NULL) AND openvpn_exit_id IS NOT NULL) as wg_to_ovpn,
-			COUNT(*) FILTER (WHERE client_protocol = 'openvpn' AND routing_provider_peer_id IS NOT NULL) as ovpn_to_wg,
-			COUNT(*) FILTER (WHERE client_protocol = 'openvpn' AND openvpn_exit_id IS NOT NULL) as ovpn_to_ovpn
-		FROM peer_routing_rules
-		WHERE enabled = true
-	`).Scan(
+	err = overlayRepo.CountActiveRoutingCombinationsRow(ctx).Scan(
 		&stats.ActiveWireGuardToWireGuard,
 		&stats.ActiveWireGuardToOpenVPN,
 		&stats.ActiveOpenVPNToWireGuard,
@@ -688,21 +668,7 @@ func (e *UnifiedRoutingEngine) GetCrossProtocolStats(ctx context.Context, agentI
 	}
 
 	// Count healthy vs unhealthy exits
-	err = db.QueryRowContext(ctx, `
-		SELECT
-			(SELECT COUNT(*) FROM wireguard_peers p
-			 JOIN wireguard_interfaces i ON p.interface_id = i.id
-			 WHERE i.agent_id = $1 AND i.interface_role = 'overlay_providers' AND p.health_status = 'healthy') +
-			(SELECT COUNT(*) FROM openvpn_overlay_exits e
-			 JOIN openvpn_overlay_providers pr ON e.provider_id = pr.id
-			 WHERE pr.agent_id = $1 AND e.health_status = 'healthy') as healthy,
-			(SELECT COUNT(*) FROM wireguard_peers p
-			 JOIN wireguard_interfaces i ON p.interface_id = i.id
-			 WHERE i.agent_id = $1 AND i.interface_role = 'overlay_providers' AND p.health_status = 'unhealthy') +
-			(SELECT COUNT(*) FROM openvpn_overlay_exits e
-			 JOIN openvpn_overlay_providers pr ON e.provider_id = pr.id
-			 WHERE pr.agent_id = $1 AND e.health_status = 'unhealthy') as unhealthy
-	`, agentID).Scan(&stats.HealthyExits, &stats.UnhealthyExits)
+	err = overlayRepo.CountExitHealthCountsRow(ctx, agentID).Scan(&stats.HealthyExits, &stats.UnhealthyExits)
 	if err != nil {
 		logger.Warning("Failed to count exit health: %v", err)
 	}
