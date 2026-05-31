@@ -56,6 +56,18 @@ func (r *AgentSQL) GetPublicFQDN(ctx context.Context, agentID string) (sql.NullS
 	return fqdn, err
 }
 
+// GetDNSIPv4Primary migrated from
+// cmd/gateway/ipsec_interfaces_api.go's resolveIPSecPoolDNS. SQL
+// preserved verbatim.
+func (r *AgentSQL) GetDNSIPv4Primary(ctx context.Context, agentID string) (sql.NullString, error) {
+	var dns sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		`SELECT dns_ipv4_primary FROM agent_configurations WHERE agent_id = $1`,
+		agentID,
+	).Scan(&dns)
+	return dns, err
+}
+
 // ListActive is the migrated body from cmd/gateway/connect_enrollment_v2_api.go's
 // HandleConnectGetGateways. The SELECT, COALESCE pattern, JOIN, and ORDER BY
 // are preserved verbatim per the pure-move rule.

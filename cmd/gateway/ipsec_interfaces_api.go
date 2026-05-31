@@ -1903,11 +1903,7 @@ func (g *Gateway) resolveIPSecPoolDNS(ctx context.Context, pushDNS []string, age
 	// Load the agent's own DNS IP (where CoreDNS/dnsmasq runs)
 	var agentDNSIP string
 	if g.dbManager != nil {
-		var dnsPrimary sql.NullString
-		err := g.dbManager.GetDB().QueryRowContext(ctx,
-			`SELECT dns_ipv4_primary FROM agent_configurations WHERE agent_id = $1`,
-			agentID,
-		).Scan(&dnsPrimary)
+		dnsPrimary, err := repository.NewAgentSQL(g.dbManager.GetDB()).GetDNSIPv4Primary(ctx, agentID)
 		if err == nil && dnsPrimary.Valid && dnsPrimary.String != "" {
 			agentDNSIP = dnsPrimary.String
 		}

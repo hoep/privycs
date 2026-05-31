@@ -37,6 +37,14 @@ type AgentRepository interface {
 	// NULL; the caller usually falls back to local addresses.
 	GetPublicFQDN(ctx context.Context, agentID string) (sql.NullString, error)
 
+	// GetDNSIPv4Primary returns agent_configurations.dns_ipv4_primary
+	// for the given agent -- the IP where the agent's CoreDNS / dnsmasq
+	// listens. Used by VPN pool-DNS resolvers so clients can reach
+	// internal domains served by the agent. Valid=false on missing row
+	// or NULL column; callers treat that as "no agent DNS IP" and skip
+	// adding it to the pushed DNS list.
+	GetDNSIPv4Primary(ctx context.Context, agentID string) (sql.NullString, error)
+
 	// ListActive returns every is_active agent joined against its
 	// agent_configurations row.
 	//
