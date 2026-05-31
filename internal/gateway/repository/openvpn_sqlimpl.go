@@ -88,3 +88,26 @@ func (r *OpenVPNSQL) GetInterfaceName(ctx context.Context, ifaceID int) (string,
 	).Scan(&name)
 	return name, err
 }
+
+// GetClientInterfaceID migrated from multiple sites (interface_twins_repo.go,
+// overlay_client_routing_api.go, shield_provider_link_api.go,
+// unified_routing_*.go). SQL preserved verbatim.
+func (r *OpenVPNSQL) GetClientInterfaceID(ctx context.Context, clientID int) (int, error) {
+	var ifID int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT interface_id FROM openvpn_clients WHERE id = $1`,
+		clientID,
+	).Scan(&ifID)
+	return ifID, err
+}
+
+// GetInterfaceAgentID migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim.
+func (r *OpenVPNSQL) GetInterfaceAgentID(ctx context.Context, ifaceID int) (string, error) {
+	var agentID string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT agent_id FROM openvpn_interfaces WHERE id = $1`,
+		ifaceID,
+	).Scan(&agentID)
+	return agentID, err
+}

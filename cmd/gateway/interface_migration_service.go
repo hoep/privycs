@@ -1251,8 +1251,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	// verbatim — still enveloped with the SOURCE agent's key and thus
 	// undecryptable on the clone agent. Re-encrypt them for the target.
 	{
-		var srcAgentID string
-		_ = db.QueryRowContext(ctx, `SELECT agent_id FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID).Scan(&srcAgentID)
+		srcAgentID, _ := repository.NewOpenVPNSQL(db).GetInterfaceAgentID(ctx, req.InterfaceID)
 		ms.reEncryptOpenVPNKeysForTargetAgent(ctx, db, srcAgentID, req.TargetAgentID, targetInterfaceID)
 	}
 

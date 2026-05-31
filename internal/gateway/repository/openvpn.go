@@ -44,4 +44,12 @@ type OpenVPNRepository interface {
 	// GetInterfaceName returns openvpn_interfaces.interface_name. Used by
 	// the migration-service stop/delete protocol switch.
 	GetInterfaceName(ctx context.Context, ifaceID int) (string, error)
+
+	// GetClientInterfaceID returns openvpn_clients.interface_id. Used by
+	// multiple overlay routing handlers and the twin-repo helper.
+	GetClientInterfaceID(ctx context.Context, clientID int) (int, error)
+
+	// GetInterfaceAgentID returns openvpn_interfaces.agent_id. Used by
+	// the migration service to resolve source agent during clone.
+	GetInterfaceAgentID(ctx context.Context, ifaceID int) (string, error)
 }

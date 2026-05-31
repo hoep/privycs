@@ -1134,7 +1134,7 @@ func (g *Gateway) TriggerShieldBypassNetworkUpdateForClient(ctx context.Context,
 	var err error
 
 	if clientType == "openvpn" {
-		err = db.QueryRowContext(ctx, `SELECT interface_id FROM openvpn_clients WHERE id = $1`, clientID).Scan(&interfaceID)
+		interfaceID, err = repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, clientID)
 	} else {
 		interfaceID, err = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, clientID)
 	}

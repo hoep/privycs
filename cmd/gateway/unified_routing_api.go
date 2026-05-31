@@ -141,7 +141,7 @@ func (g *Gateway) HandleUnifiedRoutingSelect(w http.ResponseWriter, r *http.Requ
 			clientVPNType = "wireguard"
 		} else {
 			// Try OpenVPN
-			err = db.QueryRowContext(ctx, `SELECT interface_id FROM openvpn_clients WHERE id = $1`, req.ClientPeerID).Scan(&interfaceID)
+			interfaceID, err = repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, req.ClientPeerID)
 			if err == nil {
 				clientInterfaceID = interfaceID
 				clientVPNType = "openvpn"

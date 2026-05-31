@@ -165,8 +165,7 @@ func resolveOVPNClientInterface(ctx context.Context, db *sql.DB, clientID int) i
 	if db == nil || clientID == 0 {
 		return 0
 	}
-	var ifID int
-	_ = db.QueryRowContext(ctx, `SELECT interface_id FROM openvpn_clients WHERE id = $1`, clientID).Scan(&ifID)
+	ifID, _ := repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, clientID)
 	return ifID
 }
 

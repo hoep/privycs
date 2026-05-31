@@ -178,9 +178,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			clientInterfaceID, _ = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, req.ClientPeerID)
 		} else if clientProtocol == "openvpn" {
 			// Get the OpenVPN interface the client belongs to
-			_ = db.QueryRowContext(ctx, `
-				SELECT interface_id FROM openvpn_clients WHERE id = $1
-			`, req.ClientPeerID).Scan(&clientInterfaceID)
+			clientInterfaceID, _ = repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, req.ClientPeerID)
 		} else if clientProtocol == "ipsec" {
 			// Get the IPSec interface the connection belongs to
 			clientInterfaceID, _ = repository.NewIPSecSQL(db).GetConnectionInterfaceID(ctx, req.ClientPeerID)
