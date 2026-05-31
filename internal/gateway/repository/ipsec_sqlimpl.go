@@ -302,3 +302,18 @@ func (r *IPSecSQL) RenameCertificateAuthority(ctx context.Context, caID int, new
 	)
 	return err
 }
+
+// GetInterfaceDNSServers migrated from
+// cmd/gateway/ipsec_mobile_profiles_api.go. SQL preserved verbatim.
+func (r *IPSecSQL) GetInterfaceDNSServers(ctx context.Context, interfaceName string) (InterfaceDNSServers, error) {
+	var out InterfaceDNSServers
+	err := r.db.QueryRowContext(ctx, `
+		SELECT ac.dns_ipv4_primary, ac.dns_ipv4_secondary,
+		       ac.dns_ipv6_primary, ac.dns_ipv6_secondary
+		FROM agent_configurations ac
+		JOIN ipsec_interfaces ii ON ii.agent_id = ac.agent_id
+		WHERE ii.interface_name = $1
+		LIMIT 1
+	`, interfaceName).Scan(&out.IPv4Primary, &out.IPv4Secondary, &out.IPv6Primary, &out.IPv6Secondary)
+	return out, err
+}

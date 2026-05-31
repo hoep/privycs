@@ -1,6 +1,9 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // AgentRepository abstracts SQL access against the agents,
 // agent_configurations, and agent_metadata tables.
@@ -19,6 +22,11 @@ type AgentRepository interface {
 	// agent. Equivalent to the inline UPDATE that previously lived in
 	// cmd/gateway/suricata_websocket_helpers.go.
 	SetSuricataInstalled(ctx context.Context, agentID string, installed bool) error
+
+	// GetPublicFQDN returns agent_configurations.public_fqdn for the given
+	// agent. Returns Valid=false if the row is missing or the column is
+	// NULL; the caller usually falls back to local addresses.
+	GetPublicFQDN(ctx context.Context, agentID string) (sql.NullString, error)
 
 	// ListActive returns every is_active agent joined against its
 	// agent_configurations row.

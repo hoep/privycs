@@ -33,6 +33,17 @@ func (r *AgentSQL) SetSuricataInstalled(ctx context.Context, agentID string, ins
 	return err
 }
 
+// GetPublicFQDN migrated from cmd/gateway/ipsec_mobile_profiles_api.go.
+// SQL preserved verbatim.
+func (r *AgentSQL) GetPublicFQDN(ctx context.Context, agentID string) (sql.NullString, error) {
+	var fqdn sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		`SELECT public_fqdn FROM agent_configurations WHERE agent_id = $1`,
+		agentID,
+	).Scan(&fqdn)
+	return fqdn, err
+}
+
 // ListActive is the migrated body from cmd/gateway/connect_enrollment_v2_api.go's
 // HandleConnectGetGateways. The SELECT, COALESCE pattern, JOIN, and ORDER BY
 // are preserved verbatim per the pure-move rule.

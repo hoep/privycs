@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"os"
@@ -18,6 +17,8 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
 
@@ -191,23 +192,15 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	if certID.Valid && certID.Int64 > 0 {
 		certQueryID = certID.Int64
 	} else {
-		// Find latest client certificate for this interface's CA
-		err = g.dbManager.GetDB().QueryRowContext(ctx, `
-			SELECT c.id
-			FROM ipsec_certificates c
-			JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
-			JOIN ipsec_interfaces ii ON ii.agent_id = ca.agent_id
-			JOIN ipsec_connections ic ON ic.interface_id = ii.id
-			WHERE ic.id = $1
-			  AND c.certificate_type = 'client'
-			  AND c.revoked = false
-			ORDER BY c.created_at DESC
-			LIMIT 1
-		`, connectionID).Scan(&certQueryID)
-
+		// Find latest client certificate for this interface's CA. Shared
+		// query with ipsec_rename_cert_reissue.go (migrated to repo in
+		// Phase 2.3f) -- reused here via the same repository method.
+		var foundID int
+		foundID, err = repository.NewIPSecSQL(g.dbManager.GetDB()).GetLatestClientCertForConnection(ctx, connectionID)
 		if err != nil {
 			return nil, fmt.Errorf("no client certificate found for this connection")
 		}
+		certQueryID = int64(foundID)
 	}
 
 	// Load certificate + CA data
@@ -249,21 +242,12 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 // loadAgentDNSServers retrieves DNS server addresses from agent_configurations
 // for the agent associated with the given IPSec interface.
 func (g *Gateway) loadAgentDNSServers(ctx context.Context, interfaceName string) []string {
-	var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
-
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ac.dns_ipv4_primary, ac.dns_ipv4_secondary,
-		       ac.dns_ipv6_primary, ac.dns_ipv6_secondary
-		FROM agent_configurations ac
-		JOIN ipsec_interfaces ii ON ii.agent_id = ac.agent_id
-		WHERE ii.interface_name = $1
-		LIMIT 1
-	`, interfaceName).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary)
-
+	dns, err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetInterfaceDNSServers(ctx, interfaceName)
 	if err != nil {
 		logger.Warning("Failed to load DNS servers for interface %s: %v", interfaceName, err)
 		return nil
 	}
+	dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary := dns.IPv4Primary, dns.IPv4Secondary, dns.IPv6Primary, dns.IPv6Secondary
 
 	var servers []string
 	if dnsIPv4Primary.Valid && dnsIPv4Primary.String != "" {
@@ -831,11 +815,8 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 
 	// Get server address from agent_configurations.public_fqdn
 	var serverAddress string
-	var publicFQDN sql.NullString
-	err = g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT public_fqdn FROM agent_configurations WHERE agent_id = $1`,
-		iface.AgentID,
-	).Scan(&publicFQDN)
+	publicFQDN, ferr := repository.NewAgentSQL(g.dbManager.GetDB()).GetPublicFQDN(ctx, iface.AgentID)
+	err = ferr
 	if err == nil && publicFQDN.Valid && publicFQDN.String != "" {
 		serverAddress = publicFQDN.String
 	} else {

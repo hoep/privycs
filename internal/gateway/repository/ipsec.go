@@ -147,6 +147,21 @@ type IPSecRepository interface {
 	// and touches updated_at. Used during twin-clone to relabel the
 	// duplicated CA.
 	RenameCertificateAuthority(ctx context.Context, caID int, newName string) error
+
+	// GetInterfaceDNSServers returns the 4 nullable DNS columns
+	// (ipv4 primary/secondary + ipv6 primary/secondary) from the
+	// agent_configurations row that owns the interface. Used by the
+	// iOS mobileconfig builder.
+	GetInterfaceDNSServers(ctx context.Context, interfaceName string) (InterfaceDNSServers, error)
+}
+
+// InterfaceDNSServers groups the four sql.NullString return fields from
+// GetInterfaceDNSServers.
+type InterfaceDNSServers struct {
+	IPv4Primary   sql.NullString
+	IPv4Secondary sql.NullString
+	IPv6Primary   sql.NullString
+	IPv6Secondary sql.NullString
 }
 
 // CertificateAuthorityClone is the scan target for
