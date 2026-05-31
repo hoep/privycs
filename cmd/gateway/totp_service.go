@@ -6,11 +6,12 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"math/big"
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
 	"github.com/skip2/go-qrcode"
@@ -137,10 +138,7 @@ func (ts *TOTPService) VerifyTOTPSetup(ctx context.Context, userID, code string)
 
 // getUnverifiedTOTPSecret gets TOTP secret for setup verification (not yet verified)
 func (ts *TOTPService) getUnverifiedTOTPSecret(ctx context.Context, userID string) (string, error) {
-	var secret string
-	query := `SELECT secret_key FROM user_totp_secrets WHERE user_id = $1 AND verified = false`
-
-	err := ts.getDB().QueryRowContext(ctx, query, userID).Scan(&secret)
+	secret, err := repository.NewUserSQL(ts.getDB()).GetTOTPSecretByVerified(ctx, userID, false)
 	if err == sql.ErrNoRows {
 		return "", nil
 	}
@@ -176,12 +174,7 @@ func (ts *TOTPService) ValidateBackupCode(ctx context.Context, userID, code stri
 
 // GetTOTPStatus returns the TOTP status for a user
 func (ts *TOTPService) GetTOTPStatus(ctx context.Context, userID string) (bool, bool, error) {
-	// Get TOTP enabled status from users table
-	var totpEnabled bool
-	var mfaEnabled bool
-
-	query := `SELECT totp_enabled, mfa_enabled FROM users WHERE id = $1`
-	err := ts.getDB().QueryRowContext(ctx, query, userID).Scan(&totpEnabled, &mfaEnabled)
+	totpEnabled, mfaEnabled, err := repository.NewUserSQL(ts.getDB()).GetTOTPStatus(ctx, userID)
 	if err != nil {
 		return false, false, fmt.Errorf("failed to get TOTP status: %w", err)
 	}
@@ -253,19 +246,7 @@ func (ts *TOTPService) storeTOTPSecret(ctx context.Context, userID, secret strin
 	// Convert backup codes to PostgreSQL array format
 	backupCodesArray := "{" + strings.Join(backupCodes, ",") + "}"
 
-	query := `
-		INSERT INTO user_totp_secrets (user_id, secret_key, backup_codes, verified, created_at)
-		VALUES ($1, $2, $3, false, CURRENT_TIMESTAMP)
-		ON CONFLICT (user_id)
-		DO UPDATE SET
-			secret_key = EXCLUDED.secret_key,
-			backup_codes = EXCLUDED.backup_codes,
-			verified = false,
-			created_at = CURRENT_TIMESTAMP
-	`
-
-	_, err := ts.getDB().ExecContext(ctx, query, userID, secret, backupCodesArray)
-	if err != nil {
+	if err := repository.NewUserSQL(ts.getDB()).StoreTOTPSecret(ctx, userID, secret, backupCodesArray); err != nil {
 		return fmt.Errorf("failed to store TOTP secret: %w", err)
 	}
 
@@ -274,10 +255,7 @@ func (ts *TOTPService) storeTOTPSecret(ctx context.Context, userID, secret strin
 
 // getTOTPSecret retrieves TOTP secret for a user
 func (ts *TOTPService) getTOTPSecret(ctx context.Context, userID string) (string, error) {
-	var secret string
-	query := `SELECT secret_key FROM user_totp_secrets WHERE user_id = $1 AND verified = true`
-
-	err := ts.getDB().QueryRowContext(ctx, query, userID).Scan(&secret)
+	secret, err := repository.NewUserSQL(ts.getDB()).GetTOTPSecretByVerified(ctx, userID, true)
 	if err == sql.ErrNoRows {
 		return "", nil
 	}
@@ -290,28 +268,11 @@ func (ts *TOTPService) getTOTPSecret(ctx context.Context, userID string) (string
 
 // getBackupCodes retrieves backup codes for a user
 func (ts *TOTPService) getBackupCodes(ctx context.Context, userID string) ([]string, error) {
-	var backupCodesArray []string
-
-	rows, err := ts.getDB().QueryContext(ctx, "SELECT unnest(backup_codes) FROM user_totp_secrets WHERE user_id = $1", userID)
+	codes, err := repository.NewUserSQL(ts.getDB()).ListTOTPBackupCodes(ctx, userID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query backup codes: %w", err)
+		return nil, fmt.Errorf("failed to get backup codes: %w", err)
 	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
-		}
-	}()
-
-	for rows.Next() {
-		var code string
-		err = rows.Scan(&code)
-		if err != nil {
-			return nil, fmt.Errorf("failed to scan backup code: %w", err)
-		}
-		backupCodesArray = append(backupCodesArray, code)
-	}
-
-	return backupCodesArray, nil
+	return codes, nil
 }
 
 // markTOTPVerified marks TOTP as verified and enables it
