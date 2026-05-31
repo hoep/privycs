@@ -201,6 +201,17 @@ func (r *IPSecSQL) SetConnectionEncryptedEAPPassword(ctx context.Context, connID
 	return err
 }
 
+// GetInterfaceCAID migrated from cmd/gateway/peer_clone_move_ipsec.go.
+// SQL preserved verbatim.
+func (r *IPSecSQL) GetInterfaceCAID(ctx context.Context, ifaceID int) (sql.NullInt64, error) {
+	var caID sql.NullInt64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT ca_id FROM ipsec_interfaces WHERE id = $1`,
+		ifaceID,
+	).Scan(&caID)
+	return caID, err
+}
+
 // GetLatestClientCertForConnection migrated from
 // cmd/gateway/ipsec_rename_cert_reissue.go. SQL preserved verbatim. The
 // same JOIN chain is duplicated in ipsec_mobile_profiles_api.go and could

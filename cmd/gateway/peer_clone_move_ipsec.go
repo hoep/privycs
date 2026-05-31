@@ -107,8 +107,7 @@ func (g *Gateway) processOneIPSecConnection(
 	// cert validates against either side.
 	var newRemoteCertID interface{} // NULL unless mirrored
 	if src.RemoteCertID != 0 {
-		var tgtCAID sql.NullInt64
-		_ = db.QueryRowContext(ctx, `SELECT ca_id FROM ipsec_interfaces WHERE id = $1`, target.ID).Scan(&tgtCAID)
+		tgtCAID, _ := repository.NewIPSecSQL(db).GetInterfaceCAID(ctx, target.ID)
 		if tgtCAID.Valid && tgtCAID.Int64 != 0 {
 			rid, certPEM, keyPEM, _, cn, cerr := g.cloneIPSecCertUnderCA(ctx, db, src.RemoteCertID, int(tgtCAID.Int64))
 			if cerr != nil {

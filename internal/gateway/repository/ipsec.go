@@ -110,6 +110,11 @@ type IPSecRepository interface {
 	// password blob to an ipsec_connections row. Does NOT encrypt.
 	SetConnectionEncryptedEAPPassword(ctx context.Context, connID int, encryptedPassword string) error
 
+	// GetInterfaceCAID returns ipsec_interfaces.ca_id. Used during
+	// twin/clone to discover the target interface's CA before mirroring
+	// a client cert.
+	GetInterfaceCAID(ctx context.Context, ifaceID int) (sql.NullInt64, error)
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the
