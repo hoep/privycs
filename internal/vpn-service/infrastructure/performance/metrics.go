@@ -36,7 +36,8 @@ type PerformanceMetrics struct {
 	gcCount      *int64
 	gcPauseTotal *int64
 
-	mu sync.RWMutex
+	stopCh chan struct{}
+	mu     sync.RWMutex
 }
 
 // DurationStats tracks operation duration statistics
@@ -80,6 +81,7 @@ func NewPerformanceMetrics() *PerformanceMetrics {
 		gcPauseTotal:        new(int64),
 		startTime:           time.Now(),
 		lastGC:              time.Now(),
+		stopCh:              make(chan struct{}),
 	}
 
 	// Initialize common pool metrics
@@ -102,6 +104,10 @@ func NewPerformanceMetrics() *PerformanceMetrics {
 			MaxTime:   new(int64),
 		}
 	}
+
+	// Populate system metrics immediately so callers can read them right after
+	// construction without waiting for the 10s ticker.
+	pm.updateSystemMetrics()
 
 	// Start background metrics collection
 	go pm.collectSystemMetrics()
@@ -183,26 +189,42 @@ func (pm *PerformanceMetrics) GetMemorySavedBytes() int64 {
 	return atomic.LoadInt64(pm.memorySavedBytes)
 }
 
-// RecordOperationDuration records the duration of an operation
+// RecordOperationDuration records the duration of an operation.
+// Unknown operations are auto-registered on first call.
 func (pm *PerformanceMetrics) RecordOperationDuration(operation string, duration time.Duration) {
 	durationNs := duration.Nanoseconds()
 
-	if stats, exists := pm.operationDurations[operation]; exists {
-		atomic.AddInt64(stats.Count, 1)
-		atomic.AddInt64(stats.TotalTime, durationNs)
+	pm.mu.RLock()
+	stats, exists := pm.operationDurations[operation]
+	pm.mu.RUnlock()
 
-		stats.mu.Lock()
-		defer stats.mu.Unlock()
-
-		// Update min time
-		if minTime := atomic.LoadInt64(stats.MinTime); minTime == 0 || durationNs < minTime {
-			atomic.StoreInt64(stats.MinTime, durationNs)
+	if !exists {
+		pm.mu.Lock()
+		// Re-check under write lock to handle concurrent first-record races.
+		if stats, exists = pm.operationDurations[operation]; !exists {
+			stats = &DurationStats{
+				Count:     new(int64),
+				TotalTime: new(int64),
+				MinTime:   new(int64),
+				MaxTime:   new(int64),
+			}
+			pm.operationDurations[operation] = stats
 		}
+		pm.mu.Unlock()
+	}
 
-		// Update max time
-		if maxTime := atomic.LoadInt64(stats.MaxTime); durationNs > maxTime {
-			atomic.StoreInt64(stats.MaxTime, durationNs)
-		}
+	atomic.AddInt64(stats.Count, 1)
+	atomic.AddInt64(stats.TotalTime, durationNs)
+
+	stats.mu.Lock()
+	defer stats.mu.Unlock()
+
+	if minTime := atomic.LoadInt64(stats.MinTime); minTime == 0 || durationNs < minTime {
+		atomic.StoreInt64(stats.MinTime, durationNs)
+	}
+
+	if maxTime := atomic.LoadInt64(stats.MaxTime); durationNs > maxTime {
+		atomic.StoreInt64(stats.MaxTime, durationNs)
 	}
 }
 
@@ -286,16 +308,32 @@ func (pm *PerformanceMetrics) GetConnectionPoolStats(poolName string) map[string
 	return nil
 }
 
-// collectSystemMetrics collects system-level performance metrics
+// collectSystemMetrics collects system-level performance metrics.
+// Runs until Stop() is called.
 func (pm *PerformanceMetrics) collectSystemMetrics() {
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 
 	for {
 		select {
+		case <-pm.stopCh:
+			return
 		case <-ticker.C:
 			pm.updateSystemMetrics()
 		}
+	}
+}
+
+// Stop terminates the background collectSystemMetrics goroutine.
+// Safe to call multiple times.
+func (pm *PerformanceMetrics) Stop() {
+	pm.mu.Lock()
+	defer pm.mu.Unlock()
+	select {
+	case <-pm.stopCh:
+		// already closed
+	default:
+		close(pm.stopCh)
 	}
 }
 

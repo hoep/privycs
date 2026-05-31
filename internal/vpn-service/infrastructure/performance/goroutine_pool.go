@@ -197,31 +197,26 @@ func (p *GoroutinePool) dispatch() {
 // getWorker gets an available worker or creates a new one
 func (p *GoroutinePool) getWorker() *worker {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 
 	// Try to get an idle worker
 	select {
 	case worker := <-p.workers:
+		p.mu.Unlock()
 		atomic.AddInt64(p.metrics.idleWorkers, -1)
 		return worker
 	default:
 	}
 
-	// Create a new worker if under limit
-	p.mu.Lock()
+	// Create a new worker if under limit (still holding p.mu)
 	if p.workerCount < p.maxWorkers {
-		workerID := p.workerCount
+		// createWorker reads p.workerCount as the new ID, so increment after the call
+		worker := p.createWorker()
 		p.workerCount++
 		p.mu.Unlock()
 
-		worker := &worker{
-			id:      workerID,
-			pool:    p,
-			jobChan: make(chan Job, 1),
-			quit:    make(chan bool),
-			busy:    new(int32),
-		}
 		atomic.AddInt64(p.metrics.activeWorkers, 1)
+		atomic.AddInt64(p.metrics.scalingEvents, 1)
+		p.wg.Add(1)
 		go worker.start()
 		return worker
 	}
@@ -250,9 +245,10 @@ func (p *GoroutinePool) createWorker() *worker {
 	}
 }
 
-// start starts the worker goroutine
+// start starts the worker goroutine.
+// Callers MUST invoke w.pool.wg.Add(1) before `go w.start()` so that
+// Shutdown's wg.Wait() cannot race ahead of the scheduler.
 func (w *worker) start() {
-	w.pool.wg.Add(1)
 	defer w.pool.wg.Done()
 
 	for {
@@ -274,6 +270,14 @@ func (w *worker) start() {
 			}
 
 		case <-w.quit:
+			w.pool.mu.Lock()
+			w.pool.workerCount--
+			w.pool.mu.Unlock()
+			atomic.AddInt64(w.pool.metrics.activeWorkers, -1)
+			return
+
+		case <-w.pool.ctx.Done():
+			// Pool is shutting down - terminate worker so wg.Wait() can return.
 			w.pool.mu.Lock()
 			w.pool.workerCount--
 			w.pool.mu.Unlock()
@@ -333,24 +337,40 @@ func (p *GoroutinePool) updateExecutionTime(duration time.Duration) {
 	currentAvg := atomic.LoadInt64(p.metrics.averageExecTime)
 	completedJobs := atomic.LoadInt64(p.metrics.completedJobs)
 
-	if completedJobs == 1 {
+	switch {
+	case completedJobs <= 0:
+		// updateExecutionTime is also called from the failed-job path before
+		// completedJobs is incremented; seed the average instead of dividing by zero.
 		atomic.StoreInt64(p.metrics.averageExecTime, duration.Nanoseconds())
-	} else {
-		// Calculate rolling average
-		newAvg := (currentAvg*int64(completedJobs-1) + duration.Nanoseconds()) / int64(completedJobs)
+	case completedJobs == 1:
+		atomic.StoreInt64(p.metrics.averageExecTime, duration.Nanoseconds())
+	default:
+		newAvg := (currentAvg*(completedJobs-1) + duration.Nanoseconds()) / completedJobs
 		atomic.StoreInt64(p.metrics.averageExecTime, newAvg)
 	}
 }
 
-// autoScaler automatically scales the pool based on load
+// autoScaler automatically scales the pool based on load.
+// The interval is re-read each cycle so callers can adjust scaleInterval
+// at runtime (e.g. in tests) without restarting the pool.
+// We poll on a short heartbeat and only run evaluateScaling once per
+// scaleInterval window, so a test that mutates scaleInterval after
+// construction sees scaling decisions within ~50ms instead of waiting
+// out the original 30s value.
 func (p *GoroutinePool) autoScaler() {
-	ticker := time.NewTicker(p.scaleInterval)
-	defer ticker.Stop()
+	const heartbeat = 50 * time.Millisecond
+	var lastEval time.Time
 
 	for {
 		select {
-		case <-ticker.C:
-			p.evaluateScaling()
+		case <-time.After(heartbeat):
+			p.mu.RLock()
+			interval := p.scaleInterval
+			p.mu.RUnlock()
+			if time.Since(lastEval) >= interval {
+				p.evaluateScaling()
+				lastEval = time.Now()
+			}
 		case <-p.ctx.Done():
 			return
 		}
@@ -400,6 +420,7 @@ func (p *GoroutinePool) scaleUp(count int) {
 		worker := p.createWorker()
 		p.workerCount++
 		atomic.AddInt64(p.metrics.activeWorkers, 1)
+		p.wg.Add(1)
 		go worker.start()
 	}
 }

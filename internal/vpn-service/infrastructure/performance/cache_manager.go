@@ -417,7 +417,12 @@ func NewCacheMetrics() *CacheMetrics {
 func (cm *CacheManager) GetGlobalStats() map[string]interface{} {
 	cm.mu.RLock()
 	defer cm.mu.RUnlock()
+	return cm.getGlobalStatsLocked()
+}
 
+// getGlobalStatsLocked computes global statistics. Caller must hold cm.mu (read or write).
+// Internal helper to avoid recursive RLock chains that deadlock against pending writers.
+func (cm *CacheManager) getGlobalStatsLocked() map[string]interface{} {
 	var totalHits, totalMisses, totalEvictions, totalMemory int64
 	var totalSize, totalMaxSize int
 
@@ -446,7 +451,7 @@ func (cm *CacheManager) GetGlobalStats() map[string]interface{} {
 		"global_hit_ratio":   globalHitRatio,
 		"total_evictions":    totalEvictions,
 		"total_memory_bytes": totalMemory,
-		"memory_efficiency":  cm.calculateMemoryEfficiency(),
+		"memory_efficiency":  cm.calculateMemoryEfficiencyLocked(),
 	}
 }
 
@@ -454,7 +459,11 @@ func (cm *CacheManager) GetGlobalStats() map[string]interface{} {
 func (cm *CacheManager) calculateMemoryEfficiency() float64 {
 	cm.mu.RLock()
 	defer cm.mu.RUnlock()
+	return cm.calculateMemoryEfficiencyLocked()
+}
 
+// calculateMemoryEfficiencyLocked is the lock-free body. Caller must hold cm.mu.
+func (cm *CacheManager) calculateMemoryEfficiencyLocked() float64 {
 	var usedCapacity, totalCapacity int
 
 	for _, cache := range cm.caches {
@@ -480,7 +489,7 @@ func (cm *CacheManager) GetAllCacheStats() map[string]interface{} {
 		allStats[name] = cache.GetStats()
 	}
 
-	allStats["global"] = cm.GetGlobalStats()
+	allStats["global"] = cm.getGlobalStatsLocked()
 
 	return allStats
 }
