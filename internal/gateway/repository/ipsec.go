@@ -123,6 +123,11 @@ type IPSecRepository interface {
 	// DeleteConnection removes an ipsec_connections row by id.
 	DeleteConnection(ctx context.Context, connID int) error
 
+	// DeleteConnectionByOwner removes an ipsec_connections row only if it
+	// belongs to the given user_id. Same UX shape as the WireGuard
+	// equivalent.
+	DeleteConnectionByOwner(ctx context.Context, connID int, userID string) (sql.Result, error)
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

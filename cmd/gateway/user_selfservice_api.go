@@ -4,11 +4,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleSelfProfile returns the authenticated user's own profile
@@ -232,7 +233,7 @@ func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request)
 
 	switch deviceType {
 	case "wireguard":
-		result, err := db.ExecContext(r.Context(), `DELETE FROM wireguard_peers WHERE id = $1 AND user_id = $2`, deviceID, claims.UserID)
+		result, err := repository.NewWireGuardSQL(db).DeletePeerByOwner(r.Context(), deviceID, claims.UserID)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to delete device", nil)
 			return
@@ -243,7 +244,7 @@ func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	case "ipsec":
-		result, err := db.ExecContext(r.Context(), `DELETE FROM ipsec_connections WHERE id = $1 AND user_id = $2`, deviceID, claims.UserID)
+		result, err := repository.NewIPSecSQL(db).DeleteConnectionByOwner(r.Context(), deviceID, claims.UserID)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to delete device", nil)
 			return

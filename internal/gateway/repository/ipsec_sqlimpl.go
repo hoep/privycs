@@ -222,6 +222,15 @@ func (r *IPSecSQL) DeleteConnection(ctx context.Context, connID int) error {
 	return err
 }
 
+// DeleteConnectionByOwner migrated from cmd/gateway/user_selfservice_api.go.
+// SQL preserved verbatim.
+func (r *IPSecSQL) DeleteConnectionByOwner(ctx context.Context, connID int, userID string) (sql.Result, error) {
+	return r.db.ExecContext(ctx,
+		`DELETE FROM ipsec_connections WHERE id = $1 AND user_id = $2`,
+		connID, userID,
+	)
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {

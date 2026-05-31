@@ -182,4 +182,10 @@ type WireGuardRepository interface {
 	// SetPeerObfuscationOverrides writes a JSON blob to
 	// obfuscation_overrides. The caller pre-serializes to []byte.
 	SetPeerObfuscationOverrides(ctx context.Context, peerID int, overrideJSON []byte) error
+
+	// DeletePeerByOwner removes a wireguard_peers row only if it belongs
+	// to the given user_id. Returns sql.Result so callers can inspect
+	// RowsAffected for the "not found OR not owned" UX. Used by the
+	// user-self-service device-delete handler.
+	DeletePeerByOwner(ctx context.Context, peerID int, userID string) (sql.Result, error)
 }
