@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"database/sql"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/smtp"
 	"time"
@@ -313,7 +314,7 @@ func (s *EmailService) DeleteSMTPConfiguration(ctx context.Context, configID str
 	}
 
 	// Delete configuration
-	result, err := db.ExecContext(ctx, "DELETE FROM smtp_configurations WHERE id = $1", configID)
+	result, err := repository.NewAdminConfigSQL(db).DeleteSMTPConfiguration(ctx, configID)
 	if err != nil {
 		return fmt.Errorf("failed to delete SMTP configuration: %w", err)
 	}

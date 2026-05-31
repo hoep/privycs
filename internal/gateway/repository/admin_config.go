@@ -1,6 +1,9 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // AdminConfigRepository covers SQL access to singleton-style admin
 // configuration tables (currently ldap_configurations, with smtp_*
@@ -36,4 +39,11 @@ type AdminConfigRepository interface {
 	// cmd/gateway/backup_mount_service.go to record where backups
 	// should land. Fire-and-forget at the call site.
 	SetBackupLocation(ctx context.Context, mountPoint string) error
+
+	// DeleteSMTPConfiguration removes an smtp_configurations row by id.
+	// configID is a UUID-string (the table uses TEXT/UUID for its
+	// primary key, not INTEGER). Returns sql.Result so callers can
+	// inspect RowsAffected (the smtp delete handler does, to emit a
+	// 404 when no row matched).
+	DeleteSMTPConfiguration(ctx context.Context, configID string) (sql.Result, error)
 }

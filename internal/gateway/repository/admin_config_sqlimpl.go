@@ -52,3 +52,13 @@ func (r *AdminConfigSQL) SetBackupLocation(ctx context.Context, mountPoint strin
 	)
 	return err
 }
+
+// DeleteSMTPConfiguration migrated from cmd/gateway/smtp_config.go's
+// HandleDeleteSMTPConfig. Returns sql.Result so the call site can
+// translate RowsAffected = 0 into HTTP 404. SQL preserved verbatim.
+func (r *AdminConfigSQL) DeleteSMTPConfiguration(ctx context.Context, configID string) (sql.Result, error) {
+	return r.db.ExecContext(ctx,
+		`DELETE FROM smtp_configurations WHERE id = $1`,
+		configID,
+	)
+}
