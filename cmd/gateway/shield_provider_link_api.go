@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -1135,7 +1136,7 @@ func (g *Gateway) TriggerShieldBypassNetworkUpdateForClient(ctx context.Context,
 	if clientType == "openvpn" {
 		err = db.QueryRowContext(ctx, `SELECT interface_id FROM openvpn_clients WHERE id = $1`, clientID).Scan(&interfaceID)
 	} else {
-		err = db.QueryRowContext(ctx, `SELECT interface_id FROM wireguard_peers WHERE id = $1`, clientID).Scan(&interfaceID)
+		interfaceID, err = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, clientID)
 	}
 
 	if err != nil {

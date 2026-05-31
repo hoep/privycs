@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -134,9 +135,7 @@ func (g *Gateway) HandleUnifiedRoutingSelect(w http.ResponseWriter, r *http.Requ
 	if clientInterfaceID == 0 {
 		// Try to get the interface ID from the peer
 		db := g.dbManager.GetDB()
-		var interfaceID int
-
-		err := db.QueryRowContext(ctx, `SELECT interface_id FROM wireguard_peers WHERE id = $1`, req.ClientPeerID).Scan(&interfaceID)
+		interfaceID, err := repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, req.ClientPeerID)
 		if err == nil {
 			clientInterfaceID = interfaceID
 			clientVPNType = "wireguard"
@@ -324,10 +323,7 @@ func (g *Gateway) HandleSetUnifiedRoutingPolicy(w http.ResponseWriter, r *http.R
 	db := g.dbManager.GetDB()
 
 	// Get server interface ID for this peer
-	var serverInterfaceID int
-	err = db.QueryRowContext(ctx, `
-		SELECT interface_id FROM wireguard_peers WHERE id = $1
-	`, peerID).Scan(&serverInterfaceID)
+	serverInterfaceID, err := repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, peerID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
 		return

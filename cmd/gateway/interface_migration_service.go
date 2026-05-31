@@ -492,8 +492,8 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 
 		// Replace IPv4 subnet in PostUp/PostDown (e.g. 10.100.110.0/24 -> 10.101.110.0/24)
 		if req.AddressOverride != "" {
-			var srcAddr string
-			_ = db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcAddr)
+			srcAddrNS, _ := repository.NewWireGuardSQL(db).GetInterfaceAddress(ctx, req.InterfaceID)
+			srcAddr := srcAddrNS.String
 			if srcAddr != "" {
 				srcParts := strings.Split(srcAddr, ",")
 				oldV4Prefix := extractSubnetPrefix(strings.TrimSpace(srcParts[0]))
@@ -2212,8 +2212,7 @@ func (ms *MigrationService) generateUniqueInterfaceName(ctx context.Context, db 
 	}
 
 	// Get original name
-	var originalName string
-	_ = db.QueryRowContext(ctx, `SELECT interface_name FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&originalName)
+	originalName, _ := repository.NewWireGuardSQL(db).GetInterfaceName(ctx, req.InterfaceID)
 	if originalName == "" {
 		originalName = "wgClone"
 	}
@@ -2280,7 +2279,7 @@ func (ms *MigrationService) cleanupSource(ctx context.Context, db *sql.DB, req M
 		var name string
 		switch req.Protocol {
 		case "wireguard":
-			_ = db.QueryRowContext(ctx, `SELECT interface_name FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			name, _ = repository.NewWireGuardSQL(db).GetInterfaceName(ctx, req.InterfaceID)
 			ms.gateway.sendCommandToAgent(agent, "stop_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "delete_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		case "openvpn":
@@ -2543,9 +2542,9 @@ func (ms *MigrationService) updateJobStatus(jobID, status, errorMsg string) {
 // IPv6 suffix are preserved; the REPLACE transform mirrors the original
 // inline logic byte-for-byte. No-op when the subnets already match.
 func (ms *MigrationService) remapClonedPeerSubnets(ctx context.Context, db *sql.DB, srcInterfaceID, targetInterfaceID int) {
-	var srcAddrRaw, newAddrRaw sql.NullString
-	_ = db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", srcInterfaceID).Scan(&srcAddrRaw)
-	_ = db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&newAddrRaw)
+	wgRepo := repository.NewWireGuardSQL(db)
+	srcAddrRaw, _ := wgRepo.GetInterfaceAddress(ctx, srcInterfaceID)
+	newAddrRaw, _ := wgRepo.GetInterfaceAddress(ctx, targetInterfaceID)
 	if !srcAddrRaw.Valid || !newAddrRaw.Valid {
 		return
 	}
