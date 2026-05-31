@@ -1,5 +1,7 @@
 package repository
 
+import "context"
+
 // OpenVPNRepository abstracts SQL access against the OpenVPN subsystem
 // tables: openvpn_interfaces (31 source files in cmd/gateway), openvpn_peers,
 // openvpn_pools, openvpn_ca_pool.
@@ -9,5 +11,20 @@ package repository
 // agent-signing key paths -- handle credentials through key_material.go
 // (see feedback_key_material_tolerant_accessor).
 //
-// Empty in Phase 2.1; methods land per PR.
-type OpenVPNRepository interface{}
+// Note: cmd/gateway/openvpn_interfaces_repository.go and
+// openvpn_clients_repository.go predate the Phase 2 refactor and already
+// follow a per-handler repository pattern. They are NOT moved here in
+// Phase 2 because they would require a larger restructure than the
+// pure-move rule allows; Phase 3 service-layer extraction is the natural
+// time to consolidate. Phase 2 migrates only inline SQL in OTHER files.
+type OpenVPNRepository interface {
+	// SetInterfaceStatus updates openvpn_interfaces.status. Used by the
+	// migration service to mark interfaces 'active' after a successful
+	// deploy. Mirrors the WireGuardRepository signature; updated_at is
+	// NOT touched (matching the source site).
+	SetInterfaceStatus(ctx context.Context, ifaceID int, status string) error
+
+	// DeleteInterface removes an openvpn_interfaces row. Used by the
+	// migration service's rollback paths.
+	DeleteInterface(ctx context.Context, ifaceID int) error
+}

@@ -1530,7 +1530,7 @@ func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB
 	// client certs validate against the CA and are never on the server.
 	ms.deployOpenVPNClientCCDs(ctx, db, agentID, name, role, interfaceID)
 
-	_, _ = db.ExecContext(ctx, `UPDATE openvpn_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
+	_ = repository.NewOpenVPNSQL(db).SetInterfaceStatus(ctx, interfaceID, "active")
 	return nil
 }
 
@@ -2309,7 +2309,7 @@ func (ms *MigrationService) cleanupSource(ctx context.Context, db *sql.DB, req M
 		err := repository.NewWireGuardSQL(db).DeleteInterface(ctx, req.InterfaceID)
 		return err
 	case "openvpn":
-		_, err := db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID)
+		err := repository.NewOpenVPNSQL(db).DeleteInterface(ctx, req.InterfaceID)
 		return err
 	case "ipsec":
 		_, err := db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID)
@@ -2362,7 +2362,7 @@ func (ms *MigrationService) rollbackOpenVPN(ctx context.Context, db *sql.DB, rb 
 		_, _ = db.ExecContext(ctx,
 			`DELETE FROM interface_pool_assignments WHERE interface_id = $1 AND interface_vpn_type = 'openvpn'`,
 			rb.TargetInterfaceID)
-		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		_ = repository.NewOpenVPNSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		logger.Info("[MigrationService] Rollback: stopped and deleted OpenVPN interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}
 }
@@ -2464,7 +2464,7 @@ func (ms *MigrationService) Rollback(ctx context.Context, jobID string) error {
 		case "wireguard":
 			_ = repository.NewWireGuardSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		case "openvpn":
-			_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+			_ = repository.NewOpenVPNSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		case "ipsec":
 			_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, rb.TargetInterfaceID)
 		}
