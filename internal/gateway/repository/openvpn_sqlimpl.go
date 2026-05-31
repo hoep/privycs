@@ -77,3 +77,14 @@ func (r *OpenVPNSQL) GetClientUserID(ctx context.Context, clientID int) (string,
 	).Scan(&ownerID)
 	return ownerID, err
 }
+
+// GetInterfaceName migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim.
+func (r *OpenVPNSQL) GetInterfaceName(ctx context.Context, ifaceID int) (string, error) {
+	var name string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT interface_name FROM openvpn_interfaces WHERE id = $1`,
+		ifaceID,
+	).Scan(&name)
+	return name, err
+}

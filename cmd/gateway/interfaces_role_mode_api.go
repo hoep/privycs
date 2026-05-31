@@ -3,10 +3,11 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleGetRoleModeCombinations returns all valid Role×Mode combinations with metadata
@@ -153,10 +154,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 
 		// Determine Role based on legacy InterfaceType
 		// IMPORTANT: Skip interfaces that already have overlay roles set
-		var existingRole sql.NullString
-		_ = g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT interface_role FROM wireguard_interfaces WHERE id = $1
-		`, interfaceID).Scan(&existingRole)
+		existingRole, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceRoleRaw(r.Context(), interfaceID)
 
 		// Don't overwrite overlay_clients or overlay_providers roles
 		if existingRole.Valid && (existingRole.String == "overlay_clients" || existingRole.String == "overlay_providers" || existingRole.String == "overlay") {

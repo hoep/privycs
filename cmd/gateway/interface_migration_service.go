@@ -2283,7 +2283,7 @@ func (ms *MigrationService) cleanupSource(ctx context.Context, db *sql.DB, req M
 			ms.gateway.sendCommandToAgent(agent, "stop_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "delete_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		case "openvpn":
-			_ = db.QueryRowContext(ctx, `SELECT interface_name FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			name, _ = repository.NewOpenVPNSQL(db).GetInterfaceName(ctx, req.InterfaceID)
 			ms.gateway.sendCommandToAgent(agent, "openvpn_stop", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "openvpn_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		case "ipsec":

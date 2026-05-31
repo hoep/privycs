@@ -40,4 +40,8 @@ type OpenVPNRepository interface {
 	// GetClientUserID returns COALESCE(user_id, '') from openvpn_clients.
 	// Used by user-self-service config download to verify ownership.
 	GetClientUserID(ctx context.Context, clientID int) (string, error)
+
+	// GetInterfaceName returns openvpn_interfaces.interface_name. Used by
+	// the migration-service stop/delete protocol switch.
+	GetInterfaceName(ctx context.Context, ifaceID int) (string, error)
 }
