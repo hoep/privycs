@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/lib/pq"
 )
@@ -2086,4 +2087,219 @@ func (r *IPSecSQL) GetAgentPublicFQDNRow(ctx context.Context, agentID string) *s
 	return r.db.QueryRowContext(ctx,
 		`SELECT public_fqdn FROM agent_configurations WHERE agent_id = $1`,
 		agentID)
+}
+
+// applyCAListFilter helper migrated from getIPSecCAs builder.
+func applyCAListFilter(query string, args []interface{}, filter IPSecCAListFilter) (string, []interface{}, int) {
+	argIdx := len(args) + 1
+	if filter.AgentID != "" {
+		query += fmt.Sprintf(" AND ca.agent_id = $%d", argIdx)
+		args = append(args, filter.AgentID)
+		argIdx++
+	}
+	return query, args, argIdx
+}
+
+// CountCertificateAuthoritiesFiltered migrated from
+// cmd/gateway/ipsec_pki_api.go's getIPSecCAs count-query.
+func (r *IPSecSQL) CountCertificateAuthoritiesFiltered(ctx context.Context, filter IPSecCAListFilter) (int, error) {
+	query := "SELECT COUNT(*) FROM ipsec_certificate_authorities ca WHERE 1=1"
+	args := []interface{}{}
+	query, args, _ = applyCAListFilter(query, args, filter)
+	var total int
+	err := r.db.QueryRowContext(ctx, query, args...).Scan(&total)
+	return total, err
+}
+
+// ListCertificateAuthoritiesRows migrated from
+// cmd/gateway/ipsec_pki_api.go's getIPSecCAs list-query builder.
+// SQL preserved verbatim including the COALESCE-wrapped
+// certificate_count subquery.
+func (r *IPSecSQL) ListCertificateAuthoritiesRows(ctx context.Context, filter IPSecCAListFilter) (*sql.Rows, error) {
+	query := `
+		SELECT ca.id, ca.agent_id, ca.name, ca.common_name, ca.organization, ca.organizational_unit,
+		       ca.country, ca.state, ca.locality, ca.key_type, ca.key_size, ca.validity_days,
+		       ca.ca_certificate, ca.ca_key_encrypted, COALESCE(ca.ca_serial, 1),
+		       ca.crl_distribution_points,
+		       ca.issued_at, ca.expires_at, ca.created_at, ca.updated_at,
+		       COALESCE((SELECT COUNT(*) FROM ipsec_certificates c WHERE c.ca_id = ca.id), 0) as certificate_count
+		FROM ipsec_certificate_authorities ca
+		WHERE 1=1
+	`
+	args := []interface{}{}
+	var argIdx int
+	query, args, argIdx = applyCAListFilter(query, args, filter)
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
+	query += fmt.Sprintf(" ORDER BY ca.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
+	args = append(args, filter.Limit, filter.Offset)
+	return r.db.QueryContext(ctx, query, args...)
+}
+
+// GetCertificateAuthorityByIDRow migrated from
+// cmd/gateway/ipsec_pki_api.go's getIPSecCAByID. SQL preserved
+// verbatim including the certificate_count subquery.
+func (r *IPSecSQL) GetCertificateAuthorityByIDRow(ctx context.Context, caID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ca.id, ca.agent_id, ca.name, ca.common_name, ca.organization, ca.organizational_unit,
+		       ca.country, ca.state, ca.locality, ca.key_type, ca.key_size, ca.validity_days,
+		       ca.ca_certificate, ca.ca_key_encrypted, COALESCE(ca.ca_serial, 1),
+		       ca.crl_distribution_points,
+		       ca.issued_at, ca.expires_at, ca.created_at, ca.updated_at,
+		       COALESCE((SELECT COUNT(*) FROM ipsec_certificates c WHERE c.ca_id = ca.id), 0) as certificate_count
+		FROM ipsec_certificate_authorities ca
+		WHERE ca.id = $1
+	`, caID)
+}
+
+// InsertCertificateAuthorityRow migrated from
+// cmd/gateway/ipsec_pki_api.go's createIPSecCA. SQL preserved
+// verbatim.
+func (r *IPSecSQL) InsertCertificateAuthorityRow(ctx context.Context, agentID, name, commonName string, organization, organizationalUnit, country, state, locality *string, keyType string, keySize, validityDays int, caCertificate, caKeyEncrypted string, crlDistributionPoints interface{}, issuedAt, expiresAt time.Time) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_certificate_authorities (
+			agent_id, name, common_name, organization, organizational_unit,
+			country, state, locality, key_type, key_size, validity_days,
+			ca_certificate, ca_key_encrypted, crl_distribution_points,
+			issued_at, expires_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		RETURNING id, created_at, updated_at
+	`, agentID, name, commonName, organization, organizationalUnit,
+		country, state, locality, keyType, keySize, validityDays,
+		caCertificate, caKeyEncrypted, crlDistributionPoints,
+		issuedAt, expiresAt)
+}
+
+// applyCertListFilter helper migrated from getIPSecCertificates.
+// CAID is always bound to $1; certificate_type is optional.
+func applyCertListFilter(query string, args []interface{}, filter IPSecCertificateListFilter) (string, []interface{}, int) {
+	args = append(args, filter.CAID)
+	argIdx := 2
+	if filter.CertificateType != "" {
+		query += fmt.Sprintf(" AND c.certificate_type = $%d", argIdx)
+		args = append(args, filter.CertificateType)
+		argIdx++
+	}
+	return query, args, argIdx
+}
+
+// applyCertCountFilter helper -- count-side mirror with the
+// unqualified column name (no c. alias) used by the count query.
+func applyCertCountFilter(query string, args []interface{}, filter IPSecCertificateListFilter) (string, []interface{}) {
+	args = append(args, filter.CAID)
+	if filter.CertificateType != "" {
+		query += " AND certificate_type = $2"
+		args = append(args, filter.CertificateType)
+	}
+	return query, args
+}
+
+// CountCertificatesFiltered migrated from
+// cmd/gateway/ipsec_pki_api.go's getIPSecCertificates count-query.
+func (r *IPSecSQL) CountCertificatesFiltered(ctx context.Context, filter IPSecCertificateListFilter) (int, error) {
+	query := "SELECT COUNT(*) FROM ipsec_certificates WHERE ca_id = $1"
+	args := []interface{}{}
+	query, args = applyCertCountFilter(query, args, filter)
+	var total int
+	err := r.db.QueryRowContext(ctx, query, args...).Scan(&total)
+	return total, err
+}
+
+// ListCertificatesRows migrated from
+// cmd/gateway/ipsec_pki_api.go's getIPSecCertificates list-query
+// builder. SQL preserved verbatim including the JOIN to
+// ipsec_certificate_authorities for the ca_name column.
+func (r *IPSecSQL) ListCertificatesRows(ctx context.Context, filter IPSecCertificateListFilter) (*sql.Rows, error) {
+	query := `
+		SELECT c.id, c.ca_id, c.common_name, c.certificate_type, c.serial_number,
+		       c.certificate_pem, c.private_key_encrypted,
+		       c.issued_at, c.expires_at, c.revoked_at, c.revocation_reason,
+		       c.created_at,
+		       ca.name as ca_name
+		FROM ipsec_certificates c
+		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
+		WHERE c.ca_id = $1
+	`
+	args := []interface{}{}
+	var argIdx int
+	query, args, argIdx = applyCertListFilter(query, args, filter)
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
+	query += fmt.Sprintf(" ORDER BY c.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
+	args = append(args, filter.Limit, filter.Offset)
+	return r.db.QueryContext(ctx, query, args...)
+}
+
+// GetCertificateByIDRow migrated from
+// cmd/gateway/ipsec_pki_api.go's getIPSecCertificateByID. SQL
+// preserved verbatim.
+func (r *IPSecSQL) GetCertificateByIDRow(ctx context.Context, certID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT c.id, c.ca_id, c.common_name, c.certificate_type, c.serial_number,
+		       c.certificate_pem, c.private_key_encrypted,
+		       c.issued_at, c.expires_at, c.revoked_at, c.revocation_reason,
+		       c.created_at,
+		       ca.name as ca_name
+		FROM ipsec_certificates c
+		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
+		WHERE c.id = $1
+	`, certID)
+}
+
+// InsertCertificateRow migrated from
+// cmd/gateway/ipsec_pki_api.go's createIPSecCertificate. SQL
+// preserved verbatim.
+func (r *IPSecSQL) InsertCertificateRow(ctx context.Context, caID int, commonName, certificateType, serialNumber, certificatePEM, privateKeyEncrypted string, issuedAt, expiresAt time.Time) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_certificates (
+			ca_id, common_name, certificate_type, serial_number,
+			certificate_pem, private_key_encrypted,
+			issued_at, expires_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING id, created_at
+	`, caID, commonName, certificateType, serialNumber, certificatePEM, privateKeyEncrypted, issuedAt, expiresAt)
+}
+
+// RepointCertRefOnConnectionRemote migrated from
+// cmd/gateway/ipsec_pki_api.go's repointIPSecCertReferences. One
+// of three methods keyed on (table, column) -- distinct rather
+// than collapsed because the three FK columns live on two distinct
+// tables and the SQL is byte-identical except for the SET column
+// name.
+func (r *IPSecSQL) RepointCertRefOnConnectionRemote(ctx context.Context, newID, oldID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_connections SET remote_cert_id = $1 WHERE remote_cert_id = $2`,
+		newID, oldID)
+	return err
+}
+
+// RepointCertRefOnInterfaceLocal migrated from
+// cmd/gateway/ipsec_pki_api.go's repointIPSecCertReferences.
+func (r *IPSecSQL) RepointCertRefOnInterfaceLocal(ctx context.Context, newID, oldID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_interfaces SET local_cert_id = $1 WHERE local_cert_id = $2`,
+		newID, oldID)
+	return err
+}
+
+// RepointCertRefOnInterfaceRemote migrated from
+// cmd/gateway/ipsec_pki_api.go's repointIPSecCertReferences.
+func (r *IPSecSQL) RepointCertRefOnInterfaceRemote(ctx context.Context, newID, oldID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_interfaces SET remote_cert_id = $1 WHERE remote_cert_id = $2`,
+		newID, oldID)
+	return err
+}
+
+// IncrementAndReturnCASerial migrated from
+// cmd/gateway/ipsec_pki_api.go's getAndIncrementCASerial. SQL
+// preserved verbatim including the updated_at = NOW() touch and
+// the RETURNING ca_serial.
+func (r *IPSecSQL) IncrementAndReturnCASerial(ctx context.Context, caID int) (int64, error) {
+	var serial int64
+	err := r.db.QueryRowContext(ctx,
+		`UPDATE ipsec_certificate_authorities
+		 SET ca_serial = ca_serial + 1, updated_at = NOW()
+		 WHERE id = $1
+		 RETURNING ca_serial`,
+		caID).Scan(&serial)
+	return serial, err
 }

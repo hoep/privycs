@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"time"
 )
 
 // IPSecRepository abstracts SQL access against the IPSec subsystem tables:
@@ -930,6 +931,86 @@ type IPSecRepository interface {
 	// SAN list. Pattern-D so the caller distinguishes
 	// sql.ErrNoRows ("no public_fqdn set") from other failures.
 	GetAgentPublicFQDNRow(ctx context.Context, agentID string) *sql.Row
+
+	// CountCertificateAuthoritiesFiltered returns COUNT(*) of
+	// ipsec_certificate_authorities matching the optional agent_id
+	// filter. Twin of ListCertificateAuthoritiesRows.
+	CountCertificateAuthoritiesFiltered(ctx context.Context, filter IPSecCAListFilter) (int, error)
+
+	// ListCertificateAuthoritiesRows returns *sql.Rows for the
+	// paginated 21-col projection used by getIPSecCAs. Includes
+	// a COALESCE-wrapped certificate_count subquery.
+	ListCertificateAuthoritiesRows(ctx context.Context, filter IPSecCAListFilter) (*sql.Rows, error)
+
+	// GetCertificateAuthorityByIDRow returns *sql.Row with the
+	// 21-col projection used by getIPSecCAByID. Same projection as
+	// ListCertificateAuthoritiesRows.
+	GetCertificateAuthorityByIDRow(ctx context.Context, caID int) *sql.Row
+
+	// InsertCertificateAuthorityRow returns *sql.Row from
+	// INSERT INTO ipsec_certificate_authorities (...) RETURNING
+	// (id, created_at, updated_at). 16-col binding.
+	InsertCertificateAuthorityRow(ctx context.Context, agentID, name, commonName string, organization, organizationalUnit, country, state, locality *string, keyType string, keySize, validityDays int, caCertificate, caKeyEncrypted string, crlDistributionPoints interface{}, issuedAt, expiresAt time.Time) *sql.Row
+
+	// CountCertificatesFiltered returns COUNT(*) of
+	// ipsec_certificates matching the required ca_id + optional
+	// certificate_type filter.
+	CountCertificatesFiltered(ctx context.Context, filter IPSecCertificateListFilter) (int, error)
+
+	// ListCertificatesRows returns *sql.Rows for the paginated
+	// 13-col projection used by getIPSecCertificates.
+	ListCertificatesRows(ctx context.Context, filter IPSecCertificateListFilter) (*sql.Rows, error)
+
+	// GetCertificateByIDRow returns *sql.Row with the 13-col
+	// projection used by getIPSecCertificateByID. Joins
+	// ipsec_certificate_authorities for the ca_name column.
+	GetCertificateByIDRow(ctx context.Context, certID int) *sql.Row
+
+	// InsertCertificateRow returns *sql.Row from
+	// INSERT INTO ipsec_certificates (...) RETURNING (id,
+	// created_at). 8-col binding.
+	InsertCertificateRow(ctx context.Context, caID int, commonName, certificateType, serialNumber, certificatePEM, privateKeyEncrypted string, issuedAt, expiresAt time.Time) *sql.Row
+
+	// RepointCertRefOnConnectionRemote updates
+	// ipsec_connections.remote_cert_id from oldID to newID. One
+	// of three methods covering the cert-regen repoint flow;
+	// distinct rather than collapsed because the three FK columns
+	// live on two distinct tables and the SET clauses differ in
+	// the column name.
+	RepointCertRefOnConnectionRemote(ctx context.Context, newID, oldID int) error
+
+	// RepointCertRefOnInterfaceLocal updates
+	// ipsec_interfaces.local_cert_id from oldID to newID.
+	RepointCertRefOnInterfaceLocal(ctx context.Context, newID, oldID int) error
+
+	// RepointCertRefOnInterfaceRemote updates
+	// ipsec_interfaces.remote_cert_id from oldID to newID.
+	RepointCertRefOnInterfaceRemote(ctx context.Context, newID, oldID int) error
+
+	// IncrementAndReturnCASerial atomically reads and increments
+	// the ca_serial column on an ipsec_certificate_authorities row,
+	// stamps updated_at = NOW(), and returns the post-increment
+	// value via UPDATE ... RETURNING.
+	IncrementAndReturnCASerial(ctx context.Context, caID int) (int64, error)
+}
+
+// IPSecCAListFilter carries the optional filter for
+// ListCertificateAuthoritiesRows + CountCertificateAuthoritiesFiltered.
+type IPSecCAListFilter struct {
+	AgentID string // "" = omit
+	Limit   int
+	Offset  int
+}
+
+// IPSecCertificateListFilter carries the filters for
+// ListCertificatesRows + CountCertificatesFiltered. CAID is
+// required (the certificate list is always scoped to a CA);
+// CertificateType is optional.
+type IPSecCertificateListFilter struct {
+	CAID            int    // required
+	CertificateType string // "" = omit
+	Limit           int
+	Offset          int
 }
 
 // IPSecOverlayProviderListFilter carries the optional filters for
