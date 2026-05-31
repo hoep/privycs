@@ -1652,3 +1652,151 @@ func (r *WireGuardSQL) GetPeerAgentAndInterfaceRow(ctx context.Context, peerID i
 		WHERE p.id = $1
 	`, peerID)
 }
+
+// UpsertManualRoutingRuleWG migrated from
+// cmd/gateway/unified_routing_api.go's HandleSetUnifiedRoutingPolicy
+// manual + WG branch. SQL preserved verbatim including the
+// ON CONFLICT clause with partial unique index predicate and the
+// DO UPDATE that forces openvpn_exit_id to NULL.
+func (r *WireGuardSQL) UpsertManualRoutingRuleWG(ctx context.Context, serverInterfaceID, peerID, providerPeerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, routing_provider_peer_id, enabled)
+		VALUES ($1, $2, 'manual', $3, true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_policy = 'manual', routing_provider_peer_id = $3, openvpn_exit_id = NULL, updated_at = NOW()
+	`, serverInterfaceID, peerID, providerPeerID)
+	return err
+}
+
+// UpsertManualRoutingRuleOpenVPN migrated from
+// cmd/gateway/unified_routing_api.go's HandleSetUnifiedRoutingPolicy
+// manual + OpenVPN branch. SQL preserved verbatim. Distinct from
+// the WG twin because the column-set difference IS the invariant:
+// this writes openvpn_exit_id + forces routing_provider_peer_id to
+// NULL on conflict, preserving the schema-level "exactly one exit
+// pointer non-NULL" rule.
+func (r *WireGuardSQL) UpsertManualRoutingRuleOpenVPN(ctx context.Context, serverInterfaceID, peerID, openvpnExitID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, openvpn_exit_id, enabled)
+		VALUES ($1, $2, 'manual', $3, true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_policy = 'manual', openvpn_exit_id = $3, routing_provider_peer_id = NULL, updated_at = NOW()
+	`, serverInterfaceID, peerID, openvpnExitID)
+	return err
+}
+
+// UpsertPolicyOnlyRoutingRule migrated from
+// cmd/gateway/unified_routing_api.go's HandleSetUnifiedRoutingPolicy
+// geo_nearest / lowest_latency branches. Single SQL string for the
+// two policies via parameter substitution -- no semantic divergence.
+func (r *WireGuardSQL) UpsertPolicyOnlyRoutingRule(ctx context.Context, serverInterfaceID, peerID int, policy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, enabled)
+		VALUES ($1, $2, $3, true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_policy = $3, updated_at = NOW()
+	`, serverInterfaceID, peerID, policy)
+	return err
+}
+
+// UpsertRoundRobinFullRoutingRule migrated from
+// cmd/gateway/unified_routing_api.go's HandleSetUnifiedRoutingPolicy
+// round_robin branch. SQL preserved verbatim including the
+// round_robin_current_index = 0 reset on conflict so a rotated rule
+// starts a fresh cycle.
+func (r *WireGuardSQL) UpsertRoundRobinFullRoutingRule(ctx context.Context, serverInterfaceID, peerID int, region string, intervalSeconds int) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, round_robin_region, round_robin_interval_seconds, enabled)
+		VALUES ($1, $2, 'round_robin', $3, $4, true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_policy = 'round_robin', round_robin_region = $3, round_robin_interval_seconds = $4, round_robin_current_index = 0, updated_at = NOW()
+	`, serverInterfaceID, peerID, region, intervalSeconds)
+	return err
+}
+
+// GetRoutingAssignmentFullRow migrated from
+// cmd/gateway/unified_routing_api.go's
+// HandleGetUnifiedRoutingAssignment. SQL preserved verbatim
+// including the 4 COALESCE-sentinel wrappers and LIMIT 1.
+func (r *WireGuardSQL) GetRoutingAssignmentFullRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			routing_policy,
+			COALESCE(routing_provider_peer_id, 0),
+			COALESCE(openvpn_exit_id, 0),
+			COALESCE(round_robin_region, ''),
+			COALESCE(round_robin_interval_seconds, 0)
+		FROM peer_routing_rules
+		WHERE peer_id = $1 AND enabled = true
+		LIMIT 1
+	`, peerID)
+}
+
+// GetRoutingRulePolicyAndExitsRow migrated from
+// cmd/gateway/unified_routing_api.go's HandleApplyUnifiedRouting.
+// SQL preserved verbatim. Distinct from
+// GetRoutingAssignmentFullRow because this 3-col projection skips
+// the round-robin metadata columns that the apply path doesn't
+// need.
+func (r *WireGuardSQL) GetRoutingRulePolicyAndExitsRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			routing_policy,
+			COALESCE(routing_provider_peer_id, 0),
+			COALESCE(openvpn_exit_id, 0)
+		FROM peer_routing_rules
+		WHERE peer_id = $1 AND enabled = true
+		LIMIT 1
+	`, peerID)
+}
+
+// GetAgentIDByPeerID migrated from
+// cmd/gateway/unified_routing_api.go's getAgentIDForPeer +
+// getAgentIDForClient WG branch (byte-identical SQL across both
+// sites; consolidated onto one repository method).
+func (r *WireGuardSQL) GetAgentIDByPeerID(ctx context.Context, peerID int) (string, error) {
+	var agentID string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT i.agent_id
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1
+	`, peerID).Scan(&agentID)
+	return agentID, err
+}
+
+// GetAgentIDAndAllowedIPsByPeerID migrated from
+// cmd/gateway/unified_routing_api.go's getClientDetailsForRouting
+// WG branch. SQL preserved verbatim including the COALESCE on
+// allowed_ips.
+func (r *WireGuardSQL) GetAgentIDAndAllowedIPsByPeerID(ctx context.Context, peerID int) (string, string, error) {
+	var agentID, allowedIPs string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT i.agent_id, COALESCE(p.allowed_ips, '')
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1
+	`, peerID).Scan(&agentID, &allowedIPs)
+	return agentID, allowedIPs, err
+}
+
+// UpdateRoutingPolicyByPeerID migrated from
+// cmd/gateway/unified_routing_api.go's
+// HandleCrossProtocolUpdatePolicy WG branch. SQL preserved
+// verbatim including the trailing updated_at = NOW() touch.
+func (r *WireGuardSQL) UpdateRoutingPolicyByPeerID(ctx context.Context, policy, protocolPref string, region, intervalSeconds interface{}, peerID int) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET routing_policy = $1,
+			protocol_preference = $2,
+			round_robin_region = $3,
+			round_robin_interval_seconds = $4,
+			updated_at = NOW()
+		WHERE peer_id = $5 AND enabled = true
+	`, policy, protocolPref, region, intervalSeconds, peerID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}

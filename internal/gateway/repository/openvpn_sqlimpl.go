@@ -903,3 +903,56 @@ func (r *OpenVPNSQL) GetConnectClientByPeerRow(ctx context.Context, peerID int, 
 		LIMIT 1
 	`, peerID, agentID)
 }
+
+// GetAgentIDByClientID migrated from
+// cmd/gateway/unified_routing_api.go's getAgentIDForClient OpenVPN
+// branch. SQL preserved verbatim.
+func (r *OpenVPNSQL) GetAgentIDByClientID(ctx context.Context, clientID int) (string, error) {
+	var agentID string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT i.agent_id
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1
+	`, clientID).Scan(&agentID)
+	return agentID, err
+}
+
+// GetAgentIDAndVirtualAddressByClientID migrated from
+// cmd/gateway/unified_routing_api.go's getClientDetailsForRouting
+// OpenVPN branch. SQL preserved verbatim including the host()
+// function that strips the CIDR mask off virtual_address (inet
+// column) and the COALESCE-to-empty-string sentinel.
+func (r *OpenVPNSQL) GetAgentIDAndVirtualAddressByClientID(ctx context.Context, clientID int) (string, string, error) {
+	var agentID, virtualAddr string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT i.agent_id, COALESCE(host(c.virtual_address), '')
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1
+	`, clientID).Scan(&agentID, &virtualAddr)
+	return agentID, virtualAddr, err
+}
+
+// UpdateRoutingPolicyByClientID migrated from
+// cmd/gateway/unified_routing_api.go's
+// HandleCrossProtocolUpdatePolicy OpenVPN branch. SQL preserved
+// verbatim. Distinct from WireGuardSQL.UpdateRoutingPolicyByPeerID
+// because the WHERE-clause column changes (openvpn_client_id vs
+// peer_id); the SET clause is byte-identical.
+func (r *OpenVPNSQL) UpdateRoutingPolicyByClientID(ctx context.Context, policy, protocolPref string, region, intervalSeconds interface{}, openvpnClientID int) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET routing_policy = $1,
+			protocol_preference = $2,
+			round_robin_region = $3,
+			round_robin_interval_seconds = $4,
+			updated_at = NOW()
+		WHERE openvpn_client_id = $5 AND enabled = true
+	`, policy, protocolPref, region, intervalSeconds, openvpnClientID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}

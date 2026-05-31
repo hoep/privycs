@@ -385,4 +385,27 @@ type OpenVPNRepository interface {
 	// client_name = (SELECT peer_name FROM wireguard_peers WHERE
 	// id=$1). Used by getConnectOpenVPNConfig. Pattern-D row-handoff.
 	GetConnectClientByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row
+
+	// GetAgentIDByClientID returns the agent_id of the interface
+	// that owns an openvpn_clients row via JOIN. Used by
+	// unified_routing_api.go's getAgentIDForClient OpenVPN branch.
+	GetAgentIDByClientID(ctx context.Context, clientID int) (string, error)
+
+	// GetAgentIDAndVirtualAddressByClientID returns (agent_id,
+	// COALESCE(host(virtual_address), '')) in one round-trip for
+	// the OpenVPN branch of getClientDetailsForRouting. SQL
+	// preserved verbatim including the host() function that strips
+	// the CIDR mask off virtual_address (inet column).
+	GetAgentIDAndVirtualAddressByClientID(ctx context.Context, clientID int) (string, string, error)
+
+	// UpdateRoutingPolicyByClientID writes the 4-column policy
+	// update onto an enabled OpenVPN client's routing rule on
+	// peer_routing_rules. Used by HandleCrossProtocolUpdatePolicy
+	// OpenVPN branch. Returns rowsAffected so the caller can
+	// detect "no rule found" and report 404. The peer_routing_rules
+	// table is cross-protocol (peer_id for WG, openvpn_client_id
+	// for OpenVPN) but the WHERE-clause discriminator -- the column
+	// the id binds to -- is what splits this method from
+	// UpdateRoutingPolicyByPeerID.
+	UpdateRoutingPolicyByClientID(ctx context.Context, policy, protocolPref string, region, intervalSeconds interface{}, openvpnClientID int) (int64, error)
 }

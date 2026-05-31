@@ -687,4 +687,74 @@ type WireGuardRepository interface {
 	// HandleConnectGetConfig. Joins wireguard_peers to
 	// wireguard_interfaces by interface_id. Pattern-D row-handoff.
 	GetPeerAgentAndInterfaceRow(ctx context.Context, peerID int) *sql.Row
+
+	// UpsertManualRoutingRuleWG inserts (or updates on conflict) a
+	// peer_routing_rules row whose policy is 'manual' and whose
+	// exit pointer is a WireGuard provider peer
+	// (routing_provider_peer_id). On conflict the opposing
+	// openvpn_exit_id is forced to NULL, preserving the schema-level
+	// invariant that exactly one of the two exit-pointer columns is
+	// set at a time.
+	UpsertManualRoutingRuleWG(ctx context.Context, serverInterfaceID, peerID, providerPeerID int) error
+
+	// UpsertManualRoutingRuleOpenVPN is the OpenVPN-exit twin of
+	// UpsertManualRoutingRuleWG: writes openvpn_exit_id and forces
+	// routing_provider_peer_id to NULL on conflict. The two methods
+	// stay distinct rather than being parameterized because the
+	// column-set difference IS the invariant -- collapsing them
+	// would obscure which column carries the exit pointer.
+	UpsertManualRoutingRuleOpenVPN(ctx context.Context, serverInterfaceID, peerID, openvpnExitID int) error
+
+	// UpsertPolicyOnlyRoutingRule inserts (or updates on conflict)
+	// a peer_routing_rules row whose policy is geo_nearest or
+	// lowest_latency. These policies pick exits dynamically so the
+	// exit-pointer columns are not written by this method. SQL
+	// preserved verbatim including the policy parameter substitution.
+	UpsertPolicyOnlyRoutingRule(ctx context.Context, serverInterfaceID, peerID int, policy string) error
+
+	// UpsertRoundRobinFullRoutingRule inserts (or updates on
+	// conflict) a peer_routing_rules row whose policy is
+	// 'round_robin' with region + interval. On conflict the
+	// round_robin_current_index is reset to 0 to start a fresh
+	// rotation. Distinct from UpsertRoundRobinRoutingRule
+	// (which uses different column-set semantics in a different
+	// handler path).
+	UpsertRoundRobinFullRoutingRule(ctx context.Context, serverInterfaceID, peerID int, region string, intervalSeconds int) error
+
+	// GetRoutingAssignmentFullRow returns *sql.Row with the 5-col
+	// projection (routing_policy, COALESCE(routing_provider_peer_id, 0),
+	// COALESCE(openvpn_exit_id, 0), COALESCE(round_robin_region, ''),
+	// COALESCE(round_robin_interval_seconds, 0)) used by
+	// HandleGetUnifiedRoutingAssignment to render the current
+	// assignment to the UI. Pattern-D row-handoff.
+	GetRoutingAssignmentFullRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetRoutingRulePolicyAndExitsRow returns *sql.Row with the
+	// 3-col projection (routing_policy,
+	// COALESCE(routing_provider_peer_id, 0), COALESCE(openvpn_exit_id, 0))
+	// used by HandleApplyUnifiedRouting to decide whether to honor
+	// a manual selection or fall back to dynamic policy resolution.
+	// Pattern-D row-handoff.
+	GetRoutingRulePolicyAndExitsRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetAgentIDByPeerID returns the agent_id of the interface that
+	// owns a given peer via JOIN. Typed string return. Shared
+	// across getAgentIDForPeer + getAgentIDForClient's WG branch
+	// in unified_routing_api.go.
+	GetAgentIDByPeerID(ctx context.Context, peerID int) (string, error)
+
+	// GetAgentIDAndAllowedIPsByPeerID returns (agent_id,
+	// COALESCE(allowed_ips, '')) in one round-trip for the WG
+	// branch of getClientDetailsForRouting. Distinct from
+	// GetAgentIDByPeerID because the trailing allowed_ips column
+	// matters here.
+	GetAgentIDAndAllowedIPsByPeerID(ctx context.Context, peerID int) (string, string, error)
+
+	// UpdateRoutingPolicyByPeerID writes the 4-column policy update
+	// (routing_policy, protocol_preference, round_robin_region,
+	// round_robin_interval_seconds) onto an enabled WG peer's
+	// routing rule. Used by HandleCrossProtocolUpdatePolicy WG
+	// branch. Returns rowsAffected so the caller can detect
+	// "no rule found" and report 404.
+	UpdateRoutingPolicyByPeerID(ctx context.Context, policy, protocolPref string, region, intervalSeconds interface{}, peerID int) (int64, error)
 }
