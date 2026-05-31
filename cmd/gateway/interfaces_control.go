@@ -5,12 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // SendInterfaceControlCommand sends an interface control command with request tracking
@@ -263,7 +264,7 @@ func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Req
 	} else if failed > 0 {
 		newStatus = "degraded"
 	}
-	_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = $1 WHERE id = $2`, newStatus, interfaceID)
+	_ = repository.NewWireGuardSQL(db).SetInterfaceStatus(ctx, interfaceID, newStatus)
 
 	// Log event
 	g.logInterfaceControlEvent(ctx, interfaceID, interfaceName, agentID, "start_overlay", userEmail, failed == 0,
@@ -400,7 +401,7 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 	if len(peers) == 0 {
 		logger.Info("No active peers to deactivate for overlay interface %s", interfaceName)
 		// Update interface status to inactive
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'inactive' WHERE id = $1`, interfaceID)
+		_ = repository.NewWireGuardSQL(db).SetInterfaceStatus(ctx, interfaceID, "inactive")
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": true,
@@ -462,7 +463,7 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Update interface status
-	_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'inactive' WHERE id = $1`, interfaceID)
+	_ = repository.NewWireGuardSQL(db).SetInterfaceStatus(ctx, interfaceID, "inactive")
 
 	// Log event
 	g.logInterfaceControlEvent(ctx, interfaceID, interfaceName, agentID, "stop_overlay", userEmail, failed == 0,
@@ -678,7 +679,7 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 	} else if failed > 0 {
 		newStatus = "degraded"
 	}
-	_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = $1 WHERE id = $2`, newStatus, interfaceID)
+	_ = repository.NewWireGuardSQL(db).SetInterfaceStatus(ctx, interfaceID, newStatus)
 
 	// Log event
 	g.logInterfaceControlEvent(ctx, interfaceID, interfaceName, agentID, "restart_overlay", userEmail, failed == 0,
