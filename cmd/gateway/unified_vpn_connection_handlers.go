@@ -3,12 +3,13 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // NOTE: sendUnifiedVPNCommand helper is defined in unified_vpn_interface_handlers.go
@@ -584,7 +585,7 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 		// Same pattern as the ipsec branch below.
 		db := g.dbManager.GetDB()
 		_, _ = db.ExecContext(ctx, "DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1", id)
-		if _, dbErr := db.ExecContext(ctx, "DELETE FROM openvpn_clients WHERE id = $1", id); dbErr != nil {
+		if dbErr := repository.NewOpenVPNSQL(db).DeleteClient(ctx, id); dbErr != nil {
 			logger.Error("HandleDeleteUnifiedConnection DB delete (openvpn): %v", dbErr)
 		}
 
@@ -617,8 +618,7 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 		// the DB row in a separate path. For IPSec we have no such
 		// secondary path, so do the row delete here, atomically with
 		// the agent dispatch.
-		if _, dbErr := g.dbManager.GetDB().ExecContext(ctx,
-			"DELETE FROM ipsec_connections WHERE id = $1", id); dbErr != nil {
+		if dbErr := repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteConnection(ctx, id); dbErr != nil {
 			logger.Error("HandleDeleteUnifiedConnection DB delete (ipsec): %v", dbErr)
 			// Don't 500 — the SA is already torn down on the agent.
 			// The orphaned DB row is a separate cleanup concern.
@@ -760,8 +760,7 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 			if cmdErr == nil {
 				db := g.dbManager.GetDB()
 				_, _ = db.ExecContext(ctx, "DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1", connRef.ID)
-				if _, dbErr := db.ExecContext(ctx,
-					"DELETE FROM openvpn_clients WHERE id = $1", connRef.ID); dbErr != nil {
+				if dbErr := repository.NewOpenVPNSQL(db).DeleteClient(ctx, connRef.ID); dbErr != nil {
 					logger.Error("HandleBulkDeleteUnifiedConnections DB delete (openvpn): %v", dbErr)
 				}
 			}
@@ -779,8 +778,7 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 			// Best-effort row delete after agent SA-teardown — same
 			// reason as in single-delete: agent doesn't manage the DB row.
 			if cmdErr == nil {
-				if _, dbErr := g.dbManager.GetDB().ExecContext(ctx,
-					"DELETE FROM ipsec_connections WHERE id = $1", connRef.ID); dbErr != nil {
+				if dbErr := repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteConnection(ctx, connRef.ID); dbErr != nil {
 					logger.Error("HandleBulkDeleteUnifiedConnections DB delete (ipsec): %v", dbErr)
 				}
 			}

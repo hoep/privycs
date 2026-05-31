@@ -120,6 +120,9 @@ type IPSecRepository interface {
 	// verify ownership.
 	GetConnectionUserID(ctx context.Context, connID int) (string, error)
 
+	// DeleteConnection removes an ipsec_connections row by id.
+	DeleteConnection(ctx context.Context, connID int) error
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

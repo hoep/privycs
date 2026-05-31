@@ -52,4 +52,7 @@ type OpenVPNRepository interface {
 	// GetInterfaceAgentID returns openvpn_interfaces.agent_id. Used by
 	// the migration service to resolve source agent during clone.
 	GetInterfaceAgentID(ctx context.Context, ifaceID int) (string, error)
+
+	// DeleteClient removes an openvpn_clients row by id.
+	DeleteClient(ctx context.Context, clientID int) error
 }

@@ -111,3 +111,12 @@ func (r *OpenVPNSQL) GetInterfaceAgentID(ctx context.Context, ifaceID int) (stri
 	).Scan(&agentID)
 	return agentID, err
 }
+
+// DeleteClient migrated from multiple sites. SQL preserved verbatim.
+func (r *OpenVPNSQL) DeleteClient(ctx context.Context, clientID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM openvpn_clients WHERE id = $1`,
+		clientID,
+	)
+	return err
+}

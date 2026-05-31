@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -197,6 +198,6 @@ func (g *Gateway) removeOpenVPNClientFromSource(ctx context.Context, db *sql.DB,
 	}, 15*time.Second)
 
 	_, _ = db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1`, clientID)
-	_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_clients WHERE id = $1`, clientID)
+	_ = repository.NewOpenVPNSQL(db).DeleteClient(ctx, clientID)
 	logger.Info("[PeerCloneMove] Removed source OpenVPN client %d from %s", clientID, src.InterfaceName)
 }

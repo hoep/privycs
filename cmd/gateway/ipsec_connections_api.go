@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +12,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
 
@@ -793,9 +794,7 @@ func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecCon
 }
 
 func (g *Gateway) deleteIPSecConnection(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
-	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE id = $1", id)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteConnection(ctx, id)
 }
 
 func (g *Gateway) updateIPSecConnectionStatus(ctx context.Context, id int, isConnected bool) error {

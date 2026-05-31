@@ -212,6 +212,16 @@ func (r *IPSecSQL) GetInterfaceCAID(ctx context.Context, ifaceID int) (sql.NullI
 	return caID, err
 }
 
+// DeleteConnection migrated from cmd/gateway/interface_migration_service.go
+// and cmd/gateway/ipsec_interfaces_api.go. SQL preserved verbatim.
+func (r *IPSecSQL) DeleteConnection(ctx context.Context, connID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM ipsec_connections WHERE id = $1`,
+		connID,
+	)
+	return err
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {
