@@ -583,9 +583,9 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 		// DB. Without this row delete the client survives and re-appears
 		// on the next list fetch — the "delete does nothing" symptom.
 		// Same pattern as the ipsec branch below.
-		db := g.dbManager.GetDB()
-		_, _ = db.ExecContext(ctx, "DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1", id)
-		if dbErr := repository.NewOpenVPNSQL(db).DeleteClient(ctx, id); dbErr != nil {
+		ovRepo := repository.NewOpenVPNSQL(g.dbManager.GetDB())
+		_ = ovRepo.DeleteClientRoutingRules(ctx, id)
+		if dbErr := ovRepo.DeleteClient(ctx, id); dbErr != nil {
 			logger.Error("HandleDeleteUnifiedConnection DB delete (openvpn): %v", dbErr)
 		}
 
@@ -758,9 +758,9 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 			// Agent deletes the .ovpn/CCD files only — remove the DB row
 			// here too, same as the ipsec branch.
 			if cmdErr == nil {
-				db := g.dbManager.GetDB()
-				_, _ = db.ExecContext(ctx, "DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1", connRef.ID)
-				if dbErr := repository.NewOpenVPNSQL(db).DeleteClient(ctx, connRef.ID); dbErr != nil {
+				ovRepo := repository.NewOpenVPNSQL(g.dbManager.GetDB())
+				_ = ovRepo.DeleteClientRoutingRules(ctx, connRef.ID)
+				if dbErr := ovRepo.DeleteClient(ctx, connRef.ID); dbErr != nil {
 					logger.Error("HandleBulkDeleteUnifiedConnections DB delete (openvpn): %v", dbErr)
 				}
 			}
