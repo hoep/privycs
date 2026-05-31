@@ -213,3 +213,25 @@ func (r *WireGuardSQL) CountInterfacesOnAgentByName(ctx context.Context, agentID
 	).Scan(&n)
 	return n, err
 }
+
+// SetInterfaceAutostartByName migrated from
+// cmd/gateway/interfaces_api.go. SQL preserved verbatim, including the
+// (agent_id, interface_name) WHERE-clause shape -- callers that have
+// the numeric id should use SetInterfaceAutostart instead.
+func (r *WireGuardSQL) SetInterfaceAutostartByName(ctx context.Context, agentID, name string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_interfaces SET autostart = true WHERE agent_id = $1 AND interface_name = $2`,
+		agentID, name,
+	)
+	return err
+}
+
+// SetPeerInConfigFile migrated from
+// cmd/gateway/interfaces_peers_api.go. SQL preserved verbatim.
+func (r *WireGuardSQL) SetPeerInConfigFile(ctx context.Context, peerID int, inConfigFile bool) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET in_config_file = $1 WHERE id = $2`,
+		inConfigFile, peerID,
+	)
+	return err
+}

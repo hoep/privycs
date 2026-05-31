@@ -104,4 +104,15 @@ type WireGuardRepository interface {
 	// given agent that already use the interface_name. Used by the
 	// migration service's name-conflict detection.
 	CountInterfacesOnAgentByName(ctx context.Context, agentID, name string) (int, error)
+
+	// SetInterfaceAutostartByName flips autostart = true for an interface
+	// identified by (agent_id, interface_name). Used by the post-insert
+	// step in interfaces_api.go where the freshly-stored interface needs
+	// to be marked autostart but only its (agent, name) key is in scope.
+	SetInterfaceAutostartByName(ctx context.Context, agentID, name string) error
+
+	// SetPeerInConfigFile marks a peer row's in_config_file column. Used
+	// by the optimistic-write path in interfaces_peers_api.go and the
+	// revert path in websocket_special_handlers.go.
+	SetPeerInConfigFile(ctx context.Context, peerID int, inConfigFile bool) error
 }

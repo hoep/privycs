@@ -197,7 +197,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	// Optimistically mark peer as in_config_file=true (will be confirmed by agent response)
 	// If agent command fails, response handler in websocket_special_handlers.go will revert this flag
-	_, err = g.dbManager.GetDB().ExecContext(ctx, `UPDATE wireguard_peers SET in_config_file = true WHERE id = $1`, peerID)
+	err = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetPeerInConfigFile(ctx, peerID, true)
 	if err != nil {
 		logger.Error("Failed to set in_config_file=true for peer %d: %v - will be corrected by WireGuard sync", peerID, err)
 	}
