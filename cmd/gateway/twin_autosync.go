@@ -489,17 +489,15 @@ func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClie
 	}
 
 	// Load the source-side cert blob and the source interface id.
+	ovRepo := repository.NewOpenVPNSQL(db)
 	var sourceInterfaceID int
 	var clientName, certPEM, privKeyEnc string
 	var serial, fingerprint sql.NullString
 	var issuedAt, expiresAt sql.NullTime
-	err := db.QueryRowContext(ctx, `
-		SELECT interface_id, client_name,
-		       COALESCE(certificate_pem, ''), COALESCE(private_key_encrypted, ''),
-		       certificate_serial, certificate_fingerprint,
-		       certificate_issued_at, certificate_expires_at
-		FROM openvpn_clients WHERE id = $1`,
-		srcClientID).Scan(&sourceInterfaceID, &clientName, &certPEM, &privKeyEnc, &serial, &fingerprint, &issuedAt, &expiresAt)
+	err := ovRepo.GetClientCertPropagationDetailsRow(ctx, srcClientID).Scan(
+		&sourceInterfaceID, &clientName, &certPEM, &privKeyEnc,
+		&serial, &fingerprint, &issuedAt, &expiresAt,
+	)
 	if err != nil {
 		logger.Warning("[TwinCertPropagation] OpenVPN: load source client %d failed: %v", srcClientID, err)
 		return
@@ -516,11 +514,7 @@ func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClie
 	for _, t := range twins {
 		// Find matched clone-client by client_name on the clone interface.
 		var cloneClientID int
-		err := db.QueryRowContext(ctx, `
-			SELECT id FROM openvpn_clients
-			WHERE interface_id = $1 AND client_name = $2
-			LIMIT 1`,
-			t.CloneInterfaceID, clientName).Scan(&cloneClientID)
+		err := ovRepo.FindClientIDByInterfaceAndNameRow(ctx, t.CloneInterfaceID, clientName).Scan(&cloneClientID)
 		if err == sql.ErrNoRows {
 			// No matched clone row yet — next reconcile adds it and
 			// copies the cert columns verbatim then. Skip silently.
@@ -534,17 +528,7 @@ func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClie
 		// Verbatim copy of the cert columns. The encryption envelope is
 		// universal (master-key for the new regen path; tolerant decrypt
 		// handles all variants), so no re-sealing is required.
-		_, err = db.ExecContext(ctx, `
-			UPDATE openvpn_clients SET
-				certificate_pem         = $1,
-				private_key_encrypted   = $2,
-				certificate_serial      = $3,
-				certificate_fingerprint = $4,
-				certificate_issued_at   = $5,
-				certificate_expires_at  = $6,
-				updated_at              = NOW()
-			WHERE id = $7`,
-			certPEM, privKeyEnc, serial, fingerprint, issuedAt, expiresAt, cloneClientID)
+		err = ovRepo.CopyClientCertColumns(ctx, certPEM, privKeyEnc, serial, fingerprint, issuedAt, expiresAt, cloneClientID)
 		if err != nil {
 			logger.Warning("[TwinCertPropagation] OpenVPN twin=%d clone UPDATE %d failed: %v", t.ID, cloneClientID, err)
 			continue
@@ -579,11 +563,8 @@ func (g *Gateway) propagateOpenVPNRevokeToTwins(ctx context.Context, srcClientID
 		return
 	}
 
-	var sourceInterfaceID int
-	var clientName string
-	err := db.QueryRowContext(ctx,
-		`SELECT interface_id, client_name FROM openvpn_clients WHERE id = $1`,
-		srcClientID).Scan(&sourceInterfaceID, &clientName)
+	ovRepo := repository.NewOpenVPNSQL(db)
+	sourceInterfaceID, clientName, err := ovRepo.GetClientInterfaceIDAndName(ctx, srcClientID)
 	if err != nil || clientName == "" {
 		return
 	}
@@ -595,10 +576,7 @@ func (g *Gateway) propagateOpenVPNRevokeToTwins(ctx context.Context, srcClientID
 
 	for _, t := range twins {
 		// Look up clone interface name + agent_id for the revoke command.
-		var cloneIfaceName, cloneAgentID string
-		err := db.QueryRowContext(ctx,
-			`SELECT interface_name, agent_id FROM openvpn_interfaces WHERE id = $1`,
-			t.CloneInterfaceID).Scan(&cloneIfaceName, &cloneAgentID)
+		cloneIfaceName, cloneAgentID, err := ovRepo.GetInterfaceNameAndAgentByID(ctx, t.CloneInterfaceID)
 		if err != nil {
 			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d clone iface lookup failed: %v", t.ID, err)
 			continue
@@ -652,13 +630,7 @@ func (g *Gateway) propagateOpenVPNCRLToTwins(ctx context.Context, srcCAID int) {
 	}
 
 	// Walk: source CA → source interfaces → twin → clone interfaces → clone CAs.
-	rows, err := db.QueryContext(ctx, `
-		SELECT DISTINCT cca.id, cca.agent_id, cca.name
-		FROM openvpn_interfaces si
-		JOIN interface_twins it ON it.protocol = 'openvpn' AND it.source_interface_id = si.id
-		JOIN openvpn_interfaces ci ON ci.id = it.clone_interface_id
-		JOIN openvpn_certificate_authorities cca ON cca.id = ci.ca_id
-		WHERE si.ca_id = $1`, srcCAID)
+	rows, err := repository.NewOpenVPNSQL(db).EnumerateCloneCAsByTwinChainRows(ctx, srcCAID)
 	if err != nil {
 		logger.Warning("[TwinCertPropagation] OpenVPN CRL: clone-CA enumeration failed: %v", err)
 		return

@@ -782,3 +782,81 @@ func (r *OpenVPNSQL) SyncClientFieldsToClone(ctx context.Context, srcClientID, c
 	n, _ := res.RowsAffected()
 	return n > 0, nil
 }
+
+// GetClientCertPropagationDetailsRow migrated from
+// cmd/gateway/twin_autosync.go's propagateOpenVPNCertChangeToTwins
+// initial blob load. SQL preserved verbatim including the
+// COALESCE-to-empty-string sentinels on certificate_pem and
+// private_key_encrypted.
+func (r *OpenVPNSQL) GetClientCertPropagationDetailsRow(ctx context.Context, clientID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT interface_id, client_name,
+		       COALESCE(certificate_pem, ''), COALESCE(private_key_encrypted, ''),
+		       certificate_serial, certificate_fingerprint,
+		       certificate_issued_at, certificate_expires_at
+		FROM openvpn_clients WHERE id = $1`, clientID)
+}
+
+// FindClientIDByInterfaceAndNameRow migrated from
+// cmd/gateway/twin_autosync.go's per-twin clone-client match
+// lookup. SQL preserved verbatim.
+func (r *OpenVPNSQL) FindClientIDByInterfaceAndNameRow(ctx context.Context, interfaceID int, clientName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id FROM openvpn_clients
+		WHERE interface_id = $1 AND client_name = $2
+		LIMIT 1`, interfaceID, clientName)
+}
+
+// CopyClientCertColumns migrated from
+// cmd/gateway/twin_autosync.go's verbatim cert-column copy. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) CopyClientCertColumns(ctx context.Context, certPEM, privKeyEnc string, serial, fingerprint sql.NullString, issuedAt, expiresAt sql.NullTime, cloneClientID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_clients SET
+			certificate_pem         = $1,
+			private_key_encrypted   = $2,
+			certificate_serial      = $3,
+			certificate_fingerprint = $4,
+			certificate_issued_at   = $5,
+			certificate_expires_at  = $6,
+			updated_at              = NOW()
+		WHERE id = $7`,
+		certPEM, privKeyEnc, serial, fingerprint, issuedAt, expiresAt, cloneClientID)
+	return err
+}
+
+// GetClientInterfaceIDAndName migrated from
+// cmd/gateway/twin_autosync.go's propagateOpenVPNRevokeToTwins
+// initial id+name load. SQL preserved verbatim.
+func (r *OpenVPNSQL) GetClientInterfaceIDAndName(ctx context.Context, clientID int) (int, string, error) {
+	var interfaceID int
+	var clientName string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT interface_id, client_name FROM openvpn_clients WHERE id = $1`,
+		clientID).Scan(&interfaceID, &clientName)
+	return interfaceID, clientName, err
+}
+
+// GetInterfaceNameAndAgentByID migrated from
+// cmd/gateway/twin_autosync.go's per-twin clone interface lookup.
+// SQL preserved verbatim.
+func (r *OpenVPNSQL) GetInterfaceNameAndAgentByID(ctx context.Context, ifaceID int) (string, string, error) {
+	var interfaceName, agentID string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT interface_name, agent_id FROM openvpn_interfaces WHERE id = $1`,
+		ifaceID).Scan(&interfaceName, &agentID)
+	return interfaceName, agentID, err
+}
+
+// EnumerateCloneCAsByTwinChainRows migrated from
+// cmd/gateway/twin_autosync.go's propagateOpenVPNCRLToTwins twin-
+// chain walker. SQL preserved verbatim including DISTINCT.
+func (r *OpenVPNSQL) EnumerateCloneCAsByTwinChainRows(ctx context.Context, srcCAID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT DISTINCT cca.id, cca.agent_id, cca.name
+		FROM openvpn_interfaces si
+		JOIN interface_twins it ON it.protocol = 'openvpn' AND it.source_interface_id = si.id
+		JOIN openvpn_interfaces ci ON ci.id = it.clone_interface_id
+		JOIN openvpn_certificate_authorities cca ON cca.id = ci.ca_id
+		WHERE si.ca_id = $1`, srcCAID)
+}

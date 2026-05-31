@@ -306,4 +306,58 @@ type OpenVPNRepository interface {
 	// runtime stats, interface_id/client_name/id (match-key / clone
 	// identity).
 	SyncClientFieldsToClone(ctx context.Context, srcClientID, cloneClientID int) (bool, error)
+
+	// GetClientCertPropagationDetailsRow returns *sql.Row with the
+	// 8-column cert blob + identity lookup used by
+	// propagateOpenVPNCertChangeToTwins: (interface_id, client_name,
+	// COALESCE(certificate_pem, ''), COALESCE(private_key_encrypted, ''),
+	// certificate_serial, certificate_fingerprint,
+	// certificate_issued_at, certificate_expires_at). The COALESCE-to-
+	// empty-string on the two text columns lets the caller treat
+	// "no cert yet" as a sentinel (skip propagation) without an
+	// extra IS NULL branch. Pattern-D row-handoff: the destination
+	// scan struct mixes string and sql.Null types and lives in
+	// package main.
+	GetClientCertPropagationDetailsRow(ctx context.Context, clientID int) *sql.Row
+
+	// FindClientIDByInterfaceAndNameRow returns *sql.Row with the id
+	// of the openvpn_clients row matching (interface_id, client_name)
+	// -- the cross-twin match key used by cert-propagation to find
+	// the corresponding clone-client. Pattern-D row-handoff so the
+	// caller distinguishes sql.ErrNoRows ("not yet cloned, skip
+	// silently") from other failures.
+	FindClientIDByInterfaceAndNameRow(ctx context.Context, interfaceID int, clientName string) *sql.Row
+
+	// CopyClientCertColumns writes the six cert-related columns
+	// (certificate_pem, private_key_encrypted, certificate_serial,
+	// certificate_fingerprint, certificate_issued_at,
+	// certificate_expires_at) onto a clone client row plus
+	// updated_at. Used by propagateOpenVPNCertChangeToTwins to
+	// verbatim-copy a fresh source cert onto the matched clone.
+	// Envelope is universal (master-key new regen path; tolerant
+	// decrypt handles all variants) so no re-sealing is required.
+	CopyClientCertColumns(ctx context.Context, certPEM, privKeyEnc string, serial, fingerprint sql.NullString, issuedAt, expiresAt sql.NullTime, cloneClientID int) error
+
+	// GetClientInterfaceIDAndName returns interface_id + client_name
+	// in one round-trip. Distinct from the separate GetClientInterfaceID
+	// + (no GetClientName) accessors because the revoke-propagation
+	// path needs both columns inside a single tight loop and the
+	// extra round trip is unwarranted.
+	GetClientInterfaceIDAndName(ctx context.Context, clientID int) (interfaceID int, clientName string, err error)
+
+	// GetInterfaceNameAndAgentByID returns interface_name + agent_id
+	// in one round-trip. Distinct from the separate GetInterfaceName
+	// + GetInterfaceAgentID accessors because the revoke-propagation
+	// path needs both columns inside a single tight loop and the
+	// extra round trip is unwarranted.
+	GetInterfaceNameAndAgentByID(ctx context.Context, ifaceID int) (interfaceName, agentID string, err error)
+
+	// EnumerateCloneCAsByTwinChainRows returns *sql.Rows with the
+	// 3-column projection (clone_ca_id, clone_agent_id, clone_ca_name)
+	// for the CRL-propagation twin chain: source CA -> source
+	// interfaces using this CA -> twin -> clone interfaces -> clone
+	// CAs. DISTINCT-deduped so each (clone_ca) target appears once
+	// regardless of how many source interfaces reference the source
+	// CA.
+	EnumerateCloneCAsByTwinChainRows(ctx context.Context, srcCAID int) (*sql.Rows, error)
 }
