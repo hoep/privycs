@@ -375,3 +375,29 @@ func (r *OpenVPNSQL) GetOverlayExitDetailsRow(ctx context.Context, exitID int) *
 		WHERE id = $1
 	`, exitID)
 }
+
+// GetOverlayExitFullDetailsRow migrated from
+// cmd/gateway/unified_routing_engine.go's getOpenVPNExitDetails. SQL
+// preserved verbatim including the full 13-column projection: the
+// engine consumes the veth_* + tunnel_ip block for the agent command
+// payload and the country/health/latency fields for selection scoring.
+func (r *OpenVPNSQL) GetOverlayExitFullDetailsRow(ctx context.Context, exitID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			id,
+			exit_name,
+			country_code,
+			city,
+			latency_ms,
+			is_active,
+			health_status,
+			provider_id,
+			namespace,
+			veth_host,
+			veth_namespace,
+			veth_subnet,
+			tunnel_ip
+		FROM openvpn_overlay_exits
+		WHERE id = $1
+	`, exitID)
+}

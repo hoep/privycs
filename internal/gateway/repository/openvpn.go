@@ -182,4 +182,11 @@ type OpenVPNRepository interface {
 	// exit (exit_name, network_namespace, veth_subnet). Used by
 	// setupIPSecRoutingViaOpenVPNExit.
 	GetOverlayExitDetailsRow(ctx context.Context, exitID int) *sql.Row
+
+	// GetOverlayExitFullDetailsRow returns *sql.Row for the 13-col
+	// scan used by UnifiedRoutingEngine.getOpenVPNExitDetails:
+	// id, exit_name, country_code, city, latency_ms, is_active,
+	// health_status, provider_id, namespace, veth_host, veth_namespace,
+	// veth_subnet, tunnel_ip.
+	GetOverlayExitFullDetailsRow(ctx context.Context, exitID int) *sql.Row
 }

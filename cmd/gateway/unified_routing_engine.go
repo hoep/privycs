@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -191,18 +192,9 @@ func (e *UnifiedRoutingEngine) selectManualExit(ctx context.Context, clientPeerI
 	var exitID int
 	var exitType string // 'wireguard' or 'openvpn'
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			COALESCE(routing_provider_peer_id, openvpn_exit_id) as exit_id,
-			CASE
-				WHEN routing_provider_peer_id IS NOT NULL THEN 'wireguard'
-				WHEN openvpn_exit_id IS NOT NULL THEN 'openvpn'
-				ELSE 'unknown'
-			END as exit_type
-		FROM peer_routing_rules
-		WHERE peer_id = $1 AND enabled = true
-		LIMIT 1
-	`, clientPeerID).Scan(&exitID, &exitType)
+	err := repository.NewWireGuardSQL(db).GetManualExitFromRoutingRuleRow(ctx, clientPeerID).Scan(
+		&exitID, &exitType,
+	)
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("no manual exit assigned for peer %d", clientPeerID)
@@ -228,13 +220,7 @@ func (e *UnifiedRoutingEngine) selectGeoExit(
 	db := e.getDB()
 
 	// Get client's location
-	var lastSeenIP sql.NullString
-	var storedCountry sql.NullString
-	err := db.QueryRowContext(ctx, `
-		SELECT last_seen_ip, client_country_code
-		FROM wireguard_peers
-		WHERE id = $1
-	`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+	lastSeenIP, storedCountry, err := repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountry(ctx, clientPeerID)
 
 	if err != nil && err != sql.ErrNoRows {
 		return nil, fmt.Errorf("failed to get client info: %w", err)
@@ -335,12 +321,7 @@ func (e *UnifiedRoutingEngine) selectRoundRobinExit(
 	var region sql.NullString
 	var intervalSeconds sql.NullInt64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT round_robin_region, round_robin_interval_seconds
-		FROM peer_routing_rules
-		WHERE peer_id = $1 AND enabled = true
-		LIMIT 1
-	`, clientPeerID).Scan(&region, &intervalSeconds)
+	err := repository.NewWireGuardSQL(db).GetPeerRoundRobinConfigRow(ctx, clientPeerID).Scan(&region, &intervalSeconds)
 
 	if err == sql.ErrNoRows {
 		region.String = "europe" // Default region
@@ -392,21 +373,7 @@ func (e *UnifiedRoutingEngine) getWireGuardExitDetails(ctx context.Context, peer
 	var healthStatus sql.NullString
 	var mtu sql.NullInt64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			p.is_connected,
-			p.health_status,
-			p.interface_id,
-			COALESCE(i.mtu, 1420)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1
-	`, peerID).Scan(
+	err := repository.NewWireGuardSQL(db).GetWGExitFullDetailsRow(ctx, peerID).Scan(
 		&exit.ExitID, &exit.ExitName, &country, &city,
 		&latencyMs, &isConnected, &healthStatus, &exit.ProviderID,
 		&mtu,
@@ -439,24 +406,7 @@ func (e *UnifiedRoutingEngine) getOpenVPNExitDetails(ctx context.Context, exitID
 	var healthStatus sql.NullString
 	var namespace, vethHost, vethNs, vethSubnet, tunnelIP sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			id,
-			exit_name,
-			country_code,
-			city,
-			latency_ms,
-			is_active,
-			health_status,
-			provider_id,
-			namespace,
-			veth_host,
-			veth_namespace,
-			veth_subnet,
-			tunnel_ip
-		FROM openvpn_overlay_exits
-		WHERE id = $1
-	`, exitID).Scan(
+	err := repository.NewOpenVPNSQL(db).GetOverlayExitFullDetailsRow(ctx, exitID).Scan(
 		&exit.ExitID, &exit.ExitName, &country, &city,
 		&latencyMs, &exit.IsActive, &healthStatus, &exit.ProviderID,
 		&namespace, &vethHost, &vethNs, &vethSubnet, &tunnelIP,

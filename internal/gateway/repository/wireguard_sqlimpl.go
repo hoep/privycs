@@ -846,6 +846,63 @@ func (r *WireGuardSQL) GetExitPeerDetailsRow(ctx context.Context, peerID int) *s
 	`, peerID)
 }
 
+// GetManualExitFromRoutingRuleRow migrated from
+// cmd/gateway/unified_routing_engine.go's selectManualExit. SQL
+// preserved verbatim including the COALESCE pointer-pick and the
+// CASE that returns 'wireguard'/'openvpn'/'unknown' as the exit_type
+// discriminator.
+func (r *WireGuardSQL) GetManualExitFromRoutingRuleRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(routing_provider_peer_id, openvpn_exit_id) as exit_id,
+			CASE
+				WHEN routing_provider_peer_id IS NOT NULL THEN 'wireguard'
+				WHEN openvpn_exit_id IS NOT NULL THEN 'openvpn'
+				ELSE 'unknown'
+			END as exit_type
+		FROM peer_routing_rules
+		WHERE peer_id = $1 AND enabled = true
+		LIMIT 1
+	`, peerID)
+}
+
+// GetPeerRoundRobinConfigRow migrated from
+// cmd/gateway/unified_routing_engine.go's selectRoundRobinExit. SQL
+// preserved verbatim. 2-col sibling of GetRoundRobinConfigByPeerRow:
+// distinct because the engine owns rotation state in-memory and only
+// needs the configured region/interval, not the per-row counters.
+func (r *WireGuardSQL) GetPeerRoundRobinConfigRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT round_robin_region, round_robin_interval_seconds
+		FROM peer_routing_rules
+		WHERE peer_id = $1 AND enabled = true
+		LIMIT 1
+	`, peerID)
+}
+
+// GetWGExitFullDetailsRow migrated from
+// cmd/gateway/unified_routing_engine.go's getWireGuardExitDetails. SQL
+// preserved verbatim including the COALESCE on mtu (default 1420),
+// the country COALESCE (provider override falls back to base
+// country_code), and the JOIN to wireguard_interfaces.
+func (r *WireGuardSQL) GetWGExitFullDetailsRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms,
+			p.is_connected,
+			p.health_status,
+			p.interface_id,
+			COALESCE(i.mtu, 1420)
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1
+	`, peerID)
+}
+
 // TwinPeerRoutingDetailsRow migrated from
 // cmd/gateway/overlay_client_routing_api.go's triggerRoutingUpdate.
 // SQL preserved verbatim including:

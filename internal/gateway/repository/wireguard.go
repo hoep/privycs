@@ -413,4 +413,29 @@ type WireGuardRepository interface {
 	// ::text cast renders the cidr column as a plain string so the
 	// caller doesn't need a pq.Inet wrapper. Pattern-D row-handoff.
 	GetExitPeerDetailsRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetManualExitFromRoutingRuleRow returns *sql.Row for the
+	// COALESCE-and-CASE that determines (exit_id, exit_type) from the
+	// peer_routing_rules row keyed on peer_id. The CASE expression
+	// returns 'wireguard' / 'openvpn' / 'unknown' depending on which
+	// pointer column is non-NULL. Used by the UnifiedRoutingEngine's
+	// selectManualExit.
+	GetManualExitFromRoutingRuleRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetPeerRoundRobinConfigRow returns *sql.Row for the
+	// (round_robin_region, round_robin_interval_seconds) pair from the
+	// peer_routing_rules row keyed on peer_id with enabled = true.
+	// 2-col sibling of GetRoundRobinConfigByPeerRow which projects 5
+	// columns including the rule id and rotation counters; this one
+	// is used by the UnifiedRoutingEngine's selectRoundRobinExit where
+	// the engine owns rotation state in-memory instead of in DB.
+	GetPeerRoundRobinConfigRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetWGExitFullDetailsRow returns *sql.Row for the 9-col WG-exit
+	// scan used by UnifiedRoutingEngine.getWireGuardExitDetails:
+	// (id, peer_name, country, city, latency_ms, is_connected,
+	// health_status, interface_id, COALESCE(mtu, 1420)). The MTU
+	// COALESCE preserves the engine's "default to 1420 if interface
+	// has no override" semantic at the SQL layer.
+	GetWGExitFullDetailsRow(ctx context.Context, peerID int) *sql.Row
 }
