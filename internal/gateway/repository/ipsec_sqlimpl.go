@@ -528,6 +528,47 @@ func (r *IPSecSQL) FindAnyConnectionOnInterfaceRow(ctx context.Context, interfac
 	`, interfaceName, agentID)
 }
 
+// ClearStaleVIPs migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go's
+// stale-VIP race-recovery step. SQL preserved verbatim including the
+// symmetric v4-or-v6 OR clause and the connection_id != $3
+// exclusion (do not clear THIS connection's row).
+func (r *IPSecSQL) ClearStaleVIPs(ctx context.Context, clientVirtualIP, clientVirtualIPv6 string, connectionID int) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE ipsec_connections
+		SET virtual_ip = NULL, virtual_ip_ipv6 = NULL, is_connected = false, updated_at = NOW()
+		WHERE id != $3 AND is_connected = true
+		  AND ((virtual_ip = $1 AND $1 <> '') OR (virtual_ip_ipv6 = $2 AND $2 <> ''))
+	`, clientVirtualIP, clientVirtualIPv6, connectionID)
+}
+
+// SetConnectionConnected migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go's
+// "client connected with remote_address" branch. SQL preserved
+// verbatim including the dual NOW() stamps (connected_since +
+// updated_at).
+func (r *IPSecSQL) SetConnectionConnected(ctx context.Context, connectionID int, clientVirtualIP string, clientVirtualIPv6 interface{}, remoteAddress string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE ipsec_connections
+		SET virtual_ip = $1, virtual_ip_ipv6 = $2, remote_address = $3, is_connected = true, connected_since = NOW(), updated_at = NOW()
+		WHERE id = $4
+	`, clientVirtualIP, clientVirtualIPv6, remoteAddress, connectionID)
+	return err
+}
+
+// SetConnectionConnectedNoAddr migrated from the no-remote-address
+// branch. SQL preserved verbatim. Distinct method (not collapsed via
+// COALESCE) because the column list differs -- the original handler
+// only touches remote_address when it's non-empty.
+func (r *IPSecSQL) SetConnectionConnectedNoAddr(ctx context.Context, connectionID int, clientVirtualIP string, clientVirtualIPv6 interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE ipsec_connections
+		SET virtual_ip = $1, virtual_ip_ipv6 = $2, is_connected = true, connected_since = NOW(), updated_at = NOW()
+		WHERE id = $3
+	`, clientVirtualIP, clientVirtualIPv6, connectionID)
+	return err
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

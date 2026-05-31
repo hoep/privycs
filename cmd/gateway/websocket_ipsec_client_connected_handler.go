@@ -181,12 +181,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 	// SYMMETRIC v4+v6: also match and clear v6, since pruneOrphanBypassRules
 	// reads BOTH columns when building the valid-VIP set — stale v6 left
 	// behind keeps an otherwise-orphan bypass rule alive across pool reuse.
-	staleResult, staleErr := db.ExecContext(ctx, `
-		UPDATE ipsec_connections
-		SET virtual_ip = NULL, virtual_ip_ipv6 = NULL, is_connected = false, updated_at = NOW()
-		WHERE id != $3 AND is_connected = true
-		  AND ((virtual_ip = $1 AND $1 <> '') OR (virtual_ip_ipv6 = $2 AND $2 <> ''))
-	`, clientVirtualIP, clientVirtualIPv6, connectionID)
+	staleResult, staleErr := ipsecRepo.ClearStaleVIPs(ctx, clientVirtualIP, clientVirtualIPv6, connectionID)
 	if staleErr == nil {
 		if staleRows, _ := staleResult.RowsAffected(); staleRows > 0 {
 			logger.Warning("Cleared stale VIPs (v4=%s, v6=%s) from %d other connection(s) (VIP uniqueness enforcement)", clientVirtualIP, clientVirtualIPv6, staleRows)
@@ -210,17 +205,9 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		v6Param = nil
 	}
 	if remoteAddress != "" {
-		_, err = db.ExecContext(ctx, `
-			UPDATE ipsec_connections
-			SET virtual_ip = $1, virtual_ip_ipv6 = $2, remote_address = $3, is_connected = true, connected_since = NOW(), updated_at = NOW()
-			WHERE id = $4
-		`, clientVirtualIP, v6Param, remoteAddress, connectionID)
+		err = ipsecRepo.SetConnectionConnected(ctx, connectionID, clientVirtualIP, v6Param, remoteAddress)
 	} else {
-		_, err = db.ExecContext(ctx, `
-			UPDATE ipsec_connections
-			SET virtual_ip = $1, virtual_ip_ipv6 = $2, is_connected = true, connected_since = NOW(), updated_at = NOW()
-			WHERE id = $3
-		`, clientVirtualIP, v6Param, connectionID)
+		err = ipsecRepo.SetConnectionConnectedNoAddr(ctx, connectionID, clientVirtualIP, v6Param)
 	}
 
 	if err != nil {

@@ -268,6 +268,29 @@ type IPSecRepository interface {
 	// matches.
 	FindAnyConnectionOnInterfaceRow(ctx context.Context, interfaceName, agentID string) *sql.Row
 
+	// ClearStaleVIPs clears virtual_ip / virtual_ip_ipv6 on OTHER
+	// connections (NOT this connectionID) that currently claim the
+	// same VIP. Returns sql.Result so the caller can log the
+	// RowsAffected count -- which signals "VIP pool uniqueness was
+	// violated, one or more stale rows freed". Used by
+	// handleIPSecClientConnected's race-recovery step.
+	ClearStaleVIPs(ctx context.Context, clientVirtualIP, clientVirtualIPv6 string, connectionID int) (sql.Result, error)
+
+	// SetConnectionConnected updates virtual_ip / virtual_ip_ipv6 /
+	// remote_address / is_connected = true / connected_since = NOW()
+	// on the IPSec connection. Used by handleIPSecClientConnected after
+	// the stale-VIP cleanup. remote_address may be empty -- callers
+	// use SetConnectionConnectedNoAddr for that path so the SQL stays
+	// pure-move (the original handler branches on remoteAddress != "").
+	SetConnectionConnected(ctx context.Context, connectionID int, clientVirtualIP string, clientVirtualIPv6 interface{}, remoteAddress string) error
+
+	// SetConnectionConnectedNoAddr mirrors SetConnectionConnected but
+	// omits the remote_address column. Preserves the original
+	// handler's branching: when strongSwan reports no remote_address
+	// for a peer (rare, e.g. anonymous IKE), the UPDATE doesn't touch
+	// that column rather than clearing it.
+	SetConnectionConnectedNoAddr(ctx context.Context, connectionID int, clientVirtualIP string, clientVirtualIPv6 interface{}) error
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's
