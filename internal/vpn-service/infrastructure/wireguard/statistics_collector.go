@@ -1,6 +1,7 @@
 package wireguard
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"strconv"
@@ -109,14 +110,17 @@ func (sc *StatisticsCollector) CollectAllStatistics() (map[string]*InterfaceStat
 	return sc.parseAllWireGuardOutput(string(output))
 }
 
-// StartRealtimeCollection starts real-time statistics collection
-func (sc *StatisticsCollector) StartRealtimeCollection(interfaceName string, callback func(*InterfaceStatistics, error)) {
+// StartRealtimeCollection starts real-time statistics collection.
+// The goroutine runs until ctx is cancelled.
+func (sc *StatisticsCollector) StartRealtimeCollection(ctx context.Context, interfaceName string, callback func(*InterfaceStatistics, error)) {
 	go func() {
 		ticker := time.NewTicker(sc.updateInterval)
 		defer ticker.Stop()
 
 		for {
 			select {
+			case <-ctx.Done():
+				return
 			case <-ticker.C:
 				stats, err := sc.CollectInterfaceStatistics(interfaceName)
 				callback(stats, err)

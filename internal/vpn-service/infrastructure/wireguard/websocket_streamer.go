@@ -115,8 +115,12 @@ func (ws *WebSocketStreamer) cleanupClient(conn *websocket.Conn) {
 	_ = conn.Close()
 }
 
-// setupClientHandlers configures WebSocket event handlers
+// setupClientHandlers configures WebSocket event handlers.
+// Safe to call with a nil conn (handlers are then a no-op for that client).
 func (ws *WebSocketStreamer) setupClientHandlers(conn *websocket.Conn, client *Client) {
+	if conn == nil {
+		return
+	}
 	conn.SetPongHandler(func(appData string) error {
 		client.lastPongReceived = time.Now()
 		return nil
