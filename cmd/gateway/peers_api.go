@@ -5,13 +5,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleGetPeers returns all peers with their interface information
@@ -839,8 +840,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 
 	if pendingDeletion {
 		// Phase 2 never completed — force hard delete now.
-		if _, hardErr := db.ExecContext(r.Context(),
-			`DELETE FROM wireguard_peers WHERE id = $1`, peerID); hardErr != nil {
+		if _, hardErr := repository.NewWireGuardSQL(db).DeletePeer(r.Context(), peerID); hardErr != nil {
 			logger.Error("Force-delete of stuck pending_deletion peer %d failed: %v", peerID, hardErr)
 			respondWithError(w, http.StatusInternalServerError, "Failed to force-delete stuck peer", nil)
 			return
@@ -1056,7 +1056,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		// Peer is ORPHANED (not in config file) - delete immediately
 		logger.Info("Peer %d (%s) was ORPHANED (in_config_file=false), deleting from database immediately", peerID, keyPreview)
 
-		_, err = db.ExecContext(r.Context(), `DELETE FROM wireguard_peers WHERE id = $1`, peerID)
+		_, err = repository.NewWireGuardSQL(db).DeletePeer(r.Context(), peerID)
 		if err != nil {
 			logger.Error("Failed to delete orphaned peer %d from database: %v", peerID, err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to delete orphaned peer from database", nil)

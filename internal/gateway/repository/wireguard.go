@@ -1,6 +1,9 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // WireGuardRepository abstracts SQL access against the WireGuard subsystem
 // tables: wireguard_interfaces (53 source files in cmd/gateway -- the
@@ -49,4 +52,10 @@ type WireGuardRepository interface {
 	// to the given interface. Used by handlers that delete a whole
 	// interface (peers first, interface second).
 	DeletePeersByInterfaceID(ctx context.Context, ifaceID int) error
+
+	// DeletePeer removes a single wireguard_peers row by id. Used by
+	// peers_api.go (admin peer-delete), interfaces_peers_api.go (peer
+	// remove inside an interface), and vpn_peers_bulk_api.go (cleanup
+	// of agent-rejected peers).
+	DeletePeer(ctx context.Context, peerID int) (sql.Result, error)
 }

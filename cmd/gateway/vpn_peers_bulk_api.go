@@ -5,13 +5,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleBulkPeerOperation handles bulk peer operations (add/remove/update multiple peers)
@@ -452,7 +453,7 @@ func (g *Gateway) executeBulkPeerDeletion(ctx context.Context, db interface{}, i
 
 		if !inConfigFile {
 			// Orphaned peer — delete directly from DB, no agent command needed
-			_, dbErr := sqlDB.ExecContext(ctx, `DELETE FROM wireguard_peers WHERE id = $1`, peerInfo.PeerID)
+			_, dbErr := repository.NewWireGuardSQL(sqlDB).DeletePeer(ctx, peerInfo.PeerID)
 			if dbErr != nil {
 				logger.Info("[BULK] Failed to delete orphaned peer %d from DB: %v", peerInfo.PeerID, dbErr)
 				failureCount++

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -15,6 +14,8 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -691,8 +692,7 @@ func (g *Gateway) waitForCommandCompletion(ctx context.Context, cmd *Command) er
 
 // rollbackPeerCreation deletes peer from DB if agent command failed
 func (g *Gateway) rollbackPeerCreation(ctx context.Context, peerID int) {
-	query := `DELETE FROM wireguard_peers WHERE id = $1`
-	_, err := g.dbManager.GetDB().ExecContext(ctx, query, peerID)
+	_, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).DeletePeer(ctx, peerID)
 	if err != nil {
 		logger.Error("Failed to rollback peer creation (peer_id=%d): %v", peerID, err)
 	} else {

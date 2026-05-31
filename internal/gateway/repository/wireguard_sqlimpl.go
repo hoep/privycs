@@ -102,3 +102,13 @@ func (r *WireGuardSQL) DeletePeersByInterfaceID(ctx context.Context, ifaceID int
 	)
 	return err
 }
+
+// DeletePeer migrated from multiple sites (peers_api.go, interfaces_peers_
+// api.go, vpn_peers_bulk_api.go). Returns sql.Result so callers that
+// inspect RowsAffected keep working. SQL preserved verbatim.
+func (r *WireGuardSQL) DeletePeer(ctx context.Context, peerID int) (sql.Result, error) {
+	return r.db.ExecContext(ctx,
+		`DELETE FROM wireguard_peers WHERE id = $1`,
+		peerID,
+	)
+}
