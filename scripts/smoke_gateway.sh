@@ -61,8 +61,13 @@ SMOKE_PASSWORD="${SMOKE_PASSWORD:-Testuser007#}"
 
 # Sample values for substituting {placeholder} segments in route paths. Real
 # refactor work that introduces a new placeholder must add an entry here.
+# Mixed snake_case and camelCase variants are listed because cmd/gateway
+# inherits both styles from older code paths.
 declare -A SAMPLE_VALUES=(
   ["agent_id"]="agent_smoketestaaaa"
+  ["agentId"]="agent_smoketestaaaa"
+  ["agent-id"]="agent_smoketestaaaa"
+  ["serverID"]="agent_smoketestaaaa"
   ["group_id"]="00000000-0000-0000-0000-000000000001"
   ["user_id"]="00000000-0000-0000-0000-000000000002"
   ["network_id"]="00000000-0000-0000-0000-000000000003"
@@ -70,11 +75,25 @@ declare -A SAMPLE_VALUES=(
   ["module"]="wireguard"
   ["id"]="1"
   ["interface_id"]="1"
+  ["interfaceId"]="1"
   ["peer_id"]="1"
+  ["peerId"]="1"
   ["cert_id"]="1"
   ["drift_id"]="1"
   ["job_id"]="1"
   ["entry_id"]="1"
+  ["operation_id"]="1"
+  ["session_id"]="00000000-0000-0000-0000-000000000005"
+  ["protocol"]="wireguard"
+  ["vpnType"]="wireguard"
+  ["provider"]="openvpn"
+  ["service"]="wireguard"
+  ["source"]="agent"
+  ["domain"]="example.com"
+  ["namespace"]="default"
+  ["name"]="smoke-test"
+  ["metricName"]="cpu_usage"
+  ["range"]="1h"
 )
 
 usage() {
@@ -126,18 +145,72 @@ login_and_capture_token() {
 }
 
 # substitute_placeholders <path>
-# Replace every {name} with the SAMPLE_VALUES[name] entry, or the literal
-# `<UNMAPPED:name>` if there is no entry (so unmapped placeholders surface
-# in the smoke results).
+# Replace every gorilla/mux path placeholder with a sample value.
+#
+# Supports two placeholder shapes:
+#   {name}                 -- plain placeholder
+#   {name:regex}           -- placeholder with a gorilla/mux regex constraint,
+#                             e.g. {id:[0-9]+} or {peer_id:[0-9a-fA-F-]{8,}}.
+#                             The regex itself may contain nested {N,M} braces,
+#                             so we don't try to extract it; we just find the
+#                             matching close-brace by counting depth.
+#
+# Unknown names become `<UNMAPPED:name>` so missing entries surface in the
+# smoke output instead of silently producing invalid URLs.
 substitute_placeholders() {
-  local p="$1" key val
-  while [[ "$p" =~ \{([a-zA-Z_]+)\} ]]; do
-    key="${BASH_REMATCH[1]}"
-    val="${SAMPLE_VALUES[$key]:-<UNMAPPED:${key}>}"
-    p="${p//\{${key}\}/${val}}"
-  done
-  printf '%s' "$p"
+  python3 - "$1" <<'PYTHON'
+import os
+import sys
+
+path = sys.argv[1]
+# Sample-values table is supplied via the SAMPLE_VALUES_JSON env var, populated
+# from the bash associative array before this function is invoked.
+import json
+sample = json.loads(os.environ.get("SAMPLE_VALUES_JSON", "{}"))
+
+out = []
+i = 0
+while i < len(path):
+    if path[i] != "{":
+        out.append(path[i])
+        i += 1
+        continue
+    # Walk to the matching close-brace, counting depth so nested {N,M} regex
+    # quantifiers don't terminate the placeholder early.
+    depth = 1
+    j = i + 1
+    while j < len(path) and depth > 0:
+        if path[j] == "{":
+            depth += 1
+        elif path[j] == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        j += 1
+    inner = path[i + 1:j]
+    # Split on the first colon: name[:regex]
+    name = inner.split(":", 1)[0]
+    out.append(sample.get(name, f"<UNMAPPED:{name}>"))
+    i = j + 1
+print("".join(out), end="")
+PYTHON
 }
+
+# Serialize SAMPLE_VALUES once at startup so substitute_placeholders can
+# read it via env without invoking bash again per call.
+_export_sample_values() {
+  local k v out=""
+  for k in "${!SAMPLE_VALUES[@]}"; do
+    v="${SAMPLE_VALUES[$k]}"
+    # Escape backslashes and double quotes for JSON.
+    v="${v//\\/\\\\}"
+    v="${v//\"/\\\"}"
+    out="${out}\"${k}\":\"${v}\","
+  done
+  out="{${out%,}}"
+  export SAMPLE_VALUES_JSON="$out"
+}
+_export_sample_values
 
 # probe_route <method> <path>
 # Hit the gateway with the given method/path and emit a one-line JSON
@@ -182,10 +255,16 @@ probe_critical_writes() {
 }
 
 # normalize_for_diff
-# Stream-edit smoke output to strip non-deterministic fields. Reads stdin,
-# writes stdout.
+# Stream-edit smoke output to strip non-deterministic fields. Reads probe
+# output on stdin, writes normalized JSON on stdout.
+#
+# We use process substitution (`python3 <(cat <<EOF ... EOF)`) instead of
+# `python3 - <<EOF ... EOF` because the latter consumes the heredoc AS
+# Python's stdin -- meaning `for line in sys.stdin` reads zero lines,
+# normalize exits immediately, the pipeline breaks, and the upstream probes
+# get BrokenPipeError before any output reaches the baseline file.
 normalize_for_diff() {
-  python3 - <<'PYTHON'
+  python3 <(cat <<'PYTHON'
 import json
 import re
 import sys
@@ -219,6 +298,7 @@ for line in sys.stdin:
         continue
     print(json.dumps(scrub(obj), sort_keys=True))
 PYTHON
+)
 }
 
 # run_all_probes: emit one JSON line per probe to stdout.
