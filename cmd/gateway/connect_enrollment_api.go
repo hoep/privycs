@@ -15,6 +15,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -272,7 +273,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 				geo := NewGeoIPLookup()
 				info := geo.Lookup(ip)
 				if info != nil && info.CountryCode != "" {
-					_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET country_code = $1 WHERE id = $2`, info.CountryCode, pid)
+					_ = repository.NewWireGuardSQL(db).SetPeerCountryCode(r.Context(), pid, info.CountryCode)
 					logger.Info("Connect enrollment: peer %d geo: %s (%s)", pid, info.CountryCode, ip)
 				}
 			}(clientIP, peerID)
@@ -285,10 +286,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// calls "wg set" which is runtime-only and doesn't persist.
 	// obfuscation_enabled tells the agent whether to use /etc/amnezia/
 	// amneziawg/ + awg syncconf or /etc/wireguard/ + wg syncconf.
-	var parentObfEnabled bool
-	_ = g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
-		token.InterfaceID).Scan(&parentObfEnabled)
+	parentObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, token.InterfaceID)
 	addPeerArgs := map[string]interface{}{
 		"interface_name":       ifaceName,
 		"public_key":           publicKey,
@@ -435,20 +433,16 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 		return "", fmt.Errorf("no IPv4 address configured on interface")
 	}
 
-	// Get all used IPs
-	rows, err := db.QueryContext(ctx, `
-		SELECT allowed_ips FROM wireguard_peers
-		WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''
-	`, interfaceID)
-	if err != nil {
-		return "", err
+	// Get all used IPs. The repo distinguishes query-failure (nil slice +
+	// err) from partial-read (non-nil slice + err) so the WOULD-500[P1-5]
+	// marker below can fire only on partial-read.
+	allAllowedIPs, allowedErr := repository.NewWireGuardSQL(db).ListInterfaceAllowedIPs(ctx, interfaceID)
+	if allowedErr != nil && allAllowedIPs == nil {
+		return "", allowedErr
 	}
-	defer rows.Close()
 
 	usedIPs := make(map[string]bool)
-	for rows.Next() {
-		var allowedIPs string
-		_ = rows.Scan(&allowedIPs)
+	for _, allowedIPs := range allAllowedIPs {
 		for _, ip := range strings.Split(allowedIPs, ",") {
 			ip = strings.TrimSpace(ip)
 			if ip != "" && !strings.Contains(ip, ":") {
@@ -461,11 +455,11 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 	// A partial-read error during iteration would cause findNextFreeIPv4
 	// to pick an address that is actually in use by a peer we failed to
 	// enumerate, producing a subtle IP collision during enrollment. The
-	// WOULD-500 marker observes whether rows.Err() ever fires; Phase B
-	// will promote to a hard error return.
-	if err := rows.Err(); err != nil {
+	// WOULD-500 marker observes whether the repo's rows.Err() ever fires;
+	// Phase B will promote to a hard error return.
+	if allowedErr != nil {
 		logger.Warning("WOULD-500[P1-5]: enrollment IP scan rows.Err()=%v after scanning %d used IPs — Phase A observation",
-			err, len(usedIPs))
+			allowedErr, len(usedIPs))
 	}
 
 	nextIP := findNextFreeIPv4(interfaceIP, usedIPs)

@@ -45,3 +45,49 @@ func (r *WireGuardSQL) DeleteInterface(ctx context.Context, ifaceID int) error {
 	)
 	return err
 }
+
+// SetPeerCountryCode migrated from cmd/gateway/connect_enrollment_api.go.
+// SQL preserved verbatim.
+func (r *WireGuardSQL) SetPeerCountryCode(ctx context.Context, peerID int, countryCode string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET country_code = $1 WHERE id = $2`,
+		countryCode, peerID,
+	)
+	return err
+}
+
+// IsInterfaceObfuscationEnabled migrated from
+// cmd/gateway/connect_enrollment_api.go. SQL preserved verbatim.
+func (r *WireGuardSQL) IsInterfaceObfuscationEnabled(ctx context.Context, ifaceID int) (bool, error) {
+	var enabled bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
+		ifaceID,
+	).Scan(&enabled)
+	return enabled, err
+}
+
+// ListInterfaceAllowedIPs migrated from
+// cmd/gateway/connect_enrollment_api.go. SQL preserved verbatim. Per-row
+// scan errors are silently skipped to match the original handler. The
+// returned error is rows.Err() so the caller's WOULD-500[P1-5] partial-
+// read observer keeps working.
+func (r *WireGuardSQL) ListInterfaceAllowedIPs(ctx context.Context, ifaceID int) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT allowed_ips FROM wireguard_peers
+		WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''
+	`, ifaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ips []string
+	for rows.Next() {
+		var s string
+		if rows.Scan(&s) == nil {
+			ips = append(ips, s)
+		}
+	}
+	return ips, rows.Err()
+}

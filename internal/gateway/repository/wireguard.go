@@ -29,4 +29,19 @@ type WireGuardRepository interface {
 	// interfaces_handlers_crud.go's DELETE handler and the migration
 	// service's rollback path.
 	DeleteInterface(ctx context.Context, ifaceID int) error
+
+	// SetPeerCountryCode updates a wireguard_peers row's country_code.
+	// Called from the connect-enrollment GeoIP background lookup.
+	SetPeerCountryCode(ctx context.Context, peerID int, countryCode string) error
+
+	// IsInterfaceObfuscationEnabled returns the obfuscation_enabled flag
+	// (COALESCEd to false). Used to decide between wg syncconf vs awg
+	// syncconf when sending peer-add commands.
+	IsInterfaceObfuscationEnabled(ctx context.Context, ifaceID int) (bool, error)
+
+	// ListInterfaceAllowedIPs returns every non-null, non-empty
+	// allowed_ips entry across all peers belonging to the interface.
+	// Used by the peer-IP allocator to derive currently-claimed
+	// addresses.
+	ListInterfaceAllowedIPs(ctx context.Context, ifaceID int) ([]string, error)
 }
