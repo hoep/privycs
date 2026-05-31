@@ -439,21 +439,23 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 
 	case "openvpn":
 		// Delete clients first (foreign key constraint)
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM openvpn_clients WHERE interface_id = $1", id)
+		ovRepo := repository.NewOpenVPNSQL(db)
+		dbErr = ovRepo.DeleteClientsByInterfaceID(ctx, id)
 		if dbErr != nil {
 			logger.Warning("HandleDeleteUnifiedInterface delete clients: %v", dbErr)
 		}
 		// Delete interface
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM openvpn_interfaces WHERE id = $1", id)
+		dbErr = ovRepo.DeleteInterface(ctx, id)
 
 	case "ipsec":
 		// Delete connections first (foreign key constraint)
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE interface_id = $1", id)
+		ipsecRepo := repository.NewIPSecSQL(db)
+		dbErr = ipsecRepo.DeleteConnectionsByInterfaceID(ctx, id)
 		if dbErr != nil {
 			logger.Warning("HandleDeleteUnifiedInterface delete connections: %v", dbErr)
 		}
 		// Delete interface
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM ipsec_interfaces WHERE id = $1", id)
+		dbErr = ipsecRepo.DeleteInterface(ctx, id)
 	}
 
 	if dbErr != nil {

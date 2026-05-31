@@ -61,4 +61,12 @@ type OpenVPNRepository interface {
 	// and lives on WireGuardRepository.DeletePeerRoutingRules. Fire-and-
 	// forget at the call site (failures are non-fatal in the cascade).
 	DeleteClientRoutingRules(ctx context.Context, clientID int) error
+
+	// DeleteClientsByInterfaceID removes every openvpn_clients row that
+	// references the given interface. Paired with DeleteInterface at the
+	// unified-interface-delete handler in cmd/gateway/
+	// unified_vpn_interface_handlers.go. IPSec sibling is
+	// IPSecRepository.DeleteConnectionsByInterfaceID -- same shape on a
+	// different table.
+	DeleteClientsByInterfaceID(ctx context.Context, ifaceID int) error
 }

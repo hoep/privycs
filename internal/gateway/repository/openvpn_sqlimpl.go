@@ -133,3 +133,14 @@ func (r *OpenVPNSQL) DeleteClientRoutingRules(ctx context.Context, clientID int)
 	)
 	return err
 }
+
+// DeleteClientsByInterfaceID migrated from
+// cmd/gateway/unified_vpn_interface_handlers.go's openvpn branch of
+// HandleDeleteUnifiedInterface. SQL preserved verbatim.
+func (r *OpenVPNSQL) DeleteClientsByInterfaceID(ctx context.Context, ifaceID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM openvpn_clients WHERE interface_id = $1`,
+		ifaceID,
+	)
+	return err
+}
