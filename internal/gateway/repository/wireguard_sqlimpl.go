@@ -147,3 +147,36 @@ func (r *WireGuardSQL) SetPeerEncryptedKeys(ctx context.Context, peerID int, enc
 	)
 	return err
 }
+
+// GetInterfaceAddress migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceAddress(ctx context.Context, ifaceID int) (sql.NullString, error) {
+	var addr sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		"SELECT address FROM wireguard_interfaces WHERE id = $1",
+		ifaceID,
+	).Scan(&addr)
+	return addr, err
+}
+
+// SetInterfaceAddress migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim
+// including the CURRENT_TIMESTAMP touch on updated_at.
+func (r *WireGuardSQL) SetInterfaceAddress(ctx context.Context, ifaceID int, address string) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE wireguard_interfaces SET address = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
+		address, ifaceID,
+	)
+	return err
+}
+
+// GetInterfaceName migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceName(ctx context.Context, ifaceID int) (string, error) {
+	var name string
+	err := r.db.QueryRowContext(ctx,
+		"SELECT interface_name FROM wireguard_interfaces WHERE id = $1",
+		ifaceID,
+	).Scan(&name)
+	return name, err
+}

@@ -75,4 +75,19 @@ type WireGuardRepository interface {
 	// interface_migration_service.go re-encryption loop when a peer
 	// has both keys to refresh.
 	SetPeerEncryptedKeys(ctx context.Context, peerID int, encryptedPrivKey, encryptedPSK string) error
+
+	// GetInterfaceAddress returns wireguard_interfaces.address (nullable).
+	// Used by the migration service to fall back to the target's current
+	// address when no override is supplied.
+	GetInterfaceAddress(ctx context.Context, ifaceID int) (sql.NullString, error)
+
+	// SetInterfaceAddress updates wireguard_interfaces.address and bumps
+	// updated_at = CURRENT_TIMESTAMP. Used by the migration service's
+	// address-override application step.
+	SetInterfaceAddress(ctx context.Context, ifaceID int, address string) error
+
+	// GetInterfaceName returns wireguard_interfaces.interface_name. Used
+	// during twin/clone to derive the source name for PostUp/PostDown
+	// rule rewrites.
+	GetInterfaceName(ctx context.Context, ifaceID int) (string, error)
 }

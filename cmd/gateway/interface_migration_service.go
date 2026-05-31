@@ -458,16 +458,14 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 		// interface ADDRESS, whose row already exists pre-copy.
 		newAddress := req.AddressOverride
 		if newAddress == "" {
-			var targetAddr sql.NullString
-			_ = db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAddr)
+			targetAddr, _ := repository.NewWireGuardSQL(db).GetInterfaceAddress(ctx, targetInterfaceID)
 			newAddress = targetAddr.String
 		}
 		if req.IPv6AddressOverride != "" && newAddress != "" {
 			newAddress = newAddress + "," + req.IPv6AddressOverride
 		}
 		if newAddress != "" {
-			_, err = db.ExecContext(ctx, "UPDATE wireguard_interfaces SET address = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
-				newAddress, targetInterfaceID)
+			err = repository.NewWireGuardSQL(db).SetInterfaceAddress(ctx, targetInterfaceID, newAddress)
 			if err != nil {
 				return fmt.Errorf("failed to apply address override: %w", err)
 			}
@@ -485,8 +483,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 
 	// Remap PostUp/PostDown/PreDown rules: replace source interface name and subnets
 	if req.Mode == "clone" {
-		var srcName string
-		_ = db.QueryRowContext(ctx, "SELECT interface_name FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcName)
+		srcName, _ := repository.NewWireGuardSQL(db).GetInterfaceName(ctx, req.InterfaceID)
 		if srcName != "" && srcName != targetName {
 			// Replace interface name (e.g. wgMobile1 -> wgMobile2)
 			for _, col := range []string{"post_up", "post_down", "pre_down", "pre_up"} {
