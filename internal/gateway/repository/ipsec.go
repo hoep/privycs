@@ -165,6 +165,20 @@ type IPSecRepository interface {
 	// OpenVPNRepository.CountClientsByNameOnInterface.
 	CountConnectionsByNameOnInterface(ctx context.Context, ifaceID int, connectionName string) (int, error)
 
+	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
+	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
+	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's
+	// linkCertToInterface when an end-entity cert was provisioned
+	// alongside the CA.
+	SetInterfaceCAAndCert(ctx context.Context, interfaceID, caID, certID int) error
+
+	// SetInterfaceCA wires only ca_id (no local_cert_id) onto the
+	// ipsec_interfaces row, stamping updated_at = NOW(). Used by the
+	// same auto-PKI path when only the CA reference needs to be
+	// recorded -- e.g. when end-entity cert provisioning failed but
+	// the CA link should still be persisted.
+	SetInterfaceCA(ctx context.Context, interfaceID, caID int) error
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

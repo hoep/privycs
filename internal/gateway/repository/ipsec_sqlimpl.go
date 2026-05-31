@@ -310,6 +310,31 @@ func (r *IPSecSQL) CountConnectionsByNameOnInterface(ctx context.Context, ifaceI
 	return n, err
 }
 
+// SetInterfaceCAAndCert migrated from
+// cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
+// branch). SQL preserved verbatim including the dual NOW() timestamp.
+func (r *IPSecSQL) SetInterfaceCAAndCert(ctx context.Context, interfaceID, caID, certID int) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE ipsec_interfaces SET ca_id = $1, local_cert_id = $2, updated_at = NOW() WHERE id = $3",
+		caID, certID, interfaceID,
+	)
+	return err
+}
+
+// SetInterfaceCA migrated from
+// cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID == 0
+// branch). SQL preserved verbatim. Separate method from
+// SetInterfaceCAAndCert because the column list differs, and combining
+// them would require a CASE expression or a dynamic builder that the
+// pure-move rule forbids.
+func (r *IPSecSQL) SetInterfaceCA(ctx context.Context, interfaceID, caID int) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE ipsec_interfaces SET ca_id = $1, updated_at = NOW() WHERE id = $2",
+		caID, interfaceID,
+	)
+	return err
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {

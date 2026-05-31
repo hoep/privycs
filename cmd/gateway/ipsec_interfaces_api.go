@@ -1871,21 +1871,13 @@ func buildSANsFromInterface(req *CreateIPSecInterfaceRequest) []string {
 
 // linkCertToInterface updates the interface's ca_id and optionally local_cert_id.
 func (g *Gateway) linkCertToInterface(ctx context.Context, interfaceID, caID, certID int) {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 	if certID > 0 {
-		_, err := db.ExecContext(ctx,
-			"UPDATE ipsec_interfaces SET ca_id = $1, local_cert_id = $2, updated_at = NOW() WHERE id = $3",
-			caID, certID, interfaceID,
-		)
-		if err != nil {
+		if err := repo.SetInterfaceCAAndCert(ctx, interfaceID, caID, certID); err != nil {
 			logger.Warning("Auto-PKI: failed to link ca_id=%d cert_id=%d to interface %d: %v", caID, certID, interfaceID, err)
 		}
 	} else {
-		_, err := db.ExecContext(ctx,
-			"UPDATE ipsec_interfaces SET ca_id = $1, updated_at = NOW() WHERE id = $2",
-			caID, interfaceID,
-		)
-		if err != nil {
+		if err := repo.SetInterfaceCA(ctx, interfaceID, caID); err != nil {
 			logger.Warning("Auto-PKI: failed to link ca_id=%d to interface %d: %v", caID, interfaceID, err)
 		}
 	}
