@@ -354,3 +354,33 @@ func (r *WireGuardSQL) GetPeerUserID(ctx context.Context, peerID int) (string, e
 	).Scan(&ownerID)
 	return ownerID, err
 }
+
+// SetPeerDNSOnly migrated from cmd/gateway/peers_api.go.
+// SQL preserved verbatim.
+func (r *WireGuardSQL) SetPeerDNSOnly(ctx context.Context, peerID int, dnsOnly bool) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET dns_only = $1, updated_at = NOW() WHERE id = $2`,
+		dnsOnly, peerID,
+	)
+	return err
+}
+
+// ClearPeerObfuscationOverrides migrated from cmd/gateway/peers_api.go.
+// SQL preserved verbatim.
+func (r *WireGuardSQL) ClearPeerObfuscationOverrides(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET obfuscation_overrides = NULL, updated_at = NOW() WHERE id = $1`,
+		peerID,
+	)
+	return err
+}
+
+// SetPeerObfuscationOverrides migrated from cmd/gateway/peers_api.go.
+// SQL preserved verbatim including the explicit ::jsonb cast on $1.
+func (r *WireGuardSQL) SetPeerObfuscationOverrides(ctx context.Context, peerID int, overrideJSON []byte) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET obfuscation_overrides = $1::jsonb, updated_at = NOW() WHERE id = $2`,
+		string(overrideJSON), peerID,
+	)
+	return err
+}

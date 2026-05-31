@@ -170,4 +170,16 @@ type WireGuardRepository interface {
 	// GetPeerUserID returns COALESCE(user_id, '') from wireguard_peers.
 	// Used by user-self-service config download to verify ownership.
 	GetPeerUserID(ctx context.Context, peerID int) (string, error)
+
+	// SetPeerDNSOnly updates wireguard_peers.dns_only and touches
+	// updated_at = NOW(). Used by the peer routing-policy handlers.
+	SetPeerDNSOnly(ctx context.Context, peerID int, dnsOnly bool) error
+
+	// ClearPeerObfuscationOverrides nullifies the obfuscation_overrides
+	// column. Used by the peer obfuscation handler's clear branch.
+	ClearPeerObfuscationOverrides(ctx context.Context, peerID int) error
+
+	// SetPeerObfuscationOverrides writes a JSON blob to
+	// obfuscation_overrides. The caller pre-serializes to []byte.
+	SetPeerObfuscationOverrides(ctx context.Context, peerID int, overrideJSON []byte) error
 }

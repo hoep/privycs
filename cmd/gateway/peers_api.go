@@ -592,8 +592,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		updateData.Endpoint == "" && len(updateData.AllowedIPs) == 0 &&
 		updateData.ExpiresAt == nil && !updateData.ClearExpiry
 	if isDNSOnlyUpdate {
-		_, err := db.ExecContext(r.Context(), `UPDATE wireguard_peers SET dns_only = $1, updated_at = NOW() WHERE id = $2`,
-			*updateData.DNSOnly, peerID)
+		err := repository.NewWireGuardSQL(db).SetPeerDNSOnly(r.Context(), peerID, *updateData.DNSOnly)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to update dns_only", nil)
 			return
@@ -692,8 +691,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 
 	// Update dns_only flag if provided (separate query to avoid breaking existing update logic)
 	if updateData.DNSOnly != nil {
-		_, err := db.ExecContext(r.Context(), `UPDATE wireguard_peers SET dns_only = $1, updated_at = NOW() WHERE id = $2`,
-			*updateData.DNSOnly, peerID)
+		err := repository.NewWireGuardSQL(db).SetPeerDNSOnly(r.Context(), peerID, *updateData.DNSOnly)
 		if err != nil {
 			logger.Info("Failed to update dns_only for peer %d: %v", peerID, err)
 		} else {
@@ -719,7 +717,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		trimmed := strings.TrimSpace(string(raw))
 		isClear := trimmed == "null" || trimmed == "" || trimmed == "{}"
 		if isClear {
-			_, err := db.ExecContext(r.Context(), `UPDATE wireguard_peers SET obfuscation_overrides = NULL, updated_at = NOW() WHERE id = $1`, peerID)
+			err := repository.NewWireGuardSQL(db).ClearPeerObfuscationOverrides(r.Context(), peerID)
 			if err != nil {
 				logger.Info("Failed to clear obfuscation_overrides for peer %d: %v", peerID, err)
 			} else {
@@ -743,8 +741,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 					"obfuscation_overrides may only be set when the parent interface has obfuscation_enabled=true", nil)
 				return
 			}
-			_, err := db.ExecContext(r.Context(), `UPDATE wireguard_peers SET obfuscation_overrides = $1::jsonb, updated_at = NOW() WHERE id = $2`,
-				string(raw), peerID)
+			err := repository.NewWireGuardSQL(db).SetPeerObfuscationOverrides(r.Context(), peerID, raw)
 			if err != nil {
 				logger.Info("Failed to update obfuscation_overrides for peer %d: %v", peerID, err)
 			} else {
