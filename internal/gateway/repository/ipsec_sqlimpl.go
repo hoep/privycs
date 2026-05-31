@@ -380,6 +380,30 @@ func (r *IPSecSQL) GetCertificatePEM(ctx context.Context, certID int) (string, e
 	return pem, err
 }
 
+// GetCertificateCommonName migrated from
+// cmd/gateway/ipsec_interfaces_api.go's resolveIPSecCertPaths
+// (local-cert branch). SQL preserved verbatim.
+func (r *IPSecSQL) GetCertificateCommonName(ctx context.Context, certID int) (string, error) {
+	var name string
+	err := r.db.QueryRowContext(ctx,
+		"SELECT common_name FROM ipsec_certificates WHERE id = $1",
+		certID,
+	).Scan(&name)
+	return name, err
+}
+
+// GetCertificateAuthorityName migrated from
+// cmd/gateway/ipsec_interfaces_api.go's resolveIPSecCertPaths (ca
+// branch). SQL preserved verbatim.
+func (r *IPSecSQL) GetCertificateAuthorityName(ctx context.Context, caID int) (string, error) {
+	var name string
+	err := r.db.QueryRowContext(ctx,
+		"SELECT name FROM ipsec_certificate_authorities WHERE id = $1",
+		caID,
+	).Scan(&name)
+	return name, err
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {

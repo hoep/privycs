@@ -1724,15 +1724,11 @@ func convertIPSecInterfaceToResponse(iface IPSecInterface) IPSecInterfaceRespons
 // resolveIPSecCertPaths looks up certificate and CA names from the DB
 // and returns the file paths (e.g., ["my-cert.pem"]) for swanctl config.
 func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterface) (localCerts, caCerts []string) {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
 	// Resolve local certificate path from local_cert_id
 	if iface.LocalCertID != nil {
-		var certName string
-		err := db.QueryRowContext(ctx,
-			"SELECT common_name FROM ipsec_certificates WHERE id = $1",
-			*iface.LocalCertID,
-		).Scan(&certName)
+		certName, err := repo.GetCertificateCommonName(ctx, *iface.LocalCertID)
 		if err == nil && certName != "" {
 			localCerts = append(localCerts, sanitizeCertNameForPath(certName)+".pem")
 		} else if err != nil {
@@ -1742,11 +1738,7 @@ func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterfa
 
 	// Resolve CA certificate path from ca_id
 	if iface.CAID != nil {
-		var caName string
-		err := db.QueryRowContext(ctx,
-			"SELECT name FROM ipsec_certificate_authorities WHERE id = $1",
-			*iface.CAID,
-		).Scan(&caName)
+		caName, err := repo.GetCertificateAuthorityName(ctx, *iface.CAID)
 		if err == nil && caName != "" {
 			caCerts = append(caCerts, sanitizeCertNameForPath(caName)+".pem")
 		} else if err != nil {

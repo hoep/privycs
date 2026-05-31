@@ -200,6 +200,19 @@ type IPSecRepository interface {
 	// when building strongSwan-format identity strings.
 	GetCertificatePEM(ctx context.Context, certID int) (string, error)
 
+	// GetCertificateCommonName returns common_name for an
+	// ipsec_certificates row by id. Used to derive the on-disk swanctl
+	// cert-file basename from a DB-stored cert reference. Empty
+	// string + nil err means the row exists but the column is empty;
+	// caller treats both that case and err != nil as "unresolvable".
+	GetCertificateCommonName(ctx context.Context, certID int) (string, error)
+
+	// GetCertificateAuthorityName returns name for an
+	// ipsec_certificate_authorities row by id. Same shape and
+	// semantics as GetCertificateCommonName -- used to derive the
+	// swanctl x509ca basename from a DB-stored CA reference.
+	GetCertificateAuthorityName(ctx context.Context, caID int) (string, error)
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the
