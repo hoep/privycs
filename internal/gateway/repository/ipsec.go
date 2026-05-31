@@ -321,6 +321,35 @@ type IPSecRepository interface {
 	// setupIPSecRoutingViaIPSecExit.
 	GetIPSecExitDetailsRow(ctx context.Context, exitID int) *sql.Row
 
+	// GetConnectionInterfaceAndProviderRow returns *sql.Row for the
+	// (interface_id, overlay_provider_interface_id) pair used by
+	// applyDynamicIPSecRouting. Filters out rows with NULL provider.
+	GetConnectionInterfaceAndProviderRow(ctx context.Context, connID int) *sql.Row
+
+	// GetInterfaceIDByNameAndAgentRow returns *sql.Row for the (id)
+	// scan used by storeIPSecConnectionEvent's fallback interface
+	// lookup. LIMIT 1 keeps the result deterministic if duplicates
+	// somehow exist on the same agent.
+	GetInterfaceIDByNameAndAgentRow(ctx context.Context, interfaceName, agentID string) *sql.Row
+
+	// SetRoutingRuleOpenVPNExit rewrites the routing rule to point at
+	// an OpenVPN exit_id, clearing routing_provider_peer_id and
+	// stamping exit_protocol = 'openvpn'. Used by applyDynamicIPSecRouting
+	// when the dynamic selector picks an OpenVPN exit.
+	SetRoutingRuleOpenVPNExit(ctx context.Context, exitID, ruleID int) error
+
+	// SetRoutingRuleWireGuardExit rewrites the routing rule to point
+	// at a WireGuard exit peer_id, clearing openvpn_exit_id and
+	// stamping exit_protocol = 'wireguard'. Used by
+	// applyDynamicIPSecRouting when the dynamic selector picks a
+	// WireGuard exit.
+	SetRoutingRuleWireGuardExit(ctx context.Context, exitPeerID, ruleID int) error
+
+	// InsertRoutingEvent appends an audit row to routing_events for an
+	// IPSec auto-routing decision. Pattern: 'ipsec_routing_via_<protocol>'
+	// event_type, trigger 'ipsec_client_connected', success bool.
+	InsertRoutingEvent(ctx context.Context, agentID, eventType string, connectionID, exitID int, routingPolicy, triggerType string, success bool) error
+
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
 	// the auto-PKI link path in cmd/gateway/ipsec_interfaces_api.go's

@@ -660,6 +660,69 @@ func (r *IPSecSQL) GetIPSecExitDetailsRow(ctx context.Context, exitID int) *sql.
 	`, exitID)
 }
 
+// GetConnectionInterfaceAndProviderRow migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go's
+// applyDynamicIPSecRouting. SQL preserved verbatim including the
+// IS NOT NULL filter that excludes connections whose interface has
+// no overlay provider configured.
+func (r *IPSecSQL) GetConnectionInterfaceAndProviderRow(ctx context.Context, connID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.interface_id, ii.overlay_provider_interface_id
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
+	`, connID)
+}
+
+// GetInterfaceIDByNameAndAgentRow migrated from
+// storeIPSecConnectionEvent's interface-id fallback lookup. SQL
+// preserved verbatim.
+func (r *IPSecSQL) GetInterfaceIDByNameAndAgentRow(ctx context.Context, interfaceName, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id FROM ipsec_interfaces WHERE interface_name = $1 AND agent_id = $2 LIMIT 1
+	`, interfaceName, agentID)
+}
+
+// SetRoutingRuleOpenVPNExit migrated from applyDynamicIPSecRouting's
+// OpenVPN-exit branch. SQL preserved verbatim including the NULL
+// clear on routing_provider_peer_id and the
+// exit_protocol = 'openvpn' stamp.
+func (r *IPSecSQL) SetRoutingRuleOpenVPNExit(ctx context.Context, exitID, ruleID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET openvpn_exit_id = $1, routing_provider_peer_id = NULL, exit_protocol = 'openvpn', updated_at = NOW()
+		WHERE id = $2
+	`, exitID, ruleID)
+	return err
+}
+
+// SetRoutingRuleWireGuardExit migrated from applyDynamicIPSecRouting's
+// WG-exit (default) branch. SQL preserved verbatim including the
+// NULL clear on openvpn_exit_id and the
+// exit_protocol = 'wireguard' stamp.
+func (r *IPSecSQL) SetRoutingRuleWireGuardExit(ctx context.Context, exitPeerID, ruleID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET routing_provider_peer_id = $1, openvpn_exit_id = NULL, exit_protocol = 'wireguard', updated_at = NOW()
+		WHERE id = $2
+	`, exitPeerID, ruleID)
+	return err
+}
+
+// InsertRoutingEvent migrated from logIPSecAutoRoutingEvent. SQL
+// preserved verbatim including the 8-column INSERT with NOW() and the
+// hard-coded trigger_type / success-bool fields supplied by the
+// caller.
+func (r *IPSecSQL) InsertRoutingEvent(ctx context.Context, agentID, eventType string, connectionID, exitID int, routingPolicy, triggerType string, success bool) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO routing_events (
+			agent_id, event_type, peer_id, exit_peer_id,
+			routing_policy, trigger_type, success, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+	`, agentID, eventType, connectionID, exitID, routingPolicy, triggerType, success)
+	return err
+}
+
 // SetInterfaceCAAndCert migrated from
 // cmd/gateway/ipsec_interfaces_api.go's linkCertToInterface (certID > 0
 // branch). SQL preserved verbatim including the dual NOW() timestamp.

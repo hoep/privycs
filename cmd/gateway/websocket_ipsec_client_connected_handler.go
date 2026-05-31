@@ -728,12 +728,9 @@ func (g *Gateway) applyDynamicIPSecRouting(ctx context.Context, agentID string, 
 	// Get the IPSec interface's overlay_provider_interface_id (WireGuard provider)
 	var providerInterfaceID int
 	var clientInterfaceID int
-	err := db.QueryRowContext(ctx, `
-		SELECT ic.interface_id, ii.overlay_provider_interface_id
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
-	`, connectionID).Scan(&clientInterfaceID, &providerInterfaceID)
+	err := repository.NewIPSecSQL(db).GetConnectionInterfaceAndProviderRow(ctx, connectionID).Scan(
+		&clientInterfaceID, &providerInterfaceID,
+	)
 
 	if err != nil {
 		logger.Error("Failed to get IPSec overlay provider for dynamic routing (connection=%d): %v", connectionID, err)
@@ -758,20 +755,13 @@ func (g *Gateway) applyDynamicIPSecRouting(ctx context.Context, agentID string, 
 		exitProtocol = "wireguard"
 	}
 
+	ipsecRepo := repository.NewIPSecSQL(db)
 	if exitProtocol == "openvpn" {
-		_, _ = db.ExecContext(ctx, `
-			UPDATE peer_routing_rules
-			SET openvpn_exit_id = $1, routing_provider_peer_id = NULL, exit_protocol = 'openvpn', updated_at = NOW()
-			WHERE id = $2
-		`, exit.ExitPeerID, ruleID)
+		_ = ipsecRepo.SetRoutingRuleOpenVPNExit(ctx, exit.ExitPeerID, ruleID)
 		g.setupIPSecRoutingViaOpenVPNExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, exit.ExitPeerID, connectionName)
 	} else {
 		// Default to WireGuard exit
-		_, _ = db.ExecContext(ctx, `
-			UPDATE peer_routing_rules
-			SET routing_provider_peer_id = $1, openvpn_exit_id = NULL, exit_protocol = 'wireguard', updated_at = NOW()
-			WHERE id = $2
-		`, exit.ExitPeerID, ruleID)
+		_ = ipsecRepo.SetRoutingRuleWireGuardExit(ctx, exit.ExitPeerID, ruleID)
 		g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, exit.ExitPeerID, connectionName)
 	}
 }
@@ -813,18 +803,10 @@ func (g *Gateway) broadcastIPSecClientDisconnected(connectionID int, connectionN
 
 // logIPSecAutoRoutingEvent logs an IPSec auto-routing event to the database
 func (g *Gateway) logIPSecAutoRoutingEvent(ctx context.Context, agentID string, connectionID, exitID int, exitProtocol, routingPolicy string) {
-	_, err := g.dbManager.GetDB().ExecContext(ctx, `
-		INSERT INTO routing_events (
-			agent_id, event_type, peer_id, exit_peer_id,
-			routing_policy, trigger_type, success, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
-	`, agentID,
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).InsertRoutingEvent(
+		ctx, agentID,
 		fmt.Sprintf("ipsec_routing_via_%s", exitProtocol),
-		connectionID,
-		exitID,
-		routingPolicy,
-		"ipsec_client_connected",
-		true,
+		connectionID, exitID, routingPolicy, "ipsec_client_connected", true,
 	)
 
 	if err != nil {
@@ -862,9 +844,7 @@ func (g *Gateway) storeIPSecConnectionEvent(eventType string, connectionID, inte
 		ifaceIDPtr = &interfaceID
 	} else {
 		var lookupID int
-		err := db.QueryRowContext(ctx, `
-			SELECT id FROM ipsec_interfaces WHERE interface_name = $1 AND agent_id = $2 LIMIT 1
-		`, interfaceName, agentID).Scan(&lookupID)
+		err := repository.NewIPSecSQL(db).GetInterfaceIDByNameAndAgentRow(ctx, interfaceName, agentID).Scan(&lookupID)
 		if err == nil {
 			ifaceIDPtr = &lookupID
 		}
