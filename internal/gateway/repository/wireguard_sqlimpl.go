@@ -1167,6 +1167,105 @@ func (r *WireGuardSQL) GetPeerEndpointDetailsForHistoryRow(ctx context.Context, 
 	`, peerID)
 }
 
+// AllHealthyExitsInRegionRows migrated from
+// cmd/gateway/round_robin_rotation_worker.go's getHealthyExitsInRegion.
+// SQL preserved verbatim including ORDER BY p.id ASC (NOT latency)
+// for deterministic round-robin rotation ordering.
+func (r *WireGuardSQL) AllHealthyExitsInRegionRows(ctx context.Context, providerInterfaceID int, regionCode string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
+		WHERE i.id = $1
+		  AND r.region_code = $2
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		  AND COALESCE(p.dns_only, false) = false
+		ORDER BY p.id ASC
+	`, providerInterfaceID, regionCode)
+}
+
+// BestHealthyExitInCountryNoDNSRow migrated from
+// cmd/gateway/round_robin_rotation_worker.go's optimizeGeoPeer first-
+// try same-country lookup. SQL preserved verbatim including the
+// UPPER(COALESCE(country, ”)) case-insensitive match.
+func (r *WireGuardSQL) BestHealthyExitInCountryNoDNSRow(ctx context.Context, providerInterfaceID int, countryCode string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.id = $1
+		  AND UPPER(COALESCE(p.provider_country_code, p.country_code, '')) = $2
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		  AND p.latency_ms > 0
+		  AND COALESCE(p.dns_only, false) = false
+		ORDER BY p.latency_ms ASC NULLS LAST
+		LIMIT 1
+	`, providerInterfaceID, countryCode)
+}
+
+// BestHealthyExitInRegionNoDNSRow migrated from
+// cmd/gateway/round_robin_rotation_worker.go's optimizeGeoPeer
+// region-fallback lookup. SQL preserved verbatim.
+func (r *WireGuardSQL) BestHealthyExitInRegionNoDNSRow(ctx context.Context, providerInterfaceID int, regionCode string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
+		WHERE i.id = $1
+		  AND r.region_code = $2
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		  AND p.latency_ms > 0
+		  AND COALESCE(p.dns_only, false) = false
+		ORDER BY p.latency_ms ASC NULLS LAST
+		LIMIT 1
+	`, providerInterfaceID, regionCode)
+}
+
+// TouchRoutingRuleLastRotation migrated from
+// cmd/gateway/round_robin_rotation_worker.go's optimizeGeoPeer
+// no-rotation-needed branches (two byte-identical sites). SQL
+// preserved verbatim.
+func (r *WireGuardSQL) TouchRoutingRuleLastRotation(ctx context.Context, ruleID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET round_robin_last_rotation = NOW()
+		WHERE id = $1
+	`, ruleID)
+	return err
+}
+
+// SetRoutingRuleExitAndRotation migrated from
+// cmd/gateway/round_robin_rotation_worker.go's optimizeGeoPeer step 7
+// success-path UPDATE. SQL preserved verbatim. Distinct from
+// UpdateRoundRobinRotationState because the geo policy doesn't
+// advance round_robin_current_index.
+func (r *WireGuardSQL) SetRoutingRuleExitAndRotation(ctx context.Context, exitPeerID, ruleID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET routing_provider_peer_id = $1,
+		    round_robin_last_rotation = NOW(),
+		    updated_at = NOW()
+		WHERE id = $2
+	`, exitPeerID, ruleID)
+	return err
+}
+
 // InsertOverlayEndpointHistoryClientReroute migrated from
 // logRotationEvent's overlay_endpoint_history INSERT. SQL preserved
 // verbatim including the hard-coded

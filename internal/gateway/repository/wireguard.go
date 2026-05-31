@@ -581,4 +581,40 @@ type WireGuardRepository interface {
 	// 'round_robin_rotation'. latency may be nil (for never-measured
 	// exits).
 	InsertOverlayEndpointHistoryClientReroute(ctx context.Context, peerID int, peerName string, exitPeerID int, exitPeerName, exitEndpoint, exitCountry, routingPolicy string, latencyMs interface{}, agentID string) error
+
+	// AllHealthyExitsInRegionRows returns *sql.Rows for the
+	// "all healthy exits in region, ordered by id" query used by the
+	// rotation worker's getHealthyExitsInRegion. Distinct from
+	// HealthyOverlayProviderPeersInRegionRows (which projects 8
+	// columns and orders by latency); this 5-col variant orders by
+	// peer.id ASC for deterministic round-robin rotation order.
+	AllHealthyExitsInRegionRows(ctx context.Context, providerInterfaceID int, regionCode string) (*sql.Rows, error)
+
+	// BestHealthyExitInCountryNoDNSRow returns *sql.Row for the
+	// "best (lowest-latency) healthy non-dns_only exit on this
+	// interface matching the given country" lookup used by
+	// optimizeGeoPeer's first-try (same-country preference).
+	BestHealthyExitInCountryNoDNSRow(ctx context.Context, providerInterfaceID int, countryCode string) *sql.Row
+
+	// BestHealthyExitInRegionNoDNSRow returns *sql.Row for the
+	// region-fallback lookup used by optimizeGeoPeer when no
+	// same-country exit is available. Same dns_only filter as the
+	// country variant; ORDER BY latency ASC NULLS LAST + LIMIT 1.
+	BestHealthyExitInRegionNoDNSRow(ctx context.Context, providerInterfaceID int, regionCode string) *sql.Row
+
+	// TouchRoutingRuleLastRotation refreshes
+	// round_robin_last_rotation = NOW() on a peer_routing_rules row by
+	// id, without touching the index or exit pointer. Used by the
+	// rotation worker when it determines that no rotation is needed
+	// (current exit is already best) but still wants to mark the
+	// rule as "checked" so the next cycle doesn't immediately re-fire.
+	TouchRoutingRuleLastRotation(ctx context.Context, ruleID int) error
+
+	// SetRoutingRuleExitAndRotation writes a new exit pointer + a
+	// fresh round_robin_last_rotation = NOW() stamp + updated_at.
+	// Used by optimizeGeoPeer after a successful rotation. Distinct
+	// from UpdateRoundRobinRotationState which also writes the
+	// round_robin_current_index -- the geo policy doesn't advance an
+	// index.
+	SetRoutingRuleExitAndRotation(ctx context.Context, exitPeerID, ruleID int) error
 }

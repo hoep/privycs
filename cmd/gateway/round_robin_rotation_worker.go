@@ -439,23 +439,7 @@ func (w *RoundRobinRotationWorker) getHealthyExitsInRegion(
 ) ([]*ExitSelection, error) {
 	db := w.gateway.dbManager.GetDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
-		WHERE i.id = $1
-		  AND r.region_code = $2
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND COALESCE(p.dns_only, false) = false
-		ORDER BY p.id ASC
-	`, providerInterfaceID, regionCode)
+	rows, err := repository.NewWireGuardSQL(db).AllHealthyExitsInRegionRows(ctx, providerInterfaceID, regionCode)
 
 	if err != nil {
 		return nil, err
@@ -599,46 +583,20 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 	var bestExitPeerName string
 	var bestExitLatency float64
 
+	wgRepo := repository.NewWireGuardSQL(db)
+
 	// First try: best exit in client's own country (matches exit health rerouter's geo logic)
 	if peer.ClientCountryCode != "" {
-		_ = db.QueryRowContext(ctx, `
-			SELECT
-				p.id,
-				p.peer_name,
-				p.latency_ms
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			WHERE i.id = $1
-			  AND UPPER(COALESCE(p.provider_country_code, p.country_code, '')) = $2
-			  AND p.is_connected = true
-			  AND p.health_status = 'healthy'
-			  AND p.latency_ms > 0
-			  AND COALESCE(p.dns_only, false) = false
-			ORDER BY p.latency_ms ASC NULLS LAST
-			LIMIT 1
-		`, peer.ProviderInterfaceID, peer.ClientCountryCode).Scan(&bestExitPeerID, &bestExitPeerName, &bestExitLatency)
+		_ = wgRepo.BestHealthyExitInCountryNoDNSRow(ctx, peer.ProviderInterfaceID, peer.ClientCountryCode).Scan(
+			&bestExitPeerID, &bestExitPeerName, &bestExitLatency,
+		)
 	}
 
 	// Fallback: best exit in the entire region (only if no same-country exit found)
 	if bestExitPeerID == 0 {
-		err := db.QueryRowContext(ctx, `
-			SELECT
-				p.id,
-				p.peer_name,
-				p.latency_ms
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
-			WHERE i.id = $1
-			  AND r.region_code = $2
-			  AND p.is_connected = true
-			  AND p.health_status = 'healthy'
-			  AND p.latency_ms > 0
-			  AND COALESCE(p.dns_only, false) = false
-			ORDER BY p.latency_ms ASC NULLS LAST
-			LIMIT 1
-		`, peer.ProviderInterfaceID, peer.Region).Scan(&bestExitPeerID, &bestExitPeerName, &bestExitLatency)
-
+		err := wgRepo.BestHealthyExitInRegionNoDNSRow(ctx, peer.ProviderInterfaceID, peer.Region).Scan(
+			&bestExitPeerID, &bestExitPeerName, &bestExitLatency,
+		)
 		if err != nil {
 			return fmt.Errorf("failed to find best exit in region %s: %w", peer.Region, err)
 		}
@@ -647,11 +605,7 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 	// Step 2: Check if we're already using the best exit
 	if bestExitPeerID == peer.CurrentExitPeerID {
 		// Update last_rotation timestamp even if no change (to prevent constant checking)
-		_, _ = db.ExecContext(ctx, `
-			UPDATE peer_routing_rules
-			SET round_robin_last_rotation = NOW()
-			WHERE id = $1
-		`, peer.RuleID)
+		_ = wgRepo.TouchRoutingRuleLastRotation(ctx, peer.RuleID)
 		return fmt.Errorf("no better exit available (current: %s @ %.1fms is best in %s)",
 			peer.CurrentExitName, peer.CurrentExitLatency, peer.Region)
 	}
@@ -660,11 +614,7 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 	latencyImprovement := peer.CurrentExitLatency - bestExitLatency
 	if latencyImprovement < 5.0 {
 		// Update last_rotation timestamp even if no change
-		_, _ = db.ExecContext(ctx, `
-			UPDATE peer_routing_rules
-			SET round_robin_last_rotation = NOW()
-			WHERE id = $1
-		`, peer.RuleID)
+		_ = wgRepo.TouchRoutingRuleLastRotation(ctx, peer.RuleID)
 		return fmt.Errorf("no better exit available (improvement %.1fms < 5ms threshold)",
 			latencyImprovement)
 	}
@@ -682,10 +632,8 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 	}
 
 	// Step 5: Get new exit namespace
-	var exitNamespace string
-	if nsErr := db.QueryRowContext(ctx, `
-		SELECT 'ns-' || peer_name FROM wireguard_peers WHERE id = $1
-	`, bestExitPeerID).Scan(&exitNamespace); nsErr != nil {
+	exitNamespace, nsErr := wgRepo.GetPeerNamespaceName(ctx, bestExitPeerID)
+	if nsErr != nil {
 		return fmt.Errorf("failed to get exit namespace: %w", nsErr)
 	}
 
@@ -726,14 +674,7 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 		peer.PeerID, peer.PeerName, peer.CurrentExitName, bestExitPeerName)
 
 	// Step 7: Update database (after Agent confirmation)
-	_, err = db.ExecContext(ctx, `
-		UPDATE peer_routing_rules
-		SET routing_provider_peer_id = $1,
-		    round_robin_last_rotation = NOW(),
-		    updated_at = NOW()
-		WHERE id = $2
-	`, bestExitPeerID, peer.RuleID)
-
+	err = wgRepo.SetRoutingRuleExitAndRotation(ctx, bestExitPeerID, peer.RuleID)
 	if err != nil {
 		logger.Error("[GEO] Failed to update database after successful rotation: %v", err)
 		return fmt.Errorf("rotation succeeded on agent but DB update failed: %w", err)
