@@ -460,4 +460,11 @@ type WireGuardRepository interface {
 	// sql.ErrNoRows when no exit in that country exists, which the
 	// caller translates to "fall through to next geo strategy".
 	HealthyOverlayProviderPeerByCountryRow(ctx context.Context, agentID, countryCode string) *sql.Row
+
+	// HealthyOverlayProviderPeersInRegionRows returns *sql.Rows for
+	// the multi-row "healthy WG exits in a region" query, JOINed
+	// against overlay_exit_regions via array-membership on
+	// COALESCE(country_codes). Used by UnifiedRoutingEngine's
+	// region-based round-robin path.
+	HealthyOverlayProviderPeersInRegionRows(ctx context.Context, agentID, regionCode string) (*sql.Rows, error)
 }

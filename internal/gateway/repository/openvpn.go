@@ -207,4 +207,9 @@ type OpenVPNRepository interface {
 	// matching a country code. Returns sql.ErrNoRows when no exit in
 	// that country exists.
 	HealthyOverlayExitByCountryRow(ctx context.Context, agentID, countryCode string) *sql.Row
+
+	// HealthyOverlayExitsInRegionRows returns *sql.Rows for the
+	// multi-row "healthy OV exits in a region" query, JOINed to
+	// overlay_exit_regions via array-membership.
+	HealthyOverlayExitsInRegionRows(ctx context.Context, agentID, regionCode string) (*sql.Rows, error)
 }

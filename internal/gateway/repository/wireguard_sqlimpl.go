@@ -934,6 +934,34 @@ func (r *WireGuardSQL) HealthyOverlayProviderPeerRows(ctx context.Context, agent
 	`, agentID)
 }
 
+// HealthyOverlayProviderPeersInRegionRows migrated from
+// cmd/gateway/unified_routing_engine.go's getWireGuardExitsInRegion.
+// SQL preserved verbatim including the array-membership JOIN to
+// overlay_exit_regions and the dns_only false-default filter.
+func (r *WireGuardSQL) HealthyOverlayProviderPeersInRegionRows(ctx context.Context, agentID, regionCode string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms,
+			p.health_status,
+			p.interface_id,
+			COALESCE(i.mtu, 1420)
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
+		WHERE i.agent_id = $1
+		  AND i.interface_role = 'overlay_providers'
+		  AND r.region_code = $2
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		  AND COALESCE(p.dns_only, false) = false
+		ORDER BY p.latency_ms ASC NULLS LAST
+	`, agentID, regionCode)
+}
+
 // HealthyOverlayProviderPeerByCountryRow migrated from
 // cmd/gateway/unified_routing_engine.go's findWireGuardExitByCountry.
 // SQL preserved verbatim. The match condition uses
