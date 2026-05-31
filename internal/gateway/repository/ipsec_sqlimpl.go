@@ -273,6 +273,31 @@ func (r *IPSecSQL) SetEAPUserEncryptedPassword(ctx context.Context, userID int, 
 	return err
 }
 
+// DeleteConnectionBypassNetworks migrated from
+// cmd/gateway/peer_clone_move_ipsec.go's removeIPSecConnectionFromSource.
+// SQL preserved verbatim.
+func (r *IPSecSQL) DeleteConnectionBypassNetworks(ctx context.Context, connID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM ipsec_bypass_networks WHERE connection_id = $1`,
+		connID,
+	)
+	return err
+}
+
+// DeleteConnectionRoutingRules migrated from
+// cmd/gateway/peer_clone_move_ipsec.go's removeIPSecConnectionFromSource.
+// SQL preserved verbatim. WHERE column is ipsec_connection_id (distinct
+// from the WG peer_id and OpenVPN openvpn_client_id variants on
+// peer_routing_rules), which is why this method sits on
+// IPSecRepository rather than sharing one with the other protocols.
+func (r *IPSecSQL) DeleteConnectionRoutingRules(ctx context.Context, connID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM peer_routing_rules WHERE ipsec_connection_id = $1`,
+		connID,
+	)
+	return err
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {

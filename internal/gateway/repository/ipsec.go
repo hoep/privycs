@@ -143,6 +143,20 @@ type IPSecRepository interface {
 	// key_material.go.
 	SetEAPUserEncryptedPassword(ctx context.Context, userID int, encryptedPassword string) error
 
+	// DeleteConnectionBypassNetworks clears ipsec_bypass_networks rows
+	// scoped to the given connection. Used by the IPSec branch of the
+	// peer-clone-move cascade. Counterparts on the WireGuard and
+	// OpenVPN repositories key on peer_id / openvpn_client_id; this one
+	// keys on connection_id, so it cannot share an implementation.
+	DeleteConnectionBypassNetworks(ctx context.Context, connID int) error
+
+	// DeleteConnectionRoutingRules clears peer_routing_rules rows that
+	// reference the given IPSec connection via ipsec_connection_id. The
+	// WG counterpart uses peer_id, the OpenVPN counterpart uses
+	// openvpn_client_id -- these three live on distinct repositories
+	// because their WHERE columns differ.
+	DeleteConnectionRoutingRules(ctx context.Context, connID int) error
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

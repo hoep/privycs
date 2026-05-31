@@ -231,9 +231,10 @@ func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.D
 		"connection_id":   connID,
 	}, 15*time.Second)
 
-	_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1`, connID)
-	_, _ = db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE ipsec_connection_id = $1`, connID)
-	_ = repository.NewIPSecSQL(db).DeleteConnection(ctx, connID)
+	ipsecRepo := repository.NewIPSecSQL(db)
+	_ = ipsecRepo.DeleteConnectionBypassNetworks(ctx, connID)
+	_ = ipsecRepo.DeleteConnectionRoutingRules(ctx, connID)
+	_ = ipsecRepo.DeleteConnection(ctx, connID)
 	logger.Info("[PeerCloneMove] Removed source IPSec connection %d from %s", connID, src.InterfaceName)
 }
 
