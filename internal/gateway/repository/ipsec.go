@@ -125,6 +125,38 @@ type IPSecRepository interface {
 
 	// DeleteEAPUser removes an ipsec_eap_users row by id.
 	DeleteEAPUser(ctx context.Context, userID int) error
+
+	// LoadCertificateAuthorityForClone returns the source CA's name,
+	// agent_id, certificate PEM (COALESCE of ca_certificate / legacy
+	// ca_cert), and encrypted key blob. Used by the twin/clone PKI flow
+	// before duplicating the row onto another agent.
+	LoadCertificateAuthorityForClone(ctx context.Context, caID int) (CertificateAuthorityClone, error)
+
+	// GetFirstInterfaceNameForCA returns one interface_name from any
+	// interface on the given agent that points at the CA. Used to recover
+	// the CA-label prefix for derive_twin_ca_name. Returns Valid=false if
+	// no interface is found; the caller falls back to a default name.
+	GetFirstInterfaceNameForCA(ctx context.Context, caID int, agentID string) (sql.NullString, error)
+
+	// FindCAByAgentAndCert returns the (id, name) of a CA row already
+	// present on the target agent with the same certificate PEM, if any.
+	// Used for idempotent clone-detection. Returns id=0, name="" on miss.
+	FindCAByAgentAndCert(ctx context.Context, agentID, certPEM string) (id int, name string, err error)
+
+	// RenameCertificateAuthority updates ipsec_certificate_authorities.name
+	// and touches updated_at. Used during twin-clone to relabel the
+	// duplicated CA.
+	RenameCertificateAuthority(ctx context.Context, caID int, newName string) error
+}
+
+// CertificateAuthorityClone is the scan target for
+// LoadCertificateAuthorityForClone. Field order mirrors the original
+// SELECT scan order.
+type CertificateAuthorityClone struct {
+	Name           string
+	AgentID        string
+	CertificatePEM string
+	EncryptedKey   string
 }
 
 // ConnectionEvent groups the columns that

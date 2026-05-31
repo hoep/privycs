@@ -108,35 +108,25 @@ func deriveTwinLocalID(sourceLocalID, sourceIfaceName, cloneIfaceName string) st
 // verbatim so client certs chain-validate the same on source and twin.
 func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID int, targetAgentID, cloneIfaceName string) (caID int, caCertPEM, caKeyPEM, caName string, err error) {
 	// IPSec CA rows store the certificate in ca_certificate; the legacy
-	// ca_cert column exists but is NULL — COALESCE both (and guard the
-	// scan against NULL) so loading the source CA never crashes.
-	var srcName, srcAgentID, srcKeyStored string
-	if err = db.QueryRowContext(ctx, `
-		SELECT name, agent_id, COALESCE(ca_certificate, ca_cert, ''), COALESCE(ca_key_encrypted, '')
-		FROM ipsec_certificate_authorities WHERE id = $1`,
-		srcCAID).Scan(&srcName, &srcAgentID, &caCertPEM, &srcKeyStored); err != nil {
-		return 0, "", "", "", fmt.Errorf("load source CA %d: %w", srcCAID, err)
+	// ca_cert column exists but is NULL -- the repository's COALESCE
+	// guards the scan against NULL.
+	repo := repository.NewIPSecSQL(db)
+	src, lerr := repo.LoadCertificateAuthorityForClone(ctx, srcCAID)
+	if lerr != nil {
+		return 0, "", "", "", fmt.Errorf("load source CA %d: %w", srcCAID, lerr)
 	}
+	srcName, srcAgentID, srcKeyStored := src.Name, src.AgentID, src.EncryptedKey
+	caCertPEM = src.CertificatePEM
 
 	// Resolve source interface name once so we can substitute it in the
-	// CA label below ("ipsShield1-CA" -> "ipsShield2-CA"). The source CA
-	// is bound to its agent; pick any interface on that agent whose
-	// ca_id is srcCAID to recover the prefix to substitute.
-	var srcIfaceName sql.NullString
-	_ = db.QueryRowContext(ctx, `
-		SELECT interface_name FROM ipsec_interfaces
-		WHERE ca_id = $1 AND agent_id = $2 ORDER BY id LIMIT 1`,
-		srcCAID, srcAgentID).Scan(&srcIfaceName)
+	// CA label below ("ipsShield1-CA" -> "ipsShield2-CA").
+	srcIfaceName, _ := repo.GetFirstInterfaceNameForCA(ctx, srcCAID, srcAgentID)
 	twinCAName := deriveTwinCAName(srcName, nullStr(srcIfaceName), cloneIfaceName)
 
 	// Idempotent: an identical CA cert already present for the target agent.
 	// On hit, also fix up the label if it is still the un-derived source name.
-	var existing int
-	var existingName string
-	if db.QueryRowContext(ctx, `
-		SELECT id, name FROM ipsec_certificate_authorities
-		WHERE agent_id = $1 AND COALESCE(ca_certificate, ca_cert, '') = $2 LIMIT 1`,
-		targetAgentID, caCertPEM).Scan(&existing, &existingName) == nil && existing != 0 {
+	existing, existingName, ferr := repo.FindCAByAgentAndCert(ctx, targetAgentID, caCertPEM)
+	if ferr == nil && existing != 0 {
 		if twinCAName != "" && existingName != twinCAName {
 			// Only rename if the derived label is free under this agent;
 			// otherwise leave the existing label so we don't conflict.
@@ -145,9 +135,7 @@ func (g *Gateway) ensureIPSecCAForAgent(ctx context.Context, db *sql.DB, srcCAID
 				SELECT id FROM ipsec_certificate_authorities
 				WHERE agent_id = $1 AND name = $2 AND id <> $3 LIMIT 1`,
 				targetAgentID, twinCAName, existing).Scan(&clash) != nil || clash == 0 {
-				if _, uerr := db.ExecContext(ctx,
-					`UPDATE ipsec_certificate_authorities SET name = $1, updated_at = NOW() WHERE id = $2`,
-					twinCAName, existing); uerr == nil {
+				if uerr := repo.RenameCertificateAuthority(ctx, existing, twinCAName); uerr == nil {
 					logger.Info("[TwinPKI] renamed cloned CA %d label %q -> %q (twin agent %s)",
 						existing, existingName, twinCAName, targetAgentID)
 					existingName = twinCAName

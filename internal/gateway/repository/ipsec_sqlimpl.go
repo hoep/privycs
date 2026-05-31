@@ -253,3 +253,52 @@ func (r *IPSecSQL) DeleteEAPUser(ctx context.Context, userID int) error {
 	_, err := r.db.ExecContext(ctx, "DELETE FROM ipsec_eap_users WHERE id = $1", userID)
 	return err
 }
+
+// LoadCertificateAuthorityForClone migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go. SQL preserved verbatim.
+func (r *IPSecSQL) LoadCertificateAuthorityForClone(ctx context.Context, caID int) (CertificateAuthorityClone, error) {
+	var out CertificateAuthorityClone
+	err := r.db.QueryRowContext(ctx, `
+		SELECT name, agent_id, COALESCE(ca_certificate, ca_cert, ''), COALESCE(ca_key_encrypted, '')
+		FROM ipsec_certificate_authorities WHERE id = $1`,
+		caID,
+	).Scan(&out.Name, &out.AgentID, &out.CertificatePEM, &out.EncryptedKey)
+	return out, err
+}
+
+// GetFirstInterfaceNameForCA migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go. SQL preserved verbatim.
+func (r *IPSecSQL) GetFirstInterfaceNameForCA(ctx context.Context, caID int, agentID string) (sql.NullString, error) {
+	var name sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT interface_name FROM ipsec_interfaces
+		WHERE ca_id = $1 AND agent_id = $2 ORDER BY id LIMIT 1`,
+		caID, agentID,
+	).Scan(&name)
+	return name, err
+}
+
+// FindCAByAgentAndCert migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go. SQL preserved verbatim.
+// Returns (0, "", err) on miss; the caller's `existing != 0` check
+// preserves the original behavior.
+func (r *IPSecSQL) FindCAByAgentAndCert(ctx context.Context, agentID, certPEM string) (int, string, error) {
+	var id int
+	var name string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT id, name FROM ipsec_certificate_authorities
+		WHERE agent_id = $1 AND COALESCE(ca_certificate, ca_cert, '') = $2 LIMIT 1`,
+		agentID, certPEM,
+	).Scan(&id, &name)
+	return id, name, err
+}
+
+// RenameCertificateAuthority migrated from
+// cmd/gateway/peer_clone_move_ipsec_pki.go. SQL preserved verbatim.
+func (r *IPSecSQL) RenameCertificateAuthority(ctx context.Context, caID int, newName string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_certificate_authorities SET name = $1, updated_at = NOW() WHERE id = $2`,
+		newName, caID,
+	)
+	return err
+}
