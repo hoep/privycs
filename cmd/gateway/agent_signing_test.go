@@ -216,7 +216,7 @@ func TestAgentSigner_SignBinaryAt_ConcurrentSafety(t *testing.T) {
 }
 
 func TestAgentSigner_Load_FromEnvVariable(t *testing.T) {
-	// NOT t.Parallel -- mutates the process env.
+	// NOT t.Parallel -- mutates the process env AND the agentSigningPubFile var.
 	_, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatalf("gen: %v", err)
@@ -225,9 +225,17 @@ func TestAgentSigner_Load_FromEnvVariable(t *testing.T) {
 
 	t.Setenv(agentSigningKeyEnv, seedHex)
 
+	// Redirect the pubkey mirror to a tempfile. Without this, load() ->
+	// ensureAgentSigningPubFile writes the test pubkey via writeFileWithSudo to
+	// the REAL /etc/privycs/agent_signing_pub.key on dev hosts with passwordless
+	// sudo, breaking the next gateway start (preflight detects derived !=
+	// pubfile mismatch and refuses to start). The savedPath / t.Cleanup pair
+	// restores the production value when the test finishes.
+	savedPath := agentSigningPubFile
+	agentSigningPubFile = t.TempDir() + "/agent_signing_pub.key"
+	t.Cleanup(func() { agentSigningPubFile = savedPath })
+
 	s := &agentSigner{sigCache: make(map[string]string)}
-	// ensureAgentSigningPubFile tries writeFileWithSudo. Since the test runs
-	// non-root that call logs a warning but does not abort load().
 	s.load()
 
 	want := hex.EncodeToString(priv.Public().(ed25519.PublicKey))

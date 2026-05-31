@@ -44,10 +44,21 @@ import (
 )
 
 const (
-	agentSigningKeyEnv  = "PRIVYCS_AGENT_SIGNING_KEY"
-	agentSigningPubFile = "/etc/privycs/agent_signing_pub.key"
-	agentSecretsFile    = "/etc/privycs/secrets.env" // #nosec G101 -- file path constant, not a credential value
+	agentSigningKeyEnv = "PRIVYCS_AGENT_SIGNING_KEY"
+	agentSecretsFile   = "/etc/privycs/secrets.env" // #nosec G101 -- file path constant, not a credential value
 )
+
+// agentSigningPubFile is the on-disk path that mirrors the public key derived
+// from the seed in secrets.env. It is a var (not a const) so the test in
+// agent_signing_test.go can redirect it to a tempfile -- otherwise running
+// `go test ./cmd/gateway/...` on a host with passwordless sudo OVERWRITES the
+// real production pubkey file with a random test key, killing every deployed
+// agent's signature verification on the next auto-update (same failure shape
+// as the v0.9.0.3 incident the FAIL-FAST banner exists to prevent).
+//
+// Production paths never assign to this var; only TestAgentSigner_*  setups do,
+// and they restore the original value via t.Cleanup.
+var agentSigningPubFile = "/etc/privycs/agent_signing_pub.key"
 
 // agentSigner owns the gateway-side Ed25519 signing key and the per-binary
 // signature cache.
