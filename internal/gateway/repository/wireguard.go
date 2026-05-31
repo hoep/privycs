@@ -145,4 +145,25 @@ type WireGuardRepository interface {
 	// simplified_api.go, vpn_peers_bulk_api.go, round_robin_rotation_
 	// worker.go.
 	GetPeerName(ctx context.Context, peerID int) (string, error)
+
+	// CountPeersByInterfaceID returns the number of peers attached to the
+	// interface. Used by the migration-service warnings step and several
+	// other validators.
+	CountPeersByInterfaceID(ctx context.Context, ifaceID int) (int, error)
+
+	// CountInterfacesWithOverlayProvider returns the number of WG
+	// interfaces pointing at the given provider interface. Used by the
+	// migration service to detect overlay-provider references before a
+	// move/delete.
+	CountInterfacesWithOverlayProvider(ctx context.Context, providerIfaceID int) (int, error)
+
+	// CountInterfacesByName returns the number of interfaces using the
+	// supplied interface_name (across all agents). Used by the rename
+	// pipeline's collision detection.
+	CountInterfacesByName(ctx context.Context, name string) (int, error)
+
+	// PeerExists returns true if a wireguard_peers row exists for the
+	// given id. SQL preserves the COUNT(*) shape from the original
+	// validate-peer-id call sites.
+	PeerExists(ctx context.Context, peerID int) (bool, error)
 }

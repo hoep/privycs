@@ -1154,8 +1154,8 @@ func (m *OverlayClientRoutingManager) DetectClientType(ctx context.Context, id i
 	}
 
 	// Fallback: check any WireGuard peer (for backwards compatibility)
-	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE id = $1`, id).Scan(&count)
-	if err == nil && count > 0 {
+	exists, perr := repository.NewWireGuardSQL(db).PeerExists(ctx, id)
+	if perr == nil && exists {
 		return ClientTypeWireGuard, true
 	}
 

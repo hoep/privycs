@@ -297,3 +297,49 @@ func (r *WireGuardSQL) GetPeerName(ctx context.Context, peerID int) (string, err
 	).Scan(&name)
 	return name, err
 }
+
+// CountPeersByInterfaceID migrated from
+// cmd/gateway/interface_migration_service.go. SQL preserved verbatim.
+func (r *WireGuardSQL) CountPeersByInterfaceID(ctx context.Context, ifaceID int) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1`,
+		ifaceID,
+	).Scan(&n)
+	return n, err
+}
+
+// CountInterfacesWithOverlayProvider migrated from
+// cmd/gateway/interface_migration_service.go.
+func (r *WireGuardSQL) CountInterfacesWithOverlayProvider(ctx context.Context, providerIfaceID int) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM wireguard_interfaces WHERE overlay_provider_interface_id = $1`,
+		providerIfaceID,
+	).Scan(&n)
+	return n, err
+}
+
+// CountInterfacesByName migrated from
+// cmd/gateway/interface_migration_service.go (two call sites in the
+// rename pipeline's collision-detection branch).
+func (r *WireGuardSQL) CountInterfacesByName(ctx context.Context, name string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`,
+		name,
+	).Scan(&n)
+	return n, err
+}
+
+// PeerExists migrated from cmd/gateway/overlay_client_routing.go's
+// validate-peer-id site. Returns a bool computed from COUNT(*); the
+// underlying SQL stays verbatim.
+func (r *WireGuardSQL) PeerExists(ctx context.Context, peerID int) (bool, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM wireguard_peers WHERE id = $1`,
+		peerID,
+	).Scan(&n)
+	return n > 0, err
+}

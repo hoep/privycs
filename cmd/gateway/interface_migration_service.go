@@ -262,7 +262,7 @@ func (ms *MigrationService) previewWireguard(ctx context.Context, db *sql.DB, re
 
 	// Count peers
 	var peersCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1`, req.InterfaceID).Scan(&peersCount)
+	peersCount, _ = repository.NewWireGuardSQL(db).CountPeersByInterfaceID(ctx, req.InterfaceID)
 
 	// Count connect clients
 	var connectCount int
@@ -344,7 +344,7 @@ func (ms *MigrationService) previewWireguard(ctx context.Context, db *sql.DB, re
 	// Move mode: warn about client interfaces referencing this provider
 	if req.Mode == "move" {
 		var clientRefCount int
-		_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&clientRefCount)
+		clientRefCount, _ = repository.NewWireGuardSQL(db).CountInterfacesWithOverlayProvider(ctx, req.InterfaceID)
 		var ovpnRefCount int
 		_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&ovpnRefCount)
 		var ipsecRefCount int
@@ -2220,7 +2220,7 @@ func (ms *MigrationService) generateUniqueInterfaceName(ctx context.Context, db 
 
 	// Check if the name is already globally unique (no other interface has it)
 	var count int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`, originalName).Scan(&count)
+	count, _ = repository.NewWireGuardSQL(db).CountInterfacesByName(ctx, originalName)
 	if count <= 1 {
 		return originalName
 	}
@@ -2244,7 +2244,7 @@ func (ms *MigrationService) generateUniqueInterfaceName(ctx context.Context, db 
 			candidate = candidate[:15]
 		}
 		var exists int
-		_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`, candidate).Scan(&exists)
+		exists, _ = repository.NewWireGuardSQL(db).CountInterfacesByName(ctx, candidate)
 		if exists == 0 {
 			return candidate
 		}
