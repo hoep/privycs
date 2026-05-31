@@ -1884,13 +1884,8 @@ func (g *Gateway) linkCertToInterface(ctx context.Context, interfaceID, caID, ce
 }
 
 func (g *Gateway) logIPSecControlEvent(agentID, interfaceName, action string, r *http.Request, success bool, details string) {
-	db := g.dbManager.GetDB()
-	query := `
-		INSERT INTO ipsec_control_events (agent_id, interface_name, action, success, details, user_agent, client_ip)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`
-	_, err := db.ExecContext(r.Context(), query,
-		agentID, interfaceName, action, success, details,
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).InsertControlEvent(
+		r.Context(), agentID, interfaceName, action, success, details,
 		r.UserAgent(), r.RemoteAddr,
 	)
 	if err != nil {

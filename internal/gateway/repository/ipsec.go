@@ -179,6 +179,13 @@ type IPSecRepository interface {
 	// the CA link should still be persisted.
 	SetInterfaceCA(ctx context.Context, interfaceID, caID int) error
 
+	// InsertControlEvent appends an audit row to ipsec_control_events
+	// for start/stop/restart/autostart IPSec control-plane actions.
+	// Fire-and-forget at the call site -- the audit-log failure is
+	// logged at warning level but does not block the control action
+	// itself.
+	InsertControlEvent(ctx context.Context, agentID, interfaceName, action string, success bool, details, userAgent, clientIP string) error
+
 	// LoadConnectionPushDNS returns the push_dns array of the interface the
 	// connection belongs to. Used by the SA-monitor's client-connected
 	// handler. Empty array (not nil) on missing push_dns thanks to the

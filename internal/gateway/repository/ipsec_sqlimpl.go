@@ -335,6 +335,22 @@ func (r *IPSecSQL) SetInterfaceCA(ctx context.Context, interfaceID, caID int) er
 	return err
 }
 
+// InsertControlEvent migrated from
+// cmd/gateway/ipsec_interfaces_api.go's logIPSecControlEvent. SQL
+// preserved verbatim including the seven-column INSERT shape. Note:
+// this targets ipsec_control_events (start/stop/restart/autostart
+// audit), distinct from IPSec's existing InsertConnectionEvent which
+// writes to ipsec_connection_events (per-SA lifecycle).
+func (r *IPSecSQL) InsertControlEvent(ctx context.Context, agentID, interfaceName, action string, success bool, details, userAgent, clientIP string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO ipsec_control_events (agent_id, interface_name, action, success, details, user_agent, client_ip)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	`,
+		agentID, interfaceName, action, success, details, userAgent, clientIP,
+	)
+	return err
+}
+
 // GetConnectionUserID migrated from cmd/gateway/connect_my_configs_api.go.
 // SQL preserved verbatim, including COALESCE(user_id, ”).
 func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string, error) {
