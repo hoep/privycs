@@ -413,42 +413,22 @@ func (w *RoundRobinRotationWorker) logRotationEvent(
 
 	metadata := fmt.Sprintf(`{"region":"%s","index":%d}`, region, index)
 
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO routing_events (
-			agent_id,
-			peer_id,
-			exit_peer_id,
-			routing_policy,
-			trigger_type,
-			event_type,
-			metadata,
-			success,
-			created_at
-		) VALUES ($1, $2, $3, 'round_robin', 'timer_rotation', 'rotation', $4::jsonb, true, NOW())
-	`, agentID, peerID, exitPeerID, metadata)
-
-	if err != nil {
+	wgRepo := repository.NewWireGuardSQL(db)
+	if err := wgRepo.InsertRotationEvent(ctx, agentID, peerID, exitPeerID, "round_robin", "timer_rotation", metadata); err != nil {
 		logger.Error("[ROUND-ROBIN] Failed to log rotation event: %v", err)
 	}
 
 	// Also log to overlay_endpoint_history for unified client exit tracking
 	var exitPeerName, exitEndpoint, exitCountry string
 	var exitLatency sql.NullFloat64
-	peerName, _ := repository.NewWireGuardSQL(db).GetPeerName(ctx, peerID)
-	_ = db.QueryRowContext(ctx, `
-		SELECT peer_name, COALESCE(endpoint, ''), COALESCE(provider_country_code, country_code, ''), latency_ms
-		FROM wireguard_peers WHERE id = $1
-	`, exitPeerID).Scan(&exitPeerName, &exitEndpoint, &exitCountry, &exitLatency)
+	peerName, _ := wgRepo.GetPeerName(ctx, peerID)
+	_ = wgRepo.GetPeerEndpointDetailsForHistoryRow(ctx, exitPeerID).Scan(&exitPeerName, &exitEndpoint, &exitCountry, &exitLatency)
 
 	var latencyVal interface{} = nil
 	if exitLatency.Valid {
 		latencyVal = exitLatency.Float64
 	}
-	_, _ = db.ExecContext(ctx, `
-		INSERT INTO overlay_endpoint_history
-		(event_type, peer_id, peer_name, exit_peer_id, exit_peer_name, exit_endpoint, exit_country, routing_policy, latency_ms, trigger_reason, agent_id)
-		VALUES ('client_reroute', $1, $2, $3, $4, $5, $6, 'round_robin', $7, 'round_robin_rotation', $8)
-	`, peerID, peerName, exitPeerID, exitPeerName, exitEndpoint, exitCountry, latencyVal, agentID)
+	_ = wgRepo.InsertOverlayEndpointHistoryClientReroute(ctx, peerID, peerName, exitPeerID, exitPeerName, exitEndpoint, exitCountry, "round_robin", latencyVal, agentID)
 }
 
 // getHealthyExitsInRegion returns ONLY healthy exits for round-robin rotation
@@ -520,21 +500,7 @@ func (w *RoundRobinRotationWorker) logLatencyOptimizationEvent(
 	metadata := fmt.Sprintf(`{"old_latency_ms":%.1f,"new_latency_ms":%.1f,"improvement_ms":%.1f}`,
 		oldLatency, newLatency, improvement)
 
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO routing_events (
-			agent_id,
-			peer_id,
-			exit_peer_id,
-			routing_policy,
-			trigger_type,
-			event_type,
-			metadata,
-			success,
-			created_at
-		) VALUES ($1, $2, $3, 'lowest_latency', 'latency_optimization', 'rotation', $4::jsonb, true, NOW())
-	`, agentID, peerID, exitPeerID, metadata)
-
-	if err != nil {
+	if err := repository.NewWireGuardSQL(db).InsertRotationEvent(ctx, agentID, peerID, exitPeerID, "lowest_latency", "latency_optimization", metadata); err != nil {
 		logger.Error("[LOWEST-LATENCY] Failed to log optimization event: %v", err)
 	}
 }
@@ -799,21 +765,7 @@ func (w *RoundRobinRotationWorker) logGeoOptimizationEvent(
 	metadata := fmt.Sprintf(`{"region":"%s","old_latency_ms":%.1f,"new_latency_ms":%.1f,"improvement_ms":%.1f}`,
 		region, oldLatency, newLatency, improvement)
 
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO routing_events (
-			agent_id,
-			peer_id,
-			exit_peer_id,
-			routing_policy,
-			trigger_type,
-			event_type,
-			metadata,
-			success,
-			created_at
-		) VALUES ($1, $2, $3, 'geo', 'geo_optimization', 'rotation', $4::jsonb, true, NOW())
-	`, agentID, peerID, exitPeerID, metadata)
-
-	if err != nil {
+	if err := repository.NewWireGuardSQL(db).InsertRotationEvent(ctx, agentID, peerID, exitPeerID, "geo", "geo_optimization", metadata); err != nil {
 		logger.Error("[GEO] Failed to log optimization event: %v", err)
 	}
 }

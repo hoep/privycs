@@ -560,4 +560,25 @@ type WireGuardRepository interface {
 	// new exit but the policy is not round-robin (no index/rotation
 	// stamp to update).
 	SetRoutingRuleExitPeer(ctx context.Context, exitPeerID, ruleID int) error
+
+	// InsertRotationEvent appends an audit row to routing_events for
+	// the rotation worker's three event-types (round-robin /
+	// lowest-latency / geo). The caller supplies the routingPolicy,
+	// triggerType, and JSONB metadata. event_type is hard-coded to
+	// 'rotation' since the rotation worker only emits rotations.
+	InsertRotationEvent(ctx context.Context, agentID string, peerID, exitPeerID int, routingPolicy, triggerType, metadata string) error
+
+	// GetPeerEndpointDetailsForHistoryRow returns *sql.Row scanning into
+	// (peer_name, endpoint, COALESCE country, latency_ms) used by
+	// logRotationEvent to populate overlay_endpoint_history. The
+	// COALESCE chain on country surfaces provider override -> base
+	// country -> empty string.
+	GetPeerEndpointDetailsForHistoryRow(ctx context.Context, peerID int) *sql.Row
+
+	// InsertOverlayEndpointHistoryClientReroute appends an audit row
+	// to overlay_endpoint_history for the unified-client-exit-tracking
+	// table. event_type is 'client_reroute', trigger_reason is
+	// 'round_robin_rotation'. latency may be nil (for never-measured
+	// exits).
+	InsertOverlayEndpointHistoryClientReroute(ctx context.Context, peerID int, peerName string, exitPeerID int, exitPeerName, exitEndpoint, exitCountry, routingPolicy string, latencyMs interface{}, agentID string) error
 }

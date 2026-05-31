@@ -1123,6 +1123,64 @@ func (r *WireGuardSQL) SetRoutingRuleExitPeer(ctx context.Context, exitPeerID, r
 	return err
 }
 
+// InsertRotationEvent migrated from three near-identical INSERT calls
+// in cmd/gateway/round_robin_rotation_worker.go:
+//   - logRotationEvent           (round-robin / timer_rotation)
+//   - logLatencyOptimizationEvent (lowest_latency / latency_optimization)
+//   - logGeoOptimizationEvent    (geo_nearest / geo_optimization)
+//
+// SQL preserved verbatim including the 9-column INSERT and the
+// hard-coded event_type = 'rotation' and success = true. The three
+// original sites differ only in the routingPolicy + triggerType
+// constants and the metadata JSON payload -- collapsed here through
+// parameter substitution, NOT a CASE/UNION (the bytes-on-the-wire
+// are identical when the same constants are bound). Documented as a
+// "parameter-substitution-only" delta from pure-move (analogous to
+// the 2.3t LDAP sync-flag boolean substitution).
+func (r *WireGuardSQL) InsertRotationEvent(ctx context.Context, agentID string, peerID, exitPeerID int, routingPolicy, triggerType, metadata string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO routing_events (
+			agent_id,
+			peer_id,
+			exit_peer_id,
+			routing_policy,
+			trigger_type,
+			event_type,
+			metadata,
+			success,
+			created_at
+		) VALUES ($1, $2, $3, $4, $5, 'rotation', $6::jsonb, true, NOW())
+	`, agentID, peerID, exitPeerID, routingPolicy, triggerType, metadata)
+	return err
+}
+
+// GetPeerEndpointDetailsForHistoryRow migrated from
+// cmd/gateway/round_robin_rotation_worker.go's logRotationEvent
+// overlay_endpoint_history augmentation. SQL preserved verbatim
+// including the COALESCE chain on country (provider override > base
+// country > empty pad) and the COALESCE on endpoint that handles
+// never-set endpoints as empty string.
+func (r *WireGuardSQL) GetPeerEndpointDetailsForHistoryRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT peer_name, COALESCE(endpoint, ''), COALESCE(provider_country_code, country_code, ''), latency_ms
+		FROM wireguard_peers WHERE id = $1
+	`, peerID)
+}
+
+// InsertOverlayEndpointHistoryClientReroute migrated from
+// logRotationEvent's overlay_endpoint_history INSERT. SQL preserved
+// verbatim including the hard-coded
+// event_type = 'client_reroute', routing_policy = 'round_robin', and
+// trigger_reason = 'round_robin_rotation' literals.
+func (r *WireGuardSQL) InsertOverlayEndpointHistoryClientReroute(ctx context.Context, peerID int, peerName string, exitPeerID int, exitPeerName, exitEndpoint, exitCountry, routingPolicy string, latencyMs interface{}, agentID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO overlay_endpoint_history
+		(event_type, peer_id, peer_name, exit_peer_id, exit_peer_name, exit_endpoint, exit_country, routing_policy, latency_ms, trigger_reason, agent_id)
+		VALUES ('client_reroute', $1, $2, $3, $4, $5, $6, $7, $8, 'round_robin_rotation', $9)
+	`, peerID, peerName, exitPeerID, exitPeerName, exitEndpoint, exitCountry, routingPolicy, latencyMs, agentID)
+	return err
+}
+
 // PeersNeedingGeoOptimizationRows migrated from
 // cmd/gateway/round_robin_rotation_worker.go's
 // processGeoOptimizations. SQL preserved verbatim. 16-col projection
