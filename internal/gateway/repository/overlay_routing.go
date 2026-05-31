@@ -1,6 +1,9 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // OverlayRoutingRepository covers SQL against the overlay-routing-
 // specific tables: overlay_bypass_networks, overlay_exit_regions,
@@ -22,4 +25,28 @@ type OverlayRoutingRepository interface {
 	// Returns err verbatim so callers can choose the response code; the
 	// existing handler propagates the err to the caller's HTTP layer.
 	DeleteBypassNetwork(ctx context.Context, networkID int) error
+
+	// ExitsInRegionRows returns *sql.Rows for every healthy connected
+	// non-DNS-only wireguard exit on the given provider interface whose
+	// country code matches a country listed in the given region.
+	// Pattern-D row-handoff: caller scans (id, peer_name, country_code,
+	// city, latency_ms) per row.
+	ExitsInRegionRows(ctx context.Context, providerInterfaceID int, regionCode string) (*sql.Rows, error)
+
+	// GetRegionForCountry returns the region_code for the first
+	// overlay_exit_regions row that lists the given country in its
+	// country_codes array. sql.ErrNoRows on miss; LIMIT 1 keeps the
+	// result deterministic if the operator has accidentally placed the
+	// country in two regions.
+	GetRegionForCountry(ctx context.Context, countryCode string) (string, error)
+
+	// ExitsFromInterfacePoolRows returns *sql.Rows for the
+	// overlay_provider_interface_exits junction table joined with both
+	// the WireGuard and OpenVPN exit detail tables. The SELECT uses
+	// CASE expressions to project a single row shape (exit_id,
+	// exit_vpn_type, exit_name, country_code, city, latency_ms,
+	// health_status, priority, weight, namespace, veth_host,
+	// veth_namespace, veth_subnet, tunnel_ip) regardless of which
+	// protocol owns the underlying exit. Pattern-D row-handoff.
+	ExitsFromInterfacePoolRows(ctx context.Context, clientInterfaceID int, clientVPNType string) (*sql.Rows, error)
 }
