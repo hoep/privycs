@@ -49,4 +49,38 @@ type OverlayRoutingRepository interface {
 	// veth_namespace, veth_subnet, tunnel_ip) regardless of which
 	// protocol owns the underlying exit. Pattern-D row-handoff.
 	ExitsFromInterfacePoolRows(ctx context.Context, clientInterfaceID int, clientVPNType string) (*sql.Rows, error)
+
+	// BypassNetworksByInterfaceRows returns *sql.Rows for the
+	// overlay_bypass_networks rows of a given interface. Pattern-D
+	// row-handoff: caller scans (id, network::text, description,
+	// enabled, priority) per row. The network::text cast preserves the
+	// CIDR formatting that postgres applies when text-casting an inet
+	// value (e.g., "10.0.0.0/24").
+	BypassNetworksByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
+
+	// InsertBypassNetwork creates an overlay_bypass_networks row with
+	// the given interface/network/description/priority and returns the
+	// new row's id via RETURNING. Caller branches on the "duplicate"
+	// substring in err to translate uniqueness violations into a
+	// friendly handler error.
+	InsertBypassNetwork(ctx context.Context, interfaceID int, network, description string, priority int) (int, error)
+
+	// AvailableExitsForInterfaceWithRegionRows returns *sql.Rows for
+	// every healthy connected exit on the given provider interface,
+	// LEFT-joined against overlay_exit_regions so each row carries its
+	// region_code (may be NULL for exits whose country isn't mapped).
+	// Pattern-D row-handoff: caller scans (id, peer_name, country,
+	// city, latency_ms, region_code). Distinct from
+	// WireGuardRepository.LowestLatencyExitForInterfaceRow because it
+	// returns ALL exits (multi-row) and includes the region column.
+	AvailableExitsForInterfaceWithRegionRows(ctx context.Context, providerInterfaceID int) (*sql.Rows, error)
+
+	// AvailableRegionsWithExitCountRows returns *sql.Rows aggregating
+	// per-region exit counts for the given provider interface. The
+	// LEFT JOINs preserve regions with zero exits (the OR p.id IS
+	// NULL clauses keep them in the result so the operator UI can
+	// show "no exits in region X" instead of hiding the region).
+	// Pattern-D row-handoff: caller scans (region_code, region_name,
+	// exit_count).
+	AvailableRegionsWithExitCountRows(ctx context.Context, providerInterfaceID int) (*sql.Rows, error)
 }

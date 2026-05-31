@@ -651,12 +651,7 @@ func (m *OverlayClientRoutingManager) GetBypassNetworks(
 ) ([]BypassNetwork, error) {
 	db := m.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, network::text, description, enabled, priority
-		FROM overlay_bypass_networks
-		WHERE interface_id = $1
-		ORDER BY priority ASC, network ASC
-	`, interfaceID)
+	rows, err := repository.NewOverlayRoutingSQL(db).BypassNetworksByInterfaceRows(ctx, interfaceID)
 
 	if err != nil {
 		return nil, err
@@ -691,15 +686,7 @@ func (m *OverlayClientRoutingManager) AddBypassNetwork(
 		return 0, fmt.Errorf("invalid CIDR: %w", err)
 	}
 
-	db := m.getDB()
-
-	var id int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO overlay_bypass_networks (interface_id, network, description, priority)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id
-	`, interfaceID, network, description, priority).Scan(&id)
-
+	id, err := repository.NewOverlayRoutingSQL(m.getDB()).InsertBypassNetwork(ctx, interfaceID, network, description, priority)
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate") {
 			return 0, fmt.Errorf("network %s already exists for this interface", network)
@@ -777,22 +764,7 @@ func (m *OverlayClientRoutingManager) GetAvailableExits(
 ) ([]*ExitSelection, error) {
 	db := m.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			r.region_code
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		LEFT JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
-		WHERE i.id = $1
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		ORDER BY r.region_code, p.latency_ms ASC NULLS LAST
-	`, providerInterfaceID)
+	rows, err := repository.NewOverlayRoutingSQL(db).AvailableExitsForInterfaceWithRegionRows(ctx, providerInterfaceID)
 
 	if err != nil {
 		return nil, err
@@ -829,20 +801,7 @@ func (m *OverlayClientRoutingManager) GetAvailableRegions(
 ) ([]map[string]interface{}, error) {
 	db := m.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			r.region_code,
-			r.region_name,
-			COUNT(p.id) as exit_count
-		FROM overlay_exit_regions r
-		LEFT JOIN wireguard_peers p ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
-		LEFT JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE (i.id = $1 OR i.id IS NULL)
-		  AND (p.is_connected = true OR p.id IS NULL)
-		  AND (p.health_status = 'healthy' OR p.id IS NULL)
-		GROUP BY r.region_code, r.region_name
-		ORDER BY r.region_name
-	`, providerInterfaceID)
+	rows, err := repository.NewOverlayRoutingSQL(db).AvailableRegionsWithExitCountRows(ctx, providerInterfaceID)
 
 	if err != nil {
 		return nil, err

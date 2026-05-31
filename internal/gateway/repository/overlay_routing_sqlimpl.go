@@ -139,3 +139,80 @@ func (r *OverlayRoutingSQL) ExitsFromInterfacePoolRows(ctx context.Context, clie
 		ORDER BY a.priority ASC, latency_ms ASC NULLS LAST
 	`, clientInterfaceID, clientVPNType)
 }
+
+// BypassNetworksByInterfaceRows migrated from
+// cmd/gateway/overlay_client_routing.go's GetBypassNetworks. SQL
+// preserved verbatim including the network::text cast that produces
+// the CIDR string form ("10.0.0.0/24") and the ORDER BY
+// priority, network ASC.
+func (r *OverlayRoutingSQL) BypassNetworksByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, network::text, description, enabled, priority
+		FROM overlay_bypass_networks
+		WHERE interface_id = $1
+		ORDER BY priority ASC, network ASC
+	`, interfaceID)
+}
+
+// InsertBypassNetwork migrated from
+// cmd/gateway/overlay_client_routing.go's AddBypassNetwork. SQL
+// preserved verbatim including the RETURNING id tail. The handler
+// branches on err containing "duplicate" to detect uniqueness
+// violations -- that string lookup stays at the call site since it
+// matches against the surfaced postgres error message.
+func (r *OverlayRoutingSQL) InsertBypassNetwork(ctx context.Context, interfaceID int, network, description string, priority int) (int, error) {
+	var id int
+	err := r.db.QueryRowContext(ctx, `
+		INSERT INTO overlay_bypass_networks (interface_id, network, description, priority)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id
+	`, interfaceID, network, description, priority).Scan(&id)
+	return id, err
+}
+
+// AvailableExitsForInterfaceWithRegionRows migrated from
+// cmd/gateway/overlay_client_routing.go's GetAvailableExits. SQL
+// preserved verbatim including the LEFT JOIN to overlay_exit_regions
+// (region_code may surface as NULL for exits whose country isn't
+// mapped), the ORDER BY region_code, latency_ms NULLS LAST sequence,
+// and the connected/healthy filters.
+func (r *OverlayRoutingSQL) AvailableExitsForInterfaceWithRegionRows(ctx context.Context, providerInterfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms,
+			r.region_code
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		LEFT JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
+		WHERE i.id = $1
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		ORDER BY r.region_code, p.latency_ms ASC NULLS LAST
+	`, providerInterfaceID)
+}
+
+// AvailableRegionsWithExitCountRows migrated from
+// cmd/gateway/overlay_client_routing.go's GetAvailableRegions. SQL
+// preserved verbatim including the three "OR ... IS NULL" clauses
+// that keep zero-exit regions in the result set so the operator UI
+// can show "no exits in region X" instead of hiding the region.
+func (r *OverlayRoutingSQL) AvailableRegionsWithExitCountRows(ctx context.Context, providerInterfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			r.region_code,
+			r.region_name,
+			COUNT(p.id) as exit_count
+		FROM overlay_exit_regions r
+		LEFT JOIN wireguard_peers p ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
+		LEFT JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE (i.id = $1 OR i.id IS NULL)
+		  AND (p.is_connected = true OR p.id IS NULL)
+		  AND (p.health_status = 'healthy' OR p.id IS NULL)
+		GROUP BY r.region_code, r.region_name
+		ORDER BY r.region_name
+	`, providerInterfaceID)
+}
