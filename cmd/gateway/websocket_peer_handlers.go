@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // storePeerActivityEvent stores peer connection/disconnection events in database
@@ -148,22 +150,14 @@ func (g *Gateway) checkPeerEventDuplicate(eventType, peerPublicKey, interfaceNam
 // peerConnectedRecently checks if peer had connection event in last 24 hours
 func (g *Gateway) peerConnectedRecently(peerPublicKey, interfaceName string) bool {
 	var lastConnected time.Time
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
-		SELECT MAX(event_timestamp) FROM peer_activity_events
-		WHERE peer_public_key = $1 AND interface_name = $2
-		  AND event_type = 'connected' AND event_timestamp > NOW() - INTERVAL '24 hours'
-	`, peerPublicKey, interfaceName).Scan(&lastConnected)
+	err := repository.NewPeerEventSQL(g.dbManager.GetDB()).GetLastConnectedEventRow(context.Background(), peerPublicKey, interfaceName).Scan(&lastConnected)
 	return err == nil
 }
 
 // getPeerIDFromDatabase retrieves peer ID from database or returns fallback
 func (g *Gateway) getPeerIDFromDatabase(peerPublicKey, interfaceName, agentID string) string {
 	var peerID string
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
-		SELECT p.id FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.public_key = $1 AND i.interface_name = $2 AND i.agent_id = $3 LIMIT 1
-	`, peerPublicKey, interfaceName, agentID).Scan(&peerID)
+	err := repository.NewPeerEventSQL(g.dbManager.GetDB()).GetPeerIDByKeyInterfaceAgentRow(context.Background(), peerPublicKey, interfaceName, agentID).Scan(&peerID)
 
 	if err != nil {
 		peerID = fmt.Sprintf("unknown_%s", peerPublicKey[:8])
@@ -178,12 +172,9 @@ func (g *Gateway) insertPeerActivityEvent(
 	lastHandshake *time.Time, disconnectReason string,
 ) error {
 	// Insert event into peer_activity_events
-	_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-		INSERT INTO peer_activity_events (
-			event_id, peer_id, peer_public_key, peer_endpoint, allowed_ips, server_id,
-			interface_name, event_type, event_timestamp, last_handshake, disconnect_reason
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-	`, eventID, peerID, peerPublicKey, peerEndpoint, allowedIPs, agentID, interfaceName,
+	peerEventRepo := repository.NewPeerEventSQL(g.dbManager.GetDB())
+	err := peerEventRepo.InsertPeerActivityEvent(context.Background(),
+		eventID, peerID, peerPublicKey, peerEndpoint, allowedIPs, agentID, interfaceName,
 		eventType, time.Now(), lastHandshake, disconnectReason)
 
 	if err != nil {
@@ -192,18 +183,7 @@ func (g *Gateway) insertPeerActivityEvent(
 
 	// UPSERT current connection state
 	isConnected := (eventType == "connected")
-	_, err = g.dbManager.GetDB().ExecContext(context.Background(), `
-		INSERT INTO peer_connection_state (
-			peer_public_key, interface_name, is_connected, last_state_change,
-			last_endpoint, last_handshake
-		) VALUES ($1, $2, $3, NOW(), $4, $5)
-		ON CONFLICT (peer_public_key, interface_name)
-		DO UPDATE SET
-			is_connected = EXCLUDED.is_connected,
-			last_state_change = NOW(),
-			last_endpoint = EXCLUDED.last_endpoint,
-			last_handshake = EXCLUDED.last_handshake
-	`, peerPublicKey, interfaceName, isConnected, peerEndpoint, lastHandshake)
+	err = peerEventRepo.UpsertPeerConnectionState(context.Background(), peerPublicKey, interfaceName, isConnected, peerEndpoint, lastHandshake)
 
 	if err != nil {
 		logger.Warning("Failed to upsert peer connection state: %v", err)
@@ -225,13 +205,7 @@ func (g *Gateway) broadcastPeerActivityEvent(
 	var peerName string
 	var peerType string
 	var interfaceRole string
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
-		SELECT p.peer_name, COALESCE(p.peer_type, 'other'), i.interface_role
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.public_key = $1
-		LIMIT 1
-	`, peerPublicKey).Scan(&peerName, &peerType, &interfaceRole)
+	err := repository.NewPeerEventSQL(g.dbManager.GetDB()).GetPeerEventMetaRow(context.Background(), peerPublicKey).Scan(&peerName, &peerType, &interfaceRole)
 
 	if err != nil {
 		// Peer not found or no name set, use defaults
@@ -290,10 +264,7 @@ func (g *Gateway) handlePeerStateChangeWithDebounce(
 
 	// Get the current DB state to check if this is actually a state change
 	var dbIsConnected bool
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
-		SELECT is_connected FROM peer_connection_state
-		WHERE peer_public_key = $1 AND interface_name = $2
-	`, peerPublicKey, interfaceName).Scan(&dbIsConnected)
+	err := repository.NewPeerEventSQL(g.dbManager.GetDB()).GetPeerConnectionStateRow(context.Background(), peerPublicKey, interfaceName).Scan(&dbIsConnected)
 
 	if err != nil {
 		// No existing state in DB - this is the first time we're seeing this peer
@@ -340,13 +311,7 @@ func (g *Gateway) handlePeerStateChangeWithDebounce(
 	} else {
 		// Get peer metadata from database
 		var peerName, peerType, interfaceRole string
-		metaErr := g.dbManager.GetDB().QueryRowContext(context.Background(), `
-			SELECT COALESCE(p.peer_name, ''), COALESCE(p.peer_type, 'other'), COALESCE(i.interface_role, 'standard')
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			WHERE p.public_key = $1
-			LIMIT 1
-		`, peerPublicKey).Scan(&peerName, &peerType, &interfaceRole)
+		metaErr := repository.NewPeerEventSQL(g.dbManager.GetDB()).GetPeerEventMetaCoalescedRow(context.Background(), peerPublicKey).Scan(&peerName, &peerType, &interfaceRole)
 
 		if metaErr != nil {
 			peerName = ""
@@ -452,31 +417,19 @@ func (g *Gateway) storeWireGuardPeerEvent(eventType, peerPublicKey, peerEndpoint
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	db := g.dbManager.GetDB()
+	peerEventRepo := repository.NewPeerEventSQL(g.dbManager.GetDB())
 
 	// Look up peer_id, interface_id, and peer_name from DB
 	var peerID, interfaceID *int
 	var peerName *string
-	err := db.QueryRowContext(ctx, `
-		SELECT p.id, p.interface_id, p.peer_name
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.public_key = $1 AND i.interface_name = $2 AND i.agent_id = $3
-		LIMIT 1
-	`, peerPublicKey, interfaceName, agentID).Scan(&peerID, &interfaceID, &peerName)
+	err := peerEventRepo.GetPeerEventFKRow(ctx, peerPublicKey, interfaceName, agentID).Scan(&peerID, &interfaceID, &peerName)
 	if err != nil {
 		// Peer may not exist in DB yet; store event without FK references
 		logger.Debug("WireGuard peer lookup for event audit: %v (storing without FK)", err)
 	}
 
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO wireguard_peer_events (
-			peer_id, interface_id, interface_name, agent_id,
-			peer_name, public_key, event_type,
-			endpoint_ip, allowed_ips,
-			disconnect_reason, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
-	`, peerID, interfaceID, interfaceName, agentID,
+	err = peerEventRepo.InsertWireGuardPeerEvent(ctx,
+		peerID, interfaceID, interfaceName, agentID,
 		peerName, peerPublicKey, eventType,
 		peerEndpoint, allowedIPs,
 		disconnectReason)
