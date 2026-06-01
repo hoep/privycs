@@ -4,13 +4,15 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleGetBackupMount returns the current remote mount configuration
@@ -65,10 +67,10 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	db := g.connectionPool.GetDB()
+	repo := repository.NewServerSettingsSQL(g.connectionPool.GetDB())
 
 	if req.Enabled != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_mount_enabled = $1 WHERE id = 1", *req.Enabled)
+		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_enabled", *req.Enabled)
 	}
 	if req.Type != nil {
 		validTypes := map[string]bool{"smb": true, "nfs": true, "sftp": true}
@@ -76,16 +78,16 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 			respondWithError(w, http.StatusBadRequest, "Invalid mount type. Must be smb, nfs, or sftp", nil)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_mount_type = $1 WHERE id = 1", *req.Type)
+		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_type", *req.Type)
 	}
 	if req.Server != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_mount_server = $1 WHERE id = 1", *req.Server)
+		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_server", *req.Server)
 	}
 	if req.Share != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_mount_share = $1 WHERE id = 1", *req.Share)
+		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_share", *req.Share)
 	}
 	if req.Username != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_mount_username = $1 WHERE id = 1", *req.Username)
+		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_username", *req.Username)
 	}
 	if req.Password != nil && *req.Password != "" {
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.Password)
@@ -94,7 +96,7 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 			respondWithError(w, http.StatusInternalServerError, "Encryption failed", nil)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_mount_password_encrypted = $1 WHERE id = 1", encrypted)
+		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_password_encrypted", encrypted)
 	}
 	if req.SSHKey != nil && *req.SSHKey != "" {
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.SSHKey)
@@ -103,17 +105,17 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 			respondWithError(w, http.StatusInternalServerError, "Encryption failed", nil)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_mount_ssh_key_encrypted = $1 WHERE id = 1", encrypted)
+		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_ssh_key_encrypted", encrypted)
 	}
 	if req.Options != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_mount_options = $1 WHERE id = 1", *req.Options)
+		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_options", *req.Options)
 	}
 	if req.MountPoint != nil {
 		mp := *req.MountPoint
 		if mp == "" {
 			mp = "/mnt/privycs-backup"
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_mount_point = $1 WHERE id = 1", mp)
+		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_point", mp)
 	}
 
 	logger.Info("[BackupMount] Configuration updated")
@@ -225,8 +227,7 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 	if mounted {
 		// Already mounted -- update status and return success
 		g.updateMountStatus(r.Context(), "mounted", "")
-		db := g.connectionPool.GetDB()
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		_ = repository.NewServerSettingsSQL(g.connectionPool.GetDB()).SetBackupLocation(r.Context(), config.MountPoint)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success":    true,
@@ -283,8 +284,7 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Update backup_location to mounted path
-	db := g.connectionPool.GetDB()
-	_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+	_ = repository.NewServerSettingsSQL(g.connectionPool.GetDB()).SetBackupLocation(r.Context(), config.MountPoint)
 	g.updateMountStatus(r.Context(), "mounted", "")
 
 	// Get free space
@@ -318,8 +318,7 @@ func (g *Gateway) HandleUnmountBackup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Reset backup_location to default
-	db := g.connectionPool.GetDB()
-	_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", defaultBackupPath)
+	_ = repository.NewServerSettingsSQL(g.connectionPool.GetDB()).SetBackupLocation(r.Context(), defaultBackupPath)
 	g.updateMountStatus(r.Context(), "unmounted", "")
 
 	w.Header().Set("Content-Type", "application/json")

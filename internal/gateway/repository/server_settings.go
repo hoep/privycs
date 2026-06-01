@@ -55,4 +55,13 @@ type ServerSettingsRepository interface {
 	// which supplies an explicit timestamp. Distinct from
 	// SetCleanupLastResultNow (literal NOW() vs bound timestamp).
 	SetCleanupLastRunAndResult(ctx context.Context, lastRun interface{}, summary string) error
+
+	// UpdateBackupMountField patches one backup_mount_* column of the
+	// id=1 row (column validated against backupMountUpdatableColumns).
+	// Collapses the 9 single-column UPDATE sites of
+	// HandleUpdateBackupMount.
+	UpdateBackupMountField(ctx context.Context, column string, value interface{}) error
+	// SetBackupLocation writes backup_location (the three identical
+	// mount/unmount updates).
+	SetBackupLocation(ctx context.Context, location string) error
 }

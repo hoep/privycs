@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
 )
 
 // ServerSettingsSQL is the production *sql.DB-backed
@@ -118,5 +119,44 @@ func (r *ServerSettingsSQL) SetCleanupLastResultNow(ctx context.Context, summary
 func (r *ServerSettingsSQL) SetCleanupLastRunAndResult(ctx context.Context, lastRun interface{}, summary string) error {
 	_, err := r.db.ExecContext(ctx,
 		"UPDATE server_settings SET cleanup_last_run = $1, cleanup_last_result = $2 WHERE id = 1", lastRun, summary)
+	return err
+}
+
+// backupMountUpdatableColumns is the fixed allowlist of backup_mount_*
+// columns HandleUpdateBackupMount patches one at a time. It bounds the
+// column name interpolated into UpdateBackupMountField so the formatted
+// SQL never carries a caller-supplied identifier.
+var backupMountUpdatableColumns = map[string]bool{
+	"backup_mount_enabled":            true,
+	"backup_mount_type":               true,
+	"backup_mount_server":             true,
+	"backup_mount_share":              true,
+	"backup_mount_username":           true,
+	"backup_mount_password_encrypted": true,
+	"backup_mount_ssh_key_encrypted":  true,
+	"backup_mount_options":            true,
+	"backup_mount_point":              true,
+}
+
+// UpdateBackupMountField migrated from cmd/gateway/backup_mount_api.go's
+// HandleUpdateBackupMount (9 single-column UPDATE sites collapsed into
+// one). The column is validated against backupMountUpdatableColumns
+// before interpolation; value binds as $1.
+func (r *ServerSettingsSQL) UpdateBackupMountField(ctx context.Context, column string, value interface{}) error {
+	if !backupMountUpdatableColumns[column] {
+		return fmt.Errorf("server_settings: backup-mount column %q is not updatable", column)
+	}
+	// #nosec G201 -- column is constrained to the backupMountUpdatableColumns allowlist above; never caller-supplied free text
+	q := fmt.Sprintf("UPDATE server_settings SET %s = $1 WHERE id = 1", column)
+	_, err := r.db.ExecContext(ctx, q, value)
+	return err
+}
+
+// SetBackupLocation migrated from cmd/gateway/backup_mount_api.go's
+// mount/unmount handlers. SQL preserved verbatim (the three identical
+// backup_location updates collapse to this one method).
+func (r *ServerSettingsSQL) SetBackupLocation(ctx context.Context, location string) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE server_settings SET backup_location = $1 WHERE id = 1", location)
 	return err
 }
