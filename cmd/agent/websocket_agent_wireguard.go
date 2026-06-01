@@ -294,8 +294,19 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 		}
 	}
 
+	// Variant-aware conf path + tooling. AWG interfaces live under
+	// /etc/amnezia/amneziawg/ and are reconfigured with awg-quick / awg,
+	// not wg-quick / wg — using the vanilla path/tool removes the peer
+	// from the wrong file and the running awg interface never loses it
+	// (issue #10 delete failure on obfuscated interfaces). The gateway
+	// sends obfuscation_enabled; older gateways omit it (zero-value false
+	// -> historical /etc/wireguard/ behaviour). Symmetric with
+	// addPeerToInterface.
+	obfuscationEnabled, _ := args["obfuscation_enabled"].(bool)
+	variant := VariantFromObfuscationEnabled(obfuscationEnabled)
+
 	// STEP 1: Remove peer from config file
-	configPath := getWireGuardConfigPath(interfaceName)
+	configPath := variant.ConfigPath(interfaceName)
 	originalContent, err := readConfigFile(configPath)
 	if err != nil {
 		return &CommandResult{
@@ -316,48 +327,37 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 		}
 	}
 
-	// STEP 2: Remove peer from running interface (hot reload)
-	if err := security.ValidateCommand("wg"); err != nil {
-		rollbackConfig(configPath, originalContent)
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("command validation failed: %v", err),
-		}
-	}
-	cmdArgs := []string{"set", interfaceName, "peer", publicKey, "remove"}
-	if err := security.ValidateArguments(cmdArgs); err != nil {
-		rollbackConfig(configPath, originalContent)
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("argument validation failed: %v", err),
-		}
-	}
-
-	// Build sudo command: sudo wg set interface peer publicKey remove
-	sudoArgs := append([]string{"wg"}, cmdArgs...)
-	cmd := execCommand(sudoArgs[0], sudoArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		outputStr := string(output)
-		// Check if interface simply doesn't exist (not running) - this is OK, config was already updated
-		if strings.Contains(outputStr, "No such device") || strings.Contains(outputStr, "does not exist") {
-			logger.Info("Interface %s is not running (No such device) - peer %s removed from config file only", interfaceName, publicKey[:12])
-			// Don't rollback - the config file was successfully updated
+	// STEP 2: Reconcile the running interface to the new conf via the
+	// variant-matching tool — wg-quick strip + wg syncconf for vanilla WG,
+	// awg-quick strip + awg syncconf for AmneziaWG. Same mechanism the add
+	// path (addPeerToInterface) uses, so peer add and remove behave
+	// symmetrically on obfuscated interfaces. syncconf reconciles the live
+	// peer set to the (peer-removed) conf, so the dropped peer leaves the
+	// running interface too.
+	if err := syncVariantConfig(variant, interfaceName); err != nil {
+		errStr := err.Error()
+		// Interface not currently up: the conf file was already updated,
+		// so the peer is gone and will stay gone on next bring-up. Treat
+		// as success (matches the historical wg-set "No such device" path).
+		if strings.Contains(errStr, "No such device") ||
+			strings.Contains(errStr, "does not exist") ||
+			strings.Contains(errStr, "Unable to access interface") {
+			logger.Info("Interface %s not running - peer %s removed from %s config file only", interfaceName, publicKey[:12], variant)
 			return &CommandResult{
 				Success: true,
 				Result:  fmt.Sprintf("Peer %s removed from config file (interface %s not running)", publicKey[:12]+"...", interfaceName),
 			}
 		}
-		// Other errors - rollback and return failure
-		logger.Error("Failed to remove peer %s from running interface %s: %v - Output: %s", publicKey[:12], interfaceName, err, outputStr)
+		// Real failure - roll the conf back so DB and agent stay consistent.
+		logger.Error("Failed to sync %s after removing peer %s from interface %s: %v", variant, publicKey[:12], interfaceName, err)
 		rollbackConfig(configPath, originalContent)
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to remove peer from running interface: %v - %s", err, outputStr),
+			Error:   fmt.Sprintf("failed to remove peer from running interface: %v", err),
 		}
 	}
 
-	logger.Info("Successfully removed peer %s from interface %s (config + running)", publicKey[:12], interfaceName)
+	logger.Info("Successfully removed peer %s from interface %s (config + running, variant=%s)", publicKey[:12], interfaceName, variant)
 
 	return &CommandResult{
 		Success: true,

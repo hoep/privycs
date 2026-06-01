@@ -90,10 +90,18 @@ func (w *PeerExpiryWorker) expireWireGuardPeers() {
 		logger.Info("[PeerExpiryWorker] Expiring WireGuard peer %d (%s) on %s — access duration ended",
 			peerID, peerName, interfaceName)
 
-		// Remove peer from running WireGuard interface via agent
+		// Remove peer from running WireGuard interface via agent.
+		// obfuscation_enabled selects the AWG conf dir + tool on the agent
+		// (issue #10); an obfuscated interface otherwise keeps the expired
+		// peer in its running config.
+		var obfEnabled bool
+		_ = db.QueryRowContext(ctx,
+			`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
+			interfaceID).Scan(&obfEnabled)
 		_, cmdErr := w.gateway.SendCommandAndWait(agentID, "remove_wireguard_peer", map[string]interface{}{
-			"interface":  interfaceName,
-			"public_key": publicKey,
+			"interface":           interfaceName,
+			"public_key":          publicKey,
+			"obfuscation_enabled": obfEnabled,
 		}, 15*time.Second)
 		if cmdErr != nil {
 			logger.Warning("[PeerExpiryWorker] Failed to remove peer %d from agent (may already be disconnected): %v", peerID, cmdErr)

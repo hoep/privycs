@@ -886,14 +886,22 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		g.peerCommands[requestID] = cmdContext
 		g.peerCommandsMutex.Unlock()
 
+		// obfuscation_enabled tells the agent which conf dir + userspace
+		// tool to use (AWG = /etc/amnezia/amneziawg/ + awg). Without it the
+		// agent removes the peer from the wrong file and the running awg
+		// interface keeps it (issue #10 delete failure on awgShield-style
+		// obfuscated interfaces).
+		obfEnabled, _ := repository.NewWireGuardSQL(db).IsInterfaceObfuscationEnabled(r.Context(), interfaceID)
+
 		// Send command
 		message := GatewayMessage{
 			Type: "command",
 			Data: map[string]interface{}{
 				"command": "remove_wireguard_peer",
 				"args": map[string]interface{}{
-					"interface":  interfaceName,
-					"public_key": publicKey,
+					"interface":           interfaceName,
+					"public_key":          publicKey,
+					"obfuscation_enabled": obfEnabled,
 				},
 			},
 			RequestID: requestID,

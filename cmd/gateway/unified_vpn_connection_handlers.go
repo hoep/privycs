@@ -551,9 +551,14 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 	// Dispatch to protocol-specific delete
 	switch protocol {
 	case "wireguard":
+		// obfuscation_enabled selects the AWG conf dir + tool on the agent
+		// (issue #10) so the peer is removed from the obfuscated interface's
+		// real config, not the vanilla /etc/wireguard/ path.
+		obfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, conn.InterfaceID)
 		cmdData := map[string]interface{}{
-			"interface_name": conn.InterfaceName,
-			"peer_id":        id,
+			"interface_name":      conn.InterfaceName,
+			"peer_id":             id,
+			"obfuscation_enabled": obfEnabled,
 		}
 		if conn.Identifier != nil {
 			cmdData["public_key"] = *conn.Identifier
@@ -738,9 +743,13 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 		var cmdErr error
 		switch connRef.Protocol {
 		case "wireguard":
+			// obfuscation_enabled selects the AWG conf dir + tool on the
+			// agent (issue #10) for obfuscated interfaces.
+			obfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, conn.InterfaceID)
 			cmdData := map[string]interface{}{
-				"interface_name": conn.InterfaceName,
-				"peer_id":        connRef.ID,
+				"interface_name":      conn.InterfaceName,
+				"peer_id":             connRef.ID,
+				"obfuscation_enabled": obfEnabled,
 			}
 			if conn.Identifier != nil {
 				cmdData["public_key"] = *conn.Identifier

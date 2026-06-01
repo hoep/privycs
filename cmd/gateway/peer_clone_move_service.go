@@ -543,10 +543,14 @@ func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID
 
 // removePeerFromSource removes a peer from the source interface (for move operations)
 func (g *Gateway) removePeerFromSource(ctx context.Context, db *sql.DB, peerID int, src *peerSourceData) {
-	// 1. Remove from agent
+	// 1. Remove from agent. obfuscation_enabled selects the AWG conf
+	// dir + tool on the agent (issue #10) — without it an obfuscated
+	// source interface keeps the moved peer in its running config.
+	obfEnabled, _ := repository.NewWireGuardSQL(db).IsInterfaceObfuscationEnabled(ctx, src.InterfaceID)
 	_, err := g.SendCommandAndWait(src.AgentID, "remove_wireguard_peer", map[string]interface{}{
-		"interface":  src.InterfaceName,
-		"public_key": src.PublicKey,
+		"interface":           src.InterfaceName,
+		"public_key":          src.PublicKey,
+		"obfuscation_enabled": obfEnabled,
 	}, 15*time.Second)
 	if err != nil {
 		logger.Info("[PeerCloneMove] WARNING: Failed to remove peer %d from agent %s: %v (DB will still be cleaned up)", peerID, src.AgentID, err)
