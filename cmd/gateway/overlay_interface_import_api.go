@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/overlay-service/infrastructure/config"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -175,16 +176,11 @@ func (h *OverlayInterfaceImportHandler) findOrCreateInterface(
 	iface *config.InterfaceConfig,
 	req *ImportInterfaceRequest,
 ) (int, bool, error) {
-	db := h.getDB()
+	importRepo := repository.NewOverlayImportSQL(h.getDB())
 
 	// Try to find by PrivateKey only (single interface for all peers)
 	var interfaceID int
-	err := db.QueryRowContext(ctx, `
-		SELECT id FROM wireguard_interfaces
-		WHERE private_key_encrypted = $1
-		  AND interface_type = 'overlay'
-		LIMIT 1
-	`, iface.PrivateKey).Scan(&interfaceID)
+	err := importRepo.FindOverlayInterfaceByKeyRow(ctx, iface.PrivateKey).Scan(&interfaceID)
 
 	if err == nil {
 		// Interface found - reuse for additional peer
@@ -210,18 +206,8 @@ func (h *OverlayInterfaceImportHandler) findOrCreateInterface(
 	// understands vanilla WireGuard. If AWG-fields appear in an imported .conf
 	// they are silently ignored here; the user can enable AWG explicitly via the
 	// admin UI after import.
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_interfaces (
-			agent_id, interface_name, interface_type, interface_role,
-			listen_port, public_key, address, dns, mtu,
-			private_key_encrypted, status,
-			obfuscation_enabled, obfuscation_config
-		) VALUES (
-			'agent-privycs-dev', $1, 'overlay', 'client',
-			$2, '', $3, $4, $5, $6, 'inactive',
-			FALSE, NULL
-		) RETURNING id
-	`, interfaceName, iface.ListenPort, address, dns, mtu, iface.PrivateKey).Scan(&interfaceID)
+	err = importRepo.InsertImportedOverlayInterfaceRow(ctx,
+		interfaceName, iface.ListenPort, address, dns, mtu, iface.PrivateKey).Scan(&interfaceID)
 
 	if err != nil {
 		return 0, false, fmt.Errorf("create interface failed: %w", err)
@@ -239,23 +225,19 @@ func (h *OverlayInterfaceImportHandler) findOrCreatePeer(
 	countryCode string,
 	interfaceAddress string, // Tunnel IP from [Interface] Address (e.g., 10.72.202.193/32)
 ) (int, bool, bool, error) {
-	db := h.getDB()
+	importRepo := repository.NewOverlayImportSQL(h.getDB())
 
 	// Try to find peer by endpoint (more reliable than PublicKey for re-imports)
 	var peerID int
 	var existingNamespace sql.NullString
-	err := db.QueryRowContext(ctx, `
-		SELECT id, network_namespace FROM wireguard_peers
-		WHERE interface_id = $1 AND endpoint = $2
-		LIMIT 1
-	`, interfaceID, peer.Endpoint).Scan(&peerID, &existingNamespace)
+	err := importRepo.FindPeerByEndpointRow(ctx, interfaceID, peer.Endpoint).Scan(&peerID, &existingNamespace)
 
 	if err == nil {
 		// Peer exists (duplicate) - update namespace if it's NULL
 		namespace := existingNamespace.String
 		if !existingNamespace.Valid || existingNamespace.String == "" {
 			namespace = fmt.Sprintf("ns-overlay-peer%d", peerID)
-			_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET network_namespace = $1, is_active = true WHERE id = $2`, namespace, peerID)
+			_ = importRepo.SetPeerNamespaceActive(ctx, namespace, peerID)
 			logger.Info("Updated existing peer with namespace: peer_id=%d, namespace=%s", peerID, namespace)
 		}
 		logger.Info("Peer already exists: peer_id=%d, interface_id=%d, namespace=%s", peerID, interfaceID, namespace)
@@ -280,15 +262,8 @@ func (h *OverlayInterfaceImportHandler) findOrCreatePeer(
 
 	// Create peer first to get ID for namespace name
 	// Include preshared_key_encrypted if present in the config
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_peers (
-			interface_id, public_key, peer_name, endpoint,
-			wg_interface_ip, allowed_ips, persistent_keepalive, is_active,
-			peer_type, in_config_file, country_code, preshared_key_encrypted
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, true, 'overlay', true, $8, $9
-		) RETURNING id
-	`, interfaceID, peer.PublicKey, peerName, peer.Endpoint,
+	err = importRepo.InsertImportedOverlayPeerRow(ctx,
+		interfaceID, peer.PublicKey, peerName, peer.Endpoint,
 		interfaceAddress, allowedIPs, peer.PersistentKeepalive, countryCode,
 		nullIfEmpty(peer.PresharedKey)).Scan(&peerID)
 
@@ -299,11 +274,7 @@ func (h *OverlayInterfaceImportHandler) findOrCreatePeer(
 	// Update with namespace name (based on peer ID)
 	// Also ensure is_active = true since namespace means tunnel infrastructure exists
 	namespaceName := fmt.Sprintf("ns-overlay-peer%d", peerID)
-	_, err = db.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET network_namespace = $1, is_active = true
-		WHERE id = $2
-	`, namespaceName, peerID)
+	err = importRepo.SetPeerNamespaceActive(ctx, namespaceName, peerID)
 
 	if err != nil {
 		logger.Error("Failed to set namespace for peer %d: %v", peerID, err)
