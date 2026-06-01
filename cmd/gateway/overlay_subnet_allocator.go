@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -38,13 +39,8 @@ func (a *OverlaySubnetAllocator) getOverlayConfigForAgent(ctx context.Context, d
 	var baseSubnet string
 	var prefixLength int
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			COALESCE(overlay_veth_base_subnet::text, '10.200.0.0/16'),
-			COALESCE(overlay_veth_prefix_length, 28)
-		FROM agent_configurations
-		WHERE agent_id = $1
-	`, agentID).Scan(&baseSubnet, &prefixLength)
+	err := repository.NewOverlaySubnetAllocatorSQL(db).
+		GetOverlayConfigForAgentRow(ctx, agentID).Scan(&baseSubnet, &prefixLength)
 
 	if err != nil {
 		logger.Debug("No overlay config for agent %s, using defaults (10.200.0.0/16, /28)", agentID)
@@ -96,11 +92,8 @@ func (a *OverlaySubnetAllocator) AllocateSubnetForAgent(ctx context.Context, pee
 
 	// Check if peer already has a subnet allocated
 	var existingSubnet sql.NullString
-	err := db.QueryRowContext(ctx, `
-		SELECT overlay_veth_subnet::text
-		FROM wireguard_peers
-		WHERE id = $1 AND overlay_veth_subnet IS NOT NULL
-	`, peerID).Scan(&existingSubnet)
+	err := repository.NewOverlaySubnetAllocatorSQL(db).
+		GetPeerOverlaySubnetRow(ctx, peerID).Scan(&existingSubnet)
 
 	if err == nil && existingSubnet.Valid && existingSubnet.String != "" {
 		// Parse existing subnet to get encoded index
@@ -115,11 +108,7 @@ func (a *OverlaySubnetAllocator) AllocateSubnetForAgent(ctx context.Context, pee
 	subnet, encodedIndex := findFreeSubnetWithConfig(ctx, db, initialIndex, config)
 
 	// Store the allocated subnet
-	_, err = db.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET overlay_veth_subnet = $1::cidr
-		WHERE id = $2
-	`, subnet, peerID)
+	err = repository.NewOverlaySubnetAllocatorSQL(db).SetPeerOverlaySubnet(ctx, subnet, peerID)
 	if err != nil {
 		logger.Warning("Failed to store allocated subnet for peer %d: %v", peerID, err)
 		// Continue anyway - allocation still works, just not persisted
@@ -172,10 +161,8 @@ func findFreeSubnetWithConfig(ctx context.Context, db *sql.DB, startIndex int, c
 
 		// Check if subnet is already in use
 		var count int
-		err := db.QueryRowContext(ctx, `
-			SELECT COUNT(*) FROM wireguard_peers
-			WHERE overlay_veth_subnet = $1::cidr
-		`, subnet).Scan(&count)
+		err := repository.NewOverlaySubnetAllocatorSQL(db).
+			CountPeersWithOverlaySubnetRow(ctx, subnet).Scan(&count)
 
 		if err != nil {
 			logger.Warning("Error checking subnet %s: %v", subnet, err)
