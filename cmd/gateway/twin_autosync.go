@@ -157,6 +157,21 @@ func (g *Gateway) listTwinEntities(ctx context.Context, db *sql.DB, protocol str
 	return out
 }
 
+// matchTwinEntity pairs a source entity with its clone in two tiers:
+//
+//  1. by name — the steady-state key; clone names mirror the source 1:1
+//     and are unique per interface, so this is unambiguous.
+//  2. by identity (twinEntity.pub) — the rename-stable fallback. When the
+//     admin renames the source, tier 1 no longer matches, but the
+//     cryptographic / IKE identity is unchanged and identical on both
+//     sides: public_key (WG/AWG), certificate_serial (OpenVPN), remote_id
+//     (IPSec). This is what lets a rename propagate instead of orphaning
+//     the clone and re-cloning a duplicate (issue #10). It also keeps the
+//     clone-only delete sweep from spuriously flagging a just-renamed
+//     clone as removable.
+//
+// Only a simultaneous rename AND identity change defeats both tiers — a
+// pathological case that degrades to add+delete, not data loss.
 func matchTwinEntity(src twinEntity, clones []twinEntity) *twinEntity {
 	for i := range clones {
 		if src.name != "" && clones[i].name == src.name {
@@ -375,12 +390,14 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 }
 
 // syncIPSecConnectionFields copies the source connection's syncable
-// (non-secret, non-identity) fields onto the matched clone connection.
-// connection_name (the match key), remote_cert_id (the clone owns its
-// own mirrored cert), psk/eap secrets (agent-key sealed) and user_id are
-// deliberately left alone. The UPDATE is guarded by IS DISTINCT FROM so
-// it touches the row — and reports true — only on an actual divergence,
-// keeping a steady-state reconcile from triggering a needless re-deploy.
+// (non-secret) fields onto the matched clone connection, INCLUDING
+// connection_name (display-name propagation, issue #10 — pairing is now
+// by remote_id, so the name is no longer the immutable match key).
+// remote_cert_id (the clone owns its own mirrored cert), psk/eap secrets
+// (agent-key sealed) and user_id are deliberately left alone. The UPDATE
+// is guarded by IS DISTINCT FROM so it touches the row — and reports true
+// — only on an actual divergence, keeping a steady-state reconcile from
+// triggering a needless re-deploy.
 func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, srcConnID, cloneConnID int) bool {
 	changed, err := repository.NewIPSecSQL(db).SyncConnectionFieldsToClone(ctx, srcConnID, cloneConnID)
 	if err != nil {
@@ -406,11 +423,14 @@ func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcI
 }
 
 // syncOpenVPNClientFields copies the source OpenVPN client's syncable
-// per-client configuration onto the clone client row. Match key is
-// client_name (the join is performed by the caller via listTwinEntities).
+// per-client configuration onto the clone client row. Pairing is by
+// certificate_serial (rename-stable identity, see listTwinEntities), so
+// client_name is now a SYNCED display field rather than the immutable
+// match key (issue #10).
 //
 // Synced (admin-changeable, source-of-truth fields):
 //
+//	client_name                           — display name (propagates renames)
 //	push_routes, iroute, ccd_config       — split-tunnel + per-client overrides
 //	push_reset, ifconfig_push_netmask     — option flags
 //	persistent_tunnel                     — keepalive option

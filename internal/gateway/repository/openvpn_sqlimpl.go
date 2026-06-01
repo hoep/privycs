@@ -725,14 +725,20 @@ func (r *OpenVPNSQL) AllOverlayExitsForUIRows(ctx context.Context, agentID strin
 	`, agentID)
 }
 
-// ListTwinEntitiesByInterfaceRows migrated from
+// ListTwinEntitiesByInterfaceRows returns the twin pairing keys
+// (id, name, identity) for one OpenVPN interface, consumed by
 // cmd/gateway/twin_autosync.go's listTwinEntities (openvpn branch).
-// SQL preserved verbatim. The empty third-column literal keeps the
-// row shape (id, name, pub) consistent across protocols even though
-// OpenVPN has no public-key match key.
+//
+// The third column is the rename-stable identity used by
+// matchTwinEntity's fallback: certificate_serial is copied verbatim
+// onto the clone row at clone time, so it is identical on source and
+// clone and survives a client_name rename. (certificate_fingerprint is
+// deliberately NOT used here — it is NULL on the clone row.) Without a
+// stable identity a renamed source client would no longer match its
+// clone by name, and the engine would re-clone a duplicate.
 func (r *OpenVPNSQL) ListTwinEntitiesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
-		SELECT id, COALESCE(client_name, ''), '' FROM openvpn_clients
+		SELECT id, COALESCE(client_name, ''), COALESCE(certificate_serial, '') FROM openvpn_clients
 		 WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false
 	`, interfaceID)
 }
@@ -742,8 +748,15 @@ func (r *OpenVPNSQL) ListTwinEntitiesByInterfaceRows(ctx context.Context, interf
 // preserved verbatim including all 14 IS DISTINCT FROM guard
 // expressions.
 func (r *OpenVPNSQL) SyncClientFieldsToClone(ctx context.Context, srcClientID, cloneClientID int) (bool, error) {
+	// client_name is synced (display-name propagation, issue #10). It is
+	// no longer the twin match key — matchTwinEntity now pairs by
+	// certificate_serial (see ListTwinEntitiesByInterfaceRows) — so
+	// copying the source's renamed client_name onto the clone is safe and
+	// does not orphan the pairing. Per-interface uniqueness holds: source
+	// names are unique on the source interface and clones mirror 1:1.
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE openvpn_clients AS c SET
+			client_name               = s.client_name,
 			push_routes               = s.push_routes,
 			iroute                    = s.iroute,
 			ccd_config                = s.ccd_config,
@@ -761,6 +774,7 @@ func (r *OpenVPNSQL) SyncClientFieldsToClone(ctx context.Context, srcClientID, c
 			updated_at                = now()
 		FROM openvpn_clients AS s
 		WHERE c.id = $1 AND s.id = $2 AND (
+			c.client_name               IS DISTINCT FROM s.client_name               OR
 			c.push_routes               IS DISTINCT FROM s.push_routes               OR
 			c.iroute                    IS DISTINCT FROM s.iroute                    OR
 			c.ccd_config                IS DISTINCT FROM s.ccd_config                OR

@@ -1251,15 +1251,21 @@ func (r *IPSecSQL) UpdateInterfacePartial(ctx context.Context, args ...interface
 	`, args...)
 }
 
-// ListTwinEntitiesByInterfaceRows migrated from
-// cmd/gateway/twin_autosync.go's listTwinEntities (ipsec branch).
-// SQL preserved verbatim. The COALESCE on the name column matches
-// IPSec's "connection_name or remote_id" identity precedence; the
-// empty third-column literal keeps the row shape consistent across
-// protocols.
+// ListTwinEntitiesByInterfaceRows returns the twin pairing keys
+// (id, name, identity) for one IPSec interface, consumed by
+// cmd/gateway/twin_autosync.go's listTwinEntities (ipsec branch). The
+// COALESCE on the name column matches IPSec's "connection_name or
+// remote_id" identity precedence.
+//
+// The third column is the rename-stable identity used by
+// matchTwinEntity's fallback: remote_id (the IKE peer identity) is the
+// same on source and clone — both describe the same remote peer — and
+// is unaffected by a connection_name rename. Without it a renamed
+// source connection would orphan its clone and the engine would
+// re-clone a duplicate.
 func (r *IPSecSQL) ListTwinEntitiesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
-		SELECT id, COALESCE(connection_name, remote_id, ''), '' FROM ipsec_connections WHERE interface_id = $1
+		SELECT id, COALESCE(connection_name, remote_id, ''), COALESCE(remote_id, '') FROM ipsec_connections WHERE interface_id = $1
 	`, interfaceID)
 }
 
@@ -1268,8 +1274,16 @@ func (r *IPSecSQL) ListTwinEntitiesByInterfaceRows(ctx context.Context, interfac
 // preserved verbatim including all 16 IS DISTINCT FROM guard
 // expressions.
 func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, cloneConnID int) (bool, error) {
+	// connection_name is synced (display-name propagation, issue #10). It
+	// is no longer the twin match key — matchTwinEntity now pairs by
+	// remote_id (see ListTwinEntitiesByInterfaceRows) — so copying the
+	// source's renamed connection_name onto the clone is safe. Because
+	// connection_name is the swanctl connection identifier, a change here
+	// makes this UPDATE report changed=true, which the caller turns into a
+	// full clone re-deploy (IPSec has no incremental agent command).
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE ipsec_connections AS c SET
+			connection_name    = s.connection_name,
 			remote_id          = s.remote_id,
 			remote_id_type     = s.remote_id_type,
 			remote_address     = s.remote_address,
@@ -1289,6 +1303,7 @@ func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, c
 			updated_at         = now()
 		FROM ipsec_connections AS s
 		WHERE c.id = $1 AND s.id = $2 AND (
+			c.connection_name    IS DISTINCT FROM s.connection_name    OR
 			c.remote_id          IS DISTINCT FROM s.remote_id          OR
 			c.remote_id_type     IS DISTINCT FROM s.remote_id_type     OR
 			c.remote_address     IS DISTINCT FROM s.remote_address     OR
