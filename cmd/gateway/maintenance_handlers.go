@@ -293,6 +293,35 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 	_ = json.NewEncoder(w).Encode(response)
 }
 
+// validGapBackfillTables is the fixed allowlist of table_name values
+// accepted by HandleBackfillGap. Each entry maps 1:1 to a
+// backfill_gap_<name>(start, end) Postgres function that exists in the
+// schema. This is an allowlist (not config) by design: it constrains a
+// value that is interpolated into SQL function-name text, so it must be
+// a closed, code-owned set -- never derived from user-reachable data.
+// Keep in sync with the backfill_gap_* functions in the metrics
+// aggregation migrations (9 metric families x 4 retention tiers).
+var validGapBackfillTables = map[string]bool{
+	"crowdsec_metrics_1min": true, "crowdsec_metrics_5min": true,
+	"crowdsec_metrics_hourly": true, "crowdsec_metrics_daily": true,
+	"ipsec_traffic_metrics_1min": true, "ipsec_traffic_metrics_5min": true,
+	"ipsec_traffic_metrics_hourly": true, "ipsec_traffic_metrics_daily": true,
+	"network_metrics_1min": true, "network_metrics_5min": true,
+	"network_metrics_hourly": true, "network_metrics_daily": true,
+	"openvpn_traffic_metrics_1min": true, "openvpn_traffic_metrics_5min": true,
+	"openvpn_traffic_metrics_hourly": true, "openvpn_traffic_metrics_daily": true,
+	"peer_traffic_metrics_1min": true, "peer_traffic_metrics_5min": true,
+	"peer_traffic_metrics_hourly": true, "peer_traffic_metrics_daily": true,
+	"server_metrics_1min": true, "server_metrics_5min": true,
+	"server_metrics_hourly": true, "server_metrics_daily": true,
+	"site_gateway_latency_1min": true, "site_gateway_latency_5min": true,
+	"site_gateway_latency_hourly": true, "site_gateway_latency_daily": true,
+	"system_metrics_1min": true, "system_metrics_5min": true,
+	"system_metrics_hourly": true, "system_metrics_daily": true,
+	"wireguard_metrics_1min": true, "wireguard_metrics_5min": true,
+	"wireguard_metrics_hourly": true, "wireguard_metrics_daily": true,
+}
+
 // HandleBackfillGap backfills a specific gap in aggregation data
 func (g *Gateway) HandleBackfillGap(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -319,13 +348,26 @@ func (g *Gateway) HandleBackfillGap(w http.ResponseWriter, r *http.Request) {
 		respondWithError(w, http.StatusBadRequest, "end_time must be after start_time", nil)
 		return
 	}
+	// SECURITY: req.TableName is interpolated into the SQL function
+	// name below (backfill_gap_<TableName>). It MUST be validated
+	// against a fixed allowlist of known backfill functions before
+	// it touches the query text -- otherwise an attacker-supplied
+	// table_name would be a function-name-injection vector. The
+	// allowlist mirrors the validSortColumns allowlist pattern used
+	// in dead_letter_queue_query.go and matches the backfill_gap_*
+	// functions that actually exist in the database.
+	if !validGapBackfillTables[req.TableName] {
+		respondWithError(w, http.StatusBadRequest, "Unsupported table for gap backfill", nil)
+		return
+	}
 
 	ctx := context.Background()
 	db := g.dbManager.GetDB()
 
 	startTime := time.Now()
 
-	// Determine the gap backfill function to call
+	// Determine the gap backfill function to call. Safe to interpolate:
+	// req.TableName was validated against validGapBackfillTables above.
 	funcName := fmt.Sprintf("backfill_gap_%s", req.TableName)
 
 	var rowsAggregated int64

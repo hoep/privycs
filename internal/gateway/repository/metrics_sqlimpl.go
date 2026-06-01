@@ -95,11 +95,11 @@ func (r *MetricsSQL) RunAggregateAllFiveMinToHourly(ctx context.Context) error {
 // (rows, exec_time_ms). funcName is interpolated; see the interface
 // doc-comment + the caller for the trust boundary.
 func (r *MetricsSQL) RunGapBackfillFunctionRow(ctx context.Context, funcName string, startTime, endTime time.Time) *sql.Row {
-	// #nosec G201 -- funcName interpolation preserved verbatim from
-	// the source handler. The caller (HandleBackfillGap) builds it
-	// as "backfill_gap_" + req.TableName; see migration note in the
-	// commit message re: the pre-existing trust assumption on
-	// req.TableName.
+	// #nosec G201 -- funcName is interpolated, but the sole caller
+	// (HandleBackfillGap) validates req.TableName against the fixed
+	// validGapBackfillTables allowlist before building
+	// "backfill_gap_" + req.TableName, so the value reaching this
+	// method is always a known schema function name.
 	return r.db.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT * FROM %s($1, $2)", funcName),
 		startTime, endTime)
