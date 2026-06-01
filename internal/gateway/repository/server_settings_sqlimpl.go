@@ -160,3 +160,57 @@ func (r *ServerSettingsSQL) SetBackupLocation(ctx context.Context, location stri
 		"UPDATE server_settings SET backup_location = $1 WHERE id = 1", location)
 	return err
 }
+
+// GetBackupScheduleRow migrated from cmd/gateway/backup_schedule_api.go's
+// HandleGetBackupSchedule. SQL preserved verbatim (13-col projection with
+// COALESCE defaults + the retention fallbacks to backup_retention).
+// Pattern-D row-handoff.
+func (r *ServerSettingsSQL) GetBackupScheduleRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(backup_automatic_backups, true),
+			COALESCE(backup_retention_db, backup_retention, '30'),
+			COALESCE(backup_retention_gateway, backup_retention, '30'),
+			COALESCE(backup_retention_agents, backup_retention, '30'),
+			COALESCE(backup_location, '/var/backups/privycs'),
+			COALESCE(backup_schedule_hour, 3),
+			COALESCE(backup_schedule_minute, 0),
+			COALESCE(backup_include_db, true),
+			COALESCE(backup_include_gateway, true),
+			COALESCE(backup_include_agents, true),
+			backup_last_run::text,
+			backup_last_status,
+			backup_last_error
+		FROM server_settings WHERE id = 1
+	`)
+}
+
+// backupScheduleUpdatableColumns is the fixed allowlist of columns
+// HandleUpdateBackupSchedule patches one at a time. Bounds the column
+// name interpolated into UpdateBackupScheduleField.
+var backupScheduleUpdatableColumns = map[string]bool{
+	"backup_automatic_backups": true,
+	"backup_retention_db":      true,
+	"backup_retention_gateway": true,
+	"backup_retention_agents":  true,
+	"backup_schedule_hour":     true,
+	"backup_schedule_minute":   true,
+	"backup_include_db":        true,
+	"backup_include_gateway":   true,
+	"backup_include_agents":    true,
+	"backup_location":          true,
+}
+
+// UpdateBackupScheduleField migrated from
+// cmd/gateway/backup_schedule_api.go's HandleUpdateBackupSchedule (10
+// single-column UPDATE sites collapsed into one). column validated
+// against backupScheduleUpdatableColumns before interpolation; value
+// binds as $1.
+func (r *ServerSettingsSQL) UpdateBackupScheduleField(ctx context.Context, column string, value interface{}) error {
+	if !backupScheduleUpdatableColumns[column] {
+		return fmt.Errorf("server_settings: backup-schedule column %q is not updatable", column)
+	}
+	// #nosec G201 -- column is constrained to the backupScheduleUpdatableColumns allowlist above; never caller-supplied free text
+	q := fmt.Sprintf("UPDATE server_settings SET %s = $1 WHERE id = 1", column)
+	_, err := r.db.ExecContext(ctx, q, value)
+	return err
+}

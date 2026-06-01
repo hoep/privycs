@@ -64,4 +64,11 @@ type ServerSettingsRepository interface {
 	// SetBackupLocation writes backup_location (the three identical
 	// mount/unmount updates).
 	SetBackupLocation(ctx context.Context, location string) error
+
+	// GetBackupScheduleRow returns the 13-col auto-backup config
+	// projection (HandleGetBackupSchedule). Pattern-D row-handoff.
+	GetBackupScheduleRow(ctx context.Context) *sql.Row
+	// UpdateBackupScheduleField patches one backup-schedule column of the
+	// id=1 row (validated against backupScheduleUpdatableColumns).
+	UpdateBackupScheduleField(ctx context.Context, column string, value interface{}) error
 }
