@@ -16,6 +16,7 @@ export const adminNav = [
             { slug: 'connect-guide', title: 'Privycs Connect Guide', file: 'connect-guide.md' },
             { slug: 'desktop-client', title: 'Desktop VPN Client', file: 'desktop-client.md' },
             { slug: 'android-client', title: 'Android VPN Client', file: 'android-client.md' },
+            { slug: 'ios-client', title: 'iOS VPN Client', file: 'ios-client.md' },
             { slug: 'proxmox-guide', title: 'Proxmox Deployment', file: 'proxmox-guide.md' },
         ]
     },
@@ -83,6 +84,7 @@ export const adminNav = [
             { slug: 'legal-notice', title: 'Legal Notice', file: 'legal-notice.md' },
             { slug: 'privacy', title: 'Privacy Policy', file: 'privacy.md' },
             { slug: 'android-client-privacy', title: 'Android App Privacy Policy', file: 'android-client-privacy.md' },
+            { slug: 'ios-client-privacy', title: 'iOS App Privacy Policy', file: 'ios-client-privacy.md' },
             { slug: 'desktop-client-privacy', title: 'Desktop App Privacy Policy', file: 'desktop-client-privacy.md' },
         ]
     },

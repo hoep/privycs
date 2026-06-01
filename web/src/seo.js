@@ -34,6 +34,11 @@ const STATIC = {
     description:
       'WireGuard, AmneziaWG, OpenVPN and IPSec/IKEv2 in one Android app. Fine-grained Connect-on-Demand by Wi-Fi name, widgets, Quick-Settings tile and a hardcore kill switch.',
   },
+  '/app/ios': {
+    title: 'Privycs VPN for iOS — 4 protocols in one NetworkExtension app',
+    description:
+      'WireGuard, AmneziaWG, OpenVPN and IPSec/IKEv2 in one iPhone & iPad app. On-demand rules by Wi-Fi name, VPN pools with rotation, encrypted cross-platform backup and a leak killswitch.',
+  },
   '/app/windows': {
     title: 'Privycs VPN for Windows — every protocol in one signed app',
     description:
@@ -166,7 +171,7 @@ function jsonLdGraph(s, url, img) {
     graph.push({
       '@type': 'SoftwareApplication',
       name: 'Privycs VPN',
-      operatingSystem: 'Android, Windows, macOS, Linux',
+      operatingSystem: 'Android, iOS, Windows, macOS, Linux',
       applicationCategory: 'SecurityApplication',
       url: SITE.url + '/app',
       description: SITE.defaultDescription,
@@ -280,7 +285,7 @@ export function headForPath(path) {
 // Every route to statically prerender + list in the sitemap.
 export function allPrerenderRoutes() {
   const routes = new Set(['/', '/app', '/blog', '/ipv6-test', '/app/pricing'])
-  for (const os of ['android', 'windows', 'macos', 'linux']) routes.add(`/app/${os}`)
+  for (const os of ['android', 'ios', 'windows', 'macos', 'linux']) routes.add(`/app/${os}`)
   for (const slug of Object.keys(DOCS)) routes.add(`/docs/${slug}`)
   routes.add('/docs/overview')
   for (const slug of Object.keys(BLOG)) routes.add(`/blog/${slug}`)

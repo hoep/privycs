@@ -17,7 +17,7 @@ const routes = [
     // /app/pricing MUST come before the /app/:os pattern so the
     // dynamic-segment matcher doesn't swallow "pricing".
     { path: '/app/pricing', component: PricingPage },
-    { path: '/app/:os(android|windows|macos|linux)', component: AppVariantPage, props: true },
+    { path: '/app/:os(android|ios|windows|macos|linux)', component: AppVariantPage, props: true },
     // Keep the old /pricing URL working for any external references
     // we already published.
     { path: '/pricing', redirect: '/app/pricing' },

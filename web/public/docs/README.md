@@ -61,6 +61,13 @@ Welcome to the Privycs administrator documentation. This guide covers everything
 |-------|---------------------|
 | [Desktop Client Guide](desktop-client.md) | Install the cross-platform VPN client for Windows, macOS, and Linux -- import configs, switch protocols, manage connections |
 
+### Mobile VPN Client
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Android Client Guide](android-client.md) | Install the Android app -- four protocols, Connect-on-Demand by Wi-Fi, VPN pools, widgets and a kill switch |
+| [iOS Client Guide](ios-client.md) | Install the iPhone & iPad app -- four protocols on Apple NetworkExtension, on-demand rules, VPN pools and encrypted cross-platform backup |
+
 ### System Settings
 
 | Guide | What you will learn |

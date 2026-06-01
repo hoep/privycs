@@ -72,6 +72,33 @@ const VARIANTS = {
       { key: 'per_app', title: 'Settings & encrypted backup', caption: 'Per-app VPN, AES-256 backup, diagnostics, theming.' },
     ],
   },
+  ios: {
+    name: 'iOS',
+    mobile: true,
+    eyebrow: 'Privycs VPN for iOS',
+    headline: 'Every protocol on iPhone & iPad,',
+    headlineAccent: 'native NetworkExtension.',
+    blurb:
+      'iOS / iPadOS 17 and up. WireGuard, AmneziaWG, OpenVPN and IPSec/IKEv2 in one app, built on Apple’s NetworkExtension — with per-SSID on-demand rules, VPN pools and encrypted cross-platform backup. Currently in TestFlight beta.',
+    docsLink: '/docs/ios-client',
+    privacyLink: '/docs/ios-client-privacy',
+    requirements: [
+      'iOS / iPadOS 17 or later',
+      'iPhone or iPad',
+      'Optional: Wi-Fi information access only so iOS reveals the Wi-Fi name / BSSID for on-demand rules (declinable)',
+    ],
+    steps: [
+      { t: 'Join the TestFlight beta', d: 'Install via TestFlight; the App Store release is on the way.' },
+      { t: 'Allow the VPN configuration', d: 'On first connect iOS asks you to allow Privycs to add a VPN configuration (Personal VPN / NetworkExtension).' },
+      { t: 'Import any config', d: 'Scan a QR, open a .conf / .ovpn / .sswan, or pull from your Privycs gateway — any provider or your own server.' },
+    ],
+    awg: {
+      icon: CubeTransparentIcon,
+      title: 'AmneziaWG: built in, zero setup',
+      text: 'The AmneziaWG engine (amneziawg-apple) is bundled and runs in-process inside the NetworkExtension — exactly like vanilla WireGuard. Nothing extra to install.',
+    },
+    killswitch: 'Kill Switch is enforced by iOS itself: on-demand keeps the tunnel up and the NetworkExtension blocks traffic outside it.',
+  },
   windows: {
     name: 'Windows',
     mobile: false,
@@ -181,7 +208,7 @@ const protocols = [
 ]
 const trust = ['Any provider or server', 'No accounts', 'No tracking', 'No ads']
 
-const ALL = ['android', 'windows', 'macos', 'linux']
+const ALL = ['android', 'ios', 'windows', 'macos', 'linux']
 const others = computed(() =>
   ALL.filter((o) => o !== props.os).map((o) => ({
     slug: o,
