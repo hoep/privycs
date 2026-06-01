@@ -70,4 +70,86 @@ type PostureRepository interface {
 	// getActiveRules to refresh the in-memory rule cache. Pattern-D
 	// row-handoff.
 	ListActivePostureRulesRows(ctx context.Context) (*sql.Rows, error)
+
+	// ---- Policy CRUD (Phase 2.26, posture_policy_api.go) ----
+
+	// ListPoliciesRows returns *sql.Rows with the 8-col policy
+	// projection ordered by priority DESC, name ASC. Used by
+	// handleListPolicies.
+	ListPoliciesRows(ctx context.Context) (*sql.Rows, error)
+
+	// CountPolicyRules returns COUNT(*) of posture_policy_rules for a
+	// policy. Used by handleListPolicies to attach a rule_count to
+	// each policy.
+	CountPolicyRules(ctx context.Context, policyID int) (int, error)
+
+	// InsertPolicyRow returns *sql.Row from
+	// INSERT INTO posture_policies (...) RETURNING id.
+	InsertPolicyRow(ctx context.Context, name, description, action string, enabled bool, priority int) *sql.Row
+
+	// GetPolicyRow returns *sql.Row with the 7-col policy projection
+	// (name, description, action, enabled, priority, created_at,
+	// updated_at) for handleGetPolicy. Pattern-D row-handoff.
+	GetPolicyRow(ctx context.Context, id int) *sql.Row
+
+	// ListPolicyRulesRows returns *sql.Rows with the 5-col rule
+	// projection (id, check_type, operator, expected_value,
+	// created_at) for a policy, ordered by id. Used by both
+	// handleGetPolicy and handleListPolicyRules (byte-identical SQL).
+	ListPolicyRulesRows(ctx context.Context, policyID int) (*sql.Rows, error)
+
+	// UpdatePolicy applies the COALESCE(NULLIF($,''), col) partial
+	// update used by handleUpdatePolicy: empty strings and nil
+	// pointers leave the existing column untouched. Returns
+	// rowsAffected so the caller can 404 on no match.
+	UpdatePolicy(ctx context.Context, name, description, action string, enabled *bool, priority *int, id int) (int64, error)
+
+	// DeletePolicy removes a posture_policies row. Returns
+	// rowsAffected for the 404 check.
+	DeletePolicy(ctx context.Context, id int) (int64, error)
+
+	// InsertPolicyRuleRow returns *sql.Row from
+	// INSERT INTO posture_policy_rules (...) RETURNING id.
+	InsertPolicyRuleRow(ctx context.Context, policyID int, checkType, operator, expectedValue string) *sql.Row
+
+	// DeletePolicyRule removes a posture_policy_rules row. Returns
+	// rowsAffected for the 404 check.
+	DeletePolicyRule(ctx context.Context, ruleID int) (int64, error)
+
+	// ---- Reports + compliance summary ----
+
+	// ListPostureReportsRows returns *sql.Rows with the 6-col report
+	// projection (agent_id, report_data, compliance_status,
+	// violations, last_checked, hostname) joining agent_configurations
+	// for a friendly hostname, ordered by status ASC, last_checked
+	// DESC. Used by handleListReports.
+	ListPostureReportsRows(ctx context.Context) (*sql.Rows, error)
+
+	// GetAgentPostureReportRow returns *sql.Row with the 4-col report
+	// projection (report_data, compliance_status, violations,
+	// last_checked) for a single agent. Used by handleGetAgentReport.
+	// Pattern-D row-handoff.
+	GetAgentPostureReportRow(ctx context.Context, agentID string) *sql.Row
+
+	// ListPostureHistoryByAgentRows returns *sql.Rows with the 3-col
+	// history projection (time, compliance_status, violations) for an
+	// agent, newest first, capped at 50 rows. Used by
+	// handleGetAgentReport's history block.
+	ListPostureHistoryByAgentRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
+	// CountPostureReportsByStatus returns COUNT(*) of posture_reports
+	// rows matching a compliance_status. Used by
+	// handleComplianceSummary for the compliant / non_compliant /
+	// unknown tallies -- the source had three literal-status COUNT
+	// queries; passing status as a parameter collapses them
+	// (parameter-substitution-only).
+	CountPostureReportsByStatus(ctx context.Context, status string) (int, error)
+
+	// CountAgentConfigurations returns COUNT(*) of agent_configurations.
+	// Used by handleComplianceSummary as the total-agents denominator
+	// (agents with no posture report at all count toward "unknown").
+	// Lives here because the compliance summary owns the cross-table
+	// read; it is a trivial whole-table count with no agent-domain
+	// coupling.
+	CountAgentConfigurations(ctx context.Context) (int, error)
 }

@@ -41,8 +41,8 @@ DELETE	/api/v1/overlay/routing/bypass-networks/{networkId}	authMiddleware.Requir
 DELETE	/api/v1/overlay/routing/peer/{peerId}/bypass-networks	authMiddleware.RequireAdmin(g.HandleDeletePeerBypassNetwork)	cmd/gateway/overlay_client_routing_api.go:53
 DELETE	/api/v1/overlay/shield-links/{id}	authMiddleware.RequireAdmin(g.HandleDeleteShieldProviderLink)	cmd/gateway/shield_provider_link_api.go:1059
 DELETE	/api/v1/peers/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleDeletePeer))))	cmd/gateway/gateway_core_routes_admin.go:243
-DELETE	/api/v1/posture/policies/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeletePolicy))	cmd/gateway/posture_policy_api.go:31
-DELETE	/api/v1/posture/policies/{id}/rules/{rule_id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeletePolicyRule))	cmd/gateway/posture_policy_api.go:36
+DELETE	/api/v1/posture/policies/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeletePolicy))	cmd/gateway/posture_policy_api.go:32
+DELETE	/api/v1/posture/policies/{id}/rules/{rule_id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeletePolicyRule))	cmd/gateway/posture_policy_api.go:37
 DELETE	/api/v1/self/devices/{id}	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfDeleteDevice))	cmd/gateway/user_selfservice_routes.go:33
 DELETE	/api/v1/self/sessions/{id}	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfRevokeSession))	cmd/gateway/user_selfservice_routes.go:41
 DELETE	/api/v1/site-to-site/links/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeleteLink))	cmd/gateway/site_to_site_wizard_api.go:32
@@ -326,12 +326,12 @@ GET	/api/v1/overlay/shield-links	authMiddleware.RequireAdmin(g.HandleListShieldP
 GET	/api/v1/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetPeers))))	cmd/gateway/gateway_core_routes_admin.go:227
 GET	/api/v1/peers/geo-graph	authMiddleware.RequireAdmin(g.HandlePeersGeoGraph)	cmd/gateway/peers_geo_api.go:60
 GET	/api/v1/peers/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetPeer))))	cmd/gateway/gateway_core_routes_admin.go:233
-GET	/api/v1/posture/compliance/summary	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleComplianceSummary))	cmd/gateway/posture_policy_api.go:43
-GET	/api/v1/posture/policies	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListPolicies))	cmd/gateway/posture_policy_api.go:27
-GET	/api/v1/posture/policies/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetPolicy))	cmd/gateway/posture_policy_api.go:29
-GET	/api/v1/posture/policies/{id}/rules	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListPolicyRules))	cmd/gateway/posture_policy_api.go:34
-GET	/api/v1/posture/reports	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListReports))	cmd/gateway/posture_policy_api.go:39
-GET	/api/v1/posture/reports/{agent_id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetAgentReport))	cmd/gateway/posture_policy_api.go:40
+GET	/api/v1/posture/compliance/summary	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleComplianceSummary))	cmd/gateway/posture_policy_api.go:44
+GET	/api/v1/posture/policies	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListPolicies))	cmd/gateway/posture_policy_api.go:28
+GET	/api/v1/posture/policies/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetPolicy))	cmd/gateway/posture_policy_api.go:30
+GET	/api/v1/posture/policies/{id}/rules	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListPolicyRules))	cmd/gateway/posture_policy_api.go:35
+GET	/api/v1/posture/reports	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListReports))	cmd/gateway/posture_policy_api.go:40
+GET	/api/v1/posture/reports/{agent_id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetAgentReport))	cmd/gateway/posture_policy_api.go:41
 GET	/api/v1/retention/overview	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(retentionHandler.HandleGetStorageOverview))))	cmd/gateway/gateway_core_routes_admin.go:318
 GET	/api/v1/retention/policies	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(retentionHandler.HandleGetRetentionPolicies))))	cmd/gateway/gateway_core_routes_admin.go:300
 GET	/api/v1/retention/storage	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(retentionHandler.HandleGetStorageUsage))))	cmd/gateway/gateway_core_routes_admin.go:312
@@ -1386,9 +1386,9 @@ POST	/api/v1/overlay/sync-status	authChain(api.HandleSyncOverlayStatus)	cmd/gate
 POST	/api/v1/peers/clone-move/execute	authMiddleware.CORSMiddleware( authMiddleware.RequireAdmin(g.HandlePeerCloneMoveExecute))	cmd/gateway/peer_clone_move_routes.go:13
 POST	/api/v1/peers/clone-move/preview	authMiddleware.CORSMiddleware( authMiddleware.RequireAdmin(g.HandlePeerCloneMovePreview))	cmd/gateway/peer_clone_move_routes.go:8
 POST	/api/v1/peers/sync	authMiddleware.CORSMiddleware( authMiddleware.RequireAdmin(g.HandlePeerSync))	cmd/gateway/peer_sync_routes.go:9
-POST	/api/v1/posture/check/{agent_id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleTriggerPostureCheck))	cmd/gateway/posture_policy_api.go:46
-POST	/api/v1/posture/policies	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleCreatePolicy))	cmd/gateway/posture_policy_api.go:28
-POST	/api/v1/posture/policies/{id}/rules	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleAddPolicyRule))	cmd/gateway/posture_policy_api.go:35
+POST	/api/v1/posture/check/{agent_id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleTriggerPostureCheck))	cmd/gateway/posture_policy_api.go:47
+POST	/api/v1/posture/policies	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleCreatePolicy))	cmd/gateway/posture_policy_api.go:29
+POST	/api/v1/posture/policies/{id}/rules	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleAddPolicyRule))	cmd/gateway/posture_policy_api.go:36
 POST	/api/v1/security/generate-password	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.GeneratePassword))))	cmd/gateway/security_rotation_api_routes.go:34
 POST	/api/v1/security/rotate/database-password	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.RotateDatabasePassword))))	cmd/gateway/security_rotation_api_routes.go:13
 POST	/api/v1/security/rotate/jwt-secret	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.RotateJWTSecret))))	cmd/gateway/security_rotation_api_routes.go:20
@@ -1528,8 +1528,8 @@ PUT	/api/v1/overlay/routing/peer/{peerId}/geo	authMiddleware.RequireAdmin(g.Hand
 PUT	/api/v1/overlay/routing/peer/{peerId}/round-robin	authMiddleware.RequireAdmin(g.HandleSetRoundRobin)	cmd/gateway/overlay_client_routing_api.go:37
 PUT	/api/v1/peers/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleUpdatePeer))))	cmd/gateway/gateway_core_routes_admin.go:238
 PUT	/api/v1/peers/{id:[0-9]+}/rename	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleRenamePeer))))	cmd/gateway/gateway_core_routes_admin.go:250
-PUT	/api/v1/posture/config/interval	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSetPostureInterval))	cmd/gateway/posture_policy_api.go:49
-PUT	/api/v1/posture/policies/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleUpdatePolicy))	cmd/gateway/posture_policy_api.go:30
+PUT	/api/v1/posture/config/interval	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSetPostureInterval))	cmd/gateway/posture_policy_api.go:50
+PUT	/api/v1/posture/policies/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleUpdatePolicy))	cmd/gateway/posture_policy_api.go:31
 PUT	/api/v1/retention/policies	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(retentionHandler.HandleUpdateRetentionPolicy))))	cmd/gateway/gateway_core_routes_admin.go:306
 PUT	/api/v1/self/password	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfChangePassword))	cmd/gateway/user_selfservice_routes.go:22
 PUT	/api/v1/self/profile	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfUpdateProfile))	cmd/gateway/user_selfservice_routes.go:17
