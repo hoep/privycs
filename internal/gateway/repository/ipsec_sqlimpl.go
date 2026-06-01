@@ -2318,3 +2318,90 @@ func (r *IPSecSQL) IncrementAndReturnCASerial(ctx context.Context, caID int) (in
 		caID).Scan(&serial)
 	return serial, err
 }
+
+// --- Clone/move + cross-agent secret migration (peer_clone_move_ipsec.go) ---
+
+// LoadConnectionForCloneRow -- loadIPSecConnection. SQL preserved verbatim.
+func (r *IPSecSQL) LoadConnectionForCloneRow(ctx context.Context, connID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT c.id, c.connection_name, c.interface_id, i.interface_name, i.agent_id,
+			COALESCE(c.remote_id, ''), COALESCE(c.remote_id_type, 'keyid'),
+			COALESCE(c.remote_address, ''), COALESCE(c.remote_port, 500),
+			COALESCE(c.local_ts, ''), COALESCE(c.remote_ts, ''),
+			COALESCE(c.connection_type, 'tunnel'),
+			COALESCE(c.start_action, 'none'), COALESCE(c.close_action, 'none'), COALESCE(c.dpd_action, 'clear'),
+			COALESCE(c.auth_method, 'pubkey'), COALESCE(c.remote_cert_id, 0),
+			COALESCE(c.psk_encrypted, ''), COALESCE(c.eap_identity, ''), COALESCE(c.eap_password_encrypted, ''),
+			COALESCE(c.virtual_ip, ''), COALESCE(c.virtual_ip_ipv6, ''),
+			COALESCE(c.request_virtual_ip, false),
+			c.user_id, COALESCE(c.peer_networks, ''),
+			COALESCE(i.interface_role, 'server')
+		FROM ipsec_connections c
+		JOIN ipsec_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1`, connID)
+}
+
+// InsertClonedConnectionRow -- processOneIPSecConnection insert. SQL
+// preserved verbatim (RETURNING id; 22 values variadic).
+func (r *IPSecSQL) InsertClonedConnectionRow(ctx context.Context, args ...interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_connections
+			(interface_id, connection_name, remote_id, remote_id_type, remote_address, remote_port,
+			 local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
+			 auth_method, remote_cert_id, psk_encrypted, eap_identity, eap_password_encrypted,
+			 virtual_ip, virtual_ip_ipv6, request_virtual_ip, user_id, peer_networks,
+			 created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		RETURNING id`, args...)
+}
+
+// CopyConnectionBypassNetworks -- processOneIPSecConnection bypass copy. SQL
+// preserved verbatim.
+func (r *IPSecSQL) CopyConnectionBypassNetworks(ctx context.Context, newConnID, srcConnID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO ipsec_bypass_networks (connection_id, network, description, enabled, priority, created_at, updated_at)
+		SELECT $1, network, description, enabled, priority, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM ipsec_bypass_networks WHERE connection_id = $2
+		ON CONFLICT DO NOTHING`, newConnID, srcConnID)
+	return err
+}
+
+// GetConnectionRoutingRuleRow -- copyIPSecRoutingRule select. SQL preserved
+// verbatim.
+func (r *IPSecSQL) GetConnectionRoutingRuleRow(ctx context.Context, srcConnID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(routing_policy, 'geo_nearest'), COALESCE(round_robin_region, ''),
+			COALESCE(round_robin_interval_seconds, 300),
+			COALESCE(client_protocol, 'ipsec'), COALESCE(exit_protocol, 'wireguard'),
+			COALESCE(protocol_preference, 'any')
+		FROM peer_routing_rules WHERE ipsec_connection_id = $1 AND enabled = true LIMIT 1`, srcConnID)
+}
+
+// InsertConnectionRoutingRule -- copyIPSecRoutingRule insert. SQL preserved
+// verbatim (ON CONFLICT DO NOTHING; 8 values variadic).
+func (r *IPSecSQL) InsertConnectionRoutingRule(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules
+			(server_interface_id, ipsec_connection_id, routing_policy, round_robin_region,
+			 round_robin_interval_seconds, client_protocol, exit_protocol, protocol_preference,
+			 enabled, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		ON CONFLICT DO NOTHING`, args...)
+	return err
+}
+
+// ListConnectionSecretsRows -- reEncryptIPSecConnectionSecretsForAgent
+// connection list. SQL preserved verbatim. Blobs only -- no decryption.
+func (r *IPSecSQL) ListConnectionSecretsRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx,
+		`SELECT id, COALESCE(psk_encrypted, ''), COALESCE(eap_password_encrypted, '')
+		   FROM ipsec_connections WHERE interface_id = $1`, interfaceID)
+}
+
+// ListEAPUserSecretsRows -- reEncryptIPSecConnectionSecretsForAgent EAP-user
+// list. SQL preserved verbatim. Blobs only -- no decryption.
+func (r *IPSecSQL) ListEAPUserSecretsRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx,
+		`SELECT id, COALESCE(password_encrypted, '')
+		   FROM ipsec_eap_users WHERE interface_id = $1`, interfaceID)
+}

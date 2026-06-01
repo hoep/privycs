@@ -992,6 +992,44 @@ type IPSecRepository interface {
 	// stamps updated_at = NOW(), and returns the post-increment
 	// value via UPDATE ... RETURNING.
 	IncrementAndReturnCASerial(ctx context.Context, caID int) (int64, error)
+
+	// --- Clone/move + cross-agent secret migration (peer_clone_move_ipsec.go) ---
+
+	// LoadConnectionForCloneRow returns the full ipsec_connections row
+	// (joined to ipsec_interfaces for name/agent/role) used to seed a
+	// clone/move (Pattern-D row-handoff; scan target ipsecConnectionSource
+	// lives in package main). The psk_encrypted / eap_password_encrypted
+	// columns are carried as opaque blobs -- the repository never decrypts.
+	LoadConnectionForCloneRow(ctx context.Context, connID int) *sql.Row
+
+	// InsertClonedConnectionRow inserts a cloned ipsec_connections row and
+	// returns its id (Pattern-D RETURNING; 22 values variadic). Encrypted
+	// secrets pass through as opaque blobs.
+	InsertClonedConnectionRow(ctx context.Context, args ...interface{}) *sql.Row
+
+	// CopyConnectionBypassNetworks copies ipsec_bypass_networks rows from a
+	// source connection to a new connection (INSERT ... SELECT ... ON
+	// CONFLICT DO NOTHING).
+	CopyConnectionBypassNetworks(ctx context.Context, newConnID, srcConnID int) error
+
+	// GetConnectionRoutingRuleRow returns the active peer_routing_rules row
+	// for a source connection (Pattern-D row-handoff).
+	GetConnectionRoutingRuleRow(ctx context.Context, srcConnID int) *sql.Row
+
+	// InsertConnectionRoutingRule inserts a copied peer_routing_rules row
+	// for the clone (INSERT ... ON CONFLICT DO NOTHING; 8 values variadic).
+	InsertConnectionRoutingRule(ctx context.Context, args ...interface{}) error
+
+	// ListConnectionSecretsRows returns (id, psk_encrypted,
+	// eap_password_encrypted) for every connection on an interface, used by
+	// the cross-agent re-seal pass (Pattern-D rows-handoff). Blobs only --
+	// re-encryption happens in the service.
+	ListConnectionSecretsRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
+
+	// ListEAPUserSecretsRows returns (id, password_encrypted) for every
+	// ipsec_eap_users row on an interface, used by the cross-agent re-seal
+	// pass (Pattern-D rows-handoff). Blobs only.
+	ListEAPUserSecretsRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
 }
 
 // IPSecCAListFilter carries the optional filter for

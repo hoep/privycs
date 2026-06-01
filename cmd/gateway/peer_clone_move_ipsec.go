@@ -125,15 +125,7 @@ func (g *Gateway) processOneIPSecConnection(
 	}
 
 	var newConnID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO ipsec_connections
-			(interface_id, connection_name, remote_id, remote_id_type, remote_address, remote_port,
-			 local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
-			 auth_method, remote_cert_id, psk_encrypted, eap_identity, eap_password_encrypted,
-			 virtual_ip, virtual_ip_ipv6, request_virtual_ip, user_id, peer_networks,
-			 created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-		RETURNING id`,
+	err = repository.NewIPSecSQL(db).InsertClonedConnectionRow(ctx,
 		target.ID, src.ConnectionName, src.RemoteID, src.RemoteIDType, src.RemoteAddress, src.RemotePort,
 		src.LocalTS, src.RemoteTS, src.ConnectionType, src.StartAction, src.CloseAction, src.DPDAction,
 		src.AuthMethod, newRemoteCertID, newPSK, src.EAPIdentity, newEAPPwd,
@@ -153,11 +145,7 @@ func (g *Gateway) processOneIPSecConnection(
 	g.copyIPSecRoutingRule(ctx, db, connID, newConnID, target.ID)
 
 	// Copy bypass networks
-	_, _ = db.ExecContext(ctx, `
-		INSERT INTO ipsec_bypass_networks (connection_id, network, description, enabled, priority, created_at, updated_at)
-		SELECT $1, network, description, enabled, priority, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-		FROM ipsec_bypass_networks WHERE connection_id = $2
-		ON CONFLICT DO NOTHING`, newConnID, connID)
+	_ = repository.NewIPSecSQL(db).CopyConnectionBypassNetworks(ctx, newConnID, connID)
 
 	if mode == "move" {
 		g.removeIPSecConnectionFromSource(ctx, db, connID, src)
@@ -170,23 +158,8 @@ func (g *Gateway) processOneIPSecConnection(
 
 func (g *Gateway) loadIPSecConnection(ctx context.Context, db *sql.DB, connID int) (*ipsecConnectionSource, error) {
 	src := &ipsecConnectionSource{}
-	err := db.QueryRowContext(ctx, `
-		SELECT c.id, c.connection_name, c.interface_id, i.interface_name, i.agent_id,
-			COALESCE(c.remote_id, ''), COALESCE(c.remote_id_type, 'keyid'),
-			COALESCE(c.remote_address, ''), COALESCE(c.remote_port, 500),
-			COALESCE(c.local_ts, ''), COALESCE(c.remote_ts, ''),
-			COALESCE(c.connection_type, 'tunnel'),
-			COALESCE(c.start_action, 'none'), COALESCE(c.close_action, 'none'), COALESCE(c.dpd_action, 'clear'),
-			COALESCE(c.auth_method, 'pubkey'), COALESCE(c.remote_cert_id, 0),
-			COALESCE(c.psk_encrypted, ''), COALESCE(c.eap_identity, ''), COALESCE(c.eap_password_encrypted, ''),
-			COALESCE(c.virtual_ip, ''), COALESCE(c.virtual_ip_ipv6, ''),
-			COALESCE(c.request_virtual_ip, false),
-			c.user_id, COALESCE(c.peer_networks, ''),
-			COALESCE(i.interface_role, 'server')
-		FROM ipsec_connections c
-		JOIN ipsec_interfaces i ON c.interface_id = i.id
-		WHERE c.id = $1`, connID,
-	).Scan(&src.ID, &src.ConnectionName, &src.InterfaceID, &src.InterfaceName, &src.AgentID,
+	err := repository.NewIPSecSQL(db).LoadConnectionForCloneRow(ctx, connID).Scan(
+		&src.ID, &src.ConnectionName, &src.InterfaceID, &src.InterfaceName, &src.AgentID,
 		&src.RemoteID, &src.RemoteIDType, &src.RemoteAddress, &src.RemotePort,
 		&src.LocalTS, &src.RemoteTS, &src.ConnectionType,
 		&src.StartAction, &src.CloseAction, &src.DPDAction,
@@ -199,22 +172,11 @@ func (g *Gateway) loadIPSecConnection(ctx context.Context, db *sql.DB, connID in
 func (g *Gateway) copyIPSecRoutingRule(ctx context.Context, db *sql.DB, srcConnID, newConnID, targetInterfaceID int) {
 	var routingPolicy, roundRobinRegion, clientProtocol, exitProtocol, protocolPreference string
 	var roundRobinInterval int
-	err := db.QueryRowContext(ctx, `
-		SELECT COALESCE(routing_policy, 'geo_nearest'), COALESCE(round_robin_region, ''),
-			COALESCE(round_robin_interval_seconds, 300),
-			COALESCE(client_protocol, 'ipsec'), COALESCE(exit_protocol, 'wireguard'),
-			COALESCE(protocol_preference, 'any')
-		FROM peer_routing_rules WHERE ipsec_connection_id = $1 AND enabled = true LIMIT 1`,
-		srcConnID,
-	).Scan(&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference)
+	ipsecRepo := repository.NewIPSecSQL(db)
+	err := ipsecRepo.GetConnectionRoutingRuleRow(ctx, srcConnID).Scan(
+		&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference)
 	if err == nil {
-		_, _ = db.ExecContext(ctx, `
-			INSERT INTO peer_routing_rules
-				(server_interface_id, ipsec_connection_id, routing_policy, round_robin_region,
-				 round_robin_interval_seconds, client_protocol, exit_protocol, protocol_preference,
-				 enabled, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-			ON CONFLICT DO NOTHING`,
+		_ = ipsecRepo.InsertConnectionRoutingRule(ctx,
 			targetInterfaceID, newConnID, routingPolicy, roundRobinRegion,
 			roundRobinInterval, clientProtocol, exitProtocol, protocolPreference)
 		logger.Info("[PeerCloneMove] Copied IPSec routing rule (policy=%s) for connection %d → %d", routingPolicy, srcConnID, newConnID)
@@ -246,9 +208,7 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 	if srcAgentID == tgtAgentID || srcAgentID == "" || tgtAgentID == "" || g.agentKeyManager == nil {
 		return
 	}
-	rows, err := db.QueryContext(ctx,
-		`SELECT id, COALESCE(psk_encrypted, ''), COALESCE(eap_password_encrypted, '')
-		   FROM ipsec_connections WHERE interface_id = $1`, interfaceID)
+	rows, err := repository.NewIPSecSQL(db).ListConnectionSecretsRows(ctx, interfaceID)
 	if err != nil {
 		logger.Warning("[MigrationService] IPSec secret re-encrypt: list connections failed: %v", err)
 		return
@@ -290,9 +250,7 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 	// EAP usernames carry source-agent-sealed blobs the target agent
 	// cannot decrypt -- every EAP-MSCHAPv2/EAP-MD5 login attempt fails
 	// with a generic "credentials invalid" on the agent side.
-	eapRows, err := db.QueryContext(ctx,
-		`SELECT id, COALESCE(password_encrypted, '')
-		   FROM ipsec_eap_users WHERE interface_id = $1`, interfaceID)
+	eapRows, err := repository.NewIPSecSQL(db).ListEAPUserSecretsRows(ctx, interfaceID)
 	if err != nil {
 		logger.Warning("[MigrationService] IPSec EAP user re-encrypt: list users failed: %v", err)
 		return
