@@ -1045,4 +1045,17 @@ type WireGuardRepository interface {
 	// (phase-1 of the two-phase rename). The revert is the existing
 	// RevertPeerPendingRename.
 	MarkPeerPendingRename(ctx context.Context, peerID int) error
+
+	// --- role/mode detection + backfill (interfaces_role_mode_api.go) ---
+
+	// GetInterfaceRoleModeDetailsRow returns (agent_id, interface_name,
+	// listen_port) for mode detection (Pattern-D). interfaceID is the
+	// raw path-var string ($1 is cast by Postgres).
+	GetInterfaceRoleModeDetailsRow(ctx context.Context, interfaceID string) *sql.Row
+	// ListInterfacesMissingRoleModeRows returns interfaces lacking a role or
+	// mode, for the backfill job (Pattern-D). (The per-interface peer-
+	// endpoint count reuses CountPeersWithEndpointRow.)
+	ListInterfacesMissingRoleModeRows(ctx context.Context) (*sql.Rows, error)
+	// SetInterfaceRoleMode writes the detected interface_role + interface_mode.
+	SetInterfaceRoleMode(ctx context.Context, role, mode string, interfaceID int) error
 }

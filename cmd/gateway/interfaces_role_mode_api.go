@@ -67,11 +67,9 @@ func (g *Gateway) HandleDetectInterfaceModeByID(w http.ResponseWriter, r *http.R
 	var listenPort sql.NullInt64
 	var interfaceName, agentID string
 
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-		SELECT agent_id, interface_name, listen_port
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&agentID, &interfaceName, &listenPort)
+	wgRepo := repository.NewWireGuardSQL(g.dbManager.GetDB())
+	err := wgRepo.GetInterfaceRoleModeDetailsRow(r.Context(), interfaceID).
+		Scan(&agentID, &interfaceName, &listenPort)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -86,11 +84,7 @@ func (g *Gateway) HandleDetectInterfaceModeByID(w http.ResponseWriter, r *http.R
 
 	// Check if interface has peers with endpoints
 	var peerCount int
-	err = g.dbManager.GetDB().QueryRowContext(r.Context(), `
-		SELECT COUNT(*)
-		FROM wireguard_peers
-		WHERE interface_id = $1 AND endpoint IS NOT NULL AND endpoint != ''
-	`, interfaceID).Scan(&peerCount)
+	err = wgRepo.CountPeersWithEndpointRow(r.Context(), interfaceID).Scan(&peerCount)
 
 	if err != nil {
 		logger.Error("Failed to count peers: %v", err)
@@ -121,11 +115,8 @@ func (g *Gateway) HandleDetectInterfaceModeByID(w http.ResponseWriter, r *http.R
 // POST /api/v1/interfaces/backfill-role-mode
 func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request) {
 	// Query all interfaces without Role+Mode
-	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), `
-		SELECT id, interface_type, listen_port
-		FROM wireguard_interfaces
-		WHERE interface_role IS NULL OR interface_mode IS NULL
-	`)
+	wgRepo := repository.NewWireGuardSQL(g.dbManager.GetDB())
+	rows, err := wgRepo.ListInterfacesMissingRoleModeRows(r.Context())
 
 	if err != nil {
 		logger.Error("Failed to query interfaces: %v", err)
@@ -154,7 +145,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 
 		// Determine Role based on legacy InterfaceType
 		// IMPORTANT: Skip interfaces that already have overlay roles set
-		existingRole, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceRoleRaw(r.Context(), interfaceID)
+		existingRole, _ := wgRepo.GetInterfaceRoleRaw(r.Context(), interfaceID)
 
 		// Don't overwrite overlay_clients or overlay_providers roles
 		if existingRole.Valid && (existingRole.String == "overlay_clients" || existingRole.String == "overlay_providers" || existingRole.String == "overlay") {
@@ -182,11 +173,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 
 		// Count peers with endpoints
 		var peerCount int
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT COUNT(*)
-			FROM wireguard_peers
-			WHERE interface_id = $1 AND endpoint IS NOT NULL AND endpoint != ''
-		`, interfaceID).Scan(&peerCount)
+		err := wgRepo.CountPeersWithEndpointRow(r.Context(), interfaceID).Scan(&peerCount)
 
 		if err != nil {
 			logger.Error("Failed to count peers for interface %d: %v", interfaceID, err)
@@ -198,11 +185,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 		mode := detectInterfaceMode(port, hasEndpoints)
 
 		// Update interface with detected Role+Mode
-		_, err = g.dbManager.GetDB().ExecContext(r.Context(), `
-			UPDATE wireguard_interfaces
-			SET interface_role = $1, interface_mode = $2, updated_at = CURRENT_TIMESTAMP
-			WHERE id = $3
-		`, role, mode, interfaceID)
+		err = wgRepo.SetInterfaceRoleMode(r.Context(), role, mode, interfaceID)
 
 		if err != nil {
 			logger.Error("Failed to update interface %d: %v", interfaceID, err)

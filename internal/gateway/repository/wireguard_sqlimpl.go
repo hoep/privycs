@@ -2579,6 +2579,36 @@ func (r *WireGuardSQL) MarkPeerPendingRename(ctx context.Context, peerID int) er
 	return err
 }
 
+// GetInterfaceRoleModeDetailsRow -- HandleDetectInterfaceModeByID lookup. SQL
+// preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceRoleModeDetailsRow(ctx context.Context, interfaceID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT agent_id, interface_name, listen_port
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, interfaceID)
+}
+
+// ListInterfacesMissingRoleModeRows -- HandleBackfillRoleMode. SQL preserved
+// verbatim.
+func (r *WireGuardSQL) ListInterfacesMissingRoleModeRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, interface_type, listen_port
+		FROM wireguard_interfaces
+		WHERE interface_role IS NULL OR interface_mode IS NULL
+	`)
+}
+
+// SetInterfaceRoleMode -- HandleBackfillRoleMode update. SQL preserved verbatim.
+func (r *WireGuardSQL) SetInterfaceRoleMode(ctx context.Context, role, mode string, interfaceID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_interfaces
+		SET interface_role = $1, interface_mode = $2, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $3
+	`, role, mode, interfaceID)
+	return err
+}
+
 // RevertPeerInConfigFile is the add rollback: revert the optimistic
 // in_config_file = true after an agent add failure. SQL preserved verbatim.
 func (r *WireGuardSQL) RevertPeerInConfigFile(ctx context.Context, peerID int) error {
