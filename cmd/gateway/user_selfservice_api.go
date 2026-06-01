@@ -58,12 +58,7 @@ func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	db := g.connectionPool.GetDB()
-	_, err := db.ExecContext(r.Context(), `UPDATE users SET first_name = COALESCE(NULLIF($1, ''), first_name),
-		last_name = COALESCE(NULLIF($2, ''), last_name),
-		email = COALESCE(NULLIF($3, ''), email),
-		updated_at = CURRENT_TIMESTAMP WHERE id = $4`,
-		req.FirstName, req.LastName, req.Email, claims.UserID)
+	err := repository.NewSelfServiceSQL(g.connectionPool.GetDB()).UpdateOwnProfile(r.Context(), req.FirstName, req.LastName, req.Email, claims.UserID)
 	if err != nil {
 		logger.Info("[SelfService] Failed to update profile for %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update profile", nil)
@@ -121,9 +116,7 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	db := g.connectionPool.GetDB()
-	_, err = db.ExecContext(r.Context(), `UPDATE users SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-		hashedPassword, claims.UserID)
+	err = repository.NewSelfServiceSQL(g.connectionPool.GetDB()).UpdateOwnPassword(r.Context(), hashedPassword, claims.UserID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to update password", nil)
 		return
@@ -141,17 +134,11 @@ func (g *Gateway) HandleSelfDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	db := g.connectionPool.GetDB()
+	ss := repository.NewSelfServiceSQL(g.connectionPool.GetDB())
 	devices := make([]map[string]interface{}, 0)
 
 	// WireGuard peers owned by this user
-	rows, err := db.QueryContext(r.Context(), `
-		SELECT wp.id, wp.peer_name, wp.public_key, wp.allowed_ips, wp.is_connected,
-			wp.last_handshake, wi.interface_name, wi.agent_id
-		FROM wireguard_peers wp
-		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wp.user_id = $1
-		ORDER BY wp.peer_name`, claims.UserID)
+	rows, err := ss.ListOwnWireGuardDevicesRows(r.Context(), claims.UserID)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -177,13 +164,7 @@ func (g *Gateway) HandleSelfDevices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// IPSec connections owned by this user
-	ipsecRows, err := db.QueryContext(r.Context(), `
-		SELECT ic.id, ic.connection_name, ic.is_connected, ic.virtual_ip,
-			ii.interface_name, ii.agent_id
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.user_id = $1
-		ORDER BY ic.connection_name`, claims.UserID)
+	ipsecRows, err := ss.ListOwnIPSecDevicesRows(r.Context(), claims.UserID)
 	if err == nil {
 		defer ipsecRows.Close()
 		for ipsecRows.Next() {
@@ -271,12 +252,7 @@ func (g *Gateway) HandleSelfSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	db := g.connectionPool.GetDB()
-	rows, err := db.QueryContext(r.Context(), `
-		SELECT id, ip_address, user_agent, created_at, last_activity
-		FROM user_sessions
-		WHERE user_id = $1 AND revoked = false
-		ORDER BY last_activity DESC`, claims.UserID)
+	rows, err := repository.NewSelfServiceSQL(g.connectionPool.GetDB()).ListOwnSessionsRows(r.Context(), claims.UserID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to load sessions", nil)
 		return
@@ -317,14 +293,11 @@ func (g *Gateway) HandleSelfRevokeSession(w http.ResponseWriter, r *http.Request
 	vars := mux.Vars(r)
 	sessionID := vars["id"]
 
-	db := g.connectionPool.GetDB()
-	result, err := db.ExecContext(r.Context(), `UPDATE user_sessions SET revoked = true, revoked_at = CURRENT_TIMESTAMP
-		WHERE (id::text = $1 OR session_token = $1) AND user_id = $2`, sessionID, claims.UserID)
+	rows, err := repository.NewSelfServiceSQL(g.connectionPool.GetDB()).RevokeOwnSession(r.Context(), sessionID, claims.UserID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to revoke session", nil)
 		return
 	}
-	rows, _ := result.RowsAffected()
 	if rows == 0 {
 		respondWithError(w, http.StatusNotFound, "Session not found", nil)
 		return
@@ -349,7 +322,7 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	db := g.connectionPool.GetDB()
+	ss := repository.NewSelfServiceSQL(g.connectionPool.GetDB())
 
 	// Get peer details (only if owned by this user)
 	var peerName, allowedIPs, interfaceName, agentID string
@@ -357,14 +330,7 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 	var listenPort sql.NullInt64
 	var peerAddress sql.NullString
 
-	err = db.QueryRowContext(r.Context(), `
-		SELECT wp.peer_name, wp.private_key_encrypted, wp.preshared_key_encrypted,
-			wp.allowed_ips, wp.allowed_ips,
-			wi.interface_name, wi.agent_id, wi.dns, wi.listen_port, wi.address,
-			(SELECT ac.agent_hostname FROM agent_configurations ac WHERE ac.agent_id = wi.agent_id LIMIT 1)
-		FROM wireguard_peers wp
-		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wp.id = $1 AND wp.user_id = $2`, deviceID, claims.UserID).Scan(
+	err = ss.GetOwnPeerConfigRow(r.Context(), deviceID, claims.UserID).Scan(
 		&peerName, &privateKeyEnc, &presharedKeyEnc,
 		&allowedIPs, &allowedIPs,
 		&interfaceName, &agentID, &dns, &listenPort, &peerAddress,
@@ -405,8 +371,7 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 	config += fmt.Sprintf("\n[Peer]\n# %s\n", interfaceName)
 	// Get server public key
 	var serverPubKey string
-	if err := db.QueryRowContext(r.Context(), `SELECT public_key FROM wireguard_interfaces WHERE interface_name = $1 AND agent_id = $2`,
-		interfaceName, agentID).Scan(&serverPubKey); err == nil {
+	if err := ss.GetServerPublicKeyRow(r.Context(), interfaceName, agentID).Scan(&serverPubKey); err == nil {
 		config += fmt.Sprintf("PublicKey = %s\n", serverPubKey)
 	}
 	// Add preshared key if available
