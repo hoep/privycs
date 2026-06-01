@@ -249,6 +249,64 @@ type OverlayRoutingRepository interface {
 	// interface_role='overlay_providers' (non-empty agent). Used by
 	// HandleSyncOverlayStatus.
 	ListOverlayProviderAgentIDsRows(ctx context.Context) (*sql.Rows, error)
+
+	// ---- overlay_exit_assignment_api.go (Phase 2.33) ----
+
+	// ListExitAssignmentsRows returns *sql.Rows for the 18-col exit-
+	// assignment projection (overlay_provider_interface_exits with
+	// CASE/LEFT-JOIN enrichment across WG/OpenVPN/IPSec interfaces and
+	// WG/OpenVPN exits). The onlyEnabled / onlyHealthy bools gate
+	// optional WHERE predicates via the ($N = false OR ...) idiom.
+	// Pattern-D row-handoff.
+	ListExitAssignmentsRows(ctx context.Context, interfaceID int, interfaceVPNType string, onlyEnabled, onlyHealthy bool) (*sql.Rows, error)
+
+	// WGOverlayInterfaceExists / OpenVPNOverlayInterfaceExists return
+	// whether an overlay (providers or clients role) interface exists,
+	// via SELECT EXISTS. Used by HandleCreateExitAssignment validation.
+	WGOverlayInterfaceExists(ctx context.Context, interfaceID int) (bool, error)
+	OpenVPNOverlayInterfaceExists(ctx context.Context, interfaceID int) (bool, error)
+
+	// WGOverlayExitExists / OpenVPNOverlayExitExists return whether the
+	// exit referenced in an assignment exists. WG exits are
+	// wireguard_peers on overlay_providers interfaces; OpenVPN exits
+	// are openvpn_overlay_exits rows. exitID is a VARCHAR(36) string.
+	WGOverlayExitExists(ctx context.Context, exitID string) (bool, error)
+	OpenVPNOverlayExitExists(ctx context.Context, exitID string) (bool, error)
+
+	// InsertExitAssignmentRow returns *sql.Row from
+	// INSERT INTO overlay_provider_interface_exits (...) RETURNING id.
+	InsertExitAssignmentRow(ctx context.Context, interfaceID int, interfaceVPNType, exitID, exitVPNType string, priority, weight int, enabled bool, notes string, createdBy interface{}) *sql.Row
+
+	// ExitAssignmentExists returns whether an
+	// overlay_provider_interface_exits row exists by id. Used by
+	// HandleUpdateExitAssignment.
+	ExitAssignmentExists(ctx context.Context, id int) (bool, error)
+
+	// UpdateExitAssignment runs the COALESCE-guarded partial update of
+	// priority/weight/enabled/notes on an assignment. The four values
+	// are interface{} (nil-coalescing) to mirror the source's
+	// exitAssignmentNullIfZero / NullIfEmpty pattern.
+	UpdateExitAssignment(ctx context.Context, priority, weight, enabled, notes interface{}, id int) error
+
+	// DeleteExitAssignment removes an overlay_provider_interface_exits
+	// row. Returns rowsAffected for the 404 check.
+	DeleteExitAssignment(ctx context.Context, id int) (int64, error)
+
+	// ListInterfacesForExitRows returns *sql.Rows with the 8-col
+	// interfaces-for-an-exit projection. Used by HandleGetInterfacesForExit.
+	ListInterfacesForExitRows(ctx context.Context, exitID, exitVPNType string) (*sql.Rows, error)
+
+	// ListAvailableWGExitsRows returns *sql.Rows with the 8-col
+	// available-WireGuard-exits projection (wireguard_peers on
+	// overlay_providers interfaces). agentID is an optional filter
+	// (empty = all agents). Used by HandleGetAvailableExits.
+	ListAvailableWGExitsRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
+	// ListAvailableOpenVPNExitsRows returns *sql.Rows with the 8-col
+	// available-OpenVPN-exits projection (openvpn_overlay_exits).
+	// agentID is an optional filter that, when set, adds a JOIN to
+	// openvpn_overlay_providers. Used by HandleGetAvailableExits.
+	ListAvailableOpenVPNExitsRows(ctx context.Context, agentID string) (*sql.Rows, error)
 }
 
 // ProviderPeerListFilter carries the optional URL filters for

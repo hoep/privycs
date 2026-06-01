@@ -812,3 +812,222 @@ func (r *OverlayRoutingSQL) ListOverlayProviderAgentIDsRows(ctx context.Context)
 		  AND i.agent_id != ''
 	`)
 }
+
+// ---- overlay_exit_assignment_api.go (Phase 2.33) ----
+
+// ListExitAssignmentsRows migrated from
+// cmd/gateway/overlay_exit_assignment_api.go's HandleGetExitAssignments.
+// SQL preserved verbatim including the CASE-projected enrichment,
+// the id::VARCHAR(36) exit joins, and the ($N = false OR ...) optional
+// filters.
+func (r *OverlayRoutingSQL) ListExitAssignmentsRows(ctx context.Context, interfaceID int, interfaceVPNType string, onlyEnabled, onlyHealthy bool) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			a.id, a.interface_id, a.interface_vpn_type, a.exit_id, a.exit_vpn_type,
+			a.priority, a.weight, a.enabled, a.notes, a.created_at, a.updated_at,
+			CASE
+				WHEN a.interface_vpn_type = 'wireguard' THEN wi.interface_name
+				WHEN a.interface_vpn_type = 'openvpn' THEN oi.interface_name
+				WHEN a.interface_vpn_type = 'ipsec' THEN ii.interface_name
+			END AS interface_name,
+			CASE
+				WHEN a.interface_vpn_type = 'wireguard' THEN wi.agent_id
+				WHEN a.interface_vpn_type = 'openvpn' THEN oi.agent_id
+				WHEN a.interface_vpn_type = 'ipsec' THEN ii.agent_id
+			END AS agent_id,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.peer_name
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.exit_name
+			END AS exit_name,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wp.provider_country_code, wp.country_code)
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.country_code
+			END AS country_code,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.endpoint
+				WHEN a.exit_vpn_type = 'openvpn' THEN CONCAT(oe.server_hostname, ':', oe.port)
+			END AS endpoint,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.health_status
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.health_status
+			END AS health_status,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.latency_ms
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.latency_ms
+			END AS latency_ms
+		FROM overlay_provider_interface_exits a
+		LEFT JOIN wireguard_interfaces wi ON a.interface_vpn_type = 'wireguard' AND a.interface_id = wi.id
+		LEFT JOIN openvpn_interfaces oi ON a.interface_vpn_type = 'openvpn' AND a.interface_id = oi.id
+		LEFT JOIN ipsec_interfaces ii ON a.interface_vpn_type = 'ipsec' AND a.interface_id = ii.id
+		LEFT JOIN wireguard_peers wp ON a.exit_vpn_type = 'wireguard' AND a.exit_id = wp.id::VARCHAR(36)
+		LEFT JOIN openvpn_overlay_exits oe ON a.exit_vpn_type = 'openvpn' AND a.exit_id = oe.id::VARCHAR(36)
+		WHERE a.interface_id = $1 AND a.interface_vpn_type = $2
+		  AND ($3 = false OR a.enabled = true)
+		  AND ($4 = false OR (
+		      (a.exit_vpn_type = 'wireguard' AND wp.health_status = 'healthy') OR
+		      (a.exit_vpn_type = 'openvpn' AND oe.health_status = 'healthy')
+		  ))
+		ORDER BY a.priority ASC, a.weight DESC
+	`, interfaceID, interfaceVPNType, onlyEnabled, onlyHealthy)
+}
+
+// WGOverlayInterfaceExists migrated from
+// cmd/gateway/overlay_exit_assignment_api.go. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) WGOverlayInterfaceExists(ctx context.Context, interfaceID int) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM wireguard_interfaces WHERE id = $1 AND interface_role IN ('overlay_providers', 'overlay_clients'))`,
+		interfaceID).Scan(&exists)
+	return exists, err
+}
+
+// OpenVPNOverlayInterfaceExists migrated from
+// cmd/gateway/overlay_exit_assignment_api.go. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) OpenVPNOverlayInterfaceExists(ctx context.Context, interfaceID int) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM openvpn_interfaces WHERE id = $1 AND interface_role IN ('overlay_providers', 'overlay_clients'))`,
+		interfaceID).Scan(&exists)
+	return exists, err
+}
+
+// WGOverlayExitExists migrated from
+// cmd/gateway/overlay_exit_assignment_api.go. SQL preserved verbatim
+// including the id::VARCHAR(36) cast and the overlay_providers JOIN.
+func (r *OverlayRoutingSQL) WGOverlayExitExists(ctx context.Context, exitID string) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			WHERE p.id::VARCHAR(36) = $1
+			  AND i.interface_role = 'overlay_providers'
+		)
+	`, exitID).Scan(&exists)
+	return exists, err
+}
+
+// OpenVPNOverlayExitExists migrated from
+// cmd/gateway/overlay_exit_assignment_api.go. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) OpenVPNOverlayExitExists(ctx context.Context, exitID string) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM openvpn_overlay_exits WHERE id::VARCHAR(36) = $1)`,
+		exitID).Scan(&exists)
+	return exists, err
+}
+
+// InsertExitAssignmentRow migrated from
+// cmd/gateway/overlay_exit_assignment_api.go's HandleCreateExitAssignment.
+// SQL preserved verbatim.
+func (r *OverlayRoutingSQL) InsertExitAssignmentRow(ctx context.Context, interfaceID int, interfaceVPNType, exitID, exitVPNType string, priority, weight int, enabled bool, notes string, createdBy interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO overlay_provider_interface_exits
+		(interface_id, interface_vpn_type, exit_id, exit_vpn_type, priority, weight, enabled, notes, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		RETURNING id
+	`, interfaceID, interfaceVPNType, exitID, exitVPNType, priority, weight, enabled, notes, createdBy)
+}
+
+// ExitAssignmentExists migrated from
+// cmd/gateway/overlay_exit_assignment_api.go. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) ExitAssignmentExists(ctx context.Context, id int) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM overlay_provider_interface_exits WHERE id = $1)`,
+		id).Scan(&exists)
+	return exists, err
+}
+
+// UpdateExitAssignment migrated from
+// cmd/gateway/overlay_exit_assignment_api.go's HandleUpdateExitAssignment.
+// SQL preserved verbatim including the COALESCE partial-update guards.
+func (r *OverlayRoutingSQL) UpdateExitAssignment(ctx context.Context, priority, weight, enabled, notes interface{}, id int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE overlay_provider_interface_exits
+		SET priority = COALESCE($1, priority),
+		    weight = COALESCE($2, weight),
+		    enabled = COALESCE($3, enabled),
+		    notes = COALESCE($4, notes)
+		WHERE id = $5
+	`, priority, weight, enabled, notes, id)
+	return err
+}
+
+// DeleteExitAssignment migrated from
+// cmd/gateway/overlay_exit_assignment_api.go's HandleDeleteExitAssignment.
+// SQL preserved verbatim.
+func (r *OverlayRoutingSQL) DeleteExitAssignment(ctx context.Context, id int) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM overlay_provider_interface_exits WHERE id = $1`, id)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// ListInterfacesForExitRows migrated from
+// cmd/gateway/overlay_exit_assignment_api.go's HandleGetInterfacesForExit.
+// SQL preserved verbatim.
+func (r *OverlayRoutingSQL) ListInterfacesForExitRows(ctx context.Context, exitID, exitVPNType string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			a.id, a.interface_id, a.interface_vpn_type, a.priority, a.weight, a.enabled,
+			CASE
+				WHEN a.interface_vpn_type = 'wireguard' THEN wi.interface_name
+				WHEN a.interface_vpn_type = 'openvpn' THEN oi.interface_name
+			END AS interface_name,
+			CASE
+				WHEN a.interface_vpn_type = 'wireguard' THEN wi.agent_id
+				WHEN a.interface_vpn_type = 'openvpn' THEN oi.agent_id
+			END AS agent_id
+		FROM overlay_provider_interface_exits a
+		LEFT JOIN wireguard_interfaces wi ON a.interface_vpn_type = 'wireguard' AND a.interface_id = wi.id
+		LEFT JOIN openvpn_interfaces oi ON a.interface_vpn_type = 'openvpn' AND a.interface_id = oi.id
+		WHERE a.exit_id = $1 AND a.exit_vpn_type = $2
+		ORDER BY a.interface_vpn_type, interface_name
+	`, exitID, exitVPNType)
+}
+
+// ListAvailableWGExitsRows migrated from
+// cmd/gateway/overlay_exit_assignment_api.go's HandleGetAvailableExits
+// WireGuard branch. SQL preserved verbatim including the optional
+// agent_id filter.
+func (r *OverlayRoutingSQL) ListAvailableWGExitsRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	query := `
+		SELECT p.id::VARCHAR(36), p.peer_name,
+		       COALESCE(p.provider_country_code, p.country_code) AS country_code,
+		       p.provider_city AS city, p.endpoint,
+		       p.health_status, p.latency_ms::INTEGER, p.interface_id
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.interface_role = 'overlay_providers'
+	`
+	var args []interface{}
+	if agentID != "" {
+		query += " AND i.agent_id = $1"
+		args = append(args, agentID)
+	}
+	query += " ORDER BY p.peer_name"
+	return r.db.QueryContext(ctx, query, args...)
+}
+
+// ListAvailableOpenVPNExitsRows migrated from
+// cmd/gateway/overlay_exit_assignment_api.go's HandleGetAvailableExits
+// OpenVPN branch. SQL preserved verbatim including the conditional
+// JOIN to openvpn_overlay_providers when agent_id is set.
+func (r *OverlayRoutingSQL) ListAvailableOpenVPNExitsRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	query := `
+		SELECT e.id::VARCHAR(36), e.exit_name, e.country_code, e.city,
+		       CONCAT(e.server_hostname, ':', e.port) AS endpoint,
+		       e.health_status, e.latency_ms, e.interface_id
+		FROM openvpn_overlay_exits e
+	`
+	var args []interface{}
+	if agentID != "" {
+		query += " JOIN openvpn_overlay_providers p ON e.provider_id = p.id WHERE p.agent_id = $1"
+		args = append(args, agentID)
+	}
+	query += " ORDER BY e.exit_name"
+	return r.db.QueryContext(ctx, query, args...)
+}
