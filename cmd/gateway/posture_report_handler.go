@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"regexp"
 	"strconv"
@@ -87,33 +88,22 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 
 	ctx := context.Background()
 	db := h.gateway.connectionPool.GetDB()
+	postureRepo := repository.NewPostureSQL(db)
 	reportJSON, _ := json.Marshal(reportData)
 
 	// Load previous state for hysteresis, history-delta and cooldown logic.
 	var prevStatus sql.NullString
 	var prevConsecutiveNonCompliant int
 	var prevLastEnforcementAt sql.NullTime
-	_ = db.QueryRowContext(ctx, `
-		SELECT compliance_status, consecutive_non_compliant, last_enforcement_at
-		FROM posture_reports WHERE agent_id = $1
-	`, agent.ID).Scan(&prevStatus, &prevConsecutiveNonCompliant, &prevLastEnforcementAt)
+	_ = postureRepo.GetPostureReportStateRow(ctx, agent.ID).Scan(
+		&prevStatus, &prevConsecutiveNonCompliant, &prevLastEnforcementAt,
+	)
 
 	// Degraded-report branch: accept as signal-of-life, do not evaluate or
 	// enforce. Reset the non-compliant counter so a subsequent good report
 	// starts from zero rather than continuing a stale streak.
 	if degraded, _ := reportData["_degraded"].(bool); degraded {
-		_, err := db.ExecContext(ctx, `
-			INSERT INTO posture_reports
-				(agent_id, report_data, compliance_status, violations, last_checked, updated_at,
-				 consecutive_non_compliant, consecutive_errors)
-			VALUES ($1, $2, 'degraded', '[]', NOW(), NOW(), 0, 1)
-			ON CONFLICT (agent_id) DO UPDATE SET
-				report_data               = EXCLUDED.report_data,
-				last_checked              = NOW(),
-				updated_at                = NOW(),
-				consecutive_non_compliant = 0,
-				consecutive_errors        = posture_reports.consecutive_errors + 1
-		`, agent.ID, reportJSON)
+		err := postureRepo.UpsertDegradedPostureReport(ctx, agent.ID, reportJSON)
 		if err != nil {
 			logger.Info("[PostureReport] Failed to upsert degraded report for %s: %v", agent.ID, err)
 			return
@@ -122,10 +112,7 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 		// legible. We do not write one on every subsequent degraded
 		// report to avoid flooding the table during long load events.
 		if prevStatus.String != "degraded" {
-			_, _ = db.ExecContext(ctx, `
-				INSERT INTO posture_report_history (time, agent_id, compliance_status, violations, report_data)
-				VALUES (NOW(), $1, 'degraded', '[]', $2)
-			`, agent.ID, reportJSON)
+			_ = postureRepo.InsertPostureHistory(ctx, agent.ID, "degraded", []byte("[]"), reportJSON)
 			logger.Info("[PostureReport] Agent %s entered degraded collection state", agent.ID)
 		}
 		return
@@ -174,21 +161,7 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 		lastCompliantArg = nil
 	}
 
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO posture_reports
-			(agent_id, report_data, compliance_status, violations, last_checked, updated_at,
-			 consecutive_non_compliant, consecutive_errors, last_compliant_at)
-		VALUES ($1, $2, $3, $4, NOW(), NOW(), $5, 0, $6)
-		ON CONFLICT (agent_id) DO UPDATE SET
-			report_data               = EXCLUDED.report_data,
-			compliance_status         = EXCLUDED.compliance_status,
-			violations                = EXCLUDED.violations,
-			last_checked              = NOW(),
-			updated_at                = NOW(),
-			consecutive_non_compliant = EXCLUDED.consecutive_non_compliant,
-			consecutive_errors        = 0,
-			last_compliant_at         = COALESCE(EXCLUDED.last_compliant_at, posture_reports.last_compliant_at)
-	`, agent.ID, reportJSON, effectiveStatus, violationsJSON, newConsecutiveNonCompliant, lastCompliantArg)
+	err := postureRepo.UpsertPostureReport(ctx, agent.ID, reportJSON, effectiveStatus, violationsJSON, newConsecutiveNonCompliant, lastCompliantArg)
 	if err != nil {
 		logger.Info("[PostureReport] Failed to upsert posture report for agent %s: %v", agent.ID, err)
 		return
@@ -196,10 +169,7 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 
 	// History on status change (including transitions into/out of degraded).
 	if prevStatus.Valid && prevStatus.String != effectiveStatus {
-		_, hErr := db.ExecContext(ctx, `
-			INSERT INTO posture_report_history (time, agent_id, compliance_status, violations, report_data)
-			VALUES (NOW(), $1, $2, $3, $4)
-		`, agent.ID, effectiveStatus, violationsJSON, reportJSON)
+		hErr := postureRepo.InsertPostureHistory(ctx, agent.ID, effectiveStatus, violationsJSON, reportJSON)
 		if hErr != nil {
 			logger.Info("[PostureReport] Failed to insert posture history for agent %s: %v", agent.ID, hErr)
 		}
@@ -219,9 +189,7 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 		// Still cooling down. Allow lifts (compliant) but suppress new enforcement.
 		if effectiveStatus == "compliant" && prevStatus.String == "non_compliant" {
 			h.liftEnforcement(agent)
-			_, _ = db.ExecContext(ctx,
-				`UPDATE posture_reports SET last_enforcement_at = NOW(), last_enforcement_action = 'none' WHERE agent_id = $1`,
-				agent.ID)
+			_ = postureRepo.SetPostureEnforcement(ctx, agent.ID, "none")
 		} else if effectiveStatus == "non_compliant" {
 			logger.Info("[PostureReport] Agent %s in enforcement cooldown (%.0fs remaining), holding",
 				agent.ID, (postureEnforcementCooldown - time.Since(prevLastEnforcementAt.Time)).Seconds())
@@ -231,14 +199,10 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 
 	if effectiveStatus == "non_compliant" && len(violations) > 0 {
 		action := h.enforceViolations(agent, violations)
-		_, _ = db.ExecContext(ctx,
-			`UPDATE posture_reports SET last_enforcement_at = NOW(), last_enforcement_action = $2 WHERE agent_id = $1`,
-			agent.ID, action)
+		_ = postureRepo.SetPostureEnforcement(ctx, agent.ID, action)
 	} else if effectiveStatus == "compliant" && prevStatus.String == "non_compliant" {
 		h.liftEnforcement(agent)
-		_, _ = db.ExecContext(ctx,
-			`UPDATE posture_reports SET last_enforcement_at = NOW(), last_enforcement_action = 'none' WHERE agent_id = $1`,
-			agent.ID)
+		_ = postureRepo.SetPostureEnforcement(ctx, agent.ID, "none")
 	}
 }
 
@@ -262,12 +226,7 @@ func (h *PostureReportHandler) getActiveRules() []postureRuleEntry {
 	ctx := context.Background()
 	db := h.gateway.connectionPool.GetDB()
 
-	rows, err := db.QueryContext(ctx,
-		`SELECT p.id, p.name, p.action, r.check_type, r.operator, r.expected_value
-		 FROM posture_policies p
-		 JOIN posture_policy_rules r ON r.policy_id = p.id
-		 WHERE p.enabled = true
-		 ORDER BY p.priority DESC`)
+	rows, err := repository.NewPostureSQL(db).ListActivePostureRulesRows(ctx)
 	if err != nil {
 		logger.Info("[PostureReport] Failed to load posture rules: %v", err)
 		return h.cachedRules
