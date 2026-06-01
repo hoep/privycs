@@ -2561,3 +2561,113 @@ func (r *WireGuardSQL) RevertPeerInConfigFile(ctx context.Context, peerID int) e
 	`, peerID)
 	return err
 }
+
+// --- interfaces_handlers_crud.go (Phase 2.49) ---
+
+// GetInterfaceForUpdateRow returns the full pre-update interface
+// projection (HandleUpdateInterface). SQL preserved verbatim (18-col
+// COALESCE projection). Pattern-D row-handoff.
+func (r *WireGuardSQL) GetInterfaceForUpdateRow(ctx context.Context, interfaceID interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `SELECT agent_id, interface_name, private_key_encrypted,
+		 COALESCE(listen_port, 0), COALESCE(mtu, 0), COALESCE(fw_mark, 0),
+		 COALESCE(address, ''), COALESCE(dns, ''), COALESCE(description, ''),
+		 COALESCE(autostart, false),
+		 COALESCE(pre_up, ''), COALESCE(post_up, ''), COALESCE(pre_down, ''), COALESCE(post_down, ''),
+		 COALESCE(interface_role, ''), COALESCE(interface_mode, ''),
+		 overlay_provider_interface_id, COALESCE(overlay_routing_policy, '')
+		 FROM wireguard_interfaces WHERE id = $1`, interfaceID)
+}
+
+// CountPeersWithEndpointRow returns the count of peers on an interface
+// that have a non-empty endpoint (role/mode-change guard). Pattern-D.
+func (r *WireGuardSQL) CountPeersWithEndpointRow(ctx context.Context, interfaceID interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND endpoint IS NOT NULL AND endpoint != ''`,
+		interfaceID)
+}
+
+// GetOverlayProviderInterfaceIDRow returns overlay_provider_interface_id
+// for an interface. Pattern-D.
+func (r *WireGuardSQL) GetOverlayProviderInterfaceIDRow(ctx context.Context, interfaceID interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT overlay_provider_interface_id FROM wireguard_interfaces WHERE id = $1`, interfaceID)
+}
+
+// UpdateInterfaceCrudPartial runs the 12-param HandleUpdateInterface
+// partial UPDATE (COALESCE/NULLIF keep-on-empty). Values variadic. SQL
+// preserved verbatim.
+func (r *WireGuardSQL) UpdateInterfaceCrudPartial(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_interfaces SET
+			description = $1, autostart = $2,
+			overlay_routing_policy = COALESCE(NULLIF($3, ''), overlay_routing_policy),
+			overlay_provider_interface_id = COALESCE($4, overlay_provider_interface_id),
+			interface_type = COALESCE(NULLIF($5, ''), interface_type),
+			interface_role = COALESCE(NULLIF($6, ''), interface_role),
+			interface_mode = COALESCE(NULLIF($7, ''), interface_mode),
+			address = $8, dns = $9,
+			obfuscation_enabled = $10,
+			obfuscation_config = $11::jsonb,
+			updated_at = NOW()
+		WHERE id = $12
+	`, args...)
+	return err
+}
+
+// UpdateInterfaceCrudFull runs the 21-param HandleUpdateInterface full
+// UPDATE. Values variadic ($14 = id). SQL preserved verbatim.
+func (r *WireGuardSQL) UpdateInterfaceCrudFull(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_interfaces SET
+			interface_type = COALESCE(NULLIF($1, ''), interface_type),
+			interface_role = COALESCE(NULLIF($2, ''), interface_role),
+			interface_mode = COALESCE(NULLIF($3, ''), interface_mode),
+			listen_port = CASE WHEN $4 > 0 THEN $4 ELSE listen_port END,
+			mtu = CASE WHEN $5 > 0 THEN $5 ELSE mtu END,
+			fw_mark = $6,
+			routing_table = COALESCE(NULLIF($7, ''), routing_table),
+			pre_up = $8,
+			post_up = $9,
+			pre_down = $10,
+			post_down = $11,
+			description = $12,
+			autostart = $13,
+			address = $15,
+			dns = $16,
+			overlay_routing_policy = COALESCE(NULLIF($17, ''), overlay_routing_policy),
+			overlay_provider_interface_id = COALESCE($18, overlay_provider_interface_id),
+			country_code = COALESCE(NULLIF($19, ''), country_code),
+			obfuscation_enabled = $20,
+			obfuscation_config = $21::jsonb,
+			updated_at = NOW()
+		WHERE id = $14
+	`, args...)
+	return err
+}
+
+// ListPeerConfigsForInterfaceRows returns the peer rows used to rebuild
+// [Peer] blocks during an interface update. Pattern-D row-handoff.
+func (r *WireGuardSQL) ListPeerConfigsForInterfaceRows(ctx context.Context, interfaceID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT public_key, COALESCE(allowed_ips, ''), COALESCE(endpoint, ''),
+		       COALESCE(preshared_key_encrypted, ''), COALESCE(persistent_keepalive, 0)
+		FROM wireguard_peers WHERE interface_id = $1 ORDER BY id
+	`, interfaceID)
+}
+
+// GetInterfaceAgentNameRoleRow returns (agent_id, interface_name,
+// COALESCE(interface_role, interface_type)) for delete cleanup. Distinct
+// from GetInterfaceAgentAndName (third column + COALESCE). Pattern-D.
+func (r *WireGuardSQL) GetInterfaceAgentNameRoleRow(ctx context.Context, interfaceID interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		"SELECT agent_id, interface_name, COALESCE(interface_role, interface_type) FROM wireguard_interfaces WHERE id = $1",
+		interfaceID)
+}
+
+// ListOverlayPeerNamespacesRows returns (id, network_namespace) for the
+// overlay peers of an interface (namespace cleanup on delete). Pattern-D.
+func (r *WireGuardSQL) ListOverlayPeerNamespacesRows(ctx context.Context, interfaceID interface{}) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx,
+		"SELECT id, network_namespace FROM wireguard_peers WHERE interface_id = $1 AND peer_type = 'overlay'",
+		interfaceID)
+}
