@@ -2501,3 +2501,63 @@ func (r *WireGuardSQL) InsertPeerRoutingRuleOnCreate(ctx context.Context, server
 		serverInterfaceID, peerID, routingPolicy, roundRobinRegion, roundRobinInterval)
 	return err
 }
+
+// --- websocket_special_handlers.go two-phase-commit transitions (Phase 2.47) ---
+
+// SetInterfaceStatusTouch sets wireguard_interfaces.status AND bumps
+// updated_at. Distinct from SetInterfaceStatus (which does not touch
+// updated_at) -- the command-response handler records the change time.
+// SQL preserved verbatim.
+func (r *WireGuardSQL) SetInterfaceStatusTouch(ctx context.Context, status string, ifaceID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_interfaces
+		SET status = $1, updated_at = NOW()
+		WHERE id = $2
+	`, status, ifaceID)
+	return err
+}
+
+// HardDeletePeerIfPending is two-phase-commit phase 2: hard-delete a peer
+// only if it is still flagged pending_deletion (guards against a stale
+// ack deleting a peer that was meanwhile un-marked). Serves both the
+// regular-delete and delete_overlay confirmations. SQL preserved verbatim.
+func (r *WireGuardSQL) HardDeletePeerIfPending(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true`, peerID)
+	return err
+}
+
+// CompleteOverlayPeerRename is rename_overlay phase 2: apply the new
+// peer_name + namespace and clear pending_rename, only while still
+// pending_rename. SQL preserved verbatim.
+func (r *WireGuardSQL) CompleteOverlayPeerRename(ctx context.Context, newPeerName, newNamespace string, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET peer_name = $1, network_namespace = $2, pending_rename = false, is_active = true, updated_at = NOW()
+		WHERE id = $3 AND pending_rename = true
+	`, newPeerName, newNamespace, peerID)
+	return err
+}
+
+// RevertPeerPendingRename is the rename_overlay rollback: clear
+// pending_rename and re-activate after an agent rename failure. SQL
+// preserved verbatim.
+func (r *WireGuardSQL) RevertPeerPendingRename(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET pending_rename = false, is_active = true
+		WHERE id = $1
+	`, peerID)
+	return err
+}
+
+// RevertPeerInConfigFile is the add rollback: revert the optimistic
+// in_config_file = true after an agent add failure. SQL preserved verbatim.
+func (r *WireGuardSQL) RevertPeerInConfigFile(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET in_config_file = false
+		WHERE id = $1
+	`, peerID)
+	return err
+}
