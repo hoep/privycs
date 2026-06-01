@@ -4,9 +4,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"math"
 	"net/http"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // safeIntToInt32 safely converts int to int32 with validation
@@ -35,45 +37,6 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 	userID := claims.UserID
 
 	// Query user settings
-	query := `
-		SELECT
-			us.id,
-			us.user_id,
-			us.theme,
-			us.language,
-			us.date_format,
-			us.time_format,
-			us.timezone,
-			us.week_start,
-			us.session_timeout,
-			COALESCE(us.session_timeout_is_custom, false),
-			us.two_factor_enabled,
-			us.login_notifications,
-			us.email_notifications,
-			us.desktop_notifications,
-			us.sound_enabled,
-			us.sidebar_collapsed,
-			us.dashboard_layout,
-			us.table_density,
-			us.items_per_page,
-			us.default_vpn_protocol,
-			us.auto_connect,
-			us.kill_switch,
-			us.telemetry_enabled,
-			us.analytics_enabled,
-			COALESCE(us.color_theme, 'privycs'),
-			COALESCE(us.user_color_themes, '{}'::jsonb),
-			COALESCE(us.ui_theme_dark, 'dark-default'),
-			COALESCE(us.ui_theme_light, 'light-default'),
-			COALESCE(us.ui_mode, 'dark'),
-			COALESCE(us.ui_custom_colors, '{}'::jsonb),
-			COALESCE(us.user_ui_themes, '{}'::jsonb),
-			us.created_at,
-			us.updated_at
-		FROM user_settings us
-		WHERE us.user_id = $1
-	`
-
 	var settings UserSettings
 	var emailNotificationsJSON []byte
 	var userColorThemesJSON []byte
@@ -82,7 +45,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 	var sessionTimeout sql.NullInt32
 	var sessionTimeoutIsCustom sql.NullBool
 
-	err := api.getDB().QueryRowContext(r.Context(), query, userID).Scan(
+	err := repository.NewUserSettingsSQL(api.getDB()).GetUserSettingsRow(r.Context(), userID).Scan(
 		&settings.ID,
 		&settings.UserID,
 		&settings.Theme,
@@ -120,12 +83,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 
 	if err == sql.ErrNoRows {
 		// Create default settings for user
-		createQuery := `
-			INSERT INTO user_settings (user_id)
-			VALUES ($1)
-			RETURNING id, created_at, updated_at
-		`
-		err = api.getDB().QueryRowContext(r.Context(), createQuery, userID).Scan(&settings.ID, &settings.CreatedAt, &settings.UpdatedAt)
+		err = repository.NewUserSettingsSQL(api.getDB()).InsertDefaultUserSettingsRow(r.Context(), userID).Scan(&settings.ID, &settings.CreatedAt, &settings.UpdatedAt)
 		if err != nil {
 			logger.Error("Failed to create default settings: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to create settings", nil)
@@ -251,12 +209,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	}
 
 	// Ensure settings exist for user
-	insertQuery := `
-		INSERT INTO user_settings (user_id)
-		VALUES ($1)
-		ON CONFLICT (user_id) DO NOTHING
-	`
-	_, err = api.getDB().ExecContext(r.Context(), insertQuery, userID)
+	err = repository.NewUserSettingsSQL(api.getDB()).EnsureUserSettings(r.Context(), userID)
 	if err != nil {
 		logger.Error("Failed to ensure settings exist: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
@@ -270,34 +223,6 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		respondWithError(w, http.StatusBadRequest, "Invalid email notifications format", nil)
 		return
 	}
-
-	// Update settings
-	updateQuery := `
-		UPDATE user_settings SET
-			theme = $2,
-			language = $3,
-			date_format = $4,
-			time_format = $5,
-			timezone = $6,
-			week_start = $7,
-			session_timeout = $8,
-			two_factor_enabled = $9,
-			login_notifications = $10,
-			email_notifications = $11,
-			desktop_notifications = $12,
-			sound_enabled = $13,
-			sidebar_collapsed = $14,
-			dashboard_layout = $15,
-			table_density = $16,
-			items_per_page = $17,
-			default_vpn_protocol = $18,
-			auto_connect = $19,
-			kill_switch = $20,
-			telemetry_enabled = $21,
-			analytics_enabled = $22,
-			updated_at = NOW()
-		WHERE user_id = $1
-	`
 
 	// Handle nullable session_timeout with safe conversion
 	var sessionTimeout sql.NullInt32
@@ -313,7 +238,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		sessionTimeout = sql.NullInt32{Valid: false}
 	}
 
-	_, err = api.getDB().ExecContext(r.Context(), updateQuery,
+	err = repository.NewUserSettingsSQL(api.getDB()).UpdateUserSettings(r.Context(),
 		userID,
 		settings.Theme,
 		settings.Language,
@@ -345,15 +270,14 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	}
 
 	// Also update the session_timeout in the users table for JWT token generation
+	usRepo := repository.NewUserSettingsSQL(api.getDB())
 	if settings.SessionTimeout != nil {
-		_, err = api.getDB().ExecContext(r.Context(), `UPDATE users SET session_timeout = $1 WHERE id = $2`, *settings.SessionTimeout, userID)
-		if err != nil {
+		if err = usRepo.SetUserSessionTimeout(r.Context(), userID, *settings.SessionTimeout); err != nil {
 			logger.Warning("Failed to sync session_timeout to users table: %v", err)
 		}
 	} else {
 		// NULL means never timeout - set a very large value (10080 minutes = 7 days)
-		_, err = api.getDB().ExecContext(r.Context(), `UPDATE users SET session_timeout = 10080 WHERE id = $1`, userID)
-		if err != nil {
+		if err = usRepo.SetUserSessionTimeout(r.Context(), userID, 10080); err != nil {
 			logger.Warning("Failed to sync session_timeout to users table: %v", err)
 		}
 	}
@@ -391,12 +315,8 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	}
 
 	// Ensure settings exist for user
-	insertQuery := `
-		INSERT INTO user_settings (user_id)
-		VALUES ($1)
-		ON CONFLICT (user_id) DO NOTHING
-	`
-	_, err = api.getDB().ExecContext(r.Context(), insertQuery, userID)
+	usRepo := repository.NewUserSettingsSQL(api.getDB())
+	err = usRepo.EnsureUserSettings(r.Context(), userID)
 	if err != nil {
 		logger.Error("Failed to ensure settings exist: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
@@ -412,8 +332,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	}
 
 	// Call database function to update settings
-	var success bool
-	err = api.getDB().QueryRowContext(r.Context(), "SELECT update_user_settings($1, $2)", userID, updatesJSON).Scan(&success)
+	_, err = usRepo.CallUpdateUserSettingsFunc(r.Context(), userID, updatesJSON)
 	if err != nil {
 		logger.Error("Failed to update settings: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)
