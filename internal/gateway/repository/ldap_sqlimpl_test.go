@@ -92,6 +92,76 @@ func TestLdapSQL_SetSyncRunning(t *testing.T) {
 	}
 }
 
+// TestLdapSQL_DeactivateLDAPUsersNotIn verifies the dynamic NOT IN
+// builder emits one $N placeholder per email and binds each value.
+func TestLdapSQL_DeactivateLDAPUsersNotIn(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectExec(`UPDATE users SET is_active = false, updated_at = NOW\(\) WHERE ldap_source = true AND is_active = true AND email NOT IN \(\$1,\$2\)`).
+		WithArgs("a@x", "b@x").
+		WillReturnResult(sqlmock.NewResult(0, 3))
+
+	n, err := NewLdapSQL(db).DeactivateLDAPUsersNotIn(context.Background(), []string{"a@x", "b@x"})
+	if err != nil {
+		t.Fatalf("DeactivateLDAPUsersNotIn: %v", err)
+	}
+	if n != 3 {
+		t.Errorf("got rowsAffected %d, want 3", n)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
+// TestLdapSQL_DeactivateAllLDAPUsers verifies the no-args deactivate-all
+// returns rows affected.
+func TestLdapSQL_DeactivateAllLDAPUsers(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectExec(`UPDATE users SET is_active = false, updated_at = NOW\(\) WHERE ldap_source = true AND is_active = true`).
+		WillReturnResult(sqlmock.NewResult(0, 5))
+
+	n, err := NewLdapSQL(db).DeactivateAllLDAPUsers(context.Background())
+	if err != nil {
+		t.Fatalf("DeactivateAllLDAPUsers: %v", err)
+	}
+	if n != 5 {
+		t.Errorf("got %d, want 5", n)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
+// TestLdapSQL_InsertLDAPUser verifies the new-user insert binds its 7
+// values.
+func TestLdapSQL_InsertLDAPUser(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectExec(`INSERT INTO users`).
+		WithArgs("id1", "a@x", "hash", "user", "First", "Last", "cn=a").
+		WillReturnResult(sqlmock.NewResult(1, 1))
+
+	if err := NewLdapSQL(db).InsertLDAPUser(context.Background(), "id1", "a@x", "hash", "user", "First", "Last", "cn=a"); err != nil {
+		t.Fatalf("InsertLDAPUser: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
 // TestLdapSQL_GetSyncRunning verifies the guard read.
 func TestLdapSQL_GetSyncRunning(t *testing.T) {
 	db, mock, err := sqlmock.New()

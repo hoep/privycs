@@ -68,15 +68,7 @@ func loadLDAPConfig(ctx context.Context, g *Gateway) (*LDAPConfig, error) {
 	var lastSyncAt sql.NullTime
 	var bindPasswordEncrypted string
 
-	err := db.QueryRowContext(ctx, `
-		SELECT enabled, server_url, bind_dn, bind_password_encrypted,
-		       base_dn, search_filter, username_attr, email_attr,
-		       firstname_attr, lastname_attr, group_filter, group_dn,
-		       default_role, admin_group_dn, sync_interval_hours,
-		       use_tls, skip_tls_verify, sync_running,
-		       last_sync_at, last_sync_result, last_sync_error
-		FROM ldap_configurations WHERE id = 1
-	`).Scan(
+	err := repository.NewLdapSQL(db).GetConfigForSyncRow(ctx).Scan(
 		&config.Enabled, &config.ServerURL, &config.BindDN, &bindPasswordEncrypted,
 		&config.BaseDN, &config.SearchFilter, &config.UsernameAttr, &config.EmailAttr,
 		&config.FirstNameAttr, &config.LastNameAttr, &config.GroupFilter, &config.GroupDN,
@@ -289,7 +281,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 		var existingIsActive bool
 		var existingRole string
 		var existingRoleOverride bool
-		err := db.QueryRowContext(ctx, `SELECT id, COALESCE(ldap_source, false), is_active, role, COALESCE(role_override, false) FROM users WHERE email = $1`, email).
+		err := repository.NewLdapSQL(db).GetUserForSyncRow(ctx, email).
 			Scan(&existingID, &existingLDAPSource, &existingIsActive, &existingRole, &existingRoleOverride)
 
 		if err == sql.ErrNoRows {
@@ -332,11 +324,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 			}
 			lastName := lu.LastName
 
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO users (id, email, password_hash, role, first_name, last_name,
-				                   is_active, ldap_source, ldap_dn, created_at, updated_at)
-				VALUES ($1, $2, $3, $4, $5, $6, true, true, $7, NOW(), NOW())
-			`, userID, email, string(hashedPassword), role, firstName, lastName, lu.DN)
+			err = repository.NewLdapSQL(db).InsertLDAPUser(ctx, userID, email, string(hashedPassword), role, firstName, lastName, lu.DN)
 			if err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("failed to create user %s: %v", email, err))
 				continue
@@ -358,11 +346,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 			if existingRoleOverride {
 				updateRole = existingRole
 			}
-			_, err = db.ExecContext(ctx, `
-				UPDATE users SET first_name = $1, last_name = $2, role = $3,
-				       ldap_dn = $4, is_active = true, updated_at = NOW()
-				WHERE id = $5
-			`, firstName, lu.LastName, updateRole, lu.DN, existingID)
+			err = repository.NewLdapSQL(db).UpdateLDAPUser(ctx, firstName, lu.LastName, updateRole, lu.DN, existingID)
 			if err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("failed to update user %s: %v", email, err))
 				continue
@@ -371,10 +355,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 		} else {
 			// User exists but is NOT ldap_source (local/OAuth user)
 			// Add LDAP as additional auth method without changing role or other data
-			_, err = db.ExecContext(ctx, `
-				UPDATE users SET ldap_source = true, ldap_dn = $1, updated_at = NOW()
-				WHERE id = $2
-			`, lu.DN, existingID)
+			err = repository.NewLdapSQL(db).AddLDAPAuthToUser(ctx, lu.DN, existingID)
 			if err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("failed to add LDAP to user %s: %v", email, err))
 				continue
@@ -385,44 +366,27 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 	}
 
 	// Deactivate LDAP users that were not seen in this sync
+	lr := repository.NewLdapSQL(db)
 	if len(seenEmails) > 0 {
 		emailList := make([]string, 0, len(seenEmails))
 		for email := range seenEmails {
 			emailList = append(emailList, email)
 		}
 
-		// Build parameterized query for deactivation
-		placeholders := make([]string, len(emailList))
-		args := make([]interface{}, len(emailList))
-		for i, email := range emailList {
-			placeholders[i] = fmt.Sprintf("$%d", i+1)
-			args[i] = email
-		}
-
-		// #nosec G201 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-		query := fmt.Sprintf(
-			`UPDATE users SET is_active = false, updated_at = NOW() WHERE ldap_source = true AND is_active = true AND email NOT IN (%s)`,
-			strings.Join(placeholders, ","),
-		)
-
-		res, err := db.ExecContext(ctx, query, args...)
+		rows, err := lr.DeactivateLDAPUsersNotIn(ctx, emailList)
 		if err != nil {
 			logger.Info("[LDAP] Warning: Failed to deactivate removed LDAP users: %v", err)
-		} else {
-			if rows, _ := res.RowsAffected(); rows > 0 {
-				result.Deactivated = int(rows)
-				logger.Info("[LDAP] Deactivated %d LDAP users no longer in directory", rows)
-			}
+		} else if rows > 0 {
+			result.Deactivated = int(rows)
+			logger.Info("[LDAP] Deactivated %d LDAP users no longer in directory", rows)
 		}
 	} else {
 		// No users found at all -- deactivate all LDAP users
-		res, err := db.ExecContext(ctx, `UPDATE users SET is_active = false, updated_at = NOW() WHERE ldap_source = true AND is_active = true`)
+		rows, err := lr.DeactivateAllLDAPUsers(ctx)
 		if err != nil {
 			logger.Info("[LDAP] Warning: Failed to deactivate all LDAP users: %v", err)
-		} else {
-			if rows, _ := res.RowsAffected(); rows > 0 {
-				result.Deactivated = int(rows)
-			}
+		} else if rows > 0 {
+			result.Deactivated = int(rows)
 		}
 	}
 
@@ -441,11 +405,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 
 // updateSyncStatus updates the last sync status in the database
 func updateSyncStatus(ctx context.Context, db *sql.DB, resultText, errorText string) {
-	_, _ = db.ExecContext(ctx, `
-		UPDATE ldap_configurations
-		SET last_sync_at = NOW(), last_sync_result = $1, last_sync_error = $2, updated_at = NOW()
-		WHERE id = 1
-	`, resultText, errorText)
+	_ = repository.NewLdapSQL(db).UpdateSyncStatus(ctx, resultText, errorText)
 }
 
 // testLDAPConnection tests the LDAP connection and returns the number of users found

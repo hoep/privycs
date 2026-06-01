@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 )
 
 // LdapSQL is the production *sql.DB-backed LdapRepository.
@@ -104,4 +105,109 @@ func (r *LdapSQL) GetSyncStatusRow(ctx context.Context) *sql.Row {
 		       last_sync_result, last_sync_error
 		FROM ldap_configurations WHERE id = 1
 	`)
+}
+
+// --- LDAP sync-service queries (migrated from
+// cmd/gateway/ldap_sync_service.go, Phase 2.43). The users-table writes
+// here are LDAP-sync-specific operations on the LDAP domain. ---
+
+// GetConfigForSyncRow -- loadLDAPConfig. SQL preserved verbatim (21-col
+// RAW projection, no COALESCE/to_char -- distinct from GetConfigRow which
+// the API handler uses with display defaults). Pattern-D row-handoff.
+func (r *LdapSQL) GetConfigForSyncRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT enabled, server_url, bind_dn, bind_password_encrypted,
+		       base_dn, search_filter, username_attr, email_attr,
+		       firstname_attr, lastname_attr, group_filter, group_dn,
+		       default_role, admin_group_dn, sync_interval_hours,
+		       use_tls, skip_tls_verify, sync_running,
+		       last_sync_at, last_sync_result, last_sync_error
+		FROM ldap_configurations WHERE id = 1
+	`)
+}
+
+// GetUserForSyncRow -- the per-user existence/state lookup. SQL preserved
+// verbatim. Pattern-D row-handoff.
+func (r *LdapSQL) GetUserForSyncRow(ctx context.Context, email string) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT id, COALESCE(ldap_source, false), is_active, role, COALESCE(role_override, false) FROM users WHERE email = $1`,
+		email)
+}
+
+// InsertLDAPUser -- new-LDAP-user branch. SQL preserved verbatim
+// (is_active/ldap_source literal true).
+func (r *LdapSQL) InsertLDAPUser(ctx context.Context, id, email, passwordHash, role, firstName, lastName, dn string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO users (id, email, password_hash, role, first_name, last_name,
+		                   is_active, ldap_source, ldap_dn, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, true, true, $7, NOW(), NOW())
+	`, id, email, passwordHash, role, firstName, lastName, dn)
+	return err
+}
+
+// UpdateLDAPUser -- existing-LDAP-user update branch. SQL preserved
+// verbatim.
+func (r *LdapSQL) UpdateLDAPUser(ctx context.Context, firstName, lastName, role, dn, id string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE users SET first_name = $1, last_name = $2, role = $3,
+		       ldap_dn = $4, is_active = true, updated_at = NOW()
+		WHERE id = $5
+	`, firstName, lastName, role, dn, id)
+	return err
+}
+
+// AddLDAPAuthToUser -- local/OAuth-user gets LDAP as an additional auth
+// method (no role/data change). SQL preserved verbatim.
+func (r *LdapSQL) AddLDAPAuthToUser(ctx context.Context, dn, id string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE users SET ldap_source = true, ldap_dn = $1, updated_at = NOW()
+		WHERE id = $2
+	`, dn, id)
+	return err
+}
+
+// DeactivateLDAPUsersNotIn deactivates ldap_source users whose email is
+// NOT in the supplied set (the still-present directory users). The
+// builder is lifted here from the handler: only $N placeholder indices
+// are interpolated, every email is bound via args. Returns rows affected.
+func (r *LdapSQL) DeactivateLDAPUsersNotIn(ctx context.Context, emails []string) (int64, error) {
+	placeholders := make([]string, len(emails))
+	args := make([]interface{}, len(emails))
+	for i, email := range emails {
+		placeholders[i] = fmt.Sprintf("$%d", i+1)
+		args[i] = email
+	}
+	// #nosec G201 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
+	query := fmt.Sprintf(
+		`UPDATE users SET is_active = false, updated_at = NOW() WHERE ldap_source = true AND is_active = true AND email NOT IN (%s)`,
+		strings.Join(placeholders, ","),
+	)
+	res, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// DeactivateAllLDAPUsers -- the no-directory-users branch. SQL preserved
+// verbatim. Returns rows affected.
+func (r *LdapSQL) DeactivateAllLDAPUsers(ctx context.Context) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE users SET is_active = false, updated_at = NOW() WHERE ldap_source = true AND is_active = true`)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// UpdateSyncStatus -- updateSyncStatus. SQL preserved verbatim.
+func (r *LdapSQL) UpdateSyncStatus(ctx context.Context, resultText, errorText string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE ldap_configurations
+		SET last_sync_at = NOW(), last_sync_result = $1, last_sync_error = $2, updated_at = NOW()
+		WHERE id = 1
+	`, resultText, errorText)
+	return err
 }
