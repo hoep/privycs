@@ -76,7 +76,7 @@ DELETE	/groups/{id}	authMiddleware(func(w http.ResponseWriter, r *http.Request) 
 DELETE	/networks/{id}	authMiddleware(func(w http.ResponseWriter, r *http.Request) { handleDeleteNetwork(w, r, routingRepo) })	cmd/gateway/routing_api_routes.go:72
 DELETE	/templates/{id}	authMiddleware(func(w http.ResponseWriter, r *http.Request) { handleDeleteRouteTemplate(w, r, routingRepo) })	cmd/gateway/routing_api_routes.go:101
 GET	/agents/{agentId}/routes	authMiddleware(func(w http.ResponseWriter, r *http.Request) { handleGetAgentRoutes(w, r, routingRepo) })	cmd/gateway/routing_api_routes.go:193
-GET	/api/interfaces/{id}/next-free-ip	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))	cmd/gateway/interfaces_peers_api.go:717
+GET	/api/interfaces/{id}/next-free-ip	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))	cmd/gateway/interfaces_peers_api.go:691
 GET	/api/v1/access-control	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.ListAllAccessFromMatrix))))	cmd/gateway/gateway_core_routes_network_access.go:241
 GET	/api/v1/access-control	h.ListAllAccessFromMatrix	cmd/gateway/access_control_api_routes.go:31
 GET	/api/v1/access-control/check/{user_id}/{network_id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.CheckUserAccess))))	cmd/gateway/gateway_core_routes_network_access.go:259
@@ -211,7 +211,7 @@ GET	/api/v1/interfaces/twin/settings	authMiddleware.CORSMiddleware( authMiddlewa
 GET	/api/v1/interfaces/twin/status	authMiddleware.CORSMiddleware( authMiddleware.RequireAdmin(g.HandleGetInterfaceTwinStatus))	cmd/gateway/interface_twin_routes.go:29
 GET	/api/v1/interfaces/twins	authMiddleware.CORSMiddleware( authMiddleware.RequireAdmin(g.HandleListInterfaceTwins))	cmd/gateway/interface_twin_routes.go:36
 GET	/api/v1/interfaces/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetInterfaceByID))))	cmd/gateway/gateway_core_routes_admin.go:144
-GET	/api/v1/interfaces/{id}/next-free-ip	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))	cmd/gateway/interfaces_peers_api.go:723
+GET	/api/v1/interfaces/{id}/next-free-ip	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))	cmd/gateway/interfaces_peers_api.go:697
 GET	/api/v1/interfaces/{id}/overlay/geo-rules	authChain(handler.HandleListGeoRules)	cmd/gateway/overlay_routing_api_routes.go:49
 GET	/api/v1/ipsec/ca	wrap(g.HandleGetIPSecCAs)	cmd/gateway/ipsec_api_routes.go:113
 GET	/api/v1/ipsec/ca/{id}	wrap(g.HandleGetIPSecCA)	cmd/gateway/ipsec_api_routes.go:115
@@ -499,8 +499,8 @@ GET	/stats	authMiddleware(func(w http.ResponseWriter, r *http.Request) { handleG
 GET	/templates	authMiddleware(func(w http.ResponseWriter, r *http.Request) { handleListRouteTemplates(w, r, routingRepo) })	cmd/gateway/routing_api_routes.go:81
 GET	/templates/{id}	authMiddleware(func(w http.ResponseWriter, r *http.Request) { handleGetRouteTemplate(w, r, routingRepo) })	cmd/gateway/routing_api_routes.go:86
 GET	/ws/updates/{agentId}	h.HandleUpdateWebSocket	cmd/gateway/agent_updates_api.go:236
-OPTIONS	/api/interfaces/{id}/next-free-ip	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))	cmd/gateway/interfaces_peers_api.go:717
-OPTIONS	/api/interfaces/{id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))	cmd/gateway/interfaces_peers_api.go:705
+OPTIONS	/api/interfaces/{id}/next-free-ip	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))	cmd/gateway/interfaces_peers_api.go:691
+OPTIONS	/api/interfaces/{id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))	cmd/gateway/interfaces_peers_api.go:679
 OPTIONS	/api/v1/access-control	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.GrantAccessFromMatrix))))	cmd/gateway/gateway_core_routes_network_access.go:235
 OPTIONS	/api/v1/access-control	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.ListAllAccessFromMatrix))))	cmd/gateway/gateway_core_routes_network_access.go:241
 OPTIONS	/api/v1/access-control/check/{user_id}/{network_id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.CheckUserAccess))))	cmd/gateway/gateway_core_routes_network_access.go:259
@@ -723,12 +723,12 @@ OPTIONS	/api/v1/interfaces/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddle
 OPTIONS	/api/v1/interfaces/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleUpdateInterface))))	cmd/gateway/gateway_core_routes_admin.go:156
 OPTIONS	/api/v1/interfaces/{id}/autostart	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleSetInterfaceAutostart))))	cmd/gateway/gateway_core_routes_admin.go:188
 OPTIONS	/api/v1/interfaces/{id}/detect-mode	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleDetectInterfaceModeByID))))	cmd/gateway/gateway_core_routes_admin.go:214
-OPTIONS	/api/v1/interfaces/{id}/next-free-ip	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))	cmd/gateway/interfaces_peers_api.go:723
+OPTIONS	/api/v1/interfaces/{id}/next-free-ip	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))	cmd/gateway/interfaces_peers_api.go:697
 OPTIONS	/api/v1/interfaces/{id}/overlay/geo-rules	authChain(handler.HandleConfigureGeoRules)	cmd/gateway/overlay_routing_api_routes.go:46
 OPTIONS	/api/v1/interfaces/{id}/overlay/geo-rules	authChain(handler.HandleListGeoRules)	cmd/gateway/overlay_routing_api_routes.go:49
 OPTIONS	/api/v1/interfaces/{id}/overlay/links	authChain(handler.HandleLinkRoutingInterfaces)	cmd/gateway/overlay_routing_api_routes.go:33
 OPTIONS	/api/v1/interfaces/{id}/overlay/links/{provider_id}	authChain(handler.HandleUnlinkRoutingInterface)	cmd/gateway/overlay_routing_api_routes.go:36
-OPTIONS	/api/v1/interfaces/{id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))	cmd/gateway/interfaces_peers_api.go:711
+OPTIONS	/api/v1/interfaces/{id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))	cmd/gateway/interfaces_peers_api.go:685
 OPTIONS	/api/v1/interfaces/{id}/restart	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleRestartInterface))))	cmd/gateway/gateway_core_routes_admin.go:181
 OPTIONS	/api/v1/interfaces/{id}/start	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleStartInterface))))	cmd/gateway/gateway_core_routes_admin.go:169
 OPTIONS	/api/v1/interfaces/{id}/stop	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleStopInterface))))	cmd/gateway/gateway_core_routes_admin.go:175
@@ -1181,7 +1181,7 @@ PATCH	/api/v1/openvpn/cas/{id}/rename	wrap(g.HandleRenameOpenVPNCA)	cmd/gateway/
 PATCH	/api/v1/overlay/providers/{peer_id:[0-9]+}	authChain(api.HandleUpdateProviderPeer)	cmd/gateway/overlay_providers_simplified_api.go:826
 PATCH	/api/v1/user/settings	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.PatchUserSettings))))	cmd/gateway/user_settings_api_routes.go:25
 PATCH	/api/v1/vpn/peers/handshake	auth.RequireSystemOrAdmin(h.UpdatePeerHandshake)	cmd/gateway/wireguard_api_routes.go:40
-POST	/api/interfaces/{id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))	cmd/gateway/interfaces_peers_api.go:705
+POST	/api/interfaces/{id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))	cmd/gateway/interfaces_peers_api.go:679
 POST	/api/v1/access-control	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.GrantAccessFromMatrix))))	cmd/gateway/gateway_core_routes_network_access.go:235
 POST	/api/v1/access-control	h.GrantAccessFromMatrix	cmd/gateway/access_control_api_routes.go:30
 POST	/api/v1/admin/agent/log-config	authMiddleware.RequireAdmin(g.handleLogConfigUpdate)	cmd/gateway/gateway_core_routes_services.go:176
@@ -1297,7 +1297,7 @@ POST	/api/v1/interfaces/twin/unlink	authMiddleware.CORSMiddleware( authMiddlewar
 POST	/api/v1/interfaces/{id}/detect-mode	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleDetectInterfaceModeByID))))	cmd/gateway/gateway_core_routes_admin.go:214
 POST	/api/v1/interfaces/{id}/overlay/geo-rules	authChain(handler.HandleConfigureGeoRules)	cmd/gateway/overlay_routing_api_routes.go:46
 POST	/api/v1/interfaces/{id}/overlay/links	authChain(handler.HandleLinkRoutingInterfaces)	cmd/gateway/overlay_routing_api_routes.go:33
-POST	/api/v1/interfaces/{id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))	cmd/gateway/interfaces_peers_api.go:711
+POST	/api/v1/interfaces/{id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))	cmd/gateway/interfaces_peers_api.go:685
 POST	/api/v1/interfaces/{id}/restart	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleRestartInterface))))	cmd/gateway/gateway_core_routes_admin.go:181
 POST	/api/v1/interfaces/{id}/start	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleStartInterface))))	cmd/gateway/gateway_core_routes_admin.go:169
 POST	/api/v1/interfaces/{id}/stop	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleStopInterface))))	cmd/gateway/gateway_core_routes_admin.go:175

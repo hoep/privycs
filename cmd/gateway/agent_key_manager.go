@@ -10,8 +10,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // AgentKeyManager handles encryption key generation and distribution for agents
@@ -61,14 +63,7 @@ func (km *AgentKeyManager) GetOrGenerateAgentKey(agentID string) (string, error)
 func (km *AgentKeyManager) getActiveKeyForAgent(agentID string) (string, error) {
 	var encryptedKey string
 
-	query := `
-		SELECT encryption_key_encrypted
-		FROM agent_encryption_keys
-		WHERE agent_id = $1 AND is_active = true
-		ORDER BY key_version DESC
-		LIMIT 1`
-
-	err := km.getDB().QueryRowContext(context.Background(), query, agentID).Scan(&encryptedKey)
+	err := repository.NewAgentKeySQL(km.getDB()).GetActiveKeyEncryptedRow(context.Background(), agentID).Scan(&encryptedKey)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return "", fmt.Errorf("no active key found for agent %s", agentID)
@@ -109,14 +104,7 @@ func (km *AgentKeyManager) generateNewKeyForAgent(agentID string) (string, error
 	}
 
 	// Store in database
-	query := `
-		INSERT INTO agent_encryption_keys
-		(agent_id, encryption_key_encrypted, key_version, created_at, last_used, last_rotated, is_active)
-		VALUES ($1, $2,
-			COALESCE((SELECT MAX(key_version) FROM agent_encryption_keys WHERE agent_id = $3), 0) + 1,
-			NOW(), NOW(), NOW(), true)`
-
-	_, err = km.getDB().ExecContext(context.Background(), query, agentID, encryptedKey, agentID)
+	err = repository.NewAgentKeySQL(km.getDB()).InsertNewAgentKey(context.Background(), agentID, encryptedKey)
 	if err != nil {
 		return "", fmt.Errorf("failed to store agent key: %w", err)
 	}
@@ -249,9 +237,7 @@ func (km *AgentKeyManager) DecryptWithAnyAgentKey(agentID string, encryptedData 
 	}
 
 	// Query all keys for this agent (active and inactive)
-	rows, err := km.getDB().QueryContext(context.Background(), `
-		SELECT encryption_key_encrypted FROM agent_encryption_keys
-		WHERE agent_id = $1 ORDER BY is_active DESC, key_version DESC`, agentID)
+	rows, err := repository.NewAgentKeySQL(km.getDB()).ListAllAgentKeysRows(context.Background(), agentID)
 	if err != nil {
 		return "", fmt.Errorf("failed to query agent keys: %w", err)
 	}
@@ -368,12 +354,7 @@ func (km *AgentKeyManager) ReEncryptForAgent(sourceAgentID, targetAgentID, encry
 
 // updateKeyLastUsed updates the last used timestamp for an agent's key
 func (km *AgentKeyManager) updateKeyLastUsed(agentID string) error {
-	query := `
-		UPDATE agent_encryption_keys
-		SET last_used = NOW()
-		WHERE agent_id = $1 AND is_active = true`
-
-	_, err := km.getDB().ExecContext(context.Background(), query, agentID)
+	err := repository.NewAgentKeySQL(km.getDB()).UpdateKeyLastUsed(context.Background(), agentID)
 	if err != nil {
 		logger.Warning("Failed to update last_used for agent %s: %v", agentID, err)
 	}
@@ -383,22 +364,11 @@ func (km *AgentKeyManager) updateKeyLastUsed(agentID string) error {
 
 // deactivateOldKeys deactivates old keys for an agent
 func (km *AgentKeyManager) deactivateOldKeys(agentID string) error {
-	query := `
-		UPDATE agent_encryption_keys
-		SET is_active = false
-		WHERE agent_id = $1 AND is_active = true`
-
-	_, err := km.getDB().ExecContext(context.Background(), query, agentID)
-	return err
+	return repository.NewAgentKeySQL(km.getDB()).DeactivateOldKeys(context.Background(), agentID)
 }
 
 // logKeyAction logs key management actions for audit trail
 func (km *AgentKeyManager) logKeyAction(agentID, action string, keyVersion int, details map[string]interface{}) {
-	query := `
-		INSERT INTO agent_encryption_key_audit
-		(agent_id, action, key_version, timestamp, details)
-		VALUES ($1, $2, $3, NOW(), $4)`
-
 	detailsJSON := ""
 	if len(details) > 0 {
 		// Simple JSON creation for basic types
@@ -414,7 +384,7 @@ func (km *AgentKeyManager) logKeyAction(agentID, action string, keyVersion int, 
 		detailsJSON += "}"
 	}
 
-	_, err := km.getDB().ExecContext(context.Background(), query, agentID, action, keyVersion, detailsJSON)
+	err := repository.NewAgentKeySQL(km.getDB()).InsertKeyAudit(context.Background(), agentID, action, keyVersion, detailsJSON)
 	if err != nil {
 		logger.Warning("Failed to log key action for agent %s: %v", agentID, err)
 	}
@@ -442,10 +412,11 @@ func (km *AgentKeyManager) RotateAgentKey(agentID string) (string, error) {
 // GetAgentKeyStats returns statistics about agent keys
 func (km *AgentKeyManager) GetAgentKeyStats() (map[string]interface{}, error) {
 	stats := make(map[string]interface{})
+	akRepo := repository.NewAgentKeySQL(km.getDB())
 
 	// Total active keys
 	var totalActive int
-	err := km.getDB().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM agent_encryption_keys WHERE is_active = true").Scan(&totalActive)
+	err := akRepo.CountActiveKeysRow(context.Background()).Scan(&totalActive)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active key count: %w", err)
 	}
@@ -453,7 +424,7 @@ func (km *AgentKeyManager) GetAgentKeyStats() (map[string]interface{}, error) {
 
 	// Total agents with keys
 	var totalAgents int
-	err = km.getDB().QueryRowContext(context.Background(), "SELECT COUNT(DISTINCT agent_id) FROM agent_encryption_keys WHERE is_active = true").Scan(&totalAgents)
+	err = akRepo.CountActiveKeyAgentsRow(context.Background()).Scan(&totalAgents)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get agent count: %w", err)
 	}
@@ -461,7 +432,7 @@ func (km *AgentKeyManager) GetAgentKeyStats() (map[string]interface{}, error) {
 
 	// Keys created today
 	var keysToday int
-	err = km.getDB().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM agent_encryption_keys WHERE DATE(created_at) = CURRENT_DATE").Scan(&keysToday)
+	err = akRepo.CountKeysTodayRow(context.Background()).Scan(&keysToday)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get today's key count: %w", err)
 	}
