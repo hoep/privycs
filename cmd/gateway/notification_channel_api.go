@@ -3,8 +3,10 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleGetTelegramConfig returns the user's Telegram notification config
@@ -20,9 +22,8 @@ func (g *Gateway) HandleGetTelegramConfig(w http.ResponseWriter, r *http.Request
 	var chatID sql.NullString
 	var notifJSON []byte
 
-	err := db.QueryRowContext(r.Context(), `
-		SELECT COALESCE(telegram_enabled, false), telegram_chat_id, telegram_notifications
-		FROM user_settings WHERE user_id = $1`, claims.UserID).Scan(&enabled, &chatID, &notifJSON)
+	err := repository.NewNotificationChannelSQL(db).
+		GetTelegramConfigRow(r.Context(), claims.UserID).Scan(&enabled, &chatID, &notifJSON)
 	if err != nil && err != sql.ErrNoRows {
 		respondWithError(w, http.StatusInternalServerError, "Failed to load config", nil)
 		return
@@ -76,12 +77,9 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Upsert
+	notifRepo := repository.NewNotificationChannelSQL(db)
 	if tokenEnc != nil {
-		_, err := db.ExecContext(r.Context(), `
-			INSERT INTO user_settings (user_id, telegram_enabled, telegram_chat_id, telegram_bot_token_encrypted, telegram_notifications)
-			VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT (user_id) DO UPDATE SET
-				telegram_enabled = $2, telegram_chat_id = $3, telegram_bot_token_encrypted = $4, telegram_notifications = $5`,
+		err := notifRepo.UpsertTelegramConfigWithToken(r.Context(),
 			claims.UserID, req.Enabled, req.ChatID, tokenEnc, notifJSON)
 		if err != nil {
 			logger.Info("[Telegram] Save failed: %v", err)
@@ -89,11 +87,7 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	} else {
-		_, err := db.ExecContext(r.Context(), `
-			INSERT INTO user_settings (user_id, telegram_enabled, telegram_chat_id, telegram_notifications)
-			VALUES ($1, $2, $3, $4)
-			ON CONFLICT (user_id) DO UPDATE SET
-				telegram_enabled = $2, telegram_chat_id = $3, telegram_notifications = $4`,
+		err := notifRepo.UpsertTelegramConfigNoToken(r.Context(),
 			claims.UserID, req.Enabled, req.ChatID, notifJSON)
 		if err != nil {
 			logger.Info("[Telegram] Save failed: %v", err)
@@ -171,9 +165,8 @@ func (g *Gateway) HandleGetWebhookConfig(w http.ResponseWriter, r *http.Request)
 	var webhookURL, secret sql.NullString
 	var notifJSON []byte
 
-	err := db.QueryRowContext(r.Context(), `
-		SELECT COALESCE(webhook_enabled, false), webhook_url, webhook_secret, webhook_notifications
-		FROM user_settings WHERE user_id = $1`, claims.UserID).Scan(&enabled, &webhookURL, &secret, &notifJSON)
+	err := repository.NewNotificationChannelSQL(db).
+		GetWebhookConfigRow(r.Context(), claims.UserID).Scan(&enabled, &webhookURL, &secret, &notifJSON)
 	if err != nil && err != sql.ErrNoRows {
 		respondWithError(w, http.StatusInternalServerError, "Failed to load config", nil)
 		return
@@ -218,11 +211,7 @@ func (g *Gateway) HandleSaveWebhookConfig(w http.ResponseWriter, r *http.Request
 	db := g.connectionPool.GetDB()
 	notifJSON, _ := json.Marshal(req.Notifications)
 
-	_, err := db.ExecContext(r.Context(), `
-		INSERT INTO user_settings (user_id, webhook_enabled, webhook_url, webhook_secret, webhook_notifications)
-		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (user_id) DO UPDATE SET
-			webhook_enabled = $2, webhook_url = $3, webhook_secret = COALESCE(NULLIF($4, ''), user_settings.webhook_secret), webhook_notifications = $5`,
+	err := repository.NewNotificationChannelSQL(db).UpsertWebhookConfig(r.Context(),
 		claims.UserID, req.Enabled, req.URL, req.Secret, notifJSON)
 	if err != nil {
 		logger.Info("[Webhook] Save failed: %v", err)
