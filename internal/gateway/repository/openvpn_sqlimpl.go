@@ -1191,3 +1191,63 @@ func (r *OpenVPNSQL) GetInterfaceForCloneTargetRow(ctx context.Context, interfac
 		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
 		FROM openvpn_interfaces WHERE id = $1`, interfaceID)
 }
+
+// --- Digital-twin PKI cloning (peer_clone_move_openvpn_pki.go) ---
+
+// GetOpenVPNCAForCloneRow -- ensureOpenVPNCAForAgent source load. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) GetOpenVPNCAForCloneRow(ctx context.Context, srcCAID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT name, agent_id, ca_cert, COALESCE(ca_key_encrypted, ''), crl
+		FROM openvpn_certificate_authorities WHERE id = $1`, srcCAID)
+}
+
+// FindOpenVPNCAByCertRow -- ensureOpenVPNCAForAgent idempotency check. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) FindOpenVPNCAByCertRow(ctx context.Context, targetAgentID, caCertPEM string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, COALESCE(ca_key_encrypted, '') FROM openvpn_certificate_authorities
+		WHERE agent_id = $1 AND ca_cert = $2 LIMIT 1`, targetAgentID, caCertPEM)
+}
+
+// FindOpenVPNCAByNameRow -- ensureOpenVPNCAForAgent name-clash check. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) FindOpenVPNCAByNameRow(ctx context.Context, targetAgentID, name string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id FROM openvpn_certificate_authorities
+		WHERE agent_id = $1 AND name = $2 LIMIT 1`, targetAgentID, name)
+}
+
+// InsertClonedOpenVPNCARow -- ensureOpenVPNCAForAgent verbatim clone. SQL
+// preserved verbatim (RETURNING id).
+func (r *OpenVPNSQL) InsertClonedOpenVPNCARow(ctx context.Context, name, targetAgentID, tgtKeyStored string, srcCAID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO openvpn_certificate_authorities
+			(name, agent_id, ca_cert, ca_key_encrypted, ca_serial,
+			 key_size, digest, days_valid,
+			 country, state, locality, organization, organizational_unit,
+			 common_name, email, crl, crl_updated_at, crl_next_update,
+			 created_at, updated_at)
+		SELECT $1, $2, ca_cert, $3, ca_serial,
+			 key_size, digest, days_valid,
+			 country, state, locality, organization, organizational_unit,
+			 common_name, email, crl, crl_updated_at, crl_next_update,
+			 NOW(), NOW()
+		FROM openvpn_certificate_authorities WHERE id = $4
+		RETURNING id`, name, targetAgentID, tgtKeyStored, srcCAID)
+}
+
+// GetOpenVPNInterfaceCAIDRow -- cloneOpenVPNPKIForInterface CA-ref load. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) GetOpenVPNInterfaceCAIDRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT ca_id FROM openvpn_interfaces WHERE id = $1`, interfaceID)
+}
+
+// RepointOpenVPNInterfaceCA -- cloneOpenVPNPKIForInterface ca_id repoint. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) RepointOpenVPNInterfaceCA(ctx context.Context, newCAID, targetInterfaceID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE openvpn_interfaces SET ca_id = $1 WHERE id = $2`, newCAID, targetInterfaceID)
+	return err
+}

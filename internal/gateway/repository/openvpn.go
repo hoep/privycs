@@ -500,4 +500,29 @@ type OpenVPNRepository interface {
 	// WG/OpenVPN/IPSec protocols even though OpenVPN has no
 	// address column on openvpn_interfaces.
 	GetInterfaceForCloneTargetRow(ctx context.Context, interfaceID int) *sql.Row
+
+	// --- Digital-twin PKI cloning (peer_clone_move_openvpn_pki.go) ---
+
+	// GetOpenVPNCAForCloneRow returns (name, agent_id, ca_cert,
+	// ca_key_encrypted, crl) for a source CA (Pattern-D). The
+	// ca_key_encrypted column is an opaque stored blob -- decryption /
+	// re-encryption stays in the Gateway service.
+	GetOpenVPNCAForCloneRow(ctx context.Context, srcCAID int) *sql.Row
+	// FindOpenVPNCAByCertRow returns (id, ca_key_encrypted) of an existing
+	// target-agent CA with an identical cert PEM, for idempotent re-runs
+	// (Pattern-D).
+	FindOpenVPNCAByCertRow(ctx context.Context, targetAgentID, caCertPEM string) *sql.Row
+	// FindOpenVPNCAByNameRow returns the id of a target-agent CA with a
+	// clashing name, to respect UNIQUE(agent_id, name) (Pattern-D).
+	FindOpenVPNCAByNameRow(ctx context.Context, targetAgentID, name string) *sql.Row
+	// InsertClonedOpenVPNCARow clones a CA verbatim (INSERT ... SELECT) with
+	// rewritten name/agent_id/key and refreshed timestamps, returning the
+	// new id (Pattern-D RETURNING). The key blob is passed through opaquely.
+	InsertClonedOpenVPNCARow(ctx context.Context, name, targetAgentID, tgtKeyStored string, srcCAID int) *sql.Row
+	// GetOpenVPNInterfaceCAIDRow returns the ca_id of an OpenVPN interface
+	// (Pattern-D; nullable).
+	GetOpenVPNInterfaceCAIDRow(ctx context.Context, interfaceID int) *sql.Row
+	// RepointOpenVPNInterfaceCA updates an interface's ca_id to the cloned
+	// target-agent CA.
+	RepointOpenVPNInterfaceCA(ctx context.Context, newCAID, targetInterfaceID int) error
 }
