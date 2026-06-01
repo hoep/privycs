@@ -1,0 +1,58 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+)
+
+// ServerSettingsRepository covers SQL against the singleton
+// server_settings row (id = 1) -- specifically the disk-cleanup
+// configuration columns (cleanup_*) read and written by
+// cmd/gateway/disk_cleanup_api.go.
+//
+// Scope (Phase 2.29): the fourteen inline-SQL sites in
+// disk_cleanup_api.go. The per-field setters are deliberately
+// distinct methods (one per column) rather than a single
+// column-name-parameterized update: the source had eight static
+// literal UPDATE statements, and a dynamic-column variant would
+// introduce SQL-identifier interpolation where none existed. The
+// column identity is the contract, not a parameter.
+type ServerSettingsRepository interface {
+	// GetCleanupConfigFullRow returns *sql.Row with the 10-col
+	// cleanup config projection INCLUDING cleanup_last_run::text and
+	// cleanup_last_result, used by HandleGetDiskCleanup. COALESCE
+	// defaults preserved verbatim. Pattern-D row-handoff.
+	GetCleanupConfigFullRow(ctx context.Context) *sql.Row
+
+	// GetCleanupConfigRow returns *sql.Row with the 6-col cleanup
+	// config projection (no last_run / last_result), used by the
+	// cleanup-run paths that only need the thresholds. Pattern-D
+	// row-handoff.
+	GetCleanupConfigRow(ctx context.Context) *sql.Row
+
+	// GetCleanupAutoEnabled returns COALESCE(cleanup_auto_enabled,
+	// true) -- the scheduled-cleanup gate.
+	GetCleanupAutoEnabled(ctx context.Context) (bool, error)
+
+	// Per-column setters (HandleUpdateDiskCleanup). Each updates
+	// exactly one cleanup_* column on the id=1 singleton.
+	SetCleanupSuricataDays(ctx context.Context, v int) error
+	SetCleanupOpenVPNDays(ctx context.Context, v int) error
+	SetCleanupPostgreSQLDays(ctx context.Context, v int) error
+	SetCleanupWebBackupsKeep(ctx context.Context, v int) error
+	SetCleanupSuricataStatsMaxMB(ctx context.Context, v int) error
+	SetCleanupDiskWarningPercent(ctx context.Context, v int) error
+	SetCleanupAutoEnabled(ctx context.Context, v bool) error
+	SetCleanupAutoHour(ctx context.Context, v int) error
+
+	// SetCleanupLastResultNow writes cleanup_last_run = NOW() +
+	// cleanup_last_result. Used by the manual-trigger background
+	// goroutine.
+	SetCleanupLastResultNow(ctx context.Context, summary string) error
+
+	// SetCleanupLastRunAndResult writes cleanup_last_run = $1 +
+	// cleanup_last_result = $2. Used by the scheduled-cleanup path
+	// which supplies an explicit timestamp. Distinct from
+	// SetCleanupLastResultNow (literal NOW() vs bound timestamp).
+	SetCleanupLastRunAndResult(ctx context.Context, lastRun interface{}, summary string) error
+}
