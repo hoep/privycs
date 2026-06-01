@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleGetLDAPConfig returns the current LDAP configuration (password excluded)
@@ -37,21 +39,7 @@ func (g *Gateway) HandleGetLDAPConfig(w http.ResponseWriter, r *http.Request) {
 	var bindPasswordEncrypted string
 	var lastSyncAt *string
 
-	err := db.QueryRowContext(r.Context(), `
-		SELECT COALESCE(enabled, false), COALESCE(server_url, ''), COALESCE(bind_dn, ''),
-		       COALESCE(bind_password_encrypted, ''),
-		       COALESCE(base_dn, ''), COALESCE(search_filter, '(objectClass=user)'),
-		       COALESCE(username_attr, 'sAMAccountName'), COALESCE(email_attr, 'mail'),
-		       COALESCE(firstname_attr, 'givenName'), COALESCE(lastname_attr, 'sn'),
-		       COALESCE(group_filter, ''), COALESCE(group_dn, ''),
-		       COALESCE(default_role, 'user'), COALESCE(admin_group_dn, ''),
-		       COALESCE(sync_interval_hours, 6),
-		       COALESCE(use_tls, true), COALESCE(skip_tls_verify, false),
-		       COALESCE(sync_running, false),
-		       to_char(last_sync_at, 'YYYY-MM-DD"T"HH24:MI:SS'),
-		       COALESCE(last_sync_result, ''), COALESCE(last_sync_error, '')
-		FROM ldap_configurations WHERE id = 1
-	`).Scan(
+	err := repository.NewLdapSQL(db).GetConfigRow(r.Context()).Scan(
 		&config.Enabled, &config.ServerURL, &config.BindDN, &bindPasswordEncrypted,
 		&config.BaseDN, &config.SearchFilter, &config.UsernameAttr, &config.EmailAttr,
 		&config.FirstNameAttr, &config.LastNameAttr, &config.GroupFilter, &config.GroupDN,
@@ -100,16 +88,16 @@ func (g *Gateway) HandleUpdateLDAPConfig(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	db := g.connectionPool.GetDB()
+	repo := repository.NewLdapSQL(g.connectionPool.GetDB())
 
 	if req.Enabled != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET enabled = $1, updated_at = NOW() WHERE id = 1`, *req.Enabled)
+		_ = repo.UpdateConfigField(r.Context(), "enabled", *req.Enabled)
 	}
 	if req.ServerURL != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET server_url = $1, updated_at = NOW() WHERE id = 1`, *req.ServerURL)
+		_ = repo.UpdateConfigField(r.Context(), "server_url", *req.ServerURL)
 	}
 	if req.BindDN != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET bind_dn = $1, updated_at = NOW() WHERE id = 1`, *req.BindDN)
+		_ = repo.UpdateConfigField(r.Context(), "bind_dn", *req.BindDN)
 	}
 	if req.BindPassword != nil {
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.BindPassword)
@@ -117,46 +105,46 @@ func (g *Gateway) HandleUpdateLDAPConfig(w http.ResponseWriter, r *http.Request)
 			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt bind password", err)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET bind_password_encrypted = $1, updated_at = NOW() WHERE id = 1`, encrypted)
+		_ = repo.UpdateConfigField(r.Context(), "bind_password_encrypted", encrypted)
 	}
 	if req.BaseDN != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET base_dn = $1, updated_at = NOW() WHERE id = 1`, *req.BaseDN)
+		_ = repo.UpdateConfigField(r.Context(), "base_dn", *req.BaseDN)
 	}
 	if req.SearchFilter != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET search_filter = $1, updated_at = NOW() WHERE id = 1`, *req.SearchFilter)
+		_ = repo.UpdateConfigField(r.Context(), "search_filter", *req.SearchFilter)
 	}
 	if req.UsernameAttr != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET username_attr = $1, updated_at = NOW() WHERE id = 1`, *req.UsernameAttr)
+		_ = repo.UpdateConfigField(r.Context(), "username_attr", *req.UsernameAttr)
 	}
 	if req.EmailAttr != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET email_attr = $1, updated_at = NOW() WHERE id = 1`, *req.EmailAttr)
+		_ = repo.UpdateConfigField(r.Context(), "email_attr", *req.EmailAttr)
 	}
 	if req.FirstNameAttr != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET firstname_attr = $1, updated_at = NOW() WHERE id = 1`, *req.FirstNameAttr)
+		_ = repo.UpdateConfigField(r.Context(), "firstname_attr", *req.FirstNameAttr)
 	}
 	if req.LastNameAttr != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET lastname_attr = $1, updated_at = NOW() WHERE id = 1`, *req.LastNameAttr)
+		_ = repo.UpdateConfigField(r.Context(), "lastname_attr", *req.LastNameAttr)
 	}
 	if req.GroupFilter != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET group_filter = $1, updated_at = NOW() WHERE id = 1`, *req.GroupFilter)
+		_ = repo.UpdateConfigField(r.Context(), "group_filter", *req.GroupFilter)
 	}
 	if req.GroupDN != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET group_dn = $1, updated_at = NOW() WHERE id = 1`, *req.GroupDN)
+		_ = repo.UpdateConfigField(r.Context(), "group_dn", *req.GroupDN)
 	}
 	if req.DefaultRole != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET default_role = $1, updated_at = NOW() WHERE id = 1`, *req.DefaultRole)
+		_ = repo.UpdateConfigField(r.Context(), "default_role", *req.DefaultRole)
 	}
 	if req.AdminGroupDN != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET admin_group_dn = $1, updated_at = NOW() WHERE id = 1`, *req.AdminGroupDN)
+		_ = repo.UpdateConfigField(r.Context(), "admin_group_dn", *req.AdminGroupDN)
 	}
 	if req.SyncIntervalHours != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET sync_interval_hours = $1, updated_at = NOW() WHERE id = 1`, *req.SyncIntervalHours)
+		_ = repo.UpdateConfigField(r.Context(), "sync_interval_hours", *req.SyncIntervalHours)
 	}
 	if req.UseTLS != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET use_tls = $1, updated_at = NOW() WHERE id = 1`, *req.UseTLS)
+		_ = repo.UpdateConfigField(r.Context(), "use_tls", *req.UseTLS)
 	}
 	if req.SkipTLSVerify != nil {
-		_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET skip_tls_verify = $1, updated_at = NOW() WHERE id = 1`, *req.SkipTLSVerify)
+		_ = repo.UpdateConfigField(r.Context(), "skip_tls_verify", *req.SkipTLSVerify)
 	}
 
 	logger.Info("[LDAP] Configuration updated")
@@ -188,9 +176,8 @@ func (g *Gateway) HandleTestLDAPConnection(w http.ResponseWriter, r *http.Reques
 // HandleTriggerLDAPSync starts an LDAP user sync in the background
 func (g *Gateway) HandleTriggerLDAPSync(w http.ResponseWriter, r *http.Request) {
 	// Check if sync is already running
-	db := g.connectionPool.GetDB()
-	var syncRunning bool
-	_ = db.QueryRowContext(r.Context(), `SELECT sync_running FROM ldap_configurations WHERE id = 1`).Scan(&syncRunning)
+	repo := repository.NewLdapSQL(g.connectionPool.GetDB())
+	syncRunning, _ := repo.GetSyncRunning(r.Context())
 	if syncRunning {
 		respondWithJSON(w, http.StatusConflict, map[string]interface{}{
 			"success": false,
@@ -200,7 +187,7 @@ func (g *Gateway) HandleTriggerLDAPSync(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Mark as running and start in background
-	_, _ = db.ExecContext(r.Context(), `UPDATE ldap_configurations SET sync_running = true, updated_at = NOW() WHERE id = 1`)
+	_ = repo.SetSyncRunning(r.Context(), true)
 
 	go func() {
 		result, err := syncUsers(r.Context(), g)
@@ -220,18 +207,12 @@ func (g *Gateway) HandleTriggerLDAPSync(w http.ResponseWriter, r *http.Request) 
 
 // HandleGetLDAPSyncStatus returns the current sync status
 func (g *Gateway) HandleGetLDAPSyncStatus(w http.ResponseWriter, r *http.Request) {
-	db := g.connectionPool.GetDB()
-
 	var syncRunning bool
 	var lastSyncResult, lastSyncError string
 	var lastSyncAt *string
 
-	err := db.QueryRowContext(r.Context(), `
-		SELECT sync_running,
-		       to_char(last_sync_at, 'YYYY-MM-DD"T"HH24:MI:SS'),
-		       last_sync_result, last_sync_error
-		FROM ldap_configurations WHERE id = 1
-	`).Scan(&syncRunning, &lastSyncAt, &lastSyncResult, &lastSyncError)
+	err := repository.NewLdapSQL(g.connectionPool.GetDB()).GetSyncStatusRow(r.Context()).
+		Scan(&syncRunning, &lastSyncAt, &lastSyncResult, &lastSyncError)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to get sync status", err)
 		return
