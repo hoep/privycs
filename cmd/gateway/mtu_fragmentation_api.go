@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
@@ -88,34 +88,7 @@ func (h *MTUFragmentationHandler) HandleGetMTUWarnings(w http.ResponseWriter, r 
 	db := h.gateway.connectionPool.GetDB()
 
 	// Query all VPN connections across all protocols with their interface role
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, conn_name, is_connected, interface_id, interface_name,
-		       interface_role, interface_mtu, agent_id, protocol
-		FROM (
-			SELECT p.id, p.peer_name as conn_name, COALESCE(p.is_connected, false) as is_connected,
-			       i.id as interface_id, i.interface_name,
-			       COALESCE(i.interface_role, 'server') as interface_role,
-			       COALESCE(i.mtu, 1420) as interface_mtu, i.agent_id,
-			       'wireguard' as protocol
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			UNION ALL
-			SELECT c.id, c.client_name, COALESCE(c.is_connected, false),
-			       i.id, i.interface_name,
-			       COALESCE(i.interface_role, 'server'),
-			       1420, i.agent_id, 'openvpn'
-			FROM openvpn_clients c
-			JOIN openvpn_interfaces i ON c.interface_id = i.id
-			UNION ALL
-			SELECT c.id, c.connection_name, COALESCE(c.is_connected, false),
-			       i.id, i.interface_name,
-			       COALESCE(i.interface_role, 'server'),
-			       1420, i.agent_id, 'ipsec'
-			FROM ipsec_connections c
-			JOIN ipsec_interfaces i ON c.interface_id = i.id
-		) all_vpn
-		ORDER BY interface_name, id
-	`)
+	rows, err := repository.NewMTUSQL(db).ListVPNConnectionsForMTURows(ctx)
 	if err != nil {
 		logger.Info("[MTUWarning] Query failed: %v", err)
 		respondError(w, http.StatusInternalServerError, "Failed to query connections")
@@ -242,12 +215,8 @@ func (h *MTUFragmentationHandler) HandleGetPeerMTUStatus(w http.ResponseWriter, 
 	var interfaceRole string
 	var interfaceMTU int
 	var agentID, interfaceName string
-	err := db.QueryRowContext(ctx, `
-		SELECT COALESCE(i.interface_role, 'server'), COALESCE(i.mtu, 1420), i.agent_id, i.interface_name
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1
-	`, peerID).Scan(&interfaceRole, &interfaceMTU, &agentID, &interfaceName)
+	err := repository.NewMTUSQL(db).GetPeerMTUStatusRow(ctx, peerID).
+		Scan(&interfaceRole, &interfaceMTU, &agentID, &interfaceName)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			respondError(w, http.StatusNotFound, "Peer not found")
@@ -327,9 +296,7 @@ func (g *Gateway) enrichOpenVPNMtuWarnings(ctx context.Context, clients []OpenVP
 	}
 	// Build a map of interfaceID -> interface_role + agent_id
 	db := g.connectionPool.GetDB()
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, interface_role, agent_id FROM openvpn_interfaces WHERE interface_role = 'overlay_clients'
-	`)
+	rows, err := repository.NewMTUSQL(db).ListOpenVPNOverlayClientIfaceInfoRows(ctx)
 	if err != nil {
 		return
 	}
@@ -380,9 +347,7 @@ func (g *Gateway) enrichIPSecConnectionMtuWarnings(ctx context.Context, connecti
 		return
 	}
 	db := g.connectionPool.GetDB()
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, interface_role, agent_id FROM ipsec_interfaces WHERE interface_role = 'overlay_clients'
-	`)
+	rows, err := repository.NewMTUSQL(db).ListIPSecOverlayClientIfaceInfoRows(ctx)
 	if err != nil {
 		return
 	}
@@ -420,9 +385,7 @@ func (g *Gateway) enrichIPSecMtuWarnings(ctx context.Context, connections []map[
 		return
 	}
 	db := g.connectionPool.GetDB()
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, interface_role, agent_id FROM ipsec_interfaces WHERE interface_role = 'overlay_clients'
-	`)
+	rows, err := repository.NewMTUSQL(db).ListIPSecOverlayClientIfaceInfoRows(ctx)
 	if err != nil {
 		return
 	}
@@ -491,29 +454,11 @@ func (g *Gateway) handleGetFragmentationAnalytics(w http.ResponseWriter, r *http
 	defer cancel()
 	db := g.connectionPool.GetDB()
 
-	// Build query -- column names differ between raw and aggregated tables
-	var query string
+	// column names differ between raw and aggregated tables; the
+	// tableName comes from the fixed timeRange->table switch above
+	// (never user input), so the repo's table interpolation is safe.
 	isRaw := tableName == "fragmentation_metrics_timeseries"
-	if isRaw {
-		query = `SELECT time, agent_id, interface_name, ip_frag_fails, ip_frag_creates,
-		         tx_errors, tx_dropped, rx_errors, mtu
-		         FROM ` + tableName + ` WHERE time >= $1`
-	} else {
-		query = `SELECT time, agent_id, interface_name, ip_frag_fails_max, ip_frag_creates_max,
-		         tx_errors_max, tx_dropped_max, rx_errors_max, mtu
-		         FROM ` + tableName + ` WHERE time >= $1`
-	}
-
-	args := []interface{}{startTime}
-	argIdx := 2
-	if agentID != "" {
-		query += ` AND agent_id = $` + fmt.Sprintf("%d", argIdx)
-		args = append(args, agentID)
-		argIdx++
-	}
-	query += ` ORDER BY time ASC`
-
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := repository.NewMTUSQL(db).FragmentationAnalyticsRows(ctx, tableName, isRaw, startTime, agentID)
 	if err != nil {
 		logger.Info("[FragAnalytics] Query failed: %v", err)
 		respondError(w, http.StatusInternalServerError, "Failed to query fragmentation data")
@@ -578,17 +523,8 @@ func (g *Gateway) writeFragmentationTimeseries(agentID string, stats *AgentFragS
 			if mapped, ok := tunNameMap[ifName]; ok {
 				ifName = mapped
 			}
-			_, err := db.ExecContext(ctx, `
-				INSERT INTO fragmentation_metrics_timeseries
-				(time, agent_id, ip_frag_fails, ip_frag_creates, ip_reasm_fails,
-				 interface_name, tx_errors, tx_dropped, rx_errors, mtu)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-				ON CONFLICT (time, agent_id, interface_name) DO UPDATE SET
-				  ip_frag_fails = EXCLUDED.ip_frag_fails,
-				  ip_frag_creates = EXCLUDED.ip_frag_creates,
-				  tx_errors = EXCLUDED.tx_errors,
-				  tx_dropped = EXCLUDED.tx_dropped
-			`, now, agentID, stats.IPFragFails, stats.IPFragCreates, stats.IPReasmFails,
+			err := repository.NewMTUSQL(db).UpsertFragmentationMetricsPerInterface(ctx,
+				now, agentID, stats.IPFragFails, stats.IPFragCreates, stats.IPReasmFails,
 				ifName, ifStat.TxErrors, ifStat.TxDropped, ifStat.RxErrors, ifStat.MTU)
 			if err != nil {
 				logger.Info("[FragMetrics] Failed to write timeseries for %s/%s: %v", agentID, ifName, err)
@@ -596,14 +532,8 @@ func (g *Gateway) writeFragmentationTimeseries(agentID string, stats *AgentFragS
 		}
 	} else {
 		// No per-interface data, write global stats only
-		_, err := db.ExecContext(ctx, `
-			INSERT INTO fragmentation_metrics_timeseries
-			(time, agent_id, ip_frag_fails, ip_frag_creates, ip_reasm_fails, interface_name)
-			VALUES ($1, $2, $3, $4, $5, '_global')
-			ON CONFLICT (time, agent_id, interface_name) DO UPDATE SET
-			  ip_frag_fails = EXCLUDED.ip_frag_fails,
-			  ip_frag_creates = EXCLUDED.ip_frag_creates
-		`, now, agentID, stats.IPFragFails, stats.IPFragCreates, stats.IPReasmFails)
+		err := repository.NewMTUSQL(db).UpsertFragmentationMetricsGlobal(ctx,
+			now, agentID, stats.IPFragFails, stats.IPFragCreates, stats.IPReasmFails)
 		if err != nil {
 			logger.Info("[FragMetrics] Failed to write global timeseries for %s: %v", agentID, err)
 		}
@@ -617,11 +547,7 @@ func (g *Gateway) writeFragmentationTimeseries(agentID string, stats *AgentFragS
 func (g *Gateway) buildTunDeviceNameMap(ctx context.Context, db *sql.DB, agentID string) map[string]string {
 	result := make(map[string]string)
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT interface_name FROM openvpn_interfaces
-		WHERE agent_id = $1
-		ORDER BY id ASC
-	`, agentID)
+	rows, err := repository.NewMTUSQL(db).ListOpenVPNInterfaceNamesByAgentRows(ctx, agentID)
 	if err != nil {
 		return result
 	}
