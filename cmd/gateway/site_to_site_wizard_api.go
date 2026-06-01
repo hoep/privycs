@@ -117,12 +117,9 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 	ctx := r.Context()
 	db := h.gateway.connectionPool.GetDB()
 
-	var linkID string
-	err := db.QueryRowContext(ctx,
-		`INSERT INTO site_to_site_links (link_name, site_a_agent_id, site_a_subnet, site_a_lan_networks, site_b_agent_id, site_b_subnet, site_b_lan_networks, status)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, 'deploying') RETURNING id`,
-		req.LinkName, req.SiteA.AgentID, req.SiteA.Subnet, strings.Join(req.SiteA.LANNetworks, ","),
-		req.SiteB.AgentID, req.SiteB.Subnet, strings.Join(req.SiteB.LANNetworks, ",")).Scan(&linkID)
+	linkID, err := repository.NewSiteToSiteSQL(db).InsertLink(ctx, req.LinkName,
+		req.SiteA.AgentID, req.SiteA.Subnet, strings.Join(req.SiteA.LANNetworks, ","),
+		req.SiteB.AgentID, req.SiteB.Subnet, strings.Join(req.SiteB.LANNetworks, ","))
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to create link record: "+err.Error())
 		return
@@ -140,12 +137,10 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 
 func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRequest, agentA, agentB *AgentConnection) {
 	ctx := context.Background()
-	db := h.gateway.connectionPool.GetDB()
+	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
 
 	updateStatus := func(status, errMsg string) {
-		_, _ = db.ExecContext(ctx,
-			"UPDATE site_to_site_links SET status = $1, error_message = $2, updated_at = NOW() WHERE id = $3",
-			status, errMsg, linkID)
+		_ = s2s.UpdateLinkStatus(ctx, status, errMsg, linkID)
 	}
 
 	// Sanitize link name for interface naming (max 15 chars for Linux interfaces)
@@ -230,9 +225,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 	}
 
 	// Update link with interface IDs
-	_, _ = db.ExecContext(ctx,
-		"UPDATE site_to_site_links SET site_a_interface_id = $1, site_b_interface_id = $2 WHERE id = $3",
-		ifaceIDA, ifaceIDB, linkID)
+	_ = s2s.UpdateLinkInterfaceIDs(ctx, ifaceIDA, ifaceIDB, linkID)
 
 	// Step 7: Add peers (bidirectional)
 	// Add Site B as peer on Site A's interface
@@ -259,9 +252,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 // --- Helper Functions ---
 
 func (h *SiteToSiteWizardHandler) detectEndpoint(agentID string) string {
-	db := h.gateway.connectionPool.GetDB()
-	var ip string
-	_ = db.QueryRowContext(context.Background(), "SELECT COALESCE(public_ipv4, agent_public_ip, '') FROM agent_configurations WHERE agent_id = $1", agentID).Scan(&ip)
+	ip, _ := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).GetAgentEndpointIP(context.Background(), agentID)
 	if ip != "" {
 		return ip
 	}
@@ -281,9 +272,8 @@ func (h *SiteToSiteWizardHandler) detectEndpoint(agentID string) string {
 }
 
 func (h *SiteToSiteWizardHandler) findAvailablePort(agentID string) int {
-	db := h.gateway.connectionPool.GetDB()
 	// Find ports already used by this agent
-	rows, err := db.QueryContext(context.Background(), "SELECT listen_port FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port > 0", agentID)
+	rows, err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).ListUsedPortsRows(context.Background(), agentID)
 	if err != nil {
 		return 51830
 	}
@@ -437,14 +427,8 @@ func (h *SiteToSiteWizardHandler) addPeerOnAgent(agent *AgentConnection, ifaceNa
 	}
 
 	// Insert peer into database
-	db := h.gateway.connectionPool.GetDB()
-	_, err = db.ExecContext(context.Background(),
-		`INSERT INTO wireguard_peers (interface_id, public_key, peer_name, peer_type, endpoint, allowed_ips, persistent_keepalive, in_config_file, created_at, updated_at)
-		 VALUES ($1, $2, $3, 'routing', $4, $5, $6, true, NOW(), NOW())
-		 ON CONFLICT (interface_id, public_key) DO UPDATE SET
-		   endpoint = EXCLUDED.endpoint, allowed_ips = EXCLUDED.allowed_ips, in_config_file = true, updated_at = NOW()`,
-		interfaceID, pubKey, "S2S Peer", endpoint, allowedIPs, keepalive)
-	if err != nil {
+	if err = repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).
+		UpsertS2SPeer(context.Background(), interfaceID, pubKey, "S2S Peer", endpoint, allowedIPs, keepalive); err != nil {
 		logger.Info("[S2S Wizard] Warning: DB peer insert failed (non-critical, sync will fix): %v", err)
 	}
 
@@ -468,18 +452,7 @@ func sanitizeInterfaceName(name string) string {
 // --- List Links ---
 
 func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http.Request) {
-	db := h.gateway.connectionPool.GetDB()
-	rows, err := db.QueryContext(r.Context(),
-		`SELECT l.id, l.link_name, l.site_a_agent_id, l.site_a_subnet, l.site_a_lan_networks,
-		        l.site_b_agent_id, l.site_b_subnet, l.site_b_lan_networks,
-		        l.status, l.error_message, l.created_at,
-		        COALESCE(a1.agent_hostname, l.site_a_agent_id) as site_a_hostname,
-		        COALESCE(a2.agent_hostname, l.site_b_agent_id) as site_b_hostname
-		 FROM site_to_site_links l
-		 LEFT JOIN agent_configurations a1 ON a1.agent_id = l.site_a_agent_id
-		 LEFT JOIN agent_configurations a2 ON a2.agent_id = l.site_b_agent_id
-		 WHERE l.status != 'deleted'
-		 ORDER BY l.created_at DESC`)
+	rows, err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).ListLinksRows(r.Context())
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to query links: "+err.Error())
 		return
@@ -520,14 +493,10 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 
 func (h *SiteToSiteWizardHandler) handleGetLink(w http.ResponseWriter, r *http.Request) {
 	linkID := mux.Vars(r)["id"]
-	db := h.gateway.connectionPool.GetDB()
 
 	var linkName, aAgent, aSubnet, bAgent, bSubnet, status, errMsg, createdAt string
 	var aIfaceID, bIfaceID sql.NullInt64
-	err := db.QueryRowContext(r.Context(),
-		`SELECT link_name, site_a_agent_id, site_a_subnet, site_a_interface_id,
-		        site_b_agent_id, site_b_subnet, site_b_interface_id, status, error_message, created_at
-		 FROM site_to_site_links WHERE id = $1`, linkID).Scan(
+	err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).GetLinkRow(r.Context(), linkID).Scan(
 		&linkName, &aAgent, &aSubnet, &aIfaceID, &bAgent, &bSubnet, &bIfaceID, &status, &errMsg, &createdAt)
 	if err == sql.ErrNoRows {
 		h.sendError(w, http.StatusNotFound, "Link not found")
@@ -565,9 +534,7 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 	// Get link details for cleanup
 	var aAgent, bAgent, ifaceName string
 	var aIfaceID, bIfaceID sql.NullInt64
-	err := db.QueryRowContext(r.Context(),
-		`SELECT site_a_agent_id, site_b_agent_id, site_a_interface_id, site_b_interface_id, link_name
-		 FROM site_to_site_links WHERE id = $1 AND status != 'deleted'`, linkID).Scan(
+	err := repository.NewSiteToSiteSQL(db).GetLinkForDeleteRow(r.Context(), linkID).Scan(
 		&aAgent, &bAgent, &aIfaceID, &bIfaceID, &ifaceName)
 	if err == sql.ErrNoRows {
 		h.sendError(w, http.StatusNotFound, "Link not found")
@@ -606,7 +573,7 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 	}
 
 	// Mark link as deleted
-	_, _ = db.ExecContext(r.Context(), "UPDATE site_to_site_links SET status = 'deleted', updated_at = NOW() WHERE id = $1", linkID)
+	_ = repository.NewSiteToSiteSQL(db).MarkLinkDeleted(r.Context(), linkID)
 
 	logger.Info("[S2S Wizard] Link %s deleted", linkID)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
@@ -639,15 +606,14 @@ func (h *SiteToSiteWizardHandler) handleAvailableAgents(w http.ResponseWriter, r
 	h.gateway.agentsMutex.RLock()
 	defer h.gateway.agentsMutex.RUnlock()
 
-	db := h.gateway.connectionPool.GetDB()
+	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
 	var agents []map[string]interface{}
 
 	for id, agent := range h.gateway.agents {
 		if agent == nil {
 			continue
 		}
-		var hostname, publicIP string
-		_ = db.QueryRowContext(r.Context(), "SELECT COALESCE(agent_hostname, ''), COALESCE(public_ipv4, agent_public_ip, '') FROM agent_configurations WHERE agent_id = $1", id).Scan(&hostname, &publicIP)
+		hostname, publicIP, _ := s2s.GetAgentHostnameAndIP(r.Context(), id)
 
 		agents = append(agents, map[string]interface{}{
 			"agent_id":  id,
@@ -669,10 +635,8 @@ func (h *SiteToSiteWizardHandler) handleAvailableAgents(w http.ResponseWriter, r
 // --- Suggest Subnet ---
 
 func (h *SiteToSiteWizardHandler) handleSuggestSubnet(w http.ResponseWriter, r *http.Request) {
-	db := h.gateway.connectionPool.GetDB()
-
 	// Find used subnets
-	rows, err := db.QueryContext(r.Context(), "SELECT address FROM wireguard_interfaces WHERE address IS NOT NULL AND address != ''")
+	rows, err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).ListInterfaceAddressesRows(r.Context())
 	if err != nil {
 		h.sendJSON(w, http.StatusOK, map[string]interface{}{"success": true, "subnet": "10.100.50.0/24"})
 		return
