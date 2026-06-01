@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
@@ -95,39 +96,22 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 	}
 }
 
-// dbExecer interface for both *sql.DB and *sql.Tx
-type dbExecer interface {
-	ExecContext(ctx context.Context, query string, args ...interface{}) (sql.Result, error)
-}
-
 // queryCurrentHealthStatus reads the current health_status from DB before updating
 func queryCurrentHealthStatus(ctx context.Context, db *sql.DB, exitType, peerName, agentID string, peerID int) string {
+	repo := repository.NewPeerHealthSQL(db)
 	var status string
 
 	switch exitType {
 	case "wireguard":
-		err := db.QueryRowContext(ctx, `
-			SELECT COALESCE(health_status, 'unknown')
-			FROM wireguard_peers
-			WHERE peer_name = $1
-			  AND interface_id IN (
-			      SELECT id FROM wireguard_interfaces
-			      WHERE agent_id = $2 AND interface_role = 'overlay_providers'
-			  )
-		`, peerName, agentID).Scan(&status)
+		var err error
+		status, err = repo.GetWGPeerHealthByName(ctx, peerName, agentID)
 		if err != nil && peerID > 0 {
-			_ = db.QueryRowContext(ctx, `
-				SELECT COALESCE(health_status, 'unknown') FROM wireguard_peers WHERE id = $1
-			`, peerID).Scan(&status)
+			status, _ = repo.GetWGPeerHealthByID(ctx, peerID)
 		}
 	case "openvpn":
-		_ = db.QueryRowContext(ctx, `
-			SELECT COALESCE(health_status, 'unknown') FROM openvpn_overlay_exits WHERE exit_name = $1
-		`, peerName).Scan(&status)
+		status, _ = repo.GetOpenVPNExitHealthByName(ctx, peerName)
 	case "ipsec":
-		_ = db.QueryRowContext(ctx, `
-			SELECT COALESCE(health_status, 'unknown') FROM ipsec_overlay_exits WHERE exit_name = $1
-		`, peerName).Scan(&status)
+		status, _ = repo.GetIPSecExitHealthByName(ctx, peerName)
 	}
 
 	if status == "" {
@@ -137,22 +121,9 @@ func queryCurrentHealthStatus(ctx context.Context, db *sql.DB, exitType, peerNam
 }
 
 // updateWireGuardPeerHealth updates health status for a WireGuard overlay peer
-func updateWireGuardPeerHealth(ctx context.Context, db dbExecer, agentID, peerName string, peerID int, healthStatus string, isConnected bool, latencyMs float64) error {
-	result, err := db.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET health_status = $1,
-		    is_connected = $2,
-		    latency_ms = $3::double precision,
-		    last_health_check = NOW(),
-		    last_handshake = CASE WHEN $2 = true THEN NOW() ELSE last_handshake END,
-		    updated_at = NOW()
-		WHERE peer_name = $4
-		  AND interface_id IN (
-		      SELECT id FROM wireguard_interfaces
-		      WHERE agent_id = $5 AND interface_role = 'overlay_providers'
-		  )
-	`, healthStatus, isConnected, latencyMs, peerName, agentID)
-
+func updateWireGuardPeerHealth(ctx context.Context, db *sql.DB, agentID, peerName string, peerID int, healthStatus string, isConnected bool, latencyMs float64) error {
+	repo := repository.NewPeerHealthSQL(db)
+	result, err := repo.UpdateWGPeerHealthByName(ctx, agentID, peerName, healthStatus, isConnected, latencyMs)
 	if err != nil {
 		return err
 	}
@@ -160,42 +131,18 @@ func updateWireGuardPeerHealth(ctx context.Context, db dbExecer, agentID, peerNa
 	rows, _ := result.RowsAffected()
 	if rows == 0 && peerID > 0 {
 		// Fallback: try by peer_id directly
-		_, err = db.ExecContext(ctx, `
-			UPDATE wireguard_peers
-			SET health_status = $1,
-			    is_connected = $2,
-			    latency_ms = $3::double precision,
-			    last_health_check = NOW(),
-			    last_handshake = CASE WHEN $2 = true THEN NOW() ELSE last_handshake END,
-			    updated_at = NOW()
-			WHERE id = $4
-		`, healthStatus, isConnected, latencyMs, peerID)
-		return err
+		return repo.UpdateWGPeerHealthByID(ctx, peerID, healthStatus, isConnected, latencyMs)
 	}
 
 	return nil
 }
 
 // updateOpenVPNExitHealth updates health status for an OpenVPN overlay exit
-func updateOpenVPNExitHealth(ctx context.Context, db dbExecer, exitName, healthStatus string, latencyMs float64) error {
-	_, err := db.ExecContext(ctx, `
-		UPDATE openvpn_overlay_exits
-		SET health_status = $1,
-		    last_health_check = NOW(),
-		    updated_at = NOW()
-		WHERE exit_name = $2
-	`, healthStatus, exitName)
-	return err
+func updateOpenVPNExitHealth(ctx context.Context, db *sql.DB, exitName, healthStatus string, latencyMs float64) error {
+	return repository.NewPeerHealthSQL(db).UpdateOpenVPNExitHealth(ctx, exitName, healthStatus)
 }
 
 // updateIPSecExitHealth updates health status for an IPSec overlay exit
-func updateIPSecExitHealth(ctx context.Context, db dbExecer, exitName, healthStatus string, latencyMs float64) error {
-	_, err := db.ExecContext(ctx, `
-		UPDATE ipsec_overlay_exits
-		SET health_status = $1,
-		    last_health_check = NOW(),
-		    updated_at = NOW()
-		WHERE exit_name = $2
-	`, healthStatus, exitName)
-	return err
+func updateIPSecExitHealth(ctx context.Context, db *sql.DB, exitName, healthStatus string, latencyMs float64) error {
+	return repository.NewPeerHealthSQL(db).UpdateIPSecExitHealth(ctx, exitName, healthStatus)
 }
