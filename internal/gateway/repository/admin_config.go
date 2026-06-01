@@ -46,4 +46,32 @@ type AdminConfigRepository interface {
 	// inspect RowsAffected (the smtp delete handler does, to emit a
 	// 404 when no row matched).
 	DeleteSMTPConfiguration(ctx context.Context, configID string) (sql.Result, error)
+
+	// --- smtp_configurations full CRUD (smtp_config.go) ---
+
+	// ListSMTPConfigurationsRows returns all smtp_configurations (without
+	// the password column) ordered by is_default, name (Pattern-D).
+	ListSMTPConfigurationsRows(ctx context.Context) (*sql.Rows, error)
+	// GetSMTPConfigurationRow returns one smtp_configurations row including
+	// password_encrypted (Pattern-D). The caller scans the password column
+	// into an EncryptedString, which decrypts transparently -- the repo
+	// only hands back the opaque stored value.
+	GetSMTPConfigurationRow(ctx context.Context, configID string) *sql.Row
+	// InsertSMTPConfiguration inserts one smtp_configurations row (23 values
+	// variadic). The password arg is an EncryptedString driver.Valuer that
+	// encrypts at the driver boundary -- the repo never sees plaintext.
+	InsertSMTPConfiguration(ctx context.Context, args ...interface{}) error
+	// UpdateSMTPConfigurationWithPassword updates all columns including
+	// password_encrypted (22 values variadic). Distinct from the no-password
+	// variant by the password_encrypted/encryption_key_id columns.
+	UpdateSMTPConfigurationWithPassword(ctx context.Context, args ...interface{}) (sql.Result, error)
+	// UpdateSMTPConfigurationWithoutPassword updates all columns except the
+	// password (20 values variadic).
+	UpdateSMTPConfigurationWithoutPassword(ctx context.Context, args ...interface{}) (sql.Result, error)
+	// CountActiveEmailQueueForConfigRow returns the count of pending/sending
+	// email_queue rows referencing a config, to block deletes (Pattern-D).
+	CountActiveEmailQueueForConfigRow(ctx context.Context, configID string) *sql.Row
+	// SetSMTPTestStatus writes last_tested_at/test_status/test_error_message
+	// after a connection test.
+	SetSMTPTestStatus(ctx context.Context, args ...interface{}) error
 }
