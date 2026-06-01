@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
@@ -72,34 +73,9 @@ type StorageOverview struct {
 
 // HandleGetRetentionPolicies returns all retention policies
 func (h *RetentionPolicyAPIHandler) HandleGetRetentionPolicies(w http.ResponseWriter, r *http.Request) {
-	db := h.getDB()
+	repo := repository.NewRetentionSQL(h.getDB())
 
-	query := `
-		SELECT
-			id,
-			table_name,
-			retention_days,
-			aggregation_tier,
-			enabled,
-			COALESCE(description, ''),
-			last_cleanup_at,
-			created_at,
-			updated_at
-		FROM data_retention_policies
-		ORDER BY
-			CASE aggregation_tier
-				WHEN 'raw' THEN 1
-				WHEN '1min' THEN 2
-				WHEN '5min' THEN 3
-				WHEN 'hourly' THEN 4
-				WHEN 'daily' THEN 5
-				WHEN 'weekly' THEN 6
-				WHEN 'monthly' THEN 7
-			END,
-			table_name ASC
-	`
-
-	rows, err := db.QueryContext(r.Context(), query)
+	rows, err := repo.ListRetentionPoliciesRows(r.Context())
 	if err != nil {
 		logger.Error("Failed to query retention policies: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve retention policies", nil)
@@ -154,20 +130,9 @@ func (h *RetentionPolicyAPIHandler) HandleUpdateRetentionPolicy(w http.ResponseW
 		return
 	}
 
-	db := h.getDB()
+	repo := repository.NewRetentionSQL(h.getDB())
 
-	query := `
-		UPDATE data_retention_policies
-		SET
-			retention_days = $1,
-			enabled = $2,
-			description = $3,
-			updated_at = NOW()
-		WHERE table_name = $4
-		RETURNING id, created_at, updated_at
-	`
-
-	err := db.QueryRowContext(r.Context(), query,
+	err := repo.UpdateRetentionPolicyRow(r.Context(),
 		policy.RetentionDays,
 		policy.Enabled,
 		policy.Description,
@@ -191,25 +156,9 @@ func (h *RetentionPolicyAPIHandler) HandleUpdateRetentionPolicy(w http.ResponseW
 
 // HandleGetStorageUsage returns database storage usage statistics
 func (h *RetentionPolicyAPIHandler) HandleGetStorageUsage(w http.ResponseWriter, r *http.Request) {
-	db := h.getDB()
+	repo := repository.NewRetentionSQL(h.getDB())
 
-	query := `
-		SELECT
-			schemaname,
-			tablename,
-			pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)),
-			pg_total_relation_size(schemaname||'.'||tablename),
-			pg_size_pretty(pg_relation_size(schemaname||'.'||tablename)),
-			pg_relation_size(schemaname||'.'||tablename),
-			pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename) - pg_relation_size(schemaname||'.'||tablename)),
-			(pg_total_relation_size(schemaname||'.'||tablename) - pg_relation_size(schemaname||'.'||tablename))
-		FROM pg_tables
-		WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
-		ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC
-		LIMIT 50
-	`
-
-	rows, err := db.QueryContext(r.Context(), query)
+	rows, err := repo.ListStorageUsageRows(r.Context())
 	if err != nil {
 		logger.Error("Failed to query storage usage: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve storage usage", nil)
@@ -245,14 +194,14 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageUsage(w http.ResponseWriter,
 
 // HandleGetStorageOverview returns comprehensive storage statistics
 func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWriter, r *http.Request) {
-	db := h.getDB()
+	repo := repository.NewRetentionSQL(h.getDB())
 
 	overview := StorageOverview{}
 
 	// Get total database size
 	var totalSize string
 	var totalBytes int64
-	err := db.QueryRowContext(r.Context(), `SELECT pg_size_pretty(pg_database_size(current_database())), pg_database_size(current_database())`).Scan(&totalSize, &totalBytes)
+	err := repo.GetDatabaseSizeRow(r.Context()).Scan(&totalSize, &totalBytes)
 	if err != nil {
 		logger.Error("Failed to get database size: %v", err)
 	} else {
@@ -261,33 +210,13 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 	}
 
 	// Get table counts
-	err = db.QueryRowContext(r.Context(), `
-		SELECT
-			COUNT(*),
-			COUNT(*) FILTER (WHERE tablename LIKE '%_timeseries' OR tablename LIKE '%_1min' OR tablename LIKE '%_5min' OR tablename LIKE '%_hourly' OR tablename LIKE '%_daily')
-		FROM pg_tables
-		WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
-	`).Scan(&overview.TotalTables, &overview.TimeSeriesTables)
+	err = repo.GetTableCountsRow(r.Context()).Scan(&overview.TotalTables, &overview.TimeSeriesTables)
 	if err != nil {
 		logger.Error("Failed to get table counts: %v", err)
 	}
 
 	// Get top 10 tables by size
-	rows, err := db.QueryContext(r.Context(), `
-		SELECT
-			schemaname,
-			tablename,
-			pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)),
-			pg_total_relation_size(schemaname||'.'||tablename),
-			pg_size_pretty(pg_relation_size(schemaname||'.'||tablename)),
-			pg_relation_size(schemaname||'.'||tablename),
-			pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename) - pg_relation_size(schemaname||'.'||tablename)),
-			(pg_total_relation_size(schemaname||'.'||tablename) - pg_relation_size(schemaname||'.'||tablename))
-		FROM pg_tables
-		WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
-		ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC
-		LIMIT 10
-	`)
+	rows, err := repo.ListTopTablesBySizeRows(r.Context())
 	if err != nil {
 		logger.Error("Failed to query top tables: %v", err)
 	} else {
@@ -301,21 +230,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 
 	// Get retention compliance
 	logger.Debug("Querying v_retention_policy_compliance view...")
-	complianceRows, err := db.QueryContext(r.Context(), `
-		SELECT
-			table_name,
-			retention_days,
-			aggregation_tier,
-			total_rows,
-			rows_to_cleanup,
-			cleanup_percentage,
-			oldest_record,
-			newest_record,
-			last_cleanup_at,
-			enabled
-		FROM v_retention_policy_compliance
-		ORDER BY rows_to_cleanup DESC
-	`)
+	complianceRows, err := repo.ListRetentionComplianceRows(r.Context())
 	if err != nil {
 		logger.Error("Failed to query retention compliance: %v", err)
 	} else {
