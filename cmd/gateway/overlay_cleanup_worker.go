@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -194,7 +195,7 @@ func (w *OverlayCleanupWorker) reconcileAgent(ctx context.Context, agentID strin
 // entirely (an incomplete valid set must never drive deletions), and
 // an empty valid set is never sent (the agent also refuses it).
 func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agentID string) {
-	db := w.gateway.dbManager.GetDB()
+	repo := repository.NewOverlayCleanupSQL(w.gateway.dbManager.GetDB())
 	valid := map[string]struct{}{}
 	add := func(s string) {
 		for _, part := range strings.Split(s, ",") {
@@ -211,12 +212,7 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 		}
 	}
 
-	wgRows, err := db.QueryContext(ctx, `
-		SELECT COALESCE(p.wg_interface_ip, ''), COALESCE(p.allowed_ips, '')
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-	`, agentID)
+	wgRows, err := repo.ListAgentWGPeerBypassIPsRows(ctx, agentID)
 	if err != nil {
 		logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (wg query: %v)", agentID, err)
 		return
@@ -242,14 +238,7 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 	// "invalid input syntax for type inet", and host() also strips the
 	// prefix (what add() wants). static_ip is character varying, so it
 	// takes a plain COALESCE (host() rejects non-inet input).
-	ovpnRows, err := db.QueryContext(ctx, `
-		SELECT COALESCE(host(c.assigned_ip), ''), COALESCE(host(c.assigned_ip_ipv6), ''),
-		       COALESCE(host(c.assigned_ipv6), ''), COALESCE(host(c.virtual_address), ''),
-		       COALESCE(host(c.virtual_address_ipv6), ''), COALESCE(c.static_ip, '')
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE i.agent_id = $1
-	`, agentID)
+	ovpnRows, err := repo.ListAgentOpenVPNClientBypassIPsRows(ctx, agentID)
 	if err != nil {
 		logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (ovpn query: %v)", agentID, err)
 		return
@@ -278,12 +267,7 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 	// IPSec shielded client appears to work right after connect, then
 	// stops working. virtual_ip / virtual_ip_ipv6 are `character varying`,
 	// not `inet`, so plain COALESCE is fine (no host() needed).
-	ipsRows, err := db.QueryContext(ctx, `
-		SELECT COALESCE(c.virtual_ip, ''), COALESCE(c.virtual_ip_ipv6, '')
-		FROM ipsec_connections c
-		JOIN ipsec_interfaces i ON c.interface_id = i.id
-		WHERE i.agent_id = $1
-	`, agentID)
+	ipsRows, err := repo.ListAgentIPSecConnVIPsRows(ctx, agentID)
 	if err != nil {
 		logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (ipsec query: %v)", agentID, err)
 		return
@@ -403,7 +387,7 @@ type expectedOverlayState struct {
 // Entitlement = row exists AND (is_connected OR last-handshake/connection
 // within grace period).
 func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID string) (*expectedOverlayState, error) {
-	db := w.gateway.dbManager.GetDB()
+	repo := repository.NewOverlayCleanupSQL(w.gateway.dbManager.GetDB())
 	state := &expectedOverlayState{
 		wgLiveTableNames:   map[string]struct{}{},
 		ovpnLiveTableNames: map[string]struct{}{},
@@ -415,14 +399,7 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 	// WireGuard peers whose interface is on this agent. Include both
 	// currently-connected and within-grace peers so we never mark a
 	// legitimately-dormant peer as orphan.
-	wgRows, err := db.QueryContext(ctx, `
-		SELECT p.id
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND (p.is_connected = true
-		       OR (p.last_handshake IS NOT NULL AND p.last_handshake > $2))
-	`, agentID, graceCutoff)
+	wgRows, err := repo.ListAgentLiveWGPeerIDsRows(ctx, agentID, graceCutoff)
 	if err != nil {
 		return nil, fmt.Errorf("query wireguard_peers: %w", err)
 	}
@@ -447,14 +424,7 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 	// timestamp written) still counts as live on the strength of the
 	// connected flag alone. This is the shared "disconnected peer with
 	// grace period" semantics of ADR-008, not a deleted-only check.
-	ovpnRows, err := db.QueryContext(ctx, `
-		SELECT c.id
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND (c.is_connected = true
-		       OR (c.last_connection IS NOT NULL AND c.last_connection > $2))
-	`, agentID, graceCutoff)
+	ovpnRows, err := repo.ListAgentLiveOpenVPNClientIDsRows(ctx, agentID, graceCutoff)
 	if err != nil {
 		return nil, fmt.Errorf("query openvpn_clients: %w", err)
 	}
@@ -477,12 +447,7 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 	// naming: xproto_client_<connection_id + 300> (ipsecOverlayClientTableBase
 	// in the agent is 300). IPSec's own grace-period teardown handles
 	// cleanup; we must not race it.
-	ipsecRows, err := db.QueryContext(ctx, `
-		SELECT ic.id
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ii.agent_id = $1
-	`, agentID)
+	ipsecRows, err := repo.ListAgentIPSecConnIDsRows(ctx, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("query ipsec_connections: %w", err)
 	}
