@@ -2445,3 +2445,59 @@ func (r *WireGuardSQL) RevertPeerPendingDeletionInConfig(ctx context.Context, pe
 		`UPDATE wireguard_peers SET pending_deletion = false, in_config_file = true WHERE id = $1`, peerID)
 	return err
 }
+
+// --- interfaces_peers_api.go HandleAddPeerToInterface (Phase 2.45) ---
+
+// GetExistingTunnelIPRow returns the shared tunnel wg_interface_ip from an
+// existing peer on the interface (VPN-provider fallback when the request
+// omits it). SQL preserved verbatim. Pattern-D row-handoff.
+func (r *WireGuardSQL) GetExistingTunnelIPRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT wg_interface_ip FROM wireguard_peers WHERE interface_id = $1 AND wg_interface_ip IS NOT NULL AND wg_interface_ip != '' LIMIT 1`,
+		interfaceID)
+}
+
+// InsertPeerReturningIDRow runs the full 18-column wireguard_peers insert
+// from insertPeerToDB and returns the generated id. Values are passed as
+// a variadic args slice ($1 = interface_id ... $18 = expires_at); the
+// AddPeerRequest/derived locals live in package main. SQL preserved
+// verbatim. Pattern-D row-handoff.
+func (r *WireGuardSQL) InsertPeerReturningIDRow(ctx context.Context, args ...interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO wireguard_peers (
+			interface_id, peer_name, peer_type, public_key, private_key_encrypted, wg_interface_ip,
+			allowed_ips, server_networks, peer_networks, endpoint,
+			persistent_keepalive, preshared_key_encrypted, user_id,
+			provider_country_code, provider_city, overlay_autostart, routing_policy, expires_at, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW())
+		RETURNING id
+	`, args...)
+}
+
+// InsertPeerBypassNetworkBasic inserts a peer_bypass_networks row from the
+// add-peer flow. Distinct from InsertPeerBypassNetwork: NO network_type
+// column (enabled/priority literals only) and ON CONFLICT (peer_id,
+// network) -- the add-peer path predates the network_type column. SQL
+// preserved verbatim.
+func (r *WireGuardSQL) InsertPeerBypassNetworkBasic(ctx context.Context, peerID int, network string) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority) VALUES ($1, $2, true, 100)
+		 ON CONFLICT (peer_id, network) DO NOTHING`,
+		peerID, network)
+	return err
+}
+
+// InsertPeerRoutingRuleOnCreate upserts the peer_routing_rules row created
+// alongside a new peer (routing_policy + round-robin region/interval).
+// Distinct from the other UpsertPeerRoutingRule* methods: this is the
+// create-peer flow's full-field upsert with the partial-index ON CONFLICT
+// target. SQL preserved verbatim.
+func (r *WireGuardSQL) InsertPeerRoutingRuleOnCreate(ctx context.Context, serverInterfaceID, peerID int, routingPolicy string, roundRobinRegion, roundRobinInterval interface{}) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, round_robin_region, round_robin_interval_seconds, enabled)
+		 VALUES ($1, $2, $3, $4, $5, true)
+		 ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		 DO UPDATE SET routing_policy = EXCLUDED.routing_policy, round_robin_region = EXCLUDED.round_robin_region, round_robin_interval_seconds = EXCLUDED.round_robin_interval_seconds`,
+		serverInterfaceID, peerID, routingPolicy, roundRobinRegion, roundRobinInterval)
+	return err
+}
