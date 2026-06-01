@@ -2230,3 +2230,218 @@ func (r *WireGuardSQL) TouchPeerLastHandshake(ctx context.Context, peerID int) e
 	`, peerID)
 	return err
 }
+
+// ---- peers_api.go (Phase 2.27) ----
+
+// ListPeersWithDetailsRows migrated from
+// cmd/gateway/peers_api.go's HandleGetPeers. SQL preserved verbatim
+// including the LEFT JOIN LATERAL onto peer_traffic_metrics and the
+// COALESCE is_connected / last_handshake fallbacks.
+func (r *WireGuardSQL) ListPeersWithDetailsRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			p.public_key,
+			p.allowed_ips,
+			p.endpoint,
+			p.persistent_keepalive,
+			p.preshared_key_encrypted,
+			p.created_at,
+			p.updated_at,
+			COALESCE(p.peer_type, 'other') as peer_type,
+			p.user_id,
+			p.wg_interface_ip,
+			p.peer_networks,
+			p.server_networks,
+			COALESCE(p.in_config_file, false) as in_config_file,
+			i.id as interface_id,
+			i.interface_name,
+			i.agent_id,
+			i.status as interface_status,
+			COALESCE(p.is_connected, false) as is_connected,
+			COALESCE(tm.last_handshake, p.last_handshake) as last_handshake,
+			COALESCE(tm.rx_bytes, p.rx_bytes, 0) as transfer_rx,
+			COALESCE(tm.tx_bytes, p.tx_bytes, 0) as transfer_tx,
+			COALESCE(p.latency_ms, 0) as latency_ms,
+			COALESCE(p.health_status, 'offline') as health_status,
+			p.expires_at,
+			COALESCE(i.interface_role, 'server') as interface_role,
+			COALESCE(i.mtu, 1420) as interface_mtu,
+			COALESCE(p.dns_only, false) as dns_only,
+			COALESCE(i.address, '') as interface_address
+		FROM wireguard_peers p
+		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
+		LEFT JOIN LATERAL (
+			SELECT
+				last_handshake,
+				rx_bytes,
+				tx_bytes,
+				timestamp as metric_timestamp
+			FROM peer_traffic_metrics ptm
+			WHERE ptm.agent_id = i.agent_id
+			  AND ptm.interface_name = i.interface_name
+			  AND ptm.peer_public_key = p.public_key
+			ORDER BY ptm.timestamp DESC
+			LIMIT 1
+		) tm ON true
+		ORDER BY i.interface_name, p.id
+	`)
+}
+
+// GetPeerWithDetailsRow migrated from cmd/gateway/peers_api.go's
+// HandleGetPeer. SQL preserved verbatim including obfuscation_overrides
+// and the LEFT JOIN LATERAL traffic-metrics subquery.
+func (r *WireGuardSQL) GetPeerWithDetailsRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			p.id, p.peer_name, p.public_key, p.allowed_ips, p.endpoint,
+			p.persistent_keepalive, p.preshared_key_encrypted,
+			p.created_at, p.updated_at,
+			COALESCE(p.peer_type, 'other') as peer_type, p.user_id,
+			p.wg_interface_ip, p.peer_networks, p.server_networks,
+			COALESCE(p.in_config_file, false) as in_config_file,
+			i.id as interface_id, i.interface_name, i.agent_id, i.status as interface_status,
+			COALESCE(p.is_connected, false) as is_connected,
+			COALESCE(tm.last_handshake, p.last_handshake) as last_handshake,
+			COALESCE(tm.rx_bytes, p.rx_bytes, 0) as transfer_rx,
+			COALESCE(tm.tx_bytes, p.tx_bytes, 0) as transfer_tx,
+			COALESCE(p.latency_ms, 0) as latency_ms,
+			COALESCE(p.health_status, 'offline') as health_status,
+			p.expires_at,
+			COALESCE(i.interface_role, 'server') as interface_role,
+			COALESCE(p.dns_only, false) as dns_only,
+			COALESCE(i.address, '') as interface_address,
+			p.obfuscation_overrides
+		FROM wireguard_peers p
+		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
+		LEFT JOIN LATERAL (
+			SELECT last_handshake, rx_bytes, tx_bytes
+			FROM peer_traffic_metrics ptm
+			WHERE ptm.agent_id = i.agent_id
+			  AND ptm.interface_name = i.interface_name
+			  AND ptm.peer_public_key = p.public_key
+			ORDER BY ptm.timestamp DESC LIMIT 1
+		) tm ON true
+		WHERE p.id = $1
+	`, peerID)
+}
+
+// GetPeerTypeNameAndIPRow migrated from cmd/gateway/peers_api.go's
+// HandleUpdatePeer current-data load. SQL preserved verbatim.
+func (r *WireGuardSQL) GetPeerTypeNameAndIPRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT peer_type, peer_name, wg_interface_ip FROM wireguard_peers WHERE id = $1`, peerID)
+}
+
+// UpdatePeerMetadataWithExpiry migrated from cmd/gateway/peers_api.go's
+// HandleUpdatePeer expiry-changing branch. SQL preserved verbatim.
+// Keys are never updated.
+func (r *WireGuardSQL) UpdatePeerMetadataWithExpiry(ctx context.Context, peerName, peerType, allowedIPs string, wgInterfaceIP interface{}, peerNetworks, serverNetworks, endpoint interface{}, persistentKeepalive int, userID, expiresAt, updatedAt interface{}, peerID int) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET peer_name = $1,
+		    peer_type = $2,
+		    allowed_ips = $3,
+		    wg_interface_ip = $4,
+		    peer_networks = $5,
+		    server_networks = $6,
+		    endpoint = $7,
+		    persistent_keepalive = $8,
+		    user_id = $9,
+		    expires_at = $10,
+		    updated_at = $11
+		WHERE id = $12
+	`, peerName, peerType, allowedIPs, wgInterfaceIP, peerNetworks, serverNetworks,
+		endpoint, persistentKeepalive, userID, expiresAt, updatedAt, peerID)
+}
+
+// UpdatePeerMetadataNoExpiry migrated from cmd/gateway/peers_api.go's
+// HandleUpdatePeer expiry-preserving branch. SQL preserved verbatim
+// (same SET clause minus expires_at).
+func (r *WireGuardSQL) UpdatePeerMetadataNoExpiry(ctx context.Context, peerName, peerType, allowedIPs string, wgInterfaceIP interface{}, peerNetworks, serverNetworks, endpoint interface{}, persistentKeepalive int, userID, updatedAt interface{}, peerID int) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET peer_name = $1,
+		    peer_type = $2,
+		    allowed_ips = $3,
+		    wg_interface_ip = $4,
+		    peer_networks = $5,
+		    server_networks = $6,
+		    endpoint = $7,
+		    persistent_keepalive = $8,
+		    user_id = $9,
+		    updated_at = $10
+		WHERE id = $11
+	`, peerName, peerType, allowedIPs, wgInterfaceIP, peerNetworks, serverNetworks,
+		endpoint, persistentKeepalive, userID, updatedAt, peerID)
+}
+
+// IsParentInterfaceObfuscationEnabled migrated from
+// cmd/gateway/peers_api.go's HandleUpdatePeer obfuscation-override
+// guard. SQL preserved verbatim.
+func (r *WireGuardSQL) IsParentInterfaceObfuscationEnabled(ctx context.Context, peerID int) (bool, error) {
+	var enabled bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(i.obfuscation_enabled, false)
+		 FROM wireguard_interfaces i
+		 JOIN wireguard_peers p ON p.interface_id = i.id
+		 WHERE p.id = $1`, peerID).Scan(&enabled)
+	return enabled, err
+}
+
+// GetPeerForDeleteRow migrated from cmd/gateway/peers_api.go's
+// HandleDeletePeer detail load. SQL preserved verbatim.
+func (r *WireGuardSQL) GetPeerForDeleteRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT p.public_key, p.in_config_file, COALESCE(p.pending_deletion, false),
+		       i.id, i.interface_name, i.agent_id,
+		       i.interface_role, p.network_namespace, p.peer_name
+		FROM wireguard_peers p
+		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1
+	`, peerID)
+}
+
+// MarkPeerPendingDeletionInactive migrated from
+// cmd/gateway/peers_api.go's HandleDeletePeer overlay-provider
+// phase-1 soft delete. SQL preserved verbatim.
+func (r *WireGuardSQL) MarkPeerPendingDeletionInactive(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET pending_deletion = true, is_active = false
+		WHERE id = $1
+	`, peerID)
+	return err
+}
+
+// RevertPeerPendingDeletionActive migrated from two byte-identical
+// revert sites in cmd/gateway/peers_api.go's HandleDeletePeer
+// overlay-provider branch (agent-offline / send-fail rollback). SQL
+// preserved verbatim.
+func (r *WireGuardSQL) RevertPeerPendingDeletionActive(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, peerID)
+	return err
+}
+
+// MarkPeerPendingDeletionNotInConfig migrated from
+// cmd/gateway/peers_api.go's HandleDeletePeer regular-peer phase-1
+// soft delete. SQL preserved verbatim.
+func (r *WireGuardSQL) MarkPeerPendingDeletionNotInConfig(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET pending_deletion = true, in_config_file = false
+		WHERE id = $1
+	`, peerID)
+	return err
+}
+
+// RevertPeerPendingDeletionInConfig migrated from two byte-identical
+// revert sites in cmd/gateway/peers_api.go's HandleDeletePeer
+// regular-peer branch. SQL preserved verbatim.
+func (r *WireGuardSQL) RevertPeerPendingDeletionInConfig(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET pending_deletion = false, in_config_file = true WHERE id = $1`, peerID)
+	return err
+}

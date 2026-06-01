@@ -959,4 +959,77 @@ type WireGuardRepository interface {
 	// DirectHealthChecker owns is_connected / health_status so this
 	// method deliberately does NOT touch those columns.
 	TouchPeerLastHandshake(ctx context.Context, peerID int) error
+
+	// ---- peers_api.go (Phase 2.27) ----
+
+	// ListPeersWithDetailsRows returns *sql.Rows with the full
+	// 31-col peers-list projection used by HandleGetPeers: peer +
+	// interface columns plus a LEFT JOIN LATERAL onto
+	// peer_traffic_metrics for the latest handshake / rx / tx, with
+	// the documented is_connected/last_handshake COALESCE fallbacks.
+	// Pattern-D row-handoff.
+	ListPeersWithDetailsRows(ctx context.Context) (*sql.Rows, error)
+
+	// GetPeerWithDetailsRow returns *sql.Row with the single-peer
+	// variant of the HandleGetPeers projection (adds
+	// obfuscation_overrides, drops the interface_status/mtu columns
+	// the list needs) used by HandleGetPeer. Same LEFT JOIN LATERAL
+	// traffic-metrics subquery. Pattern-D row-handoff.
+	GetPeerWithDetailsRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetPeerTypeNameAndIPRow returns *sql.Row with
+	// (peer_type, peer_name, wg_interface_ip) for a peer. Used by
+	// HandleUpdatePeer to enforce the vpn_exit rename-block and
+	// preserve the tunnel wg_interface_ip. Pattern-D row-handoff.
+	GetPeerTypeNameAndIPRow(ctx context.Context, peerID int) *sql.Row
+
+	// UpdatePeerMetadataWithExpiry writes the 11-column metadata
+	// update INCLUDING expires_at. Used by HandleUpdatePeer when the
+	// request clears or sets expiry. Keys (public_key,
+	// preshared_key) are deliberately never touched. Returns
+	// sql.Result for the RowsAffected 404 check.
+	UpdatePeerMetadataWithExpiry(ctx context.Context, peerName, peerType, allowedIPs string, wgInterfaceIP interface{}, peerNetworks, serverNetworks, endpoint interface{}, persistentKeepalive int, userID, expiresAt, updatedAt interface{}, peerID int) (sql.Result, error)
+
+	// UpdatePeerMetadataNoExpiry is the expiry-preserving twin of
+	// UpdatePeerMetadataWithExpiry: same SET clause minus the
+	// expires_at column, so an update that doesn't touch expiry
+	// leaves the stored value intact. Distinct method because the
+	// column set (and therefore the SQL) differs.
+	UpdatePeerMetadataNoExpiry(ctx context.Context, peerName, peerType, allowedIPs string, wgInterfaceIP interface{}, peerNetworks, serverNetworks, endpoint interface{}, persistentKeepalive int, userID, updatedAt interface{}, peerID int) (sql.Result, error)
+
+	// IsParentInterfaceObfuscationEnabled returns the parent
+	// interface's COALESCE(obfuscation_enabled, false) for a peer,
+	// via JOIN. Used by HandleUpdatePeer's API-level guard that
+	// rejects setting obfuscation_overrides on a vanilla-WG peer.
+	IsParentInterfaceObfuscationEnabled(ctx context.Context, peerID int) (bool, error)
+
+	// GetPeerForDeleteRow returns *sql.Row with the 9-col delete-
+	// path projection (public_key, in_config_file, pending_deletion,
+	// interface id/name/agent_id, interface_role, network_namespace,
+	// peer_name) used by HandleDeletePeer. Pattern-D row-handoff.
+	GetPeerForDeleteRow(ctx context.Context, peerID int) *sql.Row
+
+	// MarkPeerPendingDeletionInactive sets pending_deletion=true +
+	// is_active=false (phase-1 soft delete for overlay-provider
+	// peers). Distinct from MarkPeerPendingDeletionNotInConfig --
+	// the second column written differs (is_active vs
+	// in_config_file) by peer kind.
+	MarkPeerPendingDeletionInactive(ctx context.Context, peerID int) error
+
+	// RevertPeerPendingDeletionActive reverses
+	// MarkPeerPendingDeletionInactive (pending_deletion=false,
+	// is_active=true) when the agent is offline / the command send
+	// fails. Covers two byte-identical revert sites in
+	// HandleDeletePeer's overlay-provider branch.
+	RevertPeerPendingDeletionActive(ctx context.Context, peerID int) error
+
+	// MarkPeerPendingDeletionNotInConfig sets pending_deletion=true +
+	// in_config_file=false (phase-1 soft delete for regular peers).
+	MarkPeerPendingDeletionNotInConfig(ctx context.Context, peerID int) error
+
+	// RevertPeerPendingDeletionInConfig reverses
+	// MarkPeerPendingDeletionNotInConfig (pending_deletion=false,
+	// in_config_file=true). Covers two byte-identical revert sites
+	// in HandleDeletePeer's regular-peer branch.
+	RevertPeerPendingDeletionInConfig(ctx context.Context, peerID int) error
 }

@@ -29,69 +29,12 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Query all peers with interface details and connection status
-	// is_connected is calculated based on:
-	// 1. peer_traffic_metrics.last_handshake for regular peers (within 3 minutes)
-	// 2. wireguard_peers.is_connected for overlay peers (namespace-based) and wgShield peers
-	// 3. FALLBACK: Recent peer_traffic_metrics with data transfer
-	// 4. FALLBACK: wireguard_peers.is_connected set by WriteVPNMetrics (for wgShield peers)
-	//
-	// NOTE: We avoid LATERAL join on wireguard_metrics_timeseries for performance.
-	// Instead, WriteVPNMetrics now correctly updates wireguard_peers.is_connected
-	// when traffic rate > 0 is detected. This is much faster for large timeseries tables.
-	query := `
-		SELECT
-			p.id,
-			p.peer_name,
-			p.public_key,
-			p.allowed_ips,
-			p.endpoint,
-			p.persistent_keepalive,
-			p.preshared_key_encrypted,
-			p.created_at,
-			p.updated_at,
-			COALESCE(p.peer_type, 'other') as peer_type,
-			p.user_id,
-			p.wg_interface_ip,
-			p.peer_networks,
-			p.server_networks,
-			COALESCE(p.in_config_file, false) as in_config_file,
-			i.id as interface_id,
-			i.interface_name,
-			i.agent_id,
-			i.status as interface_status,
-			-- SIMPLE: Use database value directly. database_metrics_writer.go sets this correctly
-			-- based on handshake < 180 seconds
-			COALESCE(p.is_connected, false) as is_connected,
-			COALESCE(tm.last_handshake, p.last_handshake) as last_handshake,
-			COALESCE(tm.rx_bytes, p.rx_bytes, 0) as transfer_rx,
-			COALESCE(tm.tx_bytes, p.tx_bytes, 0) as transfer_tx,
-			COALESCE(p.latency_ms, 0) as latency_ms,
-			COALESCE(p.health_status, 'offline') as health_status,
-			p.expires_at,
-			COALESCE(i.interface_role, 'server') as interface_role,
-			COALESCE(i.mtu, 1420) as interface_mtu,
-			COALESCE(p.dns_only, false) as dns_only,
-			COALESCE(i.address, '') as interface_address
-		FROM wireguard_peers p
-		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
-		LEFT JOIN LATERAL (
-			SELECT
-				last_handshake,
-				rx_bytes,
-				tx_bytes,
-				timestamp as metric_timestamp
-			FROM peer_traffic_metrics ptm
-			WHERE ptm.agent_id = i.agent_id
-			  AND ptm.interface_name = i.interface_name
-			  AND ptm.peer_public_key = p.public_key
-			ORDER BY ptm.timestamp DESC
-			LIMIT 1
-		) tm ON true
-		ORDER BY i.interface_name, p.id
-	`
-
-	rows, err := db.QueryContext(r.Context(), query)
+	// Query all peers with interface details and connection status.
+	// is_connected comes directly from wireguard_peers (set by
+	// database_metrics_writer.go based on handshake < 180s); the
+	// LEFT JOIN LATERAL pulls the latest peer_traffic_metrics row
+	// for handshake/rx/tx. SQL now lives in ListPeersWithDetailsRows.
+	rows, err := repository.NewWireGuardSQL(db).ListPeersWithDetailsRows(r.Context())
 	if err != nil {
 		logger.Info("Failed to query peers: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query peers", nil)
@@ -287,38 +230,7 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	row := db.QueryRowContext(r.Context(), `
-		SELECT
-			p.id, p.peer_name, p.public_key, p.allowed_ips, p.endpoint,
-			p.persistent_keepalive, p.preshared_key_encrypted,
-			p.created_at, p.updated_at,
-			COALESCE(p.peer_type, 'other') as peer_type, p.user_id,
-			p.wg_interface_ip, p.peer_networks, p.server_networks,
-			COALESCE(p.in_config_file, false) as in_config_file,
-			i.id as interface_id, i.interface_name, i.agent_id, i.status as interface_status,
-			COALESCE(p.is_connected, false) as is_connected,
-			COALESCE(tm.last_handshake, p.last_handshake) as last_handshake,
-			COALESCE(tm.rx_bytes, p.rx_bytes, 0) as transfer_rx,
-			COALESCE(tm.tx_bytes, p.tx_bytes, 0) as transfer_tx,
-			COALESCE(p.latency_ms, 0) as latency_ms,
-			COALESCE(p.health_status, 'offline') as health_status,
-			p.expires_at,
-			COALESCE(i.interface_role, 'server') as interface_role,
-			COALESCE(p.dns_only, false) as dns_only,
-			COALESCE(i.address, '') as interface_address,
-			p.obfuscation_overrides
-		FROM wireguard_peers p
-		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
-		LEFT JOIN LATERAL (
-			SELECT last_handshake, rx_bytes, tx_bytes
-			FROM peer_traffic_metrics ptm
-			WHERE ptm.agent_id = i.agent_id
-			  AND ptm.interface_name = i.interface_name
-			  AND ptm.peer_public_key = p.public_key
-			ORDER BY ptm.timestamp DESC LIMIT 1
-		) tm ON true
-		WHERE p.id = $1
-	`, peerID)
+	row := repository.NewWireGuardSQL(db).GetPeerWithDetailsRow(r.Context(), peerID)
 
 	var (
 		id, interfaceID                                              int
@@ -500,7 +412,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	var currentPeerType string
 	var currentPeerName string
 	var existingWgInterfaceIP sql.NullString
-	err = db.QueryRowContext(r.Context(), `SELECT peer_type, peer_name, wg_interface_ip FROM wireguard_peers WHERE id = $1`, peerID).
+	err = repository.NewWireGuardSQL(db).GetPeerTypeNameAndIPRow(r.Context(), peerID).
 		Scan(&currentPeerType, &currentPeerName, &existingWgInterfaceIP)
 	if err != nil {
 		logger.Info("Failed to get current peer data for %d: %v", peerID, err)
@@ -608,25 +520,10 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 
 	// Update peer in database (metadata only - NEVER update keys!)
 	// public_key and preshared_key_encrypted are NEVER updated for security reasons
-	var query string
 	var result sql.Result
+	wgRepo := repository.NewWireGuardSQL(db)
 	if updateData.ClearExpiry || updateData.ExpiresAt != nil {
-		query = `
-			UPDATE wireguard_peers
-			SET peer_name = $1,
-			    peer_type = $2,
-			    allowed_ips = $3,
-			    wg_interface_ip = $4,
-			    peer_networks = $5,
-			    server_networks = $6,
-			    endpoint = $7,
-			    persistent_keepalive = $8,
-			    user_id = $9,
-			    expires_at = $10,
-			    updated_at = $11
-			WHERE id = $12
-		`
-		result, err = db.ExecContext(r.Context(), query,
+		result, err = wgRepo.UpdatePeerMetadataWithExpiry(r.Context(),
 			updateData.PeerName,
 			updateData.PeerType,
 			allowedIPsStr,
@@ -642,21 +539,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		)
 	} else {
 		// No expiry change — preserve existing value
-		query = `
-			UPDATE wireguard_peers
-			SET peer_name = $1,
-			    peer_type = $2,
-			    allowed_ips = $3,
-			    wg_interface_ip = $4,
-			    peer_networks = $5,
-			    server_networks = $6,
-			    endpoint = $7,
-			    persistent_keepalive = $8,
-			    user_id = $9,
-			    updated_at = $10
-			WHERE id = $11
-		`
-		result, err = db.ExecContext(r.Context(), query,
+		result, err = wgRepo.UpdatePeerMetadataNoExpiry(r.Context(),
 			updateData.PeerName,
 			updateData.PeerType,
 			allowedIPsStr,
@@ -730,12 +613,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 			// API-level belt to that braces. Clearing (null/empty/"{}")
 			// is always allowed because it's a no-op for vanilla-WG
 			// peers and a useful cleanup for legacy rows.
-			var parentObfEnabled bool
-			_ = db.QueryRowContext(r.Context(),
-				`SELECT COALESCE(i.obfuscation_enabled, false)
-				 FROM wireguard_interfaces i
-				 JOIN wireguard_peers p ON p.interface_id = i.id
-				 WHERE p.id = $1`, peerID).Scan(&parentObfEnabled)
+			parentObfEnabled, _ := repository.NewWireGuardSQL(db).IsParentInterfaceObfuscationEnabled(r.Context(), peerID)
 			if !parentObfEnabled {
 				respondWithError(w, http.StatusBadRequest,
 					"obfuscation_overrides may only be set when the parent interface has obfuscation_enabled=true", nil)
@@ -814,16 +692,11 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	var inConfigFile, pendingDeletion bool
 	var interfaceRole sql.NullString
 	var networkNamespace, peerName sql.NullString
-	err = db.QueryRowContext(r.Context(), `
-		SELECT p.public_key, p.in_config_file, COALESCE(p.pending_deletion, false),
-		       i.id, i.interface_name, i.agent_id,
-		       i.interface_role, p.network_namespace, p.peer_name
-		FROM wireguard_peers p
-		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1
-	`, peerID).Scan(&publicKey, &inConfigFile, &pendingDeletion,
+	err = repository.NewWireGuardSQL(db).GetPeerForDeleteRow(r.Context(), peerID).Scan(
+		&publicKey, &inConfigFile, &pendingDeletion,
 		&interfaceID, &interfaceName, &agentID,
-		&interfaceRole, &networkNamespace, &peerName)
+		&interfaceRole, &networkNamespace, &peerName,
+	)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
@@ -860,11 +733,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		logger.Info("Starting TWO-PHASE deletion for overlay provider peer %d (%s)", peerID, peerName.String)
 
 		// PHASE 1: Mark peer for deletion (soft delete) - DO NOT DELETE YET
-		_, err = db.ExecContext(r.Context(), `
-			UPDATE wireguard_peers
-			SET pending_deletion = true, is_active = false
-			WHERE id = $1
-		`, peerID)
+		err = repository.NewWireGuardSQL(db).MarkPeerPendingDeletionInactive(r.Context(), peerID)
 		if err != nil {
 			logger.Error("Failed to mark overlay provider peer %d for deletion: %v", peerID, err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to mark peer for deletion", nil)
@@ -885,7 +754,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		if !exists {
 			// Agent offline - revert pending_deletion flag
 			logger.Error("Agent %s not connected - reverting pending_deletion for overlay peer %d", agentID, peerID)
-			_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, peerID)
+			_ = repository.NewWireGuardSQL(db).RevertPeerPendingDeletionActive(r.Context(), peerID)
 			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot cleanup namespace", nil)
 			return
 		}
@@ -937,7 +806,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		if err := agent.SendMessage(message); err != nil {
 			// Revert pending_deletion flag
 			logger.Error("Failed to send delete_overlay_namespace to agent %s: %v - reverting pending_deletion", agentID, err)
-			_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, peerID)
+			_ = repository.NewWireGuardSQL(db).RevertPeerPendingDeletionActive(r.Context(), peerID)
 
 			// Remove from tracking
 			g.peerCommandsMutex.Lock()
@@ -961,11 +830,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 
 	// TWO-PHASE COMMIT DELETION - Prevent Zombie Peers
 	// PHASE 1: Mark peer for deletion (soft delete), do NOT delete yet
-	_, err = db.ExecContext(r.Context(), `
-		UPDATE wireguard_peers
-		SET pending_deletion = true, in_config_file = false
-		WHERE id = $1
-	`, peerID)
+	err = repository.NewWireGuardSQL(db).MarkPeerPendingDeletionNotInConfig(r.Context(), peerID)
 	if err != nil {
 		logger.Error("Failed to mark peer %d for deletion: %v", peerID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to mark peer for deletion", nil)
@@ -994,7 +859,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		if !exists {
 			// Agent offline - revert pending_deletion flag
 			logger.Error("Agent %s not connected - reverting pending_deletion for peer %d", agentID, peerID)
-			_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_deletion = false, in_config_file = true WHERE id = $1`, peerID)
+			_ = repository.NewWireGuardSQL(db).RevertPeerPendingDeletionInConfig(r.Context(), peerID)
 			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot delete peer from config", nil)
 			return
 		}
@@ -1037,7 +902,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		if err := agent.SendMessage(message); err != nil {
 			// Revert pending_deletion flag
 			logger.Error("Failed to send remove_wireguard_peer to agent %s: %v - reverting pending_deletion", agentID, err)
-			_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_deletion = false, in_config_file = true WHERE id = $1`, peerID)
+			_ = repository.NewWireGuardSQL(db).RevertPeerPendingDeletionInConfig(r.Context(), peerID)
 
 			// Remove from tracking
 			g.peerCommandsMutex.Lock()
