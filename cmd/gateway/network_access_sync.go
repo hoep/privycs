@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )
@@ -95,11 +97,11 @@ func (g *Gateway) cacheAccessRulesForAgent(agentID string, rules []NetworkAccess
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	db := g.dbManager.GetDB()
+	repo := repository.NewNetworkAccessSyncSQL(g.dbManager.GetDB())
 	now := time.Now()
 
 	// Clear existing rules for all users on this agent
-	_, _ = db.ExecContext(ctx, `DELETE FROM firewall_rules_cache WHERE agent_id = $1`, agentID)
+	_ = repo.DeleteAgentFirewallRulesCache(ctx, agentID)
 
 	for _, rule := range rules {
 		for _, network := range rule.AllowedNetworks {
@@ -111,12 +113,7 @@ func (g *Gateway) cacheAccessRulesForAgent(agentID string, rules []NetworkAccess
 			ruleContent := fmt.Sprintf("iptables -A PRIVYCS-ACCESS -s %s -d %s -j %s",
 				rule.SourceIP, network.NetworkCIDR, action)
 
-			_, err := db.ExecContext(ctx, `
-				INSERT INTO firewall_rules_cache (
-					user_id, agent_id, rule_chain, rule_type, rule_content,
-					source_ip, destination_cidr, protocol, destination_port, action,
-					is_applied, applied_at, generated_at, peer_name, vpn_protocol
-				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+			err := repo.InsertFirewallRuleCache(ctx,
 				rule.UserID, agentID, "FORWARD", "iptables", ruleContent,
 				rule.SourceIP, network.NetworkCIDR, "all", 0, action,
 				true, now, now, rule.PeerName, rule.Protocol,
@@ -240,57 +237,7 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 	// Extract both IPv4 (/32) and IPv6 (/128) addresses from allowed_ips.
 	// WireGuard allowed_ips format: "10.101.110.4/32,fd52:52:52::4/128"
 	// The helper function extract_ipv6 finds the /128 entry containing ":"
-	query := `
-		WITH wg_peers AS (
-			SELECT wp.user_id,
-			       split_part(split_part(wp.allowed_ips, ',', 1), '/', 1) AS vpn_ip,
-			       wp.allowed_ips,
-			       'wireguard' AS protocol,
-			       COALESCE(wp.peer_name, '') AS peer_name
-			FROM wireguard_peers wp
-			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-			WHERE wi.agent_id = $1
-			  AND wp.user_id IS NOT NULL AND wp.user_id != ''
-			  AND wp.allowed_ips IS NOT NULL AND wp.allowed_ips != ''
-			  AND wp.allowed_ips LIKE '%/32%'
-		)
-		SELECT user_id, vpn_ip,
-		       COALESCE((
-		           SELECT split_part(trim(elem), '/', 1)
-		           FROM unnest(string_to_array(allowed_ips, ',')) AS elem
-		           WHERE trim(elem) LIKE '%:%'
-		           LIMIT 1
-		       ), '') AS vpn_ipv6,
-		       protocol, peer_name
-		FROM wg_peers
-
-		UNION ALL
-
-		SELECT oc.user_id,
-		       split_part(COALESCE(oc.static_ip::text, oc.assigned_ip::text, ''), '/', 1) AS vpn_ip,
-		       '' AS vpn_ipv6,
-		       'openvpn' AS protocol,
-		       COALESCE(oc.client_name, '') AS peer_name
-		FROM openvpn_clients oc
-		JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
-		WHERE oi.agent_id = $1
-		  AND oc.user_id IS NOT NULL AND oc.user_id != ''
-		  AND COALESCE(oc.static_ip::text, oc.assigned_ip::text, '') != ''
-
-		UNION ALL
-
-		SELECT ic.user_id, ic.virtual_ip,
-		       '' AS vpn_ipv6,
-		       'ipsec' AS protocol,
-		       COALESCE(ic.connection_name, '') AS peer_name
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ii.agent_id = $1
-		  AND ic.user_id IS NOT NULL AND ic.user_id != ''
-		  AND ic.virtual_ip IS NOT NULL AND ic.virtual_ip != ''
-	`
-
-	rows, err := db.QueryContext(ctx, query, agentID)
+	rows, err := repository.NewNetworkAccessSyncSQL(db).ListVPNClientUserMappingsRows(ctx, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query VPN client mappings: %w", err)
 	}
@@ -320,35 +267,7 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 // no user_id assignment. These must receive a DROP rule to enforce default-deny.
 // Excludes overlay_providers and site-to-site (wgRouter*) interfaces.
 func getUnassignedClientPeers(ctx context.Context, db *sql.DB, agentID string) ([]vpnClientMapping, error) {
-	query := `
-		WITH unassigned AS (
-			SELECT '' AS user_id,
-			       split_part(split_part(wp.allowed_ips, ',', 1), '/', 1) AS vpn_ip,
-			       wp.allowed_ips,
-			       'wireguard' AS protocol,
-			       COALESCE(wp.peer_name, '') AS peer_name
-			FROM wireguard_peers wp
-			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-			WHERE wi.agent_id = $1
-			  AND (wp.user_id IS NULL OR wp.user_id = '')
-			  AND wp.allowed_ips IS NOT NULL AND wp.allowed_ips != ''
-			  AND wp.allowed_ips LIKE '%/32%'
-			  AND wi.interface_role != 'overlay_providers'
-			  AND wi.interface_name NOT LIKE 'wgRouter%'
-			  AND wi.interface_name NOT LIKE 'wgVPNProviders%'
-		)
-		SELECT user_id, vpn_ip,
-		       COALESCE((
-		           SELECT split_part(trim(elem), '/', 1)
-		           FROM unnest(string_to_array(allowed_ips, ',')) AS elem
-		           WHERE trim(elem) LIKE '%:%'
-		           LIMIT 1
-		       ), '') AS vpn_ipv6,
-		       protocol, peer_name
-		FROM unassigned
-	`
-
-	rows, err := db.QueryContext(ctx, query, agentID)
+	rows, err := repository.NewNetworkAccessSyncSQL(db).ListUnassignedClientPeersRows(ctx, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query unassigned peers: %w", err)
 	}
@@ -372,45 +291,23 @@ func getUnassignedClientPeers(ctx context.Context, db *sql.DB, agentID string) (
 
 // resolveUserNetworkAccess returns the combined direct + group network access for a user
 func resolveUserNetworkAccess(ctx context.Context, db *sql.DB, userID string) ([]NetworkAccessSyncEntry, string, error) {
+	repo := repository.NewNetworkAccessSyncSQL(db)
+
 	// Get user email for logging/display
 	var userName string
-	err := db.QueryRowContext(ctx, `SELECT COALESCE(email, '') FROM users WHERE id = $1`, userID).Scan(&userName)
+	err := repo.GetUserEmailRow(ctx, userID).Scan(&userName)
 	if err != nil && err != sql.ErrNoRows {
 		return nil, "", fmt.Errorf("failed to get user email: %w", err)
 	}
 
 	// Query direct user-to-network access grants
-	directQuery := `
-		SELECT n.network_cidr, n.network_name, una.access_type,
-		       una.allowed_protocols, una.allowed_ports, una.denied_ports
-		FROM user_network_access una
-		JOIN networks n ON una.network_id = n.id
-		WHERE una.user_id = $1 AND una.is_active = true
-		  AND (una.starts_at IS NULL OR una.starts_at <= NOW())
-		  AND (una.expires_at IS NULL OR una.expires_at > NOW())
-		  AND n.is_active = true
-	`
-
-	entries, err := scanNetworkAccessEntries(ctx, db, directQuery, userID)
+	entries, err := scanNetworkAccessEntries(repo.ListDirectNetworkAccessRows(ctx, userID))
 	if err != nil {
 		return nil, userName, fmt.Errorf("failed to query direct access: %w", err)
 	}
 
 	// Query group-based network access grants (simple group_network_access table)
-	groupQuery := `
-		SELECT DISTINCT n.network_cidr, n.network_name, gna.access_type,
-		       gna.allowed_protocols, gna.allowed_ports, gna.denied_ports
-		FROM group_network_access gna
-		JOIN user_group_members ugm ON gna.user_group_id = ugm.user_group_id
-		JOIN networks n ON gna.network_id = n.id
-		WHERE ugm.user_id = $1 AND ugm.is_active = true
-		  AND gna.is_active = true
-		  AND (gna.starts_at IS NULL OR gna.starts_at <= NOW())
-		  AND (gna.expires_at IS NULL OR gna.expires_at > NOW())
-		  AND n.is_active = true
-	`
-
-	groupEntries, err := scanNetworkAccessEntries(ctx, db, groupQuery, userID)
+	groupEntries, err := scanNetworkAccessEntries(repo.ListGroupNetworkAccessRows(ctx, userID))
 	if err != nil {
 		return nil, userName, fmt.Errorf("failed to query group access: %w", err)
 	}
@@ -421,36 +318,7 @@ func resolveUserNetworkAccess(ctx context.Context, db *sql.DB, userID string) ([
 	//   2. Direct user + network group -> network group members
 	//   3. User group (via membership) + direct network
 	//   4. User group (via membership) + network group -> network group members
-	matrixQuery := `
-		SELECT DISTINCT n.network_cidr, n.network_name, acm.access_type,
-		       acm.allowed_protocols, acm.allowed_ports, acm.denied_ports
-		FROM access_control_matrix acm
-		LEFT JOIN user_group_members ugm
-		     ON acm.user_group_id IS NOT NULL
-		    AND acm.user_group_id = ugm.user_group_id
-		    AND ugm.is_active = true
-		LEFT JOIN network_group_members ngm
-		     ON acm.network_group_id IS NOT NULL
-		    AND acm.network_group_id::text = ngm.network_group_id::text
-		JOIN networks n
-		     ON n.id = COALESCE(ngm.network_id, acm.network_id)
-		WHERE acm.is_active = true
-		  AND (acm.starts_at IS NULL OR acm.starts_at <= NOW())
-		  AND (acm.expires_at IS NULL OR acm.expires_at > NOW())
-		  AND n.is_active = true
-		  AND (
-		       acm.user_id = $1
-		    OR ugm.user_id = $1
-		    OR acm.applies_to_all_users = true
-		  )
-		  AND (
-		       acm.network_id IS NOT NULL
-		    OR acm.network_group_id IS NOT NULL
-		    OR acm.applies_to_all_networks = true
-		  )
-	`
-
-	matrixEntries, err := scanNetworkAccessEntries(ctx, db, matrixQuery, userID)
+	matrixEntries, err := scanNetworkAccessEntries(repo.ListMatrixNetworkAccessRows(ctx, userID))
 	if err != nil {
 		return nil, userName, fmt.Errorf("failed to query matrix access: %w", err)
 	}
@@ -476,9 +344,11 @@ func resolveUserNetworkAccess(ctx context.Context, db *sql.DB, userID string) ([
 	return entries, userName, nil
 }
 
-// scanNetworkAccessEntries executes a query and scans results into NetworkAccessSyncEntry
-func scanNetworkAccessEntries(ctx context.Context, db *sql.DB, query, userID string) ([]NetworkAccessSyncEntry, error) {
-	rows, err := db.QueryContext(ctx, query, userID)
+// scanNetworkAccessEntries scans the rows of a network-access-grant query
+// into NetworkAccessSyncEntry. It accepts the (rows, err) tuple straight from
+// a repository reader so the three grant queries (direct/group/matrix) share
+// one scan path.
+func scanNetworkAccessEntries(rows *sql.Rows, err error) ([]NetworkAccessSyncEntry, error) {
 	if err != nil {
 		return nil, err
 	}
