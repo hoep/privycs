@@ -149,4 +149,112 @@ type OverlayRoutingRepository interface {
 	// wireguard_peers.health_status; OV-side checks
 	// openvpn_overlay_exits.health_status.
 	CountExitHealthCountsRow(ctx context.Context, agentID string) *sql.Row
+
+	// ---- overlay_providers_simplified_api.go (Phase 2.28) ----
+
+	// ListProviderPeersRows returns *sql.Rows with the 15-col
+	// overlay_provider_peers view projection used by
+	// HandleListProviderPeers. SQL is built dynamically (1=1 anchor +
+	// optional interface_id / provider_country_code AND clauses +
+	// optional healthy_only literal) and ordered by
+	// provider_country_code, peer_name. Pattern-D row-handoff.
+	ListProviderPeersRows(ctx context.Context, filter ProviderPeerListFilter) (*sql.Rows, error)
+
+	// GetProviderPeerByIDRow returns *sql.Row with the same 15-col
+	// overlay_provider_peers projection for a single peer. Used by
+	// HandleGetProviderPeer and HandleSelectBestProvider (both scan
+	// the identical column set). Pattern-D row-handoff.
+	GetProviderPeerByIDRow(ctx context.Context, peerID int) *sql.Row
+
+	// GetProviderPeerInterfaceID returns the interface_id of an
+	// overlay_provider_peers row. Used by HandleActivateProviderPeer.
+	// Distinct from WireGuardRepository.GetPeerInterfaceID because it
+	// reads the overlay_provider_peers view, not wireguard_peers.
+	GetProviderPeerInterfaceID(ctx context.Context, peerID int) (int, error)
+
+	// SetPeerOfflineHealth sets wireguard_peers.health_status='offline'
+	// + last_health_check=NOW() on a peer. Used by
+	// HandleDeactivateProviderPeer after the agent tears the namespace
+	// down.
+	SetPeerOfflineHealth(ctx context.Context, peerID int) error
+
+	// UpdateProviderPeerMetadata writes provider_country_code /
+	// provider_city / latency_ms on a wireguard_peers row via the
+	// COALESCE(NULLIF()) + CASE partial-update used by
+	// HandleUpdateProviderPeer.
+	UpdateProviderPeerMetadata(ctx context.Context, countryCode, city string, latencyMs float64, peerID int) error
+
+	// SelectBestProviderPeerRow returns *sql.Row from the Postgres
+	// get_best_provider_peer($1,$2,$3) function, returning the chosen
+	// peer id as a nullable int. Used by HandleSelectBestProvider.
+	SelectBestProviderPeerRow(ctx context.Context, providerInterfaceID int, policy, countryCode string) *sql.Row
+
+	// GetExitPeerHistoryDetailsRow returns *sql.Row with
+	// (peer_name, COALESCE(endpoint,''), COALESCE(provider_country_code,
+	// country_code,''), latency_ms) for an exit peer, used by
+	// HandleSetRoutingRule to populate the history row. Pattern-D
+	// row-handoff.
+	GetExitPeerHistoryDetailsRow(ctx context.Context, exitPeerID int) *sql.Row
+
+	// UpsertRoutingRuleByPeerRow returns *sql.Row from the
+	// peer_routing_rules INSERT...ON CONFLICT (server_interface_id,
+	// peer_id) DO UPDATE ... RETURNING id used by HandleSetRoutingRule
+	// when a client peer_id is supplied.
+	UpsertRoutingRuleByPeerRow(ctx context.Context, serverInterfaceID, peerID, routingProviderPeerID int, routingPolicy string, priority int) *sql.Row
+
+	// InsertClientAssignmentHistory appends a 'client_assignment'
+	// overlay_endpoint_history row recording a manual exit assignment.
+	// latencyMs is interface{} (nil when the exit has no latency).
+	InsertClientAssignmentHistory(ctx context.Context, peerID int, peerName string, exitPeerID int, exitPeerName, exitEndpoint, exitCountry, routingPolicy string, latencyMs interface{}) error
+
+	// UpsertRoutingRuleByCountryRow returns *sql.Row from the
+	// peer_routing_rules INSERT...ON CONFLICT (server_interface_id,
+	// peer_country_code) DO UPDATE ... RETURNING id used by
+	// HandleSetRoutingRule when a peer_country_code is supplied.
+	// Distinct from UpsertRoutingRuleByPeerRow -- the conflict target
+	// and the keyed column differ (peer_country_code vs peer_id).
+	UpsertRoutingRuleByCountryRow(ctx context.Context, serverInterfaceID int, countryCode string, routingProviderPeerID int, routingPolicy string, priority int) *sql.Row
+
+	// ListRoutingRulesByInterfaceRows returns *sql.Rows with the
+	// 12-col routing-rule projection (LEFT JOIN overlay_provider_peers
+	// for provider name/country) for a server interface, ordered by
+	// priority. Used by HandleGetRoutingRules. Pattern-D row-handoff.
+	ListRoutingRulesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error)
+
+	// DeleteRoutingRuleByID removes a peer_routing_rules row. Returns
+	// rowsAffected so HandleDeleteRoutingRule can 404. Distinct from
+	// the IPSec-specific DeleteIPSecRoutingRulesByConnection (different
+	// table key).
+	DeleteRoutingRuleByID(ctx context.Context, ruleID int) (int64, error)
+
+	// GetPeerNamespaceAndHealthRow returns *sql.Row with
+	// (network_namespace, health_status) for a wireguard_peers row.
+	// Used by HandleHealthCheckProviderPeer. Pattern-D row-handoff.
+	GetPeerNamespaceAndHealthRow(ctx context.Context, peerID int) *sql.Row
+
+	// TouchPeerHealthCheck sets wireguard_peers.last_health_check=NOW()
+	// on a peer. Used by HandleHealthCheckProviderPeer.
+	TouchPeerHealthCheck(ctx context.Context, peerID int) error
+
+	// ListProviderInterfacesMultiProtocolRows returns *sql.Rows with
+	// the 16-col UNION-ALL projection across wireguard_interfaces,
+	// openvpn_interfaces and ipsec_interfaces with
+	// interface_role='overlay_providers', plus per-protocol peer /
+	// healthy-peer counts. Used by HandleListProviderInterfaces.
+	// Pattern-D row-handoff.
+	ListProviderInterfacesMultiProtocolRows(ctx context.Context) (*sql.Rows, error)
+
+	// ListOverlayProviderAgentIDsRows returns *sql.Rows with the
+	// DISTINCT agent_id set of wireguard_interfaces with
+	// interface_role='overlay_providers' (non-empty agent). Used by
+	// HandleSyncOverlayStatus.
+	ListOverlayProviderAgentIDsRows(ctx context.Context) (*sql.Rows, error)
+}
+
+// ProviderPeerListFilter carries the optional URL filters for
+// ListProviderPeersRows. Empty strings / false omit the clause.
+type ProviderPeerListFilter struct {
+	InterfaceID string // "" = omit
+	CountryCode string // "" = omit
+	HealthyOnly bool   // false = omit
 }

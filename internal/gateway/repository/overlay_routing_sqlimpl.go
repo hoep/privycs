@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"strconv"
 )
 
 // OverlayRoutingSQL is the production *sql.DB-backed
@@ -545,4 +546,269 @@ func (r *OverlayRoutingSQL) CountExitHealthCountsRow(ctx context.Context, agentI
 			 JOIN openvpn_overlay_providers pr ON e.provider_id = pr.id
 			 WHERE pr.agent_id = $1 AND e.health_status = 'unhealthy') as unhealthy
 	`, agentID)
+}
+
+// ---- overlay_providers_simplified_api.go (Phase 2.28) ----
+
+// ListProviderPeersRows migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleListProviderPeers dynamic-filter builder. SQL preserved
+// verbatim including the 1=1 anchor, optional AND clauses, the
+// healthy_only literal, and the ORDER BY.
+func (r *OverlayRoutingSQL) ListProviderPeersRows(ctx context.Context, filter ProviderPeerListFilter) (*sql.Rows, error) {
+	query := `
+		SELECT
+			id, peer_name, public_key, endpoint, allowed_ips,
+			network_namespace, provider_country_code, provider_city,
+			latency_ms, health_status, last_health_check,
+			is_connected, last_handshake,
+			interface_name, interface_id
+		FROM overlay_provider_peers
+		WHERE 1=1
+	`
+	args := []interface{}{}
+	argPos := 1
+	if filter.InterfaceID != "" {
+		query += " AND interface_id = $" + strconv.Itoa(argPos)
+		args = append(args, filter.InterfaceID)
+		argPos++
+	}
+	if filter.CountryCode != "" {
+		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
+		query += " AND provider_country_code = $" + strconv.Itoa(argPos)
+		args = append(args, filter.CountryCode)
+		argPos++
+	}
+	if filter.HealthyOnly {
+		query += " AND health_status = 'healthy'"
+	}
+	query += " ORDER BY provider_country_code, peer_name"
+	return r.db.QueryContext(ctx, query, args...)
+}
+
+// GetProviderPeerByIDRow migrated from two sites in
+// cmd/gateway/overlay_providers_simplified_api.go (HandleGetProviderPeer
+// + HandleSelectBestProvider's detail load). SQL preserved verbatim.
+func (r *OverlayRoutingSQL) GetProviderPeerByIDRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			id, peer_name, public_key, endpoint, allowed_ips,
+			network_namespace, provider_country_code, provider_city,
+			latency_ms, health_status, last_health_check,
+			is_connected, last_handshake,
+			interface_name, interface_id
+		FROM overlay_provider_peers
+		WHERE id = $1
+	`, peerID)
+}
+
+// GetProviderPeerInterfaceID migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleActivateProviderPeer. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) GetProviderPeerInterfaceID(ctx context.Context, peerID int) (int, error) {
+	var interfaceID int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT interface_id FROM overlay_provider_peers WHERE id = $1`, peerID).Scan(&interfaceID)
+	return interfaceID, err
+}
+
+// SetPeerOfflineHealth migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleDeactivateProviderPeer. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) SetPeerOfflineHealth(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET health_status = 'offline', last_health_check = NOW() WHERE id = $1
+	`, peerID)
+	return err
+}
+
+// UpdateProviderPeerMetadata migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleUpdateProviderPeer. SQL preserved verbatim including the
+// COALESCE(NULLIF()) partial guards and the latency CASE.
+func (r *OverlayRoutingSQL) UpdateProviderPeerMetadata(ctx context.Context, countryCode, city string, latencyMs float64, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET
+			provider_country_code = COALESCE(NULLIF($1, ''), provider_country_code),
+			provider_city = COALESCE(NULLIF($2, ''), provider_city),
+			latency_ms = CASE WHEN $3 > 0 THEN $3 ELSE latency_ms END,
+			updated_at = NOW()
+		WHERE id = $4
+	`, countryCode, city, latencyMs, peerID)
+	return err
+}
+
+// SelectBestProviderPeerRow migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleSelectBestProvider. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) SelectBestProviderPeerRow(ctx context.Context, providerInterfaceID int, policy, countryCode string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `SELECT get_best_provider_peer($1, $2, $3)`,
+		providerInterfaceID, policy, countryCode)
+}
+
+// GetExitPeerHistoryDetailsRow migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleSetRoutingRule history-detail load. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) GetExitPeerHistoryDetailsRow(ctx context.Context, exitPeerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT peer_name, COALESCE(endpoint, ''), COALESCE(provider_country_code, country_code, ''), latency_ms
+		FROM wireguard_peers WHERE id = $1
+	`, exitPeerID)
+}
+
+// UpsertRoutingRuleByPeerRow migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleSetRoutingRule peer_id branch. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) UpsertRoutingRuleByPeerRow(ctx context.Context, serverInterfaceID, peerID, routingProviderPeerID int, routingPolicy string, priority int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, priority, enabled)
+		VALUES ($1, $2, $3, $4, $5, true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, priority = $5, updated_at = NOW()
+		RETURNING id
+	`, serverInterfaceID, peerID, routingProviderPeerID, routingPolicy, priority)
+}
+
+// InsertClientAssignmentHistory migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleSetRoutingRule history insert. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) InsertClientAssignmentHistory(ctx context.Context, peerID int, peerName string, exitPeerID int, exitPeerName, exitEndpoint, exitCountry, routingPolicy string, latencyMs interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO overlay_endpoint_history
+		(event_type, peer_id, peer_name, exit_peer_id, exit_peer_name, exit_endpoint, exit_country, routing_policy, latency_ms, trigger_reason)
+		VALUES ('client_assignment', $1, $2, $3, $4, $5, $6, $7, $8, 'manual')
+	`, peerID, peerName, exitPeerID, exitPeerName, exitEndpoint, exitCountry, routingPolicy, latencyMs)
+	return err
+}
+
+// UpsertRoutingRuleByCountryRow migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleSetRoutingRule peer_country_code branch. SQL preserved
+// verbatim.
+func (r *OverlayRoutingSQL) UpsertRoutingRuleByCountryRow(ctx context.Context, serverInterfaceID int, countryCode string, routingProviderPeerID int, routingPolicy string, priority int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_country_code, routing_provider_peer_id, routing_policy, priority, enabled)
+		VALUES ($1, $2, $3, $4, $5, true)
+		ON CONFLICT (server_interface_id, peer_country_code) WHERE peer_country_code IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, priority = $5, updated_at = NOW()
+		RETURNING id
+	`, serverInterfaceID, countryCode, routingProviderPeerID, routingPolicy, priority)
+}
+
+// ListRoutingRulesByInterfaceRows migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleGetRoutingRules. SQL preserved verbatim including the LEFT
+// JOIN to overlay_provider_peers.
+func (r *OverlayRoutingSQL) ListRoutingRulesByInterfaceRows(ctx context.Context, interfaceID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			prr.id, prr.server_interface_id, prr.peer_id, prr.peer_country_code,
+			prr.routing_provider_peer_id, prr.routing_policy, prr.priority, prr.enabled,
+			prr.created_at, prr.updated_at,
+			pp.peer_name as provider_name, pp.provider_country_code as provider_country
+		FROM peer_routing_rules prr
+		LEFT JOIN overlay_provider_peers pp ON prr.routing_provider_peer_id = pp.id
+		WHERE prr.server_interface_id = $1
+		ORDER BY prr.priority
+	`, interfaceID)
+}
+
+// DeleteRoutingRuleByID migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleDeleteRoutingRule. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) DeleteRoutingRuleByID(ctx context.Context, ruleID int) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE id = $1`, ruleID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// GetPeerNamespaceAndHealthRow migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleHealthCheckProviderPeer. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) GetPeerNamespaceAndHealthRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT network_namespace, health_status FROM wireguard_peers WHERE id = $1
+	`, peerID)
+}
+
+// TouchPeerHealthCheck migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleHealthCheckProviderPeer. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) TouchPeerHealthCheck(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET last_health_check = NOW() WHERE id = $1
+	`, peerID)
+	return err
+}
+
+// ListProviderInterfacesMultiProtocolRows migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleListProviderInterfaces. SQL preserved verbatim including the
+// three-way UNION ALL across WireGuard / OpenVPN / IPSec and the
+// per-protocol peer / healthy-peer counts.
+func (r *OverlayRoutingSQL) ListProviderInterfacesMultiProtocolRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		-- WireGuard overlay provider interfaces
+		SELECT
+			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role,
+			i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.status,
+			i.created_at, i.updated_at,
+			'wireguard' as vpn_type,
+			COUNT(p.id) as peer_count,
+			COUNT(CASE WHEN p.health_status = 'healthy' THEN 1 END) as healthy_peers
+		FROM wireguard_interfaces i
+		LEFT JOIN wireguard_peers p ON i.id = p.interface_id
+		WHERE i.interface_role = 'overlay_providers'
+		GROUP BY i.id
+
+		UNION ALL
+
+		-- OpenVPN overlay provider interfaces
+		SELECT
+			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role,
+			i.listen_port, '' as public_key, COALESCE(i.server_network, '') as address,
+			COALESCE(array_to_string(i.push_dns, ','), '') as dns, 0 as mtu, i.status,
+			i.created_at, i.updated_at,
+			'openvpn' as vpn_type,
+			COUNT(c.id) as peer_count,
+			COUNT(CASE WHEN c.connected_since IS NOT NULL THEN 1 END) as healthy_peers
+		FROM openvpn_interfaces i
+		LEFT JOIN openvpn_clients c ON i.id = c.interface_id
+		WHERE i.interface_role = 'overlay_providers' OR i.interface_type = 'overlay_providers'
+		GROUP BY i.id
+
+		UNION ALL
+
+		-- IPSec overlay provider interfaces
+		SELECT
+			i.id, i.agent_id, i.interface_name, i.interface_type, COALESCE(i.interface_role, i.interface_type) as interface_role,
+			i.listen_port, '' as public_key, COALESCE(i.virtual_ip_pool::text, '') as address,
+			COALESCE(array_to_string(i.push_dns, ','), '') as dns, 0 as mtu, i.status,
+			i.created_at, i.updated_at,
+			'ipsec' as vpn_type,
+			COUNT(conn.id) as peer_count,
+			COUNT(CASE WHEN conn.health_status = 'healthy' THEN 1 END) as healthy_peers
+		FROM ipsec_interfaces i
+		LEFT JOIN ipsec_connections conn ON i.id = conn.interface_id
+		WHERE i.interface_role = 'overlay_providers' OR i.interface_type = 'overlay_providers'
+		GROUP BY i.id
+
+		ORDER BY interface_name
+	`)
+}
+
+// ListOverlayProviderAgentIDsRows migrated from
+// cmd/gateway/overlay_providers_simplified_api.go's
+// HandleSyncOverlayStatus. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) ListOverlayProviderAgentIDsRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT DISTINCT i.agent_id
+		FROM wireguard_interfaces i
+		WHERE i.interface_role = 'overlay_providers'
+		  AND i.agent_id IS NOT NULL
+		  AND i.agent_id != ''
+	`)
 }
