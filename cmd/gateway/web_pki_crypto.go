@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -181,11 +182,8 @@ func certFingerprint(certPEM string) string {
 // GetWebCA returns the current Web CA, or nil if none exists.
 func GetWebCA(ctx context.Context, db *sql.DB) (*WebCA, error) {
 	ca := &WebCA{}
-	err := db.QueryRowContext(ctx, `
-		SELECT id, common_name, ca_cert_pem, ca_key_pem, key_type,
-		       serial_counter, created_at, expires_at, fingerprint_sha256
-		FROM web_pki_ca ORDER BY id DESC LIMIT 1
-	`).Scan(&ca.ID, &ca.CommonName, &ca.CACertPEM, &ca.CAKeyPEM, &ca.KeyType,
+	err := repository.NewWebPKISQL(db).GetWebCARow(ctx).Scan(
+		&ca.ID, &ca.CommonName, &ca.CACertPEM, &ca.CAKeyPEM, &ca.KeyType,
 		&ca.SerialCounter, &ca.CreatedAt, &ca.ExpiresAt, &ca.FingerprintSHA256)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -215,11 +213,8 @@ func GetOrCreateWebCA(ctx context.Context, db *sql.DB) (*WebCA, error) {
 	fingerprint := certFingerprint(certPEM)
 
 	var id int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO web_pki_ca (common_name, ca_cert_pem, ca_key_pem, key_type, serial_counter, expires_at, fingerprint_sha256)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		RETURNING id
-	`, "Privycs Web CA", certPEM, keyPEM, "ecdsa", 1, expiresAt, fingerprint).Scan(&id)
+	err = repository.NewWebPKISQL(db).InsertWebCARow(ctx,
+		"Privycs Web CA", certPEM, keyPEM, "ecdsa", 1, expiresAt, fingerprint).Scan(&id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to store Web CA: %w", err)
 	}
@@ -244,10 +239,8 @@ func GetOrCreateWebCertForSuffix(ctx context.Context, db *sql.DB, ca *WebCA, suf
 
 	// Check existing
 	cert := &WebCertificate{}
-	err := db.QueryRowContext(ctx, `
-		SELECT id, ca_id, domain_suffix, cert_pem, key_pem, is_wildcard, created_at, expires_at
-		FROM web_pki_certificates WHERE domain_suffix = $1
-	`, suffix).Scan(&cert.ID, &cert.CAID, &cert.DomainSuffix, &cert.CertPEM, &cert.KeyPEM,
+	err := repository.NewWebPKISQL(db).GetWebCertBySuffixRow(ctx, suffix).Scan(
+		&cert.ID, &cert.CAID, &cert.DomainSuffix, &cert.CertPEM, &cert.KeyPEM,
 		&cert.IsWildcard, &cert.CreatedAt, &cert.ExpiresAt)
 	if err == nil {
 		// Check if cert is still valid (renew if <30 days left)
@@ -256,17 +249,14 @@ func GetOrCreateWebCertForSuffix(ctx context.Context, db *sql.DB, ca *WebCA, suf
 		}
 		logger.Info("Web cert for %s expiring soon, regenerating", suffix)
 		// Delete old cert, fall through to regenerate
-		_, _ = db.ExecContext(ctx, `DELETE FROM web_pki_certificates WHERE id = $1`, cert.ID)
+		_ = repository.NewWebPKISQL(db).DeleteWebCert(ctx, cert.ID)
 	} else if err != sql.ErrNoRows {
 		return nil, fmt.Errorf("failed to query web cert for %s: %w", suffix, err)
 	}
 
 	// Get next serial
 	var serial int64
-	err = db.QueryRowContext(ctx, `
-		UPDATE web_pki_ca SET serial_counter = serial_counter + 1
-		WHERE id = $1 RETURNING serial_counter
-	`, ca.ID).Scan(&serial)
+	err = repository.NewWebPKISQL(db).IncrementCASerialRow(ctx, ca.ID).Scan(&serial)
 	if err != nil {
 		return nil, fmt.Errorf("failed to increment serial: %w", err)
 	}
@@ -278,11 +268,8 @@ func GetOrCreateWebCertForSuffix(ctx context.Context, db *sql.DB, ca *WebCA, suf
 	}
 
 	var id int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO web_pki_certificates (ca_id, domain_suffix, cert_pem, key_pem, is_wildcard, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id
-	`, ca.ID, suffix, certPEM, keyPEM, true, expiresAt).Scan(&id)
+	err = repository.NewWebPKISQL(db).InsertWebCertRow(ctx,
+		ca.ID, suffix, certPEM, keyPEM, true, expiresAt).Scan(&id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to store cert for %s: %w", suffix, err)
 	}
@@ -302,10 +289,7 @@ func GetOrCreateWebCertForSuffix(ctx context.Context, db *sql.DB, ca *WebCA, suf
 
 // GetAllWebCertificates returns all stored web certificates.
 func GetAllWebCertificates(ctx context.Context, db *sql.DB) ([]WebCertificate, error) {
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, ca_id, domain_suffix, cert_pem, key_pem, is_wildcard, created_at, expires_at
-		FROM web_pki_certificates ORDER BY domain_suffix
-	`)
+	rows, err := repository.NewWebPKISQL(db).ListWebCertsRows(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query web certs: %w", err)
 	}
