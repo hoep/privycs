@@ -1,0 +1,176 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+)
+
+// AuthSQL is the production *sql.DB-backed AuthRepository.
+type AuthSQL struct {
+	db *sql.DB
+}
+
+// NewAuthSQL returns an AuthSQL bound to the given *sql.DB.
+func NewAuthSQL(db *sql.DB) *AuthSQL {
+	return &AuthSQL{db: db}
+}
+
+const authUserProjection = `
+	SELECT id, email, password_hash, role, first_name, last_name, avatar, is_active,
+	       mfa_enabled, totp_enabled, passkey_enabled, last_login_at, failed_attempts,
+	       locked_until, password_changed_at, created_at, updated_at,
+	       COALESCE(ldap_source, false) as ldap_source, COALESCE(ldap_dn, '') as ldap_dn
+	FROM users
+	WHERE `
+
+// GetUserByEmailFullRow -- GetUserByEmail. SQL preserved verbatim.
+func (r *AuthSQL) GetUserByEmailFullRow(ctx context.Context, email string) *sql.Row {
+	return r.db.QueryRowContext(ctx, authUserProjection+`email = $1`, email)
+}
+
+// GetUserByIDFullRow -- GetUserByID. Same projection as
+// GetUserByEmailFullRow, WHERE id. SQL preserved verbatim.
+func (r *AuthSQL) GetUserByIDFullRow(ctx context.Context, userID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, authUserProjection+`id = $1`, userID)
+}
+
+// CreateUserRow -- CreateUser. SQL preserved verbatim (RETURNING
+// created_at, updated_at; 6 values variadic).
+func (r *AuthSQL) CreateUserRow(ctx context.Context, args ...interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO users (id, email, password_hash, role, first_name, last_name,
+		                   is_active, password_changed_at, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		RETURNING created_at, updated_at
+	`, args...)
+}
+
+// IncrementFailedAttempts -- IncrementFailedAttempts. The lockout INTERVAL
+// minutes is interpolated via Sprintf exactly as the handler did (an int
+// from server config, never user input); maxFailedAttempts + userID bind.
+func (r *AuthSQL) IncrementFailedAttempts(ctx context.Context, lockoutMinutes, maxFailedAttempts int, userID string) error {
+	query := `
+		UPDATE users
+		SET failed_attempts = failed_attempts + 1,
+		    locked_until = CASE
+		        WHEN failed_attempts + 1 >= $1 THEN CURRENT_TIMESTAMP + INTERVAL '%d minutes'
+		        ELSE locked_until
+		    END,
+		    updated_at = CURRENT_TIMESTAMP
+		WHERE id = $2
+	`
+	// #nosec G201 -- lockoutMinutes is an int from server config (LockoutDuration), never caller/user input
+	_, err := r.db.ExecContext(ctx, fmt.Sprintf(query, lockoutMinutes), maxFailedAttempts, userID)
+	return err
+}
+
+// ResetFailedAttempts -- ResetFailedAttempts. SQL preserved verbatim.
+func (r *AuthSQL) ResetFailedAttempts(ctx context.Context, userID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE users
+		SET failed_attempts = 0, locked_until = NULL, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $1
+	`, userID)
+	return err
+}
+
+// UpdateLastLogin -- UpdateLastLogin. SQL preserved verbatim.
+func (r *AuthSQL) UpdateLastLogin(ctx context.Context, userID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE users
+		SET last_login_at = CURRENT_TIMESTAMP,
+		    login_count = COALESCE(login_count, 0) + 1,
+		    updated_at = CURRENT_TIMESTAMP
+		WHERE id = $1
+	`, userID)
+	return err
+}
+
+// GetSessionTimeoutRow -- CreateSession timeout read. SQL preserved
+// verbatim (duplicates OAuthSQL.GetUserSessionTimeoutRow).
+func (r *AuthSQL) GetSessionTimeoutRow(ctx context.Context, userID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT us.session_timeout
+		FROM user_settings us
+		WHERE us.user_id = $1
+	`, userID)
+}
+
+// EnsureUserSettingsTimeout -- CreateSession default-settings insert. SQL
+// preserved verbatim (duplicates OAuthSQL.UpsertUserSessionTimeout).
+func (r *AuthSQL) EnsureUserSettingsTimeout(ctx context.Context, userID string, timeout int) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO user_settings (user_id, session_timeout)
+		VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE SET session_timeout = EXCLUDED.session_timeout
+		WHERE user_settings.session_timeout IS NULL
+	`, userID, timeout)
+	return err
+}
+
+// CreateSession -- CreateSession insert. SQL preserved verbatim (7 values
+// variadic).
+func (r *AuthSQL) CreateSession(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO user_sessions (user_id, session_token, refresh_token, ip_address, user_agent,
+		                          expires_at, refresh_expires_at, created_at, last_activity)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+	`, args...)
+	return err
+}
+
+// IsSessionValidRow -- IsSessionValid. SQL preserved verbatim.
+func (r *AuthSQL) IsSessionValidRow(ctx context.Context, sessionID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM user_sessions
+		WHERE (id::text = $1 OR session_token = $1)
+		  AND revoked = false
+		  AND expires_at > CURRENT_TIMESTAMP
+	`, sessionID)
+}
+
+// RevokeSession -- RevokeSession. SQL preserved verbatim.
+func (r *AuthSQL) RevokeSession(ctx context.Context, sessionID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE user_sessions
+		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
+		WHERE id::text = $1 OR session_token = $1
+	`, sessionID)
+	return err
+}
+
+// RevokeAllUserSessions -- RevokeAllUserSessions. SQL preserved verbatim.
+func (r *AuthSQL) RevokeAllUserSessions(ctx context.Context, userID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE user_sessions
+		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
+		WHERE user_id = $1 AND revoked = false
+	`, userID)
+	return err
+}
+
+// GetSessionByRefreshTokenRow -- RefreshSession lookup. SQL preserved
+// verbatim (JOIN users, validity guards).
+func (r *AuthSQL) GetSessionByRefreshTokenRow(ctx context.Context, refreshToken string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT s.user_id, s.session_token, u.email, u.role, u.first_name, u.last_name,
+		       u.mfa_enabled, u.totp_enabled, u.passkey_enabled
+		FROM user_sessions s
+		JOIN users u ON s.user_id = u.id
+		WHERE s.refresh_token = $1
+		  AND s.revoked = false
+		  AND s.refresh_expires_at > CURRENT_TIMESTAMP
+		  AND u.is_active = true
+	`, refreshToken)
+}
+
+// LogAuthEvent -- LogAuthEvent. SQL preserved verbatim (7 values variadic).
+func (r *AuthSQL) LogAuthEvent(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO auth_audit_log (user_id, email, action, ip_address, user_agent, success, error_message)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	`, args...)
+	return err
+}

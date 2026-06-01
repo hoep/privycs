@@ -1,0 +1,52 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+)
+
+// AuthRepository abstracts SQL access for the authentication service
+// (cmd/gateway/auth_database.go): user lookup/creation, failed-attempt /
+// lockout bookkeeping, the user_sessions lifecycle, and the auth_audit_log.
+//
+// Scope (Phase 2.51): the 14 inline-SQL sites in auth_database.go. Password
+// hashing, token generation, IP sanitisation and the login policy stay in
+// AuthService; only the SQL boundary moves here. The two user_settings
+// session-timeout helpers duplicate OAuthRepository's (same SQL, different
+// caller) -- a Phase-3 consolidation into UserSettingsRepository is noted.
+type AuthRepository interface {
+	// GetUserByEmailFullRow / GetUserByIDFullRow return the full 19-col
+	// auth user projection (Pattern-D; ErrNoRows => not found). Distinct
+	// WHERE clause is the only difference.
+	GetUserByEmailFullRow(ctx context.Context, email string) *sql.Row
+	GetUserByIDFullRow(ctx context.Context, userID string) *sql.Row
+	// CreateUserRow inserts a user and returns created_at/updated_at
+	// (Pattern-D RETURNING; 6 values variadic).
+	CreateUserRow(ctx context.Context, args ...interface{}) *sql.Row
+	// IncrementFailedAttempts bumps failed_attempts and locks the account
+	// once it reaches maxFailedAttempts, for lockoutMinutes.
+	IncrementFailedAttempts(ctx context.Context, lockoutMinutes, maxFailedAttempts int, userID string) error
+	// ResetFailedAttempts clears the counter + lock on success.
+	ResetFailedAttempts(ctx context.Context, userID string) error
+	// UpdateLastLogin bumps last_login_at + login_count.
+	UpdateLastLogin(ctx context.Context, userID string) error
+	// GetSessionTimeoutRow returns user_settings.session_timeout (Pattern-D).
+	GetSessionTimeoutRow(ctx context.Context, userID string) *sql.Row
+	// EnsureUserSettingsTimeout creates the default session timeout if
+	// absent (ON CONFLICT fills only NULL).
+	EnsureUserSettingsTimeout(ctx context.Context, userID string, timeout int) error
+	// CreateSession inserts a user_sessions row (7 values variadic).
+	CreateSession(ctx context.Context, args ...interface{}) error
+	// IsSessionValidRow returns COUNT(*) of matching non-revoked,
+	// unexpired sessions by id-or-token (Pattern-D).
+	IsSessionValidRow(ctx context.Context, sessionID string) *sql.Row
+	// RevokeSession revokes a single session by id-or-token.
+	RevokeSession(ctx context.Context, sessionID string) error
+	// RevokeAllUserSessions revokes a user's active sessions.
+	RevokeAllUserSessions(ctx context.Context, userID string) error
+	// GetSessionByRefreshTokenRow returns the joined session+user
+	// projection for a valid refresh token (Pattern-D).
+	GetSessionByRefreshTokenRow(ctx context.Context, refreshToken string) *sql.Row
+	// LogAuthEvent appends an auth_audit_log row (7 values variadic).
+	LogAuthEvent(ctx context.Context, args ...interface{}) error
+}

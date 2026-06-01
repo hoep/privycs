@@ -4,28 +4,21 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // GetUserByEmail retrieves a user by email address
 func (as *AuthService) GetUserByEmail(ctx context.Context, email string) (*User, error) {
 	user := &User{}
 
-	query := `
-		SELECT id, email, password_hash, role, first_name, last_name, avatar, is_active,
-		       mfa_enabled, totp_enabled, passkey_enabled, last_login_at, failed_attempts,
-		       locked_until, password_changed_at, created_at, updated_at,
-		       COALESCE(ldap_source, false) as ldap_source, COALESCE(ldap_dn, '') as ldap_dn
-		FROM users
-		WHERE email = $1
-	`
-
 	var lastLogin, lockedUntil, passwordChangedAt sql.NullTime
 	var passwordHash, avatar sql.NullString
 
-	err := as.getDB().QueryRowContext(ctx, query, email).Scan(
+	err := repository.NewAuthSQL(as.getDB()).GetUserByEmailFullRow(ctx, email).Scan(
 		&user.ID, &user.Email, &passwordHash, &user.Role,
 		&user.FirstName, &user.LastName, &avatar, &user.IsActive,
 		&user.MFAEnabled, &user.TOTPEnabled, &user.PasskeyEnabled,
@@ -69,19 +62,10 @@ func (as *AuthService) GetUserByEmail(ctx context.Context, email string) (*User,
 func (as *AuthService) GetUserByID(ctx context.Context, userID string) (*User, error) {
 	user := &User{}
 
-	query := `
-		SELECT id, email, password_hash, role, first_name, last_name, avatar, is_active,
-		       mfa_enabled, totp_enabled, passkey_enabled, last_login_at, failed_attempts,
-		       locked_until, password_changed_at, created_at, updated_at,
-		       COALESCE(ldap_source, false) as ldap_source, COALESCE(ldap_dn, '') as ldap_dn
-		FROM users
-		WHERE id = $1
-	`
-
 	var lastLogin, lockedUntil, passwordChangedAt sql.NullTime
 	var passwordHash, avatar sql.NullString
 
-	err := as.getDB().QueryRowContext(ctx, query, userID).Scan(
+	err := repository.NewAuthSQL(as.getDB()).GetUserByIDFullRow(ctx, userID).Scan(
 		&user.ID, &user.Email, &passwordHash, &user.Role,
 		&user.FirstName, &user.LastName, &avatar, &user.IsActive,
 		&user.MFAEnabled, &user.TOTPEnabled, &user.PasskeyEnabled,
@@ -135,13 +119,6 @@ func (as *AuthService) CreateUser(ctx context.Context, email, password, role, fi
 		return nil, fmt.Errorf("failed to generate user ID: %w", err)
 	}
 
-	query := `
-		INSERT INTO users (id, email, password_hash, role, first_name, last_name,
-		                   is_active, password_changed_at, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-		RETURNING created_at, updated_at
-	`
-
 	user := &User{
 		ID:           userID,
 		Email:        email,
@@ -152,7 +129,7 @@ func (as *AuthService) CreateUser(ctx context.Context, email, password, role, fi
 		IsActive:     true,
 	}
 
-	err = as.getDB().QueryRowContext(ctx, query, userID, email, hashedPassword, role, firstName, lastName).Scan(
+	err = repository.NewAuthSQL(as.getDB()).CreateUserRow(ctx, userID, email, hashedPassword, role, firstName, lastName).Scan(
 		&user.CreatedAt, &user.UpdatedAt,
 	)
 
@@ -165,21 +142,8 @@ func (as *AuthService) CreateUser(ctx context.Context, email, password, role, fi
 
 // IncrementFailedAttempts increments the failed login attempts for a user
 func (as *AuthService) IncrementFailedAttempts(ctx context.Context, userID string) error {
-	query := `
-		UPDATE users
-		SET failed_attempts = failed_attempts + 1,
-		    locked_until = CASE
-		        WHEN failed_attempts + 1 >= $1 THEN CURRENT_TIMESTAMP + INTERVAL '%d minutes'
-		        ELSE locked_until
-		    END,
-		    updated_at = CURRENT_TIMESTAMP
-		WHERE id = $2
-	`
-
 	lockoutMinutes := int(as.config.LockoutDuration.Minutes())
-	formattedQuery := fmt.Sprintf(query, lockoutMinutes)
-
-	_, err := as.getDB().ExecContext(ctx, formattedQuery, as.config.MaxFailedAttempts, userID)
+	err := repository.NewAuthSQL(as.getDB()).IncrementFailedAttempts(ctx, lockoutMinutes, as.config.MaxFailedAttempts, userID)
 	if err != nil {
 		return fmt.Errorf("failed to increment failed attempts: %w", err)
 	}
@@ -189,13 +153,7 @@ func (as *AuthService) IncrementFailedAttempts(ctx context.Context, userID strin
 
 // ResetFailedAttempts resets the failed login attempts for a user
 func (as *AuthService) ResetFailedAttempts(ctx context.Context, userID string) error {
-	query := `
-		UPDATE users
-		SET failed_attempts = 0, locked_until = NULL, updated_at = CURRENT_TIMESTAMP
-		WHERE id = $1
-	`
-
-	_, err := as.getDB().ExecContext(ctx, query, userID)
+	err := repository.NewAuthSQL(as.getDB()).ResetFailedAttempts(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("failed to reset failed attempts: %w", err)
 	}
@@ -205,15 +163,7 @@ func (as *AuthService) ResetFailedAttempts(ctx context.Context, userID string) e
 
 // UpdateLastLogin updates the last login timestamp for a user
 func (as *AuthService) UpdateLastLogin(ctx context.Context, userID string) error {
-	query := `
-		UPDATE users
-		SET last_login_at = CURRENT_TIMESTAMP,
-		    login_count = COALESCE(login_count, 0) + 1,
-		    updated_at = CURRENT_TIMESTAMP
-		WHERE id = $1
-	`
-
-	_, err := as.getDB().ExecContext(ctx, query, userID)
+	err := repository.NewAuthSQL(as.getDB()).UpdateLastLogin(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("failed to update last login: %w", err)
 	}
@@ -223,30 +173,16 @@ func (as *AuthService) UpdateLastLogin(ctx context.Context, userID string) error
 
 // CreateSession creates a new user session in the database
 func (as *AuthService) CreateSession(ctx context.Context, userID, sessionID, sessionToken, refreshToken, ipAddress, userAgent string) error {
-	query := `
-		INSERT INTO user_sessions (user_id, session_token, refresh_token, ip_address, user_agent,
-		                          expires_at, refresh_expires_at, created_at, last_activity)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-	`
+	authRepo := repository.NewAuthSQL(as.getDB())
 
 	// Get user's session timeout preference from user_settings (no hardcoded defaults)
 	var sessionTimeout sql.NullInt32
-	timeoutErr := as.getDB().QueryRowContext(ctx, `
-		SELECT us.session_timeout
-		FROM user_settings us
-		WHERE us.user_id = $1
-	`, userID).Scan(&sessionTimeout)
+	timeoutErr := authRepo.GetSessionTimeoutRow(ctx, userID).Scan(&sessionTimeout)
 
 	// If no settings exist, create them
 	if timeoutErr == sql.ErrNoRows || !sessionTimeout.Valid {
 		// Create default settings for user if they don't exist
-		_, err := as.getDB().ExecContext(ctx, `
-			INSERT INTO user_settings (user_id, session_timeout)
-			VALUES ($1, $2)
-			ON CONFLICT (user_id) DO UPDATE SET session_timeout = EXCLUDED.session_timeout
-			WHERE user_settings.session_timeout IS NULL
-		`, userID, 30)
-		if err != nil {
+		if err := authRepo.EnsureUserSettingsTimeout(ctx, userID, 30); err != nil {
 			logger.Warning("Failed to create default settings for user %s: %v", userID, err)
 		}
 		sessionTimeout = sql.NullInt32{Int32: 30, Valid: true}
@@ -270,7 +206,7 @@ func (as *AuthService) CreateSession(ctx context.Context, userID, sessionID, ses
 		cleanIPAddress = ipAddress
 	}
 
-	_, err := as.getDB().ExecContext(ctx, query, userID, sessionToken, refreshToken, cleanIPAddress, userAgent, expiresAt, refreshExpiresAt)
+	err := authRepo.CreateSession(ctx, userID, sessionToken, refreshToken, cleanIPAddress, userAgent, expiresAt, refreshExpiresAt)
 	if err != nil {
 		return fmt.Errorf("failed to create session: %w", err)
 	}
@@ -280,16 +216,8 @@ func (as *AuthService) CreateSession(ctx context.Context, userID, sessionID, ses
 
 // IsSessionValid checks if a session is valid and not expired
 func (as *AuthService) IsSessionValid(ctx context.Context, sessionID string) bool {
-	query := `
-		SELECT COUNT(*)
-		FROM user_sessions
-		WHERE (id::text = $1 OR session_token = $1)
-		  AND revoked = false
-		  AND expires_at > CURRENT_TIMESTAMP
-	`
-
 	var count int
-	err := as.getDB().QueryRowContext(ctx, query, sessionID).Scan(&count)
+	err := repository.NewAuthSQL(as.getDB()).IsSessionValidRow(ctx, sessionID).Scan(&count)
 	if err != nil {
 		return false
 	}
@@ -299,13 +227,7 @@ func (as *AuthService) IsSessionValid(ctx context.Context, sessionID string) boo
 
 // RevokeSession revokes a specific session
 func (as *AuthService) RevokeSession(ctx context.Context, sessionID string) error {
-	query := `
-		UPDATE user_sessions
-		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
-		WHERE id::text = $1 OR session_token = $1
-	`
-
-	_, err := as.getDB().ExecContext(ctx, query, sessionID)
+	err := repository.NewAuthSQL(as.getDB()).RevokeSession(ctx, sessionID)
 	if err != nil {
 		return fmt.Errorf("failed to revoke session: %w", err)
 	}
@@ -315,13 +237,7 @@ func (as *AuthService) RevokeSession(ctx context.Context, sessionID string) erro
 
 // RevokeAllUserSessions revokes all sessions for a user
 func (as *AuthService) RevokeAllUserSessions(ctx context.Context, userID string) error {
-	query := `
-		UPDATE user_sessions
-		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
-		WHERE user_id = $1 AND revoked = false
-	`
-
-	_, err := as.getDB().ExecContext(ctx, query, userID)
+	err := repository.NewAuthSQL(as.getDB()).RevokeAllUserSessions(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("failed to revoke all user sessions: %w", err)
 	}
@@ -332,21 +248,10 @@ func (as *AuthService) RevokeAllUserSessions(ctx context.Context, userID string)
 // RefreshSession creates a new token using a refresh token
 func (as *AuthService) RefreshSession(ctx context.Context, refreshToken, ipAddress, userAgent string) (*LoginResponse, error) {
 	// Get session by refresh token
-	query := `
-		SELECT s.user_id, s.session_token, u.email, u.role, u.first_name, u.last_name,
-		       u.mfa_enabled, u.totp_enabled, u.passkey_enabled
-		FROM user_sessions s
-		JOIN users u ON s.user_id = u.id
-		WHERE s.refresh_token = $1
-		  AND s.revoked = false
-		  AND s.refresh_expires_at > CURRENT_TIMESTAMP
-		  AND u.is_active = true
-	`
-
 	var userID, sessionToken, email, role, firstName, lastName string
 	var mfaEnabled, totpEnabled, passkeyEnabled bool
 
-	err := as.getDB().QueryRowContext(ctx, query, refreshToken).Scan(
+	err := repository.NewAuthSQL(as.getDB()).GetSessionByRefreshTokenRow(ctx, refreshToken).Scan(
 		&userID, &sessionToken, &email, &role, &firstName, &lastName,
 		&mfaEnabled, &totpEnabled, &passkeyEnabled,
 	)
@@ -402,11 +307,6 @@ func (as *AuthService) RefreshSession(ctx context.Context, refreshToken, ipAddre
 
 // LogAuthEvent logs an authentication event to the audit log
 func (as *AuthService) LogAuthEvent(ctx context.Context, userID, email, action, ipAddress, userAgent string, success bool, message string) {
-	query := `
-		INSERT INTO auth_audit_log (user_id, email, action, ip_address, user_agent, success, error_message)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`
-
 	// Store IP address as string to avoid PostgreSQL encoding issues
 	var cleanIPAddress string
 	if ip := net.ParseIP(ipAddress); ip != nil {
@@ -420,7 +320,7 @@ func (as *AuthService) LogAuthEvent(ctx context.Context, userID, email, action, 
 		errorMessage = message
 	}
 
-	_, err := as.getDB().ExecContext(ctx, query, userID, email, action, cleanIPAddress, userAgent, success, errorMessage)
+	err := repository.NewAuthSQL(as.getDB()).LogAuthEvent(ctx, userID, email, action, cleanIPAddress, userAgent, success, errorMessage)
 	if err != nil {
 		// Log error but don't fail the operation
 		fmt.Printf("Failed to log auth event: %v\n", err)
