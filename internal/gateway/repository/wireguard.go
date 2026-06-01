@@ -1032,4 +1032,17 @@ type WireGuardRepository interface {
 	// in_config_file=true). Covers two byte-identical revert sites
 	// in HandleDeletePeer's regular-peer branch.
 	RevertPeerPendingDeletionInConfig(ctx context.Context, peerID int) error
+
+	// --- peer rename flow (peers_rename_api.go) ---
+
+	// GetPeerRenameDetailsRow returns (peer_name, peer_type, interface_id,
+	// agent_id, network_namespace) for the rename pre-checks (Pattern-D).
+	GetPeerRenameDetailsRow(ctx context.Context, peerID int) *sql.Row
+	// FindPeerIDByNameRow returns the id of a peer with a given name, for
+	// the rename name-collision check (Pattern-D; ErrNoRows => name free).
+	FindPeerIDByNameRow(ctx context.Context, peerName string) *sql.Row
+	// MarkPeerPendingRename sets pending_rename=true + is_active=false
+	// (phase-1 of the two-phase rename). The revert is the existing
+	// RevertPeerPendingRename.
+	MarkPeerPendingRename(ctx context.Context, peerID int) error
 }

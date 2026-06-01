@@ -2551,6 +2551,34 @@ func (r *WireGuardSQL) RevertPeerPendingRename(ctx context.Context, peerID int) 
 	return err
 }
 
+// GetPeerRenameDetailsRow -- HandleRenamePeer detail lookup. SQL preserved
+// verbatim.
+func (r *WireGuardSQL) GetPeerRenameDetailsRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT p.peer_name, p.peer_type, i.id, i.agent_id, p.network_namespace
+		FROM wireguard_peers p
+		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1
+	`, peerID)
+}
+
+// FindPeerIDByNameRow -- HandleRenamePeer name-collision check. SQL preserved
+// verbatim.
+func (r *WireGuardSQL) FindPeerIDByNameRow(ctx context.Context, peerName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `SELECT id FROM wireguard_peers WHERE peer_name = $1`, peerName)
+}
+
+// MarkPeerPendingRename -- HandleRenamePeer phase-1 mark. SQL preserved
+// verbatim.
+func (r *WireGuardSQL) MarkPeerPendingRename(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET pending_rename = true, is_active = false
+		WHERE id = $1
+	`, peerID)
+	return err
+}
+
 // RevertPeerInConfigFile is the add rollback: revert the optimistic
 // in_config_file = true after an agent add failure. SQL preserved verbatim.
 func (r *WireGuardSQL) RevertPeerInConfigFile(ctx context.Context, peerID int) error {

@@ -3,12 +3,13 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -82,12 +83,9 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	var agentID, oldPeerName, peerType string
 	var interfaceID int
 	var networkNamespace sql.NullString
-	err = db.QueryRowContext(r.Context(), `
-		SELECT p.peer_name, p.peer_type, i.id, i.agent_id, p.network_namespace
-		FROM wireguard_peers p
-		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1
-	`, peerID).Scan(&oldPeerName, &peerType, &interfaceID, &agentID, &networkNamespace)
+	wgRepo := repository.NewWireGuardSQL(db)
+	err = wgRepo.GetPeerRenameDetailsRow(r.Context(), peerID).
+		Scan(&oldPeerName, &peerType, &interfaceID, &agentID, &networkNamespace)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
@@ -113,7 +111,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 
 	// Check if new name already exists
 	var existingID int
-	err = db.QueryRowContext(r.Context(), `SELECT id FROM wireguard_peers WHERE peer_name = $1`, req.NewPeerName).Scan(&existingID)
+	err = wgRepo.FindPeerIDByNameRow(r.Context(), req.NewPeerName).Scan(&existingID)
 	if err == nil {
 		respondWithError(w, http.StatusConflict, "A peer with this name already exists", nil)
 		return
@@ -126,11 +124,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	logger.Info("Starting rename for peer %d from '%s' to '%s'", peerID, oldPeerName, req.NewPeerName)
 
 	// PHASE 1: Mark peer for rename
-	_, err = db.ExecContext(r.Context(), `
-		UPDATE wireguard_peers
-		SET pending_rename = true, is_active = false
-		WHERE id = $1
-	`, peerID)
+	err = wgRepo.MarkPeerPendingRename(r.Context(), peerID)
 	if err != nil {
 		logger.Error("Failed to mark peer %d for rename: %v", peerID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to initiate rename", nil)
@@ -147,7 +141,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	if !exists {
 		// Agent offline - revert pending_rename
 		logger.Error("Agent %s not connected - reverting pending_rename for peer %d", agentID, peerID)
-		_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_rename = false, is_active = true WHERE id = $1`, peerID)
+		_ = wgRepo.RevertPeerPendingRename(r.Context(), peerID)
 		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename peer", nil)
 		return
 	}
@@ -197,7 +191,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	if err := agent.SendMessage(message); err != nil {
 		// Revert pending_rename flag
 		logger.Error("Failed to send rename_overlay_namespace to agent %s: %v - reverting", agentID, err)
-		_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_rename = false, is_active = true WHERE id = $1`, peerID)
+		_ = wgRepo.RevertPeerPendingRename(r.Context(), peerID)
 
 		// Remove from tracking
 		g.peerCommandsMutex.Lock()
