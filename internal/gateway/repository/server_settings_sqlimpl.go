@@ -161,6 +161,12 @@ func (r *ServerSettingsSQL) SetBackupLocation(ctx context.Context, location stri
 	return err
 }
 
+// GetBackupLocationRow migrated from cmd/gateway/backup_restore_api.go's
+// getBackupLocation. SQL preserved verbatim.
+func (r *ServerSettingsSQL) GetBackupLocationRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, "SELECT backup_location FROM server_settings WHERE id = 1")
+}
+
 // GetBackupScheduleRow migrated from cmd/gateway/backup_schedule_api.go's
 // HandleGetBackupSchedule. SQL preserved verbatim (13-col projection with
 // COALESCE defaults + the retention fallbacks to backup_retention).

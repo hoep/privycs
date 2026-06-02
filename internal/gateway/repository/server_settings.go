@@ -65,6 +65,11 @@ type ServerSettingsRepository interface {
 	// mount/unmount updates).
 	SetBackupLocation(ctx context.Context, location string) error
 
+	// GetBackupLocationRow returns *sql.Row with the raw backup_location
+	// column of the id=1 singleton (no COALESCE -- the caller applies its
+	// own /var/backups/privycs fallback on NULL/empty). Pattern-D row-handoff.
+	GetBackupLocationRow(ctx context.Context) *sql.Row
+
 	// GetBackupScheduleRow returns the 13-col auto-backup config
 	// projection (HandleGetBackupSchedule). Pattern-D row-handoff.
 	GetBackupScheduleRow(ctx context.Context) *sql.Row

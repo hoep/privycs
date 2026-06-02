@@ -80,6 +80,18 @@ func (r *RouteDiscoverySQL) ListAgentsInGroupRows(ctx context.Context, groupID s
 	`, groupID)
 }
 
+// ListActiveAgentsInGroupRows migrated from
+// cmd/gateway/routing_wireguard_sync.go's agent-group target resolution. SQL
+// preserved verbatim including the is_active filter and joined_at ordering.
+func (r *RouteDiscoverySQL) ListActiveAgentsInGroupRows(ctx context.Context, groupID interface{}) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT agent_id
+		FROM agent_group_members
+		WHERE agent_group_id = $1 AND is_active = true
+		ORDER BY joined_at ASC
+	`, groupID)
+}
+
 // ListStaleRoutingSyncAgentsRows -- performRoutingSyncHealthCheck. SQL
 // preserved verbatim.
 func (r *RouteDiscoverySQL) ListStaleRoutingSyncAgentsRows(ctx context.Context) (*sql.Rows, error) {

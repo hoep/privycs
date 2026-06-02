@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"io"
 	"net/http"
 	"os"
@@ -17,6 +16,8 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // BackupRestoreHandler handles backup and restore API requests
@@ -55,7 +56,7 @@ type BackupInfo struct {
 // getBackupLocation reads the backup location from server_settings or returns default
 func (h *BackupRestoreHandler) getBackupLocation(ctx context.Context) string {
 	var location sql.NullString
-	err := h.db.QueryRowContext(ctx, "SELECT backup_location FROM server_settings WHERE id = 1").Scan(&location)
+	err := repository.NewServerSettingsSQL(h.db).GetBackupLocationRow(ctx).Scan(&location)
 	if err != nil || !location.Valid || location.String == "" {
 		return "/var/backups/privycs"
 	}

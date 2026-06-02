@@ -30,6 +30,14 @@ type RouteDiscoveryRepository interface {
 	// ListAgentsInGroupRows returns the agent_ids in an agent group, for the
 	// group routing-resync broadcast (Pattern-D).
 	ListAgentsInGroupRows(ctx context.Context, groupID string) (*sql.Rows, error)
+
+	// ListActiveAgentsInGroupRows returns the active agent_ids in an agent
+	// group ordered by join time -- the WireGuard routing-sync target
+	// resolution. Distinct from ListAgentsInGroupRows: it filters is_active and
+	// orders by joined_at. groupID is interface{} so the caller's uuid.UUID
+	// binds verbatim without coupling the repository to a UUID library.
+	// Pattern-D row-handoff.
+	ListActiveAgentsInGroupRows(ctx context.Context, groupID interface{}) (*sql.Rows, error)
 	// ListStaleRoutingSyncAgentsRows returns agent_ids whose most recent
 	// routing_sync_log is older than 30 minutes (Pattern-D).
 	ListStaleRoutingSyncAgentsRows(ctx context.Context) (*sql.Rows, error)
