@@ -261,6 +261,17 @@ func (r *OpenVPNSQL) CountActiveClientsByInterface(ctx context.Context, ifaceID 
 	return count, err
 }
 
+// GetInterfaceServerNetworkIPv6 -- buildOpenVPNCCDIPv6Fields. SQL preserved
+// verbatim.
+func (r *OpenVPNSQL) GetInterfaceServerNetworkIPv6(ctx context.Context, ifaceID int) (string, error) {
+	var srvV6 string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(server_network_ipv6, '')
+		FROM openvpn_interfaces WHERE id = $1
+	`, ifaceID).Scan(&srvV6)
+	return srvV6, err
+}
+
 // GetClientProviderInterfaceID migrated from
 // cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
 // (OpenVPN provider override branch). SQL preserved verbatim

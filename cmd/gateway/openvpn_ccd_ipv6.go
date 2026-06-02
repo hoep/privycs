@@ -6,6 +6,8 @@ import (
 	"net"
 	"strconv"
 	"strings"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // buildOpenVPNCCDIPv6Fields derives the two IPv6 values the agent needs to
@@ -34,12 +36,7 @@ func (g *Gateway) buildOpenVPNCCDIPv6Fields(ctx context.Context, interfaceID int
 	}
 
 	// Fetch the interface's server_network_ipv6 from the DB.
-	var srvV6 string
-	db := g.dbManager.GetDB()
-	err := db.QueryRowContext(ctx, `
-		SELECT COALESCE(server_network_ipv6, '')
-		FROM openvpn_interfaces WHERE id = $1
-	`, interfaceID).Scan(&srvV6)
+	srvV6, err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).GetInterfaceServerNetworkIPv6(ctx, interfaceID)
 	if err != nil || srvV6 == "" {
 		return out
 	}

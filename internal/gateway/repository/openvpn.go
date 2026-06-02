@@ -96,6 +96,10 @@ type OpenVPNRepository interface {
 	// regeneration.
 	CountActiveClientsByInterface(ctx context.Context, ifaceID int) (int, error)
 
+	// GetInterfaceServerNetworkIPv6 returns COALESCE(server_network_ipv6, '')
+	// for an openvpn_interfaces row -- the CCD IPv6 push source.
+	GetInterfaceServerNetworkIPv6(ctx context.Context, ifaceID int) (string, error)
+
 	// GetClientLastSeenAndCountry returns split_part(real_address, '/', 1)
 	// and the empty-string country pad for an openvpn_clients row.
 	// Used by the overlay-routing manager's getClientCountry helper as
