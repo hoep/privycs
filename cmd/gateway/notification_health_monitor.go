@@ -337,12 +337,7 @@ func (h *HealthMonitor) checkCertificates() {
 	// Query certificates from ssl_configurations table
 	// Uses is_active (not ssl_enabled) and certificate_path to check for valid certs.
 	// The table has no ssl_expiry_date column — expiry is tracked via renewal_threshold.
-	rows, err := db.QueryContext(ctx, `
-		SELECT domain, updated_at
-		FROM ssl_configurations
-		WHERE is_active = true
-		AND certificate_path IS NOT NULL
-	`)
+	rows, err := repository.NewSSLHealthSQL(db).ListActiveCertsRows(ctx)
 	if err != nil {
 		logger.Error("Failed to query SSL certificates: %v", err)
 		return

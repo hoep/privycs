@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // DatabaseManager handles all database operations using centralized connection pool
@@ -262,22 +264,9 @@ type VPNProviderPeerStats struct {
 
 // GetVPNProviderPeerStats returns statistics for VPN provider peers from overlay provider interfaces
 func (dm *DatabaseManager) GetVPNProviderPeerStats() (*VPNProviderPeerStats, error) {
-	query := `
-		WITH overlay_provider_interfaces AS (
-			-- Get all overlay provider interface IDs (interface_role = 'overlay_providers')
-			SELECT id
-			FROM wireguard_interfaces
-			WHERE interface_role = 'overlay_providers'
-		)
-		SELECT
-			COALESCE(COUNT(*) FILTER (WHERE is_connected = true), 0) as connected_peers,
-			COALESCE(COUNT(*) FILTER (WHERE is_connected = true AND health_status = 'healthy'), 0) as healthy_peers
-		FROM wireguard_peers
-		WHERE interface_id IN (SELECT id FROM overlay_provider_interfaces)
-	`
-
 	var stats VPNProviderPeerStats
-	err := dm.connectionPool.GetDB().QueryRowContext(context.Background(), query).Scan(
+	err := repository.NewVPNProviderStatsSQL(dm.connectionPool.GetDB()).
+		GetVPNProviderPeerStatsRow(context.Background()).Scan(
 		&stats.Connected,
 		&stats.Healthy,
 	)

@@ -20,4 +20,9 @@ type SSLHealthRepository interface {
 	// InsertSSLHealthMetric appends an ssl_health_metrics row (5 values
 	// variadic).
 	InsertSSLHealthMetric(ctx context.Context, args ...interface{}) error
+
+	// ListActiveCertsRows returns (domain, updated_at) for active
+	// ssl_configurations rows that have a certificate_path -- the
+	// notification-monitor cert-expiry sweep source. Pattern-D row-handoff.
+	ListActiveCertsRows(ctx context.Context) (*sql.Rows, error)
 }

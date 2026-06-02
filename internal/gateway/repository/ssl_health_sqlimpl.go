@@ -50,3 +50,14 @@ func (r *SSLHealthSQL) InsertSSLHealthMetric(ctx context.Context, args ...interf
 	`, args...)
 	return err
 }
+
+// ListActiveCertsRows -- notification-monitor cert-expiry sweep. SQL preserved
+// verbatim.
+func (r *SSLHealthSQL) ListActiveCertsRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT domain, updated_at
+		FROM ssl_configurations
+		WHERE is_active = true
+		AND certificate_path IS NOT NULL
+	`)
+}
