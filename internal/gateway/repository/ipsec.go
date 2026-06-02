@@ -196,6 +196,12 @@ type IPSecRepository interface {
 	// trimmed 3-column projection consumed by the agent-push pipeline.
 	ListBypassNetworkEntriesRows(ctx context.Context, connectionID int, networkType string) (*sql.Rows, error)
 
+	// GetCertSANSourceRow returns (connection.remote_id, interface.local_id)
+	// for the connection whose remote_cert_id matches, used to backfill SANs
+	// when regenerating a client cert. Pattern-D row-handoff: caller scans two
+	// sql.NullString. Both columns are PKI identifiers, never key material.
+	GetCertSANSourceRow(ctx context.Context, remoteCertID int) *sql.Row
+
 	// InsertConnectionBypassNetwork creates an ipsec_bypass_networks
 	// row with enabled = true, priority = 100, and the given
 	// network/networkType. ON CONFLICT (connection_id, network,

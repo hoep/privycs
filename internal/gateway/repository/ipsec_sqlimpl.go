@@ -372,6 +372,17 @@ func (r *IPSecSQL) ListBypassNetworkEntriesRows(ctx context.Context, connectionI
 	`, connectionID, networkType)
 }
 
+// GetCertSANSourceRow migrated from cmd/gateway/ipsec_pki_api.go's cert-regen
+// SAN backfill. SQL preserved verbatim (remote_id/local_id are PKI
+// identifiers, not key material).
+func (r *IPSecSQL) GetCertSANSourceRow(ctx context.Context, remoteCertID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT c.remote_id, i.local_id
+		FROM ipsec_connections c
+		JOIN ipsec_interfaces i ON c.interface_id = i.id
+		WHERE c.remote_cert_id = $1 LIMIT 1`, remoteCertID)
+}
+
 // InsertConnectionBypassNetwork migrated from
 // cmd/gateway/overlay_client_routing.go's AddPeerBypassNetwork (IPSec
 // branch). SQL preserved verbatim including the enabled=true and

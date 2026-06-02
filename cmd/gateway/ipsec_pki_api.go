@@ -439,12 +439,8 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 	// with whatever SANs existed before — no worse than the status quo.
 	if strings.EqualFold(req.CertificateType, "client") && len(req.SubjectAltNames) == 0 {
 		var remoteID, localID sql.NullString
-		_ = g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT c.remote_id, i.local_id
-			FROM ipsec_connections c
-			JOIN ipsec_interfaces i ON c.interface_id = i.id
-			WHERE c.remote_cert_id = $1 LIMIT 1`, id,
-		).Scan(&remoteID, &localID)
+		_ = repository.NewIPSecSQL(g.dbManager.GetDB()).
+			GetCertSANSourceRow(r.Context(), id).Scan(&remoteID, &localID)
 		if remoteID.Valid && localID.Valid {
 			sans := buildIPSecClientCertSANs(req.CommonName, localID.String, remoteID.String)
 			if len(sans) > 0 {
