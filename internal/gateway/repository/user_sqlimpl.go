@@ -213,3 +213,45 @@ func (r *UserSQL) ActiveUserExists(ctx context.Context, userID string) (bool, er
 	).Scan(&exists)
 	return exists, err
 }
+
+// GetPasswordHash -- ChangePassword current-hash read. SQL preserved verbatim
+// (hash opaque; bcrypt comparison stays in the handler).
+func (r *UserSQL) GetPasswordHash(ctx context.Context, userID string) (string, error) {
+	var hash string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT password_hash FROM users WHERE id = $1`, userID).Scan(&hash)
+	return hash, err
+}
+
+// UpdatePasswordHash -- ChangePassword write. SQL preserved verbatim.
+func (r *UserSQL) UpdatePasswordHash(ctx context.Context, hash, userID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE users
+		SET password_hash = $1, password_changed_at = NOW(), updated_at = NOW()
+		WHERE id = $2
+	`, hash, userID)
+	return err
+}
+
+// GetUserProfileRow -- GetUserProfile. SQL preserved verbatim (correlated
+// oauth_enabled subquery included).
+func (r *UserSQL) GetUserProfileRow(ctx context.Context, userID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT u.id, u.email, u.first_name, u.last_name, u.avatar, u.role, u.is_active,
+		       u.mfa_enabled, u.totp_enabled, u.passkey_enabled,
+		       (SELECT COUNT(*) FROM user_oauth_accounts WHERE user_id = u.id AND account_status = 'active') > 0 as oauth_enabled,
+		       u.created_at, u.updated_at
+		FROM users u
+		WHERE u.id = $1
+	`, userID)
+}
+
+// UpdateUserProfile -- UpdateUserProfile. SQL preserved verbatim.
+func (r *UserSQL) UpdateUserProfile(ctx context.Context, firstName, lastName, email, userID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE users
+		SET first_name = $1, last_name = $2, email = $3, updated_at = NOW()
+		WHERE id = $4
+	`, firstName, lastName, email, userID)
+	return err
+}

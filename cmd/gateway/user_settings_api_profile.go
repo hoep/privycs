@@ -3,8 +3,10 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // GetUserProfile retrieves user profile information
@@ -21,18 +23,9 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 	userID := claims.UserID
 
 	// Query user profile from database (include all fields needed by frontend)
-	query := `
-		SELECT u.id, u.email, u.first_name, u.last_name, u.avatar, u.role, u.is_active,
-		       u.mfa_enabled, u.totp_enabled, u.passkey_enabled,
-		       (SELECT COUNT(*) FROM user_oauth_accounts WHERE user_id = u.id AND account_status = 'active') > 0 as oauth_enabled,
-		       u.created_at, u.updated_at
-		FROM users u
-		WHERE u.id = $1
-	`
-
 	var profile UserProfile
 	var avatar sql.NullString
-	err := api.getDB().QueryRowContext(r.Context(), query, userID).Scan(
+	err := repository.NewUserSQL(api.getDB()).GetUserProfileRow(r.Context(), userID).Scan(
 		&profile.ID,
 		&profile.Email,
 		&profile.FirstName,
@@ -92,13 +85,7 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 	}
 
 	// Update user profile in database (only fields that exist)
-	query := `
-		UPDATE users
-		SET first_name = $1, last_name = $2, email = $3, updated_at = NOW()
-		WHERE id = $4
-	`
-
-	_, err := api.getDB().ExecContext(r.Context(), query,
+	err := repository.NewUserSQL(api.getDB()).UpdateUserProfile(r.Context(),
 		profile.FirstName,
 		profile.LastName,
 		profile.Email,

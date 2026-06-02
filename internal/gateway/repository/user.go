@@ -87,4 +87,19 @@ type UserRepository interface {
 	// ActiveUserExists reports whether an active user with the given id
 	// exists -- the admin API-key target-user validation.
 	ActiveUserExists(ctx context.Context, userID string) (bool, error)
+
+	// GetPasswordHash returns the bcrypt password_hash for a user. The hash is
+	// opaque to the repository -- the handler runs bcrypt comparison, never
+	// the repo.
+	GetPasswordHash(ctx context.Context, userID string) (string, error)
+	// UpdatePasswordHash writes a new bcrypt hash and stamps
+	// password_changed_at. The hash arrives already computed by the handler.
+	UpdatePasswordHash(ctx context.Context, hash, userID string) error
+
+	// GetUserProfileRow returns the profile projection (id/email/names/avatar/
+	// role/flags + correlated oauth_enabled subquery + timestamps) for a user.
+	// Pattern-D row-handoff.
+	GetUserProfileRow(ctx context.Context, userID string) *sql.Row
+	// UpdateUserProfile writes first_name/last_name/email for a user.
+	UpdateUserProfile(ctx context.Context, firstName, lastName, email, userID string) error
 }
