@@ -48,4 +48,10 @@ type NetworksRepository interface {
 	// the full table into a map. Pattern-D row-handoff: caller owns
 	// Close() and per-row Scan.
 	ListCIDRsAndNamesRows(ctx context.Context) (*sql.Rows, error)
+
+	// InsertDiscoveredNetworkRow inserts an agent-discovered network and
+	// returns its id (Pattern-D RETURNING; 6 values variadic). Distinct from
+	// InsertVPNNetwork: includes network_type + is_active and returns the id
+	// (route_discovery_handler.go storeDiscoveredNetwork).
+	InsertDiscoveredNetworkRow(ctx context.Context, args ...interface{}) *sql.Row
 }

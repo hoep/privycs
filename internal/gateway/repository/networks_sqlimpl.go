@@ -60,3 +60,19 @@ func (r *NetworksSQL) InsertVPNNetwork(ctx context.Context, networkName, network
 func (r *NetworksSQL) ListCIDRsAndNamesRows(ctx context.Context) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `SELECT network_cidr, network_name FROM networks`)
 }
+
+// InsertDiscoveredNetworkRow -- storeDiscoveredNetwork insert. SQL preserved
+// verbatim (RETURNING id; 6 values variadic).
+func (r *NetworksSQL) InsertDiscoveredNetworkRow(ctx context.Context, args ...interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO networks (
+			network_name,
+			network_cidr,
+			network_type,
+			description,
+			is_active,
+			discovered_by_agent
+		) VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id
+	`, args...)
+}

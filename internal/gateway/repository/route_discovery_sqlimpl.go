@@ -1,0 +1,70 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+)
+
+// RouteDiscoverySQL is the production *sql.DB-backed RouteDiscoveryRepository.
+type RouteDiscoverySQL struct {
+	db *sql.DB
+}
+
+// NewRouteDiscoverySQL returns a RouteDiscoverySQL bound to the given *sql.DB.
+func NewRouteDiscoverySQL(db *sql.DB) *RouteDiscoverySQL {
+	return &RouteDiscoverySQL{db: db}
+}
+
+// ListAgentRouteCIDRsRows -- removeStaleAgentRoutes query. SQL preserved
+// verbatim.
+func (r *RouteDiscoverySQL) ListAgentRouteCIDRsRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `SELECT destination_cidr FROM routing_agent_routes WHERE agent_id = $1`, agentID)
+}
+
+// DeleteAgentRoute -- removeStaleAgentRoutes delete. SQL preserved verbatim.
+func (r *RouteDiscoverySQL) DeleteAgentRoute(ctx context.Context, agentID, cidr string) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM routing_agent_routes WHERE agent_id = $1 AND destination_cidr = $2`, agentID, cidr)
+	return err
+}
+
+// UpsertAgentRoute -- storeAgentRoute. SQL preserved verbatim (7 values
+// variadic; last_seen/discovered_at use NOW()).
+func (r *RouteDiscoverySQL) UpsertAgentRoute(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO routing_agent_routes (
+			agent_id,
+			destination_cidr,
+			gateway,
+			interface_name,
+			metric,
+			routing_table_id,
+			is_manageable,
+			last_seen,
+			discovered_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+		ON CONFLICT (agent_id, destination_cidr, routing_table_id)
+		DO UPDATE SET
+			gateway = EXCLUDED.gateway,
+			interface_name = EXCLUDED.interface_name,
+			metric = EXCLUDED.metric,
+			last_seen = NOW()
+	`, args...)
+	return err
+}
+
+// InsertRoutingSyncLog -- storeRouteDiscoveryEvent. SQL preserved verbatim
+// (6 values variadic).
+func (r *RouteDiscoverySQL) InsertRoutingSyncLog(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO routing_sync_log (
+			agent_id,
+			sync_timestamp,
+			success,
+			routes_applied,
+			routes_removed,
+			error_message
+		) VALUES ($1, $2, $3, $4, $5, $6)
+	`, args...)
+	return err
+}
