@@ -525,4 +525,18 @@ type OpenVPNRepository interface {
 	// RepointOpenVPNInterfaceCA updates an interface's ca_id to the cloned
 	// target-agent CA.
 	RepointOpenVPNInterfaceCA(ctx context.Context, newCAID, targetInterfaceID int) error
+
+	// --- assigned-IP conflict checks (openvpn_clients_api.go) ---
+
+	// FindOpenVPNClientByIPRow finds a client already using an IPv4 on an
+	// interface, for the create-time conflict check (Pattern-D).
+	FindOpenVPNClientByIPRow(ctx context.Context, interfaceID int, assignedIP string) *sql.Row
+	// FindOpenVPNClientByIPv6Row is the IPv6 create-time variant (Pattern-D).
+	FindOpenVPNClientByIPv6Row(ctx context.Context, interfaceID int, assignedIPv6 string) *sql.Row
+	// FindOpenVPNClientByIPExcludingRow is the update-time IPv4 variant with
+	// an id != guard so a client can keep its own IP (Pattern-D).
+	FindOpenVPNClientByIPExcludingRow(ctx context.Context, interfaceID int, assignedIP string, excludeID int) *sql.Row
+	// FindOpenVPNClientByIPv6ExcludingRow is the update-time IPv6 variant
+	// (Pattern-D).
+	FindOpenVPNClientByIPv6ExcludingRow(ctx context.Context, interfaceID int, assignedIPv6 string, excludeID int) *sql.Row
 }

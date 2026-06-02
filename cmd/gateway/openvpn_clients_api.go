@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
@@ -300,9 +301,8 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if assignedIP != "" {
 		var existingID int
 		var existingName string
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip = $2`,
-			interfaceID, assignedIP).Scan(&existingID, &existingName)
+		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).
+			FindOpenVPNClientByIPRow(r.Context(), interfaceID, assignedIP).Scan(&existingID, &existingName)
 		if err == nil {
 			respondWithError(w, http.StatusConflict,
 				fmt.Sprintf("Assigned IP %s already used by client %q on this interface", assignedIP, existingName), nil)
@@ -312,9 +312,8 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if assignedIPv6 != "" {
 		var existingID int
 		var existingName string
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip_ipv6 = $2`,
-			interfaceID, assignedIPv6).Scan(&existingID, &existingName)
+		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).
+			FindOpenVPNClientByIPv6Row(r.Context(), interfaceID, assignedIPv6).Scan(&existingID, &existingName)
 		if err == nil {
 			respondWithError(w, http.StatusConflict,
 				fmt.Sprintf("Assigned IPv6 %s already used by client %q on this interface", assignedIPv6, existingName), nil)
@@ -654,9 +653,8 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if assignedIP != "" {
 		var existingID int
 		var existingName string
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip = $2 AND id != $3`,
-			existing.InterfaceID, assignedIP, existing.ID).Scan(&existingID, &existingName)
+		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).
+			FindOpenVPNClientByIPExcludingRow(r.Context(), existing.InterfaceID, assignedIP, existing.ID).Scan(&existingID, &existingName)
 		if err == nil {
 			respondWithError(w, http.StatusConflict,
 				fmt.Sprintf("Assigned IP %s already used by client %q on this interface", assignedIP, existingName), nil)
@@ -666,9 +664,8 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if assignedIPv6 != "" {
 		var existingID int
 		var existingName string
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip_ipv6 = $2 AND id != $3`,
-			existing.InterfaceID, assignedIPv6, existing.ID).Scan(&existingID, &existingName)
+		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).
+			FindOpenVPNClientByIPv6ExcludingRow(r.Context(), existing.InterfaceID, assignedIPv6, existing.ID).Scan(&existingID, &existingName)
 		if err == nil {
 			respondWithError(w, http.StatusConflict,
 				fmt.Sprintf("Assigned IPv6 %s already used by client %q on this interface", assignedIPv6, existingName), nil)

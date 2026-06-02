@@ -1251,3 +1251,37 @@ func (r *OpenVPNSQL) RepointOpenVPNInterfaceCA(ctx context.Context, newCAID, tar
 		`UPDATE openvpn_interfaces SET ca_id = $1 WHERE id = $2`, newCAID, targetInterfaceID)
 	return err
 }
+
+// --- assigned-IP conflict checks (openvpn_clients_api.go) ---
+
+// FindOpenVPNClientByIPRow -- HandleCreateOpenVPNClient IPv4 check. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) FindOpenVPNClientByIPRow(ctx context.Context, interfaceID int, assignedIP string) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip = $2`,
+		interfaceID, assignedIP)
+}
+
+// FindOpenVPNClientByIPv6Row -- HandleCreateOpenVPNClient IPv6 check. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) FindOpenVPNClientByIPv6Row(ctx context.Context, interfaceID int, assignedIPv6 string) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip_ipv6 = $2`,
+		interfaceID, assignedIPv6)
+}
+
+// FindOpenVPNClientByIPExcludingRow -- HandleUpdateOpenVPNClient IPv4 check.
+// SQL preserved verbatim (id != guard).
+func (r *OpenVPNSQL) FindOpenVPNClientByIPExcludingRow(ctx context.Context, interfaceID int, assignedIP string, excludeID int) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip = $2 AND id != $3`,
+		interfaceID, assignedIP, excludeID)
+}
+
+// FindOpenVPNClientByIPv6ExcludingRow -- HandleUpdateOpenVPNClient IPv6 check.
+// SQL preserved verbatim (id != guard).
+func (r *OpenVPNSQL) FindOpenVPNClientByIPv6ExcludingRow(ctx context.Context, interfaceID int, assignedIPv6 string, excludeID int) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip_ipv6 = $2 AND id != $3`,
+		interfaceID, assignedIPv6, excludeID)
+}
