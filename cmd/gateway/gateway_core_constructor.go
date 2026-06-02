@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"os"
 	"strings"
 	"sync"
@@ -459,23 +461,11 @@ func (g *Gateway) logExitHealthChangeEvent(event ExitHealthChangeEvent) {
 	var agentID sql.NullString
 
 	// First try WireGuard peers
-	err := db.QueryRowContext(ctx, `
-		SELECT p.id, p.endpoint, COALESCE(p.provider_country_code, p.country_code), i.agent_id
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.peer_name = $1
-		LIMIT 1
-	`, event.PeerName).Scan(&exitPeerID, &exitEndpoint, &exitCountry, &agentID)
+	err := repository.NewOverlayEndpointHistorySQL(db).GetWireGuardExitDetailsRow(ctx, event.PeerName).Scan(&exitPeerID, &exitEndpoint, &exitCountry, &agentID)
 
 	if err == sql.ErrNoRows {
 		// Not found in WireGuard - try OpenVPN exits
-		err = db.QueryRowContext(ctx, `
-			SELECT e.id, COALESCE(e.server_ip, e.server_hostname), e.country_code, p.agent_id
-			FROM openvpn_overlay_exits e
-			JOIN openvpn_overlay_providers p ON e.provider_id = p.id
-			WHERE e.exit_name = $1
-			LIMIT 1
-		`, event.PeerName).Scan(&exitPeerID, &exitEndpoint, &exitCountry, &agentID)
+		err = repository.NewOverlayEndpointHistorySQL(db).GetOpenVPNExitDetailsRow(ctx, event.PeerName).Scan(&exitPeerID, &exitEndpoint, &exitCountry, &agentID)
 	}
 
 	if err != nil && err != sql.ErrNoRows {
@@ -495,12 +485,8 @@ func (g *Gateway) logExitHealthChangeEvent(event ExitHealthChangeEvent) {
 	}
 
 	// Insert health change event
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO overlay_endpoint_history (
-			event_type, exit_peer_id, exit_peer_name, exit_endpoint, exit_country,
-			old_status, new_status, latency_ms, trigger_reason, agent_id, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
-	`, "health_change",
+	err = repository.NewOverlayEndpointHistorySQL(db).InsertHealthChangeEvent(ctx,
+		"health_change",
 		exitPeerID,
 		event.PeerName,
 		exitEndpoint,
