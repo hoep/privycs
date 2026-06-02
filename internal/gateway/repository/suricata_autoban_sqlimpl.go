@@ -77,3 +77,14 @@ func (r *SuricataAutoBanSQL) CountWhitelistMatches(ctx context.Context, ipAddres
 	`, ipAddress).Scan(&count)
 	return count, err
 }
+
+// ListWhitelistByAgentRows -- system-agent local-whitelist sync. SQL preserved
+// verbatim.
+func (r *SuricataAutoBanSQL) ListWhitelistByAgentRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, ip_address, cidr_notation, whitelist_type, reason, created_by, created_at
+		FROM crowdsec_whitelist
+		WHERE agent_id = $1 AND is_active = true
+		ORDER BY created_at ASC
+	`, agentID)
+}

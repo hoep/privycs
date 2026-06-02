@@ -29,4 +29,10 @@ type SuricataAutoBanRepository interface {
 	// IP, either by exact ip_address or by inet containment in ip_range -- the
 	// isIPWhitelisted gate (caller treats > 0 as whitelisted).
 	CountWhitelistMatches(ctx context.Context, ipAddress string) (int, error)
+
+	// ListWhitelistByAgentRows returns the active crowdsec_whitelist entries
+	// for an agent (id, ip_address, cidr_notation, whitelist_type, reason,
+	// created_by, created_at) ordered by created_at -- the local-whitelist
+	// sync. Pattern-D row-handoff.
+	ListWhitelistByAgentRows(ctx context.Context, agentID string) (*sql.Rows, error)
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -206,13 +207,8 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 	logger.Info("Updating local CrowdSec whitelist for system agent %s", agentID)
 
 	// Get whitelist entries from database
-	db := sam.gateway.connectionPool.GetDB()
-	rows, err := db.QueryContext(context.Background(), `
-		SELECT id, ip_address, cidr_notation, whitelist_type, reason, created_by, created_at
-		FROM crowdsec_whitelist
-		WHERE agent_id = $1 AND is_active = true
-		ORDER BY created_at ASC
-	`, agentID)
+	rows, err := repository.NewSuricataAutoBanSQL(sam.gateway.connectionPool.GetDB()).
+		ListWhitelistByAgentRows(context.Background(), agentID)
 	if err != nil {
 		return fmt.Errorf("failed to query whitelist entries: %w", err)
 	}

@@ -66,3 +66,16 @@ func (r *NotificationDispatcherSQL) InsertSystemAlertHistory(ctx context.Context
 	`, args...)
 	return err
 }
+
+// InsertSystemAlertHistoryFull -- config_file_watcher DB-resilience alert. SQL
+// preserved verbatim (9 values variadic, created_at via CURRENT_TIMESTAMP).
+func (r *NotificationDispatcherSQL) InsertSystemAlertHistoryFull(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO system_alerts_history (
+			alert_id, alert_type, severity, category, title, message,
+			server_id, hostname, metadata, created_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP
+		)`, args...)
+	return err
+}

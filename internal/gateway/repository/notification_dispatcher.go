@@ -23,4 +23,11 @@ type NotificationDispatcherRepository interface {
 	// InsertSystemAlertHistory appends a system_alerts_history row (7 values
 	// variadic).
 	InsertSystemAlertHistory(ctx context.Context, args ...interface{}) error
+
+	// InsertSystemAlertHistoryFull appends a system_alerts_history row with the
+	// full source projection (alert_id, alert_type, severity, category, title,
+	// message, server_id, hostname, metadata; 9 values variadic, created_at via
+	// CURRENT_TIMESTAMP) -- the config-watcher DB-resilience event. Distinct
+	// from InsertSystemAlertHistory's trimmed 7-column form.
+	InsertSystemAlertHistoryFull(ctx context.Context, args ...interface{}) error
 }
