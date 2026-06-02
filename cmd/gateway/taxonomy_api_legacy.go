@@ -3,10 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -83,48 +84,7 @@ func (g *Gateway) handleGetTopCategories(w http.ResponseWriter, r *http.Request)
 
 // getTopCategoriesConsolidated returns top categories from all sources combined
 func (g *Gateway) getTopCategoriesConsolidated(agentID string, limit int) ([]CategoryStats, error) {
-	query := `
-		WITH combined_categories AS (
-			-- CrowdSec decisions
-			SELECT
-				threat_category_id,
-				threat_category_name,
-				threat_domain,
-				threat_severity,
-				COUNT(*) as count
-			FROM crowdsec_decisions
-			WHERE agent_id = $1
-			  AND is_active = true
-			  AND threat_category_id IS NOT NULL
-			GROUP BY threat_category_id, threat_category_name, threat_domain, threat_severity
-
-			UNION ALL
-
-			-- Suricata alerts
-			SELECT
-				threat_category_id,
-				threat_category_name,
-				threat_domain,
-				threat_severity,
-				COUNT(*) as count
-			FROM suricata_alerts
-			WHERE agent_id = $1
-			  AND threat_category_id IS NOT NULL
-			  AND timestamp >= NOW() - INTERVAL '24 hours'
-			GROUP BY threat_category_id, threat_category_name, threat_domain, threat_severity
-		)
-		SELECT
-			threat_category_id,
-			threat_category_name,
-			threat_domain,
-			threat_severity,
-			SUM(count)::int as total_count
-		FROM combined_categories
-		GROUP BY threat_category_id, threat_category_name, threat_domain, threat_severity
-		ORDER BY total_count DESC
-		LIMIT $2`
-
-	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query, agentID, limit)
+	rows, err := repository.NewTaxonomyLegacySQL(g.dbManager.GetDB()).ListTopCategoriesCombinedRows(context.Background(), agentID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -135,22 +95,7 @@ func (g *Gateway) getTopCategoriesConsolidated(agentID string, limit int) ([]Cat
 
 // getTopCategoriesCrowdSec returns top categories from CrowdSec decisions only
 func (g *Gateway) getTopCategoriesCrowdSec(agentID string, limit int) ([]CategoryStats, error) {
-	query := `
-		SELECT
-			threat_category_id,
-			threat_category_name,
-			threat_domain,
-			threat_severity,
-			COUNT(*)::int as count
-		FROM crowdsec_decisions
-		WHERE agent_id = $1
-		  AND is_active = true
-		  AND threat_category_id IS NOT NULL
-		GROUP BY threat_category_id, threat_category_name, threat_domain, threat_severity
-		ORDER BY count DESC
-		LIMIT $2`
-
-	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query, agentID, limit)
+	rows, err := repository.NewTaxonomyLegacySQL(g.dbManager.GetDB()).ListTopCategoriesCrowdSecRows(context.Background(), agentID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -161,22 +106,7 @@ func (g *Gateway) getTopCategoriesCrowdSec(agentID string, limit int) ([]Categor
 
 // getTopCategoriesSuricata returns top categories from Suricata alerts only (last 24h)
 func (g *Gateway) getTopCategoriesSuricata(agentID string, limit int) ([]CategoryStats, error) {
-	query := `
-		SELECT
-			threat_category_id,
-			threat_category_name,
-			threat_domain,
-			threat_severity,
-			COUNT(*)::int as count
-		FROM suricata_alerts
-		WHERE agent_id = $1
-		  AND threat_category_id IS NOT NULL
-		  AND timestamp >= NOW() - INTERVAL '24 hours'
-		GROUP BY threat_category_id, threat_category_name, threat_domain, threat_severity
-		ORDER BY count DESC
-		LIMIT $2`
-
-	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query, agentID, limit)
+	rows, err := repository.NewTaxonomyLegacySQL(g.dbManager.GetDB()).ListTopCategoriesSuricataRows(context.Background(), agentID, limit)
 	if err != nil {
 		return nil, err
 	}
