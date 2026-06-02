@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -54,14 +55,9 @@ func (g *Gateway) handleIPSecClientIPChanged(agent *AgentConnection, msg Gateway
 	var interfaceRole string
 
 	// Strategy 1: Match by interface_name + remote_id
-	err := db.QueryRowContext(ctx, `
-		SELECT ic.id, ic.interface_id, ii.interface_role
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ii.interface_name = $1 AND ii.agent_id = $2
-		  AND ic.remote_id = $3
-		LIMIT 1
-	`, interfaceLookupName, agent.ID, remoteID).Scan(&connectionID, &interfaceID, &interfaceRole)
+	ipChangeRepo := repository.NewIPSecIPChangeSQL(db)
+	err := ipChangeRepo.FindIPSecConnectionByRemoteIDRow(ctx, interfaceLookupName, agent.ID, remoteID).
+		Scan(&connectionID, &interfaceID, &interfaceRole)
 
 	if err == sql.ErrNoRows && remoteID != "" {
 		// Strategy 2: Match by connection_name (username part of remote_id)
@@ -69,25 +65,14 @@ func (g *Gateway) handleIPSecClientIPChanged(agent *AgentConnection, msg Gateway
 		if atIdx := strings.Index(remoteID, "@"); atIdx > 0 {
 			remoteUser = remoteID[:atIdx]
 		}
-		err = db.QueryRowContext(ctx, `
-			SELECT ic.id, ic.interface_id, ii.interface_role
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ii.interface_name = $1 AND ii.agent_id = $2
-			  AND LOWER(ic.connection_name) = LOWER($3)
-			LIMIT 1
-		`, interfaceLookupName, agent.ID, remoteUser).Scan(&connectionID, &interfaceID, &interfaceRole)
+		err = ipChangeRepo.FindIPSecConnectionByNameRow(ctx, interfaceLookupName, agent.ID, remoteUser).
+			Scan(&connectionID, &interfaceID, &interfaceRole)
 	}
 
 	if err == sql.ErrNoRows {
 		// Strategy 3: Match any connection on this interface
-		err = db.QueryRowContext(ctx, `
-			SELECT ic.id, ic.interface_id, ii.interface_role
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ii.interface_name = $1 AND ii.agent_id = $2
-			LIMIT 1
-		`, interfaceLookupName, agent.ID).Scan(&connectionID, &interfaceID, &interfaceRole)
+		err = ipChangeRepo.FindIPSecConnectionByInterfaceRow(ctx, interfaceLookupName, agent.ID).
+			Scan(&connectionID, &interfaceID, &interfaceRole)
 	}
 
 	if err != nil {
@@ -107,12 +92,7 @@ func (g *Gateway) handleIPSecClientIPChanged(agent *AgentConnection, msg Gateway
 
 	// 3. Check routing policy - skip for manual policy
 	var routingPolicy string
-	err = db.QueryRowContext(ctx, `
-		SELECT routing_policy
-		FROM peer_routing_rules
-		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec' AND enabled = true
-		LIMIT 1
-	`, connectionID).Scan(&routingPolicy)
+	err = ipChangeRepo.GetIPSecConnectionRoutingPolicyRow(ctx, connectionID).Scan(&routingPolicy)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -146,9 +126,7 @@ func (g *Gateway) handleIPSecClientIPChanged(agent *AgentConnection, msg Gateway
 	}
 
 	// 5. Update remote_address in DB before rerouting
-	_, _ = db.ExecContext(ctx, `
-		UPDATE ipsec_connections SET remote_address = $1, updated_at = NOW() WHERE id = $2
-	`, newIP, connectionID)
+	_ = ipChangeRepo.UpdateIPSecConnectionRemoteAddress(ctx, newIP, connectionID)
 
 	// 6. Trigger reroute using existing processIPSecAutoRouting
 	g.processIPSecAutoRouting(ctx, agent.ID, connectionID, virtualIP, virtualIPv6, connectionName)
