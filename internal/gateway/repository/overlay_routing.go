@@ -307,6 +307,25 @@ type OverlayRoutingRepository interface {
 	// agentID is an optional filter that, when set, adds a JOIN to
 	// openvpn_overlay_providers. Used by HandleGetAvailableExits.
 	ListAvailableOpenVPNExitsRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
+	// GetProviderOverlayInterfaceIDRow returns the overlay-provider OpenVPN
+	// interface id for a provider id (LIMIT 1). Pattern-D row-handoff.
+	GetProviderOverlayInterfaceIDRow(ctx context.Context, providerID interface{}) *sql.Row
+	// DeleteOpenVPNExitInterfaceAssignments removes overlay_provider_interface_exits
+	// rows for an OpenVPN exit. exitID is bound as text (the handler passes
+	// strconv.Itoa). Used by single + bulk exit-delete and the rename cleanup.
+	DeleteOpenVPNExitInterfaceAssignments(ctx context.Context, exitID string) error
+	// ClearPeerRoutingRulesForOpenVPNExit nulls the openvpn_exit_id / exit_protocol
+	// of every peer_routing_rules row referencing an OpenVPN exit (exitID bound
+	// as int).
+	ClearPeerRoutingRulesForOpenVPNExit(ctx context.Context, exitID int) error
+	// TouchOpenVPNExitInterfaceAssignments bumps updated_at on the OpenVPN exit's
+	// overlay_provider_interface_exits rows after a rename (exitID bound as text).
+	TouchOpenVPNExitInterfaceAssignments(ctx context.Context, exitID string) error
+	// GetOpenVPNInterfaceNameByNameRow returns interface_name for an exact
+	// openvpn_interfaces name match (LIMIT 1) -- the name-collision probe.
+	// Pattern-D row-handoff.
+	GetOpenVPNInterfaceNameByNameRow(ctx context.Context, name string) *sql.Row
 }
 
 // ProviderPeerListFilter carries the optional URL filters for

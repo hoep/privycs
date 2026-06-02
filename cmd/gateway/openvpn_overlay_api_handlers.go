@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"regexp"
@@ -672,12 +673,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 
 	// Auto-resolve interface_id from provider's agent -> overlay_providers interface
 	var interfaceID *int
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT oi.id FROM openvpn_interfaces oi
-		JOIN openvpn_overlay_providers p ON p.agent_id = oi.agent_id
-		WHERE p.id = $1 AND oi.interface_role = 'overlay_providers'
-		LIMIT 1
-	`, req.ProviderID).Scan(&interfaceID)
+	err = repository.NewOverlayRoutingSQL(g.dbManager.GetDB()).GetProviderOverlayInterfaceIDRow(ctx, req.ProviderID).Scan(&interfaceID)
 	if err == nil && interfaceID != nil {
 		exit.InterfaceID = interfaceID
 	}
@@ -1062,20 +1058,13 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	}
 
 	// Clean up overlay_provider_interface_exits assignments before deletion
-	_, err = db.ExecContext(ctx, `
-		DELETE FROM overlay_provider_interface_exits
-		WHERE exit_id = $1 AND exit_vpn_type = 'openvpn'
-	`, strconv.Itoa(exitID))
+	err = repository.NewOverlayRoutingSQL(db).DeleteOpenVPNExitInterfaceAssignments(ctx, strconv.Itoa(exitID))
 	if err != nil {
 		logger.Warning("Failed to clean up interface exit assignments for exit %d: %v", exitID, err)
 	}
 
 	// Clean up peer_routing_rules referencing this exit
-	_, err = db.ExecContext(ctx, `
-		UPDATE peer_routing_rules
-		SET openvpn_exit_id = NULL, exit_protocol = NULL, updated_at = NOW()
-		WHERE openvpn_exit_id = $1
-	`, exitID)
+	err = repository.NewOverlayRoutingSQL(db).ClearPeerRoutingRulesForOpenVPNExit(ctx, exitID)
 	if err != nil {
 		logger.Warning("Failed to clean up routing rules for exit %d: %v", exitID, err)
 	}
@@ -1228,17 +1217,10 @@ func (g *Gateway) HandleMultiDeleteOpenVPNOverlayExits(w http.ResponseWriter, r 
 		}
 
 		// Clean up overlay_provider_interface_exits assignments
-		_, _ = db.ExecContext(ctx, `
-			DELETE FROM overlay_provider_interface_exits
-			WHERE exit_id = $1 AND exit_vpn_type = 'openvpn'
-		`, strconv.Itoa(exitID))
+		_ = repository.NewOverlayRoutingSQL(db).DeleteOpenVPNExitInterfaceAssignments(ctx, strconv.Itoa(exitID))
 
 		// Clean up peer_routing_rules
-		_, _ = db.ExecContext(ctx, `
-			UPDATE peer_routing_rules
-			SET openvpn_exit_id = NULL, exit_protocol = NULL, updated_at = NOW()
-			WHERE openvpn_exit_id = $1
-		`, exitID)
+		_ = repository.NewOverlayRoutingSQL(db).ClearPeerRoutingRulesForOpenVPNExit(ctx, exitID)
 
 		// Delete exit
 		if err := exitRepo.Delete(ctx, exitID); err != nil {
@@ -1732,11 +1714,7 @@ func (g *Gateway) HandleRenameOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	}
 
 	// Update overlay_provider_interface_exits if exit_id is stored as string
-	_, err = db.ExecContext(ctx, `
-		UPDATE overlay_provider_interface_exits
-		SET updated_at = NOW()
-		WHERE exit_id = $1 AND exit_vpn_type = 'openvpn'
-	`, strconv.Itoa(exitID))
+	err = repository.NewOverlayRoutingSQL(db).TouchOpenVPNExitInterfaceAssignments(ctx, strconv.Itoa(exitID))
 	if err != nil {
 		logger.Warning("Failed to update interface exit assignments: %v", err)
 	}
@@ -1815,11 +1793,7 @@ func (g *Gateway) lookupProviderInterfaceName(ctx context.Context, providerName 
 
 	// Query for an interface with a matching name
 	var interfaceName sql.NullString
-	err := g.dbManager.GetDB().QueryRowContext(
-		ctx,
-		"SELECT interface_name FROM openvpn_interfaces WHERE interface_name = $1 LIMIT 1",
-		baseName,
-	).Scan(&interfaceName)
+	err := repository.NewOverlayRoutingSQL(g.dbManager.GetDB()).GetOpenVPNInterfaceNameByNameRow(ctx, baseName).Scan(&interfaceName)
 
 	if err == nil && interfaceName.Valid {
 		return interfaceName.String

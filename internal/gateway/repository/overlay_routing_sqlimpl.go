@@ -1031,3 +1031,54 @@ func (r *OverlayRoutingSQL) ListAvailableOpenVPNExitsRows(ctx context.Context, a
 	query += " ORDER BY e.exit_name"
 	return r.db.QueryContext(ctx, query, args...)
 }
+
+// GetProviderOverlayInterfaceIDRow -- AddOpenVPNExit provider->interface
+// resolution. SQL preserved verbatim.
+func (r *OverlayRoutingSQL) GetProviderOverlayInterfaceIDRow(ctx context.Context, providerID interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT oi.id FROM openvpn_interfaces oi
+		JOIN openvpn_overlay_providers p ON p.agent_id = oi.agent_id
+		WHERE p.id = $1 AND oi.interface_role = 'overlay_providers'
+		LIMIT 1
+	`, providerID)
+}
+
+// DeleteOpenVPNExitInterfaceAssignments -- exit-delete / rename cleanup. SQL
+// preserved verbatim.
+func (r *OverlayRoutingSQL) DeleteOpenVPNExitInterfaceAssignments(ctx context.Context, exitID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		DELETE FROM overlay_provider_interface_exits
+		WHERE exit_id = $1 AND exit_vpn_type = 'openvpn'
+	`, exitID)
+	return err
+}
+
+// ClearPeerRoutingRulesForOpenVPNExit -- exit-delete routing-rule cleanup. SQL
+// preserved verbatim.
+func (r *OverlayRoutingSQL) ClearPeerRoutingRulesForOpenVPNExit(ctx context.Context, exitID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET openvpn_exit_id = NULL, exit_protocol = NULL, updated_at = NOW()
+		WHERE openvpn_exit_id = $1
+	`, exitID)
+	return err
+}
+
+// TouchOpenVPNExitInterfaceAssignments -- rename interface-exit timestamp bump.
+// SQL preserved verbatim.
+func (r *OverlayRoutingSQL) TouchOpenVPNExitInterfaceAssignments(ctx context.Context, exitID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE overlay_provider_interface_exits
+		SET updated_at = NOW()
+		WHERE exit_id = $1 AND exit_vpn_type = 'openvpn'
+	`, exitID)
+	return err
+}
+
+// GetOpenVPNInterfaceNameByNameRow -- exit-rename name-collision probe. SQL
+// preserved verbatim.
+func (r *OverlayRoutingSQL) GetOpenVPNInterfaceNameByNameRow(ctx context.Context, name string) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		"SELECT interface_name FROM openvpn_interfaces WHERE interface_name = $1 LIMIT 1",
+		name)
+}
