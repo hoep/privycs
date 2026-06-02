@@ -5,11 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // PushoverAPI handles Pushover notification API endpoints
@@ -295,13 +296,7 @@ func (api *PushoverAPI) GetNotificationHistory(w http.ResponseWriter, r *http.Re
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, notification_type, channel, title, message, priority, status, error_message, sent_at, created_at
-		FROM notification_logs
-		WHERE user_id = $1
-		ORDER BY created_at DESC
-		LIMIT 50
-	`, userID)
+	rows, err := repository.NewPushoverApiSQL(db).ListUserNotificationLogsRows(ctx, userID)
 
 	if err != nil {
 		logger.Error("Failed to get notification history for user %s: %v", userID, err)
@@ -382,11 +377,8 @@ func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *
 	db := api.gateway.dbManager.GetDB()
 
 	// Ensure user settings exist
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO user_settings (user_id)
-		VALUES ($1)
-		ON CONFLICT (user_id) DO NOTHING
-	`, userID)
+	pushoverRepo := repository.NewPushoverApiSQL(db)
+	err = pushoverRepo.EnsureUserSettings(ctx, userID)
 	if err != nil {
 		logger.Error("Failed to ensure user settings exist: %v", err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Database error"}`, nil)
@@ -394,11 +386,7 @@ func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *
 	}
 
 	// Update email notification settings
-	_, err = db.ExecContext(ctx, `
-		UPDATE user_settings
-		SET email_notifications = $2, updated_at = NOW()
-		WHERE user_id = $1
-	`, userID, emailSettingsJSON)
+	err = pushoverRepo.SetUserEmailNotificationSettings(ctx, userID, emailSettingsJSON)
 
 	if err != nil {
 		logger.Error("Failed to save email settings for user %s: %v", userID, err)
