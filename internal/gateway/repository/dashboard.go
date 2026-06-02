@@ -18,4 +18,12 @@ type DashboardRepository interface {
 	// dashboard chart. interval and table are caller-validated allowlist
 	// literals (a closed switch that 400s on anything else).
 	QueryBandwidthHistoryRows(ctx context.Context, interval, table string, since time.Time) (*sql.Rows, error)
+
+	// ListAgentVersionsRows returns (agent_id, display_name, agent_version)
+	// for every configured agent -- the dashboard-updates version table.
+	ListAgentVersionsRows(ctx context.Context) (*sql.Rows, error)
+
+	// GetAgentDisplayNameRow returns COALESCE(agent_hostname, agent_id) for an
+	// agent. Pattern-D row-handoff (caller falls back to the id on error).
+	GetAgentDisplayNameRow(ctx context.Context, agentID string) *sql.Row
 }

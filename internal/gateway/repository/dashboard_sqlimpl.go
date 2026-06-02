@@ -34,3 +34,19 @@ func (r *DashboardSQL) QueryBandwidthHistoryRows(ctx context.Context, interval, 
 	GROUP BY bucket ORDER BY bucket`
 	return r.db.QueryContext(ctx, query, since)
 }
+
+// ListAgentVersionsRows -- dashboard-updates agent version table. SQL
+// preserved verbatim.
+func (r *DashboardSQL) ListAgentVersionsRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT agent_id, COALESCE(agent_hostname, agent_id) as display_name,
+		       COALESCE(agent_version, '') as agent_version
+		FROM agent_configurations ORDER BY agent_id
+	`)
+}
+
+// GetAgentDisplayNameRow -- resolveAgentDisplayName. SQL preserved verbatim.
+func (r *DashboardSQL) GetAgentDisplayNameRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		"SELECT COALESCE(agent_hostname, $1) FROM agent_configurations WHERE agent_id = $1", agentID)
+}
