@@ -26,4 +26,20 @@ type PasskeyRepository interface {
 	// GetUserByPasskeyCredentialRow joins user_passkeys to users to resolve a
 	// credential id (with/without base64 padding) to its owner (Pattern-D).
 	GetUserByPasskeyCredentialRow(ctx context.Context, credentialID, credentialIDWithPadding string) *sql.Row
+
+	// --- passkey management view (passkey_user.go) ---
+
+	// ListUserPasskeyDetailsRows returns the management-view passkey columns
+	// (id, user_id, credential_id, name, aaguid, sign_count, created_at,
+	// last_used) for a user (Pattern-D). Distinct projection from
+	// ListUserPasskeysRows (the auth-time view).
+	ListUserPasskeyDetailsRows(ctx context.Context, userID string) (*sql.Rows, error)
+	// DeletePasskey removes a passkey by id, scoped to its owner; returns
+	// sql.Result so the caller can 404 on no-match.
+	DeletePasskey(ctx context.Context, passkeyID, userID string) (sql.Result, error)
+	// CountUserPasskeysRow returns the user's remaining passkey count
+	// (Pattern-D).
+	CountUserPasskeysRow(ctx context.Context, userID string) *sql.Row
+	// SetUserPasskeyEnabled toggles users.passkey_enabled.
+	SetUserPasskeyEnabled(ctx context.Context, enabled bool, userID string) error
 }

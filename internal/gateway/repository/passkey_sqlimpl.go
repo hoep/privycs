@@ -59,3 +59,32 @@ func (r *PasskeySQL) GetUserByPasskeyCredentialRow(ctx context.Context, credenti
 		WHERE up.credential_id = $1 OR up.credential_id = $2
 	`, credentialID, credentialIDWithPadding)
 }
+
+// --- passkey management view (passkey_user.go) ---
+
+// ListUserPasskeyDetailsRows -- ListUserPasskeys. SQL preserved verbatim.
+func (r *PasskeySQL) ListUserPasskeyDetailsRows(ctx context.Context, userID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, user_id, credential_id, name, aaguid, sign_count, created_at, last_used
+		FROM user_passkeys
+		WHERE user_id = $1
+		ORDER BY created_at DESC
+	`, userID)
+}
+
+// DeletePasskey -- DeletePasskey. SQL preserved verbatim.
+func (r *PasskeySQL) DeletePasskey(ctx context.Context, passkeyID, userID string) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `DELETE FROM user_passkeys WHERE id = $1 AND user_id = $2`, passkeyID, userID)
+}
+
+// CountUserPasskeysRow -- DeletePasskey remaining-count check. SQL preserved
+// verbatim.
+func (r *PasskeySQL) CountUserPasskeysRow(ctx context.Context, userID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM user_passkeys WHERE user_id = $1`, userID)
+}
+
+// SetUserPasskeyEnabled -- updateUserPasskeyEnabled. SQL preserved verbatim.
+func (r *PasskeySQL) SetUserPasskeyEnabled(ctx context.Context, enabled bool, userID string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE users SET passkey_enabled = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, enabled, userID)
+	return err
+}
