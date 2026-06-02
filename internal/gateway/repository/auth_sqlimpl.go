@@ -183,3 +183,31 @@ func (r *AuthSQL) LogAuthEvent(ctx context.Context, args ...interface{}) error {
 	`, args...)
 	return err
 }
+
+// DeleteExpiredSessions -- CleanupExpiredSessions. SQL preserved verbatim.
+func (r *AuthSQL) DeleteExpiredSessions(ctx context.Context) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		DELETE FROM user_sessions
+		WHERE expires_at < CURRENT_TIMESTAMP
+		   OR refresh_expires_at < CURRENT_TIMESTAMP
+	`)
+}
+
+// ListUserSessionsRows -- GetUserSessions. SQL preserved verbatim.
+func (r *AuthSQL) ListUserSessionsRows(ctx context.Context, userID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, ip_address, user_agent, created_at, last_activity, expires_at
+		FROM user_sessions
+		WHERE user_id = $1 AND revoked = false AND expires_at > CURRENT_TIMESTAMP
+		ORDER BY last_activity DESC
+	`, userID)
+}
+
+// TouchSessionActivity -- UpdateSessionActivity. SQL preserved verbatim.
+func (r *AuthSQL) TouchSessionActivity(ctx context.Context, sessionID string) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE user_sessions
+		SET last_activity = CURRENT_TIMESTAMP
+		WHERE (id::text = $1 OR session_token = $1) AND expires_at > CURRENT_TIMESTAMP
+	`, sessionID)
+}

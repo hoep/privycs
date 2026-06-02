@@ -53,4 +53,14 @@ type AuthRepository interface {
 	GetSessionByRefreshTokenRow(ctx context.Context, refreshToken string) *sql.Row
 	// LogAuthEvent appends an auth_audit_log row (7 values variadic).
 	LogAuthEvent(ctx context.Context, args ...interface{}) error
+
+	// DeleteExpiredSessions removes user_sessions whose access OR refresh
+	// expiry has passed; returns sql.Result for the cleanup count.
+	DeleteExpiredSessions(ctx context.Context) (sql.Result, error)
+	// ListUserSessionsRows returns the active (non-revoked, unexpired)
+	// sessions of a user ordered by last_activity (Pattern-D row-handoff).
+	ListUserSessionsRows(ctx context.Context, userID string) (*sql.Rows, error)
+	// TouchSessionActivity bumps last_activity on a session matched by id or
+	// token (still-valid only); returns sql.Result for RowsAffected.
+	TouchSessionActivity(ctx context.Context, sessionID string) (sql.Result, error)
 }
