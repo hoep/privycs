@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/overlay-service/application/services"
 	"github.com/hoep/privycs/internal/overlay-service/application/use_cases"
 	"github.com/hoep/privycs/internal/overlay-service/domain/entities"
@@ -185,22 +186,8 @@ func (h *OverlayProviderAPIHandler) HandleListProviders(w http.ResponseWriter, r
 	healthyOnly := r.URL.Query().Get("healthy_only") == "true"
 
 	// List all providers from global pool (wireguard_peers on overlay_providers interfaces)
-	providers, err := h.getDB().QueryContext(r.Context(), `
-		SELECT
-			p.id, COALESCE(p.peer_name, ''), COALESCE(p.provider_country_code, ''),
-			p.provider_city, p.endpoint, p.public_key,
-			p.preshared_key_encrypted, p.allowed_ips, i.dns, COALESCE(i.mtu, 1420),
-			COALESCE(p.persistent_keepalive, 25),
-			COALESCE(p.health_status, 'unknown'), p.latency_ms, p.last_health_check,
-			p.created_at, p.updated_at
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.interface_role = 'overlay_providers'
-		  AND p.pending_deletion = false
-		  AND ($1 = '' OR p.provider_country_code = $2)
-		  AND ($3 = false OR p.health_status = 'healthy')
-		ORDER BY p.created_at DESC
-	`, countryCode, countryCode, healthyOnly)
+	providers, err := repository.NewWireGuardSQL(h.getDB()).
+		ListOverlayProvidersRows(r.Context(), countryCode, healthyOnly)
 
 	if err != nil {
 		logger.Error("List providers failed: %v", err)
@@ -392,12 +379,7 @@ func (h *OverlayProviderAPIHandler) sendOverlaySwitchCommand(
 // getAgentForInterface retrieves agent connection for interface
 func (h *OverlayProviderAPIHandler) getAgentForInterface(ctx context.Context, interfaceID int) *AgentConnection {
 	// Query interface to get agent_id
-	var agentID string
-	err := h.getDB().QueryRowContext(ctx,
-		"SELECT agent_id FROM wireguard_interfaces WHERE id = $1",
-		interfaceID,
-	).Scan(&agentID)
-
+	agentID, err := repository.NewWireGuardSQL(h.getDB()).GetInterfaceAgentID(ctx, interfaceID)
 	if err != nil {
 		logger.Error("Failed to get agent_id for interface %d: %v", interfaceID, err)
 		return nil

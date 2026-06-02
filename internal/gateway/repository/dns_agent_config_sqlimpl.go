@@ -53,3 +53,32 @@ func (r *DNSAgentConfigSQL) GetAgentDNSModeRow(ctx context.Context, agentID stri
 	return r.db.QueryRowContext(ctx,
 		`SELECT COALESCE(dns_server_mode, 'custom') FROM agent_configurations WHERE agent_id = $1`, agentID)
 }
+
+// GetDNSEnforcementRow -- handleGetAgentDNSEnforcement. SQL preserved verbatim.
+func (r *DNSAgentConfigSQL) GetDNSEnforcementRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(dns_enforcement_mode, 'off'),
+			COALESCE(dns_ipv4_primary, ''),
+			COALESCE(dns_ipv6_primary, ''),
+			COALESCE(dns_ipv4_secondary, ''),
+			COALESCE(dns_ipv6_secondary, '')
+		FROM agent_configurations
+		WHERE agent_id = $1
+	`, agentID)
+}
+
+// UpdateDNSEnforcement -- handleUpdateAgentDNSEnforcement. SQL preserved
+// verbatim (6 values variadic).
+func (r *DNSAgentConfigSQL) UpdateDNSEnforcement(ctx context.Context, args ...interface{}) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE agent_configurations
+		SET dns_enforcement_mode = $1,
+		    dns_ipv4_primary     = NULLIF($2, ''),
+		    dns_ipv6_primary     = NULLIF($3, ''),
+		    dns_ipv4_secondary   = NULLIF($4, ''),
+		    dns_ipv6_secondary   = NULLIF($5, ''),
+		    updated_at           = NOW()
+		WHERE agent_id = $6
+	`, args...)
+}

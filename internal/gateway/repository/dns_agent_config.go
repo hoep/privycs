@@ -29,4 +29,14 @@ type DNSAgentConfigRepository interface {
 	// GetAgentDNSModeRow returns just dns_server_mode (COALESCE 'custom') for
 	// the sync gate (Pattern-D).
 	GetAgentDNSModeRow(ctx context.Context, agentID string) *sql.Row
+
+	// GetDNSEnforcementRow returns the five COALESCEd DNS-enforcement columns
+	// (mode + v4/v6 primary/secondary) for an agent. Pattern-D row-handoff;
+	// the caller treats sql.ErrNoRows as "new agent, defaults".
+	GetDNSEnforcementRow(ctx context.Context, agentID string) *sql.Row
+
+	// UpdateDNSEnforcement writes the DNS-enforcement columns (NULLIF empties)
+	// and returns sql.Result. Six values variadic: mode + four DNS servers +
+	// agent_id.
+	UpdateDNSEnforcement(ctx context.Context, args ...interface{}) (sql.Result, error)
 }

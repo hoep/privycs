@@ -248,6 +248,27 @@ func (r *WireGuardSQL) GetInterfaceAgentID(ctx context.Context, ifaceID int) (st
 	return agentID, err
 }
 
+// ListOverlayProvidersRows -- HandleListOverlayProviders. SQL preserved
+// verbatim (preshared_key_encrypted opaque; countryCode bound to $1 and $2).
+func (r *WireGuardSQL) ListOverlayProvidersRows(ctx context.Context, countryCode string, healthyOnly bool) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			p.id, COALESCE(p.peer_name, ''), COALESCE(p.provider_country_code, ''),
+			p.provider_city, p.endpoint, p.public_key,
+			p.preshared_key_encrypted, p.allowed_ips, i.dns, COALESCE(i.mtu, 1420),
+			COALESCE(p.persistent_keepalive, 25),
+			COALESCE(p.health_status, 'unknown'), p.latency_ms, p.last_health_check,
+			p.created_at, p.updated_at
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.interface_role = 'overlay_providers'
+		  AND p.pending_deletion = false
+		  AND ($1 = '' OR p.provider_country_code = $2)
+		  AND ($3 = false OR p.health_status = 'healthy')
+		ORDER BY p.created_at DESC
+	`, countryCode, countryCode, healthyOnly)
+}
+
 // GetInterfaceRole migrated from
 // cmd/gateway/interface_migration_service.go. Returns the
 // COALESCE(interface_role, ”) value -- callers default the empty

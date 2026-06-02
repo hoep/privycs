@@ -121,6 +121,13 @@ type WireGuardRepository interface {
 	// migration code resolves source vs target agent IDs.
 	GetInterfaceAgentID(ctx context.Context, ifaceID int) (string, error)
 
+	// ListOverlayProvidersRows returns the global overlay-provider pool
+	// (wireguard_peers on overlay_providers interfaces) for the provider API,
+	// optionally filtered by country and/or healthy-only. Pattern-D row-
+	// handoff; preshared_key_encrypted stays an opaque blob. countryCode is
+	// bound to both the presence-check and the equality predicate.
+	ListOverlayProvidersRows(ctx context.Context, countryCode string, healthyOnly bool) (*sql.Rows, error)
+
 	// GetInterfaceRole returns wireguard_interfaces.interface_role
 	// (COALESCEd to ''). Callers that need a 'server' fallback handle
 	// it locally; the migration intentionally preserves the COALESCE(...,

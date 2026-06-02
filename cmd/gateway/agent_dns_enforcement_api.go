@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -42,16 +43,8 @@ func (g *Gateway) handleGetAgentDNSEnforcement(w http.ResponseWriter, r *http.Re
 	}
 
 	var cfg AgentDNSEnforcementConfig
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-		SELECT
-			COALESCE(dns_enforcement_mode, 'off'),
-			COALESCE(dns_ipv4_primary, ''),
-			COALESCE(dns_ipv6_primary, ''),
-			COALESCE(dns_ipv4_secondary, ''),
-			COALESCE(dns_ipv6_secondary, '')
-		FROM agent_configurations
-		WHERE agent_id = $1
-	`, agentID).Scan(
+	err := repository.NewDNSAgentConfigSQL(g.dbManager.GetDB()).
+		GetDNSEnforcementRow(r.Context(), agentID).Scan(
 		&cfg.Mode,
 		&cfg.DNSIPv4Primary,
 		&cfg.DNSIPv6Primary,
@@ -97,16 +90,7 @@ func (g *Gateway) handleUpdateAgentDNSEnforcement(w http.ResponseWriter, r *http
 		return
 	}
 
-	result, err := g.dbManager.GetDB().ExecContext(r.Context(), `
-		UPDATE agent_configurations
-		SET dns_enforcement_mode = $1,
-		    dns_ipv4_primary     = NULLIF($2, ''),
-		    dns_ipv6_primary     = NULLIF($3, ''),
-		    dns_ipv4_secondary   = NULLIF($4, ''),
-		    dns_ipv6_secondary   = NULLIF($5, ''),
-		    updated_at           = NOW()
-		WHERE agent_id = $6
-	`,
+	result, err := repository.NewDNSAgentConfigSQL(g.dbManager.GetDB()).UpdateDNSEnforcement(r.Context(),
 		req.Mode,
 		req.DNSIPv4Primary,
 		req.DNSIPv6Primary,
