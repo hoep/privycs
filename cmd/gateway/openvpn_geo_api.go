@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
@@ -59,8 +60,7 @@ func (g *Gateway) buildOpenVPNClientsGeoGraph(ctx context.Context) (*GeoGraphRes
 
 	// Get interface public IPs from agent_configurations table
 	agentIPs := make(map[string]string)
-	ipQuery := `SELECT agent_id, public_ipv4, public_fqdn FROM agent_configurations`
-	ipRows, err := db.QueryContext(ctx, ipQuery)
+	ipRows, err := repository.NewGeoGraphSQL(db).ListAgentPublicIPsRows(ctx)
 	if err != nil {
 		logger.Warning("Failed to query agent IPs for OpenVPN: %v", err)
 	} else {
@@ -85,29 +85,7 @@ func (g *Gateway) buildOpenVPNClientsGeoGraph(ctx context.Context) (*GeoGraphRes
 	}
 
 	// Query OpenVPN interfaces and their clients
-	query := `
-		SELECT
-			i.id as interface_id,
-			i.interface_name,
-			i.interface_role,
-			i.agent_id,
-			i.status,
-			i.listen_address,
-			i.listen_port,
-			c.id as client_id,
-			c.client_name,
-			c.certificate_cn,
-			c.is_connected,
-			c.real_address,
-			c.virtual_address,
-			c.connected_since
-		FROM openvpn_interfaces i
-		LEFT JOIN openvpn_clients c ON c.interface_id = i.id
-		WHERE i.status = 'active'
-		ORDER BY i.agent_id, i.id, c.id
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewGeoGraphSQL(db).ListOpenVPNGeoGraphRows(ctx)
 	if err != nil {
 		return nil, err
 	}

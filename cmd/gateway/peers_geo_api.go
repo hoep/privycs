@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
@@ -123,31 +124,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 	db := g.dbManager.GetDB()
 
 	// Query to get all data: agents, interfaces, and peers with geo IPs
-	query := `
-		SELECT
-			i.id as interface_id,
-			i.interface_name,
-			i.interface_type,
-			i.interface_role,
-			i.agent_id,
-			p.id as peer_id,
-			p.peer_name,
-			p.peer_type,
-			p.public_key,
-			p.endpoint,
-			p.last_handshake,
-			COALESCE(
-				NULLIF(SPLIT_PART(p.endpoint, ':', 1), ''),
-				NULLIF(p.endpoint, '')
-			) as connected_ip,
-			COALESCE(p.latency_ms, 0) as latency_ms,
-			p.health_status
-		FROM wireguard_interfaces i
-		LEFT JOIN wireguard_peers p ON p.interface_id = i.id
-		ORDER BY i.agent_id, i.id, p.id
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewGeoGraphSQL(db).ListPeersGeoGraphRows(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -163,8 +140,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 	agentIPs := make(map[string]string)
 
 	// Get agent public IPs from agent_configurations table
-	ipQuery := `SELECT agent_id, public_ipv4, public_fqdn FROM agent_configurations`
-	ipRows, err := db.QueryContext(ctx, ipQuery)
+	ipRows, err := repository.NewGeoGraphSQL(db).ListAgentPublicIPsRows(ctx)
 	if err != nil {
 		logger.Warning("Failed to query agent IPs: %v", err)
 	} else {
