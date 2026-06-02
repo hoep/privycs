@@ -68,3 +68,29 @@ func (r *RouteDiscoverySQL) InsertRoutingSyncLog(ctx context.Context, args ...in
 	`, args...)
 	return err
 }
+
+// --- routing-sync broadcast/health (websocket_routing_sync.go) ---
+
+// ListAgentsInGroupRows -- broadcastRoutingResync group query. SQL preserved
+// verbatim.
+func (r *RouteDiscoverySQL) ListAgentsInGroupRows(ctx context.Context, groupID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT agent_id FROM agent_group_members
+		WHERE agent_group_id = $1
+	`, groupID)
+}
+
+// ListStaleRoutingSyncAgentsRows -- performRoutingSyncHealthCheck. SQL
+// preserved verbatim.
+func (r *RouteDiscoverySQL) ListStaleRoutingSyncAgentsRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT DISTINCT agent_id
+		FROM (
+			SELECT agent_id,
+				   MAX(sync_timestamp) as last_sync
+			FROM routing_sync_log
+			GROUP BY agent_id
+			HAVING MAX(sync_timestamp) < NOW() - INTERVAL '30 minutes'
+		) stale_agents
+	`)
+}

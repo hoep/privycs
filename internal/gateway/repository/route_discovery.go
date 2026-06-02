@@ -21,6 +21,16 @@ type RouteDiscoveryRepository interface {
 	// (agent_id, destination_cidr, routing_table_id) (7 values variadic).
 	UpsertAgentRoute(ctx context.Context, args ...interface{}) error
 	// InsertRoutingSyncLog appends a routing_sync_log audit row (6 values
-	// variadic).
+	// variadic). Shared by route_discovery_handler.go and
+	// websocket_routing_sync.go (byte-identical SQL).
 	InsertRoutingSyncLog(ctx context.Context, args ...interface{}) error
+
+	// --- routing-sync broadcast/health (websocket_routing_sync.go) ---
+
+	// ListAgentsInGroupRows returns the agent_ids in an agent group, for the
+	// group routing-resync broadcast (Pattern-D).
+	ListAgentsInGroupRows(ctx context.Context, groupID string) (*sql.Rows, error)
+	// ListStaleRoutingSyncAgentsRows returns agent_ids whose most recent
+	// routing_sync_log is older than 30 minutes (Pattern-D).
+	ListStaleRoutingSyncAgentsRows(ctx context.Context) (*sql.Rows, error)
 }
