@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -58,11 +59,7 @@ func detectGatewayIP(ctx context.Context, db *sql.DB) string {
 
 	// Strategy 2: Read dns_ipv4_primary from the system agent's configuration
 	var ip string
-	err = db.QueryRowContext(ctx, `
-		SELECT dns_ipv4_primary FROM agent_configurations
-		WHERE dns_ipv4_primary IS NOT NULL AND dns_ipv4_primary != ''
-		ORDER BY agent_id ASC LIMIT 1
-	`).Scan(&ip)
+	err = repository.NewServiceDiscoverySQL(db).GetSystemAgentDNSIPv4Row(ctx).Scan(&ip)
 	if err == nil && ip != "" {
 		return ip
 	}
