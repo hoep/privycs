@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // geoCache is a simple in-memory cache for GeoIP lookups
@@ -42,7 +44,7 @@ func (g *Gateway) HandleDashboardGeo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get agent IPs from DB
-	rows, err := db.QueryContext(r.Context(), `SELECT agent_id, COALESCE(public_ipv4, ''), COALESCE(public_fqdn, '') FROM agent_configurations`)
+	rows, err := repository.NewDashboardSQL(db).ListAgentGeoRows(r.Context())
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query agents", err)
 		return
