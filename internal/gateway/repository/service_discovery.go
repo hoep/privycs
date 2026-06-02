@@ -17,4 +17,9 @@ type ServiceDiscoveryRepository interface {
 	// across agent configurations (ordered by agent_id) -- used to derive the
 	// app login host. Pattern-D row-handoff.
 	GetSystemAgentPublicFQDNRow(ctx context.Context) *sql.Row
+
+	// GetSystemAgentPublicIPsRow returns (public_ipv4, public_ipv6) COALESCEd
+	// to '' for the first agent with a non-empty public_ipv4 -- the Cloudflare
+	// DNS server-IP detection. Pattern-D row-handoff.
+	GetSystemAgentPublicIPsRow(ctx context.Context) *sql.Row
 }

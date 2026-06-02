@@ -67,3 +67,13 @@ func (r *SuricataAutoBanSQL) UpdateAlertAutoBanStatus(ctx context.Context, decis
 		    crowdsec_decision_id = $1
 		WHERE alert_id = $2`, decisionID, alertID)
 }
+
+// CountWhitelistMatches -- isIPWhitelisted. SQL preserved verbatim.
+func (r *SuricataAutoBanSQL) CountWhitelistMatches(ctx context.Context, ipAddress string) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM crowdsec_whitelist
+		WHERE ip_address = $1 OR $1::inet <<= ip_range
+	`, ipAddress).Scan(&count)
+	return count, err
+}

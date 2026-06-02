@@ -24,4 +24,9 @@ type SuricataAutoBanRepository interface {
 	// UpdateAlertAutoBanStatus marks an alert as having triggered an auto-ban
 	// and links the CrowdSec decision; returns sql.Result for RowsAffected.
 	UpdateAlertAutoBanStatus(ctx context.Context, decisionID int, alertID string) (sql.Result, error)
+
+	// CountWhitelistMatches returns how many crowdsec_whitelist rows match an
+	// IP, either by exact ip_address or by inet containment in ip_range -- the
+	// isIPWhitelisted gate (caller treats > 0 as whitelisted).
+	CountWhitelistMatches(ctx context.Context, ipAddress string) (int, error)
 }

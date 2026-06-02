@@ -212,12 +212,8 @@ func extractSuricataAlertHTTPFields(alert *SuricataAlert, data map[string]interf
 // isIPWhitelisted checks if IP is in CrowdSec whitelist
 func (g *Gateway) isIPWhitelisted(ipAddress string) bool {
 	// Query CrowdSec whitelist
-	var count int
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
-		SELECT COUNT(*) FROM crowdsec_whitelist
-		WHERE ip_address = $1 OR $1::inet <<= ip_range
-	`, ipAddress).Scan(&count)
-
+	count, err := repository.NewSuricataAutoBanSQL(g.dbManager.GetDB()).
+		CountWhitelistMatches(context.Background(), ipAddress)
 	if err != nil {
 		logger.Error("Failed to check CrowdSec whitelist: %v", err)
 		return false

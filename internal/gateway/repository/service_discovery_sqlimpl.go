@@ -34,3 +34,14 @@ func (r *ServiceDiscoverySQL) GetSystemAgentPublicFQDNRow(ctx context.Context) *
 			WHERE public_fqdn IS NOT NULL AND public_fqdn != ''
 			ORDER BY agent_id ASC LIMIT 1`)
 }
+
+// GetSystemAgentPublicIPsRow -- CloudflareDNSManager.detectServerIPs. SQL
+// preserved verbatim.
+func (r *ServiceDiscoverySQL) GetSystemAgentPublicIPsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(public_ipv4, ''), COALESCE(public_ipv6, '')
+		FROM agent_configurations
+		WHERE public_ipv4 IS NOT NULL AND public_ipv4 != ''
+		ORDER BY agent_id ASC LIMIT 1
+	`)
+}
