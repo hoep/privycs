@@ -5,12 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // =============================================================================
@@ -92,10 +93,8 @@ func (h *DNSAPIHandler) HandleGetDNSConfig(w http.ResponseWriter, r *http.Reques
 	// Also fetch dns_server_mode and DNS servers from agent_configurations
 	var dnsServerMode string
 	var dnsPrimary, dnsSecondary sql.NullString
-	err = h.getDB().QueryRowContext(ctx,
-		`SELECT dns_server_mode, dns_ipv4_primary, dns_ipv4_secondary
-		 FROM agent_configurations WHERE agent_id = $1`, agentID).Scan(
-		&dnsServerMode, &dnsPrimary, &dnsSecondary)
+	err = repository.NewDNSAgentConfigSQL(h.getDB()).
+		GetAgentDNSModeAndServersRow(ctx, agentID).Scan(&dnsServerMode, &dnsPrimary, &dnsSecondary)
 	if err != nil {
 		// Not fatal - agent_configurations row might not exist yet
 		dnsServerMode = "custom"
@@ -225,9 +224,8 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 			// Look up agent's own IP and set it as the DNS server
 			// Try agent_public_ip first, fall back to the agent's internal IP from connected agents
 			var agentIP sql.NullString
-			_ = h.getDB().QueryRowContext(ctx,
-				`SELECT agent_public_ip FROM agent_configurations WHERE agent_id = $1`,
-				agentID).Scan(&agentIP)
+			_ = repository.NewDNSAgentConfigSQL(h.getDB()).
+				GetAgentPublicIPRow(ctx, agentID).Scan(&agentIP)
 			if agentIP.Valid && agentIP.String != "" {
 				customDNSPrimary = agentIP.String
 			} else {
@@ -245,11 +243,8 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 				// Final fallback: try wireguard_interfaces address for this agent
 				if customDNSPrimary == "" {
 					var wgAddr sql.NullString
-					_ = h.getDB().QueryRowContext(ctx,
-						`SELECT address FROM wireguard_interfaces
-						 WHERE agent_id = $1 AND status = 'active'
-						 ORDER BY interface_name LIMIT 1`,
-						agentID).Scan(&wgAddr)
+					_ = repository.NewDNSAgentConfigSQL(h.getDB()).
+						GetActiveInterfaceAddressRow(ctx, agentID).Scan(&wgAddr)
 					if wgAddr.Valid && wgAddr.String != "" {
 						// Address format is "10.100.10.150/24", strip the mask
 						if idx := strings.Index(wgAddr.String, "/"); idx > 0 {
@@ -262,10 +257,7 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 			}
 			customDNSSecondary = ""
 		}
-		_, modeErr := h.getDB().ExecContext(ctx,
-			`UPDATE agent_configurations
-			 SET dns_server_mode = $1, dns_ipv4_primary = $2, dns_ipv4_secondary = $3
-			 WHERE agent_id = $4`,
+		modeErr := repository.NewDNSAgentConfigSQL(h.getDB()).SetAgentDNSMode(ctx,
 			dnsServerMode, customDNSPrimary, customDNSSecondary, agentID)
 		if modeErr != nil {
 			logger.Warning("Failed to update dns_server_mode for agent %s: %v", agentID, modeErr)
@@ -355,9 +347,8 @@ func (h *DNSAPIHandler) HandleSyncDNSConfig(w http.ResponseWriter, r *http.Reque
 	// Check DNS server mode - only push CoreDNS config if mode is "privycs"
 	// For "custom" mode, CoreDNS is not needed - just update the DNS server addresses
 	var dnsMode string
-	_ = h.getDB().QueryRowContext(ctx,
-		`SELECT COALESCE(dns_server_mode, 'custom') FROM agent_configurations WHERE agent_id = $1`,
-		agentID).Scan(&dnsMode)
+	_ = repository.NewDNSAgentConfigSQL(h.getDB()).
+		GetAgentDNSModeRow(ctx, agentID).Scan(&dnsMode)
 
 	if dnsMode == "privycs" {
 		// Mark as syncing
