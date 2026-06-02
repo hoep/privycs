@@ -67,6 +67,12 @@ type AgentRepository interface {
 	// whose status is 'active' -- the figure broadcast to the dashboard server
 	// count. Distinct from ListActive, which keys off agents.is_active.
 	CountActiveAgentConfigs(ctx context.Context) (int, error)
+
+	// GetAgentDNSAndCapabilityRow returns the agent's DNS server columns plus
+	// awg_capable / is_container flags -- the per-agent DNS+capability summary
+	// the agent-manager assembles when pushing config baselines. Pattern-D
+	// row-handoff (caller maps sql.Null* values).
+	GetAgentDNSAndCapabilityRow(ctx context.Context, agentID string) *sql.Row
 }
 
 // ActiveAgent captures the five columns the cmd/gateway HandleConnectGetGateways

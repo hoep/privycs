@@ -113,3 +113,14 @@ func (r *AgentSQL) CountActiveAgentConfigs(ctx context.Context) (int, error) {
 	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_configurations WHERE status = 'active'`).Scan(&totalCount)
 	return totalCount, err
 }
+
+// GetAgentDNSAndCapabilityRow -- agent-manager DNS+capability summary load.
+// SQL preserved verbatim.
+func (r *AgentSQL) GetAgentDNSAndCapabilityRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary, awg_capable, is_container
+			FROM agent_configurations
+			WHERE agent_id = $1`,
+		agentID,
+	)
+}

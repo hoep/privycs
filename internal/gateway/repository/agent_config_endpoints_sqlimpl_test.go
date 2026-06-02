@@ -76,3 +76,29 @@ func TestAgentConfigEndpointsSQL_InsertSystemActivityEvent(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// TestAgentConfigEndpointsSQL_ListConfigModulesWithAppliedStateRows verifies the
+// applied-state baseline list binds the agent id.
+func TestAgentConfigEndpointsSQL_ListConfigModulesWithAppliedStateRows(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`(?s)SELECT module_name, applied_state\s+FROM agent_config_modules\s+WHERE agent_id = \$1 AND applied_state IS NOT NULL`).
+		WithArgs("agentA").
+		WillReturnRows(sqlmock.NewRows([]string{"module_name", "applied_state"}).AddRow("dns", []byte(`{}`)))
+
+	rows, err := NewAgentConfigEndpointsSQL(db).ListConfigModulesWithAppliedStateRows(context.Background(), "agentA")
+	if err != nil {
+		t.Fatalf("ListConfigModulesWithAppliedStateRows: %v", err)
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		t.Fatal("expected one row")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

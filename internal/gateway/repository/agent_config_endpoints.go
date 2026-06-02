@@ -29,4 +29,11 @@ type AgentConfigEndpointsRepository interface {
 	// InsertSystemActivityEvent appends one system_activity_events audit row
 	// (12 values variadic).
 	InsertSystemActivityEvent(ctx context.Context, args ...interface{}) error
+
+	// ListConfigModulesWithAppliedStateRows returns (module_name, applied_state)
+	// for every config module of an agent that has a non-NULL applied_state --
+	// the baselines the agent-manager replays on reconnect. Pattern-D
+	// row-handoff. Distinct from GetEndpointModuleDesiredStateRow (single named
+	// module, desired_state).
+	ListConfigModulesWithAppliedStateRows(ctx context.Context, agentID string) (*sql.Rows, error)
 }

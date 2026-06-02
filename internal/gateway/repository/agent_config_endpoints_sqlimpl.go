@@ -80,3 +80,14 @@ func (r *AgentConfigEndpointsSQL) InsertSystemActivityEvent(ctx context.Context,
 		)`, args...)
 	return err
 }
+
+// ListConfigModulesWithAppliedStateRows -- agent-manager config-baseline replay
+// load. SQL preserved verbatim.
+func (r *AgentConfigEndpointsSQL) ListConfigModulesWithAppliedStateRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT module_name, applied_state
+		FROM agent_config_modules
+		WHERE agent_id = $1 AND applied_state IS NOT NULL`,
+		agentID,
+	)
+}

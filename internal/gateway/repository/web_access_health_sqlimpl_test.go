@@ -27,3 +27,30 @@ func TestWebAccessHealthSQL_InsertHealthHistory(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// TestWebAccessHealthSQL_ListHealthHistoryRows verifies the history list binds
+// resource id + limit.
+func TestWebAccessHealthSQL_ListHealthHistoryRows(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`(?s)FROM web_access_health_history\s+WHERE resource_id = \$1\s+ORDER BY checked_at DESC\s+LIMIT \$2`).
+		WithArgs(5, 20).
+		WillReturnRows(sqlmock.NewRows([]string{"status", "response_ms", "error_message", "checked_at"}).
+			AddRow("up", 12, "", "2026-01-01"))
+
+	rows, err := NewWebAccessHealthSQL(db).ListHealthHistoryRows(context.Background(), 5, 20)
+	if err != nil {
+		t.Fatalf("ListHealthHistoryRows: %v", err)
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		t.Fatal("expected one row")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

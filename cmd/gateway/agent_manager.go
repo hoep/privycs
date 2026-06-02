@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -141,12 +142,7 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 	db := g.dbManager.GetDB()
 
 	// Load all config modules with applied_state for this agent
-	rows, err := db.QueryContext(context.Background(), `
-		SELECT module_name, applied_state
-		FROM agent_config_modules
-		WHERE agent_id = $1 AND applied_state IS NOT NULL`,
-		agent.ID,
-	)
+	rows, err := repository.NewAgentConfigEndpointsSQL(db).ListConfigModulesWithAppliedStateRows(context.Background(), agent.ID)
 	if err != nil {
 		logger.Error("Failed to load config baselines for agent %s: %v", agent.ID, err)
 		return
@@ -278,12 +274,7 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 		// host has no AmneziaWG kernel module loaded.
 		var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
 		var awgCapable, isContainer sql.NullBool
-		err := db.QueryRowContext(context.Background(), `
-			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary, awg_capable, is_container
-			FROM agent_configurations
-			WHERE agent_id = $1`,
-			agentID,
-		).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer)
+		err := repository.NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), agentID).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer)
 
 		// Build DNS servers string (comma-separated)
 		dnsServers := ""

@@ -25,3 +25,15 @@ func (r *WebAccessHealthSQL) InsertHealthHistory(ctx context.Context, resourceID
 	`, resourceID, status, responseMs, errMsg)
 	return err
 }
+
+// ListHealthHistoryRows -- web-access health-history list. SQL preserved
+// verbatim.
+func (r *WebAccessHealthSQL) ListHealthHistoryRows(ctx context.Context, resourceID, limit int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT status, response_ms, COALESCE(error_message, ''), checked_at
+		FROM web_access_health_history
+		WHERE resource_id = $1
+		ORDER BY checked_at DESC
+		LIMIT $2
+	`, resourceID, limit)
+}

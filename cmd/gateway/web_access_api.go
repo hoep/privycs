@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
@@ -178,8 +179,7 @@ func (h *WebAccessAPIHandler) HandleTriggerHealthCheck(w http.ResponseWriter, r 
 	}
 	// Record in health history
 	db := h.gateway.connectionPool.GetDB()
-	_, _ = db.ExecContext(r.Context(), `INSERT INTO web_access_health_history (resource_id, status, response_ms, error_message) VALUES ($1, $2, $3, $4)`,
-		id, status, responseMs, errMsg)
+	_ = repository.NewWebAccessHealthSQL(db).InsertHealthHistory(r.Context(), id, status, responseMs, errMsg)
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success":       true,
@@ -391,13 +391,7 @@ func (h *WebAccessAPIHandler) HandleGetHealthHistory(w http.ResponseWriter, r *h
 	}
 
 	db := h.gateway.connectionPool.GetDB()
-	rows, err := db.QueryContext(r.Context(), `
-		SELECT status, response_ms, COALESCE(error_message, ''), checked_at
-		FROM web_access_health_history
-		WHERE resource_id = $1
-		ORDER BY checked_at DESC
-		LIMIT $2
-	`, id, limit)
+	rows, err := repository.NewWebAccessHealthSQL(db).ListHealthHistoryRows(r.Context(), id, limit)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to query health history")
 		return
