@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
@@ -291,11 +292,7 @@ func (as *AuthService) GenerateTokens(ctx context.Context, user *User, ipAddress
 	// Get user's session timeout preference from user_settings
 	var sessionTimeout sql.NullInt32
 	var isCustom sql.NullBool
-	timeoutErr := as.getDB().QueryRowContext(ctx, `
-		SELECT us.session_timeout, COALESCE(us.session_timeout_is_custom, false)
-		FROM user_settings us
-		WHERE us.user_id = $1
-	`, user.ID).Scan(&sessionTimeout, &isCustom)
+	timeoutErr := repository.NewAuthSQL(as.getDB()).GetSessionTimeoutWithCustomRow(ctx, user.ID).Scan(&sessionTimeout, &isCustom)
 
 	// If no settings exist, create them with role-based default
 	if timeoutErr == sql.ErrNoRows || !sessionTimeout.Valid {
@@ -303,14 +300,7 @@ func (as *AuthService) GenerateTokens(ctx context.Context, user *User, ipAddress
 		defaultTimeout := getSessionTimeoutForRole(user.Role)
 
 		// Create default settings for user
-		_, err := as.getDB().ExecContext(ctx, `
-			INSERT INTO user_settings (user_id, session_timeout, session_timeout_is_custom)
-			VALUES ($1, $2, false)
-			ON CONFLICT (user_id) DO UPDATE SET
-				session_timeout = EXCLUDED.session_timeout,
-				session_timeout_is_custom = EXCLUDED.session_timeout_is_custom
-			WHERE user_settings.session_timeout IS NULL
-		`, user.ID, defaultTimeout)
+		err := repository.NewAuthSQL(as.getDB()).SetUserSettingsTimeoutCustom(ctx, user.ID, int(defaultTimeout))
 		if err != nil {
 			logger.Warning("Failed to create default settings for user %s: %v", user.ID, err)
 		}
@@ -457,14 +447,9 @@ func (as *AuthService) ChangePassword(ctx context.Context, userID string, req Pa
 		return fmt.Errorf("failed to hash new password")
 	}
 
-	// Update password in database
-	query := `
-		UPDATE users
-		SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-		WHERE id = $2
-	`
-
-	if _, err := as.getDB().ExecContext(ctx, query, hashedPassword, userID); err != nil {
+	// Update password in database. Reuses UserSQL.UpdatePasswordHash; its NOW()
+	// is identical to this site's CURRENT_TIMESTAMP in PostgreSQL.
+	if err := repository.NewUserSQL(as.getDB()).UpdatePasswordHash(ctx, hashedPassword, userID); err != nil {
 		return fmt.Errorf("failed to update password: %w", err)
 	}
 
@@ -479,14 +464,9 @@ func (as *AuthService) ChangePassword(ctx context.Context, userID string, req Pa
 
 // Logout revokes a user's session
 func (as *AuthService) Logout(ctx context.Context, sessionID, userID, email, ipAddress, userAgent string) error {
-	// Revoke the session
-	query := `
-		UPDATE user_sessions
-		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
-		WHERE session_token = $1 OR id::text = $1
-	`
-
-	if _, err := as.getDB().ExecContext(ctx, query, sessionID); err != nil {
+	// Revoke the session. Reuses AuthSQL.RevokeSession; its WHERE clause matches
+	// the same two columns (the OR operands are commutative).
+	if err := repository.NewAuthSQL(as.getDB()).RevokeSession(ctx, sessionID); err != nil {
 		return fmt.Errorf("failed to revoke session: %w", err)
 	}
 

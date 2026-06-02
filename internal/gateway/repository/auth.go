@@ -44,6 +44,17 @@ type AuthRepository interface {
 	// EnsureUserSettingsTimeout creates the default session timeout if
 	// absent (ON CONFLICT fills only NULL).
 	EnsureUserSettingsTimeout(ctx context.Context, userID string, timeout int) error
+
+	// GetSessionTimeoutWithCustomRow returns (session_timeout, COALESCE(
+	// session_timeout_is_custom, false)) for a user -- the AuthService
+	// effective-timeout resolution. Pattern-D row-handoff. Distinct from
+	// GetSessionTimeoutRow (adds the is_custom flag).
+	GetSessionTimeoutWithCustomRow(ctx context.Context, userID string) *sql.Row
+	// SetUserSettingsTimeoutCustom upserts session_timeout +
+	// session_timeout_is_custom=false (the AuthService apply path). Distinct from
+	// EnsureUserSettingsTimeout, which only fills a NULL timeout and omits the
+	// is_custom column.
+	SetUserSettingsTimeoutCustom(ctx context.Context, userID string, timeout int) error
 	// CreateSession inserts a user_sessions row (7 values variadic).
 	CreateSession(ctx context.Context, args ...interface{}) error
 	// IsSessionValidRow returns COUNT(*) of matching non-revoked,

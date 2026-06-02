@@ -229,3 +229,27 @@ func (r *AuthSQL) RegisterInactiveUser(ctx context.Context, args ...interface{})
 	`, args...)
 	return err
 }
+
+// GetSessionTimeoutWithCustomRow -- AuthService effective-timeout resolution.
+// SQL preserved verbatim.
+func (r *AuthSQL) GetSessionTimeoutWithCustomRow(ctx context.Context, userID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT us.session_timeout, COALESCE(us.session_timeout_is_custom, false)
+		FROM user_settings us
+		WHERE us.user_id = $1
+	`, userID)
+}
+
+// SetUserSettingsTimeoutCustom -- AuthService default-settings upsert. SQL
+// preserved verbatim.
+func (r *AuthSQL) SetUserSettingsTimeoutCustom(ctx context.Context, userID string, timeout int) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO user_settings (user_id, session_timeout, session_timeout_is_custom)
+		VALUES ($1, $2, false)
+		ON CONFLICT (user_id) DO UPDATE SET
+			session_timeout = EXCLUDED.session_timeout,
+			session_timeout_is_custom = EXCLUDED.session_timeout_is_custom
+		WHERE user_settings.session_timeout IS NULL
+	`, userID, timeout)
+	return err
+}

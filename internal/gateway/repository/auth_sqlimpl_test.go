@@ -161,3 +161,48 @@ func TestAuthSQL_RegisterInactiveUser(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// TestAuthSQL_GetSessionTimeoutWithCustomRow verifies the 2-col timeout+custom read.
+func TestAuthSQL_GetSessionTimeoutWithCustomRow(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`(?s)SELECT us.session_timeout, COALESCE\(us.session_timeout_is_custom, false\)\s+FROM user_settings us\s+WHERE us.user_id = \$1`).
+		WithArgs("u1").
+		WillReturnRows(sqlmock.NewRows([]string{"session_timeout", "is_custom"}).AddRow(900, true))
+
+	var to int
+	var custom bool
+	if err := NewAuthSQL(db).GetSessionTimeoutWithCustomRow(context.Background(), "u1").Scan(&to, &custom); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if to != 900 || !custom {
+		t.Errorf("got to=%d custom=%v", to, custom)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
+// TestAuthSQL_SetUserSettingsTimeoutCustom verifies the 3-col upsert binds args.
+func TestAuthSQL_SetUserSettingsTimeoutCustom(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectExec(`(?s)INSERT INTO user_settings \(user_id, session_timeout, session_timeout_is_custom\).+ON CONFLICT \(user_id\) DO UPDATE`).
+		WithArgs("u1", 1800).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if err := NewAuthSQL(db).SetUserSettingsTimeoutCustom(context.Background(), "u1", 1800); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
