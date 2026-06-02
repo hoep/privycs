@@ -92,13 +92,7 @@ func (g *Gateway) processOneOpenVPNClient(
 
 	// 4. Insert into DB with the mirrored certificate
 	var newClientID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO openvpn_clients
-			(interface_id, client_name, user_id, certificate_cn, certificate_serial,
-			 certificate_pem, private_key_encrypted, assigned_ip, assigned_ip_ipv6,
-			 push_routes, iroute, ccd_config, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-		RETURNING id`,
+	err = repository.NewOpenVPNSQL(db).InsertClonedOpenVPNClientRow(ctx,
 		target.ID, src.ClientName, src.UserID, certCN, certSerial,
 		certPEM, encryptedKey, src.AssignedIP, src.AssignedIPv6,
 		src.PushRoutes, src.IRoute, src.CCDConfig,
@@ -144,18 +138,8 @@ func (g *Gateway) processOneOpenVPNClient(
 
 func (g *Gateway) loadOpenVPNClient(ctx context.Context, db *sql.DB, clientID int) (*openvpnClientSource, error) {
 	src := &openvpnClientSource{}
-	err := db.QueryRowContext(ctx, `
-		SELECT c.id, c.client_name, c.interface_id, i.interface_name, i.agent_id,
-			COALESCE(c.certificate_cn, ''), COALESCE(c.certificate_serial, ''),
-			COALESCE(c.certificate_pem, ''),
-			COALESCE(c.private_key_encrypted, ''),
-			COALESCE(c.assigned_ip, ''), COALESCE(c.assigned_ip_ipv6, ''),
-			COALESCE(c.push_routes, ''), COALESCE(c.iroute, ''), COALESCE(c.ccd_config, ''),
-			c.user_id, COALESCE(i.interface_role, 'server')
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE c.id = $1`, clientID,
-	).Scan(&src.ID, &src.ClientName, &src.InterfaceID, &src.InterfaceName, &src.AgentID,
+	err := repository.NewOpenVPNSQL(db).LoadOpenVPNClientForCloneRow(ctx, clientID).Scan(
+		&src.ID, &src.ClientName, &src.InterfaceID, &src.InterfaceName, &src.AgentID,
 		&src.CertificateCN, &src.CertificateSerial, &src.CertificatePEM, &src.PrivKeyEncrypted,
 		&src.AssignedIP, &src.AssignedIPv6,
 		&src.PushRoutes, &src.IRoute, &src.CCDConfig,
@@ -166,22 +150,11 @@ func (g *Gateway) loadOpenVPNClient(ctx context.Context, db *sql.DB, clientID in
 func (g *Gateway) copyOpenVPNClientRoutingRule(ctx context.Context, db *sql.DB, srcClientID, newClientID, targetInterfaceID int) {
 	var routingPolicy, roundRobinRegion, clientProtocol, exitProtocol, protocolPreference string
 	var roundRobinInterval int
-	err := db.QueryRowContext(ctx, `
-		SELECT COALESCE(routing_policy, 'geo_nearest'), COALESCE(round_robin_region, ''),
-			COALESCE(round_robin_interval_seconds, 300),
-			COALESCE(client_protocol, 'openvpn'), COALESCE(exit_protocol, 'wireguard'),
-			COALESCE(protocol_preference, 'any')
-		FROM peer_routing_rules WHERE openvpn_client_id = $1 AND enabled = true LIMIT 1`,
-		srcClientID,
-	).Scan(&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference)
+	ovRepo := repository.NewOpenVPNSQL(db)
+	err := ovRepo.GetOpenVPNClientRoutingRuleRow(ctx, srcClientID).
+		Scan(&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference)
 	if err == nil {
-		_, _ = db.ExecContext(ctx, `
-			INSERT INTO peer_routing_rules
-				(server_interface_id, openvpn_client_id, routing_policy, round_robin_region,
-				 round_robin_interval_seconds, client_protocol, exit_protocol, protocol_preference,
-				 enabled, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-			ON CONFLICT DO NOTHING`,
+		_ = ovRepo.InsertOpenVPNClientRoutingRule(ctx,
 			targetInterfaceID, newClientID, routingPolicy, roundRobinRegion,
 			roundRobinInterval, clientProtocol, exitProtocol, protocolPreference)
 		logger.Info("[PeerCloneMove] Copied OpenVPN routing rule (policy=%s) for client %d → %d", routingPolicy, srcClientID, newClientID)

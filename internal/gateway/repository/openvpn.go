@@ -539,4 +539,20 @@ type OpenVPNRepository interface {
 	// FindOpenVPNClientByIPv6ExcludingRow is the update-time IPv6 variant
 	// (Pattern-D).
 	FindOpenVPNClientByIPv6ExcludingRow(ctx context.Context, interfaceID int, assignedIPv6 string, excludeID int) *sql.Row
+
+	// --- twin clone/move (peer_clone_move_openvpn.go) ---
+
+	// InsertClonedOpenVPNClientRow inserts a cloned openvpn_clients row and
+	// returns its id (Pattern-D RETURNING; 12 values variadic). The
+	// private_key_encrypted column passes through as an opaque blob.
+	InsertClonedOpenVPNClientRow(ctx context.Context, args ...interface{}) *sql.Row
+	// LoadOpenVPNClientForCloneRow returns the full source client row (joined
+	// to its interface) used to seed a clone/move (Pattern-D).
+	LoadOpenVPNClientForCloneRow(ctx context.Context, clientID int) *sql.Row
+	// GetOpenVPNClientRoutingRuleRow returns the active routing rule for a
+	// source client (Pattern-D).
+	GetOpenVPNClientRoutingRuleRow(ctx context.Context, srcClientID int) *sql.Row
+	// InsertOpenVPNClientRoutingRule inserts a copied routing rule for the
+	// clone (ON CONFLICT DO NOTHING; 8 values variadic).
+	InsertOpenVPNClientRoutingRule(ctx context.Context, args ...interface{}) error
 }

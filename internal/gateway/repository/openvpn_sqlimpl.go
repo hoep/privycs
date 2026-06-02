@@ -1285,3 +1285,56 @@ func (r *OpenVPNSQL) FindOpenVPNClientByIPv6ExcludingRow(ctx context.Context, in
 		`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip_ipv6 = $2 AND id != $3`,
 		interfaceID, assignedIPv6, excludeID)
 }
+
+// --- twin clone/move (peer_clone_move_openvpn.go) ---
+
+// InsertClonedOpenVPNClientRow -- processOneOpenVPNClient insert. SQL
+// preserved verbatim (RETURNING id; 12 values variadic).
+func (r *OpenVPNSQL) InsertClonedOpenVPNClientRow(ctx context.Context, args ...interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO openvpn_clients
+			(interface_id, client_name, user_id, certificate_cn, certificate_serial,
+			 certificate_pem, private_key_encrypted, assigned_ip, assigned_ip_ipv6,
+			 push_routes, iroute, ccd_config, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		RETURNING id`, args...)
+}
+
+// LoadOpenVPNClientForCloneRow -- loadOpenVPNClient. SQL preserved verbatim.
+func (r *OpenVPNSQL) LoadOpenVPNClientForCloneRow(ctx context.Context, clientID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT c.id, c.client_name, c.interface_id, i.interface_name, i.agent_id,
+			COALESCE(c.certificate_cn, ''), COALESCE(c.certificate_serial, ''),
+			COALESCE(c.certificate_pem, ''),
+			COALESCE(c.private_key_encrypted, ''),
+			COALESCE(c.assigned_ip, ''), COALESCE(c.assigned_ip_ipv6, ''),
+			COALESCE(c.push_routes, ''), COALESCE(c.iroute, ''), COALESCE(c.ccd_config, ''),
+			c.user_id, COALESCE(i.interface_role, 'server')
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1`, clientID)
+}
+
+// GetOpenVPNClientRoutingRuleRow -- copyOpenVPNClientRoutingRule select. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) GetOpenVPNClientRoutingRuleRow(ctx context.Context, srcClientID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(routing_policy, 'geo_nearest'), COALESCE(round_robin_region, ''),
+			COALESCE(round_robin_interval_seconds, 300),
+			COALESCE(client_protocol, 'openvpn'), COALESCE(exit_protocol, 'wireguard'),
+			COALESCE(protocol_preference, 'any')
+		FROM peer_routing_rules WHERE openvpn_client_id = $1 AND enabled = true LIMIT 1`, srcClientID)
+}
+
+// InsertOpenVPNClientRoutingRule -- copyOpenVPNClientRoutingRule insert. SQL
+// preserved verbatim (ON CONFLICT DO NOTHING; 8 values variadic).
+func (r *OpenVPNSQL) InsertOpenVPNClientRoutingRule(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules
+			(server_interface_id, openvpn_client_id, routing_policy, round_robin_region,
+			 round_robin_interval_seconds, client_protocol, exit_protocol, protocol_preference,
+			 enabled, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		ON CONFLICT DO NOTHING`, args...)
+	return err
+}
