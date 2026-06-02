@@ -37,4 +37,9 @@ type RetentionRepository interface {
 	// ListRetentionComplianceRows returns the v_retention_policy_compliance
 	// view ordered by rows_to_cleanup (Pattern-D).
 	ListRetentionComplianceRows(ctx context.Context) (*sql.Rows, error)
+
+	// GetLastStorageSnapshotRow returns the created_at of the most recent
+	// data_retention_storage_history row (Pattern-D row-handoff; the caller
+	// scans a *time.Time and treats sql.ErrNoRows as "no prior snapshot").
+	GetLastStorageSnapshotRow(ctx context.Context) *sql.Row
 }

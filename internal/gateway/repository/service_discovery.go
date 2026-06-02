@@ -12,4 +12,9 @@ type ServiceDiscoveryRepository interface {
 	// across agent configurations (ordered by agent_id) -- the fallback
 	// gateway IP. Pattern-D row-handoff.
 	GetSystemAgentDNSIPv4Row(ctx context.Context) *sql.Row
+
+	// GetSystemAgentPublicFQDNRow returns the first non-empty public_fqdn
+	// across agent configurations (ordered by agent_id) -- used to derive the
+	// app login host. Pattern-D row-handoff.
+	GetSystemAgentPublicFQDNRow(ctx context.Context) *sql.Row
 }

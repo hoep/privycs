@@ -26,3 +26,11 @@ func (r *ServiceDiscoverySQL) GetSystemAgentDNSIPv4Row(ctx context.Context) *sql
 		ORDER BY agent_id ASC LIMIT 1
 	`)
 }
+
+// GetSystemAgentPublicFQDNRow -- WebAccessProxyHandler.buildLoginURL. SQL
+// preserved verbatim.
+func (r *ServiceDiscoverySQL) GetSystemAgentPublicFQDNRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `SELECT public_fqdn FROM agent_configurations
+			WHERE public_fqdn IS NOT NULL AND public_fqdn != ''
+			ORDER BY agent_id ASC LIMIT 1`)
+}

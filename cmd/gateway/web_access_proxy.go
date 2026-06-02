@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // timeNow is a variable for testing override
@@ -175,10 +177,8 @@ func (h *WebAccessProxyHandler) isUserAllowed(claims *JWTClaims, resource *WebAc
 func (h *WebAccessProxyHandler) buildLoginURL(redirectURL string) string {
 	fqdn := ""
 	if h.gateway.connectionPool != nil {
-		db := h.gateway.connectionPool.GetDB()
-		_ = db.QueryRowContext(context.Background(), `SELECT public_fqdn FROM agent_configurations
-			WHERE public_fqdn IS NOT NULL AND public_fqdn != ''
-			ORDER BY agent_id ASC LIMIT 1`).Scan(&fqdn)
+		_ = repository.NewServiceDiscoverySQL(h.gateway.connectionPool.GetDB()).
+			GetSystemAgentPublicFQDNRow(context.Background()).Scan(&fqdn)
 	}
 
 	// Derive root domain: "vpn1.example.com" -> "privycs.com" -> "app.privycs.com"

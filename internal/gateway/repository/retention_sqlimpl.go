@@ -136,3 +136,10 @@ func (r *RetentionSQL) ListRetentionComplianceRows(ctx context.Context) (*sql.Ro
 		ORDER BY rows_to_cleanup DESC
 	`)
 }
+
+// GetLastStorageSnapshotRow -- StorageSnapshotWorker last-snapshot lookup. SQL
+// preserved verbatim.
+func (r *RetentionSQL) GetLastStorageSnapshotRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		"SELECT created_at FROM data_retention_storage_history ORDER BY created_at DESC LIMIT 1")
+}
