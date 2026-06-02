@@ -549,7 +549,13 @@ func (m *OverlayStartupManager) getVPNIPv4Subnets() []string {
 				continue
 			}
 			ifName := strings.TrimRight(fields[1], ":")
-			if !strings.HasPrefix(ifName, "wg") && !strings.HasPrefix(ifName, "tun") {
+			// WireGuard (wg*), AmneziaWG (awg*) and OpenVPN (tun*) client
+			// interfaces. "awg" must be listed explicitly — HasPrefix(ifName,
+			// "wg") is false for "awgShield1" — otherwise the reconciler's IPv4
+			// self-heal would skip AmneziaWG shield subnets (the per-client
+			// setup path still adds them, so v4 works, but parity/robustness
+			// after a netns rebuild requires them here too).
+			if !strings.HasPrefix(ifName, "wg") && !strings.HasPrefix(ifName, "awg") && !strings.HasPrefix(ifName, "tun") {
 				continue
 			}
 			parts := strings.Split(fields[3], "/")
@@ -596,14 +602,19 @@ func (m *OverlayStartupManager) getVPNIPv6Subnets() []string {
 	var subnets []string
 	seen := make(map[string]bool)
 
-	// Phase 1: IPv6 addresses from WireGuard interfaces (wgShield*, wgMobile*, etc.)
+	// Phase 1: IPv6 addresses from WireGuard (wgShield*, wgMobile*, ...) AND
+	// AmneziaWG (awgShield*, awgMobile*, ...) interfaces. Matching ": awg" in
+	// addition to ": wg" is REQUIRED: without it, AmneziaWG shield subnets
+	// (fd45:43:45::/64) are never added to the desired set, so the periodic
+	// reconciler never installs/heals their /64 return route in the exit
+	// namespaces — AWG-shielded clients get IPv4 but no IPv6.
 	out, err := execCommand("ip", "-6", "addr", "show").CombinedOutput()
 	if err == nil {
 		currentIface := ""
 		for _, line := range strings.Split(string(out), "\n") {
 			line = strings.TrimSpace(line)
-			// Interface header: "123: wgShield1: <...>"
-			if !strings.HasPrefix(line, "inet6") && strings.Contains(line, ": wg") {
+			// Interface header: "123: wgShield1: <...>" or "124: awgShield2: <...>"
+			if !strings.HasPrefix(line, "inet6") && (strings.Contains(line, ": wg") || strings.Contains(line, ": awg")) {
 				fields := strings.Fields(line)
 				if len(fields) >= 2 {
 					currentIface = strings.TrimSuffix(fields[1], ":")
@@ -646,19 +657,35 @@ func (m *OverlayStartupManager) getVPNIPv6Subnets() []string {
 	return subnets
 }
 
-// getWireGuardClientInterfaces returns WireGuard interface names that serve clients
-// (wgShield*, wgMobile*, etc. — not wgVPNProviders or wgRouter)
+// getWireGuardClientInterfaces returns WireGuard / AmneziaWG interface names
+// that serve clients (wgShield*, wgMobile*, awgShield*, awgMobile* — not
+// wgVPNProviders or wgRouter). The AmneziaWG prefixes are required so the IPv6
+// FORWARD rules (wgIface <-> veth) are also installed for awgShield* clients;
+// without them, forwarded IPv6 between an AmneziaWG shield interface and the
+// overlay veth is dropped on the host.
 func (m *OverlayStartupManager) getWireGuardClientInterfaces() []string {
 	var interfaces []string
 	out, _ := execCommand("ip", "link", "show").CombinedOutput()
+	// Extract the real interface name from the header line and match with
+	// HasPrefix. A substring search (strings.Index) is unsafe here because
+	// "awgShield1" CONTAINS "wgShield" — it would yield a phantom "wgShield1".
+	// HasPrefix on the parsed name avoids that: "awgShield1" matches only the
+	// "awgShield" prefix, never "wgShield".
+	prefixes := []string{"wgShield", "wgMobile", "awgShield", "awgMobile"}
 	for _, line := range strings.Split(string(out), "\n") {
-		for _, prefix := range []string{"wgShield", "wgMobile"} {
-			if idx := strings.Index(line, prefix); idx != -1 {
-				fields := strings.Fields(line[idx:])
-				if len(fields) > 0 {
-					name := strings.TrimSuffix(fields[0], ":")
-					interfaces = append(interfaces, name)
-				}
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		// Interface header line: "124: awgShield1: <...>" -> fields[1] = "awgShield1:"
+		name := strings.TrimSuffix(fields[1], ":")
+		if atIdx := strings.Index(name, "@"); atIdx != -1 {
+			name = name[:atIdx]
+		}
+		for _, prefix := range prefixes {
+			if strings.HasPrefix(name, prefix) {
+				interfaces = append(interfaces, name)
+				break
 			}
 		}
 	}

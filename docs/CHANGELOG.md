@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.1.1 (2026-05-30) -- Current Release
+## v0.9.1.3 (2026-06-02) -- Current Release
+
+### Fixed: AmneziaWG-shielded clients had no IPv6 over the privacy-overlay exit
+
+AWG shield clients got IPv4 but no IPv6 through the privacy-overlay exit
+(WireGuard worked on both). The IPv6 return route inside each exit
+namespace (client /64 via the overlay veth) was only installed by the
+periodic namespace-route reconciler, whose interface match was `: wg`
+and skipped `: awg` — so the AWG /64 was never added to the desired set
+or self-healed. IPv4 worked because the per-client provisioning path
+adds the v4 return route protocol-agnostically; the v6 step was missing
+from that path. v6 replies fell through the namespace default route out
+the exit uplink instead of back via the veth.
+
+Two-layer agent fix:
+- `setupOverlayClientRoutingCommand` now installs the IPv6 namespace
+  return route + v6 catch-all MASQUERADE at connect time (mirrors the
+  cross-protocol/IPSec paths; protocol-agnostic, covers WG + AWG).
+- Reconciler enumerates AWG too: `getVPNIPv6Subnets` matches `: awg`,
+  `getVPNIPv4Subnets` matches `awg` prefix, `getWireGuardClientInterfaces`
+  adds `awgShield`/`awgMobile` (parse-then-HasPrefix, since `awgShield1`
+  contains substring `wgShield`). Self-heals via `ip route replace`
+  (never `del`) after namespace rebuild.
+
+OpenVPN/IPSec/WireGuard shields unaffected. No client-side change.
+
+---
+
+## v0.9.1.1 (2026-05-30)
 
 ### Tier-1 §1.3 closed: gosec G104 = 0 + hard CI gate on HIGH/MEDIUM
 

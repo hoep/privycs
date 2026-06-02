@@ -4,7 +4,49 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.1.1 (2026-05-30) -- Current Release
+## v0.9.1.3 (2026-06-02) -- Current Release
+
+### Fixed: AmneziaWG-shielded clients had no IPv6 over the privacy-overlay exit
+
+AmneziaWG (AWG) shield clients received IPv4 connectivity through the
+privacy-overlay exit but IPv6 was silently dropped, while WireGuard
+shield clients worked on both stacks. Root cause: the IPv6 return route
+inside each exit namespace (the client /64 routed back through the
+overlay veth) was only ever installed by the periodic namespace-route
+reconciler, whose interface enumeration matched WireGuard (`: wg`) but
+not AmneziaWG (`: awg`) interfaces — so the AWG client subnet was never
+added to the desired set and its /64 return route was never installed
+or self-healed. IPv4 worked for AWG because the per-client provisioning
+path adds the IPv4 return route protocol-agnostically; the IPv6
+counterpart step was missing entirely from that path. Reverse-NATed v6
+replies therefore fell through the namespace default route out the exit
+uplink instead of back through the veth to the client (conntrack
+`ASSURED`, client stuck in `SYN_SENT`).
+
+Two-layer fix in the agent:
+
+- **Per-client provisioning** (`setupOverlayClientRoutingCommand`) now
+  installs the IPv6 namespace return route plus an IPv6 catch-all
+  MASQUERADE at connect time, mirroring the cross-protocol and IPSec
+  setup paths. Fully protocol-agnostic via the existing variant-aware
+  helpers — covers WireGuard and AmneziaWG identically.
+- **Periodic reconciler** now enumerates AmneziaWG interfaces too:
+  `getVPNIPv6Subnets` matches `: awg`, `getVPNIPv4Subnets` matches the
+  `awg` prefix, and `getWireGuardClientInterfaces` includes
+  `awgShield`/`awgMobile` (rewritten to parse the interface name and
+  use `HasPrefix`, since `awgShield1` contains the substring
+  `wgShield`). This re-installs/self-heals the routes within ~5 min and
+  after any namespace rebuild — without ever deleting routes (it uses
+  `ip route replace`, never `del`).
+
+Verification inside the exit namespace: `ip -6 route get <client-v6>`
+now resolves via the overlay veth instead of the exit uplink. Other
+shielded protocols (OpenVPN, IPSec, WireGuard) were unaffected. No
+client-side change required.
+
+---
+
+## v0.9.1.1 (2026-05-30)
 
 ### Tier-1 §1.3 closed: gosec G104 = 0 + hard CI gate on HIGH/MEDIUM
 
