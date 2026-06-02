@@ -92,4 +92,9 @@ type ServerSettingsRepository interface {
 	// SetBackupLastRunStatus stamps backup_last_run = NOW() and writes the
 	// last status + error on the id=1 row (BackupScheduler.updateStatus).
 	SetBackupLastRunStatus(ctx context.Context, status, errMsg string) error
+
+	// GetServerSettingsRow returns the 14-column server_settings id=1 projection
+	// behind the settings API GET handler. Pattern-D row-handoff (caller maps
+	// sql.Null* into the ServerSettings DTO).
+	GetServerSettingsRow(ctx context.Context) *sql.Row
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
@@ -224,45 +225,7 @@ func (g *Gateway) GetNetworkInterfaces(ctx context.Context) []map[string]interfa
 	}
 
 	// Query interfaces with peers
-	query := `
-		SELECT
-			wi.id,
-			wi.agent_id,
-			wi.interface_name,
-			wi.interface_type,
-			wi.listen_port,
-			wi.public_key,
-			wi.address,
-			wi.dns,
-			wi.mtu,
-			wi.status,
-			wi.created_at,
-			wi.updated_at,
-			COALESCE(
-				json_agg(
-					json_build_object(
-						'id', wp.id,
-						'peer_name', wp.peer_name,
-						'public_key', wp.public_key,
-						'allowed_ips', wp.allowed_ips,
-						'endpoint', wp.endpoint,
-						'persistent_keepalive', wp.persistent_keepalive,
-						'preshared_key_encrypted', wp.preshared_key_encrypted,
-						'is_connected', wp.is_connected,
-						'last_handshake_time', wp.last_handshake_time,
-						'transfer_rx', wp.transfer_rx,
-						'transfer_tx', wp.transfer_tx
-					) ORDER BY wp.id
-				) FILTER (WHERE wp.id IS NOT NULL),
-				'[]'::json
-			) as peers
-		FROM wireguard_interfaces wi
-		LEFT JOIN wireguard_peers wp ON wi.id = wp.interface_id
-		GROUP BY wi.id
-		ORDER BY wi.id
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewDashboardSQL(db).ListInterfacesWithPeersRows(ctx)
 	if err != nil {
 		logger.Info("Failed to query interfaces: %v", err)
 		return []map[string]interface{}{}

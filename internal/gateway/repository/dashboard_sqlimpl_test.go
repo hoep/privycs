@@ -60,3 +60,28 @@ func TestDashboardSQL_QueryBandwidthHistoryRows(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// TestDashboardSQL_ListInterfacesWithPeersRows verifies the interfaces+peers
+// json_agg query hands rows back.
+func TestDashboardSQL_ListInterfacesWithPeersRows(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`(?s)FROM wireguard_interfaces wi.+LEFT JOIN wireguard_peers wp.+GROUP BY wi.id`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
+
+	rows, err := NewDashboardSQL(db).ListInterfacesWithPeersRows(context.Background())
+	if err != nil {
+		t.Fatalf("ListInterfacesWithPeersRows: %v", err)
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		t.Fatal("expected one row")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

@@ -252,3 +252,17 @@ func (r *ServerSettingsSQL) SetBackupLastRunStatus(ctx context.Context, status, 
 		status, errMsg)
 	return err
 }
+
+// GetServerSettingsRow -- settings API HandleGetServerSettings load. SQL
+// preserved verbatim.
+func (r *ServerSettingsSQL) GetServerSettingsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, system_hostname, system_timezone, system_log_level,
+		       network_primary_dns, network_secondary_dns, network_default_gateway,
+		       security_firewall_enabled, security_auto_updates, security_ssh_key_auth,
+		       backup_automatic_backups, backup_retention, backup_location,
+		       updated_at
+		FROM server_settings
+		WHERE id = 1
+	`)
+}

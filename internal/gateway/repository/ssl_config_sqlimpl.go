@@ -71,3 +71,12 @@ func (r *SSLConfigSQL) GetSSLDNSConfigByDomainRow(ctx context.Context, domain st
 		WHERE domain = $1 AND is_active = true
 	`, domain)
 }
+
+// GetCloudflareCredentialsByDomainRow -- web_access_nginx getCloudflareCredentials
+// lookup. SQL preserved verbatim.
+func (r *SSLConfigSQL) GetCloudflareCredentialsByDomainRow(ctx context.Context, domain string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+			SELECT dns_credentials, email FROM ssl_configurations
+			WHERE domain = $1 AND is_active = true AND dns_provider = 'cloudflare'
+		`, domain)
+}

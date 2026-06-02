@@ -56,3 +56,26 @@ func TestServerSettingsSQL_SetBackupLastRunStatus(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// TestServerSettingsSQL_GetServerSettingsRow verifies the 14-col settings read.
+func TestServerSettingsSQL_GetServerSettingsRow(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`(?s)SELECT id, system_hostname.+FROM server_settings\s+WHERE id = 1`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
+
+	var id int
+	if err := NewServerSettingsSQL(db).GetServerSettingsRow(context.Background()).Scan(&id); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if id != 1 {
+		t.Errorf("id = %d, want 1", id)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
@@ -83,10 +84,7 @@ func loadCloudflareCredentials(db *sql.DB, baseDomain string) (apiToken, email s
 		candidate := strings.Join(parts[i:], ".")
 		var credJSON []byte
 		var dbEmail string
-		queryErr := db.QueryRowContext(context.Background(), `
-			SELECT dns_credentials, email FROM ssl_configurations
-			WHERE domain = $1 AND is_active = true AND dns_provider = 'cloudflare'
-		`, candidate).Scan(&credJSON, &dbEmail)
+		queryErr := repository.NewSSLConfigSQL(db).GetCloudflareCredentialsByDomainRow(context.Background(), candidate).Scan(&credJSON, &dbEmail)
 
 		if queryErr == nil && len(credJSON) > 0 {
 			var creds map[string]string

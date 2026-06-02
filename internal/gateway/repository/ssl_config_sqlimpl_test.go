@@ -85,3 +85,29 @@ func TestSSLConfigSQL_UpsertSSLConfigRow(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// TestSSLConfigSQL_GetCloudflareCredentialsByDomainRow verifies the
+// active-Cloudflare-domain credential lookup binds the domain.
+func TestSSLConfigSQL_GetCloudflareCredentialsByDomainRow(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`(?s)SELECT dns_credentials, email FROM ssl_configurations.+dns_provider = 'cloudflare'`).
+		WithArgs("example.com").
+		WillReturnRows(sqlmock.NewRows([]string{"dns_credentials", "email"}).AddRow([]byte(`{}`), "a@b.c"))
+
+	var cred []byte
+	var email string
+	if err := NewSSLConfigSQL(db).GetCloudflareCredentialsByDomainRow(context.Background(), "example.com").Scan(&cred, &email); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if email != "a@b.c" {
+		t.Errorf("email = %q", email)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

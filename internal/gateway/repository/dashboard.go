@@ -26,4 +26,9 @@ type DashboardRepository interface {
 	// GetAgentDisplayNameRow returns COALESCE(agent_hostname, agent_id) for an
 	// agent. Pattern-D row-handoff (caller falls back to the id on error).
 	GetAgentDisplayNameRow(ctx context.Context, agentID string) *sql.Row
+
+	// ListInterfacesWithPeersRows returns every wireguard_interfaces row with its
+	// peers aggregated as a json array (json_agg ... FILTER), feeding the
+	// dashboard interfaces panel. Pattern-D row-handoff.
+	ListInterfacesWithPeersRows(ctx context.Context) (*sql.Rows, error)
 }

@@ -27,4 +27,11 @@ type SSLConfigRepository interface {
 	// DNS-challenge handler. Pattern-D row-handoff; dns_credentials stays raw
 	// JSON. Distinct from GetSSLConfigByDomainRow's full 16-column projection.
 	GetSSLDNSConfigByDomainRow(ctx context.Context, domain string) *sql.Row
+
+	// GetCloudflareCredentialsByDomainRow returns (dns_credentials, email) for an
+	// active Cloudflare-provider domain -- the web-access reverse-proxy
+	// credential lookup. Pattern-D row-handoff; dns_credentials stays raw JSON.
+	// Distinct from GetSSLDNSConfigByDomainRow (adds the dns_provider filter and
+	// drops dns_provider from the projection).
+	GetCloudflareCredentialsByDomainRow(ctx context.Context, domain string) *sql.Row
 }
