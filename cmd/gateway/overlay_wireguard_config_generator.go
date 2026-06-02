@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -54,26 +55,7 @@ func (g *WireGuardConfigGenerator) GenerateConfigForPeer(ctx context.Context, pe
 	// - Use peer's wg_interface_ip as VPN address (from provider .conf Address field)
 	// - AllowedIPs = 0.0.0.0/0 for full tunnel in namespace
 	var config PeerConfig
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.interface_id,
-			i.interface_name,
-			COALESCE(NULLIF(p.private_key_encrypted, ''), i.private_key_encrypted),
-			COALESCE(NULLIF(p.wg_interface_ip, ''), p.allowed_ips, i.address),
-			i.dns,
-			i.mtu,
-			p.public_key,
-			p.endpoint,
-			'0.0.0.0/0,::/0',
-			COALESCE(p.persistent_keepalive, 25),
-			COALESCE(p.provider_country_code, p.country_code, ''),
-			COALESCE(p.network_namespace, '')
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1
-		  AND i.interface_role = 'overlay_providers'
-	`, peerID).Scan(
+	err := repository.NewOverlayWGConfigSQL(db).GetOverlayPeerConfigRow(ctx, peerID).Scan(
 		&config.PeerID,
 		&config.InterfaceID,
 		&config.InterfaceName,
@@ -227,16 +209,8 @@ func (g *WireGuardConfigGenerator) ValidateConfig(ctx context.Context, peerID in
 	db := g.getDB()
 
 	var privateKey, address, publicKey, endpoint string
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			i.private_key_encrypted,
-			i.address,
-			p.public_key,
-			p.endpoint
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1
-	`, peerID).Scan(&privateKey, &address, &publicKey, &endpoint)
+	err := repository.NewOverlayWGConfigSQL(db).GetPeerValidationFieldsRow(ctx, peerID).
+		Scan(&privateKey, &address, &publicKey, &endpoint)
 
 	if err != nil {
 		return fmt.Errorf("peer not found: %w", err)
@@ -264,14 +238,7 @@ func (g *WireGuardConfigGenerator) GenerateAllConfigs(ctx context.Context) ([]st
 	db := g.getDB()
 
 	// Uses new interface_role = 'overlay_providers' instead of peer_type
-	rows, err := db.QueryContext(ctx, `
-		SELECT p.id FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.interface_role = 'overlay_providers'
-		  AND p.network_namespace IS NOT NULL
-		  AND p.network_namespace != ''
-		ORDER BY p.id
-	`)
+	rows, err := repository.NewOverlayWGConfigSQL(db).ListOverlayProviderPeerIDsRows(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query peers: %w", err)
 	}
