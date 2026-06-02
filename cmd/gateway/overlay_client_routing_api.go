@@ -332,12 +332,8 @@ func (g *Gateway) HandleListAvailableExits(w http.ResponseWriter, r *http.Reques
 	if providerInterfaceID == 0 {
 		// Try to find the default overlay_providers interface
 		var defaultID int
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT id FROM wireguard_interfaces
-			WHERE interface_role = 'overlay_providers'
-			ORDER BY id ASC
-			LIMIT 1
-		`).Scan(&defaultID)
+		err := repository.NewOverlayClientRoutingSQL(g.dbManager.GetDB()).
+			GetDefaultOverlayProviderInterfaceRow(r.Context()).Scan(&defaultID)
 
 		if err != nil {
 			respondWithError(w, http.StatusBadRequest, "provider_interface_id is required", nil)
@@ -368,12 +364,8 @@ func (g *Gateway) HandleListAvailableRegions(w http.ResponseWriter, r *http.Requ
 
 	if providerInterfaceID == 0 {
 		var defaultID int
-		_ = g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT id FROM wireguard_interfaces
-			WHERE interface_role = 'overlay_providers'
-			ORDER BY id ASC
-			LIMIT 1
-		`).Scan(&defaultID)
+		_ = repository.NewOverlayClientRoutingSQL(g.dbManager.GetDB()).
+			GetDefaultOverlayProviderInterfaceRow(r.Context()).Scan(&defaultID)
 		providerInterfaceID = defaultID
 	}
 
@@ -502,52 +494,17 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 	var exitPeerName string
 
 	// Build query based on client type
-	var query string
+	routingRepo := repository.NewOverlayClientRoutingSQL(db)
+	var ruleRow *sql.Row
 	if clientType == ClientTypeIPSec {
-		query = `
-			SELECT
-				COALESCE(prr.routing_policy, 'lowest_latency'),
-				COALESCE(prr.round_robin_region, ''),
-				COALESCE(prr.round_robin_interval_seconds, 300),
-				COALESCE(prr.round_robin_current_index, 0),
-				COALESCE(prr.routing_provider_peer_id, 0),
-				COALESCE(ep.peer_name, '')
-			FROM peer_routing_rules prr
-			LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
-			WHERE prr.ipsec_connection_id = $1 AND prr.enabled = true
-			LIMIT 1
-		`
+		ruleRow = routingRepo.GetPeerRoutingRuleByIPSecRow(r.Context(), clientID)
 	} else if clientType == ClientTypeOpenVPN {
-		query = `
-			SELECT
-				COALESCE(prr.routing_policy, 'lowest_latency'),
-				COALESCE(prr.round_robin_region, ''),
-				COALESCE(prr.round_robin_interval_seconds, 300),
-				COALESCE(prr.round_robin_current_index, 0),
-				COALESCE(prr.routing_provider_peer_id, 0),
-				COALESCE(ep.peer_name, '')
-			FROM peer_routing_rules prr
-			LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
-			WHERE prr.openvpn_client_id = $1 AND prr.enabled = true
-			LIMIT 1
-		`
+		ruleRow = routingRepo.GetPeerRoutingRuleByOpenVPNRow(r.Context(), clientID)
 	} else {
-		query = `
-			SELECT
-				COALESCE(prr.routing_policy, 'lowest_latency'),
-				COALESCE(prr.round_robin_region, ''),
-				COALESCE(prr.round_robin_interval_seconds, 300),
-				COALESCE(prr.round_robin_current_index, 0),
-				COALESCE(prr.routing_provider_peer_id, 0),
-				COALESCE(ep.peer_name, '')
-			FROM peer_routing_rules prr
-			LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
-			WHERE prr.peer_id = $1 AND prr.enabled = true
-			LIMIT 1
-		`
+		ruleRow = routingRepo.GetPeerRoutingRuleByPeerRow(r.Context(), clientID)
 	}
 
-	err = db.QueryRowContext(r.Context(), query, clientID).Scan(&routingPolicy, &region, &intervalSeconds, &currentIndex, &exitPeerID, &exitPeerName)
+	err = ruleRow.Scan(&routingPolicy, &region, &intervalSeconds, &currentIndex, &exitPeerID, &exitPeerName)
 
 	if err != nil {
 		g.respondJSON(w, map[string]interface{}{
@@ -711,8 +668,8 @@ func (g *Gateway) HandleDeleteBypassNetwork(w http.ResponseWriter, r *http.Reque
 
 	// Get interface ID before deleting (for agent notification)
 	var interfaceID int
-	_ = g.dbManager.GetDB().QueryRowContext(r.Context(),
-		`SELECT interface_id FROM overlay_bypass_networks WHERE id = $1`, networkID).Scan(&interfaceID)
+	_ = repository.NewOverlayClientRoutingSQL(g.dbManager.GetDB()).
+		GetBypassNetworkInterfaceIDRow(r.Context(), networkID).Scan(&interfaceID)
 
 	routingManager := NewOverlayClientRoutingManager(g)
 	err = routingManager.DeleteBypassNetwork(r.Context(), networkID)
@@ -743,22 +700,12 @@ func (g *Gateway) HandleGetPeerGeoInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	db := g.dbManager.GetDB()
-
 	var lastSeenIP, countryCode, city string
 	var latitude, longitude, rttMs float64
 
-	err = db.QueryRowContext(r.Context(), `
-		SELECT
-			COALESCE(last_seen_ip::text, ''),
-			COALESCE(client_country_code, ''),
-			COALESCE(client_city, ''),
-			COALESCE(client_latitude, 0),
-			COALESCE(client_longitude, 0),
-			COALESCE(client_rtt_ms, 0)
-		FROM wireguard_peers
-		WHERE id = $1
-	`, peerID).Scan(&lastSeenIP, &countryCode, &city, &latitude, &longitude, &rttMs)
+	err = repository.NewOverlayClientRoutingSQL(g.dbManager.GetDB()).
+		GetPeerGeoInfoRow(r.Context(), peerID).
+		Scan(&lastSeenIP, &countryCode, &city, &latitude, &longitude, &rttMs)
 
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
