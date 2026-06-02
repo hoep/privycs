@@ -26,3 +26,17 @@ func (r *NATTraversalSQL) GetTunnelAgentID(ctx context.Context, tunnelID int) (s
 	).Scan(&agentID)
 	return agentID, err
 }
+
+// GetInterfaceNameAndPort migrated from
+// cmd/gateway/nat_traversal_api.go (HandleCreateTCPTunnel interface lookup).
+// SQL preserved verbatim.
+func (r *NATTraversalSQL) GetInterfaceNameAndPort(ctx context.Context, interfaceID int, agentID string) (string, int, error) {
+	var ifName string
+	var listenPort int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT interface_name, COALESCE(listen_port, 51820)
+		FROM wireguard_interfaces
+		WHERE id = $1 AND agent_id = $2
+	`, interfaceID, agentID).Scan(&ifName, &listenPort)
+	return ifName, listenPort, err
+}

@@ -91,6 +91,11 @@ type OpenVPNRepository interface {
 	// DetectClientType's fallback branch for non-overlay clients.
 	CountClientsByID(ctx context.Context, id int) (int, error)
 
+	// CountActiveClientsByInterface counts the non-revoked openvpn_clients on
+	// an interface -- the "clients_updated" figure returned after a config
+	// regeneration.
+	CountActiveClientsByInterface(ctx context.Context, ifaceID int) (int, error)
+
 	// GetClientLastSeenAndCountry returns split_part(real_address, '/', 1)
 	// and the empty-string country pad for an openvpn_clients row.
 	// Used by the overlay-routing manager's getClientCountry helper as

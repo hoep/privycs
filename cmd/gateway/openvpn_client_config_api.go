@@ -3,7 +3,6 @@ package main
 import (
 	"database/sql"
 	"encoding/base64"
-	"github.com/hoep/privycs/pkg/logger"
 	"image/png"
 	"net/http"
 	"strconv"
@@ -11,6 +10,8 @@ import (
 	"github.com/boombuler/barcode"
 	"github.com/boombuler/barcode/qr"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -298,8 +299,7 @@ func (g *Gateway) HandleRegenerateOpenVPNInterfaceConfigs(w http.ResponseWriter,
 	}
 
 	// Get count of affected clients
-	var count int
-	_ = g.dbManager.GetDB().QueryRowContext(r.Context(), "SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND certificate_revoked = false", id).Scan(&count)
+	count, _ := repository.NewOpenVPNSQL(g.dbManager.GetDB()).CountActiveClientsByInterface(r.Context(), id)
 
 	g.respondJSON(w, map[string]interface{}{
 		"success":         true,

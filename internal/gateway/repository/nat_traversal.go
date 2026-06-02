@@ -29,4 +29,11 @@ type NATTraversalRepository interface {
 	// Phase 3 (service-layer extraction) is the right place to flatten
 	// them if needed.
 	GetTunnelAgentID(ctx context.Context, tunnelID int) (string, error)
+
+	// GetInterfaceNameAndPort returns (interface_name, listen_port) for an
+	// interface scoped to an agent -- the lookup HandleCreateTCPTunnel does
+	// before allocating a TCP port. listen_port falls back to 51820 via
+	// COALESCE. A no-rows result surfaces as the error so the caller can
+	// respond 404.
+	GetInterfaceNameAndPort(ctx context.Context, interfaceID int, agentID string) (string, int, error)
 }

@@ -306,14 +306,8 @@ func (g *Gateway) HandleCreateTCPTunnel(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Look up interface details
-	db := g.dbManager.GetDB()
-	var ifName string
-	var listenPort int
-	err := db.QueryRowContext(ctx, `
-		SELECT interface_name, COALESCE(listen_port, 51820)
-		FROM wireguard_interfaces
-		WHERE id = $1 AND agent_id = $2
-	`, req.InterfaceID, agentID).Scan(&ifName, &listenPort)
+	ifName, listenPort, err := repository.NewNATTraversalSQL(g.dbManager.GetDB()).
+		GetInterfaceNameAndPort(ctx, req.InterfaceID, agentID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Interface not found for this agent", nil)
 		return

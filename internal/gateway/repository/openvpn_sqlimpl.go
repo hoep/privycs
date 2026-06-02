@@ -250,6 +250,17 @@ func (r *OpenVPNSQL) ClientExists(ctx context.Context, clientID int) (bool, erro
 	return n > 0, err
 }
 
+// CountActiveClientsByInterface -- HandleRegenerateOpenVPNConfigs affected-
+// client count. SQL preserved verbatim.
+func (r *OpenVPNSQL) CountActiveClientsByInterface(ctx context.Context, ifaceID int) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND certificate_revoked = false",
+		ifaceID,
+	).Scan(&count)
+	return count, err
+}
+
 // GetClientProviderInterfaceID migrated from
 // cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
 // (OpenVPN provider override branch). SQL preserved verbatim
