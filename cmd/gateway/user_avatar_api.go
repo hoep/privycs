@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	_ "github.com/lib/pq"
 )
@@ -110,8 +111,7 @@ func (h *UserAvatarAPIHandler) getAvatar(w http.ResponseWriter, r *http.Request)
 	var avatar sql.NullString
 	var mimeType sql.NullString
 
-	query := `SELECT avatar, mime_type FROM users WHERE id = $1`
-	err := h.getDB().QueryRowContext(r.Context(), query, userID).Scan(&avatar, &mimeType)
+	err := repository.NewUserAvatarSQL(h.getDB()).GetUserAvatarRow(r.Context(), userID).Scan(&avatar, &mimeType)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -184,13 +184,8 @@ func (h *UserAvatarAPIHandler) uploadAvatar(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Update existing user avatar only
-	query := `
-		UPDATE users
-		SET avatar = $2, mime_type = $3, updated_at = $4
-		WHERE id = $1
-	`
-
-	result, err := h.getDB().ExecContext(r.Context(), query, userID, req.Avatar, req.MimeType, time.Now())
+	result, err := repository.NewUserAvatarSQL(h.getDB()).
+		UpdateUserAvatar(r.Context(), userID, req.Avatar, req.MimeType, time.Now())
 	if err != nil {
 		logger.Error("Failed to save avatar: %v", err)
 		h.sendError(w, "Failed to save avatar", http.StatusInternalServerError)
@@ -223,8 +218,7 @@ func (h *UserAvatarAPIHandler) uploadAvatar(w http.ResponseWriter, r *http.Reque
 func (h *UserAvatarAPIHandler) removeAvatar(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
 
-	query := `UPDATE users SET avatar = NULL, mime_type = NULL, updated_at = $1 WHERE id = $2`
-	_, err := h.getDB().ExecContext(r.Context(), query, time.Now(), userID)
+	err := repository.NewUserAvatarSQL(h.getDB()).RemoveUserAvatar(r.Context(), time.Now(), userID)
 	if err != nil {
 		logger.Error("Failed to remove avatar: %v", err)
 		h.sendError(w, "Failed to remove avatar", http.StatusInternalServerError)
@@ -240,20 +234,7 @@ func (h *UserAvatarAPIHandler) removeAvatar(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *UserAvatarAPIHandler) ensureUsersTable() {
-	createTableQuery := `
-		CREATE TABLE IF NOT EXISTS users (
-			id VARCHAR(255) PRIMARY KEY,
-			avatar TEXT,
-			mime_type VARCHAR(100),
-			first_name VARCHAR(255),
-			last_name VARCHAR(255),
-			email VARCHAR(255),
-			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-		)
-	`
-
-	_, err := h.getDB().ExecContext(context.Background(), createTableQuery)
+	err := repository.NewUserAvatarSQL(h.getDB()).EnsureUsersTable(context.Background())
 	if err != nil {
 		logger.Error("Failed to create users table: %v", err)
 	}
