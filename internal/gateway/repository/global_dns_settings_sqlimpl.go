@@ -55,3 +55,19 @@ func (r *GlobalDNSSettingsSQL) UpsertSettings(ctx context.Context, args ...inter
 			upstream_forward_servers = EXCLUDED.upstream_forward_servers`, args...)
 	return err
 }
+
+// GetDomainSuffixesRow -- mobile-profile DNS-suffix primary lookup. SQL
+// preserved verbatim.
+func (r *GlobalDNSSettingsSQL) GetDomainSuffixesRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT domain_suffixes FROM global_dns_settings WHERE id = 1
+	`)
+}
+
+// GetDomainSuffixRow -- mobile-profile DNS-suffix fallback lookup. SQL preserved
+// verbatim.
+func (r *GlobalDNSSettingsSQL) GetDomainSuffixRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+			SELECT domain_suffix FROM global_dns_settings WHERE id = 1
+		`)
+}

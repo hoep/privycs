@@ -69,6 +69,12 @@ type IPSecRepository interface {
 	// the at-rest envelope migration's certificate scan. Pattern-D row-handoff.
 	ListCertEncryptedKeysRows(ctx context.Context) (*sql.Rows, error)
 
+	// GetMobileProfileConnectionRow returns the full connection+interface+agent
+	// projection the iOS/macOS mobile-profile generator scans (connection id
+	// $1). The ppk_secret_encrypted blob is handed back opaque -- decryption
+	// stays in the handler. Pattern-D row-handoff.
+	GetMobileProfileConnectionRow(ctx context.Context, connectionID interface{}) *sql.Row
+
 	// AssignInterfacePKIRefs atomically updates an ipsec_interfaces row's
 	// ca_id, local_cert_id (with NULLIF(0)), and local_id. Used during
 	// twin/clone migrations (peer_clone_move_ipsec_pki.go). The localID

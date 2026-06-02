@@ -580,4 +580,12 @@ type OpenVPNRepository interface {
 	// matched by certificate_cn and (interface_name, agent_id) via subquery --
 	// the IP-change persist step.
 	UpdateClientRealAddress(ctx context.Context, newIP, certCN, interfaceName, agentID string) error
+
+	// InsertTrafficTimeseries upserts one openvpn_traffic_timeseries minute
+	// bucket (12 values variadic; ON CONFLICT updates the byte/latency columns).
+	InsertTrafficTimeseries(ctx context.Context, args ...interface{}) error
+	// SetClientAssignedIPv6IfEmpty backfills assigned_ipv6 on an openvpn_clients
+	// row matched by certificate_cn, but only when the column is still NULL/empty.
+	// Returns sql.Result so the caller can log whether a backfill happened.
+	SetClientAssignedIPv6IfEmpty(ctx context.Context, ipv6, certCN string) (sql.Result, error)
 }

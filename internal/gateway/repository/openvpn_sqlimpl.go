@@ -1421,3 +1421,35 @@ func (r *OpenVPNSQL) UpdateClientRealAddress(ctx context.Context, newIP, certCN,
 	`, newIP, certCN, interfaceName, agentID)
 	return err
 }
+
+// InsertTrafficTimeseries -- handleOpenVPNStats traffic upsert. SQL preserved
+// verbatim.
+func (r *OpenVPNSQL) InsertTrafficTimeseries(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+			INSERT INTO openvpn_traffic_timeseries (
+				time, agent_id, interface_name, common_name,
+				bytes_received, bytes_sent, real_address, virtual_address,
+				is_connected, connected_since,
+				latency_ms, packet_loss_percent
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			ON CONFLICT (time, agent_id, interface_name, common_name) DO UPDATE SET
+				bytes_received = EXCLUDED.bytes_received,
+				bytes_sent = EXCLUDED.bytes_sent,
+				real_address = EXCLUDED.real_address,
+				virtual_address = EXCLUDED.virtual_address,
+				is_connected = EXCLUDED.is_connected,
+				latency_ms = EXCLUDED.latency_ms,
+				packet_loss_percent = EXCLUDED.packet_loss_percent
+		`, args...)
+	return err
+}
+
+// SetClientAssignedIPv6IfEmpty -- assigned_ipv6 backfill. SQL preserved verbatim.
+func (r *OpenVPNSQL) SetClientAssignedIPv6IfEmpty(ctx context.Context, ipv6, certCN string) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+			UPDATE openvpn_clients
+			SET assigned_ipv6 = $1, updated_at = NOW()
+			WHERE certificate_cn = $2
+			  AND (assigned_ipv6 IS NULL OR assigned_ipv6 = '')
+		`, ipv6, certCN)
+}

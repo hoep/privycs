@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
@@ -323,22 +324,7 @@ func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMe
 		}
 
 		// Write to timeseries table for aggregation
-		_, err := g.dbManager.GetDB().ExecContext(ctx, `
-			INSERT INTO openvpn_traffic_timeseries (
-				time, agent_id, interface_name, common_name,
-				bytes_received, bytes_sent, real_address, virtual_address,
-				is_connected, connected_since,
-				latency_ms, packet_loss_percent
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-			ON CONFLICT (time, agent_id, interface_name, common_name) DO UPDATE SET
-				bytes_received = EXCLUDED.bytes_received,
-				bytes_sent = EXCLUDED.bytes_sent,
-				real_address = EXCLUDED.real_address,
-				virtual_address = EXCLUDED.virtual_address,
-				is_connected = EXCLUDED.is_connected,
-				latency_ms = EXCLUDED.latency_ms,
-				packet_loss_percent = EXCLUDED.packet_loss_percent
-		`,
+		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).InsertTrafficTimeseries(ctx,
 			time.Now().Truncate(time.Minute), // Truncate to minute for aggregation
 			agent.ID,
 			statsUpdate.InterfaceName,
@@ -428,12 +414,7 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 		if detail.CommonName == "" || detail.VirtualAddressIPv6 == "" {
 			continue
 		}
-		res, err := g.dbManager.GetDB().ExecContext(ctx, `
-			UPDATE openvpn_clients
-			SET assigned_ipv6 = $1, updated_at = NOW()
-			WHERE certificate_cn = $2
-			  AND (assigned_ipv6 IS NULL OR assigned_ipv6 = '')
-		`, detail.VirtualAddressIPv6, detail.CommonName)
+		res, err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).SetClientAssignedIPv6IfEmpty(ctx, detail.VirtualAddressIPv6, detail.CommonName)
 		if err != nil {
 			continue
 		}

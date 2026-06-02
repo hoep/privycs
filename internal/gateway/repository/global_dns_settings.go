@@ -24,4 +24,12 @@ type GlobalDNSSettingsRepository interface {
 	// coredns_port, bind_mode, upstream_forward_enabled,
 	// upstream_forward_servers) are passed variadically.
 	UpsertSettings(ctx context.Context, args ...interface{}) error
+
+	// GetDomainSuffixesRow returns just the domain_suffixes column of the id=1
+	// row -- the mobile-profile DNS-suffix resolver's primary lookup. Pattern-D
+	// row-handoff. Distinct from GetSettingsRow's full 10-col projection.
+	GetDomainSuffixesRow(ctx context.Context) *sql.Row
+	// GetDomainSuffixRow returns just the legacy single domain_suffix column of
+	// the id=1 row -- the resolver's fallback. Pattern-D row-handoff.
+	GetDomainSuffixRow(ctx context.Context) *sql.Row
 }

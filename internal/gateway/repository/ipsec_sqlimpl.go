@@ -2470,3 +2470,24 @@ func (r *IPSecSQL) ListCertEncryptedKeysRows(ctx context.Context) (*sql.Rows, er
 		FROM ipsec_certificates c
 		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id`)
 }
+
+// GetMobileProfileConnectionRow -- mobile-profile generator connection load. SQL
+// preserved verbatim.
+func (r *IPSecSQL) GetMobileProfileConnectionRow(ctx context.Context, connectionID interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT ic.connection_name,
+		       ic.remote_address, ic.remote_id, ii.local_id,
+		       ii.interface_name, ii.ike_proposals, ii.esp_proposals,
+		       ic.remote_cert_id,
+		       ac.public_fqdn,
+		       ii.push_routes,
+		       ic.peer_networks,
+		       ic.server_networks,
+		       COALESCE(ii.interface_role, 'server'),
+		       ii.pq_safe, ii.ppk_id, ii.ppk_secret_encrypted, ii.agent_id
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		LEFT JOIN agent_configurations ac ON ii.agent_id = ac.agent_id
+		WHERE ic.id = $1
+	`, connectionID)
+}

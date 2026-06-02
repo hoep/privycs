@@ -94,3 +94,26 @@ func TestIPSecSQL_ListCertEncryptedKeysRows(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+func TestIPSecSQL_GetMobileProfileConnectionRow(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`(?s)FROM ipsec_connections ic\s+JOIN ipsec_interfaces ii.+WHERE ic.id = \$1`).
+		WithArgs(5).
+		WillReturnRows(sqlmock.NewRows([]string{"connection_name"}).AddRow("conn1"))
+
+	var name string
+	if err := NewIPSecSQL(db).GetMobileProfileConnectionRow(context.Background(), 5).Scan(&name); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if name != "conn1" {
+		t.Errorf("name = %q", name)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

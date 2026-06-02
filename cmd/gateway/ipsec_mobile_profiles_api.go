@@ -104,22 +104,7 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	var agentID string
 
 	var interfaceRole sql.NullString
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ic.connection_name,
-		       ic.remote_address, ic.remote_id, ii.local_id,
-		       ii.interface_name, ii.ike_proposals, ii.esp_proposals,
-		       ic.remote_cert_id,
-		       ac.public_fqdn,
-		       ii.push_routes,
-		       ic.peer_networks,
-		       ic.server_networks,
-		       COALESCE(ii.interface_role, 'server'),
-		       ii.pq_safe, ii.ppk_id, ii.ppk_secret_encrypted, ii.agent_id
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		LEFT JOIN agent_configurations ac ON ii.agent_id = ac.agent_id
-		WHERE ic.id = $1
-	`, connectionID).Scan(
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetMobileProfileConnectionRow(ctx, connectionID).Scan(
 		&data.ConnectionName,
 		&remoteAddress, &remoteID, &localID,
 		&data.InterfaceName, &ikeProposals, &espProposals,
@@ -270,16 +255,12 @@ func (g *Gateway) loadAgentDNSServers(ctx context.Context, interfaceName string)
 // for use in iOS SupplementalMatchDomains (forces iOS to resolve these via VPN DNS).
 func (g *Gateway) loadDomainSuffixes(ctx context.Context) []string {
 	var suffixesJSON []byte
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT domain_suffixes FROM global_dns_settings WHERE id = 1
-	`).Scan(&suffixesJSON)
+	err := repository.NewGlobalDNSSettingsSQL(g.dbManager.GetDB()).GetDomainSuffixesRow(ctx).Scan(&suffixesJSON)
 
 	if err != nil {
 		// Fallback to single domain_suffix
 		var suffix sql.NullString
-		err2 := g.dbManager.GetDB().QueryRowContext(ctx, `
-			SELECT domain_suffix FROM global_dns_settings WHERE id = 1
-		`).Scan(&suffix)
+		err2 := repository.NewGlobalDNSSettingsSQL(g.dbManager.GetDB()).GetDomainSuffixRow(ctx).Scan(&suffix)
 		if err2 == nil && suffix.Valid && suffix.String != "" {
 			return []string{suffix.String}
 		}
