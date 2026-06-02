@@ -272,6 +272,44 @@ func (r *OpenVPNSQL) GetInterfaceServerNetworkIPv6(ctx context.Context, ifaceID 
 	return srvV6, err
 }
 
+// UpsertInterfaceFromSync -- storeOpenVPNInterface config-sync upsert. SQL
+// preserved verbatim (24 values variadic, ON CONFLICT (agent_id,
+// interface_name)).
+func (r *OpenVPNSQL) UpsertInterfaceFromSync(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO openvpn_interfaces (
+			agent_id, interface_name, config_file_path, config_file_mtime,
+			status, listen_port, protocol, device_type,
+			server_network, management_port, max_clients,
+			cipher, auth_digest, keepalive_interval, keepalive_timeout,
+			push_dns, push_routes, client_to_client, duplicate_cn,
+			persist_key, persist_tun, compress, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+		ON CONFLICT (agent_id, interface_name) DO UPDATE SET
+			config_file_path = EXCLUDED.config_file_path,
+			config_file_mtime = EXCLUDED.config_file_mtime,
+			status = EXCLUDED.status,
+			listen_port = EXCLUDED.listen_port,
+			protocol = EXCLUDED.protocol,
+			device_type = EXCLUDED.device_type,
+			server_network = EXCLUDED.server_network,
+			management_port = EXCLUDED.management_port,
+			max_clients = EXCLUDED.max_clients,
+			cipher = EXCLUDED.cipher,
+			auth_digest = EXCLUDED.auth_digest,
+			keepalive_interval = EXCLUDED.keepalive_interval,
+			keepalive_timeout = EXCLUDED.keepalive_timeout,
+			push_dns = EXCLUDED.push_dns,
+			push_routes = EXCLUDED.push_routes,
+			client_to_client = EXCLUDED.client_to_client,
+			duplicate_cn = EXCLUDED.duplicate_cn,
+			persist_key = EXCLUDED.persist_key,
+			persist_tun = EXCLUDED.persist_tun,
+			compress = EXCLUDED.compress,
+			updated_at = EXCLUDED.updated_at`, args...)
+	return err
+}
+
 // GetClientProviderInterfaceID migrated from
 // cmd/gateway/overlay_client_routing_api.go's HandleSelectExit
 // (OpenVPN provider override branch). SQL preserved verbatim

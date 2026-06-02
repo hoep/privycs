@@ -142,3 +142,15 @@ func (r *ShieldConnectionSQL) UpsertShieldConnection(ctx context.Context, args .
 	`, args...)
 	return err
 }
+
+// ListActiveShieldStatsRows -- HandleGetShieldStats. SQL preserved verbatim.
+func (r *ShieldConnectionSQL) ListActiveShieldStatsRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT
+			osc.latency_ms,
+			osc.client_country_code
+		FROM overlay_shield_connections osc
+		WHERE osc.connection_status = 'active'
+		  AND osc.updated_at > NOW() - INTERVAL '5 minutes'
+	`)
+}

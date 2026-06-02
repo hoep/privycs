@@ -40,4 +40,9 @@ type ShieldConnectionRepository interface {
 	// upsert (ON CONFLICT unique_active_connection). Values are passed as
 	// a variadic args slice (the locals are package-main).
 	UpsertShieldConnection(ctx context.Context, args ...interface{}) error
+
+	// ListActiveShieldStatsRows returns (latency_ms, client_country_code) for
+	// active shield connections seen in the last 5 minutes -- the shield-stats
+	// dashboard read. Pattern-D row-handoff.
+	ListActiveShieldStatsRows(ctx context.Context) (*sql.Rows, error)
 }

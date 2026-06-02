@@ -100,6 +100,11 @@ type OpenVPNRepository interface {
 	// for an openvpn_interfaces row -- the CCD IPv6 push source.
 	GetInterfaceServerNetworkIPv6(ctx context.Context, ifaceID int) (string, error)
 
+	// UpsertInterfaceFromSync inserts-or-updates an openvpn_interfaces row from
+	// an agent config-sync push (24 values variadic, including the pq.Array
+	// DNS/routes the caller builds). ON CONFLICT (agent_id, interface_name).
+	UpsertInterfaceFromSync(ctx context.Context, args ...interface{}) error
+
 	// GetClientLastSeenAndCountry returns split_part(real_address, '/', 1)
 	// and the empty-string country pad for an openvpn_clients row.
 	// Used by the overlay-routing manager's getClientCountry helper as
