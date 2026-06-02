@@ -45,4 +45,19 @@ type LdapRepository interface {
 	// to_char(last_sync_at), last_sync_result, last_sync_error) for
 	// HandleGetLDAPSyncStatus. Pattern-D row-handoff.
 	GetSyncStatusRow(ctx context.Context) *sql.Row
+
+	// --- schema bootstrap (ldap_sync_migration.go) ---
+
+	// CreateLDAPConfigTable creates the singleton ldap_configurations table
+	// (CREATE TABLE IF NOT EXISTS, idempotent DDL).
+	CreateLDAPConfigTable(ctx context.Context) error
+	// SeedLDAPConfigRow inserts the id=1 singleton row (ON CONFLICT DO
+	// NOTHING).
+	SeedLDAPConfigRow(ctx context.Context) error
+	// AddUserLDAPSourceColumn adds users.ldap_source (idempotent ALTER).
+	AddUserLDAPSourceColumn(ctx context.Context) error
+	// AddUserLDAPDNColumn adds users.ldap_dn (idempotent ALTER).
+	AddUserLDAPDNColumn(ctx context.Context) error
+	// AddUserRoleOverrideColumn adds users.role_override (idempotent ALTER).
+	AddUserRoleOverrideColumn(ctx context.Context) error
 }

@@ -211,3 +211,63 @@ func (r *LdapSQL) UpdateSyncStatus(ctx context.Context, resultText, errorText st
 	`, resultText, errorText)
 	return err
 }
+
+// --- schema bootstrap (ldap_sync_migration.go) ---
+
+// CreateLDAPConfigTable -- ensureLDAPSyncSchema table create. SQL preserved
+// verbatim.
+func (r *LdapSQL) CreateLDAPConfigTable(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS ldap_configurations (
+		id INTEGER PRIMARY KEY DEFAULT 1,
+		enabled BOOLEAN DEFAULT false,
+		server_url TEXT DEFAULT '',
+		bind_dn TEXT DEFAULT '',
+		bind_password_encrypted TEXT DEFAULT '',
+		base_dn TEXT DEFAULT '',
+		search_filter TEXT DEFAULT '(objectClass=user)',
+		username_attr TEXT DEFAULT 'sAMAccountName',
+		email_attr TEXT DEFAULT 'mail',
+		firstname_attr TEXT DEFAULT 'givenName',
+		lastname_attr TEXT DEFAULT 'sn',
+		group_filter TEXT DEFAULT '',
+		group_dn TEXT DEFAULT '',
+		default_role TEXT DEFAULT 'user',
+		admin_group_dn TEXT DEFAULT '',
+		sync_interval_hours INTEGER DEFAULT 6,
+		use_tls BOOLEAN DEFAULT true,
+		skip_tls_verify BOOLEAN DEFAULT false,
+		sync_running BOOLEAN DEFAULT false,
+		last_sync_at TIMESTAMP,
+		last_sync_result TEXT DEFAULT '',
+		last_sync_error TEXT DEFAULT '',
+		created_at TIMESTAMP DEFAULT NOW(),
+		updated_at TIMESTAMP DEFAULT NOW(),
+		CONSTRAINT ldap_single_row CHECK (id = 1)
+	)`)
+	return err
+}
+
+// SeedLDAPConfigRow -- ensureLDAPSyncSchema default row. SQL preserved verbatim.
+func (r *LdapSQL) SeedLDAPConfigRow(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, `INSERT INTO ldap_configurations (id) VALUES (1) ON CONFLICT DO NOTHING`)
+	return err
+}
+
+// AddUserLDAPSourceColumn -- ensureLDAPSyncSchema ALTER. SQL preserved verbatim.
+func (r *LdapSQL) AddUserLDAPSourceColumn(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_source BOOLEAN DEFAULT false`)
+	return err
+}
+
+// AddUserLDAPDNColumn -- ensureLDAPSyncSchema ALTER. SQL preserved verbatim.
+func (r *LdapSQL) AddUserLDAPDNColumn(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_dn TEXT DEFAULT ''`)
+	return err
+}
+
+// AddUserRoleOverrideColumn -- ensureLDAPSyncSchema ALTER. SQL preserved
+// verbatim.
+func (r *LdapSQL) AddUserRoleOverrideColumn(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS role_override BOOLEAN DEFAULT false`)
+	return err
+}
