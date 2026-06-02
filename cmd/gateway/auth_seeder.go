@@ -91,18 +91,8 @@ func (s *AuthSeeder) createNewUser(id, email, password, role, firstName, lastNam
 		return fmt.Errorf("failed to hash password for %s: %w", email, err)
 	}
 
-	query := `
-		INSERT INTO users (
-			id, email, password_hash, role, first_name, last_name,
-			is_active, mfa_enabled, totp_enabled, passkey_enabled,
-			failed_attempts, password_changed_at, created_at, updated_at
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, false, false, false, 0,
-			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-		)
-	`
-
-	_, err = s.getDB().ExecContext(context.Background(), query, id, email, hashedPassword, role, firstName, lastName, isActive)
+	err = repository.NewUserSQL(s.getDB()).InsertSeededUser(context.Background(),
+		id, email, hashedPassword, role, firstName, lastName, isActive)
 	if err != nil {
 		return fmt.Errorf("failed to insert user %s: %w", email, err)
 	}
@@ -118,14 +108,8 @@ func (s *AuthSeeder) updateExistingUser(userID, password, role, firstName, lastN
 	// NOTE: We intentionally do NOT update the password for existing users
 	// to preserve user-changed passwords across gateway restarts
 
-	query := `
-		UPDATE users
-		SET role = $1, first_name = $2, last_name = $3,
-		    is_active = $4, updated_at = CURRENT_TIMESTAMP
-		WHERE id = $5
-	`
-
-	_, err := s.getDB().ExecContext(context.Background(), query, role, firstName, lastName, isActive, userID)
+	err := repository.NewUserSQL(s.getDB()).UpdateSeededUser(context.Background(),
+		role, firstName, lastName, isActive, userID)
 	if err != nil {
 		return fmt.Errorf("failed to update user %s: %w", userID, err)
 	}
@@ -272,12 +256,7 @@ func (s *AuthSeeder) CreateTestSession() (*LoginResponse, error) {
 
 // CleanupOldAuditLogs removes old audit log entries to prevent database bloat
 func (s *AuthSeeder) CleanupOldAuditLogs() error {
-	query := `
-		DELETE FROM auth_audit_log
-		WHERE created_at < CURRENT_TIMESTAMP - INTERVAL '90 days'
-	`
-
-	result, err := s.getDB().ExecContext(context.Background(), query)
+	result, err := repository.NewUserSQL(s.getDB()).DeleteOldAuthAuditLogs(context.Background())
 	if err != nil {
 		return fmt.Errorf("failed to cleanup old audit logs: %w", err)
 	}
@@ -311,15 +290,7 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 	stats["active_users"] = activeUsers
 
 	// Users by role
-	roleQuery := `
-		SELECT role, COUNT(*) as count
-		FROM users
-		WHERE is_active = true
-		GROUP BY role
-		ORDER BY count DESC
-	`
-
-	rows, err := s.getDB().QueryContext(context.Background(), roleQuery)
+	rows, err := userRepo.ListUserCountsByRoleRows(context.Background())
 	if err != nil {
 		return nil, fmt.Errorf("failed to get users by role: %w", err)
 	}
@@ -372,14 +343,7 @@ func (s *AuthSeeder) RunDailyMaintenance() error {
 	}
 
 	// Reset daily failed attempts for locked accounts older than lockout duration
-	unlockQuery := `
-		UPDATE users
-		SET failed_attempts = 0, locked_until = NULL
-		WHERE locked_until IS NOT NULL
-		  AND locked_until < CURRENT_TIMESTAMP
-	`
-
-	result, err := s.getDB().ExecContext(context.Background(), unlockQuery)
+	result, err := repository.NewUserSQL(s.getDB()).UnlockExpiredAccounts(context.Background())
 	if err != nil {
 		logger.Warning("Failed to unlock expired accounts: %v", err)
 	} else {

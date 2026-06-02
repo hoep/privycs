@@ -1,6 +1,9 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // UserRepository abstracts SQL access against the user-management tables:
 // users, user_sessions, user_groups, user_group_members, user_totp_secrets,
@@ -62,4 +65,22 @@ type UserRepository interface {
 	// notification-health monitor to address admin-targeted alerts to a
 	// deterministic admin -- the "send to whoever was admin first" rule.
 	GetOldestAdminID(ctx context.Context) (string, error)
+
+	// --- system auth seeder (auth_seeder.go) ---
+
+	// InsertSeededUser inserts a system-seeded user (7 values variadic). The
+	// password_hash is computed in the service before storage.
+	InsertSeededUser(ctx context.Context, args ...interface{}) error
+	// UpdateSeededUser updates a seeded user's role/name/active WITHOUT
+	// touching the password (5 values variadic).
+	UpdateSeededUser(ctx context.Context, args ...interface{}) error
+	// DeleteOldAuthAuditLogs prunes auth_audit_log entries older than 90
+	// days; returns sql.Result for the count.
+	DeleteOldAuthAuditLogs(ctx context.Context) (sql.Result, error)
+	// ListUserCountsByRoleRows returns (role, count) for active users
+	// grouped by role (Pattern-D).
+	ListUserCountsByRoleRows(ctx context.Context) (*sql.Rows, error)
+	// UnlockExpiredAccounts clears failed_attempts/locked_until for accounts
+	// whose lockout has elapsed; returns sql.Result for the count.
+	UnlockExpiredAccounts(ctx context.Context) (sql.Result, error)
 }

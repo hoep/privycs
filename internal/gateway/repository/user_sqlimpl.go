@@ -142,3 +142,63 @@ func (r *UserSQL) GetOldestAdminID(ctx context.Context) (string, error) {
 	).Scan(&id)
 	return id, err
 }
+
+// --- system auth seeder (auth_seeder.go) ---
+
+// InsertSeededUser -- createNewUser. SQL preserved verbatim (7 values
+// variadic).
+func (r *UserSQL) InsertSeededUser(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO users (
+			id, email, password_hash, role, first_name, last_name,
+			is_active, mfa_enabled, totp_enabled, passkey_enabled,
+			failed_attempts, password_changed_at, created_at, updated_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7, false, false, false, 0,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		)
+	`, args...)
+	return err
+}
+
+// UpdateSeededUser -- updateExistingUser. SQL preserved verbatim (5 values
+// variadic; intentionally does NOT touch password).
+func (r *UserSQL) UpdateSeededUser(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE users
+		SET role = $1, first_name = $2, last_name = $3,
+		    is_active = $4, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $5
+	`, args...)
+	return err
+}
+
+// DeleteOldAuthAuditLogs -- CleanupOldAuditLogs. SQL preserved verbatim.
+func (r *UserSQL) DeleteOldAuthAuditLogs(ctx context.Context) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		DELETE FROM auth_audit_log
+		WHERE created_at < CURRENT_TIMESTAMP - INTERVAL '90 days'
+	`)
+}
+
+// ListUserCountsByRoleRows -- GetUserStats role breakdown. SQL preserved
+// verbatim.
+func (r *UserSQL) ListUserCountsByRoleRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT role, COUNT(*) as count
+		FROM users
+		WHERE is_active = true
+		GROUP BY role
+		ORDER BY count DESC
+	`)
+}
+
+// UnlockExpiredAccounts -- RunDailyMaintenance unlock. SQL preserved verbatim.
+func (r *UserSQL) UnlockExpiredAccounts(ctx context.Context) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE users
+		SET failed_attempts = 0, locked_until = NULL
+		WHERE locked_until IS NOT NULL
+		  AND locked_until < CURRENT_TIMESTAMP
+	`)
+}
