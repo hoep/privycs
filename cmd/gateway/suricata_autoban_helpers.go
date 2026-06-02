@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -127,19 +129,8 @@ func (s *SuricataAutoBanService) CheckExistingBan(ctx context.Context, agentID, 
 //   - config: Agent-specific Suricata configuration
 //   - error: If configuration not found or query fails
 func (s *SuricataAutoBanService) GetSuricataConfig(ctx context.Context, agentID string) (*SuricataConfig, error) {
-	query := `
-		SELECT id, agent_id, interface, home_net, external_net, mode,
-		       threads, ring_size, use_mmap,
-		       auto_ban_enabled, auto_ban_critical, auto_ban_high, auto_ban_medium, auto_ban_low,
-		       ban_duration_critical, ban_duration_high, ban_duration_medium, ban_duration_low,
-		       auto_ban_categories, respect_crowdsec_whitelist,
-		       enable_et_open, enable_et_pro, enable_custom_rules,
-		       eve_log_path, created_at, updated_at
-		FROM suricata_config
-		WHERE agent_id = $1`
-
 	config := &SuricataConfig{}
-	err := s.getDB().QueryRowContext(ctx, query, agentID).Scan(
+	err := repository.NewSuricataAutoBanSQL(s.getDB()).GetSuricataConfigRow(ctx, agentID).Scan(
 		&config.ID, &config.AgentID, &config.Interface, &config.HomeNet, &config.ExternalNet, &config.Mode,
 		&config.Threads, &config.RingSize, &config.UseMmap,
 		&config.AutoBanEnabled, &config.AutoBanCritical, &config.AutoBanHigh, &config.AutoBanMedium, &config.AutoBanLow,
@@ -180,15 +171,7 @@ func (s *SuricataAutoBanService) RecordAutoBan(ctx context.Context, alert *Suric
 	var classificationConfidence sql.NullFloat64
 	var classifiedAt sql.NullTime
 
-	taxonomyQuery := `
-		SELECT threat_domain, threat_category_id, threat_category_name,
-		       threat_subcategory_id, threat_subcategory_name,
-		       threat_severity, threat_priority, mitre_tactic_id,
-		       classification_confidence, classified_at
-		FROM suricata_alerts
-		WHERE alert_id = $1`
-
-	err := s.getDB().QueryRowContext(ctx, taxonomyQuery, alert.AlertID).Scan(
+	err := repository.NewSuricataAutoBanSQL(s.getDB()).GetAlertTaxonomyRow(ctx, alert.AlertID).Scan(
 		&threatDomain, &threatCategoryID, &threatCategoryName,
 		&threatSubcategoryID, &threatSubcategoryName,
 		&threatSeverity, &threatPriority, &mitreTacticID,
@@ -201,19 +184,7 @@ func (s *SuricataAutoBanService) RecordAutoBan(ctx context.Context, alert *Suric
 	}
 
 	// Step 2: Insert auto-ban record with taxonomy fields
-	query := `
-		INSERT INTO suricata_auto_bans (
-			alert_id, agent_id, ip_address, ban_duration, severity,
-			signature, signature_id, category,
-			alert_timestamp, src_port, dest_ip, dest_port, protocol,
-			payload, ban_timestamp, crowdsec_decision_id,
-			threat_domain, threat_category_id, threat_category_name,
-			threat_subcategory_id, threat_subcategory_name,
-			threat_severity, threat_priority, mitre_tactic_id,
-			classification_confidence, classified_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)`
-
-	_, err = s.getDB().ExecContext(ctx, query,
+	err = repository.NewSuricataAutoBanSQL(s.getDB()).InsertAutoBan(ctx,
 		alert.AlertID,
 		alert.AgentID,
 		alert.SrcIP,
@@ -261,13 +232,7 @@ func (s *SuricataAutoBanService) RecordAutoBan(ctx context.Context, alert *Suric
 // Returns:
 //   - error: If database update fails
 func (s *SuricataAutoBanService) UpdateAlertAutoBanStatus(ctx context.Context, alertID string, decisionID int) error {
-	query := `
-		UPDATE suricata_alerts
-		SET auto_ban_triggered = true,
-		    crowdsec_decision_id = $1
-		WHERE alert_id = $2`
-
-	result, err := s.getDB().ExecContext(ctx, query, decisionID, alertID)
+	result, err := repository.NewSuricataAutoBanSQL(s.getDB()).UpdateAlertAutoBanStatus(ctx, decisionID, alertID)
 	if err != nil {
 		return fmt.Errorf("failed to update alert auto-ban status: %w", err)
 	}
