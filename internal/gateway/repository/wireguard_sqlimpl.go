@@ -46,6 +46,15 @@ func (r *WireGuardSQL) DeleteInterface(ctx context.Context, ifaceID int) error {
 	return err
 }
 
+// DeleteOverlayInterfaceByName -- cleanupOverlayInterface delete. SQL preserved
+// verbatim.
+func (r *WireGuardSQL) DeleteOverlayInterfaceByName(ctx context.Context, name string) (sql.Result, error) {
+	return r.db.ExecContext(ctx,
+		`DELETE FROM wireguard_interfaces WHERE interface_name = $1 AND interface_role = 'overlay'`,
+		name,
+	)
+}
+
 // SetPeerCountryCode migrated from cmd/gateway/connect_enrollment_api.go.
 // SQL preserved verbatim.
 func (r *WireGuardSQL) SetPeerCountryCode(ctx context.Context, peerID int, countryCode string) error {

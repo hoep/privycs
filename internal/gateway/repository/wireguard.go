@@ -33,6 +33,12 @@ type WireGuardRepository interface {
 	// service's rollback path.
 	DeleteInterface(ctx context.Context, ifaceID int) error
 
+	// DeleteOverlayInterfaceByName removes the overlay-role wireguard_interfaces
+	// row matching a peer/exit name. Used by the bulk-peer-delete cleanup path,
+	// which inspects RowsAffected to log whether an entry existed -- hence the
+	// sql.Result return.
+	DeleteOverlayInterfaceByName(ctx context.Context, name string) (sql.Result, error)
+
 	// SetPeerCountryCode updates a wireguard_peers row's country_code.
 	// Called from the connect-enrollment GeoIP background lookup.
 	SetPeerCountryCode(ctx context.Context, peerID int, countryCode string) error

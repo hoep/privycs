@@ -29,3 +29,19 @@ func (r *SystemActivitySQL) InsertEvent(ctx context.Context, args ...interface{}
 	`, args...)
 	return err
 }
+
+// InsertEventIgnoreConflict -- WebSocket handleSystemActivity insert. SQL
+// preserved verbatim (12 values variadic, ON CONFLICT DO NOTHING).
+func (r *SystemActivitySQL) InsertEventIgnoreConflict(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO system_activity_events (
+			event_id, event_type, event_category, event_timestamp,
+			actor_type, actor_id, target_type, target_id, target_name,
+			severity, success, metadata, created_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW()
+		)
+		ON CONFLICT (event_id) DO NOTHING
+	`, args...)
+	return err
+}

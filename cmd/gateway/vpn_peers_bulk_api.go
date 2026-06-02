@@ -339,7 +339,7 @@ func (g *Gateway) cleanupOverlayInterface(ctx context.Context, peerName string) 
 		return
 	}
 
-	result, err := db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE interface_name = $1 AND interface_role = 'overlay'`, peerName)
+	result, err := repository.NewWireGuardSQL(db).DeleteOverlayInterfaceByName(ctx, peerName)
 	if err != nil {
 		logger.Info("[BULK] Failed to delete overlay interface %s: %v", peerName, err)
 		return

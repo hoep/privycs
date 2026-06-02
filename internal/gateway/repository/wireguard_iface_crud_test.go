@@ -104,3 +104,29 @@ func TestWireGuardSQL_GetInterfaceAgentNameRoleRow(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// TestWireGuardSQL_DeleteOverlayInterfaceByName verifies the overlay-cleanup
+// delete binds the name and reports RowsAffected.
+func TestWireGuardSQL_DeleteOverlayInterfaceByName(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectExec(`DELETE FROM wireguard_interfaces WHERE interface_name = \$1 AND interface_role = 'overlay'`).
+		WithArgs("exitA").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	res, err := NewWireGuardSQL(db).DeleteOverlayInterfaceByName(context.Background(), "exitA")
+	if err != nil {
+		t.Fatalf("DeleteOverlayInterfaceByName: %v", err)
+	}
+	n, _ := res.RowsAffected()
+	if n != 1 {
+		t.Errorf("RowsAffected = %d, want 1", n)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

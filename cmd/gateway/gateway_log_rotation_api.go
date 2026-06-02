@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
@@ -134,9 +135,7 @@ func (g *Gateway) HandleUpdateGatewayLogRotation(w http.ResponseWriter, r *http.
 
 func loadGatewayLogRotationConfig(ctx context.Context, db *sql.DB) (*GatewayLogRotationConfig, error) {
 	var configJSON sql.NullString
-	err := db.QueryRowContext(ctx,
-		`SELECT value FROM system_config WHERE key = $1`, logRotationConfigKey,
-	).Scan(&configJSON)
+	err := repository.NewSystemConfigKVSQL(db).GetValueRow(ctx, logRotationConfigKey).Scan(&configJSON)
 
 	if err == sql.ErrNoRows || !configJSON.Valid || configJSON.String == "" {
 		// Return defaults if no config exists
@@ -159,12 +158,7 @@ func saveGatewayLogRotationConfig(ctx context.Context, db *sql.DB, config *Gatew
 		return fmt.Errorf("marshal failed: %w", err)
 	}
 
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO system_config (key, value, updated_at)
-		VALUES ($1, $2, NOW())
-		ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW()
-	`, logRotationConfigKey, string(configJSON))
-	return err
+	return repository.NewSystemConfigKVSQL(db).UpsertValue(ctx, logRotationConfigKey, string(configJSON))
 }
 
 // ============================================================================
