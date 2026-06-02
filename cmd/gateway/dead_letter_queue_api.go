@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ============================================================================
@@ -209,14 +210,7 @@ func (h *DLQAPIHandlers) HandleCancelEntry(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Update entry status to cancelled
-	query := `
-		UPDATE dead_letter_queue
-		SET status = 'cancelled',
-		    resolved_at = NOW(),
-		    updated_at = NOW()
-		WHERE id = $1`
-
-	_, err = h.manager.db.ExecContext(ctx, query, entryID)
+	err = repository.NewDeadLetterQueueSQL(h.manager.db).CancelEntry(ctx, entryID)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to cancel entry", err)
 		return

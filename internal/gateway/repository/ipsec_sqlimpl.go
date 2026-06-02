@@ -360,6 +360,18 @@ func (r *IPSecSQL) BypassNetworksByConnectionAndTypeRows(ctx context.Context, co
 	`, connectionID, networkType)
 }
 
+// ListBypassNetworkEntriesRows migrated from
+// cmd/gateway/ipsec_overlay_client_routing_api.go's list handler. SQL
+// preserved verbatim -- full 7-column entry projection.
+func (r *IPSecSQL) ListBypassNetworkEntriesRows(ctx context.Context, connectionID int, networkType string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, connection_id, network, COALESCE(description, ''), enabled, priority, created_at
+		FROM ipsec_bypass_networks
+		WHERE connection_id = $1 AND COALESCE(network_type, 'bypass') = $2
+		ORDER BY priority ASC, created_at ASC
+	`, connectionID, networkType)
+}
+
 // InsertConnectionBypassNetwork migrated from
 // cmd/gateway/overlay_client_routing.go's AddPeerBypassNetwork (IPSec
 // branch). SQL preserved verbatim including the enabled=true and

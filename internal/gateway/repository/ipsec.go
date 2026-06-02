@@ -188,6 +188,14 @@ type IPSecRepository interface {
 	// rows that have a NULL network_type still surface as 'bypass'.
 	BypassNetworksByConnectionAndTypeRows(ctx context.Context, connectionID int, networkType string) (*sql.Rows, error)
 
+	// ListBypassNetworkEntriesRows returns the full bypass-network entry
+	// projection (id, connection_id, network, description, enabled, priority,
+	// created_at) for a connection filtered by network_type, used by the admin
+	// list handler. Pattern-D row-handoff: caller scans IPSecBypassNetworkEntry.
+	// Distinct from BypassNetworksByConnectionAndTypeRows, which returns the
+	// trimmed 3-column projection consumed by the agent-push pipeline.
+	ListBypassNetworkEntriesRows(ctx context.Context, connectionID int, networkType string) (*sql.Rows, error)
+
 	// InsertConnectionBypassNetwork creates an ipsec_bypass_networks
 	// row with enabled = true, priority = 100, and the given
 	// network/networkType. ON CONFLICT (connection_id, network,

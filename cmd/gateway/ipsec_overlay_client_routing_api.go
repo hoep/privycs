@@ -373,12 +373,8 @@ func (g *Gateway) HandleListIPSecBypassNetworks(w http.ResponseWriter, r *http.R
 	if networkType == "" {
 		networkType = "bypass"
 	}
-	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), `
-		SELECT id, connection_id, network, COALESCE(description, ''), enabled, priority, created_at
-		FROM ipsec_bypass_networks
-		WHERE connection_id = $1 AND COALESCE(network_type, 'bypass') = $2
-		ORDER BY priority ASC, created_at ASC
-	`, connectionID, networkType)
+	rows, err := repository.NewIPSecSQL(g.dbManager.GetDB()).
+		ListBypassNetworkEntriesRows(r.Context(), connectionID, networkType)
 	if err != nil {
 		logger.Error("Failed to list bypass networks: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
