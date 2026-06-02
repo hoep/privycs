@@ -70,6 +70,12 @@ type ServerSettingsRepository interface {
 	// own /var/backups/privycs fallback on NULL/empty). Pattern-D row-handoff.
 	GetBackupLocationRow(ctx context.Context) *sql.Row
 
+	// GetBackupLocationOrDefault returns the backup_location of the id=1
+	// singleton COALESCEd to '/var/backups/privycs' in SQL. Distinct from
+	// GetBackupLocationRow, which returns the raw column for callers that
+	// apply their own fallback.
+	GetBackupLocationOrDefault(ctx context.Context) (string, error)
+
 	// GetBackupScheduleRow returns the 13-col auto-backup config
 	// projection (HandleGetBackupSchedule). Pattern-D row-handoff.
 	GetBackupScheduleRow(ctx context.Context) *sql.Row

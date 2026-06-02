@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
@@ -11,6 +10,9 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -234,9 +236,7 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 
 // getActiveBackupDir returns the current backup location from DB or default
 func (h *GatewayBackupHandler) getActiveBackupDir(ctx context.Context) string {
-	db := h.gateway.connectionPool.GetDB()
-	var loc string
-	err := db.QueryRowContext(ctx, "SELECT COALESCE(backup_location, '/var/backups/privycs') FROM server_settings WHERE id = 1").Scan(&loc)
+	loc, err := repository.NewServerSettingsSQL(h.gateway.connectionPool.GetDB()).GetBackupLocationOrDefault(ctx)
 	if err != nil || loc == "" {
 		return gatewayBackupDir
 	}

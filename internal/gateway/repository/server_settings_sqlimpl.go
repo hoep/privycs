@@ -167,6 +167,15 @@ func (r *ServerSettingsSQL) GetBackupLocationRow(ctx context.Context) *sql.Row {
 	return r.db.QueryRowContext(ctx, "SELECT backup_location FROM server_settings WHERE id = 1")
 }
 
+// GetBackupLocationOrDefault migrated from cmd/gateway/gateway_backup_api.go's
+// getActiveBackupDir. SQL preserved verbatim (COALESCE default in-query).
+func (r *ServerSettingsSQL) GetBackupLocationOrDefault(ctx context.Context) (string, error) {
+	var loc string
+	err := r.db.QueryRowContext(ctx,
+		"SELECT COALESCE(backup_location, '/var/backups/privycs') FROM server_settings WHERE id = 1").Scan(&loc)
+	return loc, err
+}
+
 // GetBackupScheduleRow migrated from cmd/gateway/backup_schedule_api.go's
 // HandleGetBackupSchedule. SQL preserved verbatim (13-col projection with
 // COALESCE defaults + the retention fallbacks to backup_retention).

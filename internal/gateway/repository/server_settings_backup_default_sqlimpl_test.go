@@ -1,0 +1,32 @@
+package repository
+
+import (
+	"context"
+	"testing"
+
+	"github.com/DATA-DOG/go-sqlmock"
+)
+
+// TestServerSettingsSQL_GetBackupLocationOrDefault verifies the COALESCEd
+// backup-dir read.
+func TestServerSettingsSQL_GetBackupLocationOrDefault(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`SELECT COALESCE\(backup_location, '/var/backups/privycs'\) FROM server_settings WHERE id = 1`).
+		WillReturnRows(sqlmock.NewRows([]string{"coalesce"}).AddRow("/srv/backups"))
+
+	got, err := NewServerSettingsSQL(db).GetBackupLocationOrDefault(context.Background())
+	if err != nil {
+		t.Fatalf("GetBackupLocationOrDefault: %v", err)
+	}
+	if got != "/srv/backups" {
+		t.Errorf("got %q, want /srv/backups", got)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
