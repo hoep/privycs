@@ -57,4 +57,12 @@ type OAuthRepository interface {
 	CountOtherOAuthAccounts(ctx context.Context, userID, accountID string) (int, error)
 	// DeleteOAuthAccount unlinks an account, returning rows affected.
 	DeleteOAuthAccount(ctx context.Context, accountID, userID string) (int64, error)
+
+	// ListBrandableProvidersRows returns (id, provider_type, icon_url,
+	// button_color) for the google/github/microsoft oauth_providers rows --
+	// the brand-migration backfill source (Pattern-D).
+	ListBrandableProvidersRows(ctx context.Context) (*sql.Rows, error)
+	// UpdateProviderBranding patches icon_url + button_color on an
+	// oauth_providers row by id (3 values variadic).
+	UpdateProviderBranding(ctx context.Context, args ...interface{}) error
 }

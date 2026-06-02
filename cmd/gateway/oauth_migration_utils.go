@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -26,8 +28,7 @@ func (s *OAuthProviderService) MigrateBrandCompliantProviders() error {
 
 	// Get all providers
 	db := s.connectionPool.GetDB()
-	query := `SELECT id, provider_type, icon_url, button_color FROM oauth_providers WHERE provider_type IN ('google', 'github', 'microsoft')`
-	rows, err := db.QueryContext(context.Background(), query)
+	rows, err := repository.NewOAuthSQL(db).ListBrandableProvidersRows(context.Background())
 	if err != nil {
 		return fmt.Errorf("failed to query providers: %w", err)
 	}
@@ -73,8 +74,7 @@ func (s *OAuthProviderService) MigrateBrandCompliantProviders() error {
 		}
 
 		if needsUpdate {
-			updateQuery := `UPDATE oauth_providers SET icon_url = $1, button_color = $2 WHERE id = $3`
-			_, err := db.ExecContext(context.Background(), updateQuery, brandData["icon_url"], brandData["button_color"], provider.id)
+			err := repository.NewOAuthSQL(db).UpdateProviderBranding(context.Background(), brandData["icon_url"], brandData["button_color"], provider.id)
 			if err != nil {
 				logger.Info("Failed to update provider %s (%s): %v", provider.id, provider.providerType, err)
 				continue

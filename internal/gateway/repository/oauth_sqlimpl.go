@@ -155,3 +155,18 @@ func (r *OAuthSQL) DeleteOAuthAccount(ctx context.Context, accountID, userID str
 	n, _ := result.RowsAffected()
 	return n, nil
 }
+
+// ListBrandableProvidersRows -- oauth provider brand backfill read. SQL
+// preserved verbatim.
+func (r *OAuthSQL) ListBrandableProvidersRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx,
+		`SELECT id, provider_type, icon_url, button_color FROM oauth_providers WHERE provider_type IN ('google', 'github', 'microsoft')`)
+}
+
+// UpdateProviderBranding -- oauth provider brand backfill write. SQL preserved
+// verbatim (3 values variadic: icon_url, button_color, id).
+func (r *OAuthSQL) UpdateProviderBranding(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE oauth_providers SET icon_url = $1, button_color = $2 WHERE id = $3`, args...)
+	return err
+}

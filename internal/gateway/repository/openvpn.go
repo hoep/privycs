@@ -569,4 +569,15 @@ type OpenVPNRepository interface {
 	// InsertOpenVPNClientRoutingRule inserts a copied routing rule for the
 	// clone (ON CONFLICT DO NOTHING; 8 values variadic).
 	InsertOpenVPNClientRoutingRule(ctx context.Context, args ...interface{}) error
+
+	// GetInterfaceRoleAndRoutingPolicyRow returns (interface_role,
+	// COALESCE(overlay_routing_policy, 'lowest_latency')) for an openvpn
+	// interface scoped to an agent -- the IP-change reroute gate. Pattern-D
+	// row-handoff.
+	GetInterfaceRoleAndRoutingPolicyRow(ctx context.Context, interfaceName, agentID string) *sql.Row
+
+	// UpdateClientRealAddress writes real_address on an openvpn_clients row
+	// matched by certificate_cn and (interface_name, agent_id) via subquery --
+	// the IP-change persist step.
+	UpdateClientRealAddress(ctx context.Context, newIP, certCN, interfaceName, agentID string) error
 }

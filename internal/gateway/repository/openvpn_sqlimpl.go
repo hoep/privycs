@@ -1398,3 +1398,26 @@ func (r *OpenVPNSQL) InsertOpenVPNClientRoutingRule(ctx context.Context, args ..
 		ON CONFLICT DO NOTHING`, args...)
 	return err
 }
+
+// GetInterfaceRoleAndRoutingPolicyRow -- handleOpenVPNClientIPChange interface
+// gate. SQL preserved verbatim.
+func (r *OpenVPNSQL) GetInterfaceRoleAndRoutingPolicyRow(ctx context.Context, interfaceName, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT i.interface_role, COALESCE(i.overlay_routing_policy, 'lowest_latency')
+		FROM openvpn_interfaces i
+		WHERE i.interface_name = $1 AND i.agent_id = $2
+	`, interfaceName, agentID)
+}
+
+// UpdateClientRealAddress -- handleOpenVPNClientIPChange persist step. SQL
+// preserved verbatim.
+func (r *OpenVPNSQL) UpdateClientRealAddress(ctx context.Context, newIP, certCN, interfaceName, agentID string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_clients
+		SET real_address = $1, updated_at = NOW()
+		WHERE certificate_cn = $2 AND interface_id IN (
+			SELECT id FROM openvpn_interfaces WHERE interface_name = $3 AND agent_id = $4
+		)
+	`, newIP, certCN, interfaceName, agentID)
+	return err
+}
