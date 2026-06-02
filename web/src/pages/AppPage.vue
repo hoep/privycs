@@ -63,15 +63,13 @@ const steps = [
 // Android screenshots moved to the per-variant page (/app/android);
 // the hub stays platform-neutral.
 
-// Platform picker. Desktop OSes deep-link to their dedicated
-// subpage; Android points at its docs (closed testing — no separate
-// app subpage yet); iOS is planned (no link).
+// Platform picker. Each OS deep-links to its dedicated subpage.
 const platforms = [
   { icon: DevicePhoneMobileIcon, name: 'Android', status: 'Closed testing', to: '/app/android' },
+  { icon: DevicePhoneMobileIcon, name: 'iOS', status: 'TestFlight beta', to: '/app/ios' },
   { icon: ComputerDesktopIcon, name: 'Windows', status: 'Windows 10 / 11', to: '/app/windows' },
   { icon: ComputerDesktopIcon, name: 'macOS', status: '10.13+ · Apple Silicon & Intel', to: '/app/macos' },
   { icon: ComputerDesktopIcon, name: 'Linux', status: 'GTK · system tray', to: '/app/linux' },
-  { icon: DevicePhoneMobileIcon, name: 'iOS', status: 'Planned', to: null },
 ]
 // Split so the template uses two plain v-for loops (no
 // <template v-for> + v-if/v-else, which trips Vue's SSR
