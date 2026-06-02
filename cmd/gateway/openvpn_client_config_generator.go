@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"strings"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -142,12 +144,7 @@ func (g *OpenVPNConfigGenerator) gatherConfigData(ctx context.Context, clientID 
 func (g *OpenVPNConfigGenerator) resolveServerAddress(ctx context.Context, agentID string) (string, error) {
 	var publicIPv4, publicIPv6, publicFQDN, endpointPreference sql.NullString
 
-	query := `
-		SELECT public_ipv4, public_ipv6, public_fqdn, endpoint_preference
-		FROM agent_configurations
-		WHERE agent_id = $1`
-
-	err := g.db.QueryRowContext(ctx, query, agentID).Scan(
+	err := repository.NewOpenVPNConfigGenSQL(g.db).GetAgentPublicAddressRow(ctx, agentID).Scan(
 		&publicIPv4, &publicIPv6, &publicFQDN, &endpointPreference,
 	)
 	if err != nil {
@@ -341,14 +338,9 @@ func ensurePEMNewlines(pem string) string {
 // loadDNSServers retrieves DNS server addresses from agent_configurations
 // for the given agent ID.
 func (g *OpenVPNConfigGenerator) loadDNSServers(ctx context.Context, agentID string) []string {
-	query := `
-		SELECT ac.dns_ipv4_primary, ac.dns_ipv4_secondary,
-		       ac.dns_ipv6_primary, ac.dns_ipv6_secondary
-		FROM agent_configurations ac
-		WHERE ac.agent_id = $1`
-
 	var dnsV4Pri, dnsV4Sec, dnsV6Pri, dnsV6Sec sql.NullString
-	err := g.db.QueryRowContext(ctx, query, agentID).Scan(&dnsV4Pri, &dnsV4Sec, &dnsV6Pri, &dnsV6Sec)
+	err := repository.NewOpenVPNConfigGenSQL(g.db).
+		GetAgentDNSServersAllRow(ctx, agentID).Scan(&dnsV4Pri, &dnsV4Sec, &dnsV6Pri, &dnsV6Sec)
 	if err != nil {
 		logger.Warning("Failed to load DNS servers for agent %s: %v", agentID, err)
 		return nil
@@ -370,8 +362,7 @@ func (g *OpenVPNConfigGenerator) UpdateClientConfigFile(ctx context.Context, cli
 		return fmt.Errorf("failed to generate config: %w", err)
 	}
 
-	query := `UPDATE openvpn_clients SET config_file = $1, updated_at = NOW() WHERE id = $2`
-	_, err = g.db.ExecContext(ctx, query, config, clientID)
+	err = repository.NewOpenVPNConfigGenSQL(g.db).SetOpenVPNClientConfigFile(ctx, config, clientID)
 	if err != nil {
 		return fmt.Errorf("failed to update config file: %w", err)
 	}
@@ -383,9 +374,7 @@ func (g *OpenVPNConfigGenerator) UpdateClientConfigFile(ctx context.Context, cli
 // RegenerateAllClientConfigs regenerates configs for all clients of an interface
 // Call this when interface settings change (e.g., server address, cipher)
 func (g *OpenVPNConfigGenerator) RegenerateAllClientConfigs(ctx context.Context, interfaceID int) error {
-	query := `SELECT id FROM openvpn_clients WHERE interface_id = $1 AND certificate_revoked = false`
-
-	rows, err := g.db.QueryContext(ctx, query, interfaceID)
+	rows, err := repository.NewOpenVPNConfigGenSQL(g.db).ListOpenVPNClientIDsForRegenRows(ctx, interfaceID)
 	if err != nil {
 		return fmt.Errorf("failed to query clients: %w", err)
 	}
