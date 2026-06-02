@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -89,14 +90,8 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 		if subnetsJSON == nil {
 			subnetsJSON = []byte("[]")
 		}
-		_, dbErr := g.dbManager.GetDB().ExecContext(context.Background(), `
-			INSERT INTO agent_configurations (agent_id, awg_capable, is_container, local_subnets)
-			VALUES ($1, $2, $3, $4::jsonb)
-			ON CONFLICT (agent_id) DO UPDATE SET
-				awg_capable = EXCLUDED.awg_capable,
-				is_container = EXCLUDED.is_container,
-				local_subnets = EXCLUDED.local_subnets
-		`, agentID, awgCapable, isContainer, string(subnetsJSON))
+		dbErr := repository.NewWebsocketAuthSQL(g.dbManager.GetDB()).UpsertAgentCapabilities(context.Background(),
+			agentID, awgCapable, isContainer, string(subnetsJSON))
 		if dbErr != nil {
 			logger.Warning("Failed to persist agent capability/subnets for %s: %v", agentID, dbErr)
 		}
@@ -241,24 +236,8 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 	var overlayVethPrefixLength int
 	var dnsEnforcementMode, dnsIPv4Primary, dnsIPv6Primary string
 
-	query := `
-		SELECT
-			COALESCE(metrics_collection_interval, '2s'),
-			COALESCE(vpn_monitor_interval, '2s'),
-			COALESCE(crowdsec_report_interval, '5m'),
-			COALESCE(firewall_drift_check_interval, '30s'),
-			COALESCE(vpn_traffic_metrics_interval, '30s'),
-			COALESCE(overlay_health_check_interval, '1m'),
-			COALESCE(overlay_veth_base_subnet::text, '10.200.0.0/16'),
-			COALESCE(overlay_veth_prefix_length, 30),
-			COALESCE(dns_enforcement_mode, 'off'),
-			COALESCE(dns_ipv4_primary, ''),
-			COALESCE(dns_ipv6_primary, '')
-		FROM agent_configurations
-		WHERE agent_id = $1
-	`
-
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, agent.ID).Scan(
+	err := repository.NewWebsocketAuthSQL(g.dbManager.GetDB()).
+		GetAgentSystemConfigRow(context.Background(), agent.ID).Scan(
 		&metricsInterval,
 		&vpnMonitorInterval,
 		&crowdsecInterval,
@@ -338,11 +317,8 @@ func (g *Gateway) getDNSNetworksForAgent(agentID string) []string {
 
 	// Read existing DNS server configuration from agent_configurations
 	var dnsPrimary, dnsSecondary sql.NullString
-	err := db.QueryRowContext(context.Background(), `
-		SELECT dns_ipv4_primary, dns_ipv4_secondary
-		FROM agent_configurations
-		WHERE agent_id = $1
-	`, agentID).Scan(&dnsPrimary, &dnsSecondary)
+	err := repository.NewWebsocketAuthSQL(db).
+		GetAgentDNSServersRow(context.Background(), agentID).Scan(&dnsPrimary, &dnsSecondary)
 
 	if err != nil {
 		logger.Warning("Failed to query DNS servers for agent %s: %v", agentID, err)
@@ -417,17 +393,7 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 
 	// Query all VPN exit points (overlay_providers) for this agent
 	// COALESCE on overlay_autostart: NULL or false in legacy data defaults to true for VPN exits
-	rows, err := db.QueryContext(context.Background(), `
-		SELECT p.id, p.peer_name, p.interface_id, COALESCE(p.overlay_autostart, true),
-		       p.public_key, p.endpoint, p.allowed_ips, p.persistent_keepalive,
-		       p.preshared_key_encrypted, p.private_key_encrypted,
-		       p.overlay_veth_subnet::text, COALESCE(p.wg_interface_ip, '')
-		FROM wireguard_peers p
-		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		ORDER BY p.peer_name
-	`, agent.ID)
+	rows, err := repository.NewWebsocketAuthSQL(db).ListAgentOverlayProviderPeersRows(context.Background(), agent.ID)
 
 	if err != nil {
 		logger.Error("Failed to query overlay config for agent %s: %v", agent.ID, err)
@@ -550,15 +516,7 @@ func (g *Gateway) sendOpenVPNOverlayExitsToAgent(agent *AgentConnection) {
 	}
 
 	// Query all OpenVPN overlay exits for this agent (via provider)
-	rows, err := db.QueryContext(context.Background(), `
-		SELECT e.id, e.exit_name, e.provider_id, e.autostart, e.config_hash,
-		       p.use_dco
-		FROM openvpn_overlay_exits e
-		INNER JOIN openvpn_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		  AND (e.autostart = true OR e.is_active = true)
-		ORDER BY e.exit_name
-	`, agent.ID)
+	rows, err := repository.NewWebsocketAuthSQL(db).ListAgentOpenVPNOverlayExitsRows(context.Background(), agent.ID)
 
 	if err != nil {
 		logger.Error("Failed to query OpenVPN overlay exits for agent %s: %v", agent.ID, err)
