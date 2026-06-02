@@ -169,3 +169,26 @@ iOS is more locked-down than Android; these are real platform constraints, not m
 - **Per-app VPN** — not offered (Apple restricts per-app VPN to MDM-managed devices). Use split-tunnel bypass CIDRs on pools instead.
 
 Everything else — multi-protocol, pools, on-demand network rules, DNS override (WG/AWG/OVPN), encrypted cross-platform backup, IPv6 leak killswitch — is at parity with the Android and Desktop clients.
+
+---
+
+## Version Compatibility
+
+| Privycs VPN iOS Version | Min iOS / iPadOS | Devices | Distribution |
+|-------------------------|------------------|---------|--------------|
+| v1.0.8-beta.x | iOS / iPadOS 17 | iPhone, iPad | TestFlight (App Store pending) |
+
+Older iOS versions (below 17) are not supported due to the SwiftUI and NetworkExtension features the app relies on.
+
+---
+
+## What's New
+
+The iOS client is in **TestFlight beta** (version space `v1.0.8-beta.x`). It shares its protocol engines, wire formats and encrypted-backup schema with the Android and Desktop clients, so configs and backups move between all three. Recent builds:
+
+- **v1.0.8-beta.15** — **Reliability pass from device testing.** Tunnel-health no longer gets stuck on "Recovering": live tunnel traffic now counts as a healthy signal on its own, so an unreachable or mis-typed health-probe target can't drag an actively-working tunnel down; the ping target is saved as you type (not only on Return) and any accidental `:port` is stripped. **Backup restore** now re-applies everything in the file and reports the real totals — it previously said "Restored 0" when the data was already on the device. The **Connect-screen target picker** shows *all* of a connection's protocols (brand logos), not just the active one. The **Logs** screen loads instantly again (it now reads off the main thread and shows the newest entries with a "Load earlier entries" button) — a large log used to freeze the view. Each config on the **Configs** screen gets an explicit delete (×). The gateway-download list shows the interface **and** the assigned VPN IP, connection names are derived from the filename exactly like Android, and the "Gateway configured" status label is now translated.
+- **v1.0.8-beta.14** — **Full localization — the app speaks 6 languages.** English, German, Spanish, French, Italian and Portuguese, switchable inside the app under *Settings → Language* and applied instantly across the whole UI **including the bottom tab bar**, no restart. Translations are taken from the Android app for a 1:1 match. Also: the **Configs** screen now shows one badge per config with its server (the ×N grouped count lives on the Connect screen), the Connect screen was tightened so the tunnel-health pill is visible without scrolling, and tunnel-health is now foreground-accurate (no false "degraded" after the app was in the background).
+- **v1.0.8-beta.13** — **Connect-screen polish.** The connection/pool picker at the top is always usable — even while connected — and switching target now disconnects the old and connects the new in one step. Protocol pills appear only for a standard connection with more than one protocol (never for a pool, which has its own card). The endpoint detail reads `host:port`, pills are logo-only in their brand colour, the failover-order list shows the protocol logos, *Settings → Version* shows the build number, and the **Kill Switch** is now a real toggle.
+- **v1.0.8-beta.12** — **Feature-parity batch.** Added the Tunnel-Health settings (mode / target / interval / threshold), a re-orderable Protocol-Failover order, manual **Pause / Resume**, a DNS preset picker with a "Test DNS" button (global / per-connection / per-pool), in-app Help that renders the live guide, and the **"Create a VPN pool"** entry in the Add tab.
+- **v1.0.8-beta.11** — **First full-feature TestFlight build.** Multi-protocol (AmneziaWG / WireGuard / OpenVPN / IPSec) with AmneziaWG built in, VPN pools with rotation and geo-nearest selection, On-Demand & Network Rules with per-SSID/BSSID matching, encrypted cross-platform backup, the always-on IPv6-leak killswitch, gateway pull and QR import.
+- **v1.0.8-beta.1** — Initial TestFlight beta: SwiftUI app on Apple's NetworkExtension, the four protocols, file/QR import and the connection/pool model.
