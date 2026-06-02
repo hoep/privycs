@@ -4,7 +4,28 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.1.3 (2026-06-02) -- Current Release
+## v0.9.1.4 (2026-06-02) -- Current Release
+
+### Fixed: OpenVPN-shielded clients lacked periodic IPv6 return-route self-heal
+
+Follow-up to v0.9.1.3. OpenVPN was the only shielded protocol without a
+periodic self-heal for its exit-namespace IPv6 return routes. They were
+set at boot (`ReconcileOVNIPv6ReturnRoutes`, startup-only) and per-connect
+(cross-protocol Step 4a), but the 5-min `RefreshAllNamespaceReturnRoutes`
+did not cover them — `getVPNIPv6Subnets` enumerated only wg/awg + the
+IPSec pool, never OpenVPN `tun` `/64`s. So a lost OpenVPN v6 return route
+stayed missing until the next agent restart, while wg/awg/IPSec healed
+every 5 min.
+
+Fix: `getVPNIPv6Subnets` now also enumerates OpenVPN `tun` `/64` prefixes
+(via existing `discoverOpenVPNTunIPv6Prefixes`); the 5-min reconciler
+re-installs them idempotently (`ip route replace`, never `del`). All four
+shielded protocols (wg/awg/OpenVPN/IPSec) now at parity across boot,
+per-connect, and periodic self-heal.
+
+---
+
+## v0.9.1.3 (2026-06-02)
 
 ### Fixed: AmneziaWG-shielded clients had no IPv6 over the privacy-overlay exit
 

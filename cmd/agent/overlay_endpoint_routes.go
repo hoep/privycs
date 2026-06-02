@@ -589,8 +589,9 @@ func (m *OverlayStartupManager) getVPNIPv4Subnets() []string {
 }
 
 // getVPNIPv6Subnets returns IPv6 subnets of all VPN client interfaces on this
-// agent: WireGuard (wg*) interfaces in main netns and IPSec VIP pools (via
-// swanctl). These are the subnets overlay namespaces need return routes for.
+// agent: WireGuard/AmneziaWG (wg*/awg*) interfaces in main netns, IPSec VIP
+// pools (via swanctl), and OpenVPN (tun*) /64 prefixes. These are the subnets
+// overlay namespaces need return routes for, across all four protocols.
 //
 // Mirror of getVPNIPv4Subnets. IPSec has no kernel interface (xfrm-based), so
 // its IPv6 VIP pool must be read from swanctl. Without this, overlay namespaces
@@ -650,6 +651,25 @@ func (m *OverlayStartupManager) getVPNIPv6Subnets() []string {
 			if !seen[subnet] {
 				seen[subnet] = true
 				subnets = append(subnets, subnet)
+			}
+		}
+	}
+
+	// Phase 3: OpenVPN tun* IPv6 /64 prefixes. Without this, the periodic
+	// RefreshAllNamespaceReturnRoutes never self-heals OpenVPN v6 return
+	// routes -- Phase 1 enumerates only wg/awg, Phase 2 only the IPSec pool,
+	// and ReconcileOVNIPv6ReturnRoutes runs once at startup (no ticker). So an
+	// OpenVPN v6 return route lost mid-run (e.g. namespace rebuilt by health
+	// recovery without the gateway re-emitting the cross-protocol command)
+	// previously stayed missing until the next agent restart. Adding the tun
+	// prefixes here brings OpenVPN to parity with wg/awg/IPSec: the existing
+	// 5-minute reconciler now re-installs them idempotently (ip route replace,
+	// never del). discoverOpenVPNTunIPv6Prefixes already returns /64 prefixes.
+	if m.agent != nil {
+		for _, prefix := range m.agent.discoverOpenVPNTunIPv6Prefixes() {
+			if !seen[prefix] {
+				seen[prefix] = true
+				subnets = append(subnets, prefix)
 			}
 		}
 	}

@@ -4,7 +4,33 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.1.3 (2026-06-02) -- Current Release
+## v0.9.1.4 (2026-06-02) -- Current Release
+
+### Fixed: OpenVPN-shielded clients lacked periodic IPv6 return-route self-heal
+
+Follow-up to v0.9.1.3. After the AmneziaWG IPv6 fix, an audit of the
+other shielded protocols found OpenVPN was the only one without a
+periodic self-heal for its exit-namespace IPv6 return routes. OpenVPN v6
+return routes were installed at boot (`ReconcileOVNIPv6ReturnRoutes`,
+startup-only) and per-connect (cross-protocol Step 4a), but the
+5-minute `RefreshAllNamespaceReturnRoutes` reconciler did not cover
+them: `getVPNIPv6Subnets` enumerated only WireGuard/AmneziaWG interfaces
+plus the IPSec VIP pool, never the OpenVPN `tun` `/64`s. So an OpenVPN v6
+return route lost mid-run (e.g. a namespace rebuilt by health recovery
+without the gateway re-emitting the cross-protocol command) stayed
+missing until the next agent restart, while WireGuard/AmneziaWG/IPSec
+self-healed every 5 minutes.
+
+Fix: `getVPNIPv6Subnets` now also enumerates OpenVPN `tun` `/64` prefixes
+(via the existing `discoverOpenVPNTunIPv6Prefixes`), so the existing
+5-minute reconciler re-installs them idempotently (`ip route replace`,
+never `del`). This brings all four shielded protocols
+(WireGuard/AmneziaWG/OpenVPN/IPSec) to parity across the three layers:
+boot startup, per-connect provisioning, and periodic self-heal.
+
+---
+
+## v0.9.1.3 (2026-06-02)
 
 ### Fixed: AmneziaWG-shielded clients had no IPv6 over the privacy-overlay exit
 
