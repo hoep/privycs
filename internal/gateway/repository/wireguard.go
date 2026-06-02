@@ -666,6 +666,20 @@ type WireGuardRepository interface {
 	// opaque -- encryption happens in the handler, never here.
 	InsertPeerWithObfuscationRow(ctx context.Context, interfaceID int, publicKey, peerName, presharedKeyEncrypted, allowedIPs string, persistentKeepalive int, peerType, privateKeyEncrypted, encryptionMethod string, obfuscationOverrides interface{}) *sql.Row
 
+	// InsertClonedPeerRow inserts a fully-populated wireguard_peers row (20
+	// columns) for the clone/move flow and returns the RETURNING id
+	// (Pattern-D). 18 values variadic; the encrypted key blobs are opaque.
+	// Distinct from the enrollment/create inserts, which carry fewer columns.
+	InsertClonedPeerRow(ctx context.Context, args ...interface{}) *sql.Row
+
+	// ClearPeerOverlayVethSubnet NULLs overlay_veth_subnet on a peer -- the
+	// OverlaySubnetAllocator release path.
+	ClearPeerOverlayVethSubnet(ctx context.Context, peerID int) error
+
+	// GetPeerOverlayVethSubnetRow returns overlay_veth_subnet::text for a peer
+	// (Pattern-D row-handoff; caller scans a sql.NullString).
+	GetPeerOverlayVethSubnetRow(ctx context.Context, peerID int) *sql.Row
+
 	// UpdatePeerEnrollmentMetadata sets connected_ip + last_seen_ip
 	// + server_networks on a newly-enrolled peer row. SQL preserves
 	// the COALESCE(NULLIF(...), col) pattern so a blank input does

@@ -331,10 +331,8 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 
 	// AGENT-FIRST: Deploy to agent. obfuscation_enabled lookup matches
 	// the peer_clone_move_service equivalent — see comment there.
-	var targetObfEnabled bool
-	_ = g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
-		target.ID).Scan(&targetObfEnabled)
+	targetObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).
+		IsInterfaceObfuscationEnabled(ctx, target.ID)
 
 	peerAddPayload := map[string]interface{}{
 		"interface_name":       target.InterfaceName,
@@ -375,14 +373,7 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 	}
 
 	var newPeerID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_peers
-			(interface_id, public_key, peer_name, private_key_encrypted, preshared_key_encrypted,
-			 encryption_method, endpoint, allowed_ips, persistent_keepalive,
-			 peer_type, user_id, country_code, wg_interface_ip, peer_networks, server_networks,
-			 network_namespace, overlay_autostart, obfuscation_overrides, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-		RETURNING id`,
+	err = repository.NewWireGuardSQL(db).InsertClonedPeerRow(ctx,
 		target.ID, src.PublicKey, src.PeerName, newPrivKeyEnc, newPSKEnc,
 		src.EncryptionMethod, src.Endpoint, overrideAllowedIPs, src.PersistentKeepalive,
 		src.PeerType, src.UserID, src.CountryCode, overrideWgInterfaceIP, src.PeerNetworks, src.ServerNetworks,

@@ -205,11 +205,7 @@ func (a *OverlaySubnetAllocator) ReleaseSubnet(ctx context.Context, peerID int) 
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	_, err := a.getDB().ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET overlay_veth_subnet = NULL
-		WHERE id = $1
-	`, peerID)
+	err := repository.NewWireGuardSQL(a.getDB()).ClearPeerOverlayVethSubnet(ctx, peerID)
 
 	if err != nil {
 		return fmt.Errorf("failed to release subnet for peer %d: %w", peerID, err)
@@ -222,11 +218,7 @@ func (a *OverlaySubnetAllocator) ReleaseSubnet(ctx context.Context, peerID int) 
 // GetAllocatedSubnet returns the currently allocated subnet for a peer
 func (a *OverlaySubnetAllocator) GetAllocatedSubnet(ctx context.Context, peerID int) (string, error) {
 	var subnet sql.NullString
-	err := a.getDB().QueryRowContext(ctx, `
-		SELECT overlay_veth_subnet::text
-		FROM wireguard_peers
-		WHERE id = $1
-	`, peerID).Scan(&subnet)
+	err := repository.NewWireGuardSQL(a.getDB()).GetPeerOverlayVethSubnetRow(ctx, peerID).Scan(&subnet)
 
 	if err != nil {
 		return "", err

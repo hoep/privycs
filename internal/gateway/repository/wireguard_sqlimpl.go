@@ -1626,6 +1626,40 @@ func (r *WireGuardSQL) InsertPeerWithObfuscationRow(ctx context.Context, interfa
 		obfuscationOverrides)
 }
 
+// InsertClonedPeerRow -- HandlePeerCloneMove clone insert. SQL preserved
+// verbatim (20 columns, 18 values variadic; encrypted key blobs opaque).
+func (r *WireGuardSQL) InsertClonedPeerRow(ctx context.Context, args ...interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO wireguard_peers
+			(interface_id, public_key, peer_name, private_key_encrypted, preshared_key_encrypted,
+			 encryption_method, endpoint, allowed_ips, persistent_keepalive,
+			 peer_type, user_id, country_code, wg_interface_ip, peer_networks, server_networks,
+			 network_namespace, overlay_autostart, obfuscation_overrides, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		RETURNING id`, args...)
+}
+
+// ClearPeerOverlayVethSubnet -- OverlaySubnetAllocator.ReleaseSubnet. SQL
+// preserved verbatim.
+func (r *WireGuardSQL) ClearPeerOverlayVethSubnet(ctx context.Context, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET overlay_veth_subnet = NULL
+		WHERE id = $1
+	`, peerID)
+	return err
+}
+
+// GetPeerOverlayVethSubnetRow -- OverlaySubnetAllocator.GetAllocatedSubnet.
+// SQL preserved verbatim.
+func (r *WireGuardSQL) GetPeerOverlayVethSubnetRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT overlay_veth_subnet::text
+		FROM wireguard_peers
+		WHERE id = $1
+	`, peerID)
+}
+
 // UpdatePeerEnrollmentMetadata migrated from
 // cmd/gateway/connect_enrollment_v2_api.go's HandleConnectEnroll
 // post-IP-detection metadata UPDATE. SQL preserved verbatim
