@@ -383,6 +383,18 @@ func (r *IPSecSQL) GetCertSANSourceRow(ctx context.Context, remoteCertID int) *s
 		WHERE c.remote_cert_id = $1 LIMIT 1`, remoteCertID)
 }
 
+// ClearConnectionVirtualIPs migrated from
+// cmd/gateway/websocket_ipsec_client_connected_handler.go's post-disconnect
+// grace-period cleanup. SQL preserved verbatim (symmetric v4+v6 clear).
+func (r *IPSecSQL) ClearConnectionVirtualIPs(ctx context.Context, connID int) error {
+	_, err := r.db.ExecContext(ctx, `
+			UPDATE ipsec_connections
+			SET virtual_ip = NULL, virtual_ip_ipv6 = NULL, updated_at = NOW()
+			WHERE id = $1 AND is_connected = false
+		`, connID)
+	return err
+}
+
 // InsertConnectionBypassNetwork migrated from
 // cmd/gateway/overlay_client_routing.go's AddPeerBypassNetwork (IPSec
 // branch). SQL preserved verbatim including the enabled=true and

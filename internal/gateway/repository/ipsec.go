@@ -202,6 +202,11 @@ type IPSecRepository interface {
 	// sql.NullString. Both columns are PKI identifiers, never key material.
 	GetCertSANSourceRow(ctx context.Context, remoteCertID int) *sql.Row
 
+	// ClearConnectionVirtualIPs NULLs virtual_ip and virtual_ip_ipv6 on a
+	// disconnected connection (symmetric v4+v6 clear) after the post-
+	// disconnect grace period.
+	ClearConnectionVirtualIPs(ctx context.Context, connID int) error
+
 	// InsertConnectionBypassNetwork creates an ipsec_bypass_networks
 	// row with enabled = true, priority = 100, and the given
 	// network/networkType. ON CONFLICT (connection_id, network,

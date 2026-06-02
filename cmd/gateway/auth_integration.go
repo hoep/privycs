@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // AuthManager manages the authentication system for the gateway
@@ -137,13 +139,7 @@ func (am *AuthManager) invalidateAllSessions(reason string) error {
 		return fmt.Errorf("auth manager not properly initialized")
 	}
 
-	query := `
-		UPDATE user_sessions
-		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
-		WHERE revoked = false
-	`
-
-	result, err := am.authService.getDB().ExecContext(context.Background(), query)
+	result, err := repository.NewAuthSQL(am.authService.getDB()).RevokeAllSessions(context.Background())
 	if err != nil {
 		return fmt.Errorf("failed to invalidate sessions: %w", err)
 	}

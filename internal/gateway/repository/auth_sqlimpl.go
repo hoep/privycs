@@ -151,6 +151,15 @@ func (r *AuthSQL) RevokeAllUserSessions(ctx context.Context, userID string) erro
 	return err
 }
 
+// RevokeAllSessions -- invalidateAllSessions. SQL preserved verbatim.
+func (r *AuthSQL) RevokeAllSessions(ctx context.Context) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE user_sessions
+		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
+		WHERE revoked = false
+	`)
+}
+
 // GetSessionByRefreshTokenRow -- RefreshSession lookup. SQL preserved
 // verbatim (JOIN users, validity guards).
 func (r *AuthSQL) GetSessionByRefreshTokenRow(ctx context.Context, refreshToken string) *sql.Row {

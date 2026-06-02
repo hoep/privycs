@@ -399,11 +399,8 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 			// across pool reuse while v4 rules get pruned — observable
 			// as "v4 internal-bypass breaks after disconnect, v6 still
 			// works against a stale destination".
-			_, dbErr := g.dbManager.GetDB().ExecContext(cleanupCtx, `
-			UPDATE ipsec_connections
-			SET virtual_ip = NULL, virtual_ip_ipv6 = NULL, updated_at = NOW()
-			WHERE id = $1 AND is_connected = false
-		`, capturedConnID)
+			dbErr := repository.NewIPSecSQL(g.dbManager.GetDB()).
+				ClearConnectionVirtualIPs(cleanupCtx, capturedConnID)
 			if dbErr != nil {
 				logger.Error("Failed to clear virtual_ip for connection %d after grace period: %v", capturedConnID, dbErr)
 			}

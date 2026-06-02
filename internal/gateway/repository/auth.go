@@ -44,6 +44,10 @@ type AuthRepository interface {
 	RevokeSession(ctx context.Context, sessionID string) error
 	// RevokeAllUserSessions revokes a user's active sessions.
 	RevokeAllUserSessions(ctx context.Context, userID string) error
+	// RevokeAllSessions revokes every active session (no user filter) and
+	// returns sql.Result so the caller can log the revoked count. Used by the
+	// global invalidate-all-sessions path.
+	RevokeAllSessions(ctx context.Context) (sql.Result, error)
 	// GetSessionByRefreshTokenRow returns the joined session+user
 	// projection for a valid refresh token (Pattern-D).
 	GetSessionByRefreshTokenRow(ctx context.Context, refreshToken string) *sql.Row
