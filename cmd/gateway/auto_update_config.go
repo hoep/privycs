@@ -27,6 +27,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 const autoUpdateConfigKey = "auto_update.config"
@@ -95,9 +97,7 @@ func loadAutoUpdateConfig(ctx context.Context, db *sql.DB) (*AutoUpdateConfig, e
 		return DefaultAutoUpdateConfig(), nil
 	}
 	var configJSON sql.NullString
-	err := db.QueryRowContext(ctx,
-		`SELECT value FROM system_config WHERE key = $1`, autoUpdateConfigKey,
-	).Scan(&configJSON)
+	err := repository.NewSystemConfigKVSQL(db).GetValueRow(ctx, autoUpdateConfigKey).Scan(&configJSON)
 
 	if err == sql.ErrNoRows || !configJSON.Valid || configJSON.String == "" {
 		return DefaultAutoUpdateConfig(), nil
@@ -145,10 +145,5 @@ func saveAutoUpdateConfig(ctx context.Context, db *sql.DB, config *AutoUpdateCon
 	if err != nil {
 		return fmt.Errorf("marshal failed: %w", err)
 	}
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO system_config (key, value, updated_at)
-		VALUES ($1, $2, NOW())
-		ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW()
-	`, autoUpdateConfigKey, string(configJSON))
-	return err
+	return repository.NewSystemConfigKVSQL(db).UpsertValue(ctx, autoUpdateConfigKey, string(configJSON))
 }

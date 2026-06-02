@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ============================================================================
@@ -136,10 +138,7 @@ func applyTwinEnvOverrides(s TwinAutosyncSettings) TwinAutosyncSettings {
 
 func loadTwinAutosyncSettings(ctx context.Context, db *sql.DB) (TwinAutosyncSettings, bool) {
 	var s TwinAutosyncSettings
-	err := db.QueryRowContext(ctx, `
-		SELECT autosync_enabled, backstop_enabled, backstop_interval_min,
-		       event_debounce_s, max_per_tick, delete_confirm_passes
-		FROM twin_autosync_settings WHERE id = 1`).Scan(
+	err := repository.NewTwinAutosyncSQL(db).GetSettingsRow(ctx).Scan(
 		&s.AutosyncEnabled, &s.BackstopEnabled, &s.BackstopIntervalMin,
 		&s.EventDebounceS, &s.MaxPerTick, &s.DeleteConfirmPasses)
 	if err != nil {
@@ -152,19 +151,7 @@ func loadTwinAutosyncSettings(ctx context.Context, db *sql.DB) (TwinAutosyncSett
 // the cache so the change takes effect within one read.
 func saveTwinAutosyncSettings(ctx context.Context, db *sql.DB, s TwinAutosyncSettings) error {
 	s = s.clamped()
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO twin_autosync_settings
-		    (id, autosync_enabled, backstop_enabled, backstop_interval_min,
-		     event_debounce_s, max_per_tick, delete_confirm_passes, updated_at)
-		VALUES (1, $1, $2, $3, $4, $5, $6, now())
-		ON CONFLICT (id) DO UPDATE SET
-		    autosync_enabled      = EXCLUDED.autosync_enabled,
-		    backstop_enabled      = EXCLUDED.backstop_enabled,
-		    backstop_interval_min = EXCLUDED.backstop_interval_min,
-		    event_debounce_s      = EXCLUDED.event_debounce_s,
-		    max_per_tick          = EXCLUDED.max_per_tick,
-		    delete_confirm_passes = EXCLUDED.delete_confirm_passes,
-		    updated_at            = now()`,
+	err := repository.NewTwinAutosyncSQL(db).UpsertSettings(ctx,
 		s.AutosyncEnabled, s.BackstopEnabled, s.BackstopIntervalMin,
 		s.EventDebounceS, s.MaxPerTick, s.DeleteConfirmPasses)
 	if err == nil {
