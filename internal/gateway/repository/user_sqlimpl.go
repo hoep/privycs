@@ -202,3 +202,14 @@ func (r *UserSQL) UnlockExpiredAccounts(ctx context.Context) (sql.Result, error)
 		  AND locked_until < CURRENT_TIMESTAMP
 	`)
 }
+
+// ActiveUserExists -- HandleCreateAPIKey admin target-user validation. SQL
+// preserved verbatim.
+func (r *UserSQL) ActiveUserExists(ctx context.Context, userID string) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM users WHERE id = $1 AND is_active = true)`,
+		userID,
+	).Scan(&exists)
+	return exists, err
+}

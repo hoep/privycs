@@ -83,4 +83,8 @@ type UserRepository interface {
 	// UnlockExpiredAccounts clears failed_attempts/locked_until for accounts
 	// whose lockout has elapsed; returns sql.Result for the count.
 	UnlockExpiredAccounts(ctx context.Context) (sql.Result, error)
+
+	// ActiveUserExists reports whether an active user with the given id
+	// exists -- the admin API-key target-user validation.
+	ActiveUserExists(ctx context.Context, userID string) (bool, error)
 }

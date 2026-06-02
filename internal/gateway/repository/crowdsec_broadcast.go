@@ -22,4 +22,9 @@ type CrowdSecBroadcastRepository interface {
 	// CountActiveBansRow returns the count of non-expired crowdsec_decisions
 	// (Pattern-D).
 	CountActiveBansRow(ctx context.Context) *sql.Row
+
+	// CountActiveBansForAgentRow returns the count of non-expired
+	// crowdsec_decisions scoped to one agent (Pattern-D) -- the real-time
+	// active-bans recalculation in the admin stats endpoint.
+	CountActiveBansForAgentRow(ctx context.Context, agentID string) *sql.Row
 }

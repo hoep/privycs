@@ -37,3 +37,12 @@ func (r *CrowdSecBroadcastSQL) ListActiveAgentIDsRows(ctx context.Context) (*sql
 func (r *CrowdSecBroadcastSQL) CountActiveBansRow(ctx context.Context) *sql.Row {
 	return r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM crowdsec_decisions WHERE is_active = true AND (expires_at IS NULL OR expires_at > NOW())`)
 }
+
+// CountActiveBansForAgentRow -- crowdsec admin stats per-agent recalculation.
+// SQL preserved verbatim.
+func (r *CrowdSecBroadcastSQL) CountActiveBansForAgentRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM crowdsec_decisions
+	          WHERE agent_id = $1
+	          AND is_active = true
+	          AND (expires_at IS NULL OR expires_at > NOW())`, agentID)
+}
