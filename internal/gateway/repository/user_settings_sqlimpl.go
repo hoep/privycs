@@ -130,3 +130,19 @@ func (r *UserSettingsSQL) CallUpdateUserSettingsFunc(ctx context.Context, userID
 		"SELECT update_user_settings($1, $2)", userID, updatesJSON).Scan(&success)
 	return success, err
 }
+
+// GetTelegramConfigRow -- TelegramService.getUserConfig. SQL preserved
+// verbatim (encrypted bot token handed back opaque).
+func (r *UserSettingsSQL) GetTelegramConfigRow(ctx context.Context, userID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(telegram_enabled, false), telegram_chat_id, telegram_bot_token_encrypted, telegram_notifications
+		FROM user_settings WHERE user_id = $1`, userID)
+}
+
+// GetWebhookConfigRow -- WebhookService.getUserConfig. SQL preserved verbatim
+// (webhook secret handed back opaque).
+func (r *UserSettingsSQL) GetWebhookConfigRow(ctx context.Context, userID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(webhook_enabled, false), webhook_url, webhook_secret, webhook_notifications
+		FROM user_settings WHERE user_id = $1`, userID)
+}

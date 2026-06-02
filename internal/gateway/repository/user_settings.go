@@ -34,4 +34,15 @@ type UserSettingsRepository interface {
 	// CallUpdateUserSettingsFunc invokes the update_user_settings(jsonb)
 	// DB function for the PATCH path and returns its boolean result.
 	CallUpdateUserSettingsFunc(ctx context.Context, userID string, updatesJSON []byte) (bool, error)
+
+	// GetTelegramConfigRow returns (telegram_enabled, chat_id,
+	// bot_token_encrypted, notifications_json) for a user. Pattern-D
+	// row-handoff: the encrypted bot token stays an opaque blob -- the
+	// service layer decrypts it, never the repository.
+	GetTelegramConfigRow(ctx context.Context, userID string) *sql.Row
+
+	// GetWebhookConfigRow returns (webhook_enabled, url, secret,
+	// notifications_json) for a user. Pattern-D row-handoff: the webhook
+	// secret stays opaque to the repository.
+	GetWebhookConfigRow(ctx context.Context, userID string) *sql.Row
 }

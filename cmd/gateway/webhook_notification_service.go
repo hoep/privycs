@@ -12,6 +12,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // WebhookService sends notifications via generic HTTP webhooks
@@ -105,14 +107,12 @@ func (s *WebhookService) SendNotification(ctx context.Context, userID string, ev
 
 // getUserConfig reads webhook config for a user
 func (s *WebhookService) getUserConfig(userID string) (*WebhookConfig, error) {
-	db := s.getDB()
 	var enabled bool
 	var webhookURL, secret sql.NullString
 	var notifJSON []byte
 
-	err := db.QueryRowContext(context.Background(), `
-		SELECT COALESCE(webhook_enabled, false), webhook_url, webhook_secret, webhook_notifications
-		FROM user_settings WHERE user_id = $1`, userID).Scan(&enabled, &webhookURL, &secret, &notifJSON)
+	err := repository.NewUserSettingsSQL(s.getDB()).
+		GetWebhookConfigRow(context.Background(), userID).Scan(&enabled, &webhookURL, &secret, &notifJSON)
 	if err != nil {
 		return nil, err
 	}
