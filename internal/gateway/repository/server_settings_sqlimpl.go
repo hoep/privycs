@@ -229,3 +229,26 @@ func (r *ServerSettingsSQL) UpdateBackupScheduleField(ctx context.Context, colum
 	_, err := r.db.ExecContext(ctx, q, value)
 	return err
 }
+
+// GetBackupSchedulerConfigRow -- BackupScheduler.readConfig. SQL preserved
+// verbatim.
+func (r *ServerSettingsSQL) GetBackupSchedulerConfigRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT backup_automatic_backups,
+			COALESCE(backup_retention_db, backup_retention, '30'),
+			COALESCE(backup_retention_gateway, backup_retention, '30'),
+			COALESCE(backup_retention_agents, backup_retention, '30'),
+			backup_location,
+			backup_schedule_hour, backup_schedule_minute,
+			backup_include_db, backup_include_gateway, backup_include_agents
+		FROM server_settings WHERE id = 1`)
+}
+
+// SetBackupLastRunStatus -- BackupScheduler.updateStatus. SQL preserved
+// verbatim.
+func (r *ServerSettingsSQL) SetBackupLastRunStatus(ctx context.Context, status, errMsg string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE server_settings SET backup_last_run = NOW(), backup_last_status = $1, backup_last_error = $2 WHERE id = 1`,
+		status, errMsg)
+	return err
+}

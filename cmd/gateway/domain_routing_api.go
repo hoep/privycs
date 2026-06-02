@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -453,8 +454,8 @@ func (g *Gateway) HandleRemoveDomainRoutingRule(w http.ResponseWriter, r *http.R
 
 	// Get rule's group to find agentID for sync
 	var groupID int
-	err = g.dbManager.GetDB().QueryRowContext(ctx,
-		"SELECT group_id FROM domain_routing_rules WHERE id = $1", ruleID).Scan(&groupID)
+	err = repository.NewDomainRoutingSyncSQL(g.dbManager.GetDB()).
+		GetGroupIDByRuleRow(ctx, ruleID).Scan(&groupID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Rule not found", nil)
 		return
@@ -1050,18 +1051,8 @@ func (g *Gateway) handleDomainRoutingLearnedIPs(agent *AgentConnection, msg Gate
 		// currently in the ipset (e.g. after restart when ipsets are still filling up).
 		// Uses jsonb set-union: existing IPs + new IPs, deduplicated.
 		ipsJSON, _ := json.Marshal(ips)
-		_, err := db.ExecContext(context.Background(), `
-			UPDATE domain_routing_groups
-			SET learned_ips = (
-				SELECT jsonb_agg(DISTINCT val)
-				FROM (
-					SELECT val FROM jsonb_array_elements_text(COALESCE(learned_ips, '[]'::jsonb)) AS val
-					UNION
-					SELECT val FROM jsonb_array_elements_text($1::jsonb) AS val
-				) combined
-			)
-			WHERE id = $2 AND agent_id = $3`,
-			string(ipsJSON), groupID, agent.ID)
+		err := repository.NewDomainRoutingSyncSQL(db).
+			UpdateLearnedIPsUnion(context.Background(), string(ipsJSON), groupID, agent.ID)
 		if err != nil {
 			logger.Warning("Failed to store learned IPs for group %d: %v", groupID, err)
 		}

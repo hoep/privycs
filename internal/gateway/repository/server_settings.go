@@ -82,4 +82,14 @@ type ServerSettingsRepository interface {
 	// UpdateBackupScheduleField patches one backup-schedule column of the
 	// id=1 row (validated against backupScheduleUpdatableColumns).
 	UpdateBackupScheduleField(ctx context.Context, column string, value interface{}) error
+
+	// GetBackupSchedulerConfigRow returns the 10-col runtime config the
+	// BackupScheduler worker reads (automatic-backups flag, per-target
+	// retention COALESCEd, location, schedule hour/minute, include flags).
+	// Pattern-D row-handoff. Distinct from GetBackupScheduleRow (the 13-col
+	// API projection).
+	GetBackupSchedulerConfigRow(ctx context.Context) *sql.Row
+	// SetBackupLastRunStatus stamps backup_last_run = NOW() and writes the
+	// last status + error on the id=1 row (BackupScheduler.updateStatus).
+	SetBackupLastRunStatus(ctx context.Context, status, errMsg string) error
 }
