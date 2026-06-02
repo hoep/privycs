@@ -2440,3 +2440,33 @@ func (r *IPSecSQL) ListEAPUserSecretsRows(ctx context.Context, interfaceID int) 
 		`SELECT id, COALESCE(password_encrypted, '')
 		   FROM ipsec_eap_users WHERE interface_id = $1`, interfaceID)
 }
+
+// GetCAAgentIDRow -- ipsecAgentIDForCA. SQL preserved verbatim.
+func (r *IPSecSQL) GetCAAgentIDRow(ctx context.Context, caID int) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT agent_id FROM ipsec_certificate_authorities WHERE id = $1`, caID)
+}
+
+// ListCAEncryptedKeysRows -- migrateIPSecKeysToEncrypted CA scan. SQL preserved
+// verbatim.
+func (r *IPSecSQL) ListCAEncryptedKeysRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx,
+		`SELECT id, agent_id, COALESCE(ca_key_encrypted, '') FROM ipsec_certificate_authorities`)
+}
+
+// SetCAEncryptedKey -- migrateIPSecKeysToEncrypted CA write-back. SQL preserved
+// verbatim.
+func (r *IPSecSQL) SetCAEncryptedKey(ctx context.Context, encryptedKey string, caID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_certificate_authorities SET ca_key_encrypted = $1 WHERE id = $2`, encryptedKey, caID)
+	return err
+}
+
+// ListCertEncryptedKeysRows -- migrateIPSecKeysToEncrypted certificate scan. SQL
+// preserved verbatim.
+func (r *IPSecSQL) ListCertEncryptedKeysRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT c.id, ca.agent_id, COALESCE(c.private_key_encrypted, '')
+		FROM ipsec_certificates c
+		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id`)
+}

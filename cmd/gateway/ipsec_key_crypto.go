@@ -75,8 +75,7 @@ func (g *Gateway) reEncryptIPSecKey(srcAgentID, targetAgentID, stored string) (s
 func (g *Gateway) ipsecAgentIDForCA(ctx context.Context, db *sql.DB, caID int) string {
 	var agentID string
 	if db != nil {
-		_ = db.QueryRowContext(ctx,
-			`SELECT agent_id FROM ipsec_certificate_authorities WHERE id = $1`, caID).Scan(&agentID)
+		_ = repository.NewIPSecSQL(db).GetCAAgentIDRow(ctx, caID).Scan(&agentID)
 	}
 	return agentID
 }
@@ -97,8 +96,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 	}
 
 	caCount := 0
-	if rows, err := db.QueryContext(ctx,
-		`SELECT id, agent_id, COALESCE(ca_key_encrypted, '') FROM ipsec_certificate_authorities`); err == nil {
+	if rows, err := repository.NewIPSecSQL(db).ListCAEncryptedKeysRows(ctx); err == nil {
 		var list []row
 		for rows.Next() {
 			var x row
@@ -116,18 +114,14 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 				logger.Warning("[IPSecKeyMigrate] CA %d (agent %s) encrypt skipped: %v", x.id, x.agent, e)
 				continue
 			}
-			if _, e := db.ExecContext(ctx,
-				`UPDATE ipsec_certificate_authorities SET ca_key_encrypted = $1 WHERE id = $2`, enc, x.id); e == nil {
+			if e := repository.NewIPSecSQL(db).SetCAEncryptedKey(ctx, enc, x.id); e == nil {
 				caCount++
 			}
 		}
 	}
 
 	certCount := 0
-	if rows, err := db.QueryContext(ctx, `
-		SELECT c.id, ca.agent_id, COALESCE(c.private_key_encrypted, '')
-		FROM ipsec_certificates c
-		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id`); err == nil {
+	if rows, err := repository.NewIPSecSQL(db).ListCertEncryptedKeysRows(ctx); err == nil {
 		var list []row
 		for rows.Next() {
 			var x row

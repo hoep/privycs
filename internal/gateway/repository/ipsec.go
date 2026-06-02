@@ -53,6 +53,22 @@ type IPSecRepository interface {
 	// does NOT encrypt, it only persists the blob the caller hands it.
 	SetCertificateEncryptedPrivateKey(ctx context.Context, certID int, encryptedKey string) error
 
+	// GetCAAgentIDRow returns the owning agent_id of a CA by id (ipsec_certificates
+	// has no agent_id; it is resolved through ca_id). Pattern-D row-handoff.
+	GetCAAgentIDRow(ctx context.Context, caID int) *sql.Row
+	// ListCAEncryptedKeysRows returns (id, agent_id, COALESCE(ca_key_encrypted,''))
+	// for every CA -- the at-rest envelope migration's CA scan. The encrypted blob
+	// stays opaque (the migration decides re-encryption). Pattern-D row-handoff.
+	ListCAEncryptedKeysRows(ctx context.Context) (*sql.Rows, error)
+	// SetCAEncryptedKey writes a pre-encrypted ca_key_encrypted blob by CA id. Like
+	// SetCertificateEncryptedPrivateKey, encryption stays upstream -- this only
+	// persists the blob.
+	SetCAEncryptedKey(ctx context.Context, encryptedKey string, caID int) error
+	// ListCertEncryptedKeysRows returns (cert id, owning agent_id,
+	// COALESCE(private_key_encrypted,'')) joining ipsec_certificates to its CA --
+	// the at-rest envelope migration's certificate scan. Pattern-D row-handoff.
+	ListCertEncryptedKeysRows(ctx context.Context) (*sql.Rows, error)
+
 	// AssignInterfacePKIRefs atomically updates an ipsec_interfaces row's
 	// ca_id, local_cert_id (with NULLIF(0)), and local_id. Used during
 	// twin/clone migrations (peer_clone_move_ipsec_pki.go). The localID
