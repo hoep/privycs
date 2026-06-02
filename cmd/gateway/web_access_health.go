@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // WebAccessHealthChecker performs periodic health checks on all web access resources
@@ -94,10 +96,8 @@ func (hc *WebAccessHealthChecker) recordHealthHistory(ctx context.Context, resou
 	if hc.db == nil {
 		return
 	}
-	_, err := hc.db.ExecContext(ctx, `
-		INSERT INTO web_access_health_history (resource_id, status, response_ms, error_message)
-		VALUES ($1, $2, $3, $4)
-	`, resourceID, status, responseMs, errMsg)
+	err := repository.NewWebAccessHealthSQL(hc.db).
+		InsertHealthHistory(ctx, resourceID, status, responseMs, errMsg)
 	if err != nil {
 		logger.Info("[WebAccess] Failed to record health history: %v", err)
 	}

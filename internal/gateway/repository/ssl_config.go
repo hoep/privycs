@@ -21,4 +21,10 @@ type SSLConfigRepository interface {
 	// UpsertSSLConfigRow inserts-or-updates a domain's SSL config and returns
 	// its id (Pattern-D RETURNING; 8 values variadic).
 	UpsertSSLConfigRow(ctx context.Context, args ...interface{}) *sql.Row
+
+	// GetSSLDNSConfigByDomainRow returns the trimmed (email, dns_provider,
+	// dns_credentials) projection for an active domain -- the cert-issuance
+	// DNS-challenge handler. Pattern-D row-handoff; dns_credentials stays raw
+	// JSON. Distinct from GetSSLConfigByDomainRow's full 16-column projection.
+	GetSSLDNSConfigByDomainRow(ctx context.Context, domain string) *sql.Row
 }

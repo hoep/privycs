@@ -60,3 +60,14 @@ func (r *SSLConfigSQL) UpsertSSLConfigRow(ctx context.Context, args ...interface
 		RETURNING id
 	`, args...)
 }
+
+// GetSSLDNSConfigByDomainRow migrated from
+// cmd/gateway/ssl_certificate_handlers.go's DNS-challenge config load. SQL
+// preserved verbatim (3-column projection).
+func (r *SSLConfigSQL) GetSSLDNSConfigByDomainRow(ctx context.Context, domain string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT email, dns_provider, dns_credentials
+		FROM ssl_configurations
+		WHERE domain = $1 AND is_active = true
+	`, domain)
+}
