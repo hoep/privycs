@@ -45,4 +45,9 @@ type UserSettingsRepository interface {
 	// notifications_json) for a user. Pattern-D row-handoff: the webhook
 	// secret stays opaque to the repository.
 	GetWebhookConfigRow(ctx context.Context, userID string) *sql.Row
+
+	// GetKillSwitch returns COALESCE(kill_switch, false) for a user.
+	GetKillSwitch(ctx context.Context, userID string) (bool, error)
+	// SetKillSwitch writes the kill_switch boolean for a user.
+	SetKillSwitch(ctx context.Context, userID string, enabled bool) error
 }

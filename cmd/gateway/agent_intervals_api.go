@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -32,19 +33,8 @@ func (g *Gateway) handleGetAgentIntervals(w http.ResponseWriter, r *http.Request
 
 	var intervals AgentIntervalsConfig
 
-	query := `
-		SELECT
-			COALESCE(metrics_collection_interval, '2s'),
-			COALESCE(vpn_monitor_interval, '2s'),
-			COALESCE(crowdsec_report_interval, '5m'),
-			COALESCE(firewall_drift_check_interval, '30s'),
-			COALESCE(vpn_traffic_metrics_interval, '30s'),
-			COALESCE(overlay_health_check_interval, '1m')
-		FROM agent_configurations
-		WHERE agent_id = $1
-	`
-
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, agentID).Scan(
+	err := repository.NewAgentIntervalsSQL(g.dbManager.GetDB()).
+		GetAgentIntervalsRow(r.Context(), agentID).Scan(
 		&intervals.MetricsCollectionInterval,
 		&intervals.VPNMonitorInterval,
 		&intervals.CrowdSecReportInterval,
@@ -94,20 +84,7 @@ func (g *Gateway) handleUpdateAgentIntervals(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Update database
-	query := `
-		UPDATE agent_configurations
-		SET
-			metrics_collection_interval = $1,
-			vpn_monitor_interval = $2,
-			crowdsec_report_interval = $3,
-			firewall_drift_check_interval = $4,
-			vpn_traffic_metrics_interval = $5,
-			overlay_health_check_interval = $6,
-			updated_at = NOW()
-		WHERE agent_id = $7
-	`
-
-	result, err := g.dbManager.GetDB().ExecContext(r.Context(), query,
+	result, err := repository.NewAgentIntervalsSQL(g.dbManager.GetDB()).UpdateAgentIntervals(r.Context(),
 		intervals.MetricsCollectionInterval,
 		intervals.VPNMonitorInterval,
 		intervals.CrowdSecReportInterval,

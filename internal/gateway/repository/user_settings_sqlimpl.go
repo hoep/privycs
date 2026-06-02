@@ -146,3 +146,19 @@ func (r *UserSettingsSQL) GetWebhookConfigRow(ctx context.Context, userID string
 		SELECT COALESCE(webhook_enabled, false), webhook_url, webhook_secret, webhook_notifications
 		FROM user_settings WHERE user_id = $1`, userID)
 }
+
+// GetKillSwitch -- KillSwitchHandler read. SQL preserved verbatim.
+func (r *UserSettingsSQL) GetKillSwitch(ctx context.Context, userID string) (bool, error) {
+	var killSwitch bool
+	err := r.db.QueryRowContext(ctx,
+		"SELECT COALESCE(kill_switch, false) FROM user_settings WHERE user_id = $1", userID).Scan(&killSwitch)
+	return killSwitch, err
+}
+
+// SetKillSwitch -- updateKillSwitchSetting. SQL preserved verbatim.
+func (r *UserSettingsSQL) SetKillSwitch(ctx context.Context, userID string, enabled bool) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE user_settings SET kill_switch = $1, updated_at = NOW() WHERE user_id = $2",
+		enabled, userID)
+	return err
+}

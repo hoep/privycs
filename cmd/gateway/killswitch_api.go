@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // KillSwitchHandler handles kill switch API requests
@@ -124,8 +125,7 @@ func (h *KillSwitchHandler) HandleGetKillSwitchStatus(w http.ResponseWriter, r *
 		return
 	}
 
-	var killSwitch bool
-	err := db.QueryRowContext(r.Context(), "SELECT COALESCE(kill_switch, false) FROM user_settings WHERE user_id = $1", userID).Scan(&killSwitch)
+	killSwitch, err := repository.NewUserSettingsSQL(db).GetKillSwitch(r.Context(), userID)
 	if err != nil {
 		// User settings might not exist yet, default to false
 		killSwitch = false
@@ -148,10 +148,7 @@ func (h *KillSwitchHandler) updateKillSwitchSetting(ctx context.Context, userID 
 		return
 	}
 
-	_, err := db.ExecContext(ctx,
-		"UPDATE user_settings SET kill_switch = $1, updated_at = NOW() WHERE user_id = $2",
-		enabled, userID,
-	)
+	err := repository.NewUserSettingsSQL(db).SetKillSwitch(ctx, userID, enabled)
 	if err != nil {
 		logger.Info("[KillSwitch] Failed to update user setting: %v", err)
 	} else {
