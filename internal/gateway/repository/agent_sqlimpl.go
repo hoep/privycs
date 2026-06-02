@@ -105,3 +105,11 @@ func (r *AgentSQL) ListActive(ctx context.Context) ([]ActiveAgent, error) {
 	// that only the caller knows the meaning of).
 	return out, rows.Err()
 }
+
+// CountActiveAgentConfigs -- server_count_broadcast active-agent figure. SQL
+// preserved verbatim.
+func (r *AgentSQL) CountActiveAgentConfigs(ctx context.Context) (int, error) {
+	var totalCount int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_configurations WHERE status = 'active'`).Scan(&totalCount)
+	return totalCount, err
+}

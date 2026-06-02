@@ -62,6 +62,11 @@ type AgentRepository interface {
 	// non-nil slice means "no active agents". Callers must NOT conflate the
 	// two when responding to clients.
 	ListActive(ctx context.Context) ([]ActiveAgent, error)
+
+	// CountActiveAgentConfigs returns the number of agent_configurations rows
+	// whose status is 'active' -- the figure broadcast to the dashboard server
+	// count. Distinct from ListActive, which keys off agents.is_active.
+	CountActiveAgentConfigs(ctx context.Context) (int, error)
 }
 
 // ActiveAgent captures the five columns the cmd/gateway HandleConnectGetGateways
