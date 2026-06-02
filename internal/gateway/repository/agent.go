@@ -73,6 +73,11 @@ type AgentRepository interface {
 	// the agent-manager assembles when pushing config baselines. Pattern-D
 	// row-handoff (caller maps sql.Null* values).
 	GetAgentDNSAndCapabilityRow(ctx context.Context, agentID string) *sql.Row
+
+	// UpdateAgentLastSeenAndVersion stamps last_seen = NOW() and writes the
+	// reported agent_version on the agent's agent_configurations row -- the
+	// message-router liveness/version bump.
+	UpdateAgentLastSeenAndVersion(ctx context.Context, agentID, version string) error
 }
 
 // ActiveAgent captures the five columns the cmd/gateway HandleConnectGetGateways

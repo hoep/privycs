@@ -58,3 +58,22 @@ func TestAgentSQL_GetAgentDNSAndCapabilityRow(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+func TestAgentSQL_UpdateAgentLastSeenAndVersion(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectExec(`(?s)UPDATE agent_configurations\s+SET last_seen = NOW\(\), agent_version = \$2\s+WHERE agent_id = \$1`).
+		WithArgs("agentA", "0.9.1.4").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if err := NewAgentSQL(db).UpdateAgentLastSeenAndVersion(context.Background(), "agentA", "0.9.1.4"); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

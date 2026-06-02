@@ -92,3 +92,28 @@ func (r *DashboardSQL) ListInterfacesWithPeersRows(ctx context.Context) (*sql.Ro
 		ORDER BY wi.id
 	`)
 }
+
+// ListActiveAgentConfigsRows -- dashboard agents panel. SQL preserved verbatim.
+func (r *DashboardSQL) ListActiveAgentConfigsRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT agent_id, COALESCE(agent_hostname, '') as agent_hostname,
+		       agent_public_ip, COALESCE(status, 'active') as status,
+		       last_seen, public_ipv4, public_ipv6, public_fqdn,
+		       COALESCE(location, '') as location
+		FROM agent_configurations
+		WHERE status = 'active'
+		ORDER BY agent_id
+	`)
+}
+
+// GetLatestAgentHealthRow -- getAgentHealthStatus. SQL preserved verbatim.
+func (r *DashboardSQL) GetLatestAgentHealthRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT healthy_services, total_services, health_percentage,
+		       deployment_state, unhealthy_services, time
+		FROM agent_health_status
+		WHERE agent_id = $1
+		ORDER BY time DESC
+		LIMIT 1
+	`, agentID)
+}

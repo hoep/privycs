@@ -31,4 +31,12 @@ type DashboardRepository interface {
 	// peers aggregated as a json array (json_agg ... FILTER), feeding the
 	// dashboard interfaces panel. Pattern-D row-handoff.
 	ListInterfacesWithPeersRows(ctx context.Context) (*sql.Rows, error)
+
+	// ListActiveAgentConfigsRows returns the 9-col active-agent projection
+	// (id/hostname/public-ip/status/last_seen/public_ipv4/ipv6/fqdn/location)
+	// for the dashboard agents panel. Pattern-D row-handoff.
+	ListActiveAgentConfigsRows(ctx context.Context) (*sql.Rows, error)
+	// GetLatestAgentHealthRow returns the newest agent_health_status row for an
+	// agent (6-col projection, LIMIT 1). Pattern-D row-handoff.
+	GetLatestAgentHealthRow(ctx context.Context, agentID string) *sql.Row
 }

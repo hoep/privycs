@@ -124,3 +124,15 @@ func (r *AgentSQL) GetAgentDNSAndCapabilityRow(ctx context.Context, agentID stri
 		agentID,
 	)
 }
+
+// UpdateAgentLastSeenAndVersion -- message-router liveness/version bump. SQL
+// preserved verbatim.
+func (r *AgentSQL) UpdateAgentLastSeenAndVersion(ctx context.Context, agentID, version string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE agent_configurations
+					 SET last_seen = NOW(), agent_version = $2
+					 WHERE agent_id = $1`,
+		agentID, version,
+	)
+	return err
+}

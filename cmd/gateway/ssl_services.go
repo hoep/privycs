@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os/exec"
@@ -19,16 +20,7 @@ func (h *SSLAPIHandler) GetServiceStatus(w http.ResponseWriter, r *http.Request)
 	vars := mux.Vars(r)
 	domain := vars["domain"]
 
-	query := `
-		SELECT service_name, service_type, deployment_status, health_status,
-		       last_deployed, last_reloaded, health_checked_at
-		FROM ssl_service_deployments sd
-		JOIN ssl_certificates c ON c.id = sd.certificate_id
-		WHERE c.domain = $1
-		ORDER BY service_name
-	`
-
-	rows, err := h.getDB().QueryContext(r.Context(), query, domain)
+	rows, err := repository.NewSSLServicesSQL(h.getDB()).ListServiceDeploymentsByDomainRows(r.Context(), domain)
 	if err != nil {
 		logger.Info("Error fetching service status: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)

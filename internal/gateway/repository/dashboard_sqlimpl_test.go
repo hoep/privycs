@@ -85,3 +85,49 @@ func TestDashboardSQL_ListInterfacesWithPeersRows(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+func TestDashboardSQL_ListActiveAgentConfigsRows(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`(?s)FROM agent_configurations\s+WHERE status = 'active'\s+ORDER BY agent_id`).
+		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("agentA"))
+
+	rows, err := NewDashboardSQL(db).ListActiveAgentConfigsRows(context.Background())
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		t.Fatal("expected row")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
+func TestDashboardSQL_GetLatestAgentHealthRow(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`(?s)FROM agent_health_status\s+WHERE agent_id = \$1\s+ORDER BY time DESC\s+LIMIT 1`).
+		WithArgs("agentA").
+		WillReturnRows(sqlmock.NewRows([]string{"healthy"}).AddRow(3))
+
+	var h int
+	if err := NewDashboardSQL(db).GetLatestAgentHealthRow(context.Background(), "agentA").Scan(&h); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if h != 3 {
+		t.Errorf("h = %d", h)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
