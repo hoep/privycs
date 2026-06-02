@@ -3,11 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -56,7 +57,8 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 
 	// Check if peer exists
 	var exists bool
-	err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM wireguard_peers WHERE id = $1)", peerID).Scan(&exists)
+	keyRepo := repository.NewPeerKeyImportSQL(db)
+	err := keyRepo.PeerExistsRow(ctx, peerID).Scan(&exists)
 	if err != nil || !exists {
 		respondWithError(w, http.StatusNotFound, "peer not found", nil)
 		return
@@ -83,16 +85,7 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Update peer with encrypted keys
-	updateQuery := `
-		UPDATE wireguard_peers
-		SET
-			private_key_encrypted = $1,
-			preshared_key_encrypted = $2,
-			updated_at = NOW()
-		WHERE id = $3
-	`
-
-	_, err = db.ExecContext(ctx, updateQuery, encryptedPrivateKey, encryptedPresharedKey, peerID)
+	err = keyRepo.SetPeerImportedKeys(ctx, encryptedPrivateKey, encryptedPresharedKey, peerID)
 	if err != nil {
 		logger.Error("Failed to update peer %s with encrypted keys: %v", peerID, err)
 		respondWithError(w, http.StatusInternalServerError, "failed to save encrypted keys", nil)
@@ -120,23 +113,15 @@ func (g *Gateway) handleDeletePeerKeys(w http.ResponseWriter, r *http.Request) {
 
 	// Check if peer exists
 	var exists bool
-	err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM wireguard_peers WHERE id = $1)", peerID).Scan(&exists)
+	keyRepo := repository.NewPeerKeyImportSQL(db)
+	err := keyRepo.PeerExistsRow(ctx, peerID).Scan(&exists)
 	if err != nil || !exists {
 		respondWithError(w, http.StatusNotFound, "peer not found", nil)
 		return
 	}
 
 	// Delete encrypted keys by setting them to NULL
-	updateQuery := `
-		UPDATE wireguard_peers
-		SET
-			private_key_encrypted = NULL,
-			preshared_key_encrypted = NULL,
-			updated_at = NOW()
-		WHERE id = $1
-	`
-
-	_, err = db.ExecContext(ctx, updateQuery, peerID)
+	err = keyRepo.ClearPeerImportedKeys(ctx, peerID)
 	if err != nil {
 		logger.Error("Failed to delete keys for peer %s: %v", peerID, err)
 		respondWithError(w, http.StatusInternalServerError, "failed to delete keys", nil)
