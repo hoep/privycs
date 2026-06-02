@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -14,14 +15,11 @@ import (
 //
 // excludeID: interface ID to exclude from the check (for updates, 0 for creates)
 func (g *Gateway) validatePortAvailable(ctx context.Context, agentID, protocol string, excludeID, listenPort int) error {
-	db := g.dbManager.GetDB()
+	portRepo := repository.NewPortValidationSQL(g.dbManager.GetDB())
 
 	// Check WireGuard interfaces
 	var wgConflict int
-	err := db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM wireguard_interfaces
-		WHERE agent_id = $1 AND listen_port = $2 AND id != $3
-	`, agentID, listenPort, excludeID).Scan(&wgConflict)
+	err := portRepo.CountWGPortConflictRow(ctx, agentID, listenPort, excludeID).Scan(&wgConflict)
 	if err == nil && wgConflict > 0 {
 		logger.Warning("Port %d already used by WireGuard interface on agent %s", listenPort, agentID)
 		return fmt.Errorf("port %d is already in use by a WireGuard interface on this agent", listenPort)
@@ -29,10 +27,7 @@ func (g *Gateway) validatePortAvailable(ctx context.Context, agentID, protocol s
 
 	// Check OpenVPN interfaces (listen_port AND management_port)
 	var ovpnConflict int
-	err = db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM openvpn_interfaces
-		WHERE agent_id = $1 AND (listen_port = $2 OR management_port = $2) AND id != $3
-	`, agentID, listenPort, excludeID).Scan(&ovpnConflict)
+	err = portRepo.CountOpenVPNPortConflictRow(ctx, agentID, listenPort, excludeID).Scan(&ovpnConflict)
 	if err == nil && ovpnConflict > 0 {
 		logger.Warning("Port %d already used by OpenVPN interface on agent %s", listenPort, agentID)
 		return fmt.Errorf("port %d is already in use by an OpenVPN interface on this agent", listenPort)
@@ -40,10 +35,7 @@ func (g *Gateway) validatePortAvailable(ctx context.Context, agentID, protocol s
 
 	// Check IPSec interfaces
 	var ipsecConflict int
-	err = db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM ipsec_interfaces
-		WHERE agent_id = $1 AND listen_port = $2 AND id != $3
-	`, agentID, listenPort, excludeID).Scan(&ipsecConflict)
+	err = portRepo.CountIPSecPortConflictRow(ctx, agentID, listenPort, excludeID).Scan(&ipsecConflict)
 	if err == nil && ipsecConflict > 0 {
 		logger.Warning("Port %d already used by IPSec interface on agent %s", listenPort, agentID)
 		return fmt.Errorf("port %d is already in use by an IPSec interface on this agent", listenPort)
