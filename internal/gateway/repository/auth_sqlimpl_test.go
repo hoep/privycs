@@ -116,3 +116,48 @@ func TestAuthSQL_LogAuthEvent(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// TestAuthSQL_CountUsersByEmail verifies the duplicate-email guard binds email.
+func TestAuthSQL_CountUsersByEmail(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM users WHERE email = \$1`).
+		WithArgs("a@b.c").
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
+
+	n, err := NewAuthSQL(db).CountUsersByEmail(context.Background(), "a@b.c")
+	if err != nil {
+		t.Fatalf("CountUsersByEmail: %v", err)
+	}
+	if n != 2 {
+		t.Errorf("count = %d, want 2", n)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
+// TestAuthSQL_RegisterInactiveUser verifies the self-registration insert binds
+// the 5 values into the inactive-user statement.
+func TestAuthSQL_RegisterInactiveUser(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectExec(`(?s)INSERT INTO users \(id, email, password_hash, first_name, last_name, role, is_active`).
+		WithArgs("u1", "a@b.c", "HASH", "First", "Last").
+		WillReturnResult(sqlmock.NewResult(1, 1))
+
+	if err := NewAuthSQL(db).RegisterInactiveUser(context.Background(), "u1", "a@b.c", "HASH", "First", "Last"); err != nil {
+		t.Fatalf("RegisterInactiveUser: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

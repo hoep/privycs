@@ -23,6 +23,15 @@ type AuthRepository interface {
 	// CreateUserRow inserts a user and returns created_at/updated_at
 	// (Pattern-D RETURNING; 6 values variadic).
 	CreateUserRow(ctx context.Context, args ...interface{}) *sql.Row
+	// CountUsersByEmail returns the number of users with the given email --
+	// the self-registration duplicate guard.
+	CountUsersByEmail(ctx context.Context, email string) (int, error)
+	// RegisterInactiveUser inserts a self-registered user as role='user',
+	// is_active=false (awaiting admin activation). The password_hash is supplied
+	// by the caller (hashing stays in the handler); 5 values variadic
+	// (id, email, password_hash, first_name, last_name). Distinct from
+	// CreateUserRow (admin-created active user with explicit role + RETURNING).
+	RegisterInactiveUser(ctx context.Context, args ...interface{}) error
 	// IncrementFailedAttempts bumps failed_attempts and locks the account
 	// once it reaches maxFailedAttempts, for lockoutMinutes.
 	IncrementFailedAttempts(ctx context.Context, lockoutMinutes, maxFailedAttempts int, userID string) error

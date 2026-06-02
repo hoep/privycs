@@ -97,4 +97,9 @@ type ServerSettingsRepository interface {
 	// behind the settings API GET handler. Pattern-D row-handoff (caller maps
 	// sql.Null* into the ServerSettings DTO).
 	GetServerSettingsRow(ctx context.Context) *sql.Row
+
+	// GetBackupMountConfigRow returns the 11-column backup_mount_* config of the
+	// id=1 singleton (all COALESCEd to defaults) -- the BackupMountService load.
+	// Pattern-D row-handoff; the encrypted password/ssh-key columns stay opaque.
+	GetBackupMountConfigRow(ctx context.Context) *sql.Row
 }

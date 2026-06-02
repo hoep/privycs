@@ -651,8 +651,7 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 
 	// Check if user already exists
 	db := ae.gateway.connectionPool.GetDB()
-	var existingCount int
-	err := db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE email = $1", registerReq.Email).Scan(&existingCount)
+	existingCount, err := repository.NewAuthSQL(db).CountUsersByEmail(r.Context(), registerReq.Email)
 	if err != nil {
 		logger.Info("Database error checking existing user: %v", err)
 		ae.sendInternalError(w, "Registration failed")
@@ -688,10 +687,8 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Create user as inactive (admin must activate)
-	_, err = db.ExecContext(r.Context(), `
-		INSERT INTO users (id, email, password_hash, first_name, last_name, role, is_active, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, 'user', false, NOW(), NOW())
-	`, userID, registerReq.Email, hashedPassword, registerReq.FirstName, registerReq.LastName)
+	err = repository.NewAuthSQL(db).RegisterInactiveUser(r.Context(),
+		userID, registerReq.Email, hashedPassword, registerReq.FirstName, registerReq.LastName)
 
 	if err != nil {
 		logger.Info("Failed to create user: %v", err)

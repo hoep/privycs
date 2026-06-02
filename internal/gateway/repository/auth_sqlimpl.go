@@ -211,3 +211,21 @@ func (r *AuthSQL) TouchSessionActivity(ctx context.Context, sessionID string) (s
 		WHERE (id::text = $1 OR session_token = $1) AND expires_at > CURRENT_TIMESTAMP
 	`, sessionID)
 }
+
+// CountUsersByEmail -- self-registration duplicate-email guard. SQL preserved
+// verbatim.
+func (r *AuthSQL) CountUsersByEmail(ctx context.Context, email string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE email = $1", email).Scan(&n)
+	return n, err
+}
+
+// RegisterInactiveUser -- self-registration insert (inactive, role 'user'). SQL
+// preserved verbatim.
+func (r *AuthSQL) RegisterInactiveUser(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO users (id, email, password_hash, first_name, last_name, role, is_active, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, 'user', false, NOW(), NOW())
+	`, args...)
+	return err
+}

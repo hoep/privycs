@@ -266,3 +266,21 @@ func (r *ServerSettingsSQL) GetServerSettingsRow(ctx context.Context) *sql.Row {
 		WHERE id = 1
 	`)
 }
+
+// GetBackupMountConfigRow -- BackupMountService config load. SQL preserved
+// verbatim.
+func (r *ServerSettingsSQL) GetBackupMountConfigRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `SELECT
+		COALESCE(backup_mount_enabled, false),
+		COALESCE(backup_mount_type, ''),
+		COALESCE(backup_mount_server, ''),
+		COALESCE(backup_mount_share, ''),
+		COALESCE(backup_mount_username, ''),
+		COALESCE(backup_mount_password_encrypted, ''),
+		COALESCE(backup_mount_ssh_key_encrypted, ''),
+		COALESCE(backup_mount_options, ''),
+		COALESCE(backup_mount_point, '/mnt/privycs-backup'),
+		COALESCE(backup_mount_status, ''),
+		COALESCE(backup_mount_last_error, '')
+	FROM server_settings WHERE id = 1`)
+}

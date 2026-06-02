@@ -50,19 +50,7 @@ func (g *Gateway) readMountConfig(ctx context.Context) BackupMountConfig {
 	}
 
 	db := g.connectionPool.GetDB()
-	row := db.QueryRowContext(ctx, `SELECT
-		COALESCE(backup_mount_enabled, false),
-		COALESCE(backup_mount_type, ''),
-		COALESCE(backup_mount_server, ''),
-		COALESCE(backup_mount_share, ''),
-		COALESCE(backup_mount_username, ''),
-		COALESCE(backup_mount_password_encrypted, ''),
-		COALESCE(backup_mount_ssh_key_encrypted, ''),
-		COALESCE(backup_mount_options, ''),
-		COALESCE(backup_mount_point, '/mnt/privycs-backup'),
-		COALESCE(backup_mount_status, ''),
-		COALESCE(backup_mount_last_error, '')
-	FROM server_settings WHERE id = 1`)
+	row := repository.NewServerSettingsSQL(db).GetBackupMountConfigRow(ctx)
 
 	err := row.Scan(
 		&config.Enabled, &config.Type, &config.Server, &config.Share,
@@ -447,7 +435,7 @@ func (g *Gateway) ensureMountOnBoot() {
 		}
 		g.updateMountStatus(ctx, "mounted", "")
 		db := g.connectionPool.GetDB()
-		_, _ = db.ExecContext(context.Background(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		_ = repository.NewServerSettingsSQL(db).SetBackupLocation(context.Background(), config.MountPoint)
 		logger.Info("[BackupMount] Mounted %s at %s on boot", config.Type, config.MountPoint)
 	case <-ctx.Done():
 		g.updateMountStatus(ctx, "error", "Mount timed out after 30s")
