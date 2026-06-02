@@ -36,4 +36,21 @@ type AgentConfigDriftRepository interface {
 	// InsertApplyAction appends an agent_apply_actions audit row (10
 	// values, variadic).
 	InsertApplyAction(ctx context.Context, args ...interface{}) error
+
+	// --- agent_config_agent_api.go (sibling handler file) ---
+
+	// GetAgentConfigModuleRow returns the full agent_config_modules row for
+	// (agent_id, module_name) -- the agent's desired-state poll (Pattern-D).
+	GetAgentConfigModuleRow(ctx context.Context, agentID, moduleName string) *sql.Row
+	// TouchAgentLastSeen bumps agent_configurations.last_seen for an agent.
+	TouchAgentLastSeen(ctx context.Context, agentID string) error
+	// InsertDriftItemBasic appends an agent_config_drift row from the agent's
+	// report (8 values variadic). Distinct from InsertDrift: this preserves
+	// the sibling handler's 8-column form (no explicit resolved_at/status --
+	// it relies on column defaults), so the two SQL texts stay separate.
+	InsertDriftItemBasic(ctx context.Context, args ...interface{}) error
+	// SetModuleDriftDetectedAt flags the module drift_detected with the
+	// agent-reported detection time. Distinct from MarkModuleDriftDetected,
+	// which stamps last_drift_check = NOW(); this passes the reported $1.
+	SetModuleDriftDetectedAt(ctx context.Context, detectedAt interface{}, agentID, moduleName string) error
 }

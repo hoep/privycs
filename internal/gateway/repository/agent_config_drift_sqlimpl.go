@@ -97,3 +97,44 @@ func (r *AgentConfigDriftSQL) InsertApplyAction(ctx context.Context, args ...int
 		started_at, completed_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, args...)
 	return err
 }
+
+// --- agent_config_agent_api.go (sibling handler file) ---
+
+// GetAgentConfigModuleRow -- handleGetDesiredState. SQL preserved verbatim.
+func (r *AgentConfigDriftSQL) GetAgentConfigModuleRow(ctx context.Context, agentID, moduleName string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT id, agent_id, module_name, module_version, desired_state,
+		       status, auto_apply, created_at, updated_at
+		FROM agent_config_modules
+		WHERE agent_id = $1 AND module_name = $2`, agentID, moduleName)
+}
+
+// TouchAgentLastSeen -- handleGetDesiredState last_seen bump. SQL preserved
+// verbatim.
+func (r *AgentConfigDriftSQL) TouchAgentLastSeen(ctx context.Context, agentID string) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE agent_configurations SET last_seen = NOW() WHERE agent_id = $1", agentID)
+	return err
+}
+
+// InsertDriftItemBasic -- handleReportDrift insert. SQL preserved verbatim
+// (8-column form; distinct from InsertDrift).
+func (r *AgentConfigDriftSQL) InsertDriftItemBasic(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO agent_config_drift
+		(agent_id, module_name, drift_type, resource_type, resource_path,
+		 expected_value, actual_value, detected_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, args...)
+	return err
+}
+
+// SetModuleDriftDetectedAt -- handleReportDrift module flag. SQL preserved
+// verbatim (agent-reported detection time; distinct from
+// MarkModuleDriftDetected).
+func (r *AgentConfigDriftSQL) SetModuleDriftDetectedAt(ctx context.Context, detectedAt interface{}, agentID, moduleName string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE agent_config_modules
+		SET status = 'drift_detected',
+		    last_drift_check = $1
+		WHERE agent_id = $2 AND module_name = $3`, detectedAt, agentID, moduleName)
+	return err
+}

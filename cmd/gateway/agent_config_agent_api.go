@@ -4,11 +4,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -22,17 +23,11 @@ func (g *Gateway) handleGetDesiredState(w http.ResponseWriter, r *http.Request) 
 	agentID := vars["agent_id"]
 	moduleName := vars["module"]
 
-	db := g.dbManager.GetDB()
+	configRepo := repository.NewAgentConfigDriftSQL(g.dbManager.GetDB())
 
 	// Get desired state for module
 	var module AgentConfigModule
-	err := db.QueryRowContext(r.Context(), `
-		SELECT id, agent_id, module_name, module_version, desired_state,
-		       status, auto_apply, created_at, updated_at
-		FROM agent_config_modules
-		WHERE agent_id = $1 AND module_name = $2`,
-		agentID, moduleName,
-	).Scan(
+	err := configRepo.GetAgentConfigModuleRow(r.Context(), agentID, moduleName).Scan(
 		&module.ID, &module.AgentID, &module.ModuleName, &module.ModuleVersion,
 		&module.DesiredState, &module.Status, &module.AutoApply,
 		&module.CreatedAt, &module.UpdatedAt,
@@ -50,7 +45,7 @@ func (g *Gateway) handleGetDesiredState(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Update last_seen timestamp for agent
-	_, _ = db.ExecContext(r.Context(), "UPDATE agent_configurations SET last_seen = NOW() WHERE agent_id = $1", agentID)
+	_ = configRepo.TouchAgentLastSeen(r.Context(), agentID)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, module)
@@ -68,18 +63,11 @@ func (g *Gateway) handleReportActualState(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	db := g.dbManager.GetDB()
+	configRepo := repository.NewAgentConfigDriftSQL(g.dbManager.GetDB())
 	now := time.Now()
 
 	// Update agent configuration module with actual state
-	_, err := db.ExecContext(r.Context(), `
-		UPDATE agent_config_modules
-		SET applied_state = $1,
-		    status = $2,
-		    apply_status_message = $3,
-		    last_applied_at = $4,
-		    updated_at = $5
-		WHERE agent_id = $6 AND module_name = $7`,
+	err := configRepo.UpdateModuleAppliedState(r.Context(),
 		req.ActualState, req.ApplyStatus, "", now, now, agentID, moduleName,
 	)
 
@@ -90,11 +78,7 @@ func (g *Gateway) handleReportActualState(w http.ResponseWriter, r *http.Request
 	}
 
 	// Log apply action
-	_, _ = db.ExecContext(r.Context(), `
-		INSERT INTO agent_apply_actions
-		(agent_id, module_name, module_version, action_type, action_status,
-		 changes_applied, execution_time_ms, triggered_by, started_at, completed_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+	_ = configRepo.InsertApplyAction(r.Context(),
 		agentID, moduleName, req.VersionApplied, "apply", req.ApplyStatus,
 		req.ChangesApplied, req.ApplyDurationMS, "reconciler_loop", now, now,
 	)
@@ -117,15 +101,11 @@ func (g *Gateway) handleReportDrift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	db := g.dbManager.GetDB()
+	configRepo := repository.NewAgentConfigDriftSQL(g.dbManager.GetDB())
 
 	// Insert drift items
 	for _, item := range req.DriftItems {
-		_, err := db.ExecContext(r.Context(), `
-			INSERT INTO agent_config_drift
-			(agent_id, module_name, drift_type, resource_type, resource_path,
-			 expected_value, actual_value, detected_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		err := configRepo.InsertDriftItemBasic(r.Context(),
 			agentID, req.ModuleName, item.DriftType, item.ResourceType, item.ResourcePath,
 			item.ExpectedValue, item.ActualValue, req.DetectedAt,
 		)
@@ -137,13 +117,7 @@ func (g *Gateway) handleReportDrift(w http.ResponseWriter, r *http.Request) {
 
 	// Update module status if drift detected
 	if len(req.DriftItems) > 0 {
-		_, _ = db.ExecContext(r.Context(), `
-			UPDATE agent_config_modules
-			SET status = 'drift_detected',
-			    last_drift_check = $1
-			WHERE agent_id = $2 AND module_name = $3`,
-			req.DetectedAt, agentID, req.ModuleName,
-		)
+		_ = configRepo.SetModuleDriftDetectedAt(r.Context(), req.DetectedAt, agentID, req.ModuleName)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
