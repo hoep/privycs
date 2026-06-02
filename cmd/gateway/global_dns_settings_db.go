@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -46,19 +47,12 @@ type InternalDNSRecord struct {
 
 // GetGlobalDNSSettings retrieves the global DNS settings (singleton row)
 func GetGlobalDNSSettings(ctx context.Context, db *sql.DB) (*GlobalDNSSettings, error) {
-	query := `
-		SELECT id, domain_suffix, domain_suffixes, internal_dns_records, coredns_port,
-		       bind_mode, upstream_forward_enabled, upstream_forward_servers,
-		       created_at, updated_at
-		FROM global_dns_settings
-		WHERE id = 1`
-
 	var settings GlobalDNSSettings
 	var recordsJSON []byte
 	var suffixesJSON []byte
 	var forwardersJSON []byte
 
-	err := db.QueryRowContext(ctx, query).Scan(
+	err := repository.NewGlobalDNSSettingsSQL(db).GetSettingsRow(ctx).Scan(
 		&settings.ID,
 		&settings.DomainSuffix,
 		&suffixesJSON,
@@ -187,21 +181,7 @@ func UpdateGlobalDNSSettings(ctx context.Context, db *sql.DB, settings *GlobalDN
 		return fmt.Errorf("failed to marshal upstream_forward_servers: %w", err)
 	}
 
-	query := `
-		INSERT INTO global_dns_settings (id, domain_suffix, domain_suffixes, internal_dns_records,
-		                                  coredns_port, bind_mode, upstream_forward_enabled,
-		                                  upstream_forward_servers)
-		VALUES (1, $1, $2, $3, $4, $5, $6, $7)
-		ON CONFLICT (id) DO UPDATE SET
-			domain_suffix = EXCLUDED.domain_suffix,
-			domain_suffixes = EXCLUDED.domain_suffixes,
-			internal_dns_records = EXCLUDED.internal_dns_records,
-			coredns_port = EXCLUDED.coredns_port,
-			bind_mode = EXCLUDED.bind_mode,
-			upstream_forward_enabled = EXCLUDED.upstream_forward_enabled,
-			upstream_forward_servers = EXCLUDED.upstream_forward_servers`
-
-	_, err = db.ExecContext(ctx, query,
+	err = repository.NewGlobalDNSSettingsSQL(db).UpsertSettings(ctx,
 		settings.DomainSuffix,
 		suffixesJSON,
 		recordsJSON,

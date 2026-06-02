@@ -1,12 +1,27 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
-// GlobalDNSSettingsRepository owns the writes that propagate global DNS
-// settings down onto the per-agent dns_configurations rows.
+// GlobalDNSSettingsRepository owns the global_dns_settings singleton (id = 1)
+// plus the write that propagates those settings down onto the per-agent
+// dns_configurations rows.
 type GlobalDNSSettingsRepository interface {
 	// PropagatePortAndBindMode overrides coredns_port and bind_mode on every
 	// per-agent dns_configurations row so global settings win. Intentionally
 	// has no WHERE clause -- it touches all rows.
 	PropagatePortAndBindMode(ctx context.Context, coreDNSPort int, bindMode string) error
+
+	// GetSettingsRow returns the 10-col global_dns_settings singleton (id = 1).
+	// Pattern-D row-handoff (the caller scans JSONB columns into []byte and
+	// unmarshals them).
+	GetSettingsRow(ctx context.Context) *sql.Row
+
+	// UpsertSettings inserts-or-updates the id=1 global_dns_settings row. The 7
+	// values (domain_suffix, domain_suffixes, internal_dns_records,
+	// coredns_port, bind_mode, upstream_forward_enabled,
+	// upstream_forward_servers) are passed variadically.
+	UpsertSettings(ctx context.Context, args ...interface{}) error
 }

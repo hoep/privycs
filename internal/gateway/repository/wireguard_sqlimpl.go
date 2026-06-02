@@ -1597,6 +1597,35 @@ func (r *WireGuardSQL) InsertPeerForEnrollmentRow(ctx context.Context, interface
 		privateKeyEncrypted, encryptionMethod)
 }
 
+// GetInterfaceAgentNameObfuscationRow -- HandleCreatePeer parent-interface
+// lookup. SQL preserved verbatim.
+func (r *WireGuardSQL) GetInterfaceAgentNameObfuscationRow(ctx context.Context, ifaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT agent_id, interface_name, COALESCE(obfuscation_enabled, false)
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, ifaceID)
+}
+
+// InsertPeerWithObfuscationRow -- HandleCreatePeer peer insert. SQL preserved
+// verbatim (10 columns incl. obfuscation_overrides $10::jsonb; encrypted key
+// blobs opaque).
+func (r *WireGuardSQL) InsertPeerWithObfuscationRow(ctx context.Context, interfaceID int, publicKey, peerName, presharedKeyEncrypted, allowedIPs string, persistentKeepalive int, peerType, privateKeyEncrypted, encryptionMethod string, obfuscationOverrides interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO wireguard_peers (
+			interface_id, public_key, peer_name, preshared_key_encrypted,
+			allowed_ips, persistent_keepalive, peer_type,
+			private_key_encrypted, encryption_method,
+			obfuscation_overrides,
+			created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, NOW(), NOW())
+		RETURNING id
+	`, interfaceID, publicKey, peerName, presharedKeyEncrypted,
+		allowedIPs, persistentKeepalive, peerType,
+		privateKeyEncrypted, encryptionMethod,
+		obfuscationOverrides)
+}
+
 // UpdatePeerEnrollmentMetadata migrated from
 // cmd/gateway/connect_enrollment_v2_api.go's HandleConnectEnroll
 // post-IP-detection metadata UPDATE. SQL preserved verbatim

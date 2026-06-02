@@ -652,6 +652,20 @@ type WireGuardRepository interface {
 	// the RETURNING id into its local peerID.
 	InsertPeerForEnrollmentRow(ctx context.Context, interfaceID int, publicKey, peerName, presharedKeyEncrypted, allowedIPs string, persistentKeepalive int, peerType, privateKeyEncrypted, encryptionMethod string) *sql.Row
 
+	// GetInterfaceAgentNameObfuscationRow returns (agent_id, interface_name,
+	// COALESCE(obfuscation_enabled, false)) for a wireguard_interfaces row --
+	// the HandleCreatePeer parent-interface lookup. Pattern-D row-handoff.
+	// Distinct from GetInterfaceAgentAndName, which omits obfuscation_enabled.
+	GetInterfaceAgentNameObfuscationRow(ctx context.Context, ifaceID int) *sql.Row
+
+	// InsertPeerWithObfuscationRow inserts a wireguard_peers row INCLUDING the
+	// obfuscation_overrides JSONB ($10::jsonb) and returns the RETURNING id
+	// (Pattern-D). Distinct from InsertPeerForEnrollmentRow's 9-column form.
+	// obfuscationOverrides is interface{} so the caller passes nil (SQL NULL,
+	// "inherit parent") or the marshalled []byte. The encrypted key blobs are
+	// opaque -- encryption happens in the handler, never here.
+	InsertPeerWithObfuscationRow(ctx context.Context, interfaceID int, publicKey, peerName, presharedKeyEncrypted, allowedIPs string, persistentKeepalive int, peerType, privateKeyEncrypted, encryptionMethod string, obfuscationOverrides interface{}) *sql.Row
+
 	// UpdatePeerEnrollmentMetadata sets connected_ip + last_seen_ip
 	// + server_networks on a newly-enrolled peer row. SQL preserves
 	// the COALESCE(NULLIF(...), col) pattern so a blank input does

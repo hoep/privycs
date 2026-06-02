@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -120,11 +121,9 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	db := g.dbManager.GetDB()
 	var agentID, interfaceName string
 	var interfaceObfuscationEnabled bool
-	err = db.QueryRowContext(ctx, `
-		SELECT agent_id, interface_name, COALESCE(obfuscation_enabled, false)
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&agentID, &interfaceName, &interfaceObfuscationEnabled)
+	err = repository.NewWireGuardSQL(db).
+		GetInterfaceAgentNameObfuscationRow(ctx, interfaceID).
+		Scan(&agentID, &interfaceName, &interfaceObfuscationEnabled)
 
 	if err != nil {
 		logger.Error("Failed to get interface: %v", err)
@@ -199,16 +198,8 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 		obfOverridesArg = nil
 	}
 
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_peers (
-			interface_id, public_key, peer_name, preshared_key_encrypted,
-			allowed_ips, persistent_keepalive, peer_type,
-			private_key_encrypted, encryption_method,
-			obfuscation_overrides,
-			created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, NOW(), NOW())
-		RETURNING id
-	`, interfaceID, publicKey, req.PeerName, presharedKeyEncrypted,
+	err = repository.NewWireGuardSQL(db).InsertPeerWithObfuscationRow(ctx,
+		interfaceID, publicKey, req.PeerName, presharedKeyEncrypted,
 		allowedIPsStr, req.PersistentKeepalive, req.PeerType,
 		privateKeyEncrypted, "aes-256-gcm",
 		obfOverridesArg).Scan(&peerID)
