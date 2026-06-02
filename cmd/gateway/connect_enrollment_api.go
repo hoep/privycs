@@ -172,13 +172,11 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 
 	// 2. Get interface details (agent_id, address, listen_port, server public key)
 	db := g.dbManager.GetDB()
+	enrollRepo := repository.NewConnectEnrollmentSQL(db)
 	var agentID, ifaceName, address, serverPublicKey string
 	var listenPort int
-	err = db.QueryRowContext(ctx, `
-		SELECT agent_id, interface_name, COALESCE(address, ''), COALESCE(listen_port, 51820), COALESCE(public_key, '')
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, token.InterfaceID).Scan(&agentID, &ifaceName, &address, &listenPort, &serverPublicKey)
+	err = enrollRepo.GetInterfaceForEnrollmentRow(ctx, token.InterfaceID).
+		Scan(&agentID, &ifaceName, &address, &listenPort, &serverPublicKey)
 	if err != nil {
 		logger.Error("Connect enrollment: interface %d not found: %v", token.InterfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"interface not found"}`, nil)
@@ -233,15 +231,8 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 
 	// 7. Insert peer into database
 	var peerID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_peers (
-			interface_id, public_key, peer_name, preshared_key_encrypted,
-			allowed_ips, persistent_keepalive, peer_type,
-			private_key_encrypted, encryption_method,
-			created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-		RETURNING id
-	`, token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
+	err = enrollRepo.InsertEnrollmentPeerRow(ctx,
+		token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
 		allowedIPs, 25, token.PeerType,
 		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
 	if err != nil {
@@ -259,13 +250,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 		clientIP = host
 	}
 	if clientIP != "" || token.ServerNetworks != "" {
-		_, _ = db.ExecContext(ctx, `
-			UPDATE wireguard_peers
-			SET connected_ip = COALESCE(NULLIF($1, ''), connected_ip),
-			    last_seen_ip = COALESCE(NULLIF($1, ''), last_seen_ip),
-			    server_networks = COALESCE(NULLIF($2, ''), server_networks)
-			WHERE id = $3
-		`, clientIP, token.ServerNetworks, peerID)
+		_ = enrollRepo.SetPeerEnrollmentContext(ctx, clientIP, token.ServerNetworks, peerID)
 
 		// GeoIP lookup for country flag
 		if clientIP != "" {
@@ -392,13 +377,9 @@ func (g *Gateway) HandleConnectRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get agent_id for this peer
-	db := g.dbManager.GetDB()
 	var agentID string
-	err = db.QueryRowContext(ctx, `
-		SELECT i.agent_id FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON i.id = p.interface_id
-		WHERE p.id = $1
-	`, peerID).Scan(&agentID)
+	err = repository.NewConnectEnrollmentSQL(g.dbManager.GetDB()).
+		GetAgentIDByPeerRow(ctx, peerID).Scan(&agentID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "peer not found", nil)
 		return
@@ -472,12 +453,9 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 
 // resolveServerEndpoint determines the best endpoint for client config
 func (g *Gateway) resolveServerEndpoint(ctx context.Context, agentID string, r *http.Request) string {
-	db := g.dbManager.GetDB()
 	var fqdn, ipv4 string
-	_ = db.QueryRowContext(ctx, `
-		SELECT COALESCE(public_fqdn, ''), COALESCE(public_ipv4, '')
-		FROM agent_configurations WHERE agent_id = $1
-	`, agentID).Scan(&fqdn, &ipv4)
+	_ = repository.NewConnectEnrollmentSQL(g.dbManager.GetDB()).
+		GetAgentPublicEndpointRow(ctx, agentID).Scan(&fqdn, &ipv4)
 
 	if fqdn != "" {
 		return fqdn
@@ -498,12 +476,9 @@ func (g *Gateway) resolveDNS(ctx context.Context, agentID, override string) stri
 	if override != "" {
 		return override
 	}
-	db := g.dbManager.GetDB()
 	var primary, secondary string
-	_ = db.QueryRowContext(ctx, `
-		SELECT COALESCE(dns_ipv4_primary, ''), COALESCE(dns_ipv4_secondary, '')
-		FROM agent_configurations WHERE agent_id = $1
-	`, agentID).Scan(&primary, &secondary)
+	_ = repository.NewConnectEnrollmentSQL(g.dbManager.GetDB()).
+		GetAgentDNSRow(ctx, agentID).Scan(&primary, &secondary)
 
 	if primary != "" && secondary != "" {
 		return primary + ", " + secondary
