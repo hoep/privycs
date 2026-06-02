@@ -37,6 +37,18 @@ type AgentConfigDriftRepository interface {
 	// values, variadic).
 	InsertApplyAction(ctx context.Context, args ...interface{}) error
 
+	// InsertApplyActionWithError appends an agent_apply_actions audit row in
+	// the error_message variant (no module_version column) -- the
+	// report-actual-state path. 10 values variadic. Distinct from
+	// InsertApplyAction's module_version projection.
+	InsertApplyActionWithError(ctx context.Context, args ...interface{}) error
+
+	// UpdateModuleAppliedStateResult is the sql.Result-returning variant of
+	// UpdateModuleAppliedState (same verbatim UPDATE) for the report path,
+	// which inspects RowsAffected to warn on a missing module. 7 values
+	// variadic.
+	UpdateModuleAppliedStateResult(ctx context.Context, args ...interface{}) (sql.Result, error)
+
 	// --- agent_config_agent_api.go (sibling handler file) ---
 
 	// GetAgentConfigModuleRow returns the full agent_config_modules row for

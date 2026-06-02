@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -27,15 +28,8 @@ func (g *Gateway) handleGetAgentOverlayConfig(w http.ResponseWriter, r *http.Req
 
 	var config AgentOverlayConfig
 
-	query := `
-		SELECT
-			COALESCE(overlay_veth_base_subnet::text, '10.200.0.0/16'),
-			COALESCE(overlay_veth_prefix_length, 30)
-		FROM agent_configurations
-		WHERE agent_id = $1
-	`
-
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, agentID).Scan(
+	err := repository.NewAgentOverlayConfigSQL(g.dbManager.GetDB()).
+		GetOverlayConfigRow(r.Context(), agentID).Scan(
 		&config.OverlayVethBaseSubnet,
 		&config.OverlayVethPrefixLength,
 	)
@@ -84,16 +78,7 @@ func (g *Gateway) handleUpdateAgentOverlayConfig(w http.ResponseWriter, r *http.
 	}
 
 	// Update database
-	query := `
-		UPDATE agent_configurations
-		SET
-			overlay_veth_base_subnet = $1::cidr,
-			overlay_veth_prefix_length = $2,
-			updated_at = NOW()
-		WHERE agent_id = $3
-	`
-
-	result, err := g.dbManager.GetDB().ExecContext(r.Context(), query,
+	result, err := repository.NewAgentOverlayConfigSQL(g.dbManager.GetDB()).UpdateOverlayConfig(r.Context(),
 		config.OverlayVethBaseSubnet,
 		config.OverlayVethPrefixLength,
 		agentID,

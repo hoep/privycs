@@ -98,6 +98,37 @@ func (r *AgentConfigDriftSQL) InsertApplyAction(ctx context.Context, args ...int
 	return err
 }
 
+// UpdateModuleAppliedStateResult -- reportActualState module update (returns
+// sql.Result for the RowsAffected warning). SQL preserved verbatim (7 values
+// variadic; byte-identical to UpdateModuleAppliedState).
+func (r *AgentConfigDriftSQL) UpdateModuleAppliedStateResult(ctx context.Context, args ...interface{}) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE agent_config_modules
+		SET
+			applied_state = $1,
+			status = $2,
+			apply_status_message = $3,
+			last_applied_at = $4,
+			updated_at = $5
+		WHERE agent_id = $6 AND module_name = $7
+	`, args...)
+}
+
+// InsertApplyActionWithError -- logAgentApplyAction. SQL preserved verbatim
+// (error_message variant, 10 values variadic).
+func (r *AgentConfigDriftSQL) InsertApplyActionWithError(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO agent_apply_actions (
+			agent_id, module_name, action_type, action_status,
+			changes_applied, execution_time_ms, error_message,
+			triggered_by, started_at, completed_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+		)
+	`, args...)
+	return err
+}
+
 // --- agent_config_agent_api.go (sibling handler file) ---
 
 // GetAgentConfigModuleRow -- handleGetDesiredState. SQL preserved verbatim.

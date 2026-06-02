@@ -3,11 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // handleAgentConfigReport handles actual state reports from agents
@@ -55,8 +56,6 @@ func (g *Gateway) handleAgentConfigReport(w http.ResponseWriter, r *http.Request
 
 // updateAgentActualState updates the agent_config_modules table with actual state
 func (g *Gateway) updateAgentActualState(req *ReportActualStateRequest) error {
-	db := g.dbManager.GetDB()
-
 	now := time.Now()
 	statusMessage := "Successfully applied"
 	if req.ApplyStatus != "success" {
@@ -64,18 +63,7 @@ func (g *Gateway) updateAgentActualState(req *ReportActualStateRequest) error {
 	}
 
 	// Update agent_config_modules with actual state
-	query := `
-		UPDATE agent_config_modules
-		SET
-			applied_state = $1,
-			status = $2,
-			apply_status_message = $3,
-			last_applied_at = $4,
-			updated_at = $5
-		WHERE agent_id = $6 AND module_name = $7
-	`
-
-	result, err := db.ExecContext(context.Background(), query,
+	result, err := repository.NewAgentConfigDriftSQL(g.dbManager.GetDB()).UpdateModuleAppliedStateResult(context.Background(),
 		req.ActualState,
 		req.ApplyStatus,
 		statusMessage,
@@ -100,19 +88,7 @@ func (g *Gateway) updateAgentActualState(req *ReportActualStateRequest) error {
 
 // logAgentApplyAction logs the apply action to agent_apply_actions table
 func (g *Gateway) logAgentApplyAction(req *ReportActualStateRequest) error {
-	db := g.dbManager.GetDB()
-
 	now := time.Now()
-
-	query := `
-		INSERT INTO agent_apply_actions (
-			agent_id, module_name, action_type, action_status,
-			changes_applied, execution_time_ms, error_message,
-			triggered_by, started_at, completed_at
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-		)
-	`
 
 	errorMessage := ""
 	if req.ApplyStatus != "success" {
@@ -128,7 +104,7 @@ func (g *Gateway) logAgentApplyAction(req *ReportActualStateRequest) error {
 		}
 	}
 
-	_, err := db.ExecContext(context.Background(), query,
+	return repository.NewAgentConfigDriftSQL(g.dbManager.GetDB()).InsertApplyActionWithError(context.Background(),
 		req.AgentID,
 		req.ModuleName,
 		"apply_config",
@@ -140,6 +116,4 @@ func (g *Gateway) logAgentApplyAction(req *ReportActualStateRequest) error {
 		now.Add(-time.Duration(req.ApplyDurationMS)*time.Millisecond), // Calculate start time
 		now,
 	)
-
-	return err
 }
