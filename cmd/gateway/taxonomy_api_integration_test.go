@@ -70,15 +70,18 @@ func TestTaxonomyAPIAuthenticationRequired(t *testing.T) {
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
-			name:       "Get domain categories requires auth",
+			// RegisterTaxonomyRoutes exposes per-domain statistics at
+			// /domains/{domain} (not /domains/{domain}/categories).
+			name:       "Get domain statistics requires auth",
 			method:     "GET",
-			path:       "/api/v1/taxonomy/domains/RECONNAISSANCE/categories",
+			path:       "/api/v1/taxonomy/domains/RECONNAISSANCE",
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
-			name:       "Get category details requires auth",
+			// Category listing is at /categories (there is no per-id route).
+			name:       "Get categories requires auth",
 			method:     "GET",
-			path:       "/api/v1/taxonomy/categories/T1001",
+			path:       "/api/v1/taxonomy/categories",
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
@@ -134,19 +137,17 @@ func TestTaxonomyAPICORSHeaders(t *testing.T) {
 
 	RegisterTaxonomyRoutes(router, gateway.dbManager.GetDB, authMiddleware)
 
-	// Test OPTIONS request (preflight)
+	// Test OPTIONS request (preflight). CORS headers are now emitted by nginx
+	// (the reverse proxy), not the Go middleware -- CORSMiddleware deliberately
+	// does NOT set Access-Control-* headers to avoid duplicates. The middleware's
+	// only job is to short-circuit the preflight with a 200.
 	req := httptest.NewRequest("OPTIONS", "/api/v1/taxonomy/domains", nil)
 	w := httptest.NewRecorder()
 
 	router.ServeHTTP(w, req)
 
-	// Verify CORS headers
-	headers := w.Header()
-	if headers.Get("Access-Control-Allow-Origin") == "" {
-		t.Error("Missing Access-Control-Allow-Origin header")
-	}
-	if headers.Get("Access-Control-Allow-Methods") == "" {
-		t.Error("Missing Access-Control-Allow-Methods header")
+	if w.Code != http.StatusOK {
+		t.Errorf("Expected preflight OPTIONS to return 200, got %d", w.Code)
 	}
 }
 
@@ -566,12 +567,14 @@ func TestHandleGetDomainsValidation(t *testing.T) {
 	gateway := createTestGateway(t)
 	handler := NewTaxonomyAPIHandler(gateway.dbManager.GetDB)
 
-	req := httptest.NewRequest("GET", "/api/v1/taxonomy/domains", nil)
+	// HandleGetDomains requires an agent_id query param; supply a valid one so the
+	// handler reaches the (mock) DB query rather than short-circuiting with 400.
+	req := httptest.NewRequest("GET", "/api/v1/taxonomy/domains?agent_id=test-agent-001", nil)
 	w := httptest.NewRecorder()
 
 	handler.HandleGetDomains(w, req)
 
-	// Should fail with mock DB but shouldn't panic
+	// Should fail with mock DB (no expectation set) but shouldn't panic.
 	if w.Code != http.StatusInternalServerError && w.Code != http.StatusOK {
 		t.Errorf("Unexpected status code: %d", w.Code)
 	}
@@ -657,8 +660,13 @@ func TestHandleGetCategoryDetails(t *testing.T) {
 
 			handler.HandleGetCategoryDetails(w, req)
 
-			// Mock DB will cause error, but shouldn't panic
-			if w.Code != http.StatusInternalServerError && w.Code != http.StatusNotFound && w.Code != http.StatusOK {
+			// HandleGetCategoryDetails is currently a documented stub that returns
+			// 501 Not Implemented for any non-empty category_id. Accept that plus the
+			// future DB-backed outcomes; the contract is just "no panic".
+			switch w.Code {
+			case http.StatusNotImplemented, http.StatusInternalServerError, http.StatusNotFound, http.StatusOK:
+				// acceptable
+			default:
 				t.Errorf("Unexpected status code: %d", w.Code)
 			}
 		})
@@ -749,14 +757,18 @@ func TestWriteTaxonomyResponseHelper(t *testing.T) {
 		t.Error("Expected Content-Type: application/json")
 	}
 
-	// Verify JSON structure
+	// Verify JSON structure. writeTaxonomyResponse now encodes the TaxonomyMapping
+	// directly (no {success: true, ...} envelope), so assert the mapping fields.
 	var response map[string]interface{}
 	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
 		t.Fatalf("Failed to unmarshal response: %v", err)
 	}
 
-	if response["success"] != true {
-		t.Error("Expected success: true")
+	if response["category_id"] != "T1001" {
+		t.Errorf("Expected category_id T1001, got %v", response["category_id"])
+	}
+	if response["threat_domain"] != "COMMAND & CONTROL" {
+		t.Errorf("Expected threat_domain 'COMMAND & CONTROL', got %v", response["threat_domain"])
 	}
 }
 
