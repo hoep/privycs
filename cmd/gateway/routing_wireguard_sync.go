@@ -39,7 +39,7 @@ func syncRouteAssignmentToWireGuard(ctx context.Context, gateway *Gateway, assig
 	}
 
 	// Initialize integration components
-	integrationRepo := NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
+	integrationRepo := repository.NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
 	integrationManager := usecases.NewRoutingIntegrationManager(integrationRepo)
 
 	// Convert domain RouteAssignment to usecases.RouteAssignment
@@ -79,7 +79,7 @@ func removeRouteAssignmentFromWireGuard(ctx context.Context, gateway *Gateway, a
 	}
 
 	// Initialize integration components
-	integrationRepo := NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
+	integrationRepo := repository.NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
 	integrationManager := usecases.NewRoutingIntegrationManager(integrationRepo)
 
 	// Convert domain RouteAssignment to usecases.RouteAssignment
@@ -107,7 +107,7 @@ func removeRouteAssignmentFromWireGuard(ctx context.Context, gateway *Gateway, a
 // This is called when an agent connects to ensure WireGuard peers have all assigned routes.
 func syncAllRoutesForAgent(ctx context.Context, gateway *Gateway, agentID string) error {
 	// Initialize integration components
-	integrationRepo := NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
+	integrationRepo := repository.NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
 	integrationManager := usecases.NewRoutingIntegrationManager(integrationRepo)
 
 	// Perform full sync for agent

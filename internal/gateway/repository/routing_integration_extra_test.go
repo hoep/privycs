@@ -1,4 +1,4 @@
-package main
+package repository
 
 // Real sqlmock tests for routing_integration_repository.go.
 // The original routing_integration_repository_test.go has placeholder tests
