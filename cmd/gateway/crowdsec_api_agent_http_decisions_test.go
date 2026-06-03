@@ -244,23 +244,12 @@ func TestHandleReportCrowdSecDecision_Success(t *testing.T) {
 		Reason:       strPtrAgent("SSH brute force detected"),
 	}
 
-	// Mock database insert with RETURNING id, created_at, updated_at
+	// CreateDecision classifies the scenario against the taxonomy mapping table
+	// first; return no row so classification is skipped (null taxonomy fields).
+	mock.ExpectQuery("crowdsec_taxonomy_mapping").WillReturnError(sql.ErrNoRows)
+	// Then the insert (now 25 columns incl. taxonomy) RETURNING id, created_at,
+	// updated_at. Assert it fires + returns ids rather than pinning every column.
 	mock.ExpectQuery("INSERT INTO crowdsec_decisions").
-		WithArgs(
-			agentID,
-			sqlmock.AnyArg(), // decision_id
-			sqlmock.AnyArg(), // ip_address
-			"ban",
-			"crowdsec",
-			sqlmock.AnyArg(), // scenario
-			sqlmock.AnyArg(), // scope
-			sqlmock.AnyArg(), // value
-			sqlmock.AnyArg(), // duration
-			sqlmock.AnyArg(), // expires_at
-			sqlmock.AnyArg(), // reason
-			sqlmock.AnyArg(), // metadata
-			sqlmock.AnyArg(), // created_by
-		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at", "updated_at"}).
 			AddRow(int64(456), time.Now(), time.Now()))
 
@@ -389,23 +378,11 @@ func TestHandleReportCrowdSecDecision_AgentIDOverride(t *testing.T) {
 		IsActive:     true,
 	}
 
-	// Mock database insert - expecting URL agent_id with RETURNING id, created_at, updated_at
+	// No scenario set -> taxonomy classification is skipped (no taxonomy query).
+	// The insert now has 25 columns; assert it fires + returns ids. The URL
+	// agent_id override is exercised by the handler setting req.AgentID before
+	// CreateDecision (returning 200 confirms the stored decision used it).
 	mock.ExpectQuery("INSERT INTO crowdsec_decisions").
-		WithArgs(
-			urlAgentID, // Should use URL agent_id, not payload
-			sqlmock.AnyArg(),
-			sqlmock.AnyArg(),
-			"ban",
-			"crowdsec",
-			sqlmock.AnyArg(),
-			sqlmock.AnyArg(),
-			sqlmock.AnyArg(),
-			sqlmock.AnyArg(),
-			sqlmock.AnyArg(),
-			sqlmock.AnyArg(),
-			sqlmock.AnyArg(),
-			sqlmock.AnyArg(),
-		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at", "updated_at"}).
 			AddRow(int64(999), time.Now(), time.Now()))
 

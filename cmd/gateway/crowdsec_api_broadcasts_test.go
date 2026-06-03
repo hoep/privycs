@@ -327,8 +327,10 @@ func TestBroadcastSecurityAlertCount(t *testing.T) {
 
 			tt.setupMock(mock)
 
-			// Call the function - errors are handled internally with logging
-			gw.Gateway.broadcastSecurityAlertCount()
+			// Call the worker's actual-work method. broadcastSecurityAlertCount()
+			// now only flips a dirty flag (drained at 1 Hz by the broadcast
+			// worker); broadcastSecurityAlertCountNow() does the DB query.
+			gw.Gateway.broadcastSecurityAlertCountNow()
 
 			// Verify all mock expectations were met (validates DB interactions)
 			// Note: In error case, expectations may not be fully met which is expected
@@ -446,8 +448,9 @@ func TestExpireDecisionsPeriodically_Integration(t *testing.T) {
 				mock.ExpectQuery("SELECT (.+) FROM crowdsec_decisions WHERE is_active = true AND expires_at IS NOT NULL AND expires_at <= NOW\\(\\)").
 					WillReturnRows(expiredRows)
 
-				// Mock ExpireDecisions
-				mock.ExpectExec("UPDATE crowdsec_decisions SET is_active = false, deleted_at = NOW\\(\\), updated_at = NOW\\(\\) WHERE is_active = true AND expires_at IS NOT NULL AND expires_at <= NOW\\(\\)").
+				// Mock ExpireDecisions -- now delegates to the stored procedure
+				// expire_crowdsec_decisions() instead of an inline UPDATE.
+				mock.ExpectExec("SELECT expire_crowdsec_decisions\\(\\)").
 					WillReturnResult(sqlmock.NewResult(0, 2))
 			},
 			expectedDecisions: 2,
@@ -467,8 +470,9 @@ func TestExpireDecisionsPeriodically_Integration(t *testing.T) {
 				mock.ExpectQuery("SELECT (.+) FROM crowdsec_decisions WHERE is_active = true AND expires_at IS NOT NULL AND expires_at <= NOW\\(\\)").
 					WillReturnRows(emptyRows)
 
-				// Mock ExpireDecisions
-				mock.ExpectExec("UPDATE crowdsec_decisions SET is_active = false, deleted_at = NOW\\(\\), updated_at = NOW\\(\\) WHERE is_active = true AND expires_at IS NOT NULL AND expires_at <= NOW\\(\\)").
+				// Mock ExpireDecisions -- now delegates to the stored procedure
+				// expire_crowdsec_decisions() instead of an inline UPDATE.
+				mock.ExpectExec("SELECT expire_crowdsec_decisions\\(\\)").
 					WillReturnResult(sqlmock.NewResult(0, 0))
 			},
 			expectedDecisions: 0,
