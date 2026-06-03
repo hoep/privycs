@@ -4,8 +4,10 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -268,7 +270,7 @@ func (g *Gateway) checkSuricataAutoBan(agentID string, alert *SuricataAlert) {
 
 	// Initialize auto-ban service with dependencies
 	crowdsecRepo := NewCrowdSecRepository(g.dbManager.GetDB)
-	whitelistRepo := NewWhitelistRepository(g.dbManager.GetDB)
+	whitelistRepo := repository.NewWhitelistRepository(g.dbManager.GetDB)
 	autoBanService := NewSuricataAutoBanService(
 		g.dbManager.GetDB,
 		crowdsecRepo,

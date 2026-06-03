@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -15,7 +16,7 @@ import (
 // Simple broadcast to frontend - NO response handling from agent (fire-and-forget)
 
 // broadcastWhitelistUpdate broadcasts whitelist changes to frontend clients
-func (g *Gateway) broadcastWhitelistUpdate(agentID string, updateType string, entry *WhitelistEntry) {
+func (g *Gateway) broadcastWhitelistUpdate(agentID string, updateType string, entry *repository.WhitelistEntry) {
 	message := map[string]interface{}{
 		"type":        "whitelist_update",
 		"agent_id":    agentID,
@@ -99,7 +100,7 @@ func (g *Gateway) parseWhitelistFileUpdateMessage(data map[string]interface{}) (
 // mergeWhitelistFileEntries merges file entries with database
 // Strategy: Mark DB entries as source='gateway', new file entries as source='manual'
 func (g *Gateway) mergeWhitelistFileEntries(fileUpdate *WhitelistFileUpdateMessage) error {
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	repo := repository.NewWhitelistRepository(g.dbManager.GetDB)
 
 	// Get existing DB entries for this agent
 	dbEntries, err := repo.GetAllEntries(context.Background(), fileUpdate.AgentID)
@@ -108,7 +109,7 @@ func (g *Gateway) mergeWhitelistFileEntries(fileUpdate *WhitelistFileUpdateMessa
 	}
 
 	// Build map of existing DB entries by CIDR
-	dbEntriesMap := make(map[string]*WhitelistEntry)
+	dbEntriesMap := make(map[string]*repository.WhitelistEntry)
 	for i := range dbEntries {
 		entry := &dbEntries[i]
 		dbEntriesMap[entry.CIDRNotation] = entry
@@ -149,7 +150,7 @@ func (g *Gateway) mergeWhitelistFileEntries(fileUpdate *WhitelistFileUpdateMessa
 	// Add new entries from file
 	username := "file_sync"
 	for _, fileEntry := range entriesToAdd {
-		entry := &WhitelistEntry{
+		entry := &repository.WhitelistEntry{
 			AgentID:       fileUpdate.AgentID,
 			IPAddress:     fileEntry.CIDRNotation,
 			CIDRNotation:  fileEntry.CIDRNotation,

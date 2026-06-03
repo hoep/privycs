@@ -218,7 +218,7 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 		}
 	}()
 
-	// Parse entries into WhitelistEntry structs (matching agent-side struct)
+	// Parse entries into repository.WhitelistEntry structs (matching agent-side struct)
 	var entries []LocalWhitelistEntry
 	for rows.Next() {
 		var entry LocalWhitelistEntry

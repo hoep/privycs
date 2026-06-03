@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/security"
@@ -30,7 +32,7 @@ func (g *Gateway) handleGetWhitelistEntries(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	repo := repository.NewWhitelistRepository(g.dbManager.GetDB)
 	entries, err := repo.GetAllEntries(r.Context(), agentID)
 	if err != nil {
 		logger.Error("Failed to get whitelist entries for agent %s: %v", agentID, err)
@@ -81,7 +83,7 @@ func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request
 	}
 
 	// Create entry
-	entry := &WhitelistEntry{
+	entry := &repository.WhitelistEntry{
 		AgentID:       agentID,
 		IPAddress:     req.CIDRNotation,
 		CIDRNotation:  req.CIDRNotation,
@@ -93,7 +95,7 @@ func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request
 	}
 
 	// Store in database
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	repo := repository.NewWhitelistRepository(g.dbManager.GetDB)
 	if err := repo.CreateEntry(r.Context(), entry); err != nil {
 		logger.Error("Failed to create whitelist entry for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create whitelist entry", nil)
@@ -150,9 +152,9 @@ func (g *Gateway) handleUpdateWhitelistEntry(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Update entry
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	repo := repository.NewWhitelistRepository(g.dbManager.GetDB)
 	updatedAt := time.Now()
-	entry := &WhitelistEntry{
+	entry := &repository.WhitelistEntry{
 		ID:            entryID,
 		AgentID:       agentID,
 		IPAddress:     req.CIDRNotation,
@@ -199,7 +201,7 @@ func (g *Gateway) handleDeleteWhitelistEntry(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Delete from database
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	repo := repository.NewWhitelistRepository(g.dbManager.GetDB)
 	if err := repo.DeleteEntryByID(r.Context(), entryID, agentID); err != nil {
 		logger.Error("Failed to delete whitelist entry %d for agent %s: %v", entryID, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete whitelist entry", nil)
@@ -266,7 +268,7 @@ func sendWhitelistSyncCommand(ctx context.Context, g *Gateway, agentID string) {
 	logger.Info("[WHITELIST] Remote agent detected (%s) - sending WebSocket command", agentID)
 
 	// Get all active entries for this agent
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	repo := repository.NewWhitelistRepository(g.dbManager.GetDB)
 	entries, err := repo.GetAllEntries(ctx, agentID)
 	if err != nil {
 		logger.Error("Failed to get whitelist entries for sync: %v", err)
