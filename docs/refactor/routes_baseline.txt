@@ -367,11 +367,11 @@ GET	/api/v1/site/metrics/history	authMiddleware.RequireAdmin(h.HandleServerMetri
 GET	/api/v1/site/metrics/latest	authMiddleware.RequireAdmin(h.HandleLatestServerMetrics)	cmd/gateway/server_metrics_api.go:252
 GET	/api/v1/site/metrics/timeseries/{metricName}	authMiddleware.RequireAdmin(h.HandleServerMetricsTimeSeries)	cmd/gateway/server_metrics_api.go:254
 GET	/api/v1/sites	authMiddleware.RequireAdmin(h.HandleServersList)	cmd/gateway/server_metrics_api.go:236
-GET	/api/v1/sites/health/ranking	authMiddleware.RequireAdmin(g.handleGetServerHealthRanking)	cmd/gateway/site_gateway_latency_api.go:45
-GET	/api/v1/sites/health/ranking/all	authMiddleware.RequireAdmin(g.handleGetAllAgentsHealthRanking)	cmd/gateway/site_gateway_latency_api.go:47
-GET	/api/v1/sites/latency/history	authMiddleware.RequireAdmin(g.handleGetSiteGatewayLatencyHistory)	cmd/gateway/site_gateway_latency_api.go:41
-GET	/api/v1/sites/latency/latest	authMiddleware.RequireAdmin(g.handleGetLatestSiteGatewayLatency)	cmd/gateway/site_gateway_latency_api.go:39
-GET	/api/v1/sites/latency/summary	authMiddleware.RequireAdmin(g.handleGetLatencySummary)	cmd/gateway/site_gateway_latency_api.go:43
+GET	/api/v1/sites/health/ranking	authMiddleware.RequireAdmin(g.handleGetServerHealthRanking)	cmd/gateway/site_gateway_latency_api.go:47
+GET	/api/v1/sites/health/ranking/all	authMiddleware.RequireAdmin(g.handleGetAllAgentsHealthRanking)	cmd/gateway/site_gateway_latency_api.go:49
+GET	/api/v1/sites/latency/history	authMiddleware.RequireAdmin(g.handleGetSiteGatewayLatencyHistory)	cmd/gateway/site_gateway_latency_api.go:43
+GET	/api/v1/sites/latency/latest	authMiddleware.RequireAdmin(g.handleGetLatestSiteGatewayLatency)	cmd/gateway/site_gateway_latency_api.go:41
+GET	/api/v1/sites/latency/summary	authMiddleware.RequireAdmin(g.handleGetLatencySummary)	cmd/gateway/site_gateway_latency_api.go:45
 GET	/api/v1/sites/{agent_id}/dns	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleGetDNSConfig))))	cmd/gateway/dns_api_routes.go:33
 GET	/api/v1/sites/{agent_id}/dns/audit	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleGetAgentDNSAudit))))	cmd/gateway/dns_api_routes.go:82
 GET	/api/v1/sites/{agent_id}/dns/metrics	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleGetAgentDNSMetrics))))	cmd/gateway/dns_api_routes.go:75
