@@ -65,7 +65,7 @@ DELETE	/api/v1/vpn/connections/{protocol}/{id:[0-9]+}	wrap(g.HandleDeleteUnified
 DELETE	/api/v1/vpn/interfaces/{protocol}/{id:[0-9]+}	wrap(g.HandleDeleteUnifiedInterface)	cmd/gateway/unified_vpn_api_routes.go:61
 DELETE	/api/v1/vpn/peer-templates/{id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleDeletePeerTemplate))))	cmd/gateway/gateway_core_routes_auth.go:110
 DELETE	/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.DeleteVPNPeer))))	cmd/gateway/gateway_core_routes_network_access.go:216
-DELETE	/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}	h.DeleteVPNPeer	cmd/gateway/vpn_peers_api_routes.go:17
+DELETE	/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}	h.DeleteVPNPeer	cmd/gateway/vpn_peers_api_routes.go:19
 DELETE	/api/v1/web-access/domains/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleDeleteDomain)))	cmd/gateway/web_access_api_routes.go:63
 DELETE	/api/v1/web-access/domains/{id:[0-9]+}/remove-dns	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleRemoveDNS)))	cmd/gateway/web_access_api_routes.go:96
 DELETE	/api/v1/web-access/resources/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleDeleteResource)))	cmd/gateway/web_access_api_routes.go:30
@@ -456,7 +456,7 @@ GET	/api/v1/vpn/interfaces	wrap(g.HandleListUnifiedInterfaces)	cmd/gateway/unifi
 GET	/api/v1/vpn/interfaces/stats	wrap(g.HandleGetUnifiedInterfaceStats)	cmd/gateway/unified_vpn_api_routes.go:46
 GET	/api/v1/vpn/interfaces/{id}/templates	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleListTemplatesByInterface))))	cmd/gateway/gateway_core_routes_auth.go:116
 GET	/api/v1/vpn/interfaces/{interface_id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.ListInterfaceVPNPeers))))	cmd/gateway/gateway_core_routes_network_access.go:228
-GET	/api/v1/vpn/interfaces/{interface_id}/peers	h.ListInterfaceVPNPeers	cmd/gateway/vpn_peers_api_routes.go:19
+GET	/api/v1/vpn/interfaces/{interface_id}/peers	h.ListInterfaceVPNPeers	cmd/gateway/vpn_peers_api_routes.go:21
 GET	/api/v1/vpn/interfaces/{protocol}/{id:[0-9]+}	wrap(g.HandleGetUnifiedInterface)	cmd/gateway/unified_vpn_api_routes.go:51
 GET	/api/v1/vpn/interfaces/{protocol}/{id:[0-9]+}/connections	wrap(g.HandleGetInterfaceConnections)	cmd/gateway/unified_vpn_api_routes.go:104
 GET	/api/v1/vpn/interfaces/{protocol}/{id:[0-9]+}/exits	wrap(g.HandleGetInterfaceExitPoints)	cmd/gateway/unified_vpn_api_routes.go:163
@@ -469,11 +469,11 @@ GET	/api/v1/vpn/peer-templates	authMiddleware.CORSMiddleware( authMiddleware.Sec
 GET	/api/v1/vpn/peer-templates/{id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetPeerTemplate))))	cmd/gateway/gateway_core_routes_auth.go:92
 GET	/api/v1/vpn/peers/lookup	auth.RequireSystemOrAdmin(h.LookupPeerByPublicKey)	cmd/gateway/wireguard_api_routes.go:41
 GET	/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.GetVPNPeer))))	cmd/gateway/gateway_core_routes_network_access.go:204
-GET	/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}	h.GetVPNPeer	cmd/gateway/vpn_peers_api_routes.go:15
+GET	/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}	h.GetVPNPeer	cmd/gateway/vpn_peers_api_routes.go:17
 GET	/api/v1/vpn/protocols/openvpn/cas	wrap(g.HandleGetOpenVPNCAs)	cmd/gateway/unified_vpn_api_routes.go:177
 GET	/api/v1/vpn/protocols/openvpn/cas/{id:[0-9]+}	wrap(g.HandleGetOpenVPNCA)	cmd/gateway/unified_vpn_api_routes.go:185
 GET	/api/v1/vpn/users/{user_id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.ListUserVPNPeers))))	cmd/gateway/gateway_core_routes_network_access.go:222
-GET	/api/v1/vpn/users/{user_id}/peers	h.ListUserVPNPeers	cmd/gateway/vpn_peers_api_routes.go:18
+GET	/api/v1/vpn/users/{user_id}/peers	h.ListUserVPNPeers	cmd/gateway/vpn_peers_api_routes.go:20
 GET	/api/v1/web-access/domains	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleListDomains)))	cmd/gateway/web_access_api_routes.go:48
 GET	/api/v1/web-access/domains/{id:[0-9]+}/cert-status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleGetCertStatus)))	cmd/gateway/web_access_api_routes.go:74
 GET	/api/v1/web-access/domains/{id:[0-9]+}/dns-status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleCheckDNS)))	cmd/gateway/web_access_api_routes.go:86
@@ -1465,7 +1465,7 @@ POST	/api/v1/vpn/interfaces/{protocol}/{id:[0-9]+}/stop	wrap(g.HandleStopUnified
 POST	/api/v1/vpn/overlay/shields/{peer_id}/change-exit	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RateLimitMiddleware( authMiddleware.RequireAdmin(http.HandlerFunc(g.HandleChangeShieldExit)))))	cmd/gateway/shield_api_routes.go:30
 POST	/api/v1/vpn/peer-templates	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleCreatePeerTemplate))))	cmd/gateway/gateway_core_routes_auth.go:98
 POST	/api/v1/vpn/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.CreateVPNPeer))))	cmd/gateway/gateway_core_routes_network_access.go:198
-POST	/api/v1/vpn/peers	h.CreateVPNPeer	cmd/gateway/vpn_peers_api_routes.go:14
+POST	/api/v1/vpn/peers	h.CreateVPNPeer	cmd/gateway/vpn_peers_api_routes.go:16
 POST	/api/v1/vpn/protocols/openvpn/cas	wrap(g.HandleCreateOpenVPNCA)	cmd/gateway/unified_vpn_api_routes.go:181
 POST	/api/v1/vpn/protocols/wireguard/keypair	wrap(g.HandleGenerateKeyPair)	cmd/gateway/unified_vpn_api_routes.go:172
 POST	/api/v1/web-access/domains	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleCreateDomain)))	cmd/gateway/web_access_api_routes.go:53
@@ -1560,7 +1560,7 @@ PUT	/api/v1/vpn/interfaces/{protocol}/{id:[0-9]+}	wrap(g.HandleUpdateUnifiedInte
 PUT	/api/v1/vpn/interfaces/{protocol}/{id:[0-9]+}/autostart	wrap(g.HandleSetUnifiedInterfaceAutostart)	cmd/gateway/unified_vpn_api_routes.go:90
 PUT	/api/v1/vpn/peer-templates/{id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleUpdatePeerTemplate))))	cmd/gateway/gateway_core_routes_auth.go:104
 PUT	/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.UpdateVPNPeer))))	cmd/gateway/gateway_core_routes_network_access.go:210
-PUT	/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}	h.UpdateVPNPeer	cmd/gateway/vpn_peers_api_routes.go:16
+PUT	/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}	h.UpdateVPNPeer	cmd/gateway/vpn_peers_api_routes.go:18
 PUT	/api/v1/web-access/domains/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleUpdateDomain)))	cmd/gateway/web_access_api_routes.go:58
 PUT	/api/v1/web-access/resources/{id:[0-9]+}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleUpdateResource)))	cmd/gateway/web_access_api_routes.go:25
 PUT	/assignments/{id}	authMiddleware(func(w http.ResponseWriter, r *http.Request) { handleUpdateRouteAssignment(w, r, routingRepo, gateway) })	cmd/gateway/routing_api_routes.go:169
