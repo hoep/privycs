@@ -1,0 +1,108 @@
+// Package services holds the gateway's application/service layer: orchestration
+// logic extracted out of the cmd/gateway HTTP handlers so it can be unit-tested
+// without an HTTP server or a live database.
+//
+// Architecture rule (mirrors internal/gateway/repository): this package MUST NOT
+// import cmd/gateway -- that would be an import cycle. Services depend only on
+// internal packages (repository, domain) and on small consumer-defined
+// interfaces for anything they need injected. Handlers in cmd/gateway construct
+// a service from the concrete repository and call it; the externally-visible
+// HTTP behaviour (routes, JSON shapes, status codes, error messages) is
+// preserved byte-for-byte -- only the *location* of the orchestration moves.
+package services
+
+import (
+	"context"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+)
+
+// ValidationError marks a service-level input-validation failure. Handlers map
+// it to HTTP 400 (with the message verbatim); every other error maps to 500.
+type ValidationError struct{ Msg string }
+
+func (e *ValidationError) Error() string { return e.Msg }
+
+// WebAccessResourceStore is the subset of *repository.WebAccessRepository that
+// WebAccessService needs. Declaring it here (consumer-defined interface) lets the
+// service be exercised against a fake store in unit tests -- no sqlmock, no DB.
+type WebAccessResourceStore interface {
+	ListResources(ctx context.Context, search, status string) ([]repository.WebAccessResource, error)
+	GetResource(ctx context.Context, id int) (*repository.WebAccessResource, error)
+	CreateResource(ctx context.Context, res *repository.WebAccessResource) (int, error)
+	UpdateResource(ctx context.Context, id int, res *repository.WebAccessResource) error
+	DeleteResource(ctx context.Context, id int) error
+	GetStats(ctx context.Context) (*repository.WebAccessStats, error)
+}
+
+// WebAccessService orchestrates web-access resource operations: input
+// validation, field defaulting, and the create/update-then-reload sequencing
+// that previously lived inline in the HTTP handlers.
+type WebAccessService struct {
+	resources WebAccessResourceStore
+}
+
+// NewWebAccessService constructs the service from a resource store
+// (*repository.WebAccessRepository satisfies WebAccessResourceStore).
+func NewWebAccessService(resources WebAccessResourceStore) *WebAccessService {
+	return &WebAccessService{resources: resources}
+}
+
+// ListResources returns resources filtered by free-text search and status.
+func (s *WebAccessService) ListResources(ctx context.Context, search, status string) ([]repository.WebAccessResource, error) {
+	return s.resources.ListResources(ctx, search, status)
+}
+
+// GetResource returns a single resource by id.
+func (s *WebAccessService) GetResource(ctx context.Context, id int) (*repository.WebAccessResource, error) {
+	return s.resources.GetResource(ctx, id)
+}
+
+// CreateResource validates required fields, applies defaults, persists the
+// resource and returns the stored row. A missing required field yields a
+// *ValidationError. The reload after insert preserves the handler's prior
+// behaviour of ignoring a read-back error.
+func (s *WebAccessService) CreateResource(ctx context.Context, res *repository.WebAccessResource) (*repository.WebAccessResource, error) {
+	if res.Name == "" || res.Subdomain == "" || res.TargetHost == "" || res.DomainID == 0 {
+		return nil, &ValidationError{Msg: "name, subdomain, target_host, and domain_id are required"}
+	}
+
+	if res.TargetPort == 0 {
+		res.TargetPort = 80
+	}
+	if res.TargetProtocol == "" {
+		res.TargetProtocol = "http"
+	}
+	if res.HealthCheckPath == "" {
+		res.HealthCheckPath = "/"
+	}
+
+	id, err := s.resources.CreateResource(ctx, res)
+	if err != nil {
+		return nil, err
+	}
+
+	created, _ := s.resources.GetResource(ctx, id)
+	return created, nil
+}
+
+// UpdateResource updates the resource and returns the stored row. As before, a
+// read-back error after a successful update is ignored.
+func (s *WebAccessService) UpdateResource(ctx context.Context, id int, res *repository.WebAccessResource) (*repository.WebAccessResource, error) {
+	if err := s.resources.UpdateResource(ctx, id, res); err != nil {
+		return nil, err
+	}
+
+	updated, _ := s.resources.GetResource(ctx, id)
+	return updated, nil
+}
+
+// DeleteResource removes a resource by id.
+func (s *WebAccessService) DeleteResource(ctx context.Context, id int) error {
+	return s.resources.DeleteResource(ctx, id)
+}
+
+// GetStats returns the web-access dashboard statistics.
+func (s *WebAccessService) GetStats(ctx context.Context) (*repository.WebAccessStats, error) {
+	return s.resources.GetStats(ctx)
+}
