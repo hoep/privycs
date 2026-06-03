@@ -136,8 +136,12 @@ func TestCalculateAnalysisStart(t *testing.T) {
 		firstTime time.Time
 		wantDays  int // Expected days difference from now
 	}{
-		{"recent_data", now.Add(-3 * 24 * time.Hour), 3},
-		{"old_data", now.Add(-10 * 24 * time.Hour), 7}, // Should cap at 7 days
+		// The analysis window is a fixed 24h, then clamped to firstTime so we
+		// never analyse before data existed.
+		// firstTime within the 24h window -> clamped to firstTime (~0 days back).
+		{"firstTime_within_window", now.Add(-12 * time.Hour), 0},
+		// firstTime older than the window -> the full 24h window applies (1 day).
+		{"firstTime_before_window", now.Add(-3 * 24 * time.Hour), 1},
 	}
 
 	for _, tt := range tests {

@@ -402,7 +402,11 @@ func determineTableStatus(completeness float64, gapCount int) string {
 	if completeness >= 95 && gapCount == 0 {
 		return "healthy"
 	}
-	if completeness >= 80 || gapCount <= 3 {
+	// A table is only "warning" if it is BOTH reasonably complete AND has few
+	// gaps. The previous `||` made gapCount irrelevant whenever completeness was
+	// >= 80 (a 90%-complete table with 10 gaps wrongly reported "warning"); the
+	// "critical_many_gaps" test case pins this as critical.
+	if completeness >= 80 && gapCount <= 3 {
 		return "warning"
 	}
 	return "critical"
