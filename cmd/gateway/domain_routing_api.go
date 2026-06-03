@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -142,70 +144,33 @@ func (g *Gateway) HandleCreateDomainRoutingGroup(w http.ResponseWriter, r *http.
 		return
 	}
 
-	if req.GroupName == "" {
-		respondWithError(w, http.StatusBadRequest, "group_name is required", nil)
-		return
-	}
-	if req.ExitProtocol == "" {
-		respondWithError(w, http.StatusBadRequest, "exit_protocol is required", nil)
-		return
-	}
-
-	// Validate exit_protocol
-	validProtocols := map[string]bool{"wireguard": true, "openvpn": true, "ipsec": true, "default": true}
-	if !validProtocols[strings.ToLower(req.ExitProtocol)] {
-		respondWithError(w, http.StatusBadRequest, "exit_protocol must be wireguard, openvpn, ipsec, or default", nil)
-		return
-	}
-
-	// exit_id is required for VPN protocols, optional (0) for default gateway
-	if req.ExitID == 0 && strings.ToLower(req.ExitProtocol) != "default" {
-		respondWithError(w, http.StatusBadRequest, "exit_id is required for VPN protocols", nil)
-		return
-	}
-
-	enabled := true
-	if req.Enabled != nil {
-		enabled = *req.Enabled
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	// Layer option defaults: dns_intercept and auto_resolve default to true, conntrack defaults to false
-	dnsIntercept := true
-	if req.DnsInterceptEnabled != nil {
-		dnsIntercept = *req.DnsInterceptEnabled
-	}
-	autoResolve := true
-	if req.AutoResolveEnabled != nil {
-		autoResolve = *req.AutoResolveEnabled
-	}
-	conntrackDiscovery := false
-	if req.ConntrackDiscoveryEnabled != nil {
-		conntrackDiscovery = *req.ConntrackDiscoveryEnabled
-	}
-
-	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
-	group := &repository.DomainRoutingGroup{
+	svc := services.NewDomainRoutingService(repository.NewDomainRoutingRepository(g.dbManager.GetDB()))
+	group, err := svc.CreateGroup(ctx, services.CreateGroupInput{
 		AgentID:                   agentID,
 		GroupName:                 req.GroupName,
 		Description:               req.Description,
-		ExitProtocol:              strings.ToLower(req.ExitProtocol),
+		ExitProtocol:              req.ExitProtocol,
 		ExitID:                    req.ExitID,
-		Enabled:                   enabled,
-		DnsInterceptEnabled:       dnsIntercept,
-		AutoResolveEnabled:        autoResolve,
-		ConntrackDiscoveryEnabled: conntrackDiscovery,
-	}
-
-	if err := repo.CreateGroup(ctx, group); err != nil {
-		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
-			respondWithError(w, http.StatusConflict, fmt.Sprintf("Group '%s' already exists for this agent", req.GroupName), nil)
-			return
+		Enabled:                   req.Enabled,
+		DnsInterceptEnabled:       req.DnsInterceptEnabled,
+		AutoResolveEnabled:        req.AutoResolveEnabled,
+		ConntrackDiscoveryEnabled: req.ConntrackDiscoveryEnabled,
+	})
+	if err != nil {
+		var ve *services.ValidationError
+		var ce *services.ConflictError
+		switch {
+		case errors.As(err, &ve):
+			respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+		case errors.As(err, &ce):
+			respondWithError(w, http.StatusConflict, ce.Msg, nil)
+		default:
+			logger.Error("Failed to create domain routing group: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to create group", nil)
 		}
-		logger.Error("Failed to create domain routing group: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to create group", nil)
 		return
 	}
 

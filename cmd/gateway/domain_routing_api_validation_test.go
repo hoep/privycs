@@ -36,7 +36,7 @@ func newDomainCreateRouter(gw *Gateway) *mux.Router {
 func TestHandleCreateDomainRoutingGroup_MissingAgentIDReturns400(t *testing.T) {
 	t.Parallel()
 	// Call directly without router so vars are empty.
-	gw := &Gateway{}
+	gw := &Gateway{dbManager: newSQLMockDBManager(t)}
 	req := httptest.NewRequest(http.MethodPost, "/", bytes.NewBufferString(`{}`))
 	w := httptest.NewRecorder()
 	gw.HandleCreateDomainRoutingGroup(w, req)
@@ -50,7 +50,7 @@ func TestHandleCreateDomainRoutingGroup_MissingAgentIDReturns400(t *testing.T) {
 
 func TestHandleCreateDomainRoutingGroup_BadJSONReturns400(t *testing.T) {
 	t.Parallel()
-	router := newDomainCreateRouter(&Gateway{})
+	router := newDomainCreateRouter(&Gateway{dbManager: newSQLMockDBManager(t)})
 	req := httptest.NewRequest(http.MethodPost,
 		"/api/v1/agents/agent-1/domain-routing-groups",
 		bytes.NewBufferString("{not-json"))
@@ -66,7 +66,7 @@ func TestHandleCreateDomainRoutingGroup_BadJSONReturns400(t *testing.T) {
 
 func TestHandleCreateDomainRoutingGroup_MissingGroupNameReturns400(t *testing.T) {
 	t.Parallel()
-	router := newDomainCreateRouter(&Gateway{})
+	router := newDomainCreateRouter(&Gateway{dbManager: newSQLMockDBManager(t)})
 	req := httptest.NewRequest(http.MethodPost,
 		"/api/v1/agents/agent-1/domain-routing-groups",
 		bytes.NewBufferString(`{"exit_protocol":"wireguard","exit_id":1}`))
@@ -82,7 +82,7 @@ func TestHandleCreateDomainRoutingGroup_MissingGroupNameReturns400(t *testing.T)
 
 func TestHandleCreateDomainRoutingGroup_MissingExitProtocolReturns400(t *testing.T) {
 	t.Parallel()
-	router := newDomainCreateRouter(&Gateway{})
+	router := newDomainCreateRouter(&Gateway{dbManager: newSQLMockDBManager(t)})
 	req := httptest.NewRequest(http.MethodPost,
 		"/api/v1/agents/agent-1/domain-routing-groups",
 		bytes.NewBufferString(`{"group_name":"test","exit_id":1}`))
@@ -98,7 +98,7 @@ func TestHandleCreateDomainRoutingGroup_MissingExitProtocolReturns400(t *testing
 
 func TestHandleCreateDomainRoutingGroup_BadExitProtocolReturns400(t *testing.T) {
 	t.Parallel()
-	router := newDomainCreateRouter(&Gateway{})
+	router := newDomainCreateRouter(&Gateway{dbManager: newSQLMockDBManager(t)})
 	req := httptest.NewRequest(http.MethodPost,
 		"/api/v1/agents/agent-1/domain-routing-groups",
 		bytes.NewBufferString(`{"group_name":"test","exit_protocol":"bogus","exit_id":1}`))
@@ -116,7 +116,7 @@ func TestHandleCreateDomainRoutingGroup_BadExitProtocolReturns400(t *testing.T) 
 // For 'default', exit_id may be 0.
 func TestHandleCreateDomainRoutingGroup_VPNRequiresExitID(t *testing.T) {
 	t.Parallel()
-	router := newDomainCreateRouter(&Gateway{})
+	router := newDomainCreateRouter(&Gateway{dbManager: newSQLMockDBManager(t)})
 	req := httptest.NewRequest(http.MethodPost,
 		"/api/v1/agents/agent-1/domain-routing-groups",
 		bytes.NewBufferString(`{"group_name":"test","exit_protocol":"wireguard"}`))
@@ -144,7 +144,7 @@ func newDomainGroupIDRouter(gw *Gateway, method string,
 
 func TestHandleGetDomainRoutingGroup_NonNumericIDReturns400(t *testing.T) {
 	t.Parallel()
-	gw := &Gateway{}
+	gw := &Gateway{dbManager: newSQLMockDBManager(t)}
 	router := newDomainGroupIDRouter(gw, http.MethodGet,
 		gw.HandleGetDomainRoutingGroup)
 	req := httptest.NewRequest(http.MethodGet,
@@ -161,7 +161,7 @@ func TestHandleGetDomainRoutingGroup_NonNumericIDReturns400(t *testing.T) {
 
 func TestHandleUpdateDomainRoutingGroup_NonNumericIDReturns400(t *testing.T) {
 	t.Parallel()
-	gw := &Gateway{}
+	gw := &Gateway{dbManager: newSQLMockDBManager(t)}
 	router := newDomainGroupIDRouter(gw, http.MethodPut,
 		gw.HandleUpdateDomainRoutingGroup)
 	req := httptest.NewRequest(http.MethodPut,
@@ -176,7 +176,7 @@ func TestHandleUpdateDomainRoutingGroup_NonNumericIDReturns400(t *testing.T) {
 
 func TestHandleDeleteDomainRoutingGroup_NonNumericIDReturns400(t *testing.T) {
 	t.Parallel()
-	gw := &Gateway{}
+	gw := &Gateway{dbManager: newSQLMockDBManager(t)}
 	router := newDomainGroupIDRouter(gw, http.MethodDelete,
 		gw.HandleDeleteDomainRoutingGroup)
 	req := httptest.NewRequest(http.MethodDelete,
@@ -194,7 +194,7 @@ func TestHandleDeleteDomainRoutingGroup_NonNumericIDReturns400(t *testing.T) {
 
 func TestHandleAddDomainRoutingRule_NonNumericIDReturns400(t *testing.T) {
 	t.Parallel()
-	gw := &Gateway{}
+	gw := &Gateway{dbManager: newSQLMockDBManager(t)}
 	r := mux.NewRouter()
 	r.HandleFunc("/api/v1/domain-routing-groups/{id}/rules",
 		gw.HandleAddDomainRoutingRule).Methods(http.MethodPost)
