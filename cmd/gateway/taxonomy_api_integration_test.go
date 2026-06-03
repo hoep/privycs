@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"testing"
 
@@ -41,7 +43,7 @@ func createTestGateway(t *testing.T) *Gateway {
 		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A; needs sqlmock")
 	}
 	return &Gateway{
-		dbManager: &DatabaseManager{},
+		dbManager: newSQLMockDBManager(t),
 		config: &GatewayConfig{
 			JWTSecret: "test-secret-key-for-testing",
 		},
@@ -97,12 +99,13 @@ func TestTaxonomyAPIAuthenticationRequired(t *testing.T) {
 			// Register routes with authentication
 			RegisterTaxonomyRoutes(router, gateway.dbManager.GetDB, authMiddleware)
 
-			// Create request without authentication
-			var body *bytes.Buffer
+			// Create request without authentication. body is declared as the
+			// io.Reader interface (not *bytes.Buffer) so the no-body case passes
+			// an untyped-nil reader; passing a typed-nil *bytes.Buffer here makes
+			// httptest.NewRequest call (*bytes.Buffer).Len on nil and panic.
+			var body io.Reader
 			if tt.method == "POST" {
 				body = bytes.NewBuffer([]byte(`{"source":"suricata","classtype":"trojan-activity"}`))
-			} else {
-				body = nil
 			}
 			req := httptest.NewRequest(tt.method, tt.path, body)
 			w := httptest.NewRecorder()
@@ -604,7 +607,11 @@ func TestHandleGetDomainCategories(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest("GET", "/api/v1/taxonomy/domains/"+tt.domain+"/categories", nil)
+			// PathEscape the domain: some test domains contain a space (e.g.
+			// "UNAUTHORIZED ACCESS") which would otherwise make httptest.NewRequest
+			// parse the space as the request-line separator and panic. The mux var
+			// below still carries the raw, unescaped domain.
+			req := httptest.NewRequest("GET", "/api/v1/taxonomy/domains/"+url.PathEscape(tt.domain)+"/categories", nil)
 			w := httptest.NewRecorder()
 			req = mux.SetURLVars(req, map[string]string{"domain": tt.domain})
 
@@ -644,7 +651,7 @@ func TestHandleGetCategoryDetails(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest("GET", "/api/v1/taxonomy/categories/"+tt.categoryID, nil)
+			req := httptest.NewRequest("GET", "/api/v1/taxonomy/categories/"+url.PathEscape(tt.categoryID), nil)
 			w := httptest.NewRecorder()
 			req = mux.SetURLVars(req, map[string]string{"category_id": tt.categoryID})
 

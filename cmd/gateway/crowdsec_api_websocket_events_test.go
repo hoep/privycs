@@ -24,7 +24,7 @@ import (
 // ============================================================================
 
 func TestHandleCrowdSecAlert_CompleteAlert(t *testing.T) {
-	gateway := &Gateway{dbManager: &DatabaseManager{}}
+	gateway := &Gateway{dbManager: newSQLMockDBManager(t)}
 	agent := &AgentConnection{ID: "test-agent-001", Authenticated: true}
 
 	// Create comprehensive alert data
@@ -89,7 +89,7 @@ func TestHandleCrowdSecAlert_CompleteAlert(t *testing.T) {
 }
 
 func TestHandleCrowdSecAlert_MinimalData(t *testing.T) {
-	gateway := &Gateway{dbManager: &DatabaseManager{}}
+	gateway := &Gateway{dbManager: newSQLMockDBManager(t)}
 	agent := &AgentConnection{ID: "test-agent-001", Authenticated: true}
 
 	// Test with only required fields
@@ -116,7 +116,7 @@ func TestHandleCrowdSecAlert_MinimalData(t *testing.T) {
 }
 
 func TestHandleCrowdSecAlert_InvalidTimestamps(t *testing.T) {
-	gateway := &Gateway{dbManager: &DatabaseManager{}}
+	gateway := &Gateway{dbManager: newSQLMockDBManager(t)}
 	agent := &AgentConnection{ID: "test-agent-001", Authenticated: true}
 
 	// Test with invalid timestamp formats
@@ -143,7 +143,7 @@ func TestHandleCrowdSecAlert_InvalidTimestamps(t *testing.T) {
 }
 
 func TestHandleCrowdSecAlert_InvalidIPAddress(t *testing.T) {
-	gateway := &Gateway{dbManager: &DatabaseManager{}}
+	gateway := &Gateway{dbManager: newSQLMockDBManager(t)}
 	agent := &AgentConnection{ID: "test-agent-001", Authenticated: true}
 
 	// Test with invalid IP address
@@ -168,7 +168,7 @@ func TestHandleCrowdSecAlert_InvalidIPAddress(t *testing.T) {
 }
 
 func TestHandleCrowdSecAlert_ZeroEventsCount(t *testing.T) {
-	gateway := &Gateway{dbManager: &DatabaseManager{}}
+	gateway := &Gateway{dbManager: newSQLMockDBManager(t)}
 	agent := &AgentConnection{ID: "test-agent-001", Authenticated: true}
 
 	msg := GatewayMessage{
@@ -191,7 +191,7 @@ func TestHandleCrowdSecAlert_ZeroEventsCount(t *testing.T) {
 // ============================================================================
 
 func TestHandleCrowdSecDecision_BanType(t *testing.T) {
-	gateway := &Gateway{dbManager: &DatabaseManager{}}
+	gateway := &Gateway{dbManager: newSQLMockDBManager(t)}
 	agent := &AgentConnection{ID: "test-agent-001", Authenticated: true}
 
 	_ = gateway

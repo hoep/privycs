@@ -261,8 +261,15 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 	}
 	g.agentsMutex.RUnlock()
 
-	// GetConnectedAgents called
-	db := g.dbManager.GetDB()
+	// GetConnectedAgents called. This method doubles as the no-database
+	// fallback for getConfiguredAgentsFromDB, so it must tolerate a nil
+	// dbManager / nil *sql.DB: when there is no DB it returns the in-memory
+	// connected agents without the per-agent DNS/capability enrichment rather
+	// than dereferencing a nil receiver (previously a SIGSEGV).
+	var db *sql.DB
+	if g.dbManager != nil {
+		db = g.dbManager.GetDB()
+	}
 
 	agents := make([]map[string]interface{}, 0, len(agentIDs))
 	for _, agentID := range agentIDs {
@@ -274,7 +281,10 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 		// host has no AmneziaWG kernel module loaded.
 		var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
 		var awgCapable, isContainer sql.NullBool
-		err := repository.NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), agentID).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer)
+		var err error
+		if db != nil {
+			err = repository.NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), agentID).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer)
+		}
 
 		// Build DNS servers string (comma-separated)
 		dnsServers := ""

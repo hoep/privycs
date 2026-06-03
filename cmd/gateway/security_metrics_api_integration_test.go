@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gorilla/mux"
 )
 
@@ -443,12 +444,20 @@ func TestBanStatisticsIntervalValidation(t *testing.T) {
 func createSecurityMetricsTestGateway(t *testing.T) *Gateway {
 	t.Helper()
 
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A; needs sqlmock")
+	// Wire a sqlmock-backed DatabaseManager so the repository layer receives a
+	// non-nil *sql.DB. With no expectations set, any query returns an error and
+	// the handlers respond 500 (the documented contract) instead of
+	// dereferencing a nil *sql.DB and panicking. Tests that need specific rows
+	// set their own expectations on their own mock.
+	db, _, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
 	}
+	t.Cleanup(func() { _ = db.Close() })
 
-	// Create mock database manager
-	dbManager := &DatabaseManager{}
+	dbManager := &DatabaseManager{
+		connectionPool: &ConnectionPoolManager{currentDB: db},
+	}
 
 	return &Gateway{
 		dbManager: dbManager,
