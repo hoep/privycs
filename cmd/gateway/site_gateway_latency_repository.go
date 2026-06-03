@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // SiteGatewayLatencyRepository handles PostgreSQL operations for server latency measurements
@@ -51,7 +53,7 @@ func (r *SiteGatewayLatencyRepository) Insert(ctx context.Context, latency *Site
 		toNullFloat64(latency.AvgLatencyMS), latency.JitterMS,
 		latency.PacketLossPercent, latency.PacketsSent, latency.PacketsReceived,
 		latency.MeasurementType, latency.MeasurementDurationMS, latency.MeasurementSuccess,
-		toNullString(latency.ErrorMessage), toNullString(latency.GatewayEndpoint), latency.Protocol,
+		repository.ToNullString(latency.ErrorMessage), repository.ToNullString(latency.GatewayEndpoint), latency.Protocol,
 	)
 
 	if err != nil {
@@ -112,7 +114,7 @@ func (r *SiteGatewayLatencyRepository) InsertBatch(ctx context.Context, latencie
 			toNullFloat64(latency.AvgLatencyMS), latency.JitterMS,
 			latency.PacketLossPercent, latency.PacketsSent, latency.PacketsReceived,
 			latency.MeasurementType, latency.MeasurementDurationMS, latency.MeasurementSuccess,
-			toNullString(latency.ErrorMessage), toNullString(latency.GatewayEndpoint), latency.Protocol,
+			repository.ToNullString(latency.ErrorMessage), repository.ToNullString(latency.GatewayEndpoint), latency.Protocol,
 		)
 		if err != nil {
 			logger.Info("Failed to insert latency in batch: %v", err)
