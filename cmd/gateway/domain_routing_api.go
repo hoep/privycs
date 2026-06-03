@@ -244,40 +244,20 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Apply defaults from existing for unset fields
-	groupName := req.GroupName
-	if groupName == "" {
-		groupName = existing.GroupName
-	}
-	description := req.Description
-	exitProtocol := req.ExitProtocol
-	if exitProtocol == "" {
-		exitProtocol = existing.ExitProtocol
-	}
-	exitID := req.ExitID
-	if exitID == 0 {
-		exitID = existing.ExitID
-	}
-	enabled := existing.Enabled
-	if req.Enabled != nil {
-		enabled = *req.Enabled
-	}
-	dnsIntercept := existing.DnsInterceptEnabled
-	if req.DnsInterceptEnabled != nil {
-		dnsIntercept = *req.DnsInterceptEnabled
-	}
-	autoResolve := existing.AutoResolveEnabled
-	if req.AutoResolveEnabled != nil {
-		autoResolve = *req.AutoResolveEnabled
-	}
-	conntrackDiscovery := existing.ConntrackDiscoveryEnabled
-	if req.ConntrackDiscoveryEnabled != nil {
-		conntrackDiscovery = *req.ConntrackDiscoveryEnabled
-	}
-
-	if err := repo.UpdateGroup(ctx, groupID, groupName, description, exitProtocol, exitID, enabled, dnsIntercept, autoResolve, conntrackDiscovery); err != nil {
-		if err.Error() == "not found" {
-			respondWithError(w, http.StatusNotFound, "Group not found", nil)
+	svc := services.NewDomainRoutingService(repo)
+	if err := svc.MergeAndUpdateGroup(ctx, groupID, existing, services.UpdateGroupInput{
+		GroupName:                 req.GroupName,
+		Description:               req.Description,
+		ExitProtocol:              req.ExitProtocol,
+		ExitID:                    req.ExitID,
+		Enabled:                   req.Enabled,
+		DnsInterceptEnabled:       req.DnsInterceptEnabled,
+		AutoResolveEnabled:        req.AutoResolveEnabled,
+		ConntrackDiscoveryEnabled: req.ConntrackDiscoveryEnabled,
+	}); err != nil {
+		var nfe *services.NotFoundError
+		if errors.As(err, &nfe) {
+			respondWithError(w, http.StatusNotFound, nfe.Msg, nil)
 			return
 		}
 		logger.Error("Failed to update domain routing group: %v", err)
@@ -356,17 +336,17 @@ func (g *Gateway) HandleAddDomainRoutingRule(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if req.DomainPattern == "" {
-		respondWithError(w, http.StatusBadRequest, "domain_pattern is required", nil)
+	normalizedPattern, err := services.NormalizeRulePattern(req.DomainPattern)
+	if err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+			return
+		}
+		respondWithError(w, http.StatusInternalServerError, "Failed to validate rule", nil)
 		return
 	}
-
-	// Basic domain validation
-	req.DomainPattern = strings.TrimSpace(strings.ToLower(req.DomainPattern))
-	if strings.ContainsAny(req.DomainPattern, " \t\n\r") {
-		respondWithError(w, http.StatusBadRequest, "domain_pattern must not contain whitespace", nil)
-		return
-	}
+	req.DomainPattern = normalizedPattern
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()

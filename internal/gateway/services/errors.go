@@ -23,3 +23,11 @@ type ConflictError struct {
 }
 
 func (e *ConflictError) Error() string { return e.Msg }
+
+// NotFoundError marks a missing entity. Handlers map it to HTTP 404 (with Msg
+// verbatim).
+type NotFoundError struct {
+	Msg string
+}
+
+func (e *NotFoundError) Error() string { return e.Msg }

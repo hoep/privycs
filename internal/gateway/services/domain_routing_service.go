@@ -13,6 +13,7 @@ import (
 // with a fake; no DB).
 type DomainRoutingGroupStore interface {
 	CreateGroup(ctx context.Context, group *repository.DomainRoutingGroup) error
+	UpdateGroup(ctx context.Context, id int, groupName, description, exitProtocol string, exitID int, enabled, dnsInterceptEnabled, autoResolveEnabled, conntrackDiscoveryEnabled bool) error
 }
 
 // DomainRoutingService orchestrates domain-routing group operations: input
@@ -105,4 +106,80 @@ func (s *DomainRoutingService) CreateGroup(ctx context.Context, in CreateGroupIn
 	}
 
 	return group, nil
+}
+
+// UpdateGroupInput carries the decoded request fields for updating a group. Empty
+// string / zero / nil-pointer fields fall back to the existing group's value.
+type UpdateGroupInput struct {
+	GroupName                 string
+	Description               string
+	ExitProtocol              string
+	ExitID                    int
+	Enabled                   *bool
+	DnsInterceptEnabled       *bool
+	AutoResolveEnabled        *bool
+	ConntrackDiscoveryEnabled *bool
+}
+
+// MergeAndUpdateGroup merges the provided fields over the existing group (unset
+// fields keep the existing value) and persists the result. The caller loads
+// `existing` (so its own not-found / read-error handling is preserved) and runs
+// the post-update agent sync. A not-found on write yields a *NotFoundError.
+func (s *DomainRoutingService) MergeAndUpdateGroup(ctx context.Context, groupID int, existing *repository.DomainRoutingGroup, in UpdateGroupInput) error {
+	groupName := in.GroupName
+	if groupName == "" {
+		groupName = existing.GroupName
+	}
+	description := in.Description
+	exitProtocol := in.ExitProtocol
+	if exitProtocol == "" {
+		exitProtocol = existing.ExitProtocol
+	}
+	exitID := in.ExitID
+	if exitID == 0 {
+		exitID = existing.ExitID
+	}
+	enabled := existing.Enabled
+	if in.Enabled != nil {
+		enabled = *in.Enabled
+	}
+	dnsIntercept := existing.DnsInterceptEnabled
+	if in.DnsInterceptEnabled != nil {
+		dnsIntercept = *in.DnsInterceptEnabled
+	}
+	autoResolve := existing.AutoResolveEnabled
+	if in.AutoResolveEnabled != nil {
+		autoResolve = *in.AutoResolveEnabled
+	}
+	conntrackDiscovery := existing.ConntrackDiscoveryEnabled
+	if in.ConntrackDiscoveryEnabled != nil {
+		conntrackDiscovery = *in.ConntrackDiscoveryEnabled
+	}
+
+	if err := s.store.UpdateGroup(ctx, groupID, groupName, description, exitProtocol, exitID, enabled, dnsIntercept, autoResolve, conntrackDiscovery); err != nil {
+		if err.Error() == "not found" {
+			return &NotFoundError{Msg: "Group not found"}
+		}
+		return err
+	}
+
+	return nil
+}
+
+// NormalizeRulePattern validates and normalizes a domain-routing rule pattern:
+// it must be non-empty and, after trimming + lower-casing, contain no internal
+// whitespace. Returns the normalized pattern or a *ValidationError. It is a pure
+// function (no store) -- the group-existence check and the insert stay in the
+// handler so its distinct error messages are preserved.
+func NormalizeRulePattern(domainPattern string) (string, error) {
+	if domainPattern == "" {
+		return "", &ValidationError{Msg: "domain_pattern is required"}
+	}
+
+	domainPattern = strings.TrimSpace(strings.ToLower(domainPattern))
+	if strings.ContainsAny(domainPattern, " \t\n\r") {
+		return "", &ValidationError{Msg: "domain_pattern must not contain whitespace"}
+	}
+
+	return domainPattern, nil
 }
