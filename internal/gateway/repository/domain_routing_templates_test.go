@@ -1,4 +1,4 @@
-package main
+package repository
 
 // Addendum to domain_routing_repository_test.go (F-26) covering the 13
 // functions in the Template subsystem + CreateGroupFromPreset/Template +

@@ -47,7 +47,7 @@ func (g *Gateway) syncDomainRoutingToAgent(agentID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	groups, err := repo.GetEnabledGroupsForAgent(ctx, agentID)
 	if err != nil {
 		logger.Error("Failed to get domain routing groups for sync: %v", err)

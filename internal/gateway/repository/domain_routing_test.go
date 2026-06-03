@@ -1,4 +1,4 @@
-package main
+package repository
 
 // Tests for domain_routing_repository.go: domain_routing_groups +
 // domain_routing_rules CRUD plus the pure GetPresetServiceGroups() helper.
