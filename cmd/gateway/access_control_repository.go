@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )
@@ -434,8 +436,8 @@ func (r *AccessControlRepository) GrantAccess(ctx context.Context, req *GrantAcc
 
 	// Convert arrays
 	grant.AllowedProtocols = []string(allowedProtocols)
-	grant.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-	grant.DeniedPorts = stringArrayToIntArray(deniedPorts)
+	grant.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+	grant.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 	return &grant, nil
 }
@@ -516,8 +518,8 @@ func (r *AccessControlRepository) ListAllAccessGrants(ctx context.Context) ([]Ac
 
 		// Convert arrays
 		grant.AllowedProtocols = []string(allowedProtocols)
-		grant.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-		grant.DeniedPorts = stringArrayToIntArray(deniedPorts)
+		grant.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+		grant.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 		// Set joined data
 		if userEmail.Valid {
@@ -595,8 +597,8 @@ func (r *AccessControlRepository) ResolveUserAccess(ctx context.Context, userID 
 
 		// Convert arrays
 		access.AllowedProtocols = []string(allowedProtocols)
-		access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-		access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+		access.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+		access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 		accesses = append(accesses, access)
 	}

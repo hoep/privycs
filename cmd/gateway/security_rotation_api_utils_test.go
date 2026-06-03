@@ -20,6 +20,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/lib/pq"
 )
 
@@ -112,7 +113,7 @@ func TestSecurityRotationAPI_logPasswordRotationFailure_NoPanic(t *testing.T) {
 func TestStringArrayToIntArray_HappyMixed(t *testing.T) {
 	t.Parallel()
 	in := pq.StringArray{"42", "100", "0", "-5", "999999"}
-	got := stringArrayToIntArray(in)
+	got := repository.StringArrayToIntArray(in)
 	want := []int{42, 100, 0, -5, 999999}
 	if !intSliceEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
@@ -122,7 +123,7 @@ func TestStringArrayToIntArray_HappyMixed(t *testing.T) {
 func TestStringArrayToIntArray_DropsInvalid(t *testing.T) {
 	t.Parallel()
 	in := pq.StringArray{"42", "abc", "100", "", "  ", "0xFF"}
-	got := stringArrayToIntArray(in)
+	got := repository.StringArrayToIntArray(in)
 	// "42" + "100" parse; "abc" "  " "0xFF" rejected by %d; "" yields 0 reads
 	// (Sscanf returns err on empty input, so dropped).
 	// Sscanf("0xFF", "%d", &n) parses "0" and stops at "x", returning n=1,
@@ -135,7 +136,7 @@ func TestStringArrayToIntArray_DropsInvalid(t *testing.T) {
 
 func TestStringArrayToIntArray_EmptyInput(t *testing.T) {
 	t.Parallel()
-	got := stringArrayToIntArray(pq.StringArray{})
+	got := repository.StringArrayToIntArray(pq.StringArray{})
 	if len(got) != 0 {
 		t.Errorf("empty input: want []int{}, got %v", got)
 	}

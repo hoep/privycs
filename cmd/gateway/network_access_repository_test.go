@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/assert"
 )
@@ -420,16 +421,16 @@ func TestDeactivateNetworkAccess(t *testing.T) {
 func TestContainsHelper(t *testing.T) {
 	slice := []string{"full", "ssh_only", "web_only"}
 
-	assert.True(t, contains(slice, "full"))
-	assert.True(t, contains(slice, "ssh_only"))
-	assert.False(t, contains(slice, "invalid"))
-	assert.False(t, contains([]string{}, "anything"))
+	assert.True(t, repository.Contains(slice, "full"))
+	assert.True(t, repository.Contains(slice, "ssh_only"))
+	assert.False(t, repository.Contains(slice, "invalid"))
+	assert.False(t, repository.Contains([]string{}, "anything"))
 }
 
 // TestInt64ArrayToIntArray tests array conversion
 func TestInt64ArrayToIntArray(t *testing.T) {
 	int64Arr := pq.Int64Array{80, 443, 8080}
-	intArr := int64ArrayToIntArray(int64Arr)
+	intArr := repository.Int64ArrayToIntArray(int64Arr)
 
 	assert.Len(t, intArr, 3)
 	assert.Equal(t, 80, intArr[0])

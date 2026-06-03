@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )
@@ -65,7 +67,7 @@ type GrantNetworkAccessRequest struct {
 func (r *NetworkAccessRepository) GrantNetworkAccess(ctx context.Context, req *GrantNetworkAccessRequest) (*UserNetworkAccess, error) {
 	// Validate access type
 	validAccessTypes := []string{"full", "ssh_only", "web_only", "rdp_only", "custom"}
-	if !contains(validAccessTypes, req.AccessType) {
+	if !repository.Contains(validAccessTypes, req.AccessType) {
 		return nil, fmt.Errorf("invalid access_type: %s (must be one of: full, ssh_only, web_only, rdp_only, custom)", req.AccessType)
 	}
 
@@ -118,8 +120,8 @@ func (r *NetworkAccessRepository) GrantNetworkAccess(ctx context.Context, req *G
 
 	// Convert pq arrays to Go slices
 	access.AllowedProtocols = []string(allowedProtocols)
-	access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-	access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+	access.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+	access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 	return &access, nil
 }
@@ -197,8 +199,8 @@ func (r *NetworkAccessRepository) ListUserNetworkAccess(ctx context.Context, use
 
 		// Convert pq arrays to Go slices
 		access.AllowedProtocols = []string(allowedProtocols)
-		access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-		access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+		access.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+		access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 		accessList = append(accessList, access)
 	}
@@ -250,8 +252,8 @@ func (r *NetworkAccessRepository) CheckUserCanAccessNetwork(ctx context.Context,
 
 	// Convert pq arrays to Go slices
 	access.AllowedProtocols = []string(allowedProtocols)
-	access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-	access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+	access.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+	access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 	return true, &access, nil
 }
@@ -304,8 +306,8 @@ func (r *NetworkAccessRepository) ListNetworkUsers(ctx context.Context, networkI
 
 		// Convert pq arrays to Go slices
 		access.AllowedProtocols = []string(allowedProtocols)
-		access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-		access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+		access.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+		access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 		userList = append(userList, access)
 	}
@@ -364,8 +366,8 @@ func (r *NetworkAccessRepository) FindExpiredAccessGrants(ctx context.Context) (
 
 		// Convert pq arrays to Go slices
 		access.AllowedProtocols = []string(allowedProtocols)
-		access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-		access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+		access.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+		access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 		expiredList = append(expiredList, access)
 	}
@@ -381,7 +383,7 @@ func (r *NetworkAccessRepository) FindExpiredAccessGrants(ctx context.Context) (
 func (r *NetworkAccessRepository) BulkGrantAccess(ctx context.Context, userIDs []string, networkID, accessType string, createdBy *string) error {
 	// Validate access type
 	validAccessTypes := []string{"full", "ssh_only", "web_only", "rdp_only", "custom"}
-	if !contains(validAccessTypes, accessType) {
+	if !repository.Contains(validAccessTypes, accessType) {
 		return fmt.Errorf("invalid access_type: %s", accessType)
 	}
 
@@ -507,8 +509,8 @@ func (r *NetworkAccessRepository) ListAllNetworkAccess(ctx context.Context) ([]U
 
 		// Convert arrays
 		grant.AllowedProtocols = []string(allowedProtocols)
-		grant.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-		grant.DeniedPorts = stringArrayToIntArray(deniedPorts)
+		grant.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+		grant.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 		grants = append(grants, grant)
 	}
