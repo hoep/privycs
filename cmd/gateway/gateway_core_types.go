@@ -80,7 +80,7 @@ type Gateway struct {
 	// Data plane access control repositories
 	networkAccessRepo *NetworkAccessRepository
 	userGroupsRepo    *UserGroupsRepository
-	vpnPeersRepo      *VPNPeersRepository
+	vpnPeersRepo      *repository.VPNPeersRepository
 	// Firewall management
 	firewallService   *FirewallService
 	firewallCacheRepo *FirewallRulesCacheRepository

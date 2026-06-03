@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // RegisterVPNPeersRoutes registers VPN peers API routes
@@ -62,7 +63,7 @@ func (h *NetworkAccessAPIHandler) CreateVPNPeer(w http.ResponseWriter, r *http.R
 		createdBy = &userIDStr
 	}
 
-	peerReq := &CreateVPNPeerRequest{
+	peerReq := &repository.CreateVPNPeerRequest{
 		PeerName:            req.PeerName,
 		UserID:              req.UserID,
 		InterfaceID:         req.InterfaceID,
@@ -117,7 +118,7 @@ func (h *NetworkAccessAPIHandler) UpdateVPNPeer(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	peerReq := &CreateVPNPeerRequest{
+	peerReq := &repository.CreateVPNPeerRequest{
 		PeerName:            req.PeerName,
 		UserID:              req.UserID,
 		InterfaceID:         req.InterfaceID,

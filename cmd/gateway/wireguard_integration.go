@@ -7,18 +7,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/security"
 )
 
 // WireGuardIntegration handles WireGuard-specific operations
 type WireGuardIntegration struct {
-	peersRepo         *VPNPeersRepository
+	peersRepo         *repository.VPNPeersRepository
 	networkAccessRepo *NetworkAccessRepository
 	firewallService   *FirewallService
 }
 
 // NewWireGuardIntegration creates a new WireGuard integration
-func NewWireGuardIntegration(peersRepo *VPNPeersRepository, networkAccessRepo *NetworkAccessRepository, firewallService *FirewallService) *WireGuardIntegration {
+func NewWireGuardIntegration(peersRepo *repository.VPNPeersRepository, networkAccessRepo *NetworkAccessRepository, firewallService *FirewallService) *WireGuardIntegration {
 	return &WireGuardIntegration{
 		peersRepo:         peersRepo,
 		networkAccessRepo: networkAccessRepo,
@@ -200,7 +201,7 @@ func (w *WireGuardIntegration) SyncAllPeers(ctx context.Context, interfaceID int
 }
 
 // syncDatabasePeersToInterface adds or updates peers from database to WireGuard interface
-func (w *WireGuardIntegration) syncDatabasePeersToInterface(ctx context.Context, interfaceName string, peers []VPNPeer) {
+func (w *WireGuardIntegration) syncDatabasePeersToInterface(ctx context.Context, interfaceName string, peers []repository.VPNPeer) {
 	for _, peer := range peers {
 		if peer.PublicKey == nil || *peer.PublicKey == "" {
 			continue
@@ -219,7 +220,7 @@ func (w *WireGuardIntegration) syncDatabasePeersToInterface(ctx context.Context,
 }
 
 // removeOrphanedPeers removes peers from WireGuard interface that are not in database
-func (w *WireGuardIntegration) removeOrphanedPeers(ctx context.Context, interfaceName string, peers []VPNPeer, currentPeers map[string]bool) {
+func (w *WireGuardIntegration) removeOrphanedPeers(ctx context.Context, interfaceName string, peers []repository.VPNPeer, currentPeers map[string]bool) {
 	dbPeerKeys := make(map[string]bool)
 	for _, peer := range peers {
 		if peer.PublicKey != nil {

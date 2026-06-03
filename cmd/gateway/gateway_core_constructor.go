@@ -8,11 +8,12 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/hoep/privycs/internal/gateway/repository"
 	"os"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 
 	"github.com/gorilla/websocket"
 	"github.com/hoep/privycs/cmd/gateway/workers"
@@ -149,7 +150,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	db := connectionPool.GetDB()
 	networkAccessRepo := NewNetworkAccessRepository(db)
 	userGroupsRepo := NewUserGroupsRepository(db)
-	vpnPeersRepo := NewVPNPeersRepository(db)
+	vpnPeersRepo := repository.NewVPNPeersRepository(db)
 	accessControlRepo := NewAccessControlRepository(db) // NEW: Unified access control matrix repository
 
 	// Initialize firewall management components

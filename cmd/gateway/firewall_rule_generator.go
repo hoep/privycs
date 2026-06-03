@@ -4,18 +4,20 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // FirewallRuleGenerator generates iptables rules from network access grants
 type FirewallRuleGenerator struct {
 	networkAccessRepo *NetworkAccessRepository
 	groupsRepo        *UserGroupsRepository
-	peersRepo         *VPNPeersRepository
+	peersRepo         *repository.VPNPeersRepository
 	accessControlRepo *AccessControlRepository // New unified access control repository
 }
 
 // NewFirewallRuleGenerator creates a new firewall rule generator
-func NewFirewallRuleGenerator(networkAccessRepo *NetworkAccessRepository, groupsRepo *UserGroupsRepository, peersRepo *VPNPeersRepository, accessControlRepo *AccessControlRepository) *FirewallRuleGenerator {
+func NewFirewallRuleGenerator(networkAccessRepo *NetworkAccessRepository, groupsRepo *UserGroupsRepository, peersRepo *repository.VPNPeersRepository, accessControlRepo *AccessControlRepository) *FirewallRuleGenerator {
 	return &FirewallRuleGenerator{
 		networkAccessRepo: networkAccessRepo,
 		groupsRepo:        groupsRepo,

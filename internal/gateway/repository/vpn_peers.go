@@ -1,4 +1,4 @@
-package main
+package repository
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
@@ -71,7 +70,7 @@ func (r *VPNPeersRepository) CreateVPNPeer(ctx context.Context, req *CreateVPNPe
 	if req.PeerType == "" {
 		req.PeerType = "wireguard"
 	}
-	if !repository.Contains(validPeerTypes, req.PeerType) {
+	if !Contains(validPeerTypes, req.PeerType) {
 		return nil, fmt.Errorf("invalid peer_type: %s (must be wireguard or openvpn)", req.PeerType)
 	}
 

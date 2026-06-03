@@ -15,6 +15,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ============================================================================
@@ -23,7 +25,7 @@ import (
 
 func TestNewWireGuardIntegration_WiresDependencies(t *testing.T) {
 	t.Parallel()
-	pr := &VPNPeersRepository{}
+	pr := &repository.VPNPeersRepository{}
 	nar := &NetworkAccessRepository{}
 	fs := &FirewallService{}
 

@@ -18,6 +18,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ============================================================================
@@ -28,7 +30,7 @@ func TestNewFirewallRuleGenerator_StoresDependencies(t *testing.T) {
 	t.Parallel()
 	nar := &NetworkAccessRepository{}
 	ugr := &UserGroupsRepository{}
-	pr := &VPNPeersRepository{}
+	pr := &repository.VPNPeersRepository{}
 	acr := &AccessControlRepository{}
 
 	g := NewFirewallRuleGenerator(nar, ugr, pr, acr)

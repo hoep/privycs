@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -14,12 +16,12 @@ import (
 type NetworkAccessAPIHandler struct {
 	repo       *NetworkAccessRepository
 	groupsRepo *UserGroupsRepository
-	peersRepo  *VPNPeersRepository
+	peersRepo  *repository.VPNPeersRepository
 	gateway    *Gateway // for triggering network access sync to agents
 }
 
 // NewNetworkAccessAPIHandler creates a new network access API handler
-func NewNetworkAccessAPIHandler(repo *NetworkAccessRepository, groupsRepo *UserGroupsRepository, peersRepo *VPNPeersRepository) *NetworkAccessAPIHandler {
+func NewNetworkAccessAPIHandler(repo *NetworkAccessRepository, groupsRepo *UserGroupsRepository, peersRepo *repository.VPNPeersRepository) *NetworkAccessAPIHandler {
 	return &NetworkAccessAPIHandler{
 		repo:       repo,
 		groupsRepo: groupsRepo,
