@@ -1,4 +1,4 @@
-package main
+package repository
 
 // Tests for network_analytics_repository.go.
 //

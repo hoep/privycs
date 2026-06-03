@@ -138,14 +138,14 @@ GET	/api/v1/agents/{agentId}/network/history	authMiddleware.RequireAdmin(h.handl
 GET	/api/v1/agents/{agentId}/system/history	authMiddleware.RequireAdmin(h.handleAgentSystemHistory)	cmd/gateway/agent_metrics_api.go:288
 GET	/api/v1/agents/{agent_id}/tcp-tunnel	wrap(g.HandleGetAgentTCPTunnelConfig)	cmd/gateway/nat_traversal_api_routes.go:34
 GET	/api/v1/agents/{agent_id}/tcp-tunnels	wrap(g.HandleGetTCPTunnels)	cmd/gateway/nat_traversal_api_routes.go:38
-GET	/api/v1/analytics/fragmentation	authMiddleware.RequireAdmin(g.handleGetFragmentationAnalytics)	cmd/gateway/analytics_api_handlers.go:60
-GET	/api/v1/analytics/network/interfaces	authMiddleware.RequireAdmin(g.handleGetNetworkInterfaces)	cmd/gateway/analytics_api_handlers.go:44
-GET	/api/v1/analytics/network/metrics	authMiddleware.RequireAdmin(g.handleGetNetworkMetrics)	cmd/gateway/analytics_api_handlers.go:40
-GET	/api/v1/analytics/network/traffic	authMiddleware.RequireAdmin(g.handleGetNetworkTraffic)	cmd/gateway/analytics_api_handlers.go:42
-GET	/api/v1/analytics/peer-metrics	authMiddleware.RequireAdmin(g.HandleGetPeerAnalytics)	cmd/gateway/analytics_api_handlers.go:56
-GET	/api/v1/analytics/vpn/metrics	authMiddleware.RequireAdmin(g.handleGetVPNMetrics)	cmd/gateway/analytics_api_handlers.go:48
-GET	/api/v1/analytics/vpn/peers	authMiddleware.RequireAdmin(g.handleGetVPNPeers)	cmd/gateway/analytics_api_handlers.go:52
-GET	/api/v1/analytics/vpn/traffic	authMiddleware.RequireAdmin(g.handleGetVPNTraffic)	cmd/gateway/analytics_api_handlers.go:50
+GET	/api/v1/analytics/fragmentation	authMiddleware.RequireAdmin(g.handleGetFragmentationAnalytics)	cmd/gateway/analytics_api_handlers.go:61
+GET	/api/v1/analytics/network/interfaces	authMiddleware.RequireAdmin(g.handleGetNetworkInterfaces)	cmd/gateway/analytics_api_handlers.go:45
+GET	/api/v1/analytics/network/metrics	authMiddleware.RequireAdmin(g.handleGetNetworkMetrics)	cmd/gateway/analytics_api_handlers.go:41
+GET	/api/v1/analytics/network/traffic	authMiddleware.RequireAdmin(g.handleGetNetworkTraffic)	cmd/gateway/analytics_api_handlers.go:43
+GET	/api/v1/analytics/peer-metrics	authMiddleware.RequireAdmin(g.HandleGetPeerAnalytics)	cmd/gateway/analytics_api_handlers.go:57
+GET	/api/v1/analytics/vpn/metrics	authMiddleware.RequireAdmin(g.handleGetVPNMetrics)	cmd/gateway/analytics_api_handlers.go:49
+GET	/api/v1/analytics/vpn/peers	authMiddleware.RequireAdmin(g.handleGetVPNPeers)	cmd/gateway/analytics_api_handlers.go:53
+GET	/api/v1/analytics/vpn/traffic	authMiddleware.RequireAdmin(g.handleGetVPNTraffic)	cmd/gateway/analytics_api_handlers.go:51
 GET	/api/v1/audit/events	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleListEvents), ), ),	cmd/gateway/audit_api_handlers.go:52
 GET	/api/v1/audit/events/{id}	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleGetEvent), ), ),	cmd/gateway/audit_api_handlers.go:60
 GET	/api/v1/audit/export	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleExportAuditLog))))	cmd/gateway/gateway_core_routes_services.go:286

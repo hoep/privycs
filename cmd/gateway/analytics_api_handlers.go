@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
@@ -79,7 +80,7 @@ func (g *Gateway) handleGetNetworkMetrics(w http.ResponseWriter, r *http.Request
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
-	repo := NewNetworkAnalyticsRepository(g.dbManager.GetDB)
+	repo := repository.NewNetworkAnalyticsRepository(g.dbManager.GetDB)
 	metrics, err := repo.GetNetworkMetrics(ctx, agentID, from, to)
 	if err != nil {
 		logger.Error("Failed to get network metrics for %s: %v", agentID, err)
@@ -105,7 +106,7 @@ func (g *Gateway) handleGetNetworkTraffic(w http.ResponseWriter, r *http.Request
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
-	repo := NewNetworkAnalyticsRepository(g.dbManager.GetDB)
+	repo := repository.NewNetworkAnalyticsRepository(g.dbManager.GetDB)
 	traffic, err := repo.GetNetworkTraffic(ctx, agentID, from, to)
 	if err != nil {
 		logger.Error("Failed to get network traffic for %s: %v", agentID, err)
@@ -131,7 +132,7 @@ func (g *Gateway) handleGetNetworkInterfaces(w http.ResponseWriter, r *http.Requ
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
-	repo := NewNetworkAnalyticsRepository(g.dbManager.GetDB)
+	repo := repository.NewNetworkAnalyticsRepository(g.dbManager.GetDB)
 	interfaces, err := repo.GetInterfaceStats(ctx, agentID, from, to)
 	if err != nil {
 		logger.Error("Failed to get interface stats for %s: %v", agentID, err)
@@ -161,7 +162,7 @@ func (g *Gateway) handleGetVPNMetrics(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
-	repo := NewVPNAnalyticsRepository(g.dbManager.GetDB)
+	repo := repository.NewVPNAnalyticsRepository(g.dbManager.GetDB)
 	metrics, err := repo.GetVPNMetrics(ctx, agentID, from, to)
 	if err != nil {
 		logger.Error("Failed to get VPN metrics for %s: %v", agentID, err)
@@ -187,7 +188,7 @@ func (g *Gateway) handleGetVPNTraffic(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
-	repo := NewVPNAnalyticsRepository(g.dbManager.GetDB)
+	repo := repository.NewVPNAnalyticsRepository(g.dbManager.GetDB)
 	traffic, err := repo.GetVPNTraffic(ctx, agentID, from, to)
 	if err != nil {
 		logger.Error("Failed to get VPN traffic for %s: %v", agentID, err)
@@ -213,7 +214,7 @@ func (g *Gateway) handleGetVPNPeers(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
-	repo := NewVPNAnalyticsRepository(g.dbManager.GetDB)
+	repo := repository.NewVPNAnalyticsRepository(g.dbManager.GetDB)
 	peers, err := repo.GetPeerStats(ctx, agentID, from, to)
 	if err != nil {
 		logger.Error("Failed to get peer stats for %s: %v", agentID, err)
