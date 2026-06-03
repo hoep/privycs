@@ -18,10 +18,17 @@ import (
 )
 
 // ValidationError marks a service-level input-validation failure. Handlers map
-// it to HTTP 400 (with the message verbatim); every other error maps to 500.
-type ValidationError struct{ Msg string }
+// it to HTTP 400 (with Msg verbatim); every other error maps to 500. Err
+// optionally carries the underlying detail (e.g. a parser error) that a handler
+// wants to surface in the response body; it is nil when there is no detail.
+type ValidationError struct {
+	Msg string
+	Err error
+}
 
 func (e *ValidationError) Error() string { return e.Msg }
+
+func (e *ValidationError) Unwrap() error { return e.Err }
 
 // WebAccessResourceStore is the subset of *repository.WebAccessRepository that
 // WebAccessService needs. Declaring it here (consumer-defined interface) lets the
