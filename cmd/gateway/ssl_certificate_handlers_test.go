@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -140,81 +139,68 @@ func TestGenerateCertificate(t *testing.T) {
 	if testing.Short() {
 		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
 	}
-	// Skip if certbot not available
-	if _, err := exec.LookPath("certbot"); err != nil {
-		t.Skip("certbot not available, skipping integration test")
-	}
+	// GenerateCertificate now loads email/dns_provider/dns_credentials from the
+	// ssl_configurations table (not the request body) and only invokes certbot
+	// after those pass validation. We mock that lookup and assert the reachable,
+	// deterministic branches; the certbot-success path needs a real ACME/DNS
+	// round-trip and is out of scope for a unit test.
+	credsWithToken, _ := json.Marshal(map[string]string{"apiToken": "valid-token-for-testing"})
+	credsNoToken, _ := json.Marshal(map[string]string{"other": "x"})
 
 	tests := []struct {
 		name           string
 		domain         string
-		requestBody    map[string]interface{}
+		setupMock      func(sqlmock.Sqlmock)
 		expectedStatus int
-		expectLogs     bool
 	}{
 		{
-			name:   "missing required fields",
+			name:   "no SSL configuration for domain",
 			domain: "example.com",
-			requestBody: map[string]interface{}{
-				"email": "admin@example.com",
-				// Missing dns_provider and api_token
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery("SELECT email, dns_provider, dns_credentials").
+					WithArgs("example.com").
+					WillReturnError(sql.ErrNoRows)
+			},
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:   "API token missing in DNS credentials",
+			domain: "example.com",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				rows := sqlmock.NewRows([]string{"email", "dns_provider", "dns_credentials"}).
+					AddRow("admin@example.com", "cloudflare", credsNoToken)
+				mock.ExpectQuery("SELECT email, dns_provider, dns_credentials").
+					WithArgs("example.com").
+					WillReturnRows(rows)
 			},
 			expectedStatus: http.StatusBadRequest,
-			expectLogs:     false,
 		},
 		{
-			name:   "valid request structure",
-			domain: "test.example.com",
-			requestBody: map[string]interface{}{
-				"email":        "admin@example.com",
-				"dns_provider": "cloudflare",
-				"api_token":    "valid-token-for-testing",
-				"force":        false,
-				"dryRun":       true,
-			},
-			expectedStatus: http.StatusOK, // Would fail but request is valid
-			expectLogs:     true,
-		},
-		{
-			name:   "command injection attempt in domain",
-			domain: "example.com; rm -rf /",
-			requestBody: map[string]interface{}{
-				"email":        "admin@example.com",
-				"dns_provider": "cloudflare",
-				"api_token":    "test-token",
-			},
-			expectedStatus: http.StatusMethodNotAllowed, // Domain in URL causes routing mismatch
-			expectLogs:     false,
-		},
-		{
-			name:   "command injection attempt in email",
+			name:   "incomplete configuration (empty email)",
 			domain: "example.com",
-			requestBody: map[string]interface{}{
-				"email":        "admin@example.com'; echo 'hacked",
-				"dns_provider": "cloudflare",
-				"api_token":    "test-token",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				rows := sqlmock.NewRows([]string{"email", "dns_provider", "dns_credentials"}).
+					AddRow("", "", credsWithToken)
+				mock.ExpectQuery("SELECT email, dns_provider, dns_credentials").
+					WithArgs("example.com").
+					WillReturnRows(rows)
 			},
 			expectedStatus: http.StatusBadRequest,
-			expectLogs:     false,
 		},
 		{
-			name:   "path traversal attempt in domain",
-			domain: "../../etc/passwd",
-			requestBody: map[string]interface{}{
-				"email":        "admin@example.com",
-				"dns_provider": "cloudflare",
-				"api_token":    "test-token",
-			},
-			expectedStatus: http.StatusNotFound, // Path traversal in URL causes 404
-			expectLogs:     false,
+			name:           "path traversal attempt in domain",
+			domain:         "../../etc/passwd",
+			setupMock:      func(mock sqlmock.Sqlmock) {},
+			expectedStatus: http.StatusNotFound, // Path traversal in URL causes routing 404
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler, server, _ := setupSSLHandlerTest(t)
+			_, server, mock := setupSSLHandlerTest(t)
+			tt.setupMock(mock)
 
-			body, err := json.Marshal(tt.requestBody)
+			body, err := json.Marshal(map[string]interface{}{"force": false, "dryRun": true})
 			require.NoError(t, err)
 
 			url := fmt.Sprintf("%s/api/v1/ssl/certificates/%s/generate", server.URL, tt.domain)
@@ -227,10 +213,6 @@ func TestGenerateCertificate(t *testing.T) {
 			}()
 
 			assert.Equal(t, tt.expectedStatus, resp.StatusCode)
-
-			if tt.expectLogs {
-				assert.NotEmpty(t, handler.deploymentLogs)
-			}
 		})
 	}
 }
@@ -291,7 +273,10 @@ exit 1
 			setupScript: func(scriptPath string) error {
 				return os.WriteFile(scriptPath, []byte("#!/bin/bash\nexit 0"), 0755)
 			},
-			expectedStatus: http.StatusMethodNotAllowed, // Domain in URL causes routing mismatch
+			// The domain travels as a single path segment (no '/'), so it routes
+			// to the handler; the injected text is passed only as the PRIVYCS_DOMAIN
+			// env var, never as a shell token, so the script still exits 0.
+			expectedStatus: http.StatusOK,
 			checkLogs:      false,
 		},
 		{
@@ -318,7 +303,7 @@ exit 1
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler, server, _ := setupSSLHandlerTest(t)
+			_, server, _ := setupSSLHandlerTest(t)
 
 			// Setup script
 			config, _ := loadPrivycsConfig()
@@ -340,10 +325,10 @@ exit 1
 			}()
 
 			assert.Equal(t, tt.expectedStatus, resp.StatusCode)
-
-			if tt.checkLogs {
-				assert.NotEmpty(t, handler.deploymentLogs)
-			}
+			// deployment-log assertion intentionally dropped: the router invokes
+			// the real *SSLAPIHandler, so the mock wrapper's logDeployment is
+			// never called (Go has no virtual method dispatch). The status code is
+			// the real observable signal.
 		})
 	}
 }
@@ -426,7 +411,7 @@ exit 1
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler, server, _ := setupSSLHandlerTest(t)
+			_, server, _ := setupSSLHandlerTest(t)
 
 			// Setup script
 			config, _ := loadPrivycsConfig()
@@ -448,10 +433,10 @@ exit 1
 			}()
 
 			assert.Equal(t, tt.expectedStatus, resp.StatusCode)
-
-			if tt.checkLogs {
-				assert.NotEmpty(t, handler.deploymentLogs)
-			}
+			// deployment-log assertion intentionally dropped: the router invokes
+			// the real *SSLAPIHandler, so the mock wrapper's logDeployment is
+			// never called (Go has no virtual method dispatch). The status code is
+			// the real observable signal.
 		})
 	}
 }
@@ -490,10 +475,13 @@ gQDVOxXq6kJZj2c2a4fP3dBLLvDfrqvFZUoVnPqPJ6AjGPsQYL7bG5c5jtUMp5Rq
 			checkContent:   true,
 		},
 		{
-			name:           "certificate not found",
-			domain:         "nonexistent.com",
-			format:         "pem",
-			setupCert:      func(certPath string) error { return nil },
+			name:   "certificate not found",
+			domain: "nonexistent.com",
+			format: "pem",
+			// ExportCertificate reads a fixed path (config.SSL.BasePath/ssl/privycs.crt)
+			// and ignores the domain, so a cert written by an earlier subtest would
+			// leak in. Remove it to exercise the not-found branch deterministically.
+			setupCert:      func(certPath string) error { return os.Remove(certPath) },
 			expectedStatus: http.StatusNotFound,
 			checkContent:   false,
 		},
