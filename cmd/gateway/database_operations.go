@@ -13,7 +13,7 @@ import (
 // DatabaseManager handles all database operations using centralized connection pool
 type DatabaseManager struct {
 	connectionPool          *ConnectionPoolManager
-	serverMetricsRepository *ServerMetricsRepository
+	serverMetricsRepository *repository.ServerMetricsRepository
 	metricsWriter           *DatabaseMetricsWriter
 	metricsReader           *DatabaseMetricsReader
 }
@@ -86,7 +86,7 @@ func NewDatabaseManager(connectionPool *ConnectionPoolManager) (*DatabaseManager
 	}
 
 	// Initialize server metrics repository with connection pool
-	serverMetricsRepo := NewServerMetricsRepository(func() *sql.DB {
+	serverMetricsRepo := repository.NewServerMetricsRepository(func() *sql.DB {
 		return connectionPool.GetDB()
 	})
 
@@ -185,8 +185,8 @@ func (dm *DatabaseManager) SetPeerStatusManager(psm *PeerStatusManager) {
 	}
 }
 
-// WriteServerMetrics writes server metrics using the new ServerMetric structure
-func (dm *DatabaseManager) WriteServerMetrics(metrics []*ServerMetric) error {
+// WriteServerMetrics writes server metrics using the new repository.ServerMetric structure
+func (dm *DatabaseManager) WriteServerMetrics(metrics []*repository.ServerMetric) error {
 	if dm.serverMetricsRepository == nil {
 		return fmt.Errorf("server metrics repository not initialized")
 	}
@@ -203,7 +203,7 @@ func (dm *DatabaseManager) WriteServerMetrics(metrics []*ServerMetric) error {
 }
 
 // GetServerMetricsHistory retrieves historical server metrics for dashboard
-func (dm *DatabaseManager) GetServerMetricsHistory(serverID string, duration time.Duration) ([]*ServerMetricPoint, []*ServerMetricPoint, error) {
+func (dm *DatabaseManager) GetServerMetricsHistory(serverID string, duration time.Duration) ([]*repository.ServerMetricPoint, []*repository.ServerMetricPoint, error) {
 	if dm.serverMetricsRepository == nil {
 		return nil, nil, fmt.Errorf("server metrics repository not initialized")
 	}
@@ -212,7 +212,7 @@ func (dm *DatabaseManager) GetServerMetricsHistory(serverID string, duration tim
 }
 
 // GetLatestServerMetric retrieves the latest server metric
-func (dm *DatabaseManager) GetLatestServerMetric(serverID string) (*ServerMetric, error) {
+func (dm *DatabaseManager) GetLatestServerMetric(serverID string) (*repository.ServerMetric, error) {
 	if dm.serverMetricsRepository == nil {
 		return nil, fmt.Errorf("server metrics repository not initialized")
 	}
@@ -221,7 +221,7 @@ func (dm *DatabaseManager) GetLatestServerMetric(serverID string) (*ServerMetric
 }
 
 // GetServerMetricTimeSeries retrieves time-series data for a specific metric
-func (dm *DatabaseManager) GetServerMetricTimeSeries(serverID string, metricName string, startTime, endTime time.Time) (*ServerMetricSeries, error) {
+func (dm *DatabaseManager) GetServerMetricTimeSeries(serverID string, metricName string, startTime, endTime time.Time) (*repository.ServerMetricSeries, error) {
 	if dm.serverMetricsRepository == nil {
 		return nil, fmt.Errorf("server metrics repository not initialized")
 	}

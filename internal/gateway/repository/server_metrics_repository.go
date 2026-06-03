@@ -1,13 +1,14 @@
-package main
+package repository
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ServerMetricsRepository handles PostgreSQL operations for server metrics

@@ -1,10 +1,8 @@
-package main
+package repository
 
 import (
 	"encoding/json"
 	"time"
-
-	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ServerMetric represents a single real-time server metric entry
@@ -98,19 +96,19 @@ type ServerMetricSeries struct {
 // Validation methods
 func (sm *ServerMetric) Validate() error {
 	if sm.ServerID == "" {
-		return &repository.ValidationError{Message: "server_id cannot be empty"}
+		return &ValidationError{Message: "server_id cannot be empty"}
 	}
 	if sm.AgentID == "" {
-		return &repository.ValidationError{Message: "agent_id cannot be empty"}
+		return &ValidationError{Message: "agent_id cannot be empty"}
 	}
 	if sm.CPUUsagePercent < 0 || sm.CPUUsagePercent > 100 {
-		return &repository.ValidationError{Message: "cpu_usage_percent must be between 0 and 100"}
+		return &ValidationError{Message: "cpu_usage_percent must be between 0 and 100"}
 	}
 	if sm.MemoryUsagePercent < 0 || sm.MemoryUsagePercent > 100 {
-		return &repository.ValidationError{Message: "memory_usage_percent must be between 0 and 100"}
+		return &ValidationError{Message: "memory_usage_percent must be between 0 and 100"}
 	}
 	if sm.DiskUsagePercent < 0 || sm.DiskUsagePercent > 100 {
-		return &repository.ValidationError{Message: "disk_usage_percent must be between 0 and 100"}
+		return &ValidationError{Message: "disk_usage_percent must be between 0 and 100"}
 	}
 	return nil
 }

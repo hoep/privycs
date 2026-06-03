@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"math"
 	"os"
 	"runtime"
@@ -12,6 +11,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/shirou/gopsutil/v3/disk"
 	"github.com/shirou/gopsutil/v3/load"
@@ -166,8 +168,8 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	ctx := context.Background()
 	timestamp := time.Now()
 
-	// Create ServerMetric for database storage
-	serverMetric := &ServerMetric{
+	// Create repository.ServerMetric for database storage
+	serverMetric := &repository.ServerMetric{
 		Timestamp:        timestamp,
 		ServerID:         "privycs-server",
 		AgentID:          "gateway-agent",
@@ -209,7 +211,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 		systemData.MemoryUsage = 0
 	}
 
-	// Convert to ServerMetric format (MB)
+	// Convert to repository.ServerMetric format (MB)
 	serverMetric.MemoryUsagePercent = systemData.MemoryUsage
 	serverMetric.MemoryTotalMB = memTotal / (1024 * 1024)
 	serverMetric.MemoryUsedMB = memUsed / (1024 * 1024)
@@ -223,7 +225,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 		systemData.DiskUsage = diskInfo.UsedPercent
 		systemData.DiskTotal = saturateUint64ToInt64(diskInfo.Total)
 
-		// Convert to ServerMetric format (GB) - safe conversion with saturation
+		// Convert to repository.ServerMetric format (GB) - safe conversion with saturation
 		serverMetric.DiskUsagePercent = diskInfo.UsedPercent
 		serverMetric.DiskTotalGB = saturateUint64ToInt64(diskInfo.Total / (1024 * 1024 * 1024))
 		serverMetric.DiskUsedGB = saturateUint64ToInt64(diskInfo.Used / (1024 * 1024 * 1024))
@@ -275,7 +277,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 			systemData.NetworkPacketsRecv = eth0Stats.PacketsRecv
 			systemData.NetworkPacketsSent = eth0Stats.PacketsSent
 
-			// Convert to ServerMetric format (MB/s - requires rate calculation)
+			// Convert to repository.ServerMetric format (MB/s - requires rate calculation)
 			// For now, store raw bytes and calculate rates in database
 			serverMetric.NetworkRXMBPerSec = float64(eth0Stats.BytesRecv) / (1024 * 1024)
 			serverMetric.NetworkTXMBPerSec = float64(eth0Stats.BytesSent) / (1024 * 1024)
@@ -305,7 +307,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	// SystemMetricsChecker storing metrics
 	if smc.gateway != nil && smc.gateway.dbManager != nil {
 		// Writing server metrics to database
-		if err := smc.gateway.dbManager.WriteServerMetrics([]*ServerMetric{serverMetric}); err != nil {
+		if err := smc.gateway.dbManager.WriteServerMetrics([]*repository.ServerMetric{serverMetric}); err != nil {
 			fmt.Printf("Failed to write server metrics to database: %v\n", err)
 		}
 	}
