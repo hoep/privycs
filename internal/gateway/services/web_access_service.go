@@ -33,6 +33,11 @@ type WebAccessResourceStore interface {
 	UpdateResource(ctx context.Context, id int, res *repository.WebAccessResource) error
 	DeleteResource(ctx context.Context, id int) error
 	GetStats(ctx context.Context) (*repository.WebAccessStats, error)
+
+	ListDomains(ctx context.Context) ([]repository.WebAccessDomain, error)
+	GetDomain(ctx context.Context, id int) (*repository.WebAccessDomain, error)
+	CreateDomain(ctx context.Context, d *repository.WebAccessDomain) (int, error)
+	UpdateDomain(ctx context.Context, id int, d *repository.WebAccessDomain) error
 }
 
 // WebAccessService orchestrates web-access resource operations: input
@@ -105,4 +110,36 @@ func (s *WebAccessService) DeleteResource(ctx context.Context, id int) error {
 // GetStats returns the web-access dashboard statistics.
 func (s *WebAccessService) GetStats(ctx context.Context) (*repository.WebAccessStats, error) {
 	return s.resources.GetStats(ctx)
+}
+
+// ListDomains returns all web-access domains.
+func (s *WebAccessService) ListDomains(ctx context.Context) ([]repository.WebAccessDomain, error) {
+	return s.resources.ListDomains(ctx)
+}
+
+// CreateDomain validates that a base domain is present, persists the domain and
+// returns the stored row (read-back error ignored, as before).
+func (s *WebAccessService) CreateDomain(ctx context.Context, d *repository.WebAccessDomain) (*repository.WebAccessDomain, error) {
+	if d.BaseDomain == "" {
+		return nil, &ValidationError{Msg: "base_domain is required"}
+	}
+
+	id, err := s.resources.CreateDomain(ctx, d)
+	if err != nil {
+		return nil, err
+	}
+
+	created, _ := s.resources.GetDomain(ctx, id)
+	return created, nil
+}
+
+// UpdateDomain updates the domain and returns the stored row (read-back error
+// ignored, as before).
+func (s *WebAccessService) UpdateDomain(ctx context.Context, id int, d *repository.WebAccessDomain) (*repository.WebAccessDomain, error) {
+	if err := s.resources.UpdateDomain(ctx, id, d); err != nil {
+		return nil, err
+	}
+
+	updated, _ := s.resources.GetDomain(ctx, id)
+	return updated, nil
 }

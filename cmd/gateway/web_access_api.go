@@ -186,7 +186,7 @@ func (h *WebAccessAPIHandler) HandleTriggerHealthCheck(w http.ResponseWriter, r 
 
 // HandleListDomains returns all web access domains
 func (h *WebAccessAPIHandler) HandleListDomains(w http.ResponseWriter, r *http.Request) {
-	domains, err := h.repo.ListDomains(r.Context())
+	domains, err := h.service.ListDomains(r.Context())
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to list domains: "+err.Error())
 		return
@@ -206,18 +206,17 @@ func (h *WebAccessAPIHandler) HandleCreateDomain(w http.ResponseWriter, r *http.
 		return
 	}
 
-	if d.BaseDomain == "" {
-		h.sendError(w, http.StatusBadRequest, "base_domain is required")
-		return
-	}
-
-	id, err := h.repo.CreateDomain(r.Context(), &d)
+	created, err := h.service.CreateDomain(r.Context(), &d)
 	if err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			h.sendError(w, http.StatusBadRequest, ve.Error())
+			return
+		}
 		h.sendError(w, http.StatusInternalServerError, "Failed to create domain: "+err.Error())
 		return
 	}
 
-	created, _ := h.repo.GetDomain(r.Context(), id)
 	h.sendJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
 		"domain":  created,
@@ -238,12 +237,12 @@ func (h *WebAccessAPIHandler) HandleUpdateDomain(w http.ResponseWriter, r *http.
 		return
 	}
 
-	if err := h.repo.UpdateDomain(r.Context(), id, &d); err != nil {
+	updated, err := h.service.UpdateDomain(r.Context(), id, &d)
+	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to update domain: "+err.Error())
 		return
 	}
 
-	updated, _ := h.repo.GetDomain(r.Context(), id)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"domain":  updated,

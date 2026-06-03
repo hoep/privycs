@@ -24,6 +24,16 @@ type fakeWebAccessStore struct {
 	listResult []repository.WebAccessResource
 	statsErr   error
 	statsRes   *repository.WebAccessStats
+
+	domainCreated   *repository.WebAccessDomain
+	domainCreateID  int
+	domainCreateErr error
+	domainByID      map[int]*repository.WebAccessDomain
+	domainGetErr    error
+	domainUpdateErr error
+	domainUpdatedID int
+	domainListErr   error
+	domainList      []repository.WebAccessDomain
 }
 
 func (f *fakeWebAccessStore) ListResources(_ context.Context, _, _ string) ([]repository.WebAccessResource, error) {
@@ -58,6 +68,30 @@ func (f *fakeWebAccessStore) DeleteResource(_ context.Context, id int) error {
 
 func (f *fakeWebAccessStore) GetStats(_ context.Context) (*repository.WebAccessStats, error) {
 	return f.statsRes, f.statsErr
+}
+
+func (f *fakeWebAccessStore) ListDomains(_ context.Context) ([]repository.WebAccessDomain, error) {
+	return f.domainList, f.domainListErr
+}
+
+func (f *fakeWebAccessStore) GetDomain(_ context.Context, id int) (*repository.WebAccessDomain, error) {
+	if f.domainGetErr != nil {
+		return nil, f.domainGetErr
+	}
+	if d, ok := f.domainByID[id]; ok {
+		return d, nil
+	}
+	return nil, errors.New("not found")
+}
+
+func (f *fakeWebAccessStore) CreateDomain(_ context.Context, d *repository.WebAccessDomain) (int, error) {
+	f.domainCreated = d
+	return f.domainCreateID, f.domainCreateErr
+}
+
+func (f *fakeWebAccessStore) UpdateDomain(_ context.Context, id int, _ *repository.WebAccessDomain) error {
+	f.domainUpdatedID = id
+	return f.domainUpdateErr
 }
 
 func validResource() *repository.WebAccessResource {
@@ -202,6 +236,47 @@ func TestWebAccessService_DeleteResource(t *testing.T) {
 	}
 	if store.deletedID != 5 {
 		t.Errorf("DeleteResource id = %d, want 5", store.deletedID)
+	}
+}
+
+func TestWebAccessService_CreateDomain_RequiresBaseDomain(t *testing.T) {
+	svc := NewWebAccessService(&fakeWebAccessStore{})
+
+	_, err := svc.CreateDomain(context.Background(), &repository.WebAccessDomain{})
+	var ve *ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatalf("expected *ValidationError, got %v", err)
+	}
+	if ve.Error() != "base_domain is required" {
+		t.Errorf("unexpected message: %q", ve.Error())
+	}
+}
+
+func TestWebAccessService_CreateDomain_Happy(t *testing.T) {
+	store := &fakeWebAccessStore{
+		domainCreateID: 4,
+		domainByID:     map[int]*repository.WebAccessDomain{4: {ID: 4, BaseDomain: "example.com"}},
+	}
+	svc := NewWebAccessService(store)
+
+	got, err := svc.CreateDomain(context.Background(), &repository.WebAccessDomain{BaseDomain: "example.com"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got == nil || got.ID != 4 {
+		t.Fatalf("expected reloaded domain id 4, got %+v", got)
+	}
+}
+
+func TestWebAccessService_UpdateDomain(t *testing.T) {
+	store := &fakeWebAccessStore{domainByID: map[int]*repository.WebAccessDomain{2: {ID: 2}}}
+	svc := NewWebAccessService(store)
+
+	if _, err := svc.UpdateDomain(context.Background(), 2, &repository.WebAccessDomain{}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if store.domainUpdatedID != 2 {
+		t.Errorf("UpdateDomain id = %d, want 2", store.domainUpdatedID)
 	}
 }
 
