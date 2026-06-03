@@ -86,6 +86,14 @@ if [ -d "$BUILD_DIR" ]; then
     echo ""
 fi
 
+# Sync client-app docs from the privycs-vpn repository (canonical source of
+# truth). This also runs automatically via the npm prebuild hook, but we call it
+# explicitly here so a deploy fails loudly if the source repo is missing rather
+# than publishing a site with empty client-doc pages.
+echo -e "${YELLOW}Syncing client-app docs from privycs-vpn...${NC}"
+bash "$WEB_DIR/scripts/sync-client-docs.sh"
+echo ""
+
 # Build production website
 echo -e "${YELLOW}Building production website...${NC}"
 npm run build

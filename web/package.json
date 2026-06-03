@@ -4,7 +4,10 @@
     "version": "0.0.1",
     "type": "module",
     "scripts": {
+        "sync:client-docs": "bash scripts/sync-client-docs.sh",
+        "predev": "bash scripts/sync-client-docs.sh",
         "dev": "vite",
+        "prebuild": "bash scripts/sync-client-docs.sh",
         "build": "vite-ssg build",
         "preview": "vite preview"
     },
