@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
@@ -333,7 +334,7 @@ func (g *Gateway) shouldUseAdaptive(ctx context.Context, adaptiveParam string) b
 func (g *Gateway) handleAdaptiveMetricsHistory(req AdaptiveMetricsRequest) {
 	// Create repositories
 	retentionConfigRepo := persistence.NewPostgresRetentionConfigRepository(g.dbManager.GetDB())
-	adaptiveRepo := NewAdaptiveSecurityMetricsRepository(g.dbManager.GetDB(), retentionConfigRepo)
+	adaptiveRepo := repository.NewAdaptiveSecurityMetricsRepository(g.dbManager.GetDB(), retentionConfigRepo)
 
 	// Convert parameters to pointers for repository
 	var agentIDPtr *string

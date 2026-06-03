@@ -1,4 +1,4 @@
-package main
+package repository
 
 // Tests for adaptive_security_metrics_repository.go.
 //
