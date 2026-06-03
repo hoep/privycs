@@ -2,10 +2,12 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
+	"fmt"
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -56,12 +58,15 @@ func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Req
 func (g *Gateway) decodeAndValidateMetricsRequest(r *http.Request, agentID string) (map[string]interface{}, error) {
 	var rawData map[string]interface{}
 	if err := json.NewDecoder(r.Body).Decode(&rawData); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("Invalid request body: %w", err)
 	}
 
-	// Validate agent_id matches
+	// Validate agent_id matches. Previously this returned http.ErrAbortHandler --
+	// a sentinel meant to be PANICked to drop the connection, not returned as a
+	// user-facing error; its .Error() string ("net/http: abort Handler") leaked
+	// into the 400 response body. Return a meaningful message instead.
 	if rawAgentID, ok := rawData["agent_id"].(string); !ok || rawAgentID != agentID {
-		return nil, http.ErrAbortHandler
+		return nil, fmt.Errorf("Agent ID mismatch")
 	}
 
 	return rawData, nil
