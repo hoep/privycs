@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // SiteGatewayLatency represents latency measurement between an agent and a gateway server
@@ -100,22 +102,22 @@ type SiteGatewayLatencyHistory struct {
 // Validation methods
 func (sl *SiteGatewayLatency) Validate() error {
 	if sl.AgentID == "" {
-		return &ValidationError{Message: "agent_id cannot be empty"}
+		return &repository.ValidationError{Message: "agent_id cannot be empty"}
 	}
 	if sl.GatewayID == "" {
-		return &ValidationError{Message: "gateway_id cannot be empty"}
+		return &repository.ValidationError{Message: "gateway_id cannot be empty"}
 	}
 	if sl.LatencyMS < 0 {
-		return &ValidationError{Message: "latency_ms cannot be negative"}
+		return &repository.ValidationError{Message: "latency_ms cannot be negative"}
 	}
 	if sl.PacketLossPercent < 0 || sl.PacketLossPercent > 100 {
-		return &ValidationError{Message: "packet_loss_percent must be between 0 and 100"}
+		return &repository.ValidationError{Message: "packet_loss_percent must be between 0 and 100"}
 	}
 	if sl.PacketsSent < 0 || sl.PacketsReceived < 0 {
-		return &ValidationError{Message: "packet counts cannot be negative"}
+		return &repository.ValidationError{Message: "packet counts cannot be negative"}
 	}
 	if sl.PacketsReceived > sl.PacketsSent {
-		return &ValidationError{Message: "packets_received cannot exceed packets_sent"}
+		return &repository.ValidationError{Message: "packets_received cannot exceed packets_sent"}
 	}
 	if sl.MeasurementType == "" {
 		sl.MeasurementType = "icmp_ping" // Default

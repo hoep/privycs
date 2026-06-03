@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ServerMetric represents a single real-time server metric entry
@@ -96,19 +98,19 @@ type ServerMetricSeries struct {
 // Validation methods
 func (sm *ServerMetric) Validate() error {
 	if sm.ServerID == "" {
-		return &ValidationError{Message: "server_id cannot be empty"}
+		return &repository.ValidationError{Message: "server_id cannot be empty"}
 	}
 	if sm.AgentID == "" {
-		return &ValidationError{Message: "agent_id cannot be empty"}
+		return &repository.ValidationError{Message: "agent_id cannot be empty"}
 	}
 	if sm.CPUUsagePercent < 0 || sm.CPUUsagePercent > 100 {
-		return &ValidationError{Message: "cpu_usage_percent must be between 0 and 100"}
+		return &repository.ValidationError{Message: "cpu_usage_percent must be between 0 and 100"}
 	}
 	if sm.MemoryUsagePercent < 0 || sm.MemoryUsagePercent > 100 {
-		return &ValidationError{Message: "memory_usage_percent must be between 0 and 100"}
+		return &repository.ValidationError{Message: "memory_usage_percent must be between 0 and 100"}
 	}
 	if sm.DiskUsagePercent < 0 || sm.DiskUsagePercent > 100 {
-		return &ValidationError{Message: "disk_usage_percent must be between 0 and 100"}
+		return &repository.ValidationError{Message: "disk_usage_percent must be between 0 and 100"}
 	}
 	return nil
 }
@@ -139,15 +141,6 @@ func (sm *ServerMetric) MarshalJSON() ([]byte, error) {
 		Timestamp: sm.Timestamp.Format(time.RFC3339),
 		Alias:     (*Alias)(sm),
 	})
-}
-
-// ValidationError for domain-specific validation errors
-type ValidationError struct {
-	Message string
-}
-
-func (e *ValidationError) Error() string {
-	return e.Message
 }
 
 // Constants for metric collection

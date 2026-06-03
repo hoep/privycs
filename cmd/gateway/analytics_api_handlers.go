@@ -3,10 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -236,37 +237,37 @@ func (g *Gateway) handleGetVPNPeers(w http.ResponseWriter, r *http.Request) {
 func parseAnalyticsQueryParams(r *http.Request) (agentID string, from time.Time, to time.Time, err error) {
 	agentID = r.URL.Query().Get("agent_id")
 	if agentID == "" {
-		err = &ValidationError{Message: "Missing required parameter: agent_id"}
+		err = &repository.ValidationError{Message: "Missing required parameter: agent_id"}
 		return
 	}
 
 	fromStr := r.URL.Query().Get("from")
 	if fromStr == "" {
-		err = &ValidationError{Message: "Missing required parameter: from (RFC3339 timestamp)"}
+		err = &repository.ValidationError{Message: "Missing required parameter: from (RFC3339 timestamp)"}
 		return
 	}
 
 	toStr := r.URL.Query().Get("to")
 	if toStr == "" {
-		err = &ValidationError{Message: "Missing required parameter: to (RFC3339 timestamp)"}
+		err = &repository.ValidationError{Message: "Missing required parameter: to (RFC3339 timestamp)"}
 		return
 	}
 
 	from, err = time.Parse(time.RFC3339, fromStr)
 	if err != nil {
-		err = &ValidationError{Message: "Invalid 'from' timestamp format (use RFC3339)"}
+		err = &repository.ValidationError{Message: "Invalid 'from' timestamp format (use RFC3339)"}
 		return
 	}
 
 	to, err = time.Parse(time.RFC3339, toStr)
 	if err != nil {
-		err = &ValidationError{Message: "Invalid 'to' timestamp format (use RFC3339)"}
+		err = &repository.ValidationError{Message: "Invalid 'to' timestamp format (use RFC3339)"}
 		return
 	}
 
 	// Validate time range
 	if to.Before(from) {
-		err = &ValidationError{Message: "'to' timestamp must be after 'from' timestamp"}
+		err = &repository.ValidationError{Message: "'to' timestamp must be after 'from' timestamp"}
 		return
 	}
 
