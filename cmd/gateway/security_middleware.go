@@ -3,11 +3,13 @@ package main
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -126,11 +128,11 @@ var csrfTokenStore sync.Map // map[token]expiresAt
 // reverse-proxy subdomains so they can be exempted - their backends are
 // third-party apps with their own CSRF protection, our double-submit
 // scheme does not apply.
-var csrfWebAccessRepo *WebAccessRepository
+var csrfWebAccessRepo *repository.WebAccessRepository
 
 // SetCSRFWebAccessRepo lets bootstrap code wire the repository into the
 // package-level middleware without making CSRFMiddleware itself a method.
-func SetCSRFWebAccessRepo(r *WebAccessRepository) {
+func SetCSRFWebAccessRepo(r *repository.WebAccessRepository) {
 	csrfWebAccessRepo = r
 }
 
@@ -205,7 +207,7 @@ func CSRFMiddleware(next http.Handler) http.Handler {
 		// CSRF protection. Applying our double-submit scheme here breaks
 		// every non-GET method in the proxied app because the external
 		// frontend has no way to know about our csrf-token cookie.
-		// Host is checked against the in-memory WebAccessRepository
+		// Host is checked against the in-memory repository.WebAccessRepository
 		// cache; a nil cache (gateway bootstrapping) falls through to
 		// the normal CSRF path so mis-route traffic still gets protected.
 		if csrfIsWebAccessHost(r) {

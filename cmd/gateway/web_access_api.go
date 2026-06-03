@@ -2,23 +2,24 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
 
 // WebAccessAPIHandler handles REST API endpoints for web access resources
 type WebAccessAPIHandler struct {
-	repo    *WebAccessRepository
+	repo    *repository.WebAccessRepository
 	gateway *Gateway
 }
 
 // NewWebAccessAPIHandler creates a new handler
-func NewWebAccessAPIHandler(gateway *Gateway, repo *WebAccessRepository) *WebAccessAPIHandler {
+func NewWebAccessAPIHandler(gateway *Gateway, repo *repository.WebAccessRepository) *WebAccessAPIHandler {
 	return &WebAccessAPIHandler{
 		repo:    repo,
 		gateway: gateway,
@@ -46,7 +47,7 @@ func (h *WebAccessAPIHandler) HandleListResources(w http.ResponseWriter, r *http
 
 // HandleCreateResource creates a new web access resource
 func (h *WebAccessAPIHandler) HandleCreateResource(w http.ResponseWriter, r *http.Request) {
-	var res WebAccessResource
+	var res repository.WebAccessResource
 	if err := json.NewDecoder(r.Body).Decode(&res); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return
@@ -108,7 +109,7 @@ func (h *WebAccessAPIHandler) HandleUpdateResource(w http.ResponseWriter, r *htt
 		return
 	}
 
-	var res WebAccessResource
+	var res repository.WebAccessResource
 	if err := json.NewDecoder(r.Body).Decode(&res); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return
@@ -206,7 +207,7 @@ func (h *WebAccessAPIHandler) HandleListDomains(w http.ResponseWriter, r *http.R
 
 // HandleCreateDomain creates a new domain
 func (h *WebAccessAPIHandler) HandleCreateDomain(w http.ResponseWriter, r *http.Request) {
-	var d WebAccessDomain
+	var d repository.WebAccessDomain
 	if err := json.NewDecoder(r.Body).Decode(&d); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return
@@ -238,7 +239,7 @@ func (h *WebAccessAPIHandler) HandleUpdateDomain(w http.ResponseWriter, r *http.
 		return
 	}
 
-	var d WebAccessDomain
+	var d repository.WebAccessDomain
 	if err := json.NewDecoder(r.Body).Decode(&d); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return

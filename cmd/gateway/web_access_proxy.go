@@ -18,12 +18,12 @@ var timeNow = time.Now
 
 // WebAccessProxyHandler handles reverse proxy requests for web access resources
 type WebAccessProxyHandler struct {
-	repo    *WebAccessRepository
+	repo    *repository.WebAccessRepository
 	gateway *Gateway
 }
 
 // NewWebAccessProxyHandler creates a new proxy handler
-func NewWebAccessProxyHandler(gateway *Gateway, repo *WebAccessRepository) *WebAccessProxyHandler {
+func NewWebAccessProxyHandler(gateway *Gateway, repo *repository.WebAccessRepository) *WebAccessProxyHandler {
 	return &WebAccessProxyHandler{
 		repo:    repo,
 		gateway: gateway,
@@ -149,7 +149,7 @@ h1{color:#ef4444;margin-bottom:.5rem}p{color:#6b7280}</style></head>
 }
 
 // isUserAllowed checks if the authenticated user is allowed to access the resource
-func (h *WebAccessProxyHandler) isUserAllowed(claims *JWTClaims, resource *WebAccessResource) bool {
+func (h *WebAccessProxyHandler) isUserAllowed(claims *JWTClaims, resource *repository.WebAccessResource) bool {
 	// Admin always has access
 	if claims.Role == "admin" {
 		return true

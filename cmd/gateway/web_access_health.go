@@ -14,14 +14,14 @@ import (
 // WebAccessHealthChecker performs periodic health checks on all web access resources
 // respecting per-resource health_check_interval_seconds
 type WebAccessHealthChecker struct {
-	repo      *WebAccessRepository
+	repo      *repository.WebAccessRepository
 	db        *sql.DB
 	stopCh    chan struct{}
 	lastCheck map[int]time.Time // key: resource ID -> last check time
 }
 
 // NewWebAccessHealthChecker creates a new health checker
-func NewWebAccessHealthChecker(repo *WebAccessRepository, db *sql.DB) *WebAccessHealthChecker {
+func NewWebAccessHealthChecker(repo *repository.WebAccessRepository, db *sql.DB) *WebAccessHealthChecker {
 	return &WebAccessHealthChecker{
 		repo:      repo,
 		db:        db,
@@ -104,7 +104,7 @@ func (hc *WebAccessHealthChecker) recordHealthHistory(ctx context.Context, resou
 }
 
 // checkResourceHealthDetailed performs a health check and returns status, response time, and error
-func checkResourceHealthDetailed(res *WebAccessResource) (status string, responseMs int, errMsg string) {
+func checkResourceHealthDetailed(res *repository.WebAccessResource) (status string, responseMs int, errMsg string) {
 	healthURL := fmt.Sprintf("%s://%s:%d%s", res.TargetProtocol, res.TargetHost, res.TargetPort, res.HealthCheckPath)
 
 	client := &http.Client{
@@ -134,7 +134,7 @@ func checkResourceHealthDetailed(res *WebAccessResource) (status string, respons
 }
 
 // checkResourceHealth is a simplified version for manual trigger (backwards compat)
-func checkResourceHealth(res *WebAccessResource) string {
+func checkResourceHealth(res *repository.WebAccessResource) string {
 	status, _, _ := checkResourceHealthDetailed(res)
 	return status
 }

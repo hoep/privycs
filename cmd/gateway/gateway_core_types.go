@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/hoep/privycs/cmd/gateway/workers"
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // Error variables for gateway operations
@@ -132,7 +133,7 @@ type Gateway struct {
 	// Centralized peer status management (bulletproof health check system)
 	peerStatusManager *PeerStatusManager
 	// Web Access reverse proxy (browser-based access to internal resources)
-	webAccessRepo          *WebAccessRepository
+	webAccessRepo          *repository.WebAccessRepository
 	webAccessHealthChecker *WebAccessHealthChecker
 	// MTU fragmentation warning handler
 	mtuFragHandler *MTUFragmentationHandler

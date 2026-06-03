@@ -1,4 +1,4 @@
-package main
+package repository
 
 // Addendum to web_access_repository_test.go covering the 8 Resource CRUD
 // + Stats + scanResources funcs that the original test file skipped.

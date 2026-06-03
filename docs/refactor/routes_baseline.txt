@@ -83,7 +83,7 @@ GET	/api/v1/access-control/check/{user_id}/{network_id}	authMiddleware.CORSMiddl
 GET	/api/v1/access-control/check/{user_id}/{network_id}	h.CheckUserAccess	cmd/gateway/access_control_api_routes.go:34
 GET	/api/v1/access-control/resolve/{user_id}/{network_id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.ResolveUserAccess))))	cmd/gateway/gateway_core_routes_network_access.go:253
 GET	/api/v1/access-control/resolve/{user_id}/{network_id}	h.ResolveUserAccess	cmd/gateway/access_control_api_routes.go:33
-GET	/api/v1/admin/agent/log-config	authMiddleware.RequireAdmin(g.handleGetLogConfig)	cmd/gateway/gateway_core_routes_services.go:178
+GET	/api/v1/admin/agent/log-config	authMiddleware.RequireAdmin(g.handleGetLogConfig)	cmd/gateway/gateway_core_routes_services.go:180
 GET	/api/v1/admin/agent/{agent-id}/vpn-software/status	authMiddleware.RequireAdmin(g.HandleGetVPNSoftwareStatus)	cmd/gateway/vpn_software_api.go:327
 GET	/api/v1/admin/agent/{agent_id}/config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetAgentConfig))))	cmd/gateway/agent_config_routes.go:54
 GET	/api/v1/admin/agent/{agent_id}/config/firewall_config/active	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetActiveFirewallRules))))	cmd/gateway/agent_config_routes.go:117
@@ -148,10 +148,10 @@ GET	/api/v1/analytics/vpn/peers	authMiddleware.RequireAdmin(g.handleGetVPNPeers)
 GET	/api/v1/analytics/vpn/traffic	authMiddleware.RequireAdmin(g.handleGetVPNTraffic)	cmd/gateway/analytics_api_handlers.go:51
 GET	/api/v1/audit/events	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleListEvents), ), ),	cmd/gateway/audit_api_handlers.go:52
 GET	/api/v1/audit/events/{id}	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleGetEvent), ), ),	cmd/gateway/audit_api_handlers.go:60
-GET	/api/v1/audit/export	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleExportAuditLog))))	cmd/gateway/gateway_core_routes_services.go:286
+GET	/api/v1/audit/export	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleExportAuditLog))))	cmd/gateway/gateway_core_routes_services.go:288
 GET	/api/v1/audit/export	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleExportEvents), ), ),	cmd/gateway/audit_api_handlers.go:76
-GET	/api/v1/audit/log	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleListAuditLog))))	cmd/gateway/gateway_core_routes_services.go:276
-GET	/api/v1/audit/stats	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetAuditStats))))	cmd/gateway/gateway_core_routes_services.go:281
+GET	/api/v1/audit/log	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleListAuditLog))))	cmd/gateway/gateway_core_routes_services.go:278
+GET	/api/v1/audit/stats	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetAuditStats))))	cmd/gateway/gateway_core_routes_services.go:283
 GET	/api/v1/audit/stats	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleGetStatistics), ), ),	cmd/gateway/audit_api_handlers.go:68
 GET	/api/v1/auth/api-keys	authMiddleware.CORSMiddleware( authMiddleware.RequireAuthentication(g.HandleListAPIKeys))	cmd/gateway/gateway_core_routes_auth.go:126
 GET	/api/v1/auth/health	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware(ae.HandleAuthHealthCheck))	cmd/gateway/auth_endpoints.go:498
@@ -164,10 +164,10 @@ GET	/api/v1/backup/download/{name}	auth.RequireAdmin(h.HandleDownloadBackup)	cmd
 GET	/api/v1/backup/gateway/download/{name}	auth.RequireAdmin(h.HandleDownloadGatewayBackup)	cmd/gateway/gateway_backup_api.go:105
 GET	/api/v1/backup/gateway/list	auth.RequireAdmin(h.HandleListGatewayBackups)	cmd/gateway/gateway_backup_api.go:104
 GET	/api/v1/backup/list	auth.RequireAdmin(h.HandleListBackups)	cmd/gateway/backup_restore_api.go:40
-GET	/api/v1/backup/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupMount))	cmd/gateway/gateway_core_routes_services.go:211
-GET	/api/v1/backup/mount/remote-files	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleListRemoteBackups))	cmd/gateway/gateway_core_routes_services.go:225
-GET	/api/v1/backup/mount/status	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetMountStatus))	cmd/gateway/gateway_core_routes_services.go:221
-GET	/api/v1/backup/schedule	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupSchedule))	cmd/gateway/gateway_core_routes_services.go:200
+GET	/api/v1/backup/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupMount))	cmd/gateway/gateway_core_routes_services.go:213
+GET	/api/v1/backup/mount/remote-files	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleListRemoteBackups))	cmd/gateway/gateway_core_routes_services.go:227
+GET	/api/v1/backup/mount/status	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetMountStatus))	cmd/gateway/gateway_core_routes_services.go:223
+GET	/api/v1/backup/schedule	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupSchedule))	cmd/gateway/gateway_core_routes_services.go:202
 GET	/api/v1/commands	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleListCommands))))	cmd/gateway/command_tracking_api.go:42
 GET	/api/v1/commands/agent/{agent_id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetAgentCommands))))	cmd/gateway/command_tracking_api.go:56
 GET	/api/v1/commands/stats	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetCommandStats))))	cmd/gateway/command_tracking_api.go:70
@@ -177,7 +177,7 @@ GET	/api/v1/config/privycs	authMiddleware.CORSMiddleware( authMiddleware.Securit
 GET	/api/v1/config/privycs	h.handleConfigPrivycs	cmd/gateway/config_api.go:27
 GET	/api/v1/connect/my-configs	authMiddleware.RequireAuthentication(g.handleListMyConfigs)	cmd/gateway/connect_my_configs_api.go:51
 GET	/api/v1/connect/my-configs/{id}	authMiddleware.RequireAuthentication(g.handleDownloadMyConfig)	cmd/gateway/connect_my_configs_api.go:53
-GET	/api/v1/dashboard/geo	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleDashboardGeo))	cmd/gateway/gateway_core_routes_services.go:254
+GET	/api/v1/dashboard/geo	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleDashboardGeo))	cmd/gateway/gateway_core_routes_services.go:256
 GET	/api/v1/dashboard/updates	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleDashboardUpdates))))	cmd/gateway/gateway_core_routes_admin.go:435
 GET	/api/v1/data-retention/aggregation-config	authMiddleware.RequireAdmin(h.handleGetAggregationConfig)	cmd/gateway/data_retention_routes.go:92
 GET	/api/v1/data-retention/aggregation-config/history	authMiddleware.RequireAdmin(h.handleGetAggregationConfigHistory)	cmd/gateway/data_retention_routes.go:96
@@ -249,7 +249,7 @@ GET	/api/v1/maintenance/db/pg-repack/status	authMiddleware.CORSMiddleware( authM
 GET	/api/v1/maintenance/db/scheduled	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleGetScheduledConfig))))	cmd/gateway/gateway_core_routes_admin.go:396
 GET	/api/v1/maintenance/workers/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetWorkerStatus))))	cmd/gateway/gateway_core_routes_admin.go:273
 GET	/api/v1/maps/world.json	g.HandleWorldMapData	cmd/gateway/static_maps_api.go:14
-GET	/api/v1/metrics/bandwidth/history	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))	cmd/gateway/gateway_core_routes_services.go:252
+GET	/api/v1/metrics/bandwidth/history	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))	cmd/gateway/gateway_core_routes_services.go:254
 GET	/api/v1/metrics/server/history	authMiddleware.RequireAdmin(h.handleServerMetricsHistory)	cmd/gateway/agent_metrics_api.go:275
 GET	/api/v1/metrics/vpn/history	authMiddleware.RequireAdmin(h.handleVPNMetricsHistory)	cmd/gateway/agent_metrics_api.go:277
 GET	/api/v1/nat-traversal/config	wrap(g.HandleGetNATTraversalConfig)	cmd/gateway/nat_traversal_api_routes.go:20
@@ -352,13 +352,13 @@ GET	/api/v1/servers	authMiddleware.RequireAdmin(h.HandleServersList)	cmd/gateway
 GET	/api/v1/servers/{serverID}/metrics/history	authMiddleware.RequireAdmin(h.HandleServerMetricsHistory)	cmd/gateway/server_metrics_api.go:241
 GET	/api/v1/servers/{serverID}/metrics/latest	authMiddleware.RequireAdmin(h.HandleLatestServerMetrics)	cmd/gateway/server_metrics_api.go:240
 GET	/api/v1/servers/{serverID}/metrics/timeseries/{metricName}	authMiddleware.RequireAdmin(h.HandleServerMetricsTimeSeries)	cmd/gateway/server_metrics_api.go:242
-GET	/api/v1/settings/disk-cleanup	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:230
+GET	/api/v1/settings/disk-cleanup	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:232
 GET	/api/v1/settings/dns	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleGetGlobalDNSSettings))))	cmd/gateway/global_dns_settings_api.go:47
 GET	/api/v1/settings/dns/web-ca/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleWebCAStatus))))	cmd/gateway/web_pki_api.go:58
 GET	/api/v1/settings/encryption	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetEncryptionStatus))))	cmd/gateway/tools_api_routes.go:150
-GET	/api/v1/settings/ldap	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPConfig))	cmd/gateway/gateway_core_routes_services.go:239
-GET	/api/v1/settings/ldap/status	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPSyncStatus))	cmd/gateway/gateway_core_routes_services.go:247
-GET	/api/v1/settings/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetGatewayLogRotation))))	cmd/gateway/gateway_core_routes_services.go:156
+GET	/api/v1/settings/ldap	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPConfig))	cmd/gateway/gateway_core_routes_services.go:241
+GET	/api/v1/settings/ldap/status	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPSyncStatus))	cmd/gateway/gateway_core_routes_services.go:249
+GET	/api/v1/settings/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetGatewayLogRotation))))	cmd/gateway/gateway_core_routes_services.go:158
 GET	/api/v1/site-to-site/available-agents	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleAvailableAgents))	cmd/gateway/site_to_site_wizard_api.go:33
 GET	/api/v1/site-to-site/links	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListLinks))	cmd/gateway/site_to_site_wizard_api.go:30
 GET	/api/v1/site-to-site/links/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetLink))	cmd/gateway/site_to_site_wizard_api.go:31
@@ -431,10 +431,10 @@ GET	/api/v1/user/notifications/history	authMiddleware.CORSMiddleware( authMiddle
 GET	/api/v1/user/notifications/pushover	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.GetPushoverConfig))))	cmd/gateway/pushover_api_handlers.go:38
 GET	/api/v1/user/notifications/pushover/keys	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.GetDecryptedKeys))))	cmd/gateway/pushover_api_handlers.go:73
 GET	/api/v1/user/notifications/pushover/sounds	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.GetPushoverSounds))))	cmd/gateway/pushover_api_handlers.go:66
-GET	/api/v1/user/notifications/telegram	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetTelegramConfig))	cmd/gateway/gateway_core_routes_services.go:259
+GET	/api/v1/user/notifications/telegram	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetTelegramConfig))	cmd/gateway/gateway_core_routes_services.go:261
 GET	/api/v1/user/notifications/thresholds	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.handleThresholds))))	cmd/gateway/notification_threshold_api_handlers.go:28
 GET	/api/v1/user/notifications/thresholds/presets	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.GetPresets))))	cmd/gateway/notification_threshold_api_handlers.go:35
-GET	/api/v1/user/notifications/webhook	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetWebhookConfig))	cmd/gateway/gateway_core_routes_services.go:267
+GET	/api/v1/user/notifications/webhook	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetWebhookConfig))	cmd/gateway/gateway_core_routes_services.go:269
 GET	/api/v1/user/passkey/list	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.ListUserPasskeys))))	cmd/gateway/passkey_api.go:68
 GET	/api/v1/user/profile	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.GetUserProfile))))	cmd/gateway/user_settings_api_routes.go:32
 GET	/api/v1/user/settings	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.GetUserSettings))))	cmd/gateway/user_settings_api_routes.go:13
@@ -506,7 +506,7 @@ OPTIONS	/api/v1/access-control	authMiddleware.CORSMiddleware( authMiddleware.Sec
 OPTIONS	/api/v1/access-control/check/{user_id}/{network_id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.CheckUserAccess))))	cmd/gateway/gateway_core_routes_network_access.go:259
 OPTIONS	/api/v1/access-control/resolve/{user_id}/{network_id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.ResolveUserAccess))))	cmd/gateway/gateway_core_routes_network_access.go:253
 OPTIONS	/api/v1/access-control/{grant_id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.RevokeAccessFromMatrix))))	cmd/gateway/gateway_core_routes_network_access.go:247
-OPTIONS	/api/v1/admin/agent/log-config	authMiddleware.RequireAdmin(g.handleLogConfigUpdate)	cmd/gateway/gateway_core_routes_services.go:176
+OPTIONS	/api/v1/admin/agent/log-config	authMiddleware.RequireAdmin(g.handleLogConfigUpdate)	cmd/gateway/gateway_core_routes_services.go:178
 OPTIONS	/api/v1/admin/agent/{agent_id}/config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetAgentConfig))))	cmd/gateway/agent_config_routes.go:54
 OPTIONS	/api/v1/admin/agent/{agent_id}/config/firewall_config/active	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetActiveFirewallRules))))	cmd/gateway/agent_config_routes.go:117
 OPTIONS	/api/v1/admin/agent/{agent_id}/config/firewall_config/remove_rule	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleRemoveActiveFirewallRule))))	cmd/gateway/agent_config_routes.go:124
@@ -619,10 +619,10 @@ OPTIONS	/api/v1/agents/{agent_id}/tcp-tunnels	wrap(g.HandleGetTCPTunnels)	cmd/ga
 OPTIONS	/api/v1/audit/cleanup	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleCleanupExpired), ), ),	cmd/gateway/audit_api_handlers.go:84
 OPTIONS	/api/v1/audit/events	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleListEvents), ), ),	cmd/gateway/audit_api_handlers.go:52
 OPTIONS	/api/v1/audit/events/{id}	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleGetEvent), ), ),	cmd/gateway/audit_api_handlers.go:60
-OPTIONS	/api/v1/audit/export	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleExportAuditLog))))	cmd/gateway/gateway_core_routes_services.go:286
+OPTIONS	/api/v1/audit/export	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleExportAuditLog))))	cmd/gateway/gateway_core_routes_services.go:288
 OPTIONS	/api/v1/audit/export	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleExportEvents), ), ),	cmd/gateway/audit_api_handlers.go:76
-OPTIONS	/api/v1/audit/log	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleListAuditLog))))	cmd/gateway/gateway_core_routes_services.go:276
-OPTIONS	/api/v1/audit/stats	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetAuditStats))))	cmd/gateway/gateway_core_routes_services.go:281
+OPTIONS	/api/v1/audit/log	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleListAuditLog))))	cmd/gateway/gateway_core_routes_services.go:278
+OPTIONS	/api/v1/audit/stats	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetAuditStats))))	cmd/gateway/gateway_core_routes_services.go:283
 OPTIONS	/api/v1/audit/stats	h.authMiddle.SecurityHeadersMiddleware( h.authMiddle.LoggingMiddleware( h.authMiddle.RequireAdmin(h.HandleGetStatistics), ), ),	cmd/gateway/audit_api_handlers.go:68
 OPTIONS	/api/v1/auth/admin/session	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleCreateAdminSession)))	cmd/gateway/auth_endpoints.go:503
 OPTIONS	/api/v1/auth/api-keys	authMiddleware.CORSMiddleware( authMiddleware.RequireAuthentication(g.HandleCreateAPIKey))	cmd/gateway/gateway_core_routes_auth.go:123
@@ -643,18 +643,18 @@ OPTIONS	/api/v1/auth/profile	authMiddleware.CORSMiddleware( authMiddleware.Secur
 OPTIONS	/api/v1/auth/refresh	authMiddleware.CORSMiddleware( authMiddleware.AuthRateLimitMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleRefreshToken))))	cmd/gateway/auth_endpoints.go:477
 OPTIONS	/api/v1/auth/register	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware(ae.HandleRegister)))	cmd/gateway/auth_endpoints.go:483
 OPTIONS	/api/v1/auth/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.OptionalAuthentication(ae.HandleAuthStatus)))	cmd/gateway/auth_endpoints.go:488
-OPTIONS	/api/v1/backup/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupMount))	cmd/gateway/gateway_core_routes_services.go:211
-OPTIONS	/api/v1/backup/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupMount))	cmd/gateway/gateway_core_routes_services.go:213
-OPTIONS	/api/v1/backup/mount/migrate	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMigrateBackups))	cmd/gateway/gateway_core_routes_services.go:223
-OPTIONS	/api/v1/backup/mount/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMountBackup))	cmd/gateway/gateway_core_routes_services.go:217
-OPTIONS	/api/v1/backup/mount/remote-files	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleListRemoteBackups))	cmd/gateway/gateway_core_routes_services.go:225
-OPTIONS	/api/v1/backup/mount/status	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetMountStatus))	cmd/gateway/gateway_core_routes_services.go:221
-OPTIONS	/api/v1/backup/mount/test	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestBackupMount))	cmd/gateway/gateway_core_routes_services.go:215
-OPTIONS	/api/v1/backup/mount/unmount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUnmountBackup))	cmd/gateway/gateway_core_routes_services.go:219
-OPTIONS	/api/v1/backup/schedule	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupSchedule))	cmd/gateway/gateway_core_routes_services.go:200
-OPTIONS	/api/v1/backup/schedule	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupSchedule))	cmd/gateway/gateway_core_routes_services.go:202
-OPTIONS	/api/v1/backup/schedule/retention-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunRetentionNow))	cmd/gateway/gateway_core_routes_services.go:206
-OPTIONS	/api/v1/backup/schedule/run-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerBackupNow))	cmd/gateway/gateway_core_routes_services.go:204
+OPTIONS	/api/v1/backup/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupMount))	cmd/gateway/gateway_core_routes_services.go:213
+OPTIONS	/api/v1/backup/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupMount))	cmd/gateway/gateway_core_routes_services.go:215
+OPTIONS	/api/v1/backup/mount/migrate	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMigrateBackups))	cmd/gateway/gateway_core_routes_services.go:225
+OPTIONS	/api/v1/backup/mount/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMountBackup))	cmd/gateway/gateway_core_routes_services.go:219
+OPTIONS	/api/v1/backup/mount/remote-files	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleListRemoteBackups))	cmd/gateway/gateway_core_routes_services.go:227
+OPTIONS	/api/v1/backup/mount/status	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetMountStatus))	cmd/gateway/gateway_core_routes_services.go:223
+OPTIONS	/api/v1/backup/mount/test	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestBackupMount))	cmd/gateway/gateway_core_routes_services.go:217
+OPTIONS	/api/v1/backup/mount/unmount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUnmountBackup))	cmd/gateway/gateway_core_routes_services.go:221
+OPTIONS	/api/v1/backup/schedule	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupSchedule))	cmd/gateway/gateway_core_routes_services.go:202
+OPTIONS	/api/v1/backup/schedule	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupSchedule))	cmd/gateway/gateway_core_routes_services.go:204
+OPTIONS	/api/v1/backup/schedule/retention-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunRetentionNow))	cmd/gateway/gateway_core_routes_services.go:208
+OPTIONS	/api/v1/backup/schedule/run-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerBackupNow))	cmd/gateway/gateway_core_routes_services.go:206
 OPTIONS	/api/v1/commands	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleCreateCommand))))	cmd/gateway/command_tracking_api.go:63
 OPTIONS	/api/v1/commands	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleListCommands))))	cmd/gateway/command_tracking_api.go:42
 OPTIONS	/api/v1/commands/agent/{agent_id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetAgentCommands))))	cmd/gateway/command_tracking_api.go:56
@@ -672,7 +672,7 @@ OPTIONS	/api/v1/config/privycs/system	authMiddleware.CORSMiddleware( authMiddlew
 OPTIONS	/api/v1/config/privycs/system	h.handleConfigPrivycsSystem	cmd/gateway/config_api.go:28
 OPTIONS	/api/v1/connect/my-configs	authMiddleware.RequireAuthentication(g.handleListMyConfigs)	cmd/gateway/connect_my_configs_api.go:51
 OPTIONS	/api/v1/connect/my-configs/{id}	authMiddleware.RequireAuthentication(g.handleDownloadMyConfig)	cmd/gateway/connect_my_configs_api.go:53
-OPTIONS	/api/v1/dashboard/geo	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleDashboardGeo))	cmd/gateway/gateway_core_routes_services.go:254
+OPTIONS	/api/v1/dashboard/geo	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleDashboardGeo))	cmd/gateway/gateway_core_routes_services.go:256
 OPTIONS	/api/v1/dashboard/updates	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleDashboardUpdates))))	cmd/gateway/gateway_core_routes_admin.go:435
 OPTIONS	/api/v1/data-retention/aggregate	authMiddleware.RequireAdmin(h.handleTriggerAggregation)	cmd/gateway/data_retention_routes.go:76
 OPTIONS	/api/v1/data-retention/aggregation-config	authMiddleware.RequireAdmin(h.handleGetAggregationConfig)	cmd/gateway/data_retention_routes.go:92
@@ -808,7 +808,7 @@ OPTIONS	/api/v1/maintenance/db/scheduled	authMiddleware.CORSMiddleware( authMidd
 OPTIONS	/api/v1/maintenance/db/scheduled/run	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleRunScheduledNow))))	cmd/gateway/gateway_core_routes_admin.go:408
 OPTIONS	/api/v1/maintenance/db/vacuum	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleRunVacuum))))	cmd/gateway/gateway_core_routes_admin.go:352
 OPTIONS	/api/v1/maintenance/workers/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetWorkerStatus))))	cmd/gateway/gateway_core_routes_admin.go:273
-OPTIONS	/api/v1/metrics/bandwidth/history	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))	cmd/gateway/gateway_core_routes_services.go:252
+OPTIONS	/api/v1/metrics/bandwidth/history	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))	cmd/gateway/gateway_core_routes_services.go:254
 OPTIONS	/api/v1/metrics/server/history	authMiddleware.RequireAdmin(h.handleServerMetricsHistory)	cmd/gateway/agent_metrics_api.go:275
 OPTIONS	/api/v1/metrics/vpn/history	authMiddleware.RequireAdmin(h.handleVPNMetricsHistory)	cmd/gateway/agent_metrics_api.go:277
 OPTIONS	/api/v1/nat-traversal/config	wrap(g.HandleGetNATTraversalConfig)	cmd/gateway/nat_traversal_api_routes.go:20
@@ -980,9 +980,9 @@ OPTIONS	/api/v1/self/profile	authMiddleware.CORSMiddleware( authMiddleware.Requi
 OPTIONS	/api/v1/self/profile	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfUpdateProfile))	cmd/gateway/user_selfservice_routes.go:17
 OPTIONS	/api/v1/self/sessions	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfSessions))	cmd/gateway/user_selfservice_routes.go:38
 OPTIONS	/api/v1/self/sessions/{id}	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfRevokeSession))	cmd/gateway/user_selfservice_routes.go:41
-OPTIONS	/api/v1/settings/disk-cleanup	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:230
-OPTIONS	/api/v1/settings/disk-cleanup	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:232
-OPTIONS	/api/v1/settings/disk-cleanup/run-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:234
+OPTIONS	/api/v1/settings/disk-cleanup	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:232
+OPTIONS	/api/v1/settings/disk-cleanup	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:234
+OPTIONS	/api/v1/settings/disk-cleanup/run-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:236
 OPTIONS	/api/v1/settings/dns	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleGetGlobalDNSSettings))))	cmd/gateway/global_dns_settings_api.go:47
 OPTIONS	/api/v1/settings/dns	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleUpdateGlobalDNSSettings))))	cmd/gateway/global_dns_settings_api.go:54
 OPTIONS	/api/v1/settings/dns/web-ca/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleWebCAStatus))))	cmd/gateway/web_pki_api.go:58
@@ -991,13 +991,13 @@ OPTIONS	/api/v1/settings/encryption/backfill	authMiddleware.CORSMiddleware( auth
 OPTIONS	/api/v1/settings/encryption/generate-key	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGenerateKey))))	cmd/gateway/tools_api_routes.go:156
 OPTIONS	/api/v1/settings/encryption/master-key	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleChangeMasterKey))))	cmd/gateway/tools_api_routes.go:162
 OPTIONS	/api/v1/settings/encryption/re-read-keys	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleReReadKeysFromAgents))))	cmd/gateway/tools_api_routes.go:168
-OPTIONS	/api/v1/settings/ldap	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPConfig))	cmd/gateway/gateway_core_routes_services.go:239
-OPTIONS	/api/v1/settings/ldap	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateLDAPConfig))	cmd/gateway/gateway_core_routes_services.go:241
-OPTIONS	/api/v1/settings/ldap/status	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPSyncStatus))	cmd/gateway/gateway_core_routes_services.go:247
-OPTIONS	/api/v1/settings/ldap/sync	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerLDAPSync))	cmd/gateway/gateway_core_routes_services.go:245
-OPTIONS	/api/v1/settings/ldap/test	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestLDAPConnection))	cmd/gateway/gateway_core_routes_services.go:243
-OPTIONS	/api/v1/settings/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetGatewayLogRotation))))	cmd/gateway/gateway_core_routes_services.go:156
-OPTIONS	/api/v1/settings/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleUpdateGatewayLogRotation))))	cmd/gateway/gateway_core_routes_services.go:161
+OPTIONS	/api/v1/settings/ldap	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPConfig))	cmd/gateway/gateway_core_routes_services.go:241
+OPTIONS	/api/v1/settings/ldap	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateLDAPConfig))	cmd/gateway/gateway_core_routes_services.go:243
+OPTIONS	/api/v1/settings/ldap/status	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPSyncStatus))	cmd/gateway/gateway_core_routes_services.go:249
+OPTIONS	/api/v1/settings/ldap/sync	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerLDAPSync))	cmd/gateway/gateway_core_routes_services.go:247
+OPTIONS	/api/v1/settings/ldap/test	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestLDAPConnection))	cmd/gateway/gateway_core_routes_services.go:245
+OPTIONS	/api/v1/settings/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetGatewayLogRotation))))	cmd/gateway/gateway_core_routes_services.go:158
+OPTIONS	/api/v1/settings/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleUpdateGatewayLogRotation))))	cmd/gateway/gateway_core_routes_services.go:163
 OPTIONS	/api/v1/sites/{agentId}/updates/check	authMiddleware.RequireAdmin(h.HandleCheckAgentUpdates)	cmd/gateway/agent_updates_api.go:229
 OPTIONS	/api/v1/sites/{agentId}/updates/upgrade	authMiddleware.RequireAdmin(h.HandleUpgradeAgent)	cmd/gateway/agent_updates_api.go:232
 OPTIONS	/api/v1/sites/{agent_id}/dns	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleCreateDNSConfig))))	cmd/gateway/dns_api_routes.go:40
@@ -1073,17 +1073,17 @@ OPTIONS	/api/v1/user/notifications/pushover/keys	authMiddleware.CORSMiddleware( 
 OPTIONS	/api/v1/user/notifications/pushover/sounds	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.GetPushoverSounds))))	cmd/gateway/pushover_api_handlers.go:66
 OPTIONS	/api/v1/user/notifications/pushover/test	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.SendTestNotification))))	cmd/gateway/pushover_api_handlers.go:59
 OPTIONS	/api/v1/user/notifications/pushover/validate	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.ValidatePushoverCredentials))))	cmd/gateway/pushover_api_handlers.go:52
-OPTIONS	/api/v1/user/notifications/telegram	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetTelegramConfig))	cmd/gateway/gateway_core_routes_services.go:259
-OPTIONS	/api/v1/user/notifications/telegram	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveTelegramConfig))	cmd/gateway/gateway_core_routes_services.go:261
-OPTIONS	/api/v1/user/notifications/telegram/test	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestTelegram))	cmd/gateway/gateway_core_routes_services.go:263
-OPTIONS	/api/v1/user/notifications/telegram/validate	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleValidateTelegramBot))	cmd/gateway/gateway_core_routes_services.go:265
+OPTIONS	/api/v1/user/notifications/telegram	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetTelegramConfig))	cmd/gateway/gateway_core_routes_services.go:261
+OPTIONS	/api/v1/user/notifications/telegram	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveTelegramConfig))	cmd/gateway/gateway_core_routes_services.go:263
+OPTIONS	/api/v1/user/notifications/telegram/test	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestTelegram))	cmd/gateway/gateway_core_routes_services.go:265
+OPTIONS	/api/v1/user/notifications/telegram/validate	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleValidateTelegramBot))	cmd/gateway/gateway_core_routes_services.go:267
 OPTIONS	/api/v1/user/notifications/thresholds	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.handleThresholds))))	cmd/gateway/notification_threshold_api_handlers.go:28
 OPTIONS	/api/v1/user/notifications/thresholds/apply-preset	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.ApplyPreset))))	cmd/gateway/notification_threshold_api_handlers.go:42
 OPTIONS	/api/v1/user/notifications/thresholds/presets	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.GetPresets))))	cmd/gateway/notification_threshold_api_handlers.go:35
 OPTIONS	/api/v1/user/notifications/thresholds/reset	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.ResetToDefaults))))	cmd/gateway/notification_threshold_api_handlers.go:49
-OPTIONS	/api/v1/user/notifications/webhook	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetWebhookConfig))	cmd/gateway/gateway_core_routes_services.go:267
-OPTIONS	/api/v1/user/notifications/webhook	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveWebhookConfig))	cmd/gateway/gateway_core_routes_services.go:269
-OPTIONS	/api/v1/user/notifications/webhook/test	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestWebhook))	cmd/gateway/gateway_core_routes_services.go:271
+OPTIONS	/api/v1/user/notifications/webhook	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetWebhookConfig))	cmd/gateway/gateway_core_routes_services.go:269
+OPTIONS	/api/v1/user/notifications/webhook	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveWebhookConfig))	cmd/gateway/gateway_core_routes_services.go:271
+OPTIONS	/api/v1/user/notifications/webhook/test	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestWebhook))	cmd/gateway/gateway_core_routes_services.go:273
 OPTIONS	/api/v1/user/passkey/list	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.ListUserPasskeys))))	cmd/gateway/passkey_api.go:68
 OPTIONS	/api/v1/user/passkey/register/begin	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.BeginPasskeyRegistration))))	cmd/gateway/passkey_api.go:44
 OPTIONS	/api/v1/user/passkey/register/finish	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.FinishPasskeyRegistration))))	cmd/gateway/passkey_api.go:50
@@ -1184,7 +1184,7 @@ PATCH	/api/v1/vpn/peers/handshake	auth.RequireSystemOrAdmin(h.UpdatePeerHandshak
 POST	/api/interfaces/{id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))	cmd/gateway/interfaces_peers_api.go:679
 POST	/api/v1/access-control	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(networkAccessHandler.GrantAccessFromMatrix))))	cmd/gateway/gateway_core_routes_network_access.go:235
 POST	/api/v1/access-control	h.GrantAccessFromMatrix	cmd/gateway/access_control_api_routes.go:30
-POST	/api/v1/admin/agent/log-config	authMiddleware.RequireAdmin(g.handleLogConfigUpdate)	cmd/gateway/gateway_core_routes_services.go:176
+POST	/api/v1/admin/agent/log-config	authMiddleware.RequireAdmin(g.handleLogConfigUpdate)	cmd/gateway/gateway_core_routes_services.go:178
 POST	/api/v1/admin/agent/{agent-id}/vpn-software/disable	authMiddleware.RequireAdmin(g.HandleDisableVPNSoftware)	cmd/gateway/vpn_software_api.go:333
 POST	/api/v1/admin/agent/{agent-id}/vpn-software/enable	authMiddleware.RequireAdmin(g.HandleEnableVPNSoftware)	cmd/gateway/vpn_software_api.go:331
 POST	/api/v1/admin/agent/{agent-id}/vpn-software/install	authMiddleware.RequireAdmin(g.HandleInstallVPNSoftware)	cmd/gateway/vpn_software_api.go:329
@@ -1255,13 +1255,13 @@ POST	/api/v1/backup/agent/create	auth.RequireAdmin(h.HandleCreateAgentBackup)	cm
 POST	/api/v1/backup/agent/restore	auth.RequireAdmin(h.HandleRestoreAgentBackup)	cmd/gateway/agent_backup_api.go:64
 POST	/api/v1/backup/create	auth.RequireAdmin(h.HandleCreateBackup)	cmd/gateway/backup_restore_api.go:39
 POST	/api/v1/backup/gateway/create	auth.RequireAdmin(h.HandleCreateGatewayBackup)	cmd/gateway/gateway_backup_api.go:103
-POST	/api/v1/backup/mount/migrate	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMigrateBackups))	cmd/gateway/gateway_core_routes_services.go:223
-POST	/api/v1/backup/mount/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMountBackup))	cmd/gateway/gateway_core_routes_services.go:217
-POST	/api/v1/backup/mount/test	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestBackupMount))	cmd/gateway/gateway_core_routes_services.go:215
-POST	/api/v1/backup/mount/unmount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUnmountBackup))	cmd/gateway/gateway_core_routes_services.go:219
+POST	/api/v1/backup/mount/migrate	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMigrateBackups))	cmd/gateway/gateway_core_routes_services.go:225
+POST	/api/v1/backup/mount/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMountBackup))	cmd/gateway/gateway_core_routes_services.go:219
+POST	/api/v1/backup/mount/test	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestBackupMount))	cmd/gateway/gateway_core_routes_services.go:217
+POST	/api/v1/backup/mount/unmount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUnmountBackup))	cmd/gateway/gateway_core_routes_services.go:221
 POST	/api/v1/backup/restore	auth.RequireAdmin(h.HandleRestoreBackup)	cmd/gateway/backup_restore_api.go:42
-POST	/api/v1/backup/schedule/retention-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunRetentionNow))	cmd/gateway/gateway_core_routes_services.go:206
-POST	/api/v1/backup/schedule/run-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerBackupNow))	cmd/gateway/gateway_core_routes_services.go:204
+POST	/api/v1/backup/schedule/retention-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunRetentionNow))	cmd/gateway/gateway_core_routes_services.go:208
+POST	/api/v1/backup/schedule/run-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerBackupNow))	cmd/gateway/gateway_core_routes_services.go:206
 POST	/api/v1/commands	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleCreateCommand))))	cmd/gateway/command_tracking_api.go:63
 POST	/api/v1/config/privycs/database	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsDatabase))))	cmd/gateway/gateway_core_routes_admin.go:118
 POST	/api/v1/config/privycs/database	h.handleConfigPrivycsDatabase	cmd/gateway/config_api.go:31
@@ -1399,12 +1399,12 @@ POST	/api/v1/server/settings/network	authMiddleware.RequireAdmin(h.SaveNetworkSe
 POST	/api/v1/server/settings/security	authMiddleware.RequireAdmin(h.SaveSecuritySettings)	cmd/gateway/server_settings_api_handlers.go:43
 POST	/api/v1/server/settings/system	authMiddleware.RequireAdmin(h.SaveSystemSettings)	cmd/gateway/server_settings_api_handlers.go:41
 POST	/api/v1/servers/metrics/cleanup	authMiddleware.RequireAdmin(h.HandleServerMetricsCleanup)	cmd/gateway/server_metrics_api.go:244
-POST	/api/v1/settings/disk-cleanup/run-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:234
+POST	/api/v1/settings/disk-cleanup/run-now	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:236
 POST	/api/v1/settings/encryption/backfill	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleEncryptionBackfill))))	cmd/gateway/tools_api_routes.go:174
 POST	/api/v1/settings/encryption/generate-key	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGenerateKey))))	cmd/gateway/tools_api_routes.go:156
 POST	/api/v1/settings/encryption/re-read-keys	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleReReadKeysFromAgents))))	cmd/gateway/tools_api_routes.go:168
-POST	/api/v1/settings/ldap/sync	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerLDAPSync))	cmd/gateway/gateway_core_routes_services.go:245
-POST	/api/v1/settings/ldap/test	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestLDAPConnection))	cmd/gateway/gateway_core_routes_services.go:243
+POST	/api/v1/settings/ldap/sync	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerLDAPSync))	cmd/gateway/gateway_core_routes_services.go:247
+POST	/api/v1/settings/ldap/test	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestLDAPConnection))	cmd/gateway/gateway_core_routes_services.go:245
 POST	/api/v1/site-to-site/quick-link	authMiddleware.RequireAdmin(http.HandlerFunc(h.handleCreateQuickLink))	cmd/gateway/site_to_site_wizard_api.go:29
 POST	/api/v1/sites/metrics/cleanup	authMiddleware.RequireAdmin(h.HandleServerMetricsCleanup)	cmd/gateway/server_metrics_api.go:237
 POST	/api/v1/sites/{agentId}/updates/check	authMiddleware.RequireAdmin(h.HandleCheckAgentUpdates)	cmd/gateway/agent_updates_api.go:229
@@ -1443,11 +1443,11 @@ POST	/api/v1/user/mfa/totp/verify	authMiddleware.CORSMiddleware( authMiddleware.
 POST	/api/v1/user/mfa/totp/verify	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(ti.totpApi.VerifyTOTP))))	cmd/gateway/totp_integration.go:43
 POST	/api/v1/user/notifications/pushover/test	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.SendTestNotification))))	cmd/gateway/pushover_api_handlers.go:59
 POST	/api/v1/user/notifications/pushover/validate	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.ValidatePushoverCredentials))))	cmd/gateway/pushover_api_handlers.go:52
-POST	/api/v1/user/notifications/telegram/test	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestTelegram))	cmd/gateway/gateway_core_routes_services.go:263
-POST	/api/v1/user/notifications/telegram/validate	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleValidateTelegramBot))	cmd/gateway/gateway_core_routes_services.go:265
+POST	/api/v1/user/notifications/telegram/test	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestTelegram))	cmd/gateway/gateway_core_routes_services.go:265
+POST	/api/v1/user/notifications/telegram/validate	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleValidateTelegramBot))	cmd/gateway/gateway_core_routes_services.go:267
 POST	/api/v1/user/notifications/thresholds/apply-preset	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.ApplyPreset))))	cmd/gateway/notification_threshold_api_handlers.go:42
 POST	/api/v1/user/notifications/thresholds/reset	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.ResetToDefaults))))	cmd/gateway/notification_threshold_api_handlers.go:49
-POST	/api/v1/user/notifications/webhook/test	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestWebhook))	cmd/gateway/gateway_core_routes_services.go:271
+POST	/api/v1/user/notifications/webhook/test	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestWebhook))	cmd/gateway/gateway_core_routes_services.go:273
 POST	/api/v1/user/passkey/register/begin	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.BeginPasskeyRegistration))))	cmd/gateway/passkey_api.go:44
 POST	/api/v1/user/passkey/register/finish	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.FinishPasskeyRegistration))))	cmd/gateway/passkey_api.go:50
 POST	/api/v1/users	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( adminOnly( authMiddleware.LoggingMiddleware(api.handlers.CreateUser))))	cmd/gateway/user_management_api.go:88
@@ -1496,8 +1496,8 @@ PUT	/api/v1/agent/{agent_id}/dns-enforcement	authMiddleware.CORSMiddleware( auth
 PUT	/api/v1/agent/{agent_id}/intervals	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleUpdateAgentIntervals))))	cmd/gateway/agent_config_routes.go:138
 PUT	/api/v1/agent/{agent_id}/overlay-config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleUpdateAgentOverlayConfig))))	cmd/gateway/agent_config_routes.go:167
 PUT	/api/v1/agents/{agent_id}/tcp-tunnel	wrap(g.HandleUpdateAgentTCPTunnelConfig)	cmd/gateway/nat_traversal_api_routes.go:35
-PUT	/api/v1/backup/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupMount))	cmd/gateway/gateway_core_routes_services.go:213
-PUT	/api/v1/backup/schedule	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupSchedule))	cmd/gateway/gateway_core_routes_services.go:202
+PUT	/api/v1/backup/mount	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupMount))	cmd/gateway/gateway_core_routes_services.go:215
+PUT	/api/v1/backup/schedule	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupSchedule))	cmd/gateway/gateway_core_routes_services.go:204
 PUT	/api/v1/data-retention/aggregation-config	authMiddleware.RequireAdmin(h.handleUpdateAggregationConfig)	cmd/gateway/data_retention_routes.go:94
 PUT	/api/v1/data-retention/config	authMiddleware.RequireAdmin(h.handleUpdateConfig)	cmd/gateway/data_retention_routes.go:62
 PUT	/api/v1/data-retention/storage/snapshot-config	authMiddleware.RequireAdmin(h.handleUpdateSnapshotConfig)	cmd/gateway/data_retention_routes.go:88
@@ -1533,11 +1533,11 @@ PUT	/api/v1/posture/policies/{id}	authMiddleware.RequireAdmin(http.HandlerFunc(h
 PUT	/api/v1/retention/policies	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(retentionHandler.HandleUpdateRetentionPolicy))))	cmd/gateway/gateway_core_routes_admin.go:306
 PUT	/api/v1/self/password	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfChangePassword))	cmd/gateway/user_selfservice_routes.go:22
 PUT	/api/v1/self/profile	authMiddleware.CORSMiddleware( authMiddleware.RequireUserOrAdmin(g.HandleSelfUpdateProfile))	cmd/gateway/user_selfservice_routes.go:17
-PUT	/api/v1/settings/disk-cleanup	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:232
+PUT	/api/v1/settings/disk-cleanup	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateDiskCleanup))	cmd/gateway/gateway_core_routes_services.go:234
 PUT	/api/v1/settings/dns	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleUpdateGlobalDNSSettings))))	cmd/gateway/global_dns_settings_api.go:54
 PUT	/api/v1/settings/encryption/master-key	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleChangeMasterKey))))	cmd/gateway/tools_api_routes.go:162
-PUT	/api/v1/settings/ldap	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateLDAPConfig))	cmd/gateway/gateway_core_routes_services.go:241
-PUT	/api/v1/settings/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleUpdateGatewayLogRotation))))	cmd/gateway/gateway_core_routes_services.go:161
+PUT	/api/v1/settings/ldap	authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateLDAPConfig))	cmd/gateway/gateway_core_routes_services.go:243
+PUT	/api/v1/settings/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleUpdateGatewayLogRotation))))	cmd/gateway/gateway_core_routes_services.go:163
 PUT	/api/v1/sites/{agent_id}/dns	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleUpdateDNSConfig))))	cmd/gateway/dns_api_routes.go:47
 PUT	/api/v1/sites/{agent_id}/log-rotation	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(handler.HandleUpdateLogRotationConfig))))	cmd/gateway/log_rotation_api_routes.go:35
 PUT	/api/v1/ssl/config/{domain}	authMiddleware.RequireAdmin(h.UpdateConfiguration)	cmd/gateway/ssl_api_handlers.go:39
@@ -1548,9 +1548,9 @@ PUT	/api/v1/user-groups/{group_id}	authMiddleware.CORSMiddleware( authMiddleware
 PUT	/api/v1/user-groups/{group_id}	h.UpdateUserGroup	cmd/gateway/user_groups_api_routes.go:19
 PUT	/api/v1/user/notifications/email	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.SaveEmailNotificationSettings))))	cmd/gateway/pushover_api_handlers.go:87
 PUT	/api/v1/user/notifications/pushover	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.SavePushoverConfig))))	cmd/gateway/pushover_api_handlers.go:45
-PUT	/api/v1/user/notifications/telegram	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveTelegramConfig))	cmd/gateway/gateway_core_routes_services.go:261
+PUT	/api/v1/user/notifications/telegram	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveTelegramConfig))	cmd/gateway/gateway_core_routes_services.go:263
 PUT	/api/v1/user/notifications/thresholds	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(api.handleThresholds))))	cmd/gateway/notification_threshold_api_handlers.go:28
-PUT	/api/v1/user/notifications/webhook	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveWebhookConfig))	cmd/gateway/gateway_core_routes_services.go:269
+PUT	/api/v1/user/notifications/webhook	authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveWebhookConfig))	cmd/gateway/gateway_core_routes_services.go:271
 PUT	/api/v1/user/profile	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.UpdateUserProfile))))	cmd/gateway/user_settings_api_routes.go:38
 PUT	/api/v1/user/settings	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireUserOrAdmin(api.UpdateUserSettings))))	cmd/gateway/user_settings_api_routes.go:19
 PUT	/api/v1/users/{id}	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( adminOnly( authMiddleware.LoggingMiddleware(api.handlers.UpdateUser))))	cmd/gateway/user_management_api.go:67
