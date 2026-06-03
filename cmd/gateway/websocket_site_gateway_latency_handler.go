@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -30,8 +31,8 @@ func (g *Gateway) handleSiteGatewayLatency(agent *AgentConnection, msg GatewayMe
 		return
 	}
 
-	// Create SiteGatewayLatency entity
-	latency := &SiteGatewayLatency{
+	// Create repository.SiteGatewayLatency entity
+	latency := &repository.SiteGatewayLatency{
 		Timestamp:             msg.Timestamp,
 		AgentID:               agent.ID,
 		GatewayID:             latencyMsg.GatewayID,

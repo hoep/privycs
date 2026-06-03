@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -390,7 +392,7 @@ func (g *Gateway) getLatencyHistoryFromTable(
 	agentID, gatewayID string,
 	startTime, endTime time.Time,
 	tableName, timeColumn string,
-) (*SiteGatewayLatencyHistory, error) {
+) (*repository.SiteGatewayLatencyHistory, error) {
 	db := g.dbManager.GetDB()
 
 	// Build query based on table (raw vs aggregated)
@@ -437,13 +439,13 @@ func (g *Gateway) getLatencyHistoryFromTable(
 	}
 	defer rows.Close()
 
-	response := &SiteGatewayLatencyHistory{
+	response := &repository.SiteGatewayLatencyHistory{
 		AgentID:    agentID,
 		GatewayID:  gatewayID,
 		StartTime:  startTime,
 		EndTime:    endTime,
 		TableUsed:  tableName,
-		DataPoints: []LatencyHistoryPoint{},
+		DataPoints: []repository.LatencyHistoryPoint{},
 		MinLatency: 999999,
 		MaxLatency: 0,
 	}
@@ -452,7 +454,7 @@ func (g *Gateway) getLatencyHistoryFromTable(
 	var count int
 
 	for rows.Next() {
-		var point LatencyHistoryPoint
+		var point repository.LatencyHistoryPoint
 		var hostname string
 		var jitter *float64
 

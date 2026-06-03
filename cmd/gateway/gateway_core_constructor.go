@@ -234,7 +234,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	logger.Info("Command tracker initialized for Enterprise C&C")
 
 	// Initialize Server Latency Repository (Task 5.1)
-	gateway.latencyRepo = NewSiteGatewayLatencyRepository(func() *sql.DB { return db })
+	gateway.latencyRepo = repository.NewSiteGatewayLatencyRepository(func() *sql.DB { return db })
 	logger.Info("Server latency repository initialized for intelligent server selection")
 
 	// Initialize frontend WebSocket connections map

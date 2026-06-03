@@ -90,7 +90,7 @@ type Gateway struct {
 	// Enterprise Command & Control (Task 6.1)
 	commandTracker *CommandTracker
 	// Server latency tracking and ranking
-	latencyRepo *SiteGatewayLatencyRepository
+	latencyRepo *repository.SiteGatewayLatencyRepository
 	// Frontend WebSocket connections for real-time updates
 	frontendConnections map[*websocket.Conn]bool
 	frontendConnMutex   sync.RWMutex

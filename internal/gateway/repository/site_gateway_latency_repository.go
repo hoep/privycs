@@ -1,4 +1,4 @@
-package main
+package repository
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -53,7 +52,7 @@ func (r *SiteGatewayLatencyRepository) Insert(ctx context.Context, latency *Site
 		toNullFloat64(latency.AvgLatencyMS), latency.JitterMS,
 		latency.PacketLossPercent, latency.PacketsSent, latency.PacketsReceived,
 		latency.MeasurementType, latency.MeasurementDurationMS, latency.MeasurementSuccess,
-		repository.ToNullString(latency.ErrorMessage), repository.ToNullString(latency.GatewayEndpoint), latency.Protocol,
+		ToNullString(latency.ErrorMessage), ToNullString(latency.GatewayEndpoint), latency.Protocol,
 	)
 
 	if err != nil {
@@ -114,7 +113,7 @@ func (r *SiteGatewayLatencyRepository) InsertBatch(ctx context.Context, latencie
 			toNullFloat64(latency.AvgLatencyMS), latency.JitterMS,
 			latency.PacketLossPercent, latency.PacketsSent, latency.PacketsReceived,
 			latency.MeasurementType, latency.MeasurementDurationMS, latency.MeasurementSuccess,
-			repository.ToNullString(latency.ErrorMessage), repository.ToNullString(latency.GatewayEndpoint), latency.Protocol,
+			ToNullString(latency.ErrorMessage), ToNullString(latency.GatewayEndpoint), latency.Protocol,
 		)
 		if err != nil {
 			logger.Info("Failed to insert latency in batch: %v", err)
