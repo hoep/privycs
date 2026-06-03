@@ -130,8 +130,8 @@ func TestTOTPService_ValidateTOTPCode_NoSecret(t *testing.T) {
 	t.Parallel()
 	ts, mock := newTOTPServiceForTest(t)
 	// getTOTPSecret returns empty (ErrNoRows -> "") -> 'TOTP not enabled' error.
-	mock.ExpectQuery(`SELECT secret_key FROM user_totp_secrets WHERE user_id = \$1 AND verified = true`).
-		WithArgs("u").
+	mock.ExpectQuery(`SELECT secret_key FROM user_totp_secrets WHERE user_id = \$1 AND verified = \$2`).
+		WithArgs("u", true).
 		WillReturnError(sql.ErrNoRows)
 	ok, err := ts.ValidateTOTPCode(context.Background(), "u", "123456")
 	if err == nil {
@@ -174,7 +174,7 @@ func TestTOTPService_ValidateTOTPCode_BadCode(t *testing.T) {
 func TestTOTPService_VerifyTOTPSetup_NoSecret(t *testing.T) {
 	t.Parallel()
 	ts, mock := newTOTPServiceForTest(t)
-	mock.ExpectQuery(`FROM user_totp_secrets WHERE user_id = \$1 AND verified = false`).
+	mock.ExpectQuery(`FROM user_totp_secrets WHERE user_id = \$1 AND verified = \$2`).
 		WillReturnError(sql.ErrNoRows)
 	if _, err := ts.VerifyTOTPSetup(context.Background(), "u", "123456"); err == nil {
 		t.Fatal("expected 'no TOTP setup found' error")
@@ -184,7 +184,7 @@ func TestTOTPService_VerifyTOTPSetup_NoSecret(t *testing.T) {
 func TestTOTPService_VerifyTOTPSetup_DBError(t *testing.T) {
 	t.Parallel()
 	ts, mock := newTOTPServiceForTest(t)
-	mock.ExpectQuery(`FROM user_totp_secrets WHERE.*verified = false`).
+	mock.ExpectQuery(`FROM user_totp_secrets WHERE.*verified = \$2`).
 		WillReturnError(errors.New("boom"))
 	if _, err := ts.VerifyTOTPSetup(context.Background(), "u", "123456"); err == nil {
 		t.Fatal("expected DB error")
@@ -194,7 +194,7 @@ func TestTOTPService_VerifyTOTPSetup_DBError(t *testing.T) {
 func TestTOTPService_VerifyTOTPSetup_BadCode(t *testing.T) {
 	t.Parallel()
 	ts, mock := newTOTPServiceForTest(t)
-	mock.ExpectQuery(`FROM user_totp_secrets WHERE.*verified = false`).
+	mock.ExpectQuery(`FROM user_totp_secrets WHERE.*verified = \$2`).
 		WillReturnRows(sqlmock.NewRows([]string{"secret_key"}).AddRow("JBSWY3DPEHPK3PXP"))
 	// Wrong code -> ok=false, no markTOTPVerified call.
 	ok, err := ts.VerifyTOTPSetup(context.Background(), "u", "000000")
@@ -213,8 +213,8 @@ func TestTOTPService_VerifyTOTPSetup_BadCode(t *testing.T) {
 func TestTOTPService_getUnverifiedTOTPSecret_Happy(t *testing.T) {
 	t.Parallel()
 	ts, mock := newTOTPServiceForTest(t)
-	mock.ExpectQuery(`FROM user_totp_secrets WHERE user_id = \$1 AND verified = false`).
-		WithArgs("u").
+	mock.ExpectQuery(`FROM user_totp_secrets WHERE user_id = \$1 AND verified = \$2`).
+		WithArgs("u", false).
 		WillReturnRows(sqlmock.NewRows([]string{"secret_key"}).AddRow("MYSECRET"))
 	got, err := ts.getUnverifiedTOTPSecret(context.Background(), "u")
 	if err != nil {
@@ -406,7 +406,7 @@ func TestTOTPService_storeTOTPSecret_DBError(t *testing.T) {
 func TestTOTPService_getTOTPSecret_NoRows(t *testing.T) {
 	t.Parallel()
 	ts, mock := newTOTPServiceForTest(t)
-	mock.ExpectQuery(`FROM user_totp_secrets WHERE.*verified = true`).
+	mock.ExpectQuery(`FROM user_totp_secrets WHERE.*verified = \$2`).
 		WillReturnError(sql.ErrNoRows)
 	got, err := ts.getTOTPSecret(context.Background(), "u")
 	if err != nil || got != "" {

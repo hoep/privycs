@@ -74,7 +74,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 				TunnelType:    "full",
 			},
 			expectError: true,
-			errorMsg:    "invalid public key format",
+			errorMsg:    "public_key must be exactly 44 characters",
 		},
 		{
 			name: "Invalid public key length (too long)",
@@ -84,7 +84,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 				TunnelType:    "full",
 			},
 			expectError: true,
-			errorMsg:    "invalid public key format",
+			errorMsg:    "public_key must be exactly 44 characters",
 		},
 		{
 			name: "Missing wg_interface_ip",
@@ -124,7 +124,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 				PresharedKey:  "shortpsk",
 			},
 			expectError: true,
-			errorMsg:    "invalid preshared key format",
+			errorMsg:    "preshared_key must be exactly 44 characters",
 		},
 	}
 
@@ -159,54 +159,38 @@ func TestBuildAllowedIPs(t *testing.T) {
 		request  *AddPeerRequest
 		expected []string
 	}{
+		// buildAllowedIPs returns the SERVER-side AllowedIPs for a peer, i.e. the
+		// peer's own VPN interface address(es) -- the traffic the server routes
+		// TO this peer. The client-side full/split-tunnel [0.0.0.0/0,::/0] logic
+		// lives in insertPeerToDB's overlay-provider branch, not here.
 		{
-			name: "Full tunnel",
+			name: "IPv4 address only",
+			request: &AddPeerRequest{
+				WgInterfaceIP: "10.100.10.50/32",
+			},
+			expected: []string{"10.100.10.50/32"},
+		},
+		{
+			name: "IPv4 and IPv6 addresses",
+			request: &AddPeerRequest{
+				WgInterfaceIP:   "10.100.10.50/32",
+				WgInterfaceIPv6: "fd00::50/128",
+			},
+			expected: []string{"10.100.10.50/32", "fd00::50/128"},
+		},
+		{
+			name: "IPv6 address only",
+			request: &AddPeerRequest{
+				WgInterfaceIPv6: "fd00::50/128",
+			},
+			expected: []string{"fd00::50/128"},
+		},
+		{
+			name: "No addresses -> empty",
 			request: &AddPeerRequest{
 				TunnelType: "full",
 			},
-			expected: []string{"0.0.0.0/0", "::/0"},
-		},
-		{
-			name: "Split tunnel with server networks only",
-			request: &AddPeerRequest{
-				TunnelType:     "split",
-				ServerNetworks: "192.168.1.0/24,10.0.0.0/8",
-			},
-			expected: []string{"192.168.1.0/24", "10.0.0.0/8"},
-		},
-		{
-			name: "Split tunnel with peer networks only",
-			request: &AddPeerRequest{
-				TunnelType:   "split",
-				PeerNetworks: "172.16.0.0/12",
-			},
-			expected: []string{"172.16.0.0/12"},
-		},
-		{
-			name: "Split tunnel with both networks",
-			request: &AddPeerRequest{
-				TunnelType:     "split",
-				ServerNetworks: "192.168.1.0/24",
-				PeerNetworks:   "172.16.0.0/12",
-			},
-			expected: []string{"192.168.1.0/24", "172.16.0.0/12"},
-		},
-		{
-			name: "Split tunnel with whitespace in networks",
-			request: &AddPeerRequest{
-				TunnelType:     "split",
-				ServerNetworks: " 192.168.1.0/24 , 10.0.0.0/8 ",
-			},
-			expected: []string{"192.168.1.0/24", "10.0.0.0/8"},
-		},
-		{
-			name: "Split tunnel with empty networks defaults to full",
-			request: &AddPeerRequest{
-				TunnelType:     "split",
-				ServerNetworks: "",
-				PeerNetworks:   "",
-			},
-			expected: []string{"0.0.0.0/0", "::/0"},
+			expected: []string{},
 		},
 	}
 
@@ -342,7 +326,7 @@ func TestValidateAddPeerRequestEdgeCases(t *testing.T) {
 		{
 			name: "Public key exactly 44 characters",
 			request: &AddPeerRequest{
-				PublicKey:     "1234567890123456789012345678901234567890abcd",
+				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
 				WgInterfaceIP: "10.0.0.1/32",
 				TunnelType:    "full",
 			},
@@ -356,7 +340,7 @@ func TestValidateAddPeerRequestEdgeCases(t *testing.T) {
 				TunnelType:    "full",
 			},
 			expectError: true,
-			errorMsg:    "invalid public key format",
+			errorMsg:    "public_key must be exactly 44 characters",
 		},
 		{
 			name: "Public key 45 characters (invalid)",
@@ -366,15 +350,15 @@ func TestValidateAddPeerRequestEdgeCases(t *testing.T) {
 				TunnelType:    "full",
 			},
 			expectError: true,
-			errorMsg:    "invalid public key format",
+			errorMsg:    "public_key must be exactly 44 characters",
 		},
 		{
 			name: "Preshared key exactly 44 characters",
 			request: &AddPeerRequest{
-				PublicKey:     "1234567890123456789012345678901234567890abcd",
+				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
 				WgInterfaceIP: "10.0.0.1/32",
 				TunnelType:    "full",
-				PresharedKey:  "abcd1234567890123456789012345678901234567890",
+				PresharedKey:  "K8wFztNQg7L0F5n8Y3xP4+M7gT2vRqZ9eC1fA0HjWzU=",
 			},
 			expectError: false,
 		},
