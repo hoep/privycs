@@ -262,6 +262,11 @@ func TestAgentConfigAdminMutate_ResolveDrift_HappyAcceptedUpdateDesired(t *testi
 			sqlmock.NewRows([]string{"agent_id", "module_name", "actual_value"}).
 				AddRow("a1", "wireguard", []byte(`{"x":1}`)),
 		)
+	// accepted_update_desired now merges actual_value into the module's
+	// desired_state.
+	mock.ExpectExec("UPDATE agent_config_modules").
+		WithArgs([]byte(`{"x":1}`), "a1", "wireguard").
+		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	body, _ := json.Marshal(ResolveDriftRequest{Resolution: "accepted_update_desired"})
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/a1/drift/7/resolve", bytes.NewReader(body))
@@ -275,6 +280,33 @@ func TestAgentConfigAdminMutate_ResolveDrift_HappyAcceptedUpdateDesired(t *testi
 	}
 	if !bodyContains(w, "Drift resolved successfully") {
 		t.Errorf("expected 'Drift resolved successfully', got %s", w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations not met: %v", err)
+	}
+}
+
+// A resolve against a non-existent drift id+agent updates 0 rows and now
+// returns 404 (previously returned a misleading 200 success).
+func TestAgentConfigAdminMutate_ResolveDrift_NotFound_404(t *testing.T) {
+	g, mock := newAdminMutateTestGateway(t)
+
+	mock.ExpectExec("UPDATE agent_config_drift").
+		WithArgs("ignored", "admin", "", 9999, "a1").
+		WillReturnResult(sqlmock.NewResult(0, 0)) // no row matched
+
+	body, _ := json.Marshal(ResolveDriftRequest{Resolution: "ignored"})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/a1/drift/9999/resolve", bytes.NewReader(body))
+	req = mux.SetURLVars(req, map[string]string{"agent_id": "a1", "drift_id": "9999"})
+	w := httptest.NewRecorder()
+
+	g.handleResolveDrift(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown drift, got %d (body=%s)", w.Code, w.Body.String())
+	}
+	if !bodyContains(w, "Drift not found") {
+		t.Errorf("expected 'Drift not found', got %s", w.Body.String())
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations not met: %v", err)

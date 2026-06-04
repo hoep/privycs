@@ -147,6 +147,9 @@ func TestCharVPNMetricsHistory_Happy_200(t *testing.T) {
 	rows := sqlmock.NewRows([]string{"time", "avg_latency", "total_throughput_bytes"}).
 		AddRow(ts, 15.0, float64(2*1024*1024)).
 		AddRow(ts.Add(time.Second), nil, nil)
+	// With no ?agent_id the handler first looks up the most-recently-active agent.
+	mock.ExpectQuery("SELECT agent_id FROM wireguard_metrics_timeseries").
+		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("agent-privycs-dev"))
 	mock.ExpectQuery("FROM wireguard_metrics_timeseries").
 		WithArgs("agent-privycs-dev", 30).
 		WillReturnRows(rows)
@@ -187,6 +190,8 @@ func TestCharVPNMetricsHistory_Happy_200(t *testing.T) {
 func TestCharVPNMetricsHistory_DBError_500(t *testing.T) {
 	h, mock := newMetricsHistoryHandler(t)
 
+	mock.ExpectQuery("SELECT agent_id FROM wireguard_metrics_timeseries").
+		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("agent-privycs-dev"))
 	mock.ExpectQuery("FROM wireguard_metrics_timeseries").
 		WithArgs("agent-privycs-dev", 30).
 		WillReturnError(errCharDB)
@@ -200,6 +205,53 @@ func TestCharVPNMetricsHistory_DBError_500(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "VPN metrics history") {
 		t.Errorf("error wording: %s", w.Body.String())
+	}
+}
+
+// With an explicit ?agent_id the handler skips the latest-agent lookup and
+// queries that agent directly.
+func TestCharVPNMetricsHistory_ExplicitAgentID_NoLookup(t *testing.T) {
+	h, mock := newMetricsHistoryHandler(t)
+
+	ts := time.Date(2026, 2, 2, 0, 0, 0, 0, time.UTC)
+	rows := sqlmock.NewRows([]string{"time", "avg_latency", "total_throughput_bytes"}).
+		AddRow(ts, 9.0, float64(1024*1024))
+	mock.ExpectQuery("FROM wireguard_metrics_timeseries").
+		WithArgs("agent-xyz", 30).
+		WillReturnRows(rows)
+
+	req := httptest.NewRequest(http.MethodGet, "/x?agent_id=agent-xyz", nil)
+	w := httptest.NewRecorder()
+	h.handleVPNMetricsHistory(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations (a stray lookup query means the param was ignored): %v", err)
+	}
+}
+
+// A custom ?server_id overrides the default for the server-metrics endpoint.
+func TestCharServerMetricsHistory_ExplicitServerID(t *testing.T) {
+	h, mock := newMetricsHistoryHandler(t)
+
+	ts := time.Date(2026, 2, 2, 0, 0, 0, 0, time.UTC)
+	rows := sqlmock.NewRows([]string{"timestamp", "cpu_usage_percent", "memory_usage_percent", "disk_usage_percent"}).
+		AddRow(ts, 12.5, 34.0, 56.0)
+	mock.ExpectQuery("FROM server_metrics_timeseries").
+		WithArgs("edge-01", 30).
+		WillReturnRows(rows)
+
+	req := httptest.NewRequest(http.MethodGet, "/x?server_id=edge-01", nil)
+	w := httptest.NewRecorder()
+	h.handleServerMetricsHistory(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations: %v", err)
 	}
 }
 

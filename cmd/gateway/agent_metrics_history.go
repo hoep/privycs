@@ -78,7 +78,14 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 		ORDER BY timestamp DESC
 		LIMIT $2`
 
-	serverID := "privycs-server" // Default server ID
+	// Optional ?server_id= selects a specific server; default is the gateway
+	// host's own canonical id (matches the writer default in
+	// server_metrics_repository), so the existing no-param dashboard call keeps
+	// working.
+	serverID := r.URL.Query().Get("server_id")
+	if serverID == "" {
+		serverID = "privycs-server"
+	}
 	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), query, serverID, limit)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query server metrics history", err)
@@ -156,7 +163,15 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 		ORDER BY time DESC
 		LIMIT $2`
 
-	agentID := "agent-privycs-dev" // Default agent ID
+	// Optional ?agent_id= selects a specific agent. With no param (the dashboard
+	// call) default to the agent with the most recent VPN metrics rather than a
+	// hardcoded one, so the view shows live data instead of one fixed agent.
+	agentID := r.URL.Query().Get("agent_id")
+	if agentID == "" {
+		_ = h.gateway.dbManager.GetDB().QueryRowContext(r.Context(),
+			`SELECT agent_id FROM wireguard_metrics_timeseries ORDER BY time DESC LIMIT 1`,
+		).Scan(&agentID)
+	}
 	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), query, agentID, limit)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query VPN metrics history", err)
