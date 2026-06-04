@@ -140,6 +140,17 @@ func (r *AgentConfigDriftSQL) GetAgentConfigModuleRow(ctx context.Context, agent
 		WHERE agent_id = $1 AND module_name = $2`, agentID, moduleName)
 }
 
+// GetModuleVersion returns the current integer module_version for an
+// agent+module (used to stamp apply-action audit rows with the real version).
+func (r *AgentConfigDriftSQL) GetModuleVersion(ctx context.Context, agentID, moduleName string) (int, error) {
+	var v int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT module_version FROM agent_config_modules WHERE agent_id = $1 AND module_name = $2`,
+		agentID, moduleName,
+	).Scan(&v)
+	return v, err
+}
+
 // TouchAgentLastSeen -- handleGetDesiredState last_seen bump. SQL preserved
 // verbatim.
 func (r *AgentConfigDriftSQL) TouchAgentLastSeen(ctx context.Context, agentID string) error {

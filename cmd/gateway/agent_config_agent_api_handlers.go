@@ -255,9 +255,19 @@ func (g *Gateway) writeConfigAppliedToDB(data configAppliedData) {
 		return
 	}
 
-	_ = acRepo.InsertApplyAction(context.Background(),
-		data.agentID, data.moduleName, "1.0.0", "apply", data.applyStatus,
-		data.changesMadeStr, int(data.applyDurationMS), "config_notification", now, now)
+	// Stamp the audit row with the real (integer) module version. The previous
+	// literal "1.0.0" was a string into an integer column, so this INSERT always
+	// failed (silently). Default to 1 (the column default) if the lookup misses.
+	moduleVersion := 1
+	if v, verr := acRepo.GetModuleVersion(context.Background(), data.agentID, data.moduleName); verr == nil {
+		moduleVersion = v
+	}
+	if err := acRepo.InsertApplyAction(context.Background(),
+		data.agentID, data.moduleName, moduleVersion, "apply", data.applyStatus,
+		data.changesMadeStr, int(data.applyDurationMS), "config_notification", now, now); err != nil {
+		// Best-effort audit row; log the failure instead of silently dropping it.
+		logger.Warning("Failed to record apply action for agent %s module %s: %v", data.agentID, data.moduleName, err)
+	}
 
 	logger.Info("[SUCCESS] Updated actual state for agent %s module %s: status=%s, duration=%dms",
 		data.agentID, data.moduleName, data.applyStatus, int(data.applyDurationMS))

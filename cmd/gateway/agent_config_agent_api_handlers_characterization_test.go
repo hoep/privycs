@@ -383,6 +383,9 @@ func TestConfigAgentAPI_WriteConfigAppliedToDB_Success(t *testing.T) {
 	// UPDATE modules succeeds -> proceed to INSERT apply_actions.
 	mock.ExpectExec("UPDATE agent_config_modules SET applied_state").
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	// The audit row is now stamped with the looked-up integer module version.
+	mock.ExpectQuery("SELECT module_version FROM agent_config_modules").
+		WillReturnRows(sqlmock.NewRows([]string{"module_version"}).AddRow(3))
 	mock.ExpectExec("INSERT INTO agent_apply_actions").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
@@ -439,6 +442,9 @@ func TestConfigAgentAPI_HandleConfigApplied_NoPendingID_WritesDB(t *testing.T) {
 	// No pending_id -> goes straight to writeConfigAppliedToDB.
 	mock.ExpectExec("UPDATE agent_config_modules SET applied_state").
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	// The audit row is now stamped with the looked-up integer module version.
+	mock.ExpectQuery("SELECT module_version FROM agent_config_modules").
+		WillReturnRows(sqlmock.NewRows([]string{"module_version"}).AddRow(3))
 	mock.ExpectExec("INSERT INTO agent_apply_actions").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
@@ -488,6 +494,9 @@ func TestConfigAgentAPI_HandleConfigApplied_PendingID_Unknown_FallsThroughToDB(t
 	// false, so handleConfigApplied falls through to the DB write path.
 	mock.ExpectExec("UPDATE agent_config_modules SET applied_state").
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	// The audit row is now stamped with the looked-up integer module version.
+	mock.ExpectQuery("SELECT module_version FROM agent_config_modules").
+		WillReturnRows(sqlmock.NewRows([]string{"module_version"}).AddRow(3))
 	mock.ExpectExec("INSERT INTO agent_apply_actions").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
