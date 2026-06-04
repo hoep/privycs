@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
@@ -114,7 +115,7 @@ func (h *MTUFragmentationHandler) HandleGetMTUWarnings(w http.ResponseWriter, r 
 			continue
 		}
 
-		recommended := calculateRecommendedMTUForProtocol(interfaceRole, protocol)
+		recommended := services.RecommendedMTUForProtocol(interfaceRole, protocol)
 
 		// Only warn when there is ACTUAL evidence of fragmentation on this interface.
 		// Theoretical MTU mismatch alone is not sufficient -- we need real counters.
@@ -226,7 +227,7 @@ func (h *MTUFragmentationHandler) HandleGetPeerMTUStatus(w http.ResponseWriter, 
 		return
 	}
 
-	recommended := calculateRecommendedMTU(interfaceRole)
+	recommended := services.RecommendedMTU(interfaceRole)
 	status := "ok"
 	if interfaceMTU > recommended {
 		if interfaceMTU-recommended > 60 {
@@ -256,39 +257,6 @@ func (h *MTUFragmentationHandler) HandleGetPeerMTUStatus(w http.ResponseWriter, 
 	_ = json.NewEncoder(w).Encode(result)
 }
 
-// calculateRecommendedMTU returns the recommended client MTU for a given interface role (WireGuard default)
-func calculateRecommendedMTU(interfaceRole string) int {
-	return calculateRecommendedMTUForProtocol(interfaceRole, "wireguard")
-}
-
-// calculateRecommendedMTUForProtocol returns the recommended client MTU based on interface role and VPN protocol.
-// Overlay clients have double encapsulation: outer VPN protocol + WireGuard exit tunnel.
-func calculateRecommendedMTUForProtocol(interfaceRole, protocol string) int {
-	if interfaceRole != "overlay_clients" {
-		// Single encapsulation -- protocol default
-		switch protocol {
-		case "openvpn":
-			return 1420 // 1500 - ~80 OpenVPN/TLS overhead
-		default:
-			return 1420 // 1500 - ~80 WireGuard/IPSec overhead
-		}
-	}
-
-	// Overlay clients: double encapsulation (client protocol + WireGuard exit tunnel)
-	// Inner WireGuard exit tunnel overhead: 60 bytes
-	switch protocol {
-	case "openvpn":
-		// Ethernet(1500) - WG exit(60) - OpenVPN+TLS(~80) - headroom(40) = 1320
-		return 1320
-	case "ipsec":
-		// Ethernet(1500) - WG exit(60) - ESP+IKE(~80) - headroom(40) = 1320
-		return 1320
-	default:
-		// WireGuard: Ethernet(1500) - WG exit(60) - WG client(60) - headroom(40) = 1340
-		return 1340
-	}
-}
-
 // enrichOpenVPNMtuWarnings adds mtu_warning to OpenVPN client responses
 func (g *Gateway) enrichOpenVPNMtuWarnings(ctx context.Context, clients []OpenVPNClientResponse) {
 	if g.mtuFragHandler == nil || len(clients) == 0 {
@@ -316,7 +284,7 @@ func (g *Gateway) enrichOpenVPNMtuWarnings(ctx context.Context, clients []OpenVP
 		if !ok {
 			continue
 		}
-		recommended := calculateRecommendedMTUForProtocol("overlay_clients", "openvpn")
+		recommended := services.RecommendedMTUForProtocol("overlay_clients", "openvpn")
 		if stats := g.mtuFragHandler.GetFragStats(info.agentID); stats != nil {
 			for _, ifStat := range stats.PerInterface {
 				if strings.HasPrefix(ifStat.InterfaceName, "tun") && (ifStat.TxErrors > 0 || ifStat.TxDropped > 0) {
@@ -367,7 +335,7 @@ func (g *Gateway) enrichIPSecConnectionMtuWarnings(ctx context.Context, connecti
 		if !ok {
 			continue
 		}
-		recommended := calculateRecommendedMTUForProtocol("overlay_clients", "ipsec")
+		recommended := services.RecommendedMTUForProtocol("overlay_clients", "ipsec")
 		if stats := g.mtuFragHandler.GetFragStats(info.agentID); stats != nil {
 			if stats.IPFragFails > 0 {
 				connections[i].MtuWarning = map[string]interface{}{
@@ -406,7 +374,7 @@ func (g *Gateway) enrichIPSecMtuWarnings(ctx context.Context, connections []map[
 		if !ok {
 			continue
 		}
-		recommended := calculateRecommendedMTUForProtocol("overlay_clients", "ipsec")
+		recommended := services.RecommendedMTUForProtocol("overlay_clients", "ipsec")
 		if stats := g.mtuFragHandler.GetFragStats(info.agentID); stats != nil {
 			if stats.IPFragFails > 0 {
 				severity := "critical"

@@ -12,6 +12,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -172,8 +173,8 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 
 		// Calculate MTU warning only for overlay_clients with actual fragmentation evidence.
 		// Skip overlay_providers (server-to-server tunnels, MTU managed server-side).
-		if interfaceRole == "overlay_clients" && interfaceMTU > calculateRecommendedMTU(interfaceRole) {
-			recommended := calculateRecommendedMTU(interfaceRole)
+		if interfaceRole == "overlay_clients" && interfaceMTU > services.RecommendedMTU(interfaceRole) {
+			recommended := services.RecommendedMTU(interfaceRole)
 			// Check for actual fragmentation evidence from agent metrics
 			hasFragmentation := false
 			if g.mtuFragHandler != nil {

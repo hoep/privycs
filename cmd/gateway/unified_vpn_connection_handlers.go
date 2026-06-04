@@ -9,6 +9,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -77,7 +78,7 @@ func (g *Gateway) HandleListUnifiedConnections(w http.ResponseWriter, r *http.Re
 			if conn.InterfaceRole != "overlay_clients" {
 				continue
 			}
-			recommended := calculateRecommendedMTUForProtocol(conn.InterfaceRole, conn.Protocol)
+			recommended := services.RecommendedMTUForProtocol(conn.InterfaceRole, conn.Protocol)
 			if stats := g.mtuFragHandler.GetFragStats(conn.AgentID); stats != nil {
 				// Find fragmentation evidence for this connection's protocol
 				var fragEvidence *InterfaceFragStat
