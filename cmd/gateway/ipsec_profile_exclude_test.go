@@ -73,7 +73,7 @@ func TestWindowsProfile_IPv6ComplementAndDNS(t *testing.T) {
 	p.BypassNetworks = []string{"10.10.10.0/24", "2001:db8:b:14ee::/64"}
 	p.DNSServers = []string{"10.100.10.150"}
 
-	out, err := generateWindowsPowerShellProfile(p)
+	out, err := services.GenerateWindowsPowerShellProfile(p)
 	if err != nil {
 		t.Fatalf("generateWindowsPowerShellProfile: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestWindowsProfile_IPv6ComplementAndDNS(t *testing.T) {
 func TestWindowsProfile_NoV6ExcludesKeepsFullV6Tunnel(t *testing.T) {
 	p := baseExcludeParams()
 	p.BypassNetworks = []string{"10.10.10.0/24"} // IPv4-only excludes
-	out, err := generateWindowsPowerShellProfile(p)
+	out, err := services.GenerateWindowsPowerShellProfile(p)
 	if err != nil {
 		t.Fatalf("generateWindowsPowerShellProfile: %v", err)
 	}

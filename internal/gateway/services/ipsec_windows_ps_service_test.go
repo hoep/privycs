@@ -1,0 +1,44 @@
+package services
+
+import (
+	"strings"
+	"testing"
+)
+
+// Full-tunnel render (no bypass): name + address substituted, non-empty.
+func TestGenerateWindowsPowerShellProfile(t *testing.T) {
+	out, err := GenerateWindowsPowerShellProfile(MobileProfileParams{
+		ConnectionName: "Corp VPN", RemoteAddress: "vpn.example.com",
+		CACertBase64: "Q0E=", PKCS12Base64: "UDEy", PKCS12Password: "pw",
+		DNSServers: []string{"10.20.0.1"},
+	})
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	s := string(out)
+	for _, want := range []string{"Corp VPN", "vpn.example.com"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("expected output to contain %q", want)
+		}
+	}
+	if len(s) == 0 {
+		t.Error("empty output")
+	}
+}
+
+// Bypass networks -> IPv4 complement + IPv6 2000::/3 carve; DNS gets a /32 host
+// route (the template's split-tunnel route section is gated on BypassNetworks).
+func TestGenerateWindowsPowerShellProfile_BypassSplitTunnel(t *testing.T) {
+	out, _ := GenerateWindowsPowerShellProfile(MobileProfileParams{
+		ConnectionName: "x", RemoteAddress: "h", CACertBase64: "Q0E=", PKCS12Base64: "UA==",
+		BypassNetworks: []string{"192.168.0.0/16"},
+		DNSServers:     []string{"10.0.0.53"},
+	})
+	s := string(out)
+	if !strings.Contains(s, "10.0.0.53/32") {
+		t.Errorf("DNS host route /32 expected")
+	}
+	if !strings.Contains(s, "2000::/3") {
+		t.Errorf("IPv6 2000::/3 route expected (no IPv6 excludes)")
+	}
+}

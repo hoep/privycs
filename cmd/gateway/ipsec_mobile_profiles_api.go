@@ -725,7 +725,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	params.DomainSuffixes = data.DomainSuffixes
 
 	// Generate Windows PowerShell script
-	scriptData, err := generateWindowsPowerShellProfile(params)
+	scriptData, err := services.GenerateWindowsPowerShellProfile(params)
 	if err != nil {
 		logger.Error("Failed to generate Windows profile for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
