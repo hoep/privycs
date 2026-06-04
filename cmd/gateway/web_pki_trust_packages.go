@@ -9,6 +9,7 @@ import (
 	"text/template"
 
 	"github.com/google/uuid"
+	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // ============================================================================
@@ -62,8 +63,8 @@ func buildTrustPackageData(ca *WebCA, suffixes []string) trustPackageData {
 		SuffixesJoined:       strings.Join(suffixes, " "),
 		SuffixesQuoted:       strings.Join(quoted, ", "),
 		SuffixesSingleQuoted: strings.Join(singleQuoted, ", "),
-		ProfileUUID:          uuid.NewSHA1(privycsUUIDNamespace, []byte("web-ca-trust-profile")).String(),
-		CAUUID:               uuid.NewSHA1(privycsUUIDNamespace, []byte("web-ca-trust-cert")).String(),
+		ProfileUUID:          uuid.NewSHA1(services.PrivycsUUIDNamespace, []byte("web-ca-trust-profile")).String(),
+		CAUUID:               uuid.NewSHA1(services.PrivycsUUIDNamespace, []byte("web-ca-trust-cert")).String(),
 		Fingerprint:          ca.FingerprintSHA256,
 	}
 }

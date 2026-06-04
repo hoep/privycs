@@ -394,7 +394,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	params.DoTServerName = data.RemoteAddress
 
 	// Generate iOS profile
-	profileData, err := generateIOSMobileConfig(params, data.CACName)
+	profileData, err := services.GenerateIOSMobileConfig(params, data.CACName)
 	if err != nil {
 		logger.Error("Failed to generate iOS profile for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
@@ -901,7 +901,7 @@ func buildSignedMacOSMobileConfig(params services.MobileProfileParams, caCommonN
 	// OnDemand handler running alongside causes flapping connects
 	// (both reach for the same VPN service in opposite directions).
 	params.SuppressOSOnDemand = true
-	unsigned, err := generateIOSMobileConfig(params, caCommonName)
+	unsigned, err := services.GenerateIOSMobileConfig(params, caCommonName)
 	if err != nil {
 		return nil, fmt.Errorf("generate iOS-style mobileconfig: %w", err)
 	}

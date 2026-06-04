@@ -29,7 +29,7 @@ func TestIOSMobileConfig_ExcludedRoutesDualStack(t *testing.T) {
 	p.BypassNetworks = []string{"10.10.10.0/24", "2001:db8:b:14ee::/64"}
 	p.DNSServers = []string{"10.100.10.150"}
 
-	out, err := generateIOSMobileConfig(p, "Example CA")
+	out, err := services.GenerateIOSMobileConfig(p, "Example CA")
 	if err != nil {
 		t.Fatalf("generateIOSMobileConfig: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestIOSMobileConfig_ExcludedRoutesDualStack(t *testing.T) {
 func TestIOSMobileConfig_NoExcludesKeepsFullTunnel(t *testing.T) {
 	p := baseExcludeParams()
 	// No BypassNetworks -> behaviour must stay byte-compatible: full tunnel.
-	out, err := generateIOSMobileConfig(p, "Example CA")
+	out, err := services.GenerateIOSMobileConfig(p, "Example CA")
 	if err != nil {
 		t.Fatalf("generateIOSMobileConfig: %v", err)
 	}
