@@ -2,9 +2,11 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
@@ -226,7 +228,7 @@ func (g *Gateway) HandleGetStatistics(w http.ResponseWriter, r *http.Request) {
 	timeRange := r.URL.Query().Get("time_range")
 
 	// Validate time_range if provided
-	if timeRange != "" && !isValidTimeRange(timeRange) {
+	if timeRange != "" && !services.IsValidTimeRange(timeRange) {
 		g.sendErrorResponse(w, requestID, http.StatusBadRequest,
 			"VALIDATION_ERROR", "Invalid time_range: must be one of [1h, 24h, 7d, 30d]", "")
 		return
@@ -336,7 +338,7 @@ func (g *Gateway) HandleGetAlertStatistics(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Validate time_range if provided
-	if timeRange != "" && !isValidTimeRange(timeRange) {
+	if timeRange != "" && !services.IsValidTimeRange(timeRange) {
 		g.sendErrorResponse(w, requestID, http.StatusBadRequest,
 			"VALIDATION_ERROR", "Invalid time_range: must be one of [1h, 24h, 7d, 30d, all]", "")
 		return
