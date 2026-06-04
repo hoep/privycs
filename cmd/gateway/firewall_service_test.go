@@ -15,6 +15,8 @@ package main
 import (
 	"reflect"
 	"testing"
+
+	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // ============================================================================
@@ -66,7 +68,7 @@ func TestNewFirewallRulesCacheRepository_Constructor(t *testing.T) {
 func TestRuleToIPTablesArgs_MinimalAcceptEverything(t *testing.T) {
 	t.Parallel()
 	s := NewFirewallService(nil, nil, nil)
-	got := s.ruleToIPTablesArgs("USER_alice", FirewallRule{
+	got := s.ruleToIPTablesArgs("USER_alice", services.FirewallRule{
 		Action: "ACCEPT",
 	})
 	want := []string{"-A", "USER_alice", "-j", "ACCEPT"}
@@ -82,7 +84,7 @@ func TestRuleToIPTablesArgs_MinimalAcceptEverything(t *testing.T) {
 func TestRuleToIPTablesArgs_OmitsAnyDestinationCIDR(t *testing.T) {
 	t.Parallel()
 	s := NewFirewallService(nil, nil, nil)
-	got := s.ruleToIPTablesArgs("c", FirewallRule{
+	got := s.ruleToIPTablesArgs("c", services.FirewallRule{
 		DestinationCIDR: "0.0.0.0/0",
 		Action:          "DROP",
 	})
@@ -100,7 +102,7 @@ func TestRuleToIPTablesArgs_OmitsAnyDestinationCIDR(t *testing.T) {
 func TestRuleToIPTablesArgs_PortWithoutProtocolNotEmitted(t *testing.T) {
 	t.Parallel()
 	s := NewFirewallService(nil, nil, nil)
-	got := s.ruleToIPTablesArgs("c", FirewallRule{
+	got := s.ruleToIPTablesArgs("c", services.FirewallRule{
 		DestinationPort: 443,
 		Action:          "ACCEPT",
 	})
@@ -116,7 +118,7 @@ func TestRuleToIPTablesArgs_PortWithoutProtocolNotEmitted(t *testing.T) {
 func TestRuleToIPTablesArgs_AllProtocolElided(t *testing.T) {
 	t.Parallel()
 	s := NewFirewallService(nil, nil, nil)
-	got := s.ruleToIPTablesArgs("c", FirewallRule{
+	got := s.ruleToIPTablesArgs("c", services.FirewallRule{
 		Protocol: "all",
 		Action:   "ACCEPT",
 	})
@@ -131,7 +133,7 @@ func TestRuleToIPTablesArgs_AllProtocolElided(t *testing.T) {
 func TestRuleToIPTablesArgs_FullRule(t *testing.T) {
 	t.Parallel()
 	s := NewFirewallService(nil, nil, nil)
-	got := s.ruleToIPTablesArgs("USER_bob", FirewallRule{
+	got := s.ruleToIPTablesArgs("USER_bob", services.FirewallRule{
 		SourceIP:        "10.0.0.42",
 		DestinationCIDR: "192.168.1.0/24",
 		Protocol:        "tcp",
@@ -158,7 +160,7 @@ func TestRuleToIPTablesArgs_FullRule(t *testing.T) {
 func TestRuleToIPTablesArgs_EmptyCommentNoCommentArgs(t *testing.T) {
 	t.Parallel()
 	s := NewFirewallService(nil, nil, nil)
-	got := s.ruleToIPTablesArgs("c", FirewallRule{
+	got := s.ruleToIPTablesArgs("c", services.FirewallRule{
 		Action:  "ACCEPT",
 		Comment: "",
 	})

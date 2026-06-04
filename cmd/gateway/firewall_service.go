@@ -75,9 +75,9 @@ func (s *FirewallService) SyncUserRules(ctx context.Context, userID string, inte
 }
 
 // ApplyRulesAtomic applies rules atomically using iptables-restore
-func (s *FirewallService) ApplyRulesAtomic(ctx context.Context, userID string, rules []FirewallRule) error {
+func (s *FirewallService) ApplyRulesAtomic(ctx context.Context, userID string, rules []services.FirewallRule) error {
 	// Generate iptables-restore format
-	restoreInput := s.ruleGenerator.GenerateIPTablesRestoreFormat(userID, rules)
+	restoreInput := services.GenerateIPTablesRestoreFormat(userID, rules)
 
 	// Execute iptables-restore with --noflush to preserve existing rules
 	cmd := exec.CommandContext(ctx, "iptables-restore", "--noflush")
@@ -253,7 +253,7 @@ func (s *FirewallService) removeJumpRule(chainName string) error {
 	return nil
 }
 
-func (s *FirewallService) addRulesToChain(chainName string, rules []FirewallRule) error {
+func (s *FirewallService) addRulesToChain(chainName string, rules []services.FirewallRule) error {
 	for _, rule := range rules {
 		// Convert rule to iptables command
 		args := s.ruleToIPTablesArgs(chainName, rule)
@@ -305,7 +305,7 @@ func (s *FirewallService) renameChain(oldName, newName string) error {
 	return nil
 }
 
-func (s *FirewallService) ruleToIPTablesArgs(chainName string, rule FirewallRule) []string {
+func (s *FirewallService) ruleToIPTablesArgs(chainName string, rule services.FirewallRule) []string {
 	args := []string{"-A", chainName}
 
 	// Add source IP
@@ -339,7 +339,7 @@ func (s *FirewallService) ruleToIPTablesArgs(chainName string, rule FirewallRule
 	return args
 }
 
-func (s *FirewallService) cacheRules(ctx context.Context, userID string, rules []FirewallRule) error {
+func (s *FirewallService) cacheRules(ctx context.Context, userID string, rules []services.FirewallRule) error {
 	// Clear existing cached rules for user
 	if err := s.firewallCacheRepo.ClearUserRules(ctx, userID); err != nil {
 		return fmt.Errorf("failed to clear existing cached rules: %w", err)
