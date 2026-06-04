@@ -5,10 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // PeerMetricsResponse represents the complete peer analytics response
@@ -94,8 +96,8 @@ func (g *Gateway) HandleGetPeerAnalytics(w http.ResponseWriter, r *http.Request)
 	interfaceName := r.URL.Query().Get("interface_name")
 
 	// Calculate time range and select appropriate table
-	startTime := calculateStartTime(timeRange)
-	tableName := selectAdaptiveTable(timeRange)
+	startTime := services.CalculateStartTime(timeRange)
+	tableName := services.SelectAdaptiveTable(timeRange)
 
 	db := g.dbManager.GetDB()
 
@@ -139,63 +141,7 @@ func (g *Gateway) HandleGetPeerAnalytics(w http.ResponseWriter, r *http.Request)
 	_ = json.NewEncoder(w).Encode(response)
 }
 
-// calculateStartTime converts time_range string to actual start time
-func calculateStartTime(timeRange string) time.Time {
-	now := time.Now()
-	switch timeRange {
-	case "1h":
-		return now.Add(-1 * time.Hour)
-	case "1d":
-		return now.Add(-24 * time.Hour)
-	case "1w":
-		return now.Add(-7 * 24 * time.Hour)
-	case "1m":
-		return now.Add(-30 * 24 * time.Hour)
-	case "1y":
-		return now.Add(-365 * 24 * time.Hour)
-	default:
-		return now.Add(-1 * time.Hour)
-	}
-}
-
-// selectAdaptiveTable selects the appropriate aggregation table based on time range
-func selectAdaptiveTable(timeRange string) string {
-	switch timeRange {
-	case "1h":
-		return "peer_traffic_metrics_1min" // 1-minute aggregates for 1 hour
-	case "1d":
-		return "peer_traffic_metrics_hourly" // Hourly aggregation for 1 day
-	case "1w":
-		return "peer_traffic_metrics_hourly" // Hourly aggregation for 1 week
-	case "1m":
-		return "peer_traffic_metrics_daily" // Daily aggregation for 1 month
-	case "1y":
-		return "peer_traffic_metrics_daily" // Daily aggregation for 1 year
-	default:
-		return "peer_traffic_metrics_1min"
-	}
-}
-
 // getPeerMetricsAdaptive retrieves aggregated metrics with adaptive table selection
-// buildPtmFilter builds WHERE clause fragments for peer_traffic_metrics filtering
-// by agent_id and interface_name. Returns the SQL fragment and args starting from baseArgIdx.
-func buildPtmFilter(agentID, interfaceName string, baseArgIdx int) (string, []interface{}) {
-	var fragment string
-	var args []interface{}
-	idx := baseArgIdx
-	if agentID != "" {
-		fragment += fmt.Sprintf(" AND ptm.agent_id = $%d", idx)
-		args = append(args, agentID)
-		idx++
-	}
-	if interfaceName != "" {
-		fragment += fmt.Sprintf(" AND ptm.interface_name = $%d", idx)
-		args = append(args, interfaceName)
-		idx++
-	}
-	return fragment, args
-}
-
 func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, startTime time.Time, peerID *int, agentID, interfaceName string) *PeerMetrics {
 	logger.Debug("getPeerMetricsAdaptive: table=%s, startTime=%v, peerID=%v", tableName, startTime, peerID)
 
@@ -252,7 +198,7 @@ func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 		`
 			args = []interface{}{startTime, *peerID, startTime, *peerID}
 		} else {
-			ptmFilter, ptmArgs := buildPtmFilter(agentID, interfaceName, 2)
+			ptmFilter, ptmArgs := services.BuildPtmFilter(agentID, interfaceName, 2)
 			query = `
 			WITH latest AS (
 				SELECT DISTINCT ON (ptm.peer_public_key)
@@ -303,7 +249,7 @@ func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 			`
 			args = []interface{}{startTime, *peerID}
 		} else {
-			ptmFilter, ptmArgs := buildPtmFilter(agentID, interfaceName, 2)
+			ptmFilter, ptmArgs := services.BuildPtmFilter(agentID, interfaceName, 2)
 			query = `
 				WITH peer_deltas AS (
 					SELECT ptm.peer_public_key,
@@ -387,7 +333,7 @@ func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 			`
 			args = []interface{}{startTime, *peerID}
 		} else {
-			ptmFilter, ptmArgs := buildPtmFilter(agentID, interfaceName, 2)
+			ptmFilter, ptmArgs := services.BuildPtmFilter(agentID, interfaceName, 2)
 			query = `
 				WITH raw_data AS (
 					SELECT ptm.` + timeColumn + `, SUM(ptm.rx_bytes) as total_rx, SUM(ptm.tx_bytes) as total_tx
@@ -421,7 +367,7 @@ func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 			`
 			args = []interface{}{startTime, *peerID}
 		} else {
-			ptmFilter, ptmArgs := buildPtmFilter(agentID, interfaceName, 2)
+			ptmFilter, ptmArgs := services.BuildPtmFilter(agentID, interfaceName, 2)
 			query = `
 				WITH time_totals AS (
 					SELECT ptm.` + timeColumn + `, SUM(ptm.rx_bytes) as total_rx, SUM(ptm.tx_bytes) as total_tx
@@ -649,7 +595,7 @@ func getPeerConnectionHistoryAdaptive(ctx context.Context, db *sql.DB, tableName
 		`
 		args = []interface{}{startTime, *peerID}
 	} else {
-		ptmFilter, ptmArgs := buildPtmFilter(agentID, interfaceName, 2)
+		ptmFilter, ptmArgs := services.BuildPtmFilter(agentID, interfaceName, 2)
 		query = `
 			SELECT ptm.` + timeColumn + ` as timestamp, p.id as peer_id,
 				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name, COALESCE(ptm.is_connected, false) as is_connected
