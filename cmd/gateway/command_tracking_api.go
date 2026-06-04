@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -82,8 +84,8 @@ func (g *Gateway) handleListCommands(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	state := query.Get("state")
 	agentID := query.Get("agent_id")
-	limit := parseIntParam(query.Get("limit"), 100)
-	offset := parseIntParam(query.Get("offset"), 0)
+	limit := services.ParseIntParam(query.Get("limit"), 100)
+	offset := services.ParseIntParam(query.Get("offset"), 0)
 
 	// Build SQL query
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -385,16 +387,7 @@ func createCommandMessage(cmd *Command) ([]byte, error) {
 	return json.Marshal(msg)
 }
 
-// parseIntParam parses integer query parameter with default
-func parseIntParam(value string, defaultValue int) int {
-	if value == "" {
-		return defaultValue
-	}
-	if intVal, err := strconv.Atoi(value); err == nil {
-		return intVal
-	}
-	return defaultValue
-}
+// parseIntParam moved to internal/gateway/services.ParseIntParam
 
 // getUserFromContext extracts user ID and username from request context
 func getUserFromContext(r *http.Request) (string, string, error) {

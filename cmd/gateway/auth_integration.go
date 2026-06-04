@@ -5,12 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"net"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -409,7 +409,7 @@ func (g *Gateway) AuthLogin(ctx context.Context, req LoginRequest, ipAddress, us
 	loginResp, err := authService.Login(ctx, req, ipAddress, userAgent)
 
 	// Parse IP address for logging
-	ip := parseIPAddress(ipAddress)
+	ip := services.ParseIPAddress(ipAddress)
 
 	// Log login attempt
 	if err != nil || !loginResp.Success {
@@ -467,20 +467,7 @@ func (g *Gateway) AuthLogout(ctx context.Context, sessionID, userID, email, ipAd
 	return err
 }
 
-// Helper function to parse IP address string to net.IP
-func parseIPAddress(ipStr string) net.IP {
-	if ipStr == "" {
-		return nil
-	}
-	// Strip port if present (format: "IP:port")
-	host, _, err := net.SplitHostPort(ipStr)
-	if err == nil {
-		ipStr = host
-	}
-	// Parse IP address using net package
-	ip := net.ParseIP(ipStr)
-	return ip
-}
+// parseIPAddress moved to internal/gateway/services.ParseIPAddress
 
 // AuthChangePassword changes a user's password
 func (g *Gateway) AuthChangePassword(ctx context.Context, userID string, req PasswordChangeRequest, ipAddress, userAgent string) error {

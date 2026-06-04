@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -202,7 +203,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 	}
 
 	// Log user login event for activity tracking
-	clientIP := parseIPAddress("")
+	clientIP := services.ParseIPAddress("")
 	g.LogUserLogin(user.ID, user.Email, clientIP, sessionID, true)
 
 	// Log successful OAuth authentication
