@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
@@ -2232,7 +2233,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 		// SA matches, instead of black-holing every v6 packet into a tunnel
 		// the server cannot route out.
 		if len(v6Excludes) > 0 {
-			complementIPv6 := subtractMultipleCIDRs("::/0", v6Excludes)
+			complementIPv6 := services.SubtractMultipleCIDRs("::/0", v6Excludes)
 			localTS = append(localTS, complementIPv6...)
 		} else if interfaceHasV6 {
 			localTS = append(localTS, "::/0")

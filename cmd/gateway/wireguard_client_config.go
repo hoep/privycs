@@ -11,6 +11,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -314,7 +315,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 				excludedCIDRs = append(excludedCIDRs, network)
 			}
 			if len(excludedCIDRs) > 0 {
-				config.AllowedIPs = applyExcludedNetworksToAllowedIPs(config.AllowedIPs, excludedCIDRs)
+				config.AllowedIPs = services.ApplyExcludedNetworksToAllowedIPs(config.AllowedIPs, excludedCIDRs)
 				logger.Info("[ClientConfig] Excluded %d networks from AllowedIPs for peer %s: %s",
 					len(excludedCIDRs), config.PeerName, strings.Join(excludedCIDRs, ", "))
 			}

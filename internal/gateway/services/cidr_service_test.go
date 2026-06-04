@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"strings"
@@ -69,7 +69,7 @@ func TestApplyExcludedNetworksToAllowedIPs(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := applyExcludedNetworksToAllowedIPs(tt.allowed, tt.excluded)
+			got := ApplyExcludedNetworksToAllowedIPs(tt.allowed, tt.excluded)
 			for _, m := range tt.mustContain {
 				if !strings.Contains(got, m) {
 					t.Errorf("expected result to contain %q, got %q", m, got)
@@ -88,7 +88,7 @@ func TestApplyExcludedNetworksToAllowedIPs(t *testing.T) {
 // for an excluded v6 prefix produces a sufficient number of fragments and
 // that no resulting fragment overlaps the excluded range.
 func TestApplyExcludedNetworksToAllowedIPs_v6Split(t *testing.T) {
-	got := applyExcludedNetworksToAllowedIPs("::/0", []string{"2606:4700::/32"})
+	got := ApplyExcludedNetworksToAllowedIPs("::/0", []string{"2606:4700::/32"})
 	if got == "" {
 		t.Fatal("expected non-empty result")
 	}

@@ -485,7 +485,7 @@ GET	/api/v1/wireguard/amneziawg/recommended	authMiddleware.CORSMiddleware( authM
 GET	/api/v1/wireguard/interfaces/{interface_id}/status	auth.RequireAdmin(h.GetInterfaceStatus)	cmd/gateway/wireguard_api_routes.go:38
 GET	/api/v1/wireguard/mtu-status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleGetPeerMTUStatus)))	cmd/gateway/mtu_fragmentation_routes.go:18
 GET	/api/v1/wireguard/mtu-warnings	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleGetMTUWarnings)))	cmd/gateway/mtu_fragmentation_routes.go:12
-GET	/api/v1/wireguard/peers/{peer_id}/client-config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetPeerClientConfig))))	cmd/gateway/wireguard_client_config.go:602
+GET	/api/v1/wireguard/peers/{peer_id}/client-config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetPeerClientConfig))))	cmd/gateway/wireguard_client_config.go:603
 GET	/api/v1/wireguard/users/{user_id}/config	auth.RequireAdmin(h.GenerateUserConfig)	cmd/gateway/wireguard_api_routes.go:32
 GET	/api/v1/wireguard/users/{user_id}/config/download	auth.RequireAdmin(h.DownloadUserConfig)	cmd/gateway/wireguard_api_routes.go:33
 GET	/assignments	authMiddleware(func(w http.ResponseWriter, r *http.Request) { handleListRouteAssignments(w, r, routingRepo) })	cmd/gateway/routing_api_routes.go:154
@@ -1174,7 +1174,7 @@ OPTIONS	/api/v1/wireguard/generate-psk	authMiddleware.CORSMiddleware( authMiddle
 OPTIONS	/api/v1/wireguard/interfaces/{interface_id}/peers	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleCreateWireGuardPeer))))	cmd/gateway/wireguard_peer_create.go:274
 OPTIONS	/api/v1/wireguard/mtu-status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleGetPeerMTUStatus)))	cmd/gateway/mtu_fragmentation_routes.go:18
 OPTIONS	/api/v1/wireguard/mtu-warnings	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.RequireAdmin(h.HandleGetMTUWarnings)))	cmd/gateway/mtu_fragmentation_routes.go:12
-OPTIONS	/api/v1/wireguard/peers/{peer_id}/client-config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetPeerClientConfig))))	cmd/gateway/wireguard_client_config.go:602
+OPTIONS	/api/v1/wireguard/peers/{peer_id}/client-config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetPeerClientConfig))))	cmd/gateway/wireguard_client_config.go:603
 OPTIONS	/api/v1/wireguard/peers/{peer_id}/delete-keys	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleDeletePeerKeys))))	cmd/gateway/peer_key_import.go:148
 OPTIONS	/api/v1/wireguard/peers/{peer_id}/import-key	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleImportPeerPrivateKey))))	cmd/gateway/peer_key_import.go:142
 PATCH	/api/v1/openvpn/cas/{id}/rename	wrap(g.HandleRenameOpenVPNCA)	cmd/gateway/openvpn_api_routes.go:78

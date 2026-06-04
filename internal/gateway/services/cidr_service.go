@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"net"
@@ -13,12 +13,16 @@ import (
 // WireGuard client config generation. Provides functions to compute the
 // complement of excluded networks within a given address space.
 //
+// Extracted verbatim from cmd/gateway/cidr_utils.go (pure net+strings math)
+// into the service layer so the IP/subnet arithmetic is unit-tested and
+// reusable without pulling in cmd/gateway.
+//
 // COMPLIANCE: CLAUDE.md - No hardcoded values, all calculations dynamic
 
-// subtractCIDRShared returns the parts of 'parent' that don't overlap with 'exclude'.
+// SubtractCIDRShared returns the parts of 'parent' that don't overlap with 'exclude'.
 // Uses binary CIDR splitting: recursively halves the parent until the exclusion
 // is isolated, keeping the non-overlapping halves.
-func subtractCIDRShared(parent, exclude *net.IPNet) []*net.IPNet {
+func SubtractCIDRShared(parent, exclude *net.IPNet) []*net.IPNet {
 	pOnes, pBits := parent.Mask.Size()
 	eOnes, _ := exclude.Mask.Size()
 
@@ -39,24 +43,24 @@ func subtractCIDRShared(parent, exclude *net.IPNet) []*net.IPNet {
 		return nil
 	}
 
-	left, right := splitCIDRInHalfShared(parent)
+	left, right := SplitCIDRInHalfShared(parent)
 
 	if left.Contains(exclude.IP) {
 		// Exclusion falls in the left half: recurse on left, keep right intact
-		result := subtractCIDRShared(left, exclude)
+		result := SubtractCIDRShared(left, exclude)
 		result = append(result, right)
 		return result
 	}
 	// Exclusion falls in the right half: keep left intact, recurse on right
 	result := []*net.IPNet{left}
-	result = append(result, subtractCIDRShared(right, exclude)...)
+	result = append(result, SubtractCIDRShared(right, exclude)...)
 	return result
 }
 
-// splitCIDRInHalfShared splits a CIDR range into two equal halves by adding one
+// SplitCIDRInHalfShared splits a CIDR range into two equal halves by adding one
 // bit to the prefix length. Supports both IPv4 and IPv6.
 // Example: 10.0.0.0/8 -> (10.0.0.0/9, 10.128.0.0/9)
-func splitCIDRInHalfShared(cidr *net.IPNet) (*net.IPNet, *net.IPNet) {
+func SplitCIDRInHalfShared(cidr *net.IPNet) (*net.IPNet, *net.IPNet) {
 	ones, bits := cidr.Mask.Size()
 	newOnes := ones + 1
 	newMask := net.CIDRMask(newOnes, bits)
@@ -73,16 +77,18 @@ func splitCIDRInHalfShared(cidr *net.IPNet) (*net.IPNet, *net.IPNet) {
 	rightIP := make(net.IP, ipLen)
 	copy(rightIP, cidr.IP)
 	byteIdx := ones / 8
-	bitIdx := uint(7 - (ones % 8))
+	// ones is a CIDR prefix length from Mask.Size() (0..bits), so ones%8 is
+	// 0..7 and 7-(ones%8) is 0..7 -- always non-negative, no overflow.
+	bitIdx := uint(7 - (ones % 8)) // #nosec G115 -- 7-(ones%8) is provably 0..7
 	rightIP[byteIdx] |= 1 << bitIdx
 	right := &net.IPNet{IP: rightIP, Mask: newMask}
 
 	return left, right
 }
 
-// subtractMultipleCIDRs subtracts multiple exclude CIDRs from a base CIDR.
+// SubtractMultipleCIDRs subtracts multiple exclude CIDRs from a base CIDR.
 // Returns the remaining CIDR ranges as string slices.
-func subtractMultipleCIDRs(base string, excludes []string) []string {
+func SubtractMultipleCIDRs(base string, excludes []string) []string {
 	_, baseNet, err := net.ParseCIDR(strings.TrimSpace(base))
 	if err != nil {
 		return []string{base}
@@ -106,7 +112,7 @@ func subtractMultipleCIDRs(base string, excludes []string) []string {
 
 		var next []*net.IPNet
 		for _, r := range remaining {
-			next = append(next, subtractCIDRShared(r, exclNet)...)
+			next = append(next, SubtractCIDRShared(r, exclNet)...)
 		}
 		remaining = next
 	}
@@ -118,10 +124,10 @@ func subtractMultipleCIDRs(base string, excludes []string) []string {
 	return result
 }
 
-// applyExcludedNetworksToAllowedIPs subtracts excluded networks from an
+// ApplyExcludedNetworksToAllowedIPs subtracts excluded networks from an
 // EXISTING AllowedIPs string, preserving split-tunnel configuration.
 //
-// Unlike calculateExcludedAllowedIPs (which always starts from 0.0.0.0/0 + ::/0),
+// Unlike CalculateExcludedAllowedIPs (which always starts from 0.0.0.0/0 + ::/0),
 // this function:
 //   - Parses the current AllowedIPs into per-family lists
 //   - For each prefix in the v4 list, subtracts v4-excluded networks
@@ -133,7 +139,7 @@ func subtractMultipleCIDRs(base string, excludes []string) []string {
 // configuration with the Patch-A default-claim of ::/0 present.
 //
 // Empty excludedNetworks → returns currentAllowed unchanged.
-func applyExcludedNetworksToAllowedIPs(currentAllowed string, excludedNetworks []string) string {
+func ApplyExcludedNetworksToAllowedIPs(currentAllowed string, excludedNetworks []string) string {
 	if strings.TrimSpace(currentAllowed) == "" {
 		return ""
 	}
@@ -173,7 +179,7 @@ func applyExcludedNetworksToAllowedIPs(currentAllowed string, excludedNetworks [
 	var resultV4 []string
 	for _, allowed := range v4Allowed {
 		if len(v4Excluded) > 0 {
-			resultV4 = append(resultV4, subtractMultipleCIDRs(allowed, v4Excluded)...)
+			resultV4 = append(resultV4, SubtractMultipleCIDRs(allowed, v4Excluded)...)
 		} else {
 			resultV4 = append(resultV4, allowed)
 		}
@@ -183,7 +189,7 @@ func applyExcludedNetworksToAllowedIPs(currentAllowed string, excludedNetworks [
 	var resultV6 []string
 	for _, allowed := range v6Allowed {
 		if len(v6Excluded) > 0 {
-			resultV6 = append(resultV6, subtractMultipleCIDRs(allowed, v6Excluded)...)
+			resultV6 = append(resultV6, SubtractMultipleCIDRs(allowed, v6Excluded)...)
 		} else {
 			resultV6 = append(resultV6, allowed)
 		}
@@ -193,15 +199,15 @@ func applyExcludedNetworksToAllowedIPs(currentAllowed string, excludedNetworks [
 	return strings.Join(combined, ", ")
 }
 
-// calculateExcludedAllowedIPs computes AllowedIPs for a full-tunnel peer with
+// CalculateExcludedAllowedIPs computes AllowedIPs for a full-tunnel peer with
 // excluded networks. Starts with 0.0.0.0/0 and ::/0, then subtracts each
 // excluded network from the corresponding address family.
 // Returns a comma-separated AllowedIPs string suitable for WireGuard config.
 //
-// DEPRECATED: prefer applyExcludedNetworksToAllowedIPs which respects
+// DEPRECATED: prefer ApplyExcludedNetworksToAllowedIPs which respects
 // existing split-tunnel AllowedIPs. Kept for callers that explicitly want
 // full-tunnel-minus-excluded as base.
-func calculateExcludedAllowedIPs(excludedNetworks []string) string {
+func CalculateExcludedAllowedIPs(excludedNetworks []string) string {
 	if len(excludedNetworks) == 0 {
 		return "0.0.0.0/0, ::/0"
 	}
@@ -224,14 +230,14 @@ func calculateExcludedAllowedIPs(excludedNetworks []string) string {
 	// Subtract IPv4 excluded networks from 0.0.0.0/0
 	var resultCIDRs []string
 	if len(ipv4Excludes) > 0 {
-		resultCIDRs = append(resultCIDRs, subtractMultipleCIDRs("0.0.0.0/0", ipv4Excludes)...)
+		resultCIDRs = append(resultCIDRs, SubtractMultipleCIDRs("0.0.0.0/0", ipv4Excludes)...)
 	} else {
 		resultCIDRs = append(resultCIDRs, "0.0.0.0/0")
 	}
 
 	// Subtract IPv6 excluded networks from ::/0
 	if len(ipv6Excludes) > 0 {
-		resultCIDRs = append(resultCIDRs, subtractMultipleCIDRs("::/0", ipv6Excludes)...)
+		resultCIDRs = append(resultCIDRs, SubtractMultipleCIDRs("::/0", ipv6Excludes)...)
 	} else {
 		resultCIDRs = append(resultCIDRs, "::/0")
 	}

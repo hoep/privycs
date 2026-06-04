@@ -11,6 +11,7 @@ import (
 	"text/template"
 
 	"github.com/google/uuid"
+	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // ============================================================================
@@ -1201,7 +1202,7 @@ func generateWindowsPowerShellProfile(params MobileProfileParams) ([]byte, error
 		}
 	}
 	if len(ipv6Excludes) > 0 {
-		tunnelRoutesV6 = subtractMultipleCIDRs("2000::/3", ipv6Excludes)
+		tunnelRoutesV6 = services.SubtractMultipleCIDRs("2000::/3", ipv6Excludes)
 	}
 
 	// DNS servers must always traverse the VPN even when they sit inside an
@@ -1960,7 +1961,7 @@ func generateLinuxShellProfile(params MobileProfileParams) ([]byte, error) {
 		// ::/0, silently tunnelling every IPv6 excluded network). Mirrors
 		// the IPv4 complement that already worked. strongSwan manages the
 		// peer/endpoint route itself, so narrowing remote_ts is loop-safe.
-		tunnelRemoteTS = calculateExcludedAllowedIPs(params.BypassNetworks)
+		tunnelRemoteTS = services.CalculateExcludedAllowedIPs(params.BypassNetworks)
 	} else if len(params.ServerNetworks) > 0 {
 		tunnelRemoteTS = strings.Join(params.ServerNetworks, ", ")
 	} else {
@@ -2081,13 +2082,13 @@ func computeAllowedIPsFromBypass(bypassNetworks []string) string {
 // subtractCIDR returns the parts of 'parent' that don't overlap with 'exclude'.
 // Delegates to the shared implementation in cidr_utils.go.
 func subtractCIDR(parent, exclude *net.IPNet) []*net.IPNet {
-	return subtractCIDRShared(parent, exclude)
+	return services.SubtractCIDRShared(parent, exclude)
 }
 
 // splitCIDRInHalf splits a CIDR range into two equal halves by adding one bit
 // to the prefix length. Delegates to the shared implementation in cidr_utils.go.
 func splitCIDRInHalf(cidr *net.IPNet) (*net.IPNet, *net.IPNet) {
-	return splitCIDRInHalfShared(cidr)
+	return services.SplitCIDRInHalfShared(cidr)
 }
 
 // ============================================================================
