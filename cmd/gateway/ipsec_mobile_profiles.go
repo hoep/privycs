@@ -1117,7 +1117,7 @@ func generateWindowsPowerShellProfile(params MobileProfileParams) ([]byte, error
 	// Priority: bypass networks (complement CIDRs) > server networks (exact routes) > full tunnel.
 	var tunnelRoutes []string
 	if len(params.BypassNetworks) > 0 {
-		tunnelRoutes = computeIPv4ComplementCIDRs(params.BypassNetworks)
+		tunnelRoutes = services.ComputeIPv4ComplementCIDRs(params.BypassNetworks)
 	} else if len(params.ServerNetworks) > 0 {
 		tunnelRoutes = params.ServerNetworks
 	}
@@ -1157,8 +1157,8 @@ func generateWindowsPowerShellProfile(params MobileProfileParams) ([]byte, error
 
 	data := windowsTemplateData{
 		MobileProfileParams: params,
-		CACertBase64Wrapped: wrapBase64(params.CACertBase64, 76),
-		PKCS12Base64Wrapped: wrapBase64(params.PKCS12Base64, 76),
+		CACertBase64Wrapped: services.WrapBase64(params.CACertBase64, 76),
+		PKCS12Base64Wrapped: services.WrapBase64(params.PKCS12Base64, 76),
 		TunnelRoutes:        tunnelRoutes,
 		TunnelRoutesV6:      tunnelRoutesV6,
 		DNSHostRoutes:       dnsHostRoutes,
@@ -1179,23 +1179,7 @@ func generateWindowsPowerShellProfile(params MobileProfileParams) ([]byte, error
 
 // wrapBase64 splits a base64 string into lines of the given width for embedding
 // in PowerShell here-strings.
-func wrapBase64(b64 string, lineWidth int) string {
-	if lineWidth <= 0 || len(b64) <= lineWidth {
-		return b64
-	}
-	var sb strings.Builder
-	for i := 0; i < len(b64); i += lineWidth {
-		end := i + lineWidth
-		if end > len(b64) {
-			end = len(b64)
-		}
-		sb.WriteString(b64[i:end])
-		if end < len(b64) {
-			sb.WriteString("\n")
-		}
-	}
-	return sb.String()
-}
+// wrapBase64 moved to internal/gateway/services.WrapBase64
 
 // ============================================================================
 // LINUX SHELL SCRIPT PROFILE GENERATION
@@ -1826,8 +1810,8 @@ func generateLinuxShellProfile(params MobileProfileParams) ([]byte, error) {
 		PKCS12Password:      params.PKCS12Password,
 		CACertBase64:        params.CACertBase64,
 		PKCS12Base64:        params.PKCS12Base64,
-		CACertBase64Wrapped: wrapBase64(params.CACertBase64, 76),
-		PKCS12Base64Wrapped: wrapBase64(params.PKCS12Base64, 76),
+		CACertBase64Wrapped: services.WrapBase64(params.CACertBase64, 76),
+		PKCS12Base64Wrapped: services.WrapBase64(params.PKCS12Base64, 76),
 		BypassNetworks:      params.BypassNetworks,
 		TunnelRemoteTS:      tunnelRemoteTS,
 		DNSServers:          params.DNSServers,
@@ -1870,49 +1854,7 @@ func generateLinuxShellProfile(params MobileProfileParams) ([]byte, error) {
 // computeIPv4ComplementCIDRs returns the IPv4 CIDR ranges covering everything
 // EXCEPT the given bypass networks. This is the core AllowedIPs computation
 // used by all platforms (Linux, Windows, Android, iOS).
-func computeIPv4ComplementCIDRs(bypassNetworks []string) []string {
-	if len(bypassNetworks) == 0 {
-		return []string{"0.0.0.0/0"}
-	}
-
-	// Parse IPv4 bypass networks
-	var excludes []*net.IPNet
-	for _, bypass := range bypassNetworks {
-		_, network, err := net.ParseCIDR(strings.TrimSpace(bypass))
-		if err != nil {
-			continue
-		}
-		if network.IP.To4() != nil {
-			// Normalize to 4-byte representation for consistent bit operations
-			network.IP = network.IP.To4()
-			excludes = append(excludes, network)
-		}
-	}
-
-	if len(excludes) == 0 {
-		return []string{"0.0.0.0/0"}
-	}
-
-	// Start with the full IPv4 address space
-	_, universe, _ := net.ParseCIDR("0.0.0.0/0")
-	universe.IP = universe.IP.To4()
-	remaining := []*net.IPNet{universe}
-
-	// Subtract each bypass network
-	for _, exclude := range excludes {
-		var next []*net.IPNet
-		for _, r := range remaining {
-			next = append(next, subtractCIDR(r, exclude)...)
-		}
-		remaining = next
-	}
-
-	var result []string
-	for _, r := range remaining {
-		result = append(result, r.String())
-	}
-	return result
-}
+// computeIPv4ComplementCIDRs moved to internal/gateway/services.ComputeIPv4ComplementCIDRs
 
 // computeAllowedIPsFromBypass is retained (commented out) for reference only.
 // Superseded by the dual-stack calculateExcludedAllowedIPs (cidr_utils.go):
@@ -2304,7 +2246,7 @@ func generateWindowsEAPProfile(connectionName, remoteAddress, caCertBase64, ikeP
 	data := windowsEAPTemplateData{
 		ConnectionName:      connectionName,
 		RemoteAddress:       remoteAddress,
-		CACertBase64Wrapped: wrapBase64(caCertBase64, 76),
+		CACertBase64Wrapped: services.WrapBase64(caCertBase64, 76),
 		WinAuthTransform:    winAuth,
 		WinCipherTransform:  winCipher,
 		WinEncryptionMethod: winEnc,

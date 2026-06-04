@@ -2219,7 +2219,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 		// IPv4 complement (existing behaviour)
 		var localTS []string
 		if len(v4Excludes) > 0 {
-			complementIPv4 := computeIPv4ComplementCIDRs(v4Excludes)
+			complementIPv4 := services.ComputeIPv4ComplementCIDRs(v4Excludes)
 			localTS = append(localTS, complementIPv4...)
 		} else {
 			localTS = append(localTS, "0.0.0.0/0")
