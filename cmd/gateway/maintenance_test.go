@@ -5,30 +5,6 @@ import (
 	"time"
 )
 
-func TestFormatDuration(t *testing.T) {
-	tests := []struct {
-		name     string
-		duration time.Duration
-		expected string
-	}{
-		{"seconds", 30 * time.Second, "30s"},
-		{"minutes", 5 * time.Minute, "5m"},
-		{"hours", 2 * time.Hour, "2h 0m"},
-		{"hours_minutes", 2*time.Hour + 15*time.Minute, "2h 15m"},
-		{"days", 25 * time.Hour, "1d 1h"},
-		{"days_hours", 48 * time.Hour, "2d 0h"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := formatDuration(tt.duration)
-			if result != tt.expected {
-				t.Errorf("formatDuration(%v) = %v, want %v", tt.duration, result, tt.expected)
-			}
-		})
-	}
-}
-
 func TestCalculateTableHealth(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -72,35 +48,6 @@ func TestCalculateTableHealth(t *testing.T) {
 			result := calculateTableHealth(tt.tables)
 			if result != tt.expected {
 				t.Errorf("calculateTableHealth() = %v, want %v", result, tt.expected)
-			}
-		})
-	}
-}
-
-func TestDetermineTableStatus(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A")
-	}
-	tests := []struct {
-		name         string
-		completeness float64
-		gapCount     int
-		expected     string
-	}{
-		{"perfect", 100.0, 0, "healthy"},
-		{"healthy_95", 95.0, 0, "healthy"},
-		{"warning_with_gaps", 90.0, 2, "warning"},
-		{"warning_low_completeness", 85.0, 0, "warning"},
-		{"critical_low", 70.0, 5, "critical"},
-		{"critical_many_gaps", 90.0, 10, "critical"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := determineTableStatus(tt.completeness, tt.gapCount)
-			if result != tt.expected {
-				t.Errorf("determineTableStatus(%v, %v) = %v, want %v",
-					tt.completeness, tt.gapCount, result, tt.expected)
 			}
 		})
 	}

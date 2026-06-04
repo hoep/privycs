@@ -4,11 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"regexp"
-	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // validSQLIdentifier checks that a string is a safe SQL identifier (table/column name).
@@ -61,7 +62,7 @@ func (g *Gateway) checkTierStatus(ctx context.Context, db *sql.DB, tierName, sou
 
 	tier.LastAggregation = lastAgg.Time
 	timeSince := time.Since(lastAgg.Time)
-	tier.TimeSinceLastRun = formatDuration(timeSince)
+	tier.TimeSinceLastRun = services.FormatDuration(timeSince)
 
 	// Calculate expected interval with buffer
 	// Aggregation functions use a safety window (they don't aggregate the most recent data).
@@ -274,7 +275,7 @@ func (g *Gateway) analyzeTableCompleteness(ctx context.Context, db *sql.DB, tabl
 	}
 
 	info.Gaps = g.detectGaps(ctx, db, tableName, analysisStart, interval)
-	info.Status = determineTableStatus(info.CompletenessPercent, len(info.Gaps))
+	info.Status = services.DetermineTableStatus(info.CompletenessPercent, len(info.Gaps))
 
 	return info
 }
@@ -292,7 +293,7 @@ func initTableInfo(tableName, granularity string) TableCompletenessInfo {
 // getTableTimeRange gets first and last data points
 func getTableTimeRange(ctx context.Context, db *sql.DB, tableName string) (time.Time, time.Time) {
 	var firstTime, lastTime sql.NullTime
-	timeColumn := getTimeColumnForTable(tableName)
+	timeColumn := services.GetTimeColumnForTable(tableName)
 
 	if err := checkValidIdentifier(tableName); err != nil {
 		logger.Error("[Maintenance] getTableTimeRange rejected invalid table %q: %v", tableName, err)
@@ -367,24 +368,12 @@ func calculateExpectedPoints(startTime time.Time, interval time.Duration) int {
 	return totalIntervals
 }
 
-// getTimeColumnForTable returns the correct time column name for a table
-func getTimeColumnForTable(tableName string) string {
-	// server_metrics tables use timestamp column
-	if strings.HasPrefix(tableName, "server_metrics_") {
-		return "timestamp"
-	}
-	// site_gateway_latency raw table uses timestamp, aggregated use time
-	if tableName == "site_gateway_latency" {
-		return "timestamp"
-	}
-	// All other tables use time column
-	return "time"
-}
+// getTimeColumnForTable moved to internal/gateway/services.GetTimeColumnForTable
 
 // getActualPoints gets actual data point count
 func getActualPoints(ctx context.Context, db *sql.DB, tableName string, startTime time.Time) int {
 	var count int
-	timeColumn := getTimeColumnForTable(tableName)
+	timeColumn := services.GetTimeColumnForTable(tableName)
 	// #nosec G202 -- tableName and timeColumn are from validated table list in analyzeAllTables(), not user input
 	err := db.QueryRowContext(ctx, fmt.Sprintf(`
 		SELECT COUNT(DISTINCT %s)
@@ -397,20 +386,7 @@ func getActualPoints(ctx context.Context, db *sql.DB, tableName string, startTim
 	return count
 }
 
-// determineTableStatus determines table status based on completeness
-func determineTableStatus(completeness float64, gapCount int) string {
-	if completeness >= 95 && gapCount == 0 {
-		return "healthy"
-	}
-	// A table is only "warning" if it is BOTH reasonably complete AND has few
-	// gaps. The previous `||` made gapCount irrelevant whenever completeness was
-	// >= 80 (a 90%-complete table with 10 gaps wrongly reported "warning"); the
-	// "critical_many_gaps" test case pins this as critical.
-	if completeness >= 80 && gapCount <= 3 {
-		return "warning"
-	}
-	return "critical"
-}
+// determineTableStatus moved to internal/gateway/services.DetermineTableStatus
 
 // detectGaps finds missing time slots in aggregation data and verifies if source data exists
 // OPTIMIZED: Excludes recent data that hasn't been aggregated yet (within 2x interval buffer)
@@ -428,9 +404,9 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 	bufferString := fmt.Sprintf("%d minutes", bufferMinutes)
 
 	// Determine source table and time columns
-	sourceTable := getSourceTableForTarget(tableName)
-	targetTimeColumn := getTimeColumnForTable(tableName)
-	sourceTimeColumn := getTimeColumnForTable(sourceTable)
+	sourceTable := services.GetSourceTableForTarget(tableName)
+	targetTimeColumn := services.GetTimeColumnForTable(tableName)
+	sourceTimeColumn := services.GetTimeColumnForTable(sourceTable)
 
 	// SOURCE-DATA-AWARE gap detection
 	// Only find gaps where source data exists but aggregation is missing
@@ -526,7 +502,7 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 		// Each gap is a single missing time point
 		gap.StartTime = missingTime
 		gap.EndTime = missingTime.Add(interval)
-		gap.Duration = formatDuration(interval)
+		gap.Duration = services.FormatDuration(interval)
 		gap.MissingPoints = 1
 
 		// OPTIMIZED: Skip extra countSourceDataInGap queries
@@ -546,67 +522,6 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 	}
 
 	return gaps
-}
-
-// getSourceTableForTarget returns the source table name for a given target aggregation table
-func getSourceTableForTarget(targetTable string) string {
-	sourceMapping := map[string]string{
-		// Network metrics
-		"network_metrics_1min":   "network_metrics_timeseries",
-		"network_metrics_5min":   "network_metrics_1min",
-		"network_metrics_hourly": "network_metrics_5min",
-		"network_metrics_daily":  "network_metrics_hourly",
-
-		// WireGuard metrics
-		"wireguard_metrics_1min":   "wireguard_metrics_timeseries",
-		"wireguard_metrics_5min":   "wireguard_metrics_1min",
-		"wireguard_metrics_hourly": "wireguard_metrics_5min",
-		"wireguard_metrics_daily":  "wireguard_metrics_hourly",
-
-		// System metrics
-		"system_metrics_1min":   "system_metrics_timeseries",
-		"system_metrics_5min":   "system_metrics_1min",
-		"system_metrics_hourly": "system_metrics_5min",
-		"system_metrics_daily":  "system_metrics_hourly",
-
-		// Peer traffic metrics
-		"peer_traffic_metrics_1min":   "peer_traffic_metrics_timeseries",
-		"peer_traffic_metrics_5min":   "peer_traffic_metrics_1min",
-		"peer_traffic_metrics_hourly": "peer_traffic_metrics_5min",
-		"peer_traffic_metrics_daily":  "peer_traffic_metrics_hourly",
-
-		// CrowdSec metrics (source is crowdsec_metrics, not crowdsec_metrics_timeseries)
-		"crowdsec_metrics_1min":   "crowdsec_metrics",
-		"crowdsec_metrics_5min":   "crowdsec_metrics_1min",
-		"crowdsec_metrics_hourly": "crowdsec_metrics_5min",
-		"crowdsec_metrics_daily":  "crowdsec_metrics_hourly",
-
-		// Server metrics (uses timestamp column instead of time!)
-		"server_metrics_1min":   "server_metrics_timeseries",
-		"server_metrics_5min":   "server_metrics_1min",
-		"server_metrics_hourly": "server_metrics_5min",
-		"server_metrics_daily":  "server_metrics_hourly",
-
-		// Site Gateway Latency (uses timestamp for raw, time for aggregated)
-		"site_gateway_latency_1min":   "site_gateway_latency",
-		"site_gateway_latency_5min":   "site_gateway_latency_1min",
-		"site_gateway_latency_hourly": "site_gateway_latency_5min",
-		"site_gateway_latency_daily":  "site_gateway_latency_hourly",
-
-		// OpenVPN traffic metrics
-		"openvpn_traffic_metrics_1min":   "openvpn_traffic_timeseries",
-		"openvpn_traffic_metrics_5min":   "openvpn_traffic_metrics_1min",
-		"openvpn_traffic_metrics_hourly": "openvpn_traffic_metrics_5min",
-		"openvpn_traffic_metrics_daily":  "openvpn_traffic_metrics_hourly",
-
-		// IPSec traffic metrics
-		"ipsec_traffic_metrics_1min":   "ipsec_traffic_timeseries",
-		"ipsec_traffic_metrics_5min":   "ipsec_traffic_metrics_1min",
-		"ipsec_traffic_metrics_hourly": "ipsec_traffic_metrics_5min",
-		"ipsec_traffic_metrics_daily":  "ipsec_traffic_metrics_hourly",
-	}
-
-	return sourceMapping[targetTable]
 }
 
 // countSourceDataInGap counts the number of data points in source table within gap time range
@@ -642,18 +557,5 @@ func (g *Gateway) countSourceDataInGap(ctx context.Context, db *sql.DB, sourceTa
 	return count
 }
 
-// formatDuration formats a duration in human-readable format
-func formatDuration(d time.Duration) string {
-	if d < time.Minute {
-		return fmt.Sprintf("%ds", int(d.Seconds()))
-	}
-	if d < time.Hour {
-		return fmt.Sprintf("%dm", int(d.Minutes()))
-	}
-	if d < 24*time.Hour {
-		return fmt.Sprintf("%dh %dm", int(d.Hours()), int(d.Minutes())%60)
-	}
-	days := int(d.Hours() / 24)
-	hours := int(d.Hours()) % 24
-	return fmt.Sprintf("%dd %dh", days, hours)
-}
+// getSourceTableForTarget / formatDuration moved to internal/gateway/services
+// (maintenance_table_service.go).
