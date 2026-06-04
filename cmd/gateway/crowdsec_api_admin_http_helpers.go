@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strings"
-	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/pkg/security"
 )
@@ -28,28 +28,8 @@ func validateIPOrCIDRInput(input string) (isIP bool, isCIDR bool, err error) {
 	return
 }
 
-// parseIPForStorage parses IP address for database storage
-func parseIPForStorage(input string, isIP, isCIDR bool) net.IP {
-	if isIP {
-		return net.ParseIP(input)
-	}
-	if isCIDR {
-		// For CIDR, parse the network address
-		parts := strings.Split(input, "/")
-		if len(parts) == 2 {
-			return net.ParseIP(parts[0])
-		}
-	}
-	return nil
-}
-
-// normalizeDecisionType validates and normalizes decision type
-func normalizeDecisionType(decisionType string) string {
-	if decisionType != "ban" && decisionType != "captcha" && decisionType != "throttle" {
-		return "ban" // Default to ban
-	}
-	return decisionType
-}
+// parseIPForStorage / normalizeDecisionType moved to
+// internal/gateway/services (crowdsec_decision_service.go)
 
 // extractUsername extracts username from request headers
 func extractUsername(r *http.Request) string {
@@ -79,7 +59,7 @@ func createDecision(agentID string, ipAddress net.IP, req CrowdSecDecisionReques
 	emptyMetadata := json.RawMessage([]byte("{}"))
 
 	// Generate unique decision ID for manual bans
-	decisionID := generateDecisionID(ipAddress, req.DecisionType)
+	decisionID := services.GenerateDecisionID(ipAddress, req.DecisionType)
 
 	// Store original CIDR notation if provided
 	var cidrRange *string
@@ -111,13 +91,7 @@ func createDecision(agentID string, ipAddress net.IP, req CrowdSecDecisionReques
 	return decision
 }
 
-// generateDecisionID generates a unique decision ID for manual bans
-func generateDecisionID(ipAddress net.IP, decisionType string) string {
-	return fmt.Sprintf("manual_%s_%s_%d",
-		strings.ReplaceAll(ipAddress.String(), ":", "_"),
-		decisionType,
-		time.Now().Unix())
-}
+// generateDecisionID moved to internal/gateway/services.GenerateDecisionID
 
 // storeDecision stores decision in database
 func storeDecision(ctx context.Context, g *Gateway, agentID string, decision *CrowdSecDecision) error {

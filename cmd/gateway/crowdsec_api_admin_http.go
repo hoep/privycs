@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -355,14 +356,14 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Parse IP for database storage (use first IP from CIDR or single IP)
-	ipAddress := parseIPForStorage(req.IPAddress, isIP, isCIDR)
+	ipAddress := services.ParseIPForStorage(req.IPAddress, isIP, isCIDR)
 	if ipAddress == nil {
 		respondWithError(w, http.StatusBadRequest, "Failed to parse IP address", nil)
 		return
 	}
 
 	// Validate decision type and get username
-	req.DecisionType = normalizeDecisionType(req.DecisionType)
+	req.DecisionType = services.NormalizeDecisionType(req.DecisionType)
 	username := extractUsername(r)
 
 	// Calculate ban duration
