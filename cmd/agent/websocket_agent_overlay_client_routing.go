@@ -163,11 +163,45 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 		// Non-fatal - might already be set up
 	}
 
+	// Step 5a: IPv6 NAT MASQUERADE in the exit namespace (catch-all) — the v6
+	// counterpart of Step 5. The cross-protocol and IPSec setup paths both call
+	// this unconditionally so dual-stack replies can be un-NAT'd back to the
+	// client; the WireGuard/AmneziaWG shield path was the only one missing it.
+	// Idempotent (ip6tables -C guard). Covers WG (fd43:43:45::/64) and AWG
+	// (fd45:43:45::/64) shield subnets alike since it filters on the egress
+	// interface, not the source prefix.
+	if err := w.ensureNATMasqueradeIPv6(exitPeerIDInt, exitNamespace); err != nil {
+		logger.Warning("Failed to setup IPv6 NAT MASQUERADE in %s: %v (non-fatal)", exitNamespace, err)
+	}
+
 	// Step 6: Add return route in namespace for client subnet (IPv4)
 	clientSubnet := w.getClientSubnet(clientWGIP)
 	if err := w.ensureNamespaceReturnRoute(exitNamespace, clientSubnet, vethGatewayIP); err != nil {
 		logger.Warning("Failed to setup namespace return route: %v", err)
 		// Non-fatal - might already be set up
+	}
+
+	// Step 6a: Add the IPv6 return route in the namespace for the client's
+	// IPv6 /64 subnet — the v6 counterpart of Step 6. Without it the
+	// de-MASQUERADE'd reply (dst rewritten to the client's IPv6) takes the
+	// namespace's v6 default route out the exit uplink instead of back through
+	// the veth to the client, so the client sees no IPv6 reply traffic.
+	//
+	// Protocol-agnostic: getClientSubnetIPv6 + ensureNamespaceReturnRouteIPv6
+	// work identically for WireGuard (fd43:43:45::/64) and AmneziaWG
+	// (fd45:43:45::/64) shield clients. Before this, AWG-shielded clients had
+	// IPv4 working (Step 6) but IPv6 silently dropped, because the only thing
+	// that added the v6 return route was the periodic reconciler, whose
+	// getVPNIPv6Subnets() matched ": wg" and skipped ": awg" interfaces.
+	// Mirrors websocket_agent_cross_protocol_routing.go Step 4a.
+	if clientIPv6 != "" {
+		clientSubnetIPv6 := w.getClientSubnetIPv6(clientIPv6)
+		if clientSubnetIPv6 != "" {
+			if err := w.ensureNamespaceReturnRouteIPv6(exitNamespace, clientSubnetIPv6, exitPeerIDInt); err != nil {
+				logger.Warning("Failed to setup IPv6 namespace return route for %s in %s: %v (non-fatal)",
+					clientSubnetIPv6, exitNamespace, err)
+			}
+		}
 	}
 
 	// Step 6b: Ensure MASQUERADE for client subnet on ALL interfaces.
