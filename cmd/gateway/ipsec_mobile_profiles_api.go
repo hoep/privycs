@@ -18,6 +18,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
@@ -847,7 +848,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 	// Load DNS servers and domain suffixes for this interface's agent
 	eapDNSServers := g.loadAgentDNSServers(ctx, iface.InterfaceName)
 	eapDomainSuffixes := g.loadDomainSuffixes(ctx)
-	scriptData, err := generateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals, eapDNSServers, eapDomainSuffixes)
+	scriptData, err := services.GenerateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals, eapDNSServers, eapDomainSuffixes)
 	if err != nil {
 		logger.Error("Failed to generate Windows EAP profile for interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
