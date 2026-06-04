@@ -531,7 +531,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	}
 
 	// Generate Android profile
-	profileData, err := generateAndroidSSWANProfile(params)
+	profileData, err := services.GenerateAndroidSSWANProfile(params)
 	if err != nil {
 		logger.Error("Failed to generate Android profile for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
