@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // testDatabaseConnection tests the current database connection
@@ -37,7 +39,7 @@ func (api *SecurityRotationAPI) alterDatabaseUserPassword(username, newPassword 
 	escapedPassword := strings.ReplaceAll(newPassword, "'", "''")
 
 	// Validate username to prevent SQL injection (allow only alphanumeric and underscore)
-	if !isValidPostgreSQLIdentifier(username) {
+	if !services.IsValidPostgreSQLIdentifier(username) {
 		return fmt.Errorf("invalid username format: %s", username)
 	}
 
