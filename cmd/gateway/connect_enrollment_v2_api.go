@@ -176,7 +176,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 
 	connectJWT := ""
 	if jwtSecret != "" {
-		connectJWT, _ = issueConnectJWT(peerID, agentID, jwtSecret)
+		connectJWT, _ = services.IssueConnectJWT(peerID, agentID, jwtSecret)
 	}
 
 	// 10. Build WireGuard config

@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -305,7 +304,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// 10. Issue JWT for this client
 	connectJWT := ""
 	if jwtSecret != "" {
-		connectJWT, _ = issueConnectJWT(peerID, agentID, jwtSecret)
+		connectJWT, _ = services.IssueConnectJWT(peerID, agentID, jwtSecret)
 	}
 
 	// 11. Determine server endpoint and DNS
@@ -490,45 +489,8 @@ func (g *Gateway) resolveDNS(ctx context.Context, agentID, override string) stri
 	return "1.1.1.1, 8.8.8.8"
 }
 
-// issueConnectJWT creates a JWT for a connect client
-func issueConnectJWT(peerID int, agentID, jwtSecret string) (string, error) {
-	now := time.Now()
-	claims := jwt.MapClaims{
-		"peer_id":  peerID,
-		"agent_id": agentID,
-		"iss":      "privycs-gateway",
-		"iat":      now.Unix(),
-		"exp":      now.Add(365 * 24 * time.Hour).Unix(),
-	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString([]byte(jwtSecret))
-}
-
-// extractPeerIDFromJWT extracts peer_id from an unverified JWT
-func extractPeerIDFromJWT(tokenString string) (int, error) {
-	parser := jwt.NewParser(jwt.WithoutClaimsValidation())
-	claims := jwt.MapClaims{}
-	_, _, err := parser.ParseUnverified(tokenString, claims)
-	if err != nil {
-		return 0, fmt.Errorf("failed to parse JWT: %w", err)
-	}
-	peerIDFloat, ok := claims["peer_id"].(float64)
-	if !ok {
-		return 0, fmt.Errorf("JWT missing peer_id claim")
-	}
-	return int(peerIDFloat), nil
-}
-
-// verifyConnectJWT verifies a connect client JWT signature
-func verifyConnectJWT(tokenString, jwtSecret string) error {
-	_, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-		}
-		return []byte(jwtSecret), nil
-	})
-	return err
-}
+// issueConnectJWT / extractPeerIDFromJWT / verifyConnectJWT moved to
+// internal/gateway/services (connect_token_service.go).
 
 // hmacSHA256 computes HMAC-SHA256 (used for TURN credential compatibility)
 func hmacSHA256(message, key string) string {
