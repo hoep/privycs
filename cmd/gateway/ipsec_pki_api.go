@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
@@ -442,7 +443,7 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 		_ = repository.NewIPSecSQL(g.dbManager.GetDB()).
 			GetCertSANSourceRow(r.Context(), id).Scan(&remoteID, &localID)
 		if remoteID.Valid && localID.Valid {
-			sans := buildIPSecClientCertSANs(req.CommonName, localID.String, remoteID.String)
+			sans := services.BuildIPSecClientCertSANs(req.CommonName, localID.String, remoteID.String)
 			if len(sans) > 0 {
 				req.SubjectAltNames = sans
 				logger.Info("Regen cert %d: backfilled SANs from connection (cn=%s, local_id=%s, remote_id=%s) -> %v",

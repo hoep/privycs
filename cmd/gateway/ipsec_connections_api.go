@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
@@ -863,16 +864,7 @@ func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionRespo
 // fallback. Windows IKEv2 rejects a cert without a SAN matching the
 // IKE-ID with error 13801 ("the certificate's CN does not match the
 // passed value"); this helper produces the SANs that satisfy it.
-func buildIPSecClientCertSANs(cn, localID, remoteID string) []string {
-	var sans []string
-	if localID != "" && cn != "" {
-		sans = append(sans, cn+"."+localID)
-	}
-	if strings.Contains(remoteID, "@") {
-		sans = append(sans, remoteID)
-	}
-	return sans
-}
+// buildIPSecClientCertSANs moved to internal/gateway/services.BuildIPSecClientCertSANs
 
 // autoIssueClientCert automatically generates a client certificate when a new
 // connection is created on a pubkey-authenticated interface with a CA.
@@ -905,7 +897,7 @@ func (g *Gateway) autoIssueClientCert(ctx context.Context, iface *IPSecInterface
 	if iface.LocalID != nil {
 		localID = *iface.LocalID
 	}
-	sans := buildIPSecClientCertSANs(cn, localID, clientID)
+	sans := services.BuildIPSecClientCertSANs(cn, localID, clientID)
 
 	// Load CA
 	ca, err := g.getIPSecCAByID(ctx, caID)
