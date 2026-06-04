@@ -2,9 +2,10 @@ package main
 
 import (
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"math"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // getMetricValue returns Agent's formatted value if available, otherwise returns fallback

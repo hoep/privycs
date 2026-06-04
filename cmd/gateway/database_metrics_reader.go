@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -188,7 +189,7 @@ func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics(ctx context.Context) (
 	}
 
 	// Format traffic bytes in human-readable format
-	metrics.TrafficFormatted = formatBytes(metrics.TrafficBytes)
+	metrics.TrafficFormatted = services.FormatBytes(metrics.TrafficBytes)
 
 	return &metrics, nil
 }
@@ -225,7 +226,7 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown(ctx context.Context) (
 		}
 
 		// Format traffic bytes in human-readable format
-		agent.TrafficFormatted = formatBytes(trafficBytes)
+		agent.TrafficFormatted = services.FormatBytes(trafficBytes)
 		agents = append(agents, agent)
 	}
 

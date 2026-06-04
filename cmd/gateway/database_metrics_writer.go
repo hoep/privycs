@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // Database metrics writing operations
@@ -285,14 +287,14 @@ func (dmw *DatabaseMetricsWriter) WriteNetworkMetrics(agentID string, metrics []
 				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			`,
 				metric.Timestamp, agentID,
-				getDBStringValue(metric.Data, "interface_name", "unknown"),
-				getDBInt64Value(metric.Data, "bytes_received", 0),
-				getDBInt64Value(metric.Data, "bytes_sent", 0),
-				getDBInt64Value(metric.Data, "packets_received", 0),
-				getDBInt64Value(metric.Data, "packets_sent", 0),
-				getDBStringValue(metric.Data, "interface_status", "unknown"),
-				getDBIntValue(metric.Data, "interface_speed_mbps", 0),
-				getDBIntValue(metric.Data, "system_uptime_seconds", 0))
+				services.GetDBStringValue(metric.Data, "interface_name", "unknown"),
+				services.GetDBInt64Value(metric.Data, "bytes_received", 0),
+				services.GetDBInt64Value(metric.Data, "bytes_sent", 0),
+				services.GetDBInt64Value(metric.Data, "packets_received", 0),
+				services.GetDBInt64Value(metric.Data, "packets_sent", 0),
+				services.GetDBStringValue(metric.Data, "interface_status", "unknown"),
+				services.GetDBIntValue(metric.Data, "interface_speed_mbps", 0),
+				services.GetDBIntValue(metric.Data, "system_uptime_seconds", 0))
 
 			if err != nil {
 				return fmt.Errorf("failed to write network metric: %w", err)
@@ -328,18 +330,18 @@ func (dmw *DatabaseMetricsWriter) WriteNetworkMetrics(agentID string, metrics []
 				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			`,
 				metric.Timestamp, agentID,
-				getDBStringValue(ifaceData, "name", "unknown"),
-				getDBInt64Value(ifaceData, "bytes_received", 0),
-				getDBInt64Value(ifaceData, "bytes_sent", 0),
-				getDBInt64Value(ifaceData, "packets_received", 0),
-				getDBInt64Value(ifaceData, "packets_sent", 0),
-				getInterfaceStatusFromBool(ifaceData, "is_up", "unknown"),
-				getDBIntValue(ifaceData, "speed_mbps", 0),
+				services.GetDBStringValue(ifaceData, "name", "unknown"),
+				services.GetDBInt64Value(ifaceData, "bytes_received", 0),
+				services.GetDBInt64Value(ifaceData, "bytes_sent", 0),
+				services.GetDBInt64Value(ifaceData, "packets_received", 0),
+				services.GetDBInt64Value(ifaceData, "packets_sent", 0),
+				services.GetInterfaceStatusFromBool(ifaceData, "is_up", "unknown"),
+				services.GetDBIntValue(ifaceData, "speed_mbps", 0),
 				0) // system_uptime_seconds not available in new format
 
 			if err != nil {
 				return fmt.Errorf("failed to write network metric for interface %s: %w",
-					getDBStringValue(ifaceData, "name", "unknown"), err)
+					services.GetDBStringValue(ifaceData, "name", "unknown"), err)
 			}
 		}
 	}
@@ -375,8 +377,8 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 		var vpnActivePeers, vpnTotalPeers, vpnInterfaceCount int
 		if vpnRaw, ok := metric.Data["vpn"].(map[string]interface{}); ok {
 			if summaryRaw, summaryOk := vpnRaw["summary"].(map[string]interface{}); summaryOk {
-				vpnActivePeers = getDBIntValue(summaryRaw, "connected_peers", 0)
-				vpnTotalPeers = getDBIntValue(summaryRaw, "total_peers", 0)
+				vpnActivePeers = services.GetDBIntValue(summaryRaw, "connected_peers", 0)
+				vpnTotalPeers = services.GetDBIntValue(summaryRaw, "total_peers", 0)
 			}
 			if interfacesRaw, interfacesOk := vpnRaw["interfaces"].([]interface{}); interfacesOk {
 				vpnInterfaceCount = len(interfacesRaw)
@@ -384,11 +386,11 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 		}
 
 		// Validate and sanitize memory_used_percent to prevent invalid display values
-		memoryUsedPercent := getDBFloat64Value(systemData, "memory_usage", 0.0)
+		memoryUsedPercent := services.GetDBFloat64Value(systemData, "memory_usage", 0.0)
 		// If memory_usage looks like bytes instead of percent (> 100), calculate from bytes
 		if memoryUsedPercent > 100 {
-			memoryTotal := getDBInt64Value(systemData, "memory_total", 0)
-			memoryUsed := getDBInt64Value(systemData, "memory_used", 0)
+			memoryTotal := services.GetDBInt64Value(systemData, "memory_total", 0)
+			memoryUsed := services.GetDBInt64Value(systemData, "memory_used", 0)
 			if memoryTotal > 0 {
 				memoryUsedPercent = (float64(memoryUsed) / float64(memoryTotal)) * 100.0
 			} else {
@@ -416,35 +418,35 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
 		`,
 			metric.Timestamp, agentID,
-			getDBFloat64Value(systemData, "cpu_usage", 0.0),
-			getDBIntValue(systemData, "cpu_cores", 0),
-			getDBInt64Value(systemData, "memory_total", 0),
-			getDBInt64Value(systemData, "memory_used", 0),
-			getDBInt64Value(systemData, "memory_available", 0),
+			services.GetDBFloat64Value(systemData, "cpu_usage", 0.0),
+			services.GetDBIntValue(systemData, "cpu_cores", 0),
+			services.GetDBInt64Value(systemData, "memory_total", 0),
+			services.GetDBInt64Value(systemData, "memory_used", 0),
+			services.GetDBInt64Value(systemData, "memory_available", 0),
 			memoryUsedPercent,
-			getDBInt64Value(systemData, "network_total_rx_bytes", 0),
-			getDBInt64Value(systemData, "network_total_tx_bytes", 0),
-			getDBIntValue(systemData, "network_active_connections", 0),
-			getDBIntValue(systemData, "network_interfaces_count", 0),
+			services.GetDBInt64Value(systemData, "network_total_rx_bytes", 0),
+			services.GetDBInt64Value(systemData, "network_total_tx_bytes", 0),
+			services.GetDBIntValue(systemData, "network_active_connections", 0),
+			services.GetDBIntValue(systemData, "network_interfaces_count", 0),
 			vpnActivePeers,
 			vpnTotalPeers,
 			vpnInterfaceCount,
-			getDBIntValue(systemData, "uptime_seconds", 0),
-			getDBFloat64Value(systemData, "load_avg_1m", 0.0),
-			getDBFloat64Value(systemData, "load_avg_5m", 0.0),
-			getDBFloat64Value(systemData, "load_avg_15m", 0.0),
-			getDBIntValue(systemData, "process_count", 0),
-			getDBStringValue(systemData, "os_name", ""),
-			getDBStringValue(systemData, "os_version", ""),
-			getDBStringValue(systemData, "kernel_version", ""),
-			getDBStringValue(systemData, "architecture", ""),
-			getDBStringValue(systemData, "cpu_model", ""),
-			getDBIntValue(systemData, "cpu_cores", 0),
-			getDBIntValue(systemData, "cpu_threads", 0),
-			getDBStringValue(systemData, "primary_interface", ""),
-			getDBFloat64Value(systemData, "root_disk_usage_gb", 0.0),
-			getDBFloat64Value(systemData, "root_disk_total_gb", 0.0),
-			getDBFloat64Value(systemData, "disk_usage", 0.0))
+			services.GetDBIntValue(systemData, "uptime_seconds", 0),
+			services.GetDBFloat64Value(systemData, "load_avg_1m", 0.0),
+			services.GetDBFloat64Value(systemData, "load_avg_5m", 0.0),
+			services.GetDBFloat64Value(systemData, "load_avg_15m", 0.0),
+			services.GetDBIntValue(systemData, "process_count", 0),
+			services.GetDBStringValue(systemData, "os_name", ""),
+			services.GetDBStringValue(systemData, "os_version", ""),
+			services.GetDBStringValue(systemData, "kernel_version", ""),
+			services.GetDBStringValue(systemData, "architecture", ""),
+			services.GetDBStringValue(systemData, "cpu_model", ""),
+			services.GetDBIntValue(systemData, "cpu_cores", 0),
+			services.GetDBIntValue(systemData, "cpu_threads", 0),
+			services.GetDBStringValue(systemData, "primary_interface", ""),
+			services.GetDBFloat64Value(systemData, "root_disk_usage_gb", 0.0),
+			services.GetDBFloat64Value(systemData, "root_disk_total_gb", 0.0),
+			services.GetDBFloat64Value(systemData, "disk_usage", 0.0))
 
 		if err != nil {
 			return fmt.Errorf("failed to write system metric: %w", err)
@@ -569,15 +571,15 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 			continue
 		}
 
-		interfaceName := getDBStringValue(interfaceData, "name", "")
+		interfaceName := services.GetDBStringValue(interfaceData, "name", "")
 		if interfaceName == "" {
 			continue
 		}
 
-		connectedPeers := getDBIntValue(interfaceData, "connected_peers", 0)
-		totalPeers := getDBIntValue(interfaceData, "total_peers", 0)
-		currentRxBytes := getDBInt64Value(interfaceData, "bytes_received", 0)
-		currentTxBytes := getDBInt64Value(interfaceData, "bytes_sent", 0)
+		connectedPeers := services.GetDBIntValue(interfaceData, "connected_peers", 0)
+		totalPeers := services.GetDBIntValue(interfaceData, "total_peers", 0)
+		currentRxBytes := services.GetDBInt64Value(interfaceData, "bytes_received", 0)
+		currentTxBytes := services.GetDBInt64Value(interfaceData, "bytes_sent", 0)
 		metricKey := fmt.Sprintf("%s:%s:", agentID, interfaceName)
 		rxRate, txRate, _ := dmw.calculateRates(metricKey, metric.Timestamp, currentRxBytes, currentTxBytes)
 
@@ -589,11 +591,11 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 			txBytes:        currentTxBytes,
 			rxRate:         rxRate,
 			txRate:         txRate,
-			latencyMs:      getDBFloat64Value(interfaceData, "latency_ms", 0.0),
+			latencyMs:      services.GetDBFloat64Value(interfaceData, "latency_ms", 0.0),
 			handshakeAgo:   0,
 			connectedPeers: connectedPeers,
 			totalPeers:     totalPeers,
-			packetLoss:     getDBFloat64Value(interfaceData, "packet_loss_percent", 0.0),
+			packetLoss:     services.GetDBFloat64Value(interfaceData, "packet_loss_percent", 0.0),
 		})
 
 		// Peer-level rows
@@ -604,18 +606,18 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				if !ok {
 					continue
 				}
-				peerPublicKey := getDBStringValue(peerData, "peer_public_key", "")
+				peerPublicKey := services.GetDBStringValue(peerData, "peer_public_key", "")
 				if peerPublicKey == "" {
 					continue
 				}
 
 				var handshakeSecondsAgo int = 0
-				if lastHandshakeStr := getDBStringValue(peerData, "handshake_ago", ""); lastHandshakeStr != "" && lastHandshakeStr != "never" {
-					handshakeSecondsAgo = parseHandshakeSecondsAgo(lastHandshakeStr)
+				if lastHandshakeStr := services.GetDBStringValue(peerData, "handshake_ago", ""); lastHandshakeStr != "" && lastHandshakeStr != "never" {
+					handshakeSecondsAgo = services.ParseHandshakeSecondsAgo(lastHandshakeStr)
 				}
 
-				peerRxBytes := getDBInt64Value(peerData, "bytes_received", 0)
-				peerTxBytes := getDBInt64Value(peerData, "bytes_sent", 0)
+				peerRxBytes := services.GetDBInt64Value(peerData, "bytes_received", 0)
+				peerTxBytes := services.GetDBInt64Value(peerData, "bytes_sent", 0)
 				peerKey := fmt.Sprintf("%s:%s:%s", agentID, interfaceName, peerPublicKey)
 				peerRxRate, peerTxRate, _ := dmw.calculateRates(peerKey, metric.Timestamp, peerRxBytes, peerTxBytes)
 
@@ -627,11 +629,11 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					txBytes:        peerTxBytes,
 					rxRate:         peerRxRate,
 					txRate:         peerTxRate,
-					latencyMs:      getDBFloat64Value(peerData, "latency_ms", 0.0),
+					latencyMs:      services.GetDBFloat64Value(peerData, "latency_ms", 0.0),
 					handshakeAgo:   handshakeSecondsAgo,
 					connectedPeers: 0,
 					totalPeers:     0,
-					packetLoss:     getDBFloat64Value(peerData, "packet_loss_percent", 0.0),
+					packetLoss:     services.GetDBFloat64Value(peerData, "packet_loss_percent", 0.0),
 				})
 
 				// Collect peer status update
@@ -711,10 +713,10 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 		}
 
 		for _, pu := range peerUpdates {
-			peerPublicKey := getDBStringValue(pu.peerData, "peer_public_key", "")
-			peerEndpoint := getDBStringValue(pu.peerData, "peer_endpoint", "")
+			peerPublicKey := services.GetDBStringValue(pu.peerData, "peer_public_key", "")
+			peerEndpoint := services.GetDBStringValue(pu.peerData, "peer_endpoint", "")
 			lastHandshakeTimestamp := calculateLastHandshakeTimestamp(metric.Timestamp, pu.handshakeAgo)
-			latencyMs := getDBFloat64Value(pu.peerData, "latency_ms", 0.0)
+			latencyMs := services.GetDBFloat64Value(pu.peerData, "latency_ms", 0.0)
 
 			if peerEndpoint == "(none)" || peerEndpoint == "none" {
 				peerEndpoint = ""
@@ -774,7 +776,7 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 			continue
 		}
 
-		interfaceName := getDBStringValue(interfaceData, "name", "")
+		interfaceName := services.GetDBStringValue(interfaceData, "name", "")
 		if interfaceName == "" {
 			continue
 		}
@@ -796,8 +798,8 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 					connectedPeers++
 				}
 				// Accumulate traffic
-				totalRxBytes += getDBInt64Value(peerData, "transfer_rx", 0)
-				totalTxBytes += getDBInt64Value(peerData, "transfer_tx", 0)
+				totalRxBytes += services.GetDBInt64Value(peerData, "transfer_rx", 0)
+				totalTxBytes += services.GetDBInt64Value(peerData, "transfer_tx", 0)
 			}
 		}
 
@@ -806,8 +808,8 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 		rxRate, txRate, _ := dmw.calculateRates(metricKey, metric.Timestamp, totalRxBytes, totalTxBytes)
 
 		// Get latency from namespace cache if available (for overlay interfaces)
-		latencyMs := getDBFloat64Value(interfaceData, "latency_ms", 0.0)
-		packetLoss := getDBFloat64Value(interfaceData, "packet_loss", 0.0)
+		latencyMs := services.GetDBFloat64Value(interfaceData, "latency_ms", 0.0)
+		packetLoss := services.GetDBFloat64Value(interfaceData, "packet_loss", 0.0)
 
 		// Write interface-level summary metric
 		_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
@@ -843,14 +845,14 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 					continue
 				}
 
-				peerPublicKey := getDBStringValue(peerData, "public_key", "")
+				peerPublicKey := services.GetDBStringValue(peerData, "public_key", "")
 				if peerPublicKey == "" {
 					continue
 				}
 
 				// Get transfer values
-				peerRxBytes := getDBInt64Value(peerData, "transfer_rx", 0)
-				peerTxBytes := getDBInt64Value(peerData, "transfer_tx", 0)
+				peerRxBytes := services.GetDBInt64Value(peerData, "transfer_rx", 0)
+				peerTxBytes := services.GetDBInt64Value(peerData, "transfer_tx", 0)
 
 				// Calculate peer rates
 				peerKey := fmt.Sprintf("%s:%s:%s", agentID, interfaceName, peerPublicKey)
@@ -858,12 +860,12 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 
 				// Parse handshake string to seconds ago
 				handshakeSecondsAgo := 0
-				if handshakeStr := getDBStringValue(peerData, "last_handshake", ""); handshakeStr != "" && handshakeStr != "never" {
-					handshakeSecondsAgo = parseHandshakeSecondsAgo(handshakeStr)
+				if handshakeStr := services.GetDBStringValue(peerData, "last_handshake", ""); handshakeStr != "" && handshakeStr != "never" {
+					handshakeSecondsAgo = services.ParseHandshakeSecondsAgo(handshakeStr)
 				}
 
 				// Get peer latency if available
-				peerLatency := getDBFloat64Value(peerData, "latency_ms", 0.0)
+				peerLatency := services.GetDBFloat64Value(peerData, "latency_ms", 0.0)
 
 				// Write peer metric
 				_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
@@ -936,10 +938,10 @@ func (dmw *DatabaseMetricsWriter) WriteHealthStatus(agentID string, metrics []Ga
 				unhealthy_services = EXCLUDED.unhealthy_services
 		`,
 			metric.Timestamp, agentID,
-			getDBIntValue(metric.Data, "healthy_services", 0),
-			getDBIntValue(metric.Data, "total_services", 0),
-			getDBFloat64Value(metric.Data, "health_percentage", 0.0),
-			getDBStringValue(metric.Data, "deployment_state", "unknown"),
+			services.GetDBIntValue(metric.Data, "healthy_services", 0),
+			services.GetDBIntValue(metric.Data, "total_services", 0),
+			services.GetDBFloat64Value(metric.Data, "health_percentage", 0.0),
+			services.GetDBStringValue(metric.Data, "deployment_state", "unknown"),
 			unhealthyServicesArray)
 
 		if err != nil {
@@ -960,17 +962,17 @@ func (dmw *DatabaseMetricsWriter) writeFlatVPNMetric(agentID string, metric Gate
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 	`,
 		metric.Timestamp, agentID,
-		getDBStringValue(metric.Data, "interface_name", "wg0"),
-		nilIfEmpty(getDBStringValue(metric.Data, "peer_public_key", "")),
-		getDBInt64Value(metric.Data, "total_rx", 0),
-		getDBInt64Value(metric.Data, "total_tx", 0),
-		getDBInt64Value(metric.Data, "rx_rate", 0),
-		getDBInt64Value(metric.Data, "tx_rate", 0),
-		getDBFloat64Value(metric.Data, "latency_ms", 0.0),
-		getDBIntValue(metric.Data, "last_handshake_seconds_ago", 0),
-		getDBIntValue(metric.Data, "connected_peers", 0),
-		getDBIntValue(metric.Data, "total_peers", 0),
-		getDBFloat64Value(metric.Data, "packet_loss_percent", 0.0))
+		services.GetDBStringValue(metric.Data, "interface_name", "wg0"),
+		services.NilIfEmpty(services.GetDBStringValue(metric.Data, "peer_public_key", "")),
+		services.GetDBInt64Value(metric.Data, "total_rx", 0),
+		services.GetDBInt64Value(metric.Data, "total_tx", 0),
+		services.GetDBInt64Value(metric.Data, "rx_rate", 0),
+		services.GetDBInt64Value(metric.Data, "tx_rate", 0),
+		services.GetDBFloat64Value(metric.Data, "latency_ms", 0.0),
+		services.GetDBIntValue(metric.Data, "last_handshake_seconds_ago", 0),
+		services.GetDBIntValue(metric.Data, "connected_peers", 0),
+		services.GetDBIntValue(metric.Data, "total_peers", 0),
+		services.GetDBFloat64Value(metric.Data, "packet_loss_percent", 0.0))
 
 	if err != nil {
 		return fmt.Errorf("failed to write flat VPN metric: %w", err)
@@ -1105,12 +1107,12 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 	peerName := parts[0] // Extract the interface name before "@ns-"
 
 	// Get peer public key
-	peerPublicKey := getDBStringValue(peerData, "peer_public_key", "")
+	peerPublicKey := services.GetDBStringValue(peerData, "peer_public_key", "")
 
 	// Extract traffic data for peer_traffic_metrics
-	rxBytes := getDBInt64Value(peerData, "bytes_received", 0)
-	txBytes := getDBInt64Value(peerData, "bytes_sent", 0)
-	connectedIP := getDBStringValue(peerData, "peer_endpoint", "")
+	rxBytes := services.GetDBInt64Value(peerData, "bytes_received", 0)
+	txBytes := services.GetDBInt64Value(peerData, "bytes_sent", 0)
+	connectedIP := services.GetDBStringValue(peerData, "peer_endpoint", "")
 
 	// Calculate connection status from handshake
 	// NOTE: health_status is managed by DirectHealthChecker (REAL namespace ping tests)
@@ -1124,9 +1126,9 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 		// Connected if handshake within 3 minutes (180 seconds)
 		secondsAgo := int(time.Since(lh).Seconds())
 		isConnected = secondsAgo < 180
-	} else if handshakeAgo := getDBStringValue(peerData, "handshake_ago", ""); handshakeAgo != "" && handshakeAgo != "never" {
+	} else if handshakeAgo := services.GetDBStringValue(peerData, "handshake_ago", ""); handshakeAgo != "" && handshakeAgo != "never" {
 		// Fallback: parse handshake_ago string
-		handshakeSecondsAgo := parseHandshakeSecondsAgo(handshakeAgo)
+		handshakeSecondsAgo := services.ParseHandshakeSecondsAgo(handshakeAgo)
 		if handshakeSecondsAgo > 0 {
 			lastHandshake = calculateLastHandshakeTimestamp(timestamp, handshakeSecondsAgo)
 			isConnected = handshakeSecondsAgo < 180

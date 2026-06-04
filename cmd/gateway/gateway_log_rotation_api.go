@@ -5,13 +5,15 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -262,7 +264,7 @@ func getLogFileSizes() *LogFileSizes {
 
 	if info, err := os.Stat(logDir + "/gateway.log"); err == nil {
 		sizes.GatewayLogBytes = info.Size()
-		sizes.GatewayLogHuman = formatBytes(info.Size())
+		sizes.GatewayLogHuman = services.FormatBytes(info.Size())
 	}
 
 	// Count rotated files

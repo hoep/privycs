@@ -1,4 +1,4 @@
-package main
+package services
 
 // Tests for database_data_converters.go -- all 8 funcs were at 0%%.
 // Pure helpers, no DB. PostgreSQL's database/sql driver hands back
@@ -33,7 +33,7 @@ func TestGetDBInt64Value(t *testing.T) {
 		{"unsupported type -> fallback", map[string]interface{}{"k": "string-not-numeric"}, "k", 5, 5},
 	}
 	for _, c := range cases {
-		got := getDBInt64Value(c.data, c.key, c.fallback)
+		got := GetDBInt64Value(c.data, c.key, c.fallback)
 		if got != c.want {
 			t.Errorf("%s: got %d want %d", c.name, got, c.want)
 		}
@@ -61,7 +61,7 @@ func TestGetDBFloat64Value(t *testing.T) {
 		{"unsupported type -> fallback", map[string]interface{}{"k": "nope"}, "k", 2.5, 2.5},
 	}
 	for _, c := range cases {
-		got := getDBFloat64Value(c.data, c.key, c.fallback)
+		got := GetDBFloat64Value(c.data, c.key, c.fallback)
 		if got != c.want {
 			t.Errorf("%s: got %v want %v", c.name, got, c.want)
 		}
@@ -89,7 +89,7 @@ func TestGetDBIntValue(t *testing.T) {
 		{"unsupported type -> fallback", map[string]interface{}{"k": true}, "k", 5, 5},
 	}
 	for _, c := range cases {
-		got := getDBIntValue(c.data, c.key, c.fallback)
+		got := GetDBIntValue(c.data, c.key, c.fallback)
 		if got != c.want {
 			t.Errorf("%s: got %d want %d", c.name, got, c.want)
 		}
@@ -118,7 +118,7 @@ func TestGetDBStringValue(t *testing.T) {
 		{"non-string -> fallback", map[string]interface{}{"k": 42}, "k", "default", "default"},
 	}
 	for _, c := range cases {
-		got := getDBStringValue(c.data, c.key, c.fallback)
+		got := GetDBStringValue(c.data, c.key, c.fallback)
 		if got != c.want {
 			t.Errorf("%s: got %q want %q", c.name, got, c.want)
 		}
@@ -131,16 +131,16 @@ func TestGetDBStringValue(t *testing.T) {
 
 func TestNilIfEmpty(t *testing.T) {
 	t.Parallel()
-	if got := nilIfEmpty(""); got != nil {
+	if got := NilIfEmpty(""); got != nil {
 		t.Errorf("empty string should return nil interface, got %v", got)
 	}
-	got := nilIfEmpty("value")
+	got := NilIfEmpty("value")
 	if got != "value" {
 		t.Errorf("non-empty should be passed through, got %v", got)
 	}
 	// Edge: single space is NOT empty -- preserved as-is. Caller is
 	// responsible for trimming if that's desired (pinning current behavior).
-	if got := nilIfEmpty(" "); got != " " {
+	if got := NilIfEmpty(" "); got != " " {
 		t.Errorf("single space should pass through, got %v", got)
 	}
 }
@@ -165,7 +165,7 @@ func TestGetInterfaceStatusFromBool(t *testing.T) {
 		{"non-bool -> fallback", map[string]interface{}{"is_up": "true"}, "is_up", "fb", "fb"},
 	}
 	for _, c := range cases {
-		got := getInterfaceStatusFromBool(c.data, c.key, c.fallback)
+		got := GetInterfaceStatusFromBool(c.data, c.key, c.fallback)
 		if got != c.want {
 			t.Errorf("%s: got %q want %q", c.name, got, c.want)
 		}
@@ -203,9 +203,9 @@ func TestParseHandshakeSecondsAgo(t *testing.T) {
 		{"5 fortnights ago", 0},
 	}
 	for _, c := range cases {
-		got := parseHandshakeSecondsAgo(c.in)
+		got := ParseHandshakeSecondsAgo(c.in)
 		if got != c.want {
-			t.Errorf("parseHandshakeSecondsAgo(%q) = %d want %d", c.in, got, c.want)
+			t.Errorf("ParseHandshakeSecondsAgo(%q) = %d want %d", c.in, got, c.want)
 		}
 	}
 }
@@ -230,12 +230,12 @@ func TestFormatBytes(t *testing.T) {
 		{1024 * 1024 * 1024 * 1024, "1.0 TB", "TB"},
 	}
 	for _, c := range cases {
-		got := formatBytes(c.in)
+		got := FormatBytes(c.in)
 		if got != c.wantHas {
-			t.Errorf("formatBytes(%d) = %q want %q", c.in, got, c.wantHas)
+			t.Errorf("FormatBytes(%d) = %q want %q", c.in, got, c.wantHas)
 		}
 		if !strings.HasSuffix(got, c.wantUnit) {
-			t.Errorf("formatBytes(%d) = %q expected unit %q", c.in, got, c.wantUnit)
+			t.Errorf("FormatBytes(%d) = %q expected unit %q", c.in, got, c.wantUnit)
 		}
 	}
 }
@@ -245,9 +245,9 @@ func TestFormatBytes(t *testing.T) {
 // visually distinct rendering for them in the UI.
 func TestFormatBytes_ZeroHasNoDecimal(t *testing.T) {
 	t.Parallel()
-	got := formatBytes(0)
+	got := FormatBytes(0)
 	if got != "0 B" {
-		t.Errorf("formatBytes(0) = %q want '0 B' (no decimal)", got)
+		t.Errorf("FormatBytes(0) = %q want '0 B' (no decimal)", got)
 	}
 }
 
@@ -256,7 +256,7 @@ func TestFormatBytes_ZeroHasNoDecimal(t *testing.T) {
 func TestFormatBytes_TBIsLargestUnit(t *testing.T) {
 	t.Parallel()
 	// 1 PB = 1024 TB.
-	got := formatBytes(1024 * 1024 * 1024 * 1024 * 1024)
+	got := FormatBytes(1024 * 1024 * 1024 * 1024 * 1024)
 	if got != "1024.0 TB" {
 		t.Errorf("1PB should be rendered as 1024.0 TB, got %q", got)
 	}
