@@ -3,14 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -177,7 +177,7 @@ func (g *Gateway) buildOpenVPNClientsGeoGraph(ctx context.Context) (*GeoGraphRes
 			// Get client IP from real_address (strip port if present)
 			clientIP := ""
 			if realAddress != nil && *realAddress != "" {
-				clientIP = extractIPFromAddress(*realAddress)
+				clientIP = services.ExtractIPFromAddress(*realAddress)
 			}
 
 			connected := false
@@ -227,28 +227,6 @@ func (g *Gateway) buildOpenVPNClientsGeoGraph(ctx context.Context) (*GeoGraphRes
 		Links:      links,
 		Categories: categories,
 	}, nil
-}
-
-// extractIPFromAddress extracts IP from address string (removes port and CIDR notation)
-func extractIPFromAddress(address string) string {
-	if address == "" {
-		return ""
-	}
-
-	// Remove port (e.g., "1.2.3.4:12345" -> "1.2.3.4")
-	if idx := strings.LastIndex(address, ":"); idx != -1 {
-		// Check if this looks like IPv6 or IP:port
-		if !strings.Contains(address[:idx], ":") {
-			address = address[:idx]
-		}
-	}
-
-	// Remove CIDR notation (e.g., "1.2.3.4/32" -> "1.2.3.4")
-	if idx := strings.Index(address, "/"); idx != -1 {
-		address = address[:idx]
-	}
-
-	return address
 }
 
 // stringPtrValue safely gets string value from pointer (local helper)

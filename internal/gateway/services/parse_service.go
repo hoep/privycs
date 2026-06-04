@@ -3,6 +3,7 @@ package services
 import (
 	"net"
 	"strconv"
+	"strings"
 )
 
 // String-parsing domain helpers extracted from cmd/gateway. Pure functions
@@ -34,4 +35,35 @@ func ParseIPAddress(ipStr string) net.IP {
 	// Parse IP address using net package
 	ip := net.ParseIP(ipStr)
 	return ip
+}
+
+// ExtractIPFromAddress returns the bare IP/host of an address string by
+// stripping a trailing ":port" and any "/CIDR" suffix, as a string (unlike
+// ParseIPAddress, which returns a typed net.IP). Extracted verbatim from
+// cmd/gateway's openvpn_geo_api.go.
+//
+// The port strip is heuristic: it only removes the segment after the LAST ':'
+// when the preceding part contains no ':' -- so bare IPv6 ("2001:db8::1") and
+// IPv6-with-port ("2001:db8::1:443") are BOTH left intact (the port is not
+// stripped from bracketless IPv6). This is the original behavior, pinned by
+// tests; callers pass OpenVPN "real address" fields (IPv4:port or IPv4/CIDR).
+func ExtractIPFromAddress(address string) string {
+	if address == "" {
+		return ""
+	}
+
+	// Remove port (e.g., "1.2.3.4:12345" -> "1.2.3.4")
+	if idx := strings.LastIndex(address, ":"); idx != -1 {
+		// Check if this looks like IPv6 or IP:port
+		if !strings.Contains(address[:idx], ":") {
+			address = address[:idx]
+		}
+	}
+
+	// Remove CIDR notation (e.g., "1.2.3.4/32" -> "1.2.3.4")
+	if idx := strings.Index(address, "/"); idx != -1 {
+		address = address[:idx]
+	}
+
+	return address
 }

@@ -52,3 +52,29 @@ func TestParseIPAddress(t *testing.T) {
 		})
 	}
 }
+
+// Golden values captured from the original cmd/gateway extractIPFromAddress
+// before extraction. Pins the heuristic port-strip (only when the part before
+// the last ':' has no ':') and the CIDR-strip -- including the deliberate
+// IPv6-with-port no-strip cases.
+func TestExtractIPFromAddress(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"empty", "", ""},
+		{"bare ipv4", "1.2.3.4", "1.2.3.4"},
+		{"ipv4:port", "1.2.3.4:12345", "1.2.3.4"},
+		{"ipv4/cidr", "1.2.3.4/32", "1.2.3.4"},
+		{"ipv4:port/cidr", "1.2.3.4:443/32", "1.2.3.4"},
+		{"bare ipv6 untouched", "2001:db8::1", "2001:db8::1"},
+		{"ipv6:port NOT stripped", "2001:db8::1:443", "2001:db8::1:443"},
+		{"ipv4 dns port", "10.0.0.1:53", "10.0.0.1"},
+		{"host:port", "host.example:8080", "host.example"},
+		{"ipv6/cidr stripped", "fe80::1/64", "fe80::1"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := ExtractIPFromAddress(c.in); got != c.want {
+				t.Errorf("ExtractIPFromAddress(%q) = %q, want %q", c.in, got, c.want)
+			}
+		})
+	}
+}
