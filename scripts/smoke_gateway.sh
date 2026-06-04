@@ -244,14 +244,74 @@ probe_get_all_routes() {
   done <"$ROUTES_BASELINE"
 }
 
+# probe_enroll_token_lifecycle
+# L4 self-cleaning write-probe (the first curated WRITE in this harness).
+# Exercises the connect-enrollment-token write path end-to-end:
+#   create -> read-back response shape -> PERMANENT delete -> (implicitly) gone.
+# This is a DB-only write: it touches the connect_enrollment_tokens table and
+# has NO namespace / iptables / agent-WebSocket side-effects, so it is safe to
+# run on every smoke iteration (unlike a peer-add, which mutates the live
+# overlay -- that deeper probe is intentionally deferred until the WG-apply
+# orchestration extraction builds it against a dedicated agent_smoketest agent).
+#
+# It pins the create STATUS and the response KEY SET (not the volatile token
+# string / id / timestamps, which would otherwise drift every run) plus the
+# delete status. interface_id is discovered at runtime so the probe is robust
+# to which interfaces exist; it emits a "skipped" result when there are none.
+probe_enroll_token_lifecycle() {
+  local iface_id create_resp create_code token_id delete_code
+
+  iface_id="$(curl --silent --max-time 5 \
+    "${GATEWAY_URL}/api/v1/interfaces" \
+    -H "Authorization: Bearer ${BEARER}" 2>/dev/null \
+    | python3 -c 'import json,sys
+try:
+    d=json.load(sys.stdin)
+    rows=d if isinstance(d,list) else (d.get("interfaces") or d.get("data") or [])
+    print(rows[0]["id"] if rows else "")
+except Exception:
+    print("")' 2>/dev/null)"
+
+  if [[ -z "$iface_id" ]]; then
+    python3 -c "import json; print(json.dumps({'probe':'enroll_token_lifecycle','result':'skipped_no_interface'}, sort_keys=True))"
+    return
+  fi
+
+  create_resp="$(curl --silent --max-time 5 -X POST \
+    "${GATEWAY_URL}/api/v1/connect/enrollment-tokens" \
+    -H "Authorization: Bearer ${BEARER}" -H "Content-Type: application/json" \
+    --data "{\"label\":\"smoke-write-probe\",\"interface_id\":${iface_id},\"max_uses\":1,\"expires_in_hours\":1}" \
+    -w $'\n__HTTPCODE__%{http_code}')"
+  create_code="${create_resp##*__HTTPCODE__}"
+  create_resp="${create_resp%__HTTPCODE__*}"
+
+  token_id="$(printf '%s' "$create_resp" | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("id",""))
+except Exception: print("")' 2>/dev/null)"
+
+  # Always attempt cleanup so a failed assertion never leaves an orphan token.
+  delete_code="not_attempted"
+  if [[ -n "$token_id" && "$token_id" != "null" ]]; then
+    delete_code="$(curl --silent --max-time 5 -X DELETE \
+      "${GATEWAY_URL}/api/v1/connect/enrollment-tokens/${token_id}?permanent=true" \
+      -H "Authorization: Bearer ${BEARER}" -o /dev/null -w '%{http_code}' 2>/dev/null || echo "000")"
+  fi
+
+  printf '%s' "$create_resp" | python3 -c "
+import json, sys
+try:
+    keys = sorted(json.load(sys.stdin).keys())
+except Exception:
+    keys = []
+print(json.dumps({'probe': 'enroll_token_lifecycle', 'create_status': int('${create_code}' or 0), 'delete_status': '${delete_code}', 'body_keys': keys}, sort_keys=True))"
+}
+
 # probe_critical_writes
 # Hand-curated set of write-path probes -- these have expected bodies and
 # go beyond the "no 5xx" floor. Each function below emits a JSON result.
 # Add new probes as Phase 2+ touches a write path; never remove probes.
 probe_critical_writes() {
-  : # TODO: enroll/peer/IPSec/notification probes added per-PR as those
-    # subsystems are extracted. The skeleton intentionally starts empty so
-    # the diff stays clean until refactor work explicitly adds entries.
+  probe_enroll_token_lifecycle
 }
 
 # normalize_for_diff
