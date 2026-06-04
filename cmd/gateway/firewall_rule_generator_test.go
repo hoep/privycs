@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // ============================================================================
@@ -241,7 +242,7 @@ func TestGenerateIPTablesRestoreFormat_StructuralElements(t *testing.T) {
 // cause iptables-restore to reject the whole block.
 func TestSanitizeChainName_ReplacesNonAlnum(t *testing.T) {
 	t.Parallel()
-	got := sanitizeChainName("user@123-abc.def")
+	got := services.SanitizeChainName("user@123-abc.def")
 	if !strings.HasPrefix(got, "user_123_abc_def") {
 		t.Errorf("non-alnum chars not replaced: got %q", got)
 	}
@@ -254,7 +255,7 @@ func TestSanitizeChainName_ReplacesNonAlnum(t *testing.T) {
 // the full length. Pin the function's 28 char cap.
 func TestSanitizeChainName_Truncates(t *testing.T) {
 	t.Parallel()
-	got := sanitizeChainName(strings.Repeat("a", 50))
+	got := services.SanitizeChainName(strings.Repeat("a", 50))
 	if len(got) != 28 {
 		t.Errorf("length: got %d want 28", len(got))
 	}

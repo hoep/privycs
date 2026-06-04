@@ -32,3 +32,20 @@ func TestSanitizeAgentID(t *testing.T) {
 		})
 	}
 }
+
+func TestSanitizeChainName(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"alice", "alice"},
+		{"user-123", "user_123"}, // hyphen -> underscore
+		{"a.b@c", "a_b_c"},       // dots/at -> underscore
+		{"UUID-with-DASHES-99", "UUID_with_DASHES_99"},
+		{"", ""},
+		// 30 chars -> truncated to 28
+		{"abcdefghijklmnopqrstuvwxyz0123456789", "abcdefghijklmnopqrstuvwxyz01"},
+	}
+	for _, c := range cases {
+		if got := SanitizeChainName(c.in); got != c.want {
+			t.Errorf("SanitizeChainName(%q) = %q, want %q (len %d)", c.in, got, c.want, len(got))
+		}
+	}
+}

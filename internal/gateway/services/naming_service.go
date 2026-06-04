@@ -31,3 +31,24 @@ func SanitizeAgentID(hostname string) string {
 	}
 	return s
 }
+
+// SanitizeChainName converts a user ID into a safe iptables chain-name fragment:
+// non-alphanumeric characters become underscores, truncated to 28 chars (the
+// iptables chain-name limit is 29). Extracted from cmd/gateway's
+// firewall_rule_generator.go.
+func SanitizeChainName(userID string) string {
+	// Replace non-alphanumeric characters with underscores
+	sanitized := strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			return r
+		}
+		return '_'
+	}, userID)
+
+	// Truncate to 28 characters (iptables chain name limit is 29)
+	if len(sanitized) > 28 {
+		sanitized = sanitized[:28]
+	}
+
+	return sanitized
+}

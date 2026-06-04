@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/pkg/security"
 )
@@ -39,7 +41,7 @@ func (s *FirewallService) SyncUserRules(ctx context.Context, userID string, inte
 	}
 
 	// Create user chain name
-	chainName := fmt.Sprintf("PRIVYCS_USER_%s", sanitizeChainName(userID))
+	chainName := fmt.Sprintf("PRIVYCS_USER_%s", services.SanitizeChainName(userID))
 
 	// Create temporary chain for atomic swap
 	tempChainName := fmt.Sprintf("%s_TMP", chainName)
@@ -91,7 +93,7 @@ func (s *FirewallService) ApplyRulesAtomic(ctx context.Context, userID string, r
 
 // ClearUserChain removes all rules from a user's chain and deletes the chain
 func (s *FirewallService) ClearUserChain(ctx context.Context, userID string) error {
-	chainName := fmt.Sprintf("PRIVYCS_USER_%s", sanitizeChainName(userID))
+	chainName := fmt.Sprintf("PRIVYCS_USER_%s", services.SanitizeChainName(userID))
 
 	// Remove jump rule from FORWARD chain
 	if err := s.removeJumpRule(chainName); err != nil {
@@ -120,7 +122,7 @@ func (s *FirewallService) ClearUserChain(ctx context.Context, userID string) err
 
 // CreateUserChain creates a new chain for a user
 func (s *FirewallService) CreateUserChain(userID string) error {
-	chainName := fmt.Sprintf("PRIVYCS_USER_%s", sanitizeChainName(userID))
+	chainName := fmt.Sprintf("PRIVYCS_USER_%s", services.SanitizeChainName(userID))
 
 	// Create chain
 	if err := s.createChain(chainName); err != nil {

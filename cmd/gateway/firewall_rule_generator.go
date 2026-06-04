@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // FirewallRuleGenerator generates iptables rules from network access grants
@@ -386,7 +387,7 @@ func (g *FirewallRuleGenerator) GenerateIPTablesRestoreFormat(userID string, rul
 	sb.WriteString("*filter\n")
 
 	// Create user-specific chain
-	chainName := fmt.Sprintf("PRIVYCS_USER_%s", sanitizeChainName(userID))
+	chainName := fmt.Sprintf("PRIVYCS_USER_%s", services.SanitizeChainName(userID))
 	sb.WriteString(fmt.Sprintf(":%s - [0:0]\n", chainName))
 
 	// Add rules to user chain
@@ -406,22 +407,7 @@ func (g *FirewallRuleGenerator) GenerateIPTablesRestoreFormat(userID string, rul
 
 // Helper functions
 
-func sanitizeChainName(userID string) string {
-	// Replace non-alphanumeric characters with underscores
-	sanitized := strings.Map(func(r rune) rune {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-			return r
-		}
-		return '_'
-	}, userID)
-
-	// Truncate to 28 characters (iptables chain name limit is 29)
-	if len(sanitized) > 28 {
-		sanitized = sanitized[:28]
-	}
-
-	return sanitized
-}
+// sanitizeChainName moved to internal/gateway/services.SanitizeChainName
 
 func convertToRestoreFormat(rule FirewallRule, chainName string) string {
 	// Convert rule content from iptables command format to iptables-restore format
