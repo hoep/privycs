@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -88,62 +89,23 @@ func (g *WireGuardConfigGenerator) GenerateConfigForPeer(ctx context.Context, pe
 	return configPath, nil
 }
 
-// generateConfigContent creates the WireGuard configuration content
+// generateConfigContent creates the WireGuard configuration content. The pure
+// text assembly lives in services.BuildOverlayPeerWGConfig; this adapter just
+// maps the (DB-loaded) PeerConfig onto the flat service params.
 func (g *WireGuardConfigGenerator) generateConfigContent(config *PeerConfig) string {
-	var sb strings.Builder
-
-	// [Interface] section
-	sb.WriteString("[Interface]\n")
-	sb.WriteString(fmt.Sprintf("# Overlay Peer %d (%s)\n", config.PeerID, config.CountryCode))
-	sb.WriteString(fmt.Sprintf("# Namespace: %s\n", config.Namespace))
-	sb.WriteString(fmt.Sprintf("PrivateKey = %s\n", config.PrivateKey))
-	// Use PeerVPNAddress (from provider .conf) - this is the VPN IP assigned by the provider
-	sb.WriteString(fmt.Sprintf("Address = %s\n", config.PeerVPNAddress))
-
-	if config.DNS != "" {
-		sb.WriteString(fmt.Sprintf("DNS = %s\n", config.DNS))
-	}
-
-	if config.MTU > 0 {
-		sb.WriteString(fmt.Sprintf("MTU = %d\n", config.MTU))
-	}
-
-	// Disable wg-quick's automatic routing table management (avoids iptables-restore dependency)
-	sb.WriteString("Table = off\n")
-
-	// Interface name for PostUp/PreDown
-	interfaceName := fmt.Sprintf("ovpeer%d", config.PeerID)
-
-	// WARNING: This config is designed for use INSIDE namespace only!
-	// Running on host will break internet. Use: ip netns exec ns-overlay-peerXXX wg-quick up/down
-	sb.WriteString(fmt.Sprintf("# WARNING: Only use inside namespace %s!\n", config.Namespace))
-
-	// PostUp: Add default routes through WireGuard
-	sb.WriteString(fmt.Sprintf("PostUp = ip route replace default dev %s\n", interfaceName))
-	sb.WriteString(fmt.Sprintf("PostUp = ip -6 route replace default dev %s 2>/dev/null || true\n", interfaceName))
-
-	// PreDown: Remove routes
-	sb.WriteString(fmt.Sprintf("PreDown = ip route del default dev %s 2>/dev/null || true\n", interfaceName))
-	sb.WriteString(fmt.Sprintf("PreDown = ip -6 route del default dev %s 2>/dev/null || true\n", interfaceName))
-
-	sb.WriteString("\n")
-
-	// [Peer] section
-	sb.WriteString("[Peer]\n")
-	sb.WriteString(fmt.Sprintf("# Endpoint: %s\n", config.PeerEndpoint))
-	sb.WriteString(fmt.Sprintf("PublicKey = %s\n", config.PeerPublicKey))
-
-	if config.PeerEndpoint != "" {
-		sb.WriteString(fmt.Sprintf("Endpoint = %s\n", config.PeerEndpoint))
-	}
-
-	sb.WriteString(fmt.Sprintf("AllowedIPs = %s\n", config.PeerAllowedIPs))
-
-	if config.PeerKeepalive > 0 {
-		sb.WriteString(fmt.Sprintf("PersistentKeepalive = %d\n", config.PeerKeepalive))
-	}
-
-	return sb.String()
+	return services.BuildOverlayPeerWGConfig(services.OverlayPeerWGParams{
+		PeerID:         config.PeerID,
+		CountryCode:    config.CountryCode,
+		Namespace:      config.Namespace,
+		PrivateKey:     config.PrivateKey,
+		PeerVPNAddress: config.PeerVPNAddress,
+		DNS:            config.DNS,
+		MTU:            config.MTU,
+		PeerPublicKey:  config.PeerPublicKey,
+		PeerEndpoint:   config.PeerEndpoint,
+		PeerAllowedIPs: config.PeerAllowedIPs,
+		PeerKeepalive:  config.PeerKeepalive,
+	})
 }
 
 // writeConfigFile writes the configuration to a file
