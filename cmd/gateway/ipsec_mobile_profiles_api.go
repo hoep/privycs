@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	cryptorand "crypto/rand"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -302,7 +301,7 @@ func (g *Gateway) generatePKCS12ForConnectionWithOptions(data *connectionProfile
 	// it for the user (e.g. copy to clipboard before the Android KeyChain
 	// install dialog). A static password here would let anyone who scrapes
 	// one .sswan file decrypt every other user's bundle.
-	password, err := randomPKCS12Password()
+	password, err := services.RandomPKCS12Password()
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to generate PKCS12 password: %w", err)
 	}
@@ -1003,17 +1002,4 @@ func resolveToIP(host string) string {
 	return ips[0].String()
 }
 
-// randomPKCS12Password returns a 12-char password drawn from a URL-safe
-// alphabet. Avoids characters that behave unpredictably in URL bars,
-// XML/plist attributes, or shell pastes (backticks, quotes, backslashes).
-func randomPKCS12Password() (string, error) {
-	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
-	buf := make([]byte, 12)
-	if _, err := cryptorand.Read(buf); err != nil {
-		return "", err
-	}
-	for i, b := range buf {
-		buf[i] = alphabet[int(b)%len(alphabet)]
-	}
-	return string(buf), nil
-}
+// randomPKCS12Password moved to internal/gateway/services (services.RandomPKCS12Password).
