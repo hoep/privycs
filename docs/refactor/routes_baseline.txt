@@ -125,17 +125,17 @@ GET	/api/v1/agent/{agent_id}/desired-state/{module}	authMiddleware.CORSMiddlewar
 GET	/api/v1/agent/{agent_id}/dns-enforcement	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetAgentDNSEnforcement))))	cmd/gateway/agent_config_routes.go:147
 GET	/api/v1/agent/{agent_id}/intervals	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetAgentIntervals))))	cmd/gateway/agent_config_routes.go:131
 GET	/api/v1/agent/{agent_id}/overlay-config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetAgentOverlayConfig))))	cmd/gateway/agent_config_routes.go:160
-GET	/api/v1/agents/bandwidth/current	authMiddleware.RequireAdmin(h.handleCurrentBandwidth)	cmd/gateway/agent_metrics_api.go:280
-GET	/api/v1/agents/bandwidth/history	authMiddleware.RequireAdmin(h.handleBandwidthHistory)	cmd/gateway/agent_metrics_api.go:282
-GET	/api/v1/agents/connected-clients/history/{range}	authMiddleware.RequireAdmin(h.handleConnectedClientsHistory)	cmd/gateway/agent_metrics_api.go:285
+GET	/api/v1/agents/bandwidth/current	authMiddleware.RequireAdmin(h.handleCurrentBandwidth)	cmd/gateway/agent_metrics_api.go:282
+GET	/api/v1/agents/bandwidth/history	authMiddleware.RequireAdmin(h.handleBandwidthHistory)	cmd/gateway/agent_metrics_api.go:284
+GET	/api/v1/agents/connected-clients/history/{range}	authMiddleware.RequireAdmin(h.handleConnectedClientsHistory)	cmd/gateway/agent_metrics_api.go:287
 GET	/api/v1/agents/logs	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetAgentLogs))))	cmd/gateway/gateway_core_routes_admin.go:325
-GET	/api/v1/agents/status	authMiddleware.RequireAdmin(h.HandleAgentStatus)	cmd/gateway/agent_metrics_api.go:272
-GET	/api/v1/agents/summary	authMiddleware.RequireAdmin(h.HandleAgentSummary)	cmd/gateway/agent_metrics_api.go:268
-GET	/api/v1/agents/vpn/aggregated	authMiddleware.RequireAdmin(h.HandleVPNAggregated)	cmd/gateway/agent_metrics_api.go:270
-GET	/api/v1/agents/{agentId}/clients/breakdown	authMiddleware.RequireAdmin(h.handleAgentClientBreakdown)	cmd/gateway/agent_metrics_api.go:292
-GET	/api/v1/agents/{agentId}/clients/history	authMiddleware.RequireAdmin(h.handleAgentClientHistory)	cmd/gateway/agent_metrics_api.go:294
-GET	/api/v1/agents/{agentId}/network/history	authMiddleware.RequireAdmin(h.handleAgentNetworkHistory)	cmd/gateway/agent_metrics_api.go:290
-GET	/api/v1/agents/{agentId}/system/history	authMiddleware.RequireAdmin(h.handleAgentSystemHistory)	cmd/gateway/agent_metrics_api.go:288
+GET	/api/v1/agents/status	authMiddleware.RequireAdmin(h.HandleAgentStatus)	cmd/gateway/agent_metrics_api.go:274
+GET	/api/v1/agents/summary	authMiddleware.RequireAdmin(h.HandleAgentSummary)	cmd/gateway/agent_metrics_api.go:270
+GET	/api/v1/agents/vpn/aggregated	authMiddleware.RequireAdmin(h.HandleVPNAggregated)	cmd/gateway/agent_metrics_api.go:272
+GET	/api/v1/agents/{agentId}/clients/breakdown	authMiddleware.RequireAdmin(h.handleAgentClientBreakdown)	cmd/gateway/agent_metrics_api.go:294
+GET	/api/v1/agents/{agentId}/clients/history	authMiddleware.RequireAdmin(h.handleAgentClientHistory)	cmd/gateway/agent_metrics_api.go:296
+GET	/api/v1/agents/{agentId}/network/history	authMiddleware.RequireAdmin(h.handleAgentNetworkHistory)	cmd/gateway/agent_metrics_api.go:292
+GET	/api/v1/agents/{agentId}/system/history	authMiddleware.RequireAdmin(h.handleAgentSystemHistory)	cmd/gateway/agent_metrics_api.go:290
 GET	/api/v1/agents/{agent_id}/tcp-tunnel	wrap(g.HandleGetAgentTCPTunnelConfig)	cmd/gateway/nat_traversal_api_routes.go:34
 GET	/api/v1/agents/{agent_id}/tcp-tunnels	wrap(g.HandleGetTCPTunnels)	cmd/gateway/nat_traversal_api_routes.go:38
 GET	/api/v1/analytics/fragmentation	authMiddleware.RequireAdmin(g.handleGetFragmentationAnalytics)	cmd/gateway/analytics_api_handlers.go:62
@@ -250,8 +250,8 @@ GET	/api/v1/maintenance/db/scheduled	authMiddleware.CORSMiddleware( authMiddlewa
 GET	/api/v1/maintenance/workers/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetWorkerStatus))))	cmd/gateway/gateway_core_routes_admin.go:273
 GET	/api/v1/maps/world.json	g.HandleWorldMapData	cmd/gateway/static_maps_api.go:14
 GET	/api/v1/metrics/bandwidth/history	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))	cmd/gateway/gateway_core_routes_services.go:254
-GET	/api/v1/metrics/server/history	authMiddleware.RequireAdmin(h.handleServerMetricsHistory)	cmd/gateway/agent_metrics_api.go:275
-GET	/api/v1/metrics/vpn/history	authMiddleware.RequireAdmin(h.handleVPNMetricsHistory)	cmd/gateway/agent_metrics_api.go:277
+GET	/api/v1/metrics/server/history	authMiddleware.RequireAdmin(h.handleServerMetricsHistory)	cmd/gateway/agent_metrics_api.go:277
+GET	/api/v1/metrics/vpn/history	authMiddleware.RequireAdmin(h.handleVPNMetricsHistory)	cmd/gateway/agent_metrics_api.go:279
 GET	/api/v1/nat-traversal/config	wrap(g.HandleGetNATTraversalConfig)	cmd/gateway/nat_traversal_api_routes.go:20
 GET	/api/v1/nat-traversal/sessions	wrap(g.HandleGetNATTraversalSessions)	cmd/gateway/nat_traversal_api_routes.go:30
 GET	/api/v1/nat-traversal/status	wrap(g.HandleGetNATTraversalStatus)	cmd/gateway/nat_traversal_api_routes.go:24
@@ -601,17 +601,17 @@ OPTIONS	/api/v1/agent/{agent_id}/intervals	authMiddleware.CORSMiddleware( authMi
 OPTIONS	/api/v1/agent/{agent_id}/intervals	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleUpdateAgentIntervals))))	cmd/gateway/agent_config_routes.go:138
 OPTIONS	/api/v1/agent/{agent_id}/overlay-config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleGetAgentOverlayConfig))))	cmd/gateway/agent_config_routes.go:160
 OPTIONS	/api/v1/agent/{agent_id}/overlay-config	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.handleUpdateAgentOverlayConfig))))	cmd/gateway/agent_config_routes.go:167
-OPTIONS	/api/v1/agents/bandwidth/current	authMiddleware.RequireAdmin(h.handleCurrentBandwidth)	cmd/gateway/agent_metrics_api.go:280
-OPTIONS	/api/v1/agents/bandwidth/history	authMiddleware.RequireAdmin(h.handleBandwidthHistory)	cmd/gateway/agent_metrics_api.go:282
-OPTIONS	/api/v1/agents/connected-clients/history/{range}	authMiddleware.RequireAdmin(h.handleConnectedClientsHistory)	cmd/gateway/agent_metrics_api.go:285
+OPTIONS	/api/v1/agents/bandwidth/current	authMiddleware.RequireAdmin(h.handleCurrentBandwidth)	cmd/gateway/agent_metrics_api.go:282
+OPTIONS	/api/v1/agents/bandwidth/history	authMiddleware.RequireAdmin(h.handleBandwidthHistory)	cmd/gateway/agent_metrics_api.go:284
+OPTIONS	/api/v1/agents/connected-clients/history/{range}	authMiddleware.RequireAdmin(h.handleConnectedClientsHistory)	cmd/gateway/agent_metrics_api.go:287
 OPTIONS	/api/v1/agents/logs	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetAgentLogs))))	cmd/gateway/gateway_core_routes_admin.go:325
-OPTIONS	/api/v1/agents/status	authMiddleware.RequireAdmin(h.HandleAgentStatus)	cmd/gateway/agent_metrics_api.go:272
-OPTIONS	/api/v1/agents/summary	authMiddleware.RequireAdmin(h.HandleAgentSummary)	cmd/gateway/agent_metrics_api.go:268
-OPTIONS	/api/v1/agents/vpn/aggregated	authMiddleware.RequireAdmin(h.HandleVPNAggregated)	cmd/gateway/agent_metrics_api.go:270
-OPTIONS	/api/v1/agents/{agentId}/clients/breakdown	authMiddleware.RequireAdmin(h.handleAgentClientBreakdown)	cmd/gateway/agent_metrics_api.go:292
-OPTIONS	/api/v1/agents/{agentId}/clients/history	authMiddleware.RequireAdmin(h.handleAgentClientHistory)	cmd/gateway/agent_metrics_api.go:294
-OPTIONS	/api/v1/agents/{agentId}/network/history	authMiddleware.RequireAdmin(h.handleAgentNetworkHistory)	cmd/gateway/agent_metrics_api.go:290
-OPTIONS	/api/v1/agents/{agentId}/system/history	authMiddleware.RequireAdmin(h.handleAgentSystemHistory)	cmd/gateway/agent_metrics_api.go:288
+OPTIONS	/api/v1/agents/status	authMiddleware.RequireAdmin(h.HandleAgentStatus)	cmd/gateway/agent_metrics_api.go:274
+OPTIONS	/api/v1/agents/summary	authMiddleware.RequireAdmin(h.HandleAgentSummary)	cmd/gateway/agent_metrics_api.go:270
+OPTIONS	/api/v1/agents/vpn/aggregated	authMiddleware.RequireAdmin(h.HandleVPNAggregated)	cmd/gateway/agent_metrics_api.go:272
+OPTIONS	/api/v1/agents/{agentId}/clients/breakdown	authMiddleware.RequireAdmin(h.handleAgentClientBreakdown)	cmd/gateway/agent_metrics_api.go:294
+OPTIONS	/api/v1/agents/{agentId}/clients/history	authMiddleware.RequireAdmin(h.handleAgentClientHistory)	cmd/gateway/agent_metrics_api.go:296
+OPTIONS	/api/v1/agents/{agentId}/network/history	authMiddleware.RequireAdmin(h.handleAgentNetworkHistory)	cmd/gateway/agent_metrics_api.go:292
+OPTIONS	/api/v1/agents/{agentId}/system/history	authMiddleware.RequireAdmin(h.handleAgentSystemHistory)	cmd/gateway/agent_metrics_api.go:290
 OPTIONS	/api/v1/agents/{agent_id}/tcp-tunnel	wrap(g.HandleGetAgentTCPTunnelConfig)	cmd/gateway/nat_traversal_api_routes.go:34
 OPTIONS	/api/v1/agents/{agent_id}/tcp-tunnel	wrap(g.HandleUpdateAgentTCPTunnelConfig)	cmd/gateway/nat_traversal_api_routes.go:35
 OPTIONS	/api/v1/agents/{agent_id}/tcp-tunnels	wrap(g.HandleCreateTCPTunnel)	cmd/gateway/nat_traversal_api_routes.go:39
@@ -809,8 +809,8 @@ OPTIONS	/api/v1/maintenance/db/scheduled/run	authMiddleware.CORSMiddleware( auth
 OPTIONS	/api/v1/maintenance/db/vacuum	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleRunVacuum))))	cmd/gateway/gateway_core_routes_admin.go:352
 OPTIONS	/api/v1/maintenance/workers/status	authMiddleware.CORSMiddleware( authMiddleware.SecurityHeadersMiddleware( authMiddleware.LoggingMiddleware( authMiddleware.RequireAdmin(g.HandleGetWorkerStatus))))	cmd/gateway/gateway_core_routes_admin.go:273
 OPTIONS	/api/v1/metrics/bandwidth/history	authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))	cmd/gateway/gateway_core_routes_services.go:254
-OPTIONS	/api/v1/metrics/server/history	authMiddleware.RequireAdmin(h.handleServerMetricsHistory)	cmd/gateway/agent_metrics_api.go:275
-OPTIONS	/api/v1/metrics/vpn/history	authMiddleware.RequireAdmin(h.handleVPNMetricsHistory)	cmd/gateway/agent_metrics_api.go:277
+OPTIONS	/api/v1/metrics/server/history	authMiddleware.RequireAdmin(h.handleServerMetricsHistory)	cmd/gateway/agent_metrics_api.go:277
+OPTIONS	/api/v1/metrics/vpn/history	authMiddleware.RequireAdmin(h.handleVPNMetricsHistory)	cmd/gateway/agent_metrics_api.go:279
 OPTIONS	/api/v1/nat-traversal/config	wrap(g.HandleGetNATTraversalConfig)	cmd/gateway/nat_traversal_api_routes.go:20
 OPTIONS	/api/v1/nat-traversal/config	wrap(g.HandleUpdateNATTraversalConfig)	cmd/gateway/nat_traversal_api_routes.go:21
 OPTIONS	/api/v1/nat-traversal/credentials	wrap(g.HandleGenerateTURNCredential)	cmd/gateway/nat_traversal_api_routes.go:27

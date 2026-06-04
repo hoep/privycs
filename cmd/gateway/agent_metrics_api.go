@@ -2,9 +2,11 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -295,24 +297,15 @@ func (h *AgentMetricsAPIHandler) RegisterAgentMetricsRoutes(router *mux.Router, 
 		authMiddleware.RequireAdmin(h.handleAgentClientHistory)).Methods("GET", "OPTIONS")
 }
 
-// checkMetricsFlow checks the health of VPN metrics data flow using WebSocket heartbeat
+// checkMetricsFlow checks the health of VPN metrics data flow using WebSocket
+// heartbeat. The pure classification is in services.ClassifyMetricsFlowByHeartbeat
+// / services.ApplyMetricLagDegradation; this handler keeps the impure parts:
+// reading the live agent heartbeats and the lazy GetLastVPNMetricTime DB call.
 func (h *AgentMetricsAPIHandler) checkMetricsFlow(now time.Time) MetricsFlow {
-	// Access agent connections directly to get heartbeat timestamps
+	// Access agent connections directly to get heartbeat timestamps. Find the
+	// most recent heartbeat across all connected agents (under the agents lock).
 	h.gateway.agentsMutex.RLock()
 	agentCount := len(h.gateway.agents)
-
-	if agentCount == 0 {
-		h.gateway.agentsMutex.RUnlock()
-		return MetricsFlow{
-			Status:             "disconnected",
-			LastUpdateTime:     time.Time{},
-			SecondsSinceUpdate: 0,
-			Healthy:            false,
-		}
-	}
-
-	// Use WebSocket heartbeat for real-time metrics flow health
-	// Find the most recent heartbeat across all connected agents
 	var mostRecentHeartbeat time.Time
 	for _, agent := range h.gateway.agents {
 		heartbeat := agent.GetLastHeartbeat()
@@ -322,43 +315,22 @@ func (h *AgentMetricsAPIHandler) checkMetricsFlow(now time.Time) MetricsFlow {
 	}
 	h.gateway.agentsMutex.RUnlock()
 
-	if mostRecentHeartbeat.IsZero() {
-		// No heartbeats received yet
-		return MetricsFlow{
-			Status:             "disconnected",
-			LastUpdateTime:     time.Time{},
-			SecondsSinceUpdate: 0,
-			Healthy:            false,
-		}
-	}
+	flow := services.ClassifyMetricsFlowByHeartbeat(now, agentCount, mostRecentHeartbeat)
 
-	// Calculate seconds since last heartbeat (real-time connection health)
-	secondsSinceHeartbeat := int(now.Sub(mostRecentHeartbeat).Seconds())
-	healthy := secondsSinceHeartbeat <= 30
-	status := "active"
-	if !healthy {
-		status = "disconnected"
-	}
-
-	// Optional: Fallback check for metrics in DB (detects if agent connected but not sending metrics)
-	// This provides additional debugging insight but is not the primary health indicator
-	if healthy {
-		lastMetricTime, err := h.gateway.dbManager.GetLastVPNMetricTime()
-		if err == nil {
-			secondsSinceMetric := int(now.Sub(lastMetricTime).Seconds())
-			// If metrics are significantly older than heartbeat, mark as degraded
-			if secondsSinceMetric > secondsSinceHeartbeat+10 {
-				status = "degraded"
-				healthy = false
-			}
+	// Optional fallback: only when healthy, check metric-write lag in the DB
+	// (detects an agent connected but not sending metrics). The system call
+	// stays in the handler; the degrade rule is in the service.
+	if flow.Healthy {
+		if lastMetricTime, err := h.gateway.dbManager.GetLastVPNMetricTime(); err == nil {
+			flow = services.ApplyMetricLagDegradation(flow, now, lastMetricTime)
 		}
 	}
 
 	return MetricsFlow{
-		Status:             status,
-		LastUpdateTime:     mostRecentHeartbeat,
-		SecondsSinceUpdate: secondsSinceHeartbeat,
-		Healthy:            healthy,
+		Status:             flow.Status,
+		LastUpdateTime:     flow.LastUpdateTime,
+		SecondsSinceUpdate: flow.SecondsSinceUpdate,
+		Healthy:            flow.Healthy,
 	}
 }
 
