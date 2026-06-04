@@ -227,7 +227,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 		}
 
 		// Generate session ID and store the challenge
-		sessionID := generatePasskeySession(32)
+		sessionID := services.GeneratePasskeySession(32)
 		usernamelessChallenges[sessionID] = string(challenge)
 
 		// Return login options

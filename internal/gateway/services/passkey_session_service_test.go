@@ -1,8 +1,8 @@
-package main
+package services
 
-// Tests for passkey_utils.go -- single func 0%% -> 100%%.
+// Tests for passkey_session_service.go (extracted from cmd/gateway) -- single func 0%% -> 100%%.
 //
-// generatePasskeySession is a tiny crypto-helper. The contract worth
+// GeneratePasskeySession is a tiny crypto-helper. The contract worth
 // pinning:
 //   1. output length matches the requested length param exactly
 //      (it's used to size cookie/session-ID slots downstream)
@@ -22,7 +22,7 @@ import (
 func TestGeneratePasskeySession_LengthMatchesInput(t *testing.T) {
 	t.Parallel()
 	for _, n := range []int{1, 8, 16, 24, 32, 48, 64, 128} {
-		got := generatePasskeySession(n)
+		got := GeneratePasskeySession(n)
 		if len(got) != n {
 			t.Errorf("len=%d: got len(out)=%d, want %d  (out=%q)", n, len(got), n, got)
 		}
@@ -37,7 +37,7 @@ func TestGeneratePasskeySession_URLSafeAlphabet(t *testing.T) {
 	t.Parallel()
 	urlSafe := regexp.MustCompile(`^[A-Za-z0-9_-]*$`)
 	for i := 0; i < 50; i++ {
-		got := generatePasskeySession(32)
+		got := GeneratePasskeySession(32)
 		if !urlSafe.MatchString(got) {
 			t.Fatalf("iter %d: output contains non-URL-safe char: %q", i, got)
 		}
@@ -51,7 +51,7 @@ func TestGeneratePasskeySession_EntropyAcrossCalls(t *testing.T) {
 	t.Parallel()
 	seen := make(map[string]struct{}, 50)
 	for i := 0; i < 50; i++ {
-		got := generatePasskeySession(32)
+		got := GeneratePasskeySession(32)
 		if _, dup := seen[got]; dup {
 			t.Fatalf("iter %d: produced a duplicate session id %q -- entropy is broken", i, got)
 		}
@@ -65,7 +65,7 @@ func TestGeneratePasskeySession_EntropyAcrossCalls(t *testing.T) {
 // re-introduce a panic on this boundary.
 func TestGeneratePasskeySession_ZeroLength(t *testing.T) {
 	t.Parallel()
-	got := generatePasskeySession(0)
+	got := GeneratePasskeySession(0)
 	if got != "" {
 		t.Errorf("length=0: want empty string, got %q", got)
 	}
