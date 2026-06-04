@@ -3,8 +3,9 @@ package main
 
 import (
 	"fmt"
+
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
-	"regexp"
 )
 
 // ComplianceEnforcer validates that all agent code follows CLAUDE.md standards.
@@ -32,27 +33,27 @@ func NewComplianceEnforcer() *ComplianceEnforcer {
 			{
 				Name:        "no_hardcoded_values",
 				Description: "No hardcoded IPs, hostnames, or credentials",
-				Validator:   validateNoHardcodedValues,
+				Validator:   services.ValidateNoHardcodedValues,
 			},
 			{
 				Name:        "input_validation",
 				Description: "All inputs must be validated",
-				Validator:   validateInputValidation,
+				Validator:   services.ValidateInputValidation,
 			},
 			{
 				Name:        "sql_parameterization",
 				Description: "All SQL queries must use parameterization",
-				Validator:   validateSQLParameterization,
+				Validator:   services.ValidateSQLParameterization,
 			},
 			{
 				Name:        "error_handling",
 				Description: "All errors must be handled properly",
-				Validator:   validateErrorHandling,
+				Validator:   services.ValidateErrorHandling,
 			},
 			{
 				Name:        "no_emojis",
 				Description: "No emojis in code or logs",
-				Validator:   validateNoEmojis,
+				Validator:   services.ValidateNoEmojis,
 			},
 		},
 	}
@@ -73,63 +74,7 @@ func (e *ComplianceEnforcer) EnforceCompliance(agentID, code string) error {
 	return nil
 }
 
-// validateNoHardcodedValues checks for hardcoded IP addresses.
-// Allows standard IPs: 0.0.0.0, 127.0.0.1, 255.255.255.255
-func validateNoHardcodedValues(code string) error {
-	// Check for hardcoded IPs (IPv4)
-	ipv4Pattern := regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
-	if matches := ipv4Pattern.FindAllString(code, -1); len(matches) > 0 {
-		// Filter out allowed patterns (e.g., 0.0.0.0, 127.0.0.1 in specific contexts)
-		for _, match := range matches {
-			if match != "0.0.0.0" && match != "127.0.0.1" && match != "255.255.255.255" {
-				return fmt.Errorf("hardcoded IP address found: %s", match)
-			}
-		}
-	}
-
-	return nil
-}
-
-// validateInputValidation ensures functions validate their inputs.
-// Checks for presence of validation patterns in code with function definitions.
-func validateInputValidation(code string) error {
-	// Check for function definitions without validation
-	funcPattern := regexp.MustCompile(`func\s+\w+\([^)]*\)\s*\{`)
-	if !regexp.MustCompile(`validator\.Validate|ValidateRequest|ValidateInput`).MatchString(code) {
-		if funcPattern.MatchString(code) {
-			return fmt.Errorf("functions must validate inputs")
-		}
-	}
-	return nil
-}
-
-// validateSQLParameterization prevents SQL injection by detecting string concatenation.
-// All SQL queries must use parameterized statements.
-func validateSQLParameterization(code string) error {
-	// Check for SQL string concatenation
-	if regexp.MustCompile(`fmt\.Sprintf.*SELECT|"SELECT.*\+.*"`).MatchString(code) {
-		return fmt.Errorf("SQL queries must use parameterization, not string concatenation")
-	}
-	return nil
-}
-
-// validateErrorHandling checks that errors are not ignored.
-// Detects pattern of error assignment without immediate handling.
-func validateErrorHandling(code string) error {
-	// Check for ignored errors
-	if regexp.MustCompile(`\s+err\s*:=.*\n\s*[^if]`).MatchString(code) {
-		return fmt.Errorf("errors must be handled, not ignored")
-	}
-	return nil
-}
-
-// validateNoEmojis prevents emojis in code per CLAUDE.md standards.
-// Checks common emoji unicode ranges.
-func validateNoEmojis(code string) error {
-	// Check for emoji unicode ranges
-	emojiPattern := regexp.MustCompile(`[\x{1F600}-\x{1F64F}\x{1F300}-\x{1F5FF}\x{1F680}-\x{1F6FF}\x{2600}-\x{26FF}\x{2700}-\x{27BF}]`)
-	if emojiPattern.MatchString(code) {
-		return fmt.Errorf("emojis are forbidden in code")
-	}
-	return nil
-}
+// The five rule validators moved to internal/gateway/services
+// (services.ValidateNoHardcodedValues / ValidateInputValidation /
+// ValidateSQLParameterization / ValidateErrorHandling / ValidateNoEmojis);
+// NewComplianceEnforcer references them as the rule Validator functions.
