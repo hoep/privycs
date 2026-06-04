@@ -13,6 +13,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 	qrcode "github.com/skip2/go-qrcode"
@@ -109,7 +110,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// 6. Insert WireGuard peer
-	peerName := fmt.Sprintf("connect-%s", sanitizeAgentID(req.Hostname))
+	peerName := fmt.Sprintf("connect-%s", services.SanitizeAgentID(req.Hostname))
 	allowedIPs := nextIP
 
 	var peerID int

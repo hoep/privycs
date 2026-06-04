@@ -16,6 +16,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -226,7 +227,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 6. Determine peer name and allowed IPs
-	peerName := fmt.Sprintf("connect-%s", sanitizeAgentID(req.Hostname))
+	peerName := fmt.Sprintf("connect-%s", services.SanitizeAgentID(req.Hostname))
 	allowedIPs := nextIP // e.g. "10.100.110.5/32"
 
 	// 7. Insert peer into database
