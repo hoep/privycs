@@ -1,12 +1,9 @@
 package main
 
-// Tests for ipsec_ppk_helpers.go -- both funcs 0%% -> 100%%.
+// Tests for ipsec_ppk_helpers.go's encryptForAgent.
 //
-// generateIPSecPPK mints a fresh 256-bit RFC 8784 PPK + identifier.
-// Cryptographically sensitive: the format ("ppk-" + 24-char hex
-// identifier, 64-char hex secret) is wire-protocol load-bearing (the
-// agent stores the raw hex and emits it via PPK_IDENTITY in the IKE
-// exchange).
+// (generateIPSecPPK moved to internal/gateway/services -- its crypto-contract
+// tests moved with it to services/ipsec_ppk_service_test.go.)
 //
 // encryptForAgent is a tiny wrapper around AgentKeyManager.EncryptKey
 // with a nil-guard. The agentID parameter is intentionally unused
@@ -16,81 +13,9 @@ package main
 // than a signature break.
 
 import (
-	"encoding/hex"
 	"strings"
 	"testing"
 )
-
-// ============================================================================
-// generateIPSecPPK -- crypto contract
-// ============================================================================
-
-// REGRESSION GUARD -- identifier format is "ppk-" + 24 hex chars
-// (12 bytes * 2). Wire-protocol contract; the agent expects this
-// exact prefix to route the PPK_IDENTITY notify. A refactor that
-// changed the prefix or length would silently break PPK negotiation
-// against existing peers.
-func TestGenerateIPSecPPK_IdentifierFormat(t *testing.T) {
-	t.Parallel()
-	id, _, err := generateIPSecPPK()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !strings.HasPrefix(id, "ppk-") {
-		t.Errorf("identifier %q missing 'ppk-' prefix", id)
-	}
-	hexBody := strings.TrimPrefix(id, "ppk-")
-	if len(hexBody) != 24 {
-		t.Errorf("identifier hex body = %d chars, want 24 (= 12 bytes)", len(hexBody))
-	}
-	if _, decodeErr := hex.DecodeString(hexBody); decodeErr != nil {
-		t.Errorf("identifier hex body is not valid hex: %v", decodeErr)
-	}
-}
-
-// REGRESSION GUARD -- secret is exactly 64 hex chars (= 256 bits).
-// RFC 8784 doesn't fix a length but our deployment standardised on
-// 256-bit. Catches a future bump-to-128/512 that would break
-// agent-side parsers expecting the fixed width.
-func TestGenerateIPSecPPK_SecretFormat(t *testing.T) {
-	t.Parallel()
-	_, secret, err := generateIPSecPPK()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(secret) != 64 {
-		t.Errorf("secret = %d hex chars, want 64 (= 256 bits)", len(secret))
-	}
-	if _, decodeErr := hex.DecodeString(secret); decodeErr != nil {
-		t.Errorf("secret is not valid hex: %v", decodeErr)
-	}
-	if strings.HasPrefix(secret, "0x") || strings.HasPrefix(secret, "0X") {
-		t.Errorf("secret must not carry 0x prefix (caller adds it): %q", secret)
-	}
-}
-
-// Entropy smoke -- 50 invocations all produce distinct identifiers
-// AND distinct secrets. Cheap insurance against a future broken
-// rand-source.
-func TestGenerateIPSecPPK_EntropyAcrossCalls(t *testing.T) {
-	t.Parallel()
-	seenIDs := make(map[string]struct{}, 50)
-	seenSecrets := make(map[string]struct{}, 50)
-	for i := 0; i < 50; i++ {
-		id, secret, err := generateIPSecPPK()
-		if err != nil {
-			t.Fatalf("iter %d: unexpected error: %v", i, err)
-		}
-		if _, dup := seenIDs[id]; dup {
-			t.Fatalf("iter %d: duplicate identifier %q -- entropy broken", i, id)
-		}
-		if _, dup := seenSecrets[secret]; dup {
-			t.Fatalf("iter %d: duplicate secret %q -- entropy broken", i, secret)
-		}
-		seenIDs[id] = struct{}{}
-		seenSecrets[secret] = struct{}{}
-	}
-}
 
 // ============================================================================
 // encryptForAgent -- nil-guard + happy path

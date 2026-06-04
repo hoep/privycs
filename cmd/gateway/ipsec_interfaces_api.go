@@ -1407,7 +1407,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 	// shares the same PPK material at IKE_AUTH time.
 	var ppkID, ppkSecretEncrypted *string
 	if req.PQSafe {
-		id, secretHex, err := generateIPSecPPK()
+		id, secretHex, err := services.GenerateIPSecPPK()
 		if err != nil {
 			return nil, fmt.Errorf("generate PPK: %w", err)
 		}
