@@ -49,3 +49,45 @@ func TestSanitizeChainName(t *testing.T) {
 		}
 	}
 }
+
+// Golden values captured from the original cmd/gateway sanitizeFilename before
+// extraction. RUNE-wise: empty -> "privycs-vpn"; multi-byte rune collapses to a
+// single '-'; space and any other unsafe rune -> '-'; [a-zA-Z0-9-_.] preserved.
+func TestSanitizeFilename(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"", "privycs-vpn"},                  // empty fallback
+		{"VPN Connection", "VPN-Connection"}, // space -> hyphen, case preserved
+		{"my.cert_name-1", "my.cert_name-1"}, // dot/underscore/hyphen preserved
+		{"a/b\\c:d*e", "a-b-c-d-e"},          // path/glob chars -> hyphen
+		{"café", "caf-"},                     // rune-wise: é is ONE rune -> ONE hyphen
+		{"  ", "--"},                         // each space -> hyphen
+		{"!!!", "---"},                       // each punct -> hyphen
+	}
+	for _, c := range cases {
+		if got := SanitizeFilename(c.in); got != c.want {
+			t.Errorf("SanitizeFilename(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// Golden values captured from the original cmd/gateway sanitizeCertName (==
+// sanitizeCertNameForPath) before extraction. BYTE-wise: empty -> "cert"; each
+// byte of a multi-byte rune becomes its own '_'; space and any other unsafe byte
+// -> '_'; [a-zA-Z0-9-_.] preserved. Contrast café below with the rune-wise
+// SanitizeFilename above -- this is the deliberate behavioral difference.
+func TestSanitizeCertName(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"", "cert"},                         // empty fallback
+		{"VPN Connection", "VPN_Connection"}, // space -> underscore
+		{"my.cert_name-1", "my.cert_name-1"}, // dot/underscore/hyphen preserved
+		{"a/b\\c:d*e", "a_b_c_d_e"},          // path/glob chars -> underscore
+		{"café", "caf__"},                    // byte-wise: é is TWO bytes -> TWO underscores
+		{"  ", "__"},                         // each space -> underscore
+		{"!!!", "___"},                       // each punct -> underscore
+	}
+	for _, c := range cases {
+		if got := SanitizeCertName(c.in); got != c.want {
+			t.Errorf("SanitizeCertName(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

@@ -406,7 +406,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	profileData = signMobileConfig(profileData)
 
 	// Send as downloadable file
-	filename := fmt.Sprintf("%s.mobileconfig", sanitizeFilename(data.ConnectionName))
+	filename := fmt.Sprintf("%s.mobileconfig", services.SanitizeFilename(data.ConnectionName))
 	w.Header().Set("Content-Type", "application/x-apple-aspen-config")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(profileData)))
@@ -539,7 +539,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	}
 
 	// Send as downloadable file
-	filename := fmt.Sprintf("%s.sswan", sanitizeFilename(data.ConnectionName))
+	filename := fmt.Sprintf("%s.sswan", services.SanitizeFilename(data.ConnectionName))
 	w.Header().Set("Content-Type", "application/vnd.strongswan.profile")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(profileData)))
@@ -610,7 +610,7 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 	}
 
 	// Send as downloadable .sh file
-	filename := fmt.Sprintf("%s-vpn-setup.sh", sanitizeFilename(data.ConnectionName))
+	filename := fmt.Sprintf("%s-vpn-setup.sh", services.SanitizeFilename(data.ConnectionName))
 	w.Header().Set("Content-Type", "application/x-shellscript")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
@@ -643,7 +643,7 @@ func (g *Gateway) HandleDownloadIPSecPKCS12(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Send as downloadable file with password in header
-	filename := fmt.Sprintf("%s.p12", sanitizeFilename(data.ConnectionName))
+	filename := fmt.Sprintf("%s.p12", services.SanitizeFilename(data.ConnectionName))
 	w.Header().Set("Content-Type", "application/x-pkcs12")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(p12Data)))
@@ -733,7 +733,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	}
 
 	// Send as downloadable .cmd file (polyglot batch + PowerShell)
-	filename := fmt.Sprintf("%s-vpn-setup.cmd", sanitizeFilename(data.ConnectionName))
+	filename := fmt.Sprintf("%s-vpn-setup.cmd", services.SanitizeFilename(data.ConnectionName))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
@@ -856,7 +856,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 	}
 
 	// Send as downloadable .cmd file
-	filename := fmt.Sprintf("%s-eap-vpn-setup.cmd", sanitizeFilename(iface.InterfaceName))
+	filename := fmt.Sprintf("%s-eap-vpn-setup.cmd", services.SanitizeFilename(iface.InterfaceName))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
@@ -968,26 +968,6 @@ func signMobileConfig(unsignedProfile []byte) []byte {
 // ============================================================================
 // HELPERS
 // ============================================================================
-
-// sanitizeFilename removes characters unsafe for filenames.
-func sanitizeFilename(name string) string {
-	if name == "" {
-		return "privycs-vpn"
-	}
-	// Replace unsafe characters with hyphens
-	replacer := func(r rune) rune {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
-			return r
-		}
-		return '-'
-	}
-
-	result := []rune{}
-	for _, r := range name {
-		result = append(result, replacer(r))
-	}
-	return string(result)
-}
 
 // nullStr converts sql.NullString to plain string.
 func nullStr(ns sql.NullString) string {

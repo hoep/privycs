@@ -969,7 +969,7 @@ func (g *Gateway) deployIPSecCAToAgent(agentID string, caID int, name, certPEM s
 		RequestID: uuid.New().String(),
 		Data: map[string]interface{}{
 			"type": "x509ca",
-			"name": sanitizeCertName(name),
+			"name": services.SanitizeCertName(name),
 			"data": certPEM,
 		},
 	}
@@ -989,7 +989,7 @@ func (g *Gateway) deployIPSecCertToAgent(agentID string, certID int, name, certP
 		return fmt.Errorf("agent %s not connected", agentID)
 	}
 
-	safeName := sanitizeCertName(name)
+	safeName := services.SanitizeCertName(name)
 
 	// Deploy certificate
 	certMsg := GatewayMessage{
@@ -1036,28 +1036,6 @@ func (g *Gateway) getAndIncrementCASerial(ctx context.Context, caID int) (int64,
 		return 0, fmt.Errorf("failed to increment CA serial: %w", err)
 	}
 	return serial, nil
-}
-
-// sanitizeCertName produces a safe filename component from a certificate name.
-func sanitizeCertName(name string) string {
-	safe := make([]byte, 0, len(name))
-	for _, c := range []byte(name) {
-		switch {
-		case c >= 'a' && c <= 'z',
-			c >= 'A' && c <= 'Z',
-			c >= '0' && c <= '9',
-			c == '-', c == '_', c == '.':
-			safe = append(safe, c)
-		case c == ' ':
-			safe = append(safe, '_')
-		default:
-			safe = append(safe, '_')
-		}
-	}
-	if len(safe) == 0 {
-		return "cert"
-	}
-	return string(safe)
 }
 
 // ============================================================================

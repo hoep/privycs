@@ -1645,7 +1645,7 @@ func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterfa
 	if iface.LocalCertID != nil {
 		certName, err := repo.GetCertificateCommonName(ctx, *iface.LocalCertID)
 		if err == nil && certName != "" {
-			localCerts = append(localCerts, sanitizeCertNameForPath(certName)+".pem")
+			localCerts = append(localCerts, services.SanitizeCertName(certName)+".pem")
 		} else if err != nil {
 			logger.Warning("Could not resolve cert name for local_cert_id=%d: %v", *iface.LocalCertID, err)
 		}
@@ -1655,35 +1655,13 @@ func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterfa
 	if iface.CAID != nil {
 		caName, err := repo.GetCertificateAuthorityName(ctx, *iface.CAID)
 		if err == nil && caName != "" {
-			caCerts = append(caCerts, sanitizeCertNameForPath(caName)+".pem")
+			caCerts = append(caCerts, services.SanitizeCertName(caName)+".pem")
 		} else if err != nil {
 			logger.Warning("Could not resolve CA name for ca_id=%d: %v", *iface.CAID, err)
 		}
 	}
 
 	return localCerts, caCerts
-}
-
-// sanitizeCertNameForPath produces a safe filename component.
-func sanitizeCertNameForPath(name string) string {
-	safe := make([]byte, 0, len(name))
-	for _, c := range []byte(name) {
-		switch {
-		case c >= 'a' && c <= 'z',
-			c >= 'A' && c <= 'Z',
-			c >= '0' && c <= '9',
-			c == '-', c == '_', c == '.':
-			safe = append(safe, c)
-		case c == ' ':
-			safe = append(safe, '_')
-		default:
-			safe = append(safe, '_')
-		}
-	}
-	if len(safe) == 0 {
-		return "cert"
-	}
-	return string(safe)
 }
 
 // autoProvisonIPSecPKI creates a CA, issues a server certificate, deploys both

@@ -78,7 +78,7 @@ import (
 func generateLinuxShellProfile(params services.MobileProfileParams) ([]byte, error) {
 	return services.GenerateLinuxShellProfile(services.LinuxProfileParams{
 		ConnectionName: params.ConnectionName,
-		ConnectionSafe: sanitizeFilename(params.ConnectionName),
+		ConnectionSafe: services.SanitizeFilename(params.ConnectionName),
 		RemoteAddress:  params.RemoteAddress,
 		RemoteID:       params.RemoteID,
 		LocalID:        params.LocalID,

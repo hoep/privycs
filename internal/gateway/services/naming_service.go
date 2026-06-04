@@ -52,3 +52,55 @@ func SanitizeChainName(userID string) string {
 
 	return sanitized
 }
+
+// SanitizeFilename normalizes a user-supplied name into a safe download-filename
+// component. Empty input falls back to "privycs-vpn". The transform is RUNE-wise:
+// it keeps [a-zA-Z0-9-_.] and maps every other rune -- including each multi-byte
+// UTF-8 rune as a single unit -- to '-' (so "café" -> "caf-"). Extracted verbatim
+// from cmd/gateway's ipsec_mobile_profiles_api.go.
+func SanitizeFilename(name string) string {
+	if name == "" {
+		return "privycs-vpn"
+	}
+	// Replace unsafe characters with hyphens
+	replacer := func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			return r
+		}
+		return '-'
+	}
+
+	result := []rune{}
+	for _, r := range name {
+		result = append(result, replacer(r))
+	}
+	return string(result)
+}
+
+// SanitizeCertName normalizes a certificate name into a safe filename component.
+// Empty input falls back to "cert". The transform is BYTE-wise: it keeps
+// [a-zA-Z0-9-_.] and maps ' ' and every other byte -- each byte of a multi-byte
+// UTF-8 rune individually -- to '_' (so "café" -> "caf__", two underscores).
+// Extracted verbatim from cmd/gateway's ipsec_pki_api.go (sanitizeCertName),
+// which was byte-identical to ipsec_interfaces_api.go's sanitizeCertNameForPath
+// -- the two duplicates are now this single implementation.
+func SanitizeCertName(name string) string {
+	safe := make([]byte, 0, len(name))
+	for _, c := range []byte(name) {
+		switch {
+		case c >= 'a' && c <= 'z',
+			c >= 'A' && c <= 'Z',
+			c >= '0' && c <= '9',
+			c == '-', c == '_', c == '.':
+			safe = append(safe, c)
+		case c == ' ':
+			safe = append(safe, '_')
+		default:
+			safe = append(safe, '_')
+		}
+	}
+	if len(safe) == 0 {
+		return "cert"
+	}
+	return string(safe)
+}
