@@ -102,3 +102,44 @@ func TestApplyExcludedNetworksToAllowedIPs_v6Split(t *testing.T) {
 		}
 	}
 }
+
+// Golden values captured from cmd/gateway's extractSubnetPrefix before
+// extraction. The prefix is ALWAYS the first three octets (the /24 prefix)
+// when the input has exactly four dot-parts -- independent of the actual mask
+// -- else empty. The "/16 -> 10.100." case in the original doc comment was
+// wrong; the real behavior ("/16 -> 10.100.110.") is pinned here.
+func TestExtractSubnetPrefix(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"10.100.110.254/24", "10.100.110."},
+		{"10.100.110.254/16", "10.100.110."}, // mask ignored: still first 3 octets
+		{"10.8.0.5", "10.8.0."},              // bare IP, no CIDR
+		{"192.168.1.1:8080", "192.168.1."},   // host:port: 4 dot-parts, port rides 4th
+		{"", ""},                             // empty
+		{"1.2.3", ""},                        // 3 parts -> empty
+		{"1.2.3.4.5", ""},                    // 5 parts -> empty
+	}
+	for _, c := range cases {
+		if got := ExtractSubnetPrefix(c.in); got != c.want {
+			t.Errorf("ExtractSubnetPrefix(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// Golden values captured from cmd/gateway's extractIPv6Prefix before extraction.
+// "::" wins (up to and including it); else up to and including the last colon;
+// else empty.
+func TestExtractIPv6Prefix(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"fd42:42:42::1/128", "fd42:42:42::"},
+		{"fd52:52:52::ffff:ffff:ffff:ffff/64", "fd52:52:52::"},
+		{"2001:db8:1:2:3:4:5:6/64", "2001:db8:1:2:3:4:5:"}, // no "::" -> last colon
+		{"fe80::1", "fe80::"},
+		{"nogroups", ""}, // no colon -> empty
+		{"", ""},
+	}
+	for _, c := range cases {
+		if got := ExtractIPv6Prefix(c.in); got != c.want {
+			t.Errorf("ExtractIPv6Prefix(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

@@ -244,3 +244,42 @@ func CalculateExcludedAllowedIPs(excludedNetworks []string) string {
 
 	return strings.Join(resultCIDRs, ", ")
 }
+
+// ExtractSubnetPrefix returns the IPv4 "first three octets + trailing dot" of a
+// CIDR/IP/host:port string, e.g. "10.100.110.254/24" -> "10.100.110.". It splits
+// on '/' then '.', and ONLY returns a prefix when there are exactly four
+// dot-separated parts -- otherwise "". Extracted verbatim from cmd/gateway.
+//
+// NOTE: the behavior is always the /24 prefix (first three octets) regardless of
+// the actual mask -- "10.100.110.254/16" yields "10.100.110.", NOT "10.100.". The
+// re-home transform that uses this only ever deals with /24 overlay subnets, so
+// this is correct in context; the original doc comment claiming a /16 case was
+// inaccurate and is intentionally not carried over.
+func ExtractSubnetPrefix(cidr string) string {
+	// Strip CIDR suffix
+	ip := strings.Split(cidr, "/")[0]
+	parts := strings.Split(ip, ".")
+	if len(parts) == 4 {
+		// IPv4: return first 3 octets + dot (assumes /24)
+		return parts[0] + "." + parts[1] + "." + parts[2] + "."
+	}
+	return ""
+}
+
+// ExtractIPv6Prefix returns the IPv6 network prefix of a CIDR/IP string:
+// everything up to and including the "::" if present
+// ("fd42:42:42::1/128" -> "fd42:42:42::"), else up to and including the last
+// colon ("2001:db8:1:2:3:4:5:6/64" -> "2001:db8:1:2:3:4:5:"), else "".
+// Extracted verbatim from cmd/gateway.
+func ExtractIPv6Prefix(cidr string) string {
+	ip := strings.Split(cidr, "/")[0]
+	// Find the "::" and take everything up to and including it
+	if idx := strings.Index(ip, "::"); idx >= 0 {
+		return ip[:idx+2]
+	}
+	// No :: — take up to last colon
+	if idx := strings.LastIndex(ip, ":"); idx >= 0 {
+		return ip[:idx+1]
+	}
+	return ""
+}

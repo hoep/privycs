@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
@@ -496,8 +497,8 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 			srcAddr := srcAddrNS.String
 			if srcAddr != "" {
 				srcParts := strings.Split(srcAddr, ",")
-				oldV4Prefix := extractSubnetPrefix(strings.TrimSpace(srcParts[0]))
-				newV4Prefix := extractSubnetPrefix(req.AddressOverride)
+				oldV4Prefix := services.ExtractSubnetPrefix(strings.TrimSpace(srcParts[0]))
+				newV4Prefix := services.ExtractSubnetPrefix(req.AddressOverride)
 				if oldV4Prefix != "" && newV4Prefix != "" && oldV4Prefix != newV4Prefix {
 					// e.g. "10.100.110." -> "10.101.110." in iptables rules and routes
 					oldSubnetCIDR := oldV4Prefix + "0/24"
@@ -517,12 +518,12 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 				var oldV6Prefix, newV6Prefix string
 				for _, s := range srcParts {
 					if strings.Contains(strings.TrimSpace(s), ":") {
-						oldV6Prefix = extractIPv6Prefix(strings.TrimSpace(s))
+						oldV6Prefix = services.ExtractIPv6Prefix(strings.TrimSpace(s))
 						break
 					}
 				}
 				if req.IPv6AddressOverride != "" {
-					newV6Prefix = extractIPv6Prefix(req.IPv6AddressOverride)
+					newV6Prefix = services.ExtractIPv6Prefix(req.IPv6AddressOverride)
 				}
 				if oldV6Prefix != "" && newV6Prefix != "" && oldV6Prefix != newV6Prefix {
 					for _, col := range []string{"post_up", "post_down", "pre_down"} {
@@ -841,8 +842,8 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 			dstParts := strings.Split(address, ",")
 
 			// IPv4 remap
-			oldV4Prefix := extractSubnetPrefix(strings.TrimSpace(srcParts[0]))
-			newV4Prefix := extractSubnetPrefix(strings.TrimSpace(dstParts[0]))
+			oldV4Prefix := services.ExtractSubnetPrefix(strings.TrimSpace(srcParts[0]))
+			newV4Prefix := services.ExtractSubnetPrefix(strings.TrimSpace(dstParts[0]))
 			if oldV4Prefix != "" && newV4Prefix != "" && oldV4Prefix != newV4Prefix {
 				for i := range peers {
 					peers[i].AllowedIPs = strings.ReplaceAll(peers[i].AllowedIPs, oldV4Prefix, newV4Prefix)
@@ -854,13 +855,13 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 			var oldV6Prefix, newV6Prefix string
 			for _, s := range srcParts {
 				if strings.Contains(strings.TrimSpace(s), ":") {
-					oldV6Prefix = extractIPv6Prefix(strings.TrimSpace(s))
+					oldV6Prefix = services.ExtractIPv6Prefix(strings.TrimSpace(s))
 					break
 				}
 			}
 			for _, s := range dstParts {
 				if strings.Contains(strings.TrimSpace(s), ":") {
-					newV6Prefix = extractIPv6Prefix(strings.TrimSpace(s))
+					newV6Prefix = services.ExtractIPv6Prefix(strings.TrimSpace(s))
 					break
 				}
 			}
@@ -2552,8 +2553,8 @@ func (ms *MigrationService) remapClonedPeerSubnets(ctx context.Context, db *sql.
 
 	// Remap IPv4 subnet (host octet preserved via prefix REPLACE)
 	if len(srcAddresses) > 0 && len(newAddresses) > 0 {
-		oldSubnet := extractSubnetPrefix(strings.TrimSpace(srcAddresses[0]))
-		newSubnet := extractSubnetPrefix(strings.TrimSpace(newAddresses[0]))
+		oldSubnet := services.ExtractSubnetPrefix(strings.TrimSpace(srcAddresses[0]))
+		newSubnet := services.ExtractSubnetPrefix(strings.TrimSpace(newAddresses[0]))
 		if oldSubnet != "" && newSubnet != "" && oldSubnet != newSubnet {
 			_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
 				oldSubnet, newSubnet, targetInterfaceID)
@@ -2567,13 +2568,13 @@ func (ms *MigrationService) remapClonedPeerSubnets(ctx context.Context, db *sql.
 	var oldIPv6Prefix, newIPv6Prefix string
 	for _, addr := range srcAddresses {
 		if strings.Contains(strings.TrimSpace(addr), ":") {
-			oldIPv6Prefix = extractIPv6Prefix(strings.TrimSpace(addr))
+			oldIPv6Prefix = services.ExtractIPv6Prefix(strings.TrimSpace(addr))
 			break
 		}
 	}
 	for _, addr := range newAddresses {
 		if strings.Contains(strings.TrimSpace(addr), ":") {
-			newIPv6Prefix = extractIPv6Prefix(strings.TrimSpace(addr))
+			newIPv6Prefix = services.ExtractIPv6Prefix(strings.TrimSpace(addr))
 			break
 		}
 	}
@@ -2582,37 +2583,6 @@ func (ms *MigrationService) remapClonedPeerSubnets(ctx context.Context, db *sql.
 			oldIPv6Prefix, newIPv6Prefix, targetInterfaceID)
 		logger.Info("[MigrationService] Phase 2b: remapped IPv6 peer AllowedIPs: %s* -> %s*", oldIPv6Prefix, newIPv6Prefix)
 	}
-}
-
-// extractSubnetPrefix extracts the network prefix from a CIDR address.
-// For IPv4 /24: "10.100.110.254/24" -> "10.100.110."
-// For IPv4 /16: "10.100.110.254/16" -> "10.100."
-// For other masks, extracts up to the last dot before the host part.
-func extractSubnetPrefix(cidr string) string {
-	// Strip CIDR suffix
-	ip := strings.Split(cidr, "/")[0]
-	parts := strings.Split(ip, ".")
-	if len(parts) == 4 {
-		// IPv4: return first 3 octets + dot (assumes /24)
-		return parts[0] + "." + parts[1] + "." + parts[2] + "."
-	}
-	return ""
-}
-
-// extractIPv6Prefix extracts the IPv6 network prefix from a CIDR address.
-// "fd42:42:42::1/128" -> "fd42:42:42::"
-// "fd52:52:52::ffff:ffff:ffff:ffff/64" -> "fd52:52:52::"
-func extractIPv6Prefix(cidr string) string {
-	ip := strings.Split(cidr, "/")[0]
-	// Find the "::" and take everything up to and including it
-	if idx := strings.Index(ip, "::"); idx >= 0 {
-		return ip[:idx+2]
-	}
-	// No :: — take up to last colon
-	if idx := strings.LastIndex(ip, ":"); idx >= 0 {
-		return ip[:idx+1]
-	}
-	return ""
 }
 
 // prefixReplace re-homes one address column in place: every value under
@@ -2648,14 +2618,14 @@ func (ms *MigrationService) rehomeOpenVPNClone(ctx context.Context, db *sql.DB, 
 		req.InterfaceID).Scan(&srcV4, &srcV6)
 
 	if req.AddressOverride != "" {
-		oldP, newP := extractSubnetPrefix(srcV4.String), extractSubnetPrefix(req.AddressOverride)
+		oldP, newP := services.ExtractSubnetPrefix(srcV4.String), services.ExtractSubnetPrefix(req.AddressOverride)
 		prefixReplace(ctx, db, "openvpn_interfaces", "server_network", "id", targetInterfaceID, oldP, newP, "")
 		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip", "interface_id", targetInterfaceID, oldP, newP, "inet")
 		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] OpenVPN clone %d: re-homed IPv4 %s* -> %s*", targetInterfaceID, oldP, newP)
 	}
 	if req.IPv6AddressOverride != "" {
-		oldP, newP := extractIPv6Prefix(srcV6.String), extractIPv6Prefix(req.IPv6AddressOverride)
+		oldP, newP := services.ExtractIPv6Prefix(srcV6.String), services.ExtractIPv6Prefix(req.IPv6AddressOverride)
 		prefixReplace(ctx, db, "openvpn_interfaces", "server_network_ipv6", "id", targetInterfaceID, oldP, newP, "")
 		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP, "inet")
 		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP, "")
@@ -2675,13 +2645,13 @@ func (ms *MigrationService) rehomeIPSecClone(ctx context.Context, db *sql.DB, re
 		req.InterfaceID).Scan(&srcV4, &srcV6)
 
 	if req.AddressOverride != "" {
-		oldP, newP := extractSubnetPrefix(srcV4.String), extractSubnetPrefix(req.AddressOverride)
+		oldP, newP := services.ExtractSubnetPrefix(srcV4.String), services.ExtractSubnetPrefix(req.AddressOverride)
 		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool", "id", targetInterfaceID, oldP, newP, "cidr")
 		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] IPSec clone %d: re-homed IPv4 %s* -> %s*", targetInterfaceID, oldP, newP)
 	}
 	if req.IPv6AddressOverride != "" {
-		oldP, newP := extractIPv6Prefix(srcV6.String), extractIPv6Prefix(req.IPv6AddressOverride)
+		oldP, newP := services.ExtractIPv6Prefix(srcV6.String), services.ExtractIPv6Prefix(req.IPv6AddressOverride)
 		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool_ipv6", "id", targetInterfaceID, oldP, newP, "cidr")
 		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] IPSec clone %d: re-homed IPv6 %s* -> %s*", targetInterfaceID, oldP, newP)

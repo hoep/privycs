@@ -84,10 +84,10 @@ func reHomePeerIPsToInterface(peerIPs []string, interfaceAddress, peerName strin
 		a = strings.TrimSpace(a)
 		if strings.Contains(a, ":") {
 			if ifV6Prefix == "" {
-				ifV6Prefix = extractIPv6Prefix(a)
+				ifV6Prefix = services.ExtractIPv6Prefix(a)
 			}
 		} else if ifV4Prefix == "" {
-			ifV4Prefix = extractSubnetPrefix(a)
+			ifV4Prefix = services.ExtractSubnetPrefix(a)
 		}
 	}
 	out := make([]string, 0, len(peerIPs))
@@ -95,13 +95,13 @@ func reHomePeerIPsToInterface(peerIPs []string, interfaceAddress, peerName strin
 		fixed := ip
 		if strings.Contains(ip, ":") {
 			if ifV6Prefix != "" {
-				if op := extractIPv6Prefix(ip); op != "" && op != ifV6Prefix {
+				if op := services.ExtractIPv6Prefix(ip); op != "" && op != ifV6Prefix {
 					fixed = strings.Replace(ip, op, ifV6Prefix, 1)
 					logger.Warning("[ClientConfig] re-homed stranded IPv6 peer addr for %s: %s -> %s", peerName, ip, fixed)
 				}
 			}
 		} else if ifV4Prefix != "" {
-			if op := extractSubnetPrefix(ip); op != "" && op != ifV4Prefix {
+			if op := services.ExtractSubnetPrefix(ip); op != "" && op != ifV4Prefix {
 				fixed = strings.Replace(ip, op, ifV4Prefix, 1)
 				logger.Warning("[ClientConfig] re-homed stranded IPv4 peer addr for %s: %s -> %s", peerName, ip, fixed)
 			}
