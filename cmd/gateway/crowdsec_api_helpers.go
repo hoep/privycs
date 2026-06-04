@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -30,9 +32,9 @@ func parseTimeRangeFromQuery(r *http.Request) timeRangeConfig {
 	var interval string
 
 	if rangeParam != "" {
-		from, interval = parsePredefinedRange(rangeParam, to)
+		from, interval = services.ParsePredefinedRange(rangeParam, to)
 	} else {
-		from, interval = parseCustomRange(fromStr, toStr, to)
+		from, interval = services.ParseCustomRange(fromStr, toStr, to)
 	}
 
 	return timeRangeConfig{
@@ -42,42 +44,8 @@ func parseTimeRangeFromQuery(r *http.Request) timeRangeConfig {
 	}
 }
 
-// parsePredefinedRange converts predefined range strings to time values
-func parsePredefinedRange(rangeParam string, to time.Time) (time.Time, string) {
-	switch rangeParam {
-	case "1h":
-		return to.Add(-1 * time.Hour), "1h"
-	case "1d":
-		return to.Add(-24 * time.Hour), "1d"
-	case "1W":
-		return to.Add(-7 * 24 * time.Hour), "1W"
-	case "1M":
-		return to.Add(-30 * 24 * time.Hour), "1M"
-	case "1Y":
-		return to.Add(-365 * 24 * time.Hour), "1Y"
-	default:
-		return to.Add(-24 * time.Hour), "1d"
-	}
-}
-
-// parseCustomRange parses custom from/to timestamps or defaults to 24h
-func parseCustomRange(fromStr, toStr string, to time.Time) (time.Time, string) {
-	from := to.Add(-24 * time.Hour)
-	interval := "1d"
-
-	if fromStr != "" {
-		if t, err := time.Parse(time.RFC3339, fromStr); err == nil {
-			from = t
-		}
-	}
-	if toStr != "" {
-		if t, err := time.Parse(time.RFC3339, toStr); err == nil {
-			to = t
-		}
-	}
-
-	return from, interval
-}
+// parsePredefinedRange / parseCustomRange moved to internal/gateway/services
+// (crowdsec_timerange_service.go).
 
 // banDurationConfig holds calculated duration and expiration for a ban
 type banDurationConfig struct {
