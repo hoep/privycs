@@ -31,3 +31,25 @@ func TestBuildIPSecClientCertSANs(t *testing.T) {
 		})
 	}
 }
+
+// Golden values captured from cmd/gateway's extractCNFromDN before extraction.
+// Pins: first-CN-wins, case-insensitive CN key, inner+outer trimming, and the
+// no-CN / empty-value -> "" cases.
+func TestExtractCNFromDN(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"CN=alice", "alice"},
+		{"C=US, O=Privycs, CN=bob.vpn", "bob.vpn"},
+		{"cn=lowercase", "lowercase"},   // case-insensitive CN key
+		{"  CN=  spaced  ", "spaced"},   // outer + inner trim
+		{"O=NoCN", ""},                  // no CN component
+		{"", ""},                        // empty DN
+		{"CN=", ""},                     // empty CN value
+		{"CN=first,CN=second", "first"}, // first match wins
+		{"emailAddress=x@y.z,CN=carol", "carol"},
+	}
+	for _, c := range cases {
+		if got := ExtractCNFromDN(c.in); got != c.want {
+			t.Errorf("ExtractCNFromDN(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

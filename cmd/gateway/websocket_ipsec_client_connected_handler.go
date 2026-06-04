@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -112,7 +113,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		// But the DB stores the email SAN as remote_id, e.g.:
 		//   "workstation-shielded@privycs.com"
 		// Extract the CN from the DN and match via the certificate table.
-		cn := extractCNFromDN(remoteID)
+		cn := services.ExtractCNFromDN(remoteID)
 		if cn != "" {
 			err = ipsecRepo.FindConnectionByCertCNRow(ctx, interfaceLookupName, agent.ID, cn).Scan(
 				&connectionID, &interfaceID, &interfaceRole,
@@ -315,7 +316,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 	if err == sql.ErrNoRows && remoteID != "" {
 		// Strategy 2b: Match by certificate CN extracted from DN.
 		// See connect handler for full explanation.
-		cn := extractCNFromDN(remoteID)
+		cn := services.ExtractCNFromDN(remoteID)
 		if cn != "" {
 			err = ipsecRepo.FindConnectionForDisconnectByCertCNRow(ctx, interfaceLookupName, agent.ID, cn).Scan(
 				&connectionID, &storedVIP,
@@ -809,23 +810,6 @@ func (g *Gateway) logIPSecAutoRoutingEvent(ctx context.Context, agentID string, 
 	if err != nil {
 		logger.Error("Failed to log IPSec auto-routing event: %v", err)
 	}
-}
-
-// extractCNFromDN extracts the Common Name from an X.509 Distinguished Name string.
-// Examples:
-//
-//	"O=Privycs, CN=workstation-shielded"  -> "workstation-shielded"
-//	"CN=my-client"                           -> "my-client"
-//	"C=AT, O=Privycs, CN=server"            -> "server"
-//	"not-a-dn"                               -> ""
-func extractCNFromDN(dn string) string {
-	for _, part := range strings.Split(dn, ",") {
-		part = strings.TrimSpace(part)
-		if strings.HasPrefix(part, "CN=") || strings.HasPrefix(part, "cn=") {
-			return strings.TrimSpace(part[3:])
-		}
-	}
-	return ""
 }
 
 // storeIPSecConnectionEvent stores an event in the ipsec_connection_events audit table
