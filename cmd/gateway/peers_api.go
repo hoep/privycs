@@ -129,12 +129,11 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		// which mirror the address column and are NOT what the client sees.
 		// Excluded networks (peer_bypass_networks) are NOT subtracted here for
 		// per-row efficiency; download the .conf for the precise final value.
-		clientAllowedIPs := ComputeWGClientAllowedIPsBase(
+		clientAllowedIPs := services.ComputeWGClientAllowedIPsBase(
 			peerType,
 			interfaceRole == "overlay_clients",
 			serverNetworks.String,
-			interfaceAddress,
-		)
+			interfaceAddress)
 
 		peer := map[string]interface{}{
 			"id":                   id,
@@ -286,12 +285,11 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	clientAllowedIPs := ComputeWGClientAllowedIPsBase(
+	clientAllowedIPs := services.ComputeWGClientAllowedIPsBase(
 		peerType,
 		interfaceRole == "overlay_clients",
 		serverNetworks.String,
-		interfaceAddress,
-	)
+		interfaceAddress)
 
 	peer := map[string]interface{}{
 		"id": id, "peer_name": peerName, "peer_type": peerType,

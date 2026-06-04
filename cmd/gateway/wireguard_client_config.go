@@ -281,7 +281,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	if interfaceAddress != nil {
 		ifAddr = *interfaceAddress
 	}
-	config.AllowedIPs = ComputeWGClientAllowedIPsBase(config.PeerType, isOverlayClient, serverNetworksField, ifAddr)
+	config.AllowedIPs = services.ComputeWGClientAllowedIPsBase(config.PeerType, isOverlayClient, serverNetworksField, ifAddr)
 	if config.PeerType == "router" && config.AllowedIPs != "" && config.ServerNetworks == "" {
 		// Router fallback case: when ComputeWGClientAllowedIPsBase derives
 		// AllowedIPs from interfaceAddress (because server_networks was empty),
