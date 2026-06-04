@@ -868,7 +868,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 // ============================================================================
 
 // buildSignedMacOSMobileConfig generates a .mobileconfig from the same
-// MobileProfileParams the iOS endpoint uses, then signs it with the
+// services.MobileProfileParams the iOS endpoint uses, then signs it with the
 // gateway's S/MIME signing cert. The Apple IKE stack on macOS treats
 // the iOS-shape .mobileconfig the same way it treats one downloaded
 // to an iPhone — fields specific to one platform (iOS-only Cloud
@@ -885,7 +885,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 // in that case we treat the result as "not signed, don't embed" so
 // the client-side fallback path still kicks in instead of installing
 // an unsigned profile on the macOS-Pro user.
-func buildSignedMacOSMobileConfig(params MobileProfileParams, caCommonName string) ([]byte, error) {
+func buildSignedMacOSMobileConfig(params services.MobileProfileParams, caCommonName string) ([]byte, error) {
 	// PayloadScope = System makes macOS install the profile at
 	// system scope. Without this it lands at user scope, which on
 	// Sonoma+ means the VPN payload does NOT get a scutil --nc

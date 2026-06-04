@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // These tests cover the dual-stack split-tunnel exclude fix across the
@@ -12,8 +14,8 @@ import (
 // IPv6 excluded networks were silently tunnelled. Assertions are made on
 // the generated profile text -- the contract a client actually consumes.
 
-func baseExcludeParams() MobileProfileParams {
-	return MobileProfileParams{
+func baseExcludeParams() services.MobileProfileParams {
+	return services.MobileProfileParams{
 		ConnectionName:     "unit-excl",
 		ProfileDisplayName: "Unit Excl",
 		RemoteAddress:      "vpn.example.test",
