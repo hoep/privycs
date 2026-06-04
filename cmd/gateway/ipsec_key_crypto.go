@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 	"database/sql"
-	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -25,12 +25,8 @@ import (
 // (no agent rollout).
 //
 // decryptIPSecKey is tolerant of not-yet-migrated rows: a value that still
-// looks like PEM is passed through unchanged, so the code can go live before
-// the in-place data migration has run.
-
-func ipsecLooksLikePEM(s string) bool {
-	return strings.HasPrefix(strings.TrimSpace(s), "-----BEGIN")
-}
+// looks like PEM (services.LooksLikePEM) is passed through unchanged, so the
+// code can go live before the in-place data migration has run.
 
 // encryptIPSecKey envelopes a plaintext PEM key for the given agent. Empty
 // input (PSK-only interfaces have no key) stays empty.
@@ -48,7 +44,7 @@ func (g *Gateway) decryptIPSecKey(agentID, stored string) (string, error) {
 	if stored == "" {
 		return "", nil
 	}
-	if ipsecLooksLikePEM(stored) {
+	if services.LooksLikePEM(stored) {
 		return stored, nil
 	}
 	if agentID == "" {
@@ -106,7 +102,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 		}
 		_ = rows.Close()
 		for _, x := range list {
-			if x.key == "" || !ipsecLooksLikePEM(x.key) {
+			if x.key == "" || !services.LooksLikePEM(x.key) {
 				continue
 			}
 			enc, e := g.encryptIPSecKey(x.agent, x.key)
@@ -131,7 +127,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 		}
 		_ = rows.Close()
 		for _, x := range list {
-			if x.key == "" || !ipsecLooksLikePEM(x.key) {
+			if x.key == "" || !services.LooksLikePEM(x.key) {
 				continue
 			}
 			enc, e := g.encryptIPSecKey(x.agent, x.key)

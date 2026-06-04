@@ -1,6 +1,6 @@
 package main
 
-import "strings"
+import "github.com/hoep/privycs/internal/gateway/services"
 
 // ============================================================================
 // KEY MATERIAL — TOLERANT ACCESSORS
@@ -26,12 +26,6 @@ import "strings"
 // for those the accessor tries to decrypt and, on failure, treats the
 // value as already-plaintext (the established try/fallback pattern).
 
-// looksLikePlaintextPEM reports whether s is plaintext PEM key material
-// — which can never be a valid agent-key envelope.
-func looksLikePlaintextPEM(s string) bool {
-	return strings.HasPrefix(strings.TrimSpace(s), "-----BEGIN")
-}
-
 // decryptKeyMaterial returns usable key material from a stored
 // "*_encrypted" value. Plaintext PEM and empty values pass through; an
 // agent-key or master-key envelope is decrypted; a non-PEM value that
@@ -45,7 +39,7 @@ func (g *Gateway) decryptKeyMaterial(agentID, stored string) string {
 // that hold an *AgentKeyManager but not a *Gateway (e.g. config generators)
 // can use the same tolerant accessor. Nil-receiver-safe.
 func (km *AgentKeyManager) decryptKeyMaterial(agentID, stored string) string {
-	if stored == "" || looksLikePlaintextPEM(stored) || km == nil {
+	if stored == "" || services.LooksLikePEM(stored) || km == nil {
 		return stored
 	}
 	// Master-key envelope first: needs no DB access (the common case for
@@ -72,7 +66,7 @@ func (km *AgentKeyManager) decryptKeyMaterial(agentID, stored string) string {
 // returned unchanged — a plaintext secret is agent-independent, so a
 // verbatim copy is correct. Never errors.
 func (g *Gateway) reEncryptKeyMaterial(srcAgentID, tgtAgentID, stored string) string {
-	if stored == "" || looksLikePlaintextPEM(stored) || g.agentKeyManager == nil {
+	if stored == "" || services.LooksLikePEM(stored) || g.agentKeyManager == nil {
 		return stored
 	}
 	if re, err := g.agentKeyManager.ReEncryptForAgent(srcAgentID, tgtAgentID, stored); err == nil {
