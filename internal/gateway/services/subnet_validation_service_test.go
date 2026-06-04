@@ -1,20 +1,20 @@
-package main
+package services
 
-// Tests for subnet_validation.go -- the 6 pure (non-Gateway-bound)
+// Tests for subnet_validation_service.go (extracted from cmd/gateway) -- the 6 pure (non-Gateway-bound)
 // funcs were at 0%%. Skipped: the 5 (g *Gateway) validate*/check*
 // methods that hit the DB (need real connection + agent_configurations
 // rows).
 // Covered:
-//   - subnetsOverlap (the heart of cross-protocol VPN subnet collision
+//   - SubnetsOverlap (the heart of cross-protocol VPN subnet collision
 //     detection; pinned IPv4-only, IPv6-only, mixed family, host-form
 //     normalisation, malformed inputs).
-//   - decodeJSONStringSlice (thin json.Unmarshal wrapper -- happy +
+//   - DecodeJSONStringSlice (thin json.Unmarshal wrapper -- happy +
 //     malformed cases).
-//   - validateSubnetNotLocal (gateway-local interface overlap defence;
+//   - ValidateSubnetNotLocal (gateway-local interface overlap defence;
 //     pinned empty-input, malformed-CIDR, best-effort skip on system
 //     errors, and the actual overlap detection against the host's
 //     interface addresses).
-//   - splitAndTrim / splitComma / trimSpace -- custom string utilities
+//   - SplitAndTrim / splitComma / trimSpace -- custom string utilities
 //     used to avoid importing strings.Split everywhere.
 
 import (
@@ -25,7 +25,7 @@ import (
 )
 
 // ============================================================================
-// subnetsOverlap -- the core collision detector
+// SubnetsOverlap -- the core collision detector
 // ============================================================================
 
 func TestSubnetsOverlap(t *testing.T) {
@@ -59,21 +59,21 @@ func TestSubnetsOverlap(t *testing.T) {
 		{"", "", false},
 	}
 	for _, c := range cases {
-		got := subnetsOverlap(c.a, c.b)
+		got := SubnetsOverlap(c.a, c.b)
 		if got != c.want {
-			t.Errorf("subnetsOverlap(%q,%q) = %v want %v", c.a, c.b, got, c.want)
+			t.Errorf("SubnetsOverlap(%q,%q) = %v want %v", c.a, c.b, got, c.want)
 		}
 	}
 }
 
 // ============================================================================
-// decodeJSONStringSlice
+// DecodeJSONStringSlice
 // ============================================================================
 
 func TestDecodeJSONStringSlice_Happy(t *testing.T) {
 	t.Parallel()
 	var out []string
-	if err := decodeJSONStringSlice(`["a","b","c"]`, &out); err != nil {
+	if err := DecodeJSONStringSlice(`["a","b","c"]`, &out); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"a", "b", "c"}
@@ -85,7 +85,7 @@ func TestDecodeJSONStringSlice_Happy(t *testing.T) {
 func TestDecodeJSONStringSlice_Empty(t *testing.T) {
 	t.Parallel()
 	var out []string
-	if err := decodeJSONStringSlice(`[]`, &out); err != nil {
+	if err := DecodeJSONStringSlice(`[]`, &out); err != nil {
 		t.Fatal(err)
 	}
 	if len(out) != 0 {
@@ -98,18 +98,18 @@ func TestDecodeJSONStringSlice_Malformed(t *testing.T) {
 	var out []string
 	// CONTRACT PIN: malformed JSON returns the error (caller downgrades
 	// to best-effort). This must NOT panic.
-	if err := decodeJSONStringSlice(`not-json`, &out); err == nil {
+	if err := DecodeJSONStringSlice(`not-json`, &out); err == nil {
 		t.Error("malformed JSON should return an error")
 	}
 }
 
 // ============================================================================
-// validateSubnetNotLocal
+// ValidateSubnetNotLocal
 // ============================================================================
 
 func TestValidateSubnetNotLocal_EmptyIsAllowed(t *testing.T) {
 	t.Parallel()
-	if err := validateSubnetNotLocal(""); err != nil {
+	if err := ValidateSubnetNotLocal(""); err != nil {
 		t.Errorf("empty subnet should be allowed (no check), got: %v", err)
 	}
 }
@@ -118,7 +118,7 @@ func TestValidateSubnetNotLocal_MalformedSurfacesNil(t *testing.T) {
 	t.Parallel()
 	// CONTRACT PIN: format errors surface elsewhere -- here we return
 	// nil because subnet-format validation is a different concern.
-	if err := validateSubnetNotLocal("not-a-cidr"); err != nil {
+	if err := ValidateSubnetNotLocal("not-a-cidr"); err != nil {
 		t.Errorf("malformed CIDR should NOT error (format checked elsewhere), got: %v", err)
 	}
 }
@@ -127,7 +127,7 @@ func TestValidateSubnetNotLocal_NonOverlappingIsAllowed(t *testing.T) {
 	t.Parallel()
 	// Use a documentation-only CIDR (RFC 5737) that should never overlap
 	// with a real test host's interfaces.
-	if err := validateSubnetNotLocal("203.0.113.0/24"); err != nil {
+	if err := ValidateSubnetNotLocal("203.0.113.0/24"); err != nil {
 		t.Errorf("documentation CIDR should not overlap local, got: %v", err)
 	}
 }
@@ -160,7 +160,7 @@ func TestValidateSubnetNotLocal_OverlapDetected(t *testing.T) {
 	if pickedCIDR == "" {
 		t.Skip("no usable non-loopback IPv4 interface address")
 	}
-	err = validateSubnetNotLocal(pickedCIDR)
+	err = ValidateSubnetNotLocal(pickedCIDR)
 	if err == nil {
 		t.Errorf("subnet %q overlaps a local interface -- should have errored", pickedCIDR)
 	}
@@ -170,7 +170,7 @@ func TestValidateSubnetNotLocal_OverlapDetected(t *testing.T) {
 }
 
 // ============================================================================
-// splitComma + trimSpace + splitAndTrim
+// splitComma + trimSpace + SplitAndTrim
 // ============================================================================
 
 func TestSplitComma(t *testing.T) {
@@ -186,7 +186,7 @@ func TestSplitComma(t *testing.T) {
 		{"a,", []string{"a"}},
 		// Leading comma yields an empty leading element (current behavior pin).
 		{",b", []string{"", "b"}},
-		// Whitespace is NOT trimmed by splitComma -- that's splitAndTrim's job.
+		// Whitespace is NOT trimmed by splitComma -- that's SplitAndTrim's job.
 		{"a, b ,c", []string{"a", " b ", "c"}},
 	}
 	for _, c := range cases {
@@ -241,9 +241,9 @@ func TestSplitAndTrim(t *testing.T) {
 		{"   ,   ,   ", []string{}},
 	}
 	for _, c := range cases {
-		got := splitAndTrim(c.in)
+		got := SplitAndTrim(c.in)
 		if !reflect.DeepEqual(got, c.want) {
-			t.Errorf("splitAndTrim(%q) = %+v want %+v", c.in, got, c.want)
+			t.Errorf("SplitAndTrim(%q) = %+v want %+v", c.in, got, c.want)
 		}
 	}
 }

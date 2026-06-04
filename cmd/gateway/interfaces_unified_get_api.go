@@ -9,6 +9,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -136,10 +137,10 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			// address / dns are stored as comma-separated strings in the DB
 			// and exposed to the frontend as arrays.
 			if address.String != "" {
-				iface.Address = splitAndTrim(address.String)
+				iface.Address = services.SplitAndTrim(address.String)
 			}
 			if dns.String != "" {
-				iface.DNS = splitAndTrim(dns.String)
+				iface.DNS = services.SplitAndTrim(dns.String)
 			}
 			if mtu.Valid {
 				iface.MTU = mtu.Int64

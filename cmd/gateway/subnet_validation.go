@@ -3,10 +3,10 @@ package main
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"net"
 
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -79,8 +79,8 @@ func (g *Gateway) checkSubnetAgainstWireguard(ctx context.Context, agentID, prot
 		if rows.Scan(&addr) != nil {
 			continue
 		}
-		for _, a := range splitAndTrim(addr) {
-			if subnetsOverlap(a, subnet) {
+		for _, a := range services.SplitAndTrim(addr) {
+			if services.SubnetsOverlap(a, subnet) {
 				logger.Warning("Subnet %s overlaps with WireGuard interface address %s on agent %s", subnet, a, agentID)
 				return fmt.Errorf("subnet %s overlaps with an existing WireGuard interface (%s) on this agent", subnet, a)
 			}
@@ -116,7 +116,7 @@ func (g *Gateway) checkSubnetAgainstOpenvpn(ctx context.Context, agentID, protoc
 		if rows.Scan(&otherID, &other) != nil {
 			continue
 		}
-		if subnetsOverlap(other, subnet) {
+		if services.SubnetsOverlap(other, subnet) {
 			logger.Warning("Subnet %s overlaps with OpenVPN interface %d (%s) on agent %s", subnet, otherID, other, agentID)
 			return fmt.Errorf("subnet %s overlaps with an existing OpenVPN interface (%s) on this agent", subnet, other)
 		}
@@ -151,7 +151,7 @@ func (g *Gateway) checkSubnetAgainstIpsec(ctx context.Context, agentID, protocol
 		if rows.Scan(&otherID, &other) != nil {
 			continue
 		}
-		if subnetsOverlap(other, subnet) {
+		if services.SubnetsOverlap(other, subnet) {
 			logger.Warning("Subnet %s overlaps with IPSec interface %d (%s) on agent %s", subnet, otherID, other, agentID)
 			return fmt.Errorf("subnet %s overlaps with an existing IPSec interface (%s) on this agent", subnet, other)
 		}
@@ -159,27 +159,9 @@ func (g *Gateway) checkSubnetAgainstIpsec(ctx context.Context, agentID, protocol
 	return nil
 }
 
-// subnetsOverlap returns true if two CIDRs share any common address.
-// Handles IPv4 and IPv6; handles all storage variants (network form
-// 10.0.0.0/24, gateway-IP form 10.0.0.254/24, or any host-in-range form).
-// Both inputs are masked down to their network before comparison, so
-// 10.100.130.254/24 and 10.100.130.0/24 are correctly identified as the
-// same subnet.
-func subnetsOverlap(a, b string) bool {
-	_, netA, errA := net.ParseCIDR(a)
-	_, netB, errB := net.ParseCIDR(b)
-	if errA != nil || errB != nil {
-		return false
-	}
-	// Different address families never overlap.
-	if (netA.IP.To4() == nil) != (netB.IP.To4() == nil) {
-		return false
-	}
-	// Overlap if either network contains the other's starting address.
-	return netA.Contains(netB.IP) || netB.Contains(netA.IP)
-}
+// subnetsOverlap moved to internal/gateway/services.SubnetsOverlap
 
-// validateSubnetNotLocalForAgent extends validateSubnetNotLocal with a
+// validateSubnetNotLocalForAgent extends services.ValidateSubnetNotLocal with a
 // query against agent_configurations.local_subnets — the non-VPN
 // interface CIDRs the agent reports at registration. Catches the case
 // where the agent runs on a different network than the gateway and the
@@ -192,7 +174,7 @@ func subnetsOverlap(a, b string) bool {
 // flakiness.
 func (g *Gateway) validateSubnetNotLocalForAgent(ctx context.Context, agentID, subnet string) error {
 	// Gateway-local interfaces first — keeps the cheap check up front.
-	if err := validateSubnetNotLocal(subnet); err != nil {
+	if err := services.ValidateSubnetNotLocal(subnet); err != nil {
 		return err
 	}
 	if subnet == "" || agentID == "" || g.dbManager == nil {
@@ -216,7 +198,7 @@ func (g *Gateway) validateSubnetNotLocalForAgent(ctx context.Context, agentID, s
 		return nil
 	}
 	var subnets []string
-	if jerr := decodeJSONStringSlice(raw.String, &subnets); jerr != nil {
+	if jerr := services.DecodeJSONStringSlice(raw.String, &subnets); jerr != nil {
 		return nil
 	}
 	for _, s := range subnets {
@@ -234,89 +216,5 @@ func (g *Gateway) validateSubnetNotLocalForAgent(ctx context.Context, agentID, s
 	return nil
 }
 
-// decodeJSONStringSlice unwraps a JSONB-text column into a []string.
-// Tolerant of malformed values (returns error) since the caller
-// downgrades to best-effort.
-func decodeJSONStringSlice(s string, out *[]string) error {
-	return json.Unmarshal([]byte(s), out)
-}
-
-// validateSubnetNotLocal rejects a VPN subnet that overlaps with the
-// gateway's own interface addresses. This is a defensive check — OpenVPN
-// or WireGuard would fail to start on the agent side when a tunnel subnet
-// conflicts with a physical interface, but an early rejection in the API
-// produces a cleaner error for the user.
-//
-// Only checks the gateway process's own interfaces. For the agent-side
-// equivalent (which catches different-host overlaps), use
-// validateSubnetNotLocalForAgent — it wraps this one and adds a query
-// against agent_configurations.local_subnets.
-func validateSubnetNotLocal(subnet string) error {
-	if subnet == "" {
-		return nil
-	}
-	_, targetNet, err := net.ParseCIDR(subnet)
-	if err != nil {
-		return nil // format errors surface elsewhere
-	}
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		return nil // best-effort check
-	}
-	for _, a := range addrs {
-		ipNet, ok := a.(*net.IPNet)
-		if !ok {
-			continue
-		}
-		if ipNet.IP.IsLoopback() || ipNet.IP.IsLinkLocalUnicast() || ipNet.IP.IsLinkLocalMulticast() {
-			continue
-		}
-		if targetNet.Contains(ipNet.IP) || ipNet.Contains(targetNet.IP) {
-			return fmt.Errorf("subnet %s overlaps with local interface address %s — pick a non-overlapping private range", subnet, ipNet.String())
-		}
-	}
-	return nil
-}
-
-// splitAndTrim splits a comma-separated string and trims whitespace.
-func splitAndTrim(s string) []string {
-	if s == "" {
-		return nil
-	}
-	parts := make([]string, 0)
-	for _, p := range splitComma(s) {
-		trimmed := trimSpace(p)
-		if trimmed != "" {
-			parts = append(parts, trimmed)
-		}
-	}
-	return parts
-}
-
-func splitComma(s string) []string {
-	result := make([]string, 0)
-	current := ""
-	for _, c := range s {
-		if c == ',' {
-			result = append(result, current)
-			current = ""
-		} else {
-			current += string(c)
-		}
-	}
-	if current != "" {
-		result = append(result, current)
-	}
-	return result
-}
-
-func trimSpace(s string) string {
-	start, end := 0, len(s)-1
-	for start <= end && (s[start] == ' ' || s[start] == '\t') {
-		start++
-	}
-	for end >= start && (s[end] == ' ' || s[end] == '\t') {
-		end--
-	}
-	return s[start : end+1]
-}
+// decodeJSONStringSlice, validateSubnetNotLocal, splitAndTrim, splitComma and
+// trimSpace moved to internal/gateway/services (subnet_validation_service.go).
