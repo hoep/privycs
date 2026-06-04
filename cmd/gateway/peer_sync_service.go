@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -38,10 +39,10 @@ type PeerSyncRequest struct {
 }
 
 type PeerSyncResponse struct {
-	Status  string          `json:"status"` // synced | already_twin | ip_conflict | unsupported_protocol | deploy_failed | error
-	Applied bool            `json:"applied"`
-	Plan    []SyncFieldPlan `json:"plan,omitempty"`
-	Error   string          `json:"error,omitempty"`
+	Status  string                   `json:"status"` // synced | already_twin | ip_conflict | unsupported_protocol | deploy_failed | error
+	Applied bool                     `json:"applied"`
+	Plan    []services.SyncFieldPlan `json:"plan,omitempty"`
+	Error   string                   `json:"error,omitempty"`
 }
 
 // loadPeerBypassExcluded returns the peer's bypass and excluded network
@@ -120,18 +121,18 @@ func (g *Gateway) executePeerSync(ctx context.Context, req PeerSyncRequest) *Pee
 	tgtBypass, tgtExcluded := g.loadPeerBypassExcluded(ctx, db, req.TargetPeerID)
 
 	ifaceV4, ifaceV6 := splitIfaceAddr(tIface.Address)
-	baseShape := PeerSyncShape{
+	baseShape := services.PeerSyncShape{
 		AllowedIPs: strings.Split(base.AllowedIPs, ","), WgInterfaceIP: base.WgInterfaceIP,
 		PeerNetworks: base.PeerNetworks, ServerNetworks: base.ServerNetworks,
 		Bypass: baseBypass, Excluded: baseExcluded,
 	}
-	targetShape := PeerSyncShape{
+	targetShape := services.PeerSyncShape{
 		AllowedIPs: strings.Split(target.AllowedIPs, ","), WgInterfaceIP: target.WgInterfaceIP,
 		PeerNetworks: target.PeerNetworks, ServerNetworks: target.ServerNetworks,
 		Bypass: tgtBypass, Excluded: tgtExcluded,
 	}
 
-	plan := BuildPeerSyncPlan(baseShape, targetShape, ifaceV4, ifaceV6)
+	plan := services.BuildPeerSyncPlan(baseShape, targetShape, ifaceV4, ifaceV6)
 
 	// Metadata diff: peer_name (display name), peer_type (the client-type
 	// classification — the frontend's type label AND its derived device

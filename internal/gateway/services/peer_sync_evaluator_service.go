@@ -1,15 +1,17 @@
-package main
+package services
 
 import (
 	"sort"
 	"strings"
-
-	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // ============================================================================
 // PER-PEER DIGITAL-TWIN SYNC EVALUATOR (Phase 1)
 // ============================================================================
+//
+// Extracted verbatim from cmd/gateway/peer_sync_evaluator.go into the service
+// layer (the apply path in cmd/gateway/peer_sync_service.go now references
+// services.BuildPeerSyncPlan / services.PeerSyncShape / services.SyncFieldPlan).
 //
 // Pure, side-effect-free planner for the per-peer synchronizer. Given a
 // BASE peer shape and a TARGET peer shape (plus the target interface's
@@ -142,7 +144,7 @@ func firstHostV6(s []string, fallback string) string {
 // reHomeV4 builds the target's v4 VIP: target interface /24 prefix +
 // base host octet. Empty if either side lacks a usable v4.
 func reHomeV4(baseV4, targetIfaceV4 string) string {
-	prefix := services.ExtractSubnetPrefix(targetIfaceV4) // "10.101.114."
+	prefix := ExtractSubnetPrefix(targetIfaceV4) // "10.101.114."
 	parts := strings.Split(baseV4, ".")
 	if prefix == "" || len(parts) != 4 {
 		return ""
@@ -153,7 +155,7 @@ func reHomeV4(baseV4, targetIfaceV4 string) string {
 // reHomeV6 builds the target's v6 VIP: target interface ::-prefix +
 // base host suffix.
 func reHomeV6(baseV6, targetIfaceV6 string) string {
-	prefix := services.ExtractIPv6Prefix(targetIfaceV6) // "fd55:43:45::"
+	prefix := ExtractIPv6Prefix(targetIfaceV6) // "fd55:43:45::"
 	idx := strings.Index(baseV6, "::")
 	if prefix == "" || idx < 0 {
 		return ""
