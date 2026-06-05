@@ -342,68 +342,60 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 
 	// Merge request values with existing - the agent gets the FULL effective config,
 	// not just the delta. Without this, nil optional fields wipe out existing values.
-	effectivePoolAddrs := ptrToString(existing.VirtualIPPool)
-	if req.VirtualIPPool != nil {
-		effectivePoolAddrs = *req.VirtualIPPool
-	}
-	effectivePoolAddrsIPv6 := ptrToString(existing.VirtualIPPoolIPv6)
-	if req.VirtualIPPoolIPv6 != nil {
-		effectivePoolAddrsIPv6 = *req.VirtualIPPoolIPv6
-	} else if effectivePoolAddrsIPv6 == "" && effectivePoolAddrs != "" {
-		effectivePoolAddrsIPv6 = services.GenerateIPv6PoolFromIPv4(effectivePoolAddrs)
-	}
-	effectiveLocalID := ptrToString(existing.LocalID)
-	if req.LocalID != nil {
-		effectiveLocalID = *req.LocalID
-	}
-	effectiveRemoteID := ptrToString(existing.RemoteID)
-	if req.RemoteID != nil {
-		effectiveRemoteID = *req.RemoteID
-	}
-	effectiveDNS := existing.PushDNS
-	if len(req.PushDNS) > 0 {
-		effectiveDNS = req.PushDNS
-	}
-	effectiveIKEProposals := existing.IKEProposals
-	if len(req.IKEProposals) > 0 {
-		effectiveIKEProposals = req.IKEProposals
-	}
-	effectiveESPProposals := existing.ESPProposals
-	if len(req.ESPProposals) > 0 {
-		effectiveESPProposals = req.ESPProposals
-	}
-	effectiveIKELifetime := ptrToString(existing.IKELifetime)
-	if req.IKELifetime != nil {
-		effectiveIKELifetime = *req.IKELifetime
-	}
-	effectiveESPLifetime := ptrToString(existing.ESPLifetime)
-	if req.ESPLifetime != nil {
-		effectiveESPLifetime = *req.ESPLifetime
-	}
-	effectiveDPDDelay := ptrToString(existing.DPDDelay)
-	if req.DPDDelay != nil {
-		effectiveDPDDelay = *req.DPDDelay
-	}
-	effectiveDPDTimeout := ptrToString(existing.DPDTimeout)
-	if req.DPDTimeout != nil {
-		effectiveDPDTimeout = *req.DPDTimeout
-	}
-	effectiveLocalAddrs := existing.LocalAddrs
-	if len(req.LocalAddrs) > 0 {
-		effectiveLocalAddrs = req.LocalAddrs
-	}
-	effectiveRemoteAddrs := existing.RemoteAddrs
-	if len(req.RemoteAddrs) > 0 {
-		effectiveRemoteAddrs = req.RemoteAddrs
-	}
-	effectiveLocalTS := existing.LocalTS
-	if len(req.LocalTS) > 0 {
-		effectiveLocalTS = req.LocalTS
-	}
-	effectiveRemoteTS := existing.RemoteTS
-	if len(req.RemoteTS) > 0 {
-		effectiveRemoteTS = req.RemoteTS
-	}
+	// Pointer/slice keep-existing rules + the IPv6-pool auto-derive live in
+	// services.ComputeEffectiveIPSecConfig. The effectiveX locals below are kept so
+	// the downstream sanity check + agent command remain untouched.
+	eff := services.ComputeEffectiveIPSecConfig(
+		services.IPSecUpdateInput{
+			VirtualIPPool:     req.VirtualIPPool,
+			VirtualIPPoolIPv6: req.VirtualIPPoolIPv6,
+			LocalID:           req.LocalID,
+			RemoteID:          req.RemoteID,
+			IKELifetime:       req.IKELifetime,
+			ESPLifetime:       req.ESPLifetime,
+			DPDDelay:          req.DPDDelay,
+			DPDTimeout:        req.DPDTimeout,
+			PushDNS:           req.PushDNS,
+			IKEProposals:      req.IKEProposals,
+			ESPProposals:      req.ESPProposals,
+			LocalAddrs:        req.LocalAddrs,
+			RemoteAddrs:       req.RemoteAddrs,
+			LocalTS:           req.LocalTS,
+			RemoteTS:          req.RemoteTS,
+		},
+		services.IPSecExistingConfig{
+			VirtualIPPool:     existing.VirtualIPPool,
+			VirtualIPPoolIPv6: existing.VirtualIPPoolIPv6,
+			LocalID:           existing.LocalID,
+			RemoteID:          existing.RemoteID,
+			IKELifetime:       existing.IKELifetime,
+			ESPLifetime:       existing.ESPLifetime,
+			DPDDelay:          existing.DPDDelay,
+			DPDTimeout:        existing.DPDTimeout,
+			PushDNS:           existing.PushDNS,
+			IKEProposals:      existing.IKEProposals,
+			ESPProposals:      existing.ESPProposals,
+			LocalAddrs:        existing.LocalAddrs,
+			RemoteAddrs:       existing.RemoteAddrs,
+			LocalTS:           existing.LocalTS,
+			RemoteTS:          existing.RemoteTS,
+		},
+	)
+	effectivePoolAddrs := eff.PoolAddrs
+	effectivePoolAddrsIPv6 := eff.PoolAddrsIPv6
+	effectiveLocalID := eff.LocalID
+	effectiveRemoteID := eff.RemoteID
+	effectiveDNS := eff.DNS
+	effectiveIKEProposals := eff.IKEProposals
+	effectiveESPProposals := eff.ESPProposals
+	effectiveIKELifetime := eff.IKELifetime
+	effectiveESPLifetime := eff.ESPLifetime
+	effectiveDPDDelay := eff.DPDDelay
+	effectiveDPDTimeout := eff.DPDTimeout
+	effectiveLocalAddrs := eff.LocalAddrs
+	effectiveRemoteAddrs := eff.RemoteAddrs
+	effectiveLocalTS := eff.LocalTS
+	effectiveRemoteTS := eff.RemoteTS
 
 	// Validate the EFFECTIVE (post-merge) config for IPSec sanity. Catches
 	// cases where UPDATE restores a previously-saved broken config (e.g. the
