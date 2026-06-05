@@ -396,7 +396,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	// CRITICAL: Block peer_name changes for vpn_exit peers via this endpoint
 	// vpn_exit peers require full namespace/config file rename via agent
 	// This prevents database-only updates that leave filesystem in inconsistent state
-	if currentPeerType == "vpn_exit" && updateData.PeerName != "" && updateData.PeerName != currentPeerName {
+	if services.ShouldBlockVPNExitRename(currentPeerType, updateData.PeerName, currentPeerName) {
 		logger.Warning("Blocked attempt to rename vpn_exit peer %d from '%s' to '%s' via general update endpoint",
 			peerID, currentPeerName, updateData.PeerName)
 		respondWithError(w, http.StatusBadRequest, "vpn_exit peers cannot be renamed via this endpoint. Use PUT /api/v1/peers/{id}/rename instead", nil)
@@ -404,58 +404,16 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Determine effective peer_type (use new if provided, else keep existing)
-	effectivePeerType := currentPeerType
-	if updateData.PeerType != "" {
-		effectivePeerType = updateData.PeerType
-	}
+	effectivePeerType := services.ResolveEffectivePeerType(updateData.PeerType, currentPeerType)
 
 	// Handle wg_interface_ip based on peer type:
 	// - vpn_exit peers: PRESERVE existing wg_interface_ip (critical for VPN tunnel)
 	// - Regular peers: set to NULL (IPs stored in allowed_ips only)
-	var combinedWgInterfaceIP *string
-	if effectivePeerType == "vpn_exit" {
-		// Preserve existing wg_interface_ip for vpn_exit peers
-		if existingWgInterfaceIP.Valid && existingWgInterfaceIP.String != "" {
-			combinedWgInterfaceIP = &existingWgInterfaceIP.String
-		}
-	} else {
-		combinedWgInterfaceIP = nil
-	}
+	combinedWgInterfaceIP := services.ResolveVPNExitInterfaceIP(effectivePeerType, existingWgInterfaceIP.Valid, existingWgInterfaceIP.String)
 
 	// Update allowed_ips to include both IPv4 and IPv6
 	// Build allowed_ips from WgInterfaceIP and WgInterfaceIPv6 fields
-	updatedAllowedIPs := updateData.AllowedIPs
-	if updateData.WgInterfaceIP != nil && *updateData.WgInterfaceIP != "" {
-		// Add IPv4 to allowed IPs if not already there
-		hasIPv4 := false
-		for _, ip := range updatedAllowedIPs {
-			if ip == *updateData.WgInterfaceIP {
-				hasIPv4 = true
-				break
-			}
-		}
-		if !hasIPv4 {
-			updatedAllowedIPs = append([]string{*updateData.WgInterfaceIP}, updatedAllowedIPs...)
-		}
-	}
-	if updateData.WgInterfaceIPv6 != nil && *updateData.WgInterfaceIPv6 != "" {
-		// Add IPv6 to allowed IPs if not already there
-		hasIPv6 := false
-		for _, ip := range updatedAllowedIPs {
-			if ip == *updateData.WgInterfaceIPv6 {
-				hasIPv6 = true
-				break
-			}
-		}
-		if !hasIPv6 {
-			if len(updatedAllowedIPs) > 0 && updateData.WgInterfaceIP != nil && updatedAllowedIPs[0] == *updateData.WgInterfaceIP {
-				// Insert IPv6 after IPv4
-				updatedAllowedIPs = append(updatedAllowedIPs[:1], append([]string{*updateData.WgInterfaceIPv6}, updatedAllowedIPs[1:]...)...)
-			} else {
-				updatedAllowedIPs = append(updatedAllowedIPs, *updateData.WgInterfaceIPv6)
-			}
-		}
-	}
+	updatedAllowedIPs := services.MergeWGInterfaceIPsIntoAllowedIPs(updateData.AllowedIPs, updateData.WgInterfaceIP, updateData.WgInterfaceIPv6)
 	allowedIPsStr := strings.Join(updatedAllowedIPs, ",")
 
 	// Determine effective expires_at value
