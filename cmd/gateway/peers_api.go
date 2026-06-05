@@ -422,8 +422,8 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	if updateData.ClearExpiry {
 		expiresAtParam = nil // Explicitly set to NULL (permanent)
 	} else if updateData.ExpiresAt != nil {
-		if updateData.ExpiresAt.Before(time.Now().Add(15 * time.Minute)) {
-			respondWithError(w, http.StatusBadRequest, "expires_at must be at least 15 minutes in the future", nil)
+		if ve := services.ValidateExpiresAtFuture(updateData.ExpiresAt, time.Now()); ve != nil {
+			respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 			return
 		}
 		expiresAtParam = updateData.ExpiresAt
