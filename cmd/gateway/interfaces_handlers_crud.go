@@ -14,6 +14,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -83,67 +84,59 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Merge missing scalar/slice fields from DB into req so partial PUTs do not
-	// collapse to Go-zero values when the config generator runs. Without this,
-	// an obfuscation-only PUT would re-render the conf with:
-	//   ListenPort = 0           → kernel falls back to ephemeral
-	//   Address    = []          → no Address line
-	//   InterfaceRole/Mode = ""  → buildWireGuardConfigWithRoleMode takes the
-	//                              legacy path, dropping overlay_clients PostUp
-	//                              (no table-100 route, no accept_local, generic
-	//                              0.0.0.0/0 MASQUERADE).
-	// Frontend already omits these fields on partial updates; we treat zero/
-	// nil here as "keep DB value", not "set to zero".
-	if req.ListenPort == 0 {
-		req.ListenPort = existingListenPort
-	}
-	if req.MTU == 0 {
-		req.MTU = existingMTU
-	}
-	if len(req.Address) == 0 && existingAddress != "" {
-		req.Address = strings.Split(existingAddress, ",")
-		for i := range req.Address {
-			req.Address[i] = strings.TrimSpace(req.Address[i])
-		}
-	}
-	if len(req.DNS) == 0 && existingDNS != "" {
-		req.DNS = strings.Split(existingDNS, ",")
-		for i := range req.DNS {
-			req.DNS[i] = strings.TrimSpace(req.DNS[i])
-		}
-	}
-	if req.InterfaceRole == "" {
-		req.InterfaceRole = existingRole
-	}
-	if req.InterfaceMode == "" {
-		req.InterfaceMode = existingMode
-	}
-	// Hook fields (PreUp / PostUp / PreDown / PostDown) and overlay-routing
-	// fields are likewise omitted from partial PUTs but absolutely must round-
-	// trip — the agent-push UPDATE further below writes them directly (no
-	// COALESCE) so an empty req would clobber the DB and leave the interface
-	// without its overlay_clients PostUp lines, breaking source-routing on
-	// next agent restart. Net-effect for AmneziaWG interfaces in particular
-	// was: post_up = NULL, overlay_provider_interface_id = NULL, edit modal
-	// showed empty even though wgShield1's vanilla-WG twin worked fine.
-	if req.PreUp == "" {
-		req.PreUp = existingPreUp
-	}
-	if req.PostUp == "" {
-		req.PostUp = existingPostUp
-	}
-	if req.PreDown == "" {
-		req.PreDown = existingPreDown
-	}
-	if req.PostDown == "" {
-		req.PostDown = existingPostDown
-	}
-	if req.OverlayRoutingPolicy == "" {
-		req.OverlayRoutingPolicy = existingRoutingPolicy
-	}
-	if req.OverlayProviderInterfaceID == nil && existingProviderID.Valid {
-		id := int(existingProviderID.Int64)
-		req.OverlayProviderInterfaceID = &id
-	}
+	// collapse to Go-zero values when the config generator runs. Without this an
+	// obfuscation-only PUT would re-render the conf with ListenPort=0 (ephemeral),
+	// no Address line, and InterfaceRole/Mode="" (legacy path drops overlay_clients
+	// PostUp / table-100 route). Hook + overlay fields MUST round-trip too — the
+	// agent-push UPDATE below writes them with no COALESCE, so an empty req would
+	// clobber the DB (the AmneziaWG post_up=NULL / overlay_provider=NULL regression).
+	// Frontend omits these on partial updates; zero/nil means "keep DB value".
+	// Rules + the Address/DNS split-trim-keep-empty live in
+	// services.MergeWGInterfaceUpdate. AgentID/InterfaceName were merged above
+	// (before the private-key decrypt) and stay inline.
+	merged := services.MergeWGInterfaceUpdate(
+		services.WGInterfaceUpdateFields{
+			ListenPort:                 req.ListenPort,
+			MTU:                        req.MTU,
+			Address:                    req.Address,
+			DNS:                        req.DNS,
+			InterfaceRole:              req.InterfaceRole,
+			InterfaceMode:              req.InterfaceMode,
+			PreUp:                      req.PreUp,
+			PostUp:                     req.PostUp,
+			PreDown:                    req.PreDown,
+			PostDown:                   req.PostDown,
+			OverlayRoutingPolicy:       req.OverlayRoutingPolicy,
+			OverlayProviderInterfaceID: req.OverlayProviderInterfaceID,
+		},
+		services.WGInterfaceExistingValues{
+			ListenPort:             existingListenPort,
+			MTU:                    existingMTU,
+			Address:                existingAddress,
+			DNS:                    existingDNS,
+			InterfaceRole:          existingRole,
+			InterfaceMode:          existingMode,
+			PreUp:                  existingPreUp,
+			PostUp:                 existingPostUp,
+			PreDown:                existingPreDown,
+			PostDown:               existingPostDown,
+			OverlayRoutingPolicy:   existingRoutingPolicy,
+			OverlayProviderIDValid: existingProviderID.Valid,
+			OverlayProviderID:      int(existingProviderID.Int64),
+		},
+	)
+	req.ListenPort = merged.ListenPort
+	req.MTU = merged.MTU
+	req.Address = merged.Address
+	req.DNS = merged.DNS
+	req.InterfaceRole = merged.InterfaceRole
+	req.InterfaceMode = merged.InterfaceMode
+	req.PreUp = merged.PreUp
+	req.PostUp = merged.PostUp
+	req.PreDown = merged.PreDown
+	req.PostDown = merged.PostDown
+	req.OverlayRoutingPolicy = merged.OverlayRoutingPolicy
+	req.OverlayProviderInterfaceID = merged.OverlayProviderInterfaceID
 
 	// Role+Mode validation. We only re-validate when the operator actually
 	// changes role / mode / listen_port — otherwise an UPDATE that touches
