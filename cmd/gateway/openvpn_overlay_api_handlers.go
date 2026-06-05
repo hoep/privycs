@@ -9,7 +9,6 @@ import (
 	gwservices "github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -20,9 +19,6 @@ import (
 	"github.com/hoep/privycs/internal/overlay-service/domain/value_objects"
 	"github.com/hoep/privycs/internal/overlay-service/infrastructure/persistence"
 )
-
-// Placeholder pattern for exit name validation (same as WireGuard peer validation)
-var exitNamePlaceholderPattern = regexp.MustCompile(`(?i)(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])`)
 
 // ============================================================================
 // OpenVPN Overlay Provider API Handlers
@@ -575,22 +571,11 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Validate exit name for namespace-safe characters (same as WireGuard peer validation)
-	// Exit names are used in namespace naming: ns-ovpn-{exit_name}
-	if strings.ContainsAny(req.ExitName, "<>\"'\\;&|`$(){}[] ") {
-		respondWithError(w, http.StatusBadRequest, "exit_name contains invalid characters (spaces and special characters not allowed)", nil)
-		return
-	}
-
-	// Validate against placeholder patterns
-	if exitNamePlaceholderPattern.MatchString(req.ExitName) {
-		respondWithError(w, http.StatusBadRequest, "exit_name appears to be a placeholder - please provide a meaningful name", nil)
-		return
-	}
-
-	// Validate naming convention compliance (alphanumeric, dash, underscore only)
-	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(req.ExitName) {
-		respondWithError(w, http.StatusBadRequest, "exit_name must contain only letters, numbers, dashes, and underscores", nil)
+	// Exit-name validation (namespace-safe charset + placeholder + alphanumeric;
+	// exit names feed ns-ovpn-{exit_name}) extracted to services; messages
+	// unchanged. Emptiness is covered by the combined required check above.
+	if ve := gwservices.ValidateOpenVPNExitName(req.ExitName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
