@@ -58,3 +58,20 @@ func ValidateOpenVPNClientName(name string) *ValidationError {
 func ValidateOpenVPNExitName(name string) *ValidationError {
 	return validateNameSafeWithSpace("exit_name", name)
 }
+
+// ValidateOpenVPNExitRename validates a new exit name for the rename endpoint.
+// DELIBERATELY NOT validateNameSafeWithSpace: the rename path only enforces
+// "required" + the namespace-/shell-unsafe character set (the new name becomes a
+// `ns-<name>` namespace and config-file path). It does NOT run the placeholder
+// or alphanumeric-charset checks, so a name like "todo123" that the strict
+// helper would reject is accepted here -- preserving the original handler's more
+// lenient behaviour byte-for-byte. The unsafe set INCLUDES a space.
+func ValidateOpenVPNExitRename(newExitName string) *ValidationError {
+	if newExitName == "" {
+		return &ValidationError{Msg: "new_exit_name is required"}
+	}
+	if strings.ContainsAny(newExitName, "<>\"'\\;&|`$(){}[] ") {
+		return &ValidationError{Msg: "new_exit_name contains invalid characters (spaces and special characters not allowed)"}
+	}
+	return nil
+}

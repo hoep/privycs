@@ -1552,14 +1552,10 @@ func (g *Gateway) HandleRenameOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		return
 	}
 
-	if req.NewExitName == "" {
-		respondWithError(w, http.StatusBadRequest, "new_exit_name is required", nil)
-		return
-	}
-
-	// Validate exit name for namespace-safe characters
-	if strings.ContainsAny(req.NewExitName, "<>\"'\\;&|`$(){}[] ") {
-		respondWithError(w, http.StatusBadRequest, "new_exit_name contains invalid characters (spaces and special characters not allowed)", nil)
+	// Validate new_exit_name: required + namespace-safe charset (no placeholder
+	// or alnum check -- the rename path is deliberately more lenient).
+	if ve := gwservices.ValidateOpenVPNExitRename(req.NewExitName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 

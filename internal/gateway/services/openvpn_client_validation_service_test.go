@@ -65,3 +65,36 @@ func TestValidateOpenVPNExitName(t *testing.T) {
 		})
 	}
 }
+
+// Pins the exit-RENAME validator's DELIBERATELY-LENIENT behaviour: only
+// required + namespace-safe charset, NO placeholder and NO alnum checks. The
+// "todo"/"host.local" cases prove the divergence from the strict validators
+// above -- both are ACCEPTED here.
+func TestValidateOpenVPNExitRename(t *testing.T) {
+	cases := []struct {
+		name    string
+		in      string
+		wantMsg string // "" => valid (nil)
+	}{
+		{"valid simple", "exit-eu-1", ""},
+		{"empty -> required", "", "new_exit_name is required"},
+		{"space -> invalid chars", "exit one", "new_exit_name contains invalid characters (spaces and special characters not allowed)"},
+		{"shell meta -> invalid chars", "a;rm", "new_exit_name contains invalid characters (spaces and special characters not allowed)"},
+		{"backtick -> invalid chars", "a`b", "new_exit_name contains invalid characters (spaces and special characters not allowed)"},
+		// Divergence proofs: the strict validators reject these, rename accepts.
+		{"placeholder 'todo' ACCEPTED (no placeholder check)", "todo", ""},
+		{"dotted name ACCEPTED (no alnum check)", "host.local", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ve := ValidateOpenVPNExitRename(c.in)
+			got := ""
+			if ve != nil {
+				got = ve.Msg
+			}
+			if got != c.wantMsg {
+				t.Errorf("ValidateOpenVPNExitRename(%q) msg = %q, want %q", c.in, got, c.wantMsg)
+			}
+		})
+	}
+}
