@@ -389,21 +389,8 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate peer_type if provided
-	validTypes := map[string]bool{
-		"mobile":         true,
-		"laptop":         true,
-		"desktop":        true,
-		"server":         true,
-		"router":         true,
-		"iot":            true,
-		"vpn_exit":       true,
-		"connect_client": true,
-		"other":          true,
-	}
-	if updateData.PeerType != "" && !validTypes[updateData.PeerType] {
-		updateData.PeerType = "other"
-	}
+	// Validate peer_type if provided (canonical set + normalization in services).
+	updateData.PeerType = services.NormalizeWGPeerType(updateData.PeerType)
 
 	// Get current peer_type, peer_name, and wg_interface_ip from database
 	// vpn_exit peers MUST preserve wg_interface_ip (tunnel address for VPN config)
