@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -410,13 +411,8 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		req.AgentID, req.InterfaceName, req.InterfaceRole, req.InterfaceMode, req.Address, req.DNS)
 
 	// Validate required fields
-	if req.AgentID == "" || req.InterfaceName == "" {
-		respondWithError(w, http.StatusBadRequest, "agent_id and interface_name are required", nil)
-		return
-	}
-
-	if len(req.Address) == 0 {
-		respondWithError(w, http.StatusBadRequest, "at least one address is required", nil)
+	if ve := services.ValidateWGInterfaceCreate(req.AgentID, req.InterfaceName, len(req.Address)); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
