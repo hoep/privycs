@@ -350,7 +350,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	if req.VirtualIPPoolIPv6 != nil {
 		effectivePoolAddrsIPv6 = *req.VirtualIPPoolIPv6
 	} else if effectivePoolAddrsIPv6 == "" && effectivePoolAddrs != "" {
-		effectivePoolAddrsIPv6 = generateIPv6PoolFromIPv4(effectivePoolAddrs)
+		effectivePoolAddrsIPv6 = services.GenerateIPv6PoolFromIPv4(effectivePoolAddrs)
 	}
 	effectiveLocalID := ptrToString(existing.LocalID)
 	if req.LocalID != nil {
@@ -683,7 +683,7 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 		// auto-derivation when the column is empty.
 		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
 			startData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
-		} else if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+		} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
 			startData["pool_addrs_ipv6"] = ipv6Pool
 		}
 	}
@@ -965,7 +965,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		// detailed why; symmetrically applied here so restarts don't undo it).
 		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
 			restartData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
-		} else if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+		} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
 			restartData["pool_addrs_ipv6"] = ipv6Pool
 		}
 	}
@@ -1850,42 +1850,16 @@ func (g *Gateway) resolveIPSecPoolDNSDomains(ctx context.Context) []string {
 	return nil
 }
 
-// generateIPv6PoolFromIPv4Ptr is a convenience wrapper for *string pointers.
 // resolveIPv6Pool returns the explicit IPv6 pool if provided, otherwise auto-generates from IPv4.
 func resolveIPv6Pool(explicitIPv6 *string, ipv4Pool *string) string {
 	if explicitIPv6 != nil && *explicitIPv6 != "" {
 		return *explicitIPv6
 	}
-	return generateIPv6PoolFromIPv4Ptr(ipv4Pool)
+	return services.GenerateIPv6PoolFromIPv4Ptr(ipv4Pool)
 }
 
-func generateIPv6PoolFromIPv4Ptr(ipv4Pool *string) string {
-	if ipv4Pool == nil || *ipv4Pool == "" {
-		return ""
-	}
-	return generateIPv6PoolFromIPv4(*ipv4Pool)
-}
-
-// generateIPv6PoolFromIPv4 auto-generates a ULA IPv6 pool from an IPv4 pool.
-// Maps IPv4 octets into a fd-prefixed ULA address for dual-stack VIP assignment.
-// Example: "10.100.126.0/24" -> "fd10:100:126::/112"
-// The /112 prefix gives 65534 addresses, matching typical IPv4 /24 pool capacity.
-func generateIPv6PoolFromIPv4(ipv4Pool string) string {
-	parts := strings.SplitN(ipv4Pool, "/", 2)
-	if len(parts) < 1 {
-		return ""
-	}
-	octets := strings.Split(parts[0], ".")
-	if len(octets) != 4 {
-		return ""
-	}
-	// Build ULA address: fd<octet1>:<octet2><octet3>:<octet4>::/<prefix>
-	// Use hex encoding for each octet to stay in valid IPv6 format
-	o1, _ := strconv.Atoi(octets[0])
-	o2, _ := strconv.Atoi(octets[1])
-	o3, _ := strconv.Atoi(octets[2])
-	return fmt.Sprintf("fd%02x:%02x%02x:%02x00::/112", o1, o2, o3, 0)
-}
+// generateIPv6PoolFromIPv4 + generateIPv6PoolFromIPv4Ptr moved to
+// internal/gateway/services.GenerateIPv6PoolFromIPv4(Ptr).
 
 // ============================================================================
 // EAP User Management (for Windows IKEv2 EAP-MSCHAPv2 clients)
@@ -2338,7 +2312,7 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 		// rationale; this third copy exists for the autostart code path).
 		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
 			startData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
-		} else if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+		} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
 			startData["pool_addrs_ipv6"] = ipv6Pool
 		}
 	}

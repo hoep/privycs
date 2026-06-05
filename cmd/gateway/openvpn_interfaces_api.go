@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -453,7 +455,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	// IPSec create handler so both protocols get comparable dual-stack
 	// defaults when the operator only fills in IPv4.
 	if req.ServerNetworkIPv6 == "" && req.ServerNetwork != "" {
-		if derivedV6 := generateIPv6PoolFromIPv4(req.ServerNetwork); derivedV6 != "" {
+		if derivedV6 := services.GenerateIPv6PoolFromIPv4(req.ServerNetwork); derivedV6 != "" {
 			req.ServerNetworkIPv6 = derivedV6
 			logger.Info("Auto-generated OpenVPN IPv6 pool for interface %s: %s -> %s",
 				req.InterfaceName, req.ServerNetwork, derivedV6)

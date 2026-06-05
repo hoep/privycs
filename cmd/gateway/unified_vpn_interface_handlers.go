@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -556,7 +557,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 			configData["pool_addrs"] = *ipsecIface.VirtualIPPool
 			if ipsecIface.VirtualIPPoolIPv6 != nil && *ipsecIface.VirtualIPPoolIPv6 != "" {
 				configData["pool_addrs_ipv6"] = *ipsecIface.VirtualIPPoolIPv6
-			} else if ipv6Pool := generateIPv6PoolFromIPv4(*ipsecIface.VirtualIPPool); ipv6Pool != "" {
+			} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*ipsecIface.VirtualIPPool); ipv6Pool != "" {
 				configData["pool_addrs_ipv6"] = ipv6Pool
 			}
 		}
