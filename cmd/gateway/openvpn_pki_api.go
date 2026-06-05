@@ -5,13 +5,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -284,14 +285,10 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if req.Name == "" {
-		respondWithError(w, http.StatusBadRequest, "name is required", nil)
-		return
-	}
-
-	// Validate name format (alphanumeric, hyphens, underscores, max 64 chars)
-	if len(req.Name) > 64 {
-		respondWithError(w, http.StatusBadRequest, "name must be 64 characters or less", nil)
+	// Validate name: required + max 64 chars (no charset check -- see
+	// ValidateOpenVPNCAName for the preserved behaviour).
+	if ve := services.ValidateOpenVPNCAName(req.Name); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
