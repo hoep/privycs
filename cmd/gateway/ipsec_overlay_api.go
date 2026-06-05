@@ -298,12 +298,8 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	}
 
 	// Validate required fields
-	if req.ProviderID <= 0 {
-		respondWithError(w, http.StatusBadRequest, "provider_id is required", nil)
-		return
-	}
-	if req.ExitName == "" || req.ServerHostname == "" {
-		respondWithError(w, http.StatusBadRequest, "exit_name and server_hostname are required", nil)
+	if ve := services.ValidateIPSecOverlayExitCreate(req.ProviderID, req.ExitName, req.ServerHostname); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
@@ -320,9 +316,7 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	}
 
 	// Set default port
-	if req.ServerPort == 0 {
-		req.ServerPort = 500
-	}
+	req.ServerPort = services.DefaultIPSecOverlayExitPort(req.ServerPort)
 
 	// Verify agent is connected
 	agent := g.GetAgentByID(provider.AgentID)
