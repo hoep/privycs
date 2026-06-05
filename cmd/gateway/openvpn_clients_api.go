@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -47,9 +47,6 @@ func readRedirectGatewayFromConfig(interfaceName string) string {
 	}
 	return ""
 }
-
-// Placeholder pattern for client name validation (same as WireGuard peer validation)
-var clientNamePlaceholderPattern = regexp.MustCompile(`(?i)(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])`)
 
 // ============================================================================
 // OpenVPN Clients API Handlers
@@ -210,27 +207,10 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if req.ClientName == "" {
-		respondWithError(w, http.StatusBadRequest, "client_name is required", nil)
-		return
-	}
-
-	// Validate client name for namespace-safe characters (same as WireGuard peer validation)
-	// These characters could cause issues in namespace naming, shell commands, or config files
-	if strings.ContainsAny(req.ClientName, "<>\"'\\;&|`$(){}[] ") {
-		respondWithError(w, http.StatusBadRequest, "client_name contains invalid characters (spaces and special characters not allowed)", nil)
-		return
-	}
-
-	// Validate against placeholder patterns
-	if clientNamePlaceholderPattern.MatchString(req.ClientName) {
-		respondWithError(w, http.StatusBadRequest, "client_name appears to be a placeholder - please provide a meaningful name", nil)
-		return
-	}
-
-	// Validate naming convention compliance (alphanumeric, dash, underscore only)
-	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(req.ClientName) {
-		respondWithError(w, http.StatusBadRequest, "client_name must contain only letters, numbers, dashes, and underscores", nil)
+	// Client-name validation (required + namespace-safe charset + placeholder +
+	// alphanumeric) extracted to services; messages unchanged.
+	if ve := services.ValidateOpenVPNClientName(req.ClientName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
