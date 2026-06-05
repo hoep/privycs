@@ -97,26 +97,13 @@ func (g *Gateway) HandleCreateIPSecCA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate required fields
-	if req.AgentID == "" || req.Name == "" {
-		respondWithError(w, http.StatusBadRequest, "agent_id and name are required", nil)
+	// Validate required fields + apply key-param defaults (extracted to services;
+	// messages and defaults unchanged).
+	if ve := services.ValidateIPSecCACreate(req.AgentID, req.Name, req.CommonName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
-	if req.CommonName == "" {
-		respondWithError(w, http.StatusBadRequest, "common_name is required", nil)
-		return
-	}
-
-	// Set defaults
-	if req.KeyType == "" {
-		req.KeyType = "rsa"
-	}
-	if req.KeySize == 0 {
-		req.KeySize = 4096
-	}
-	if req.ValidityDays == 0 {
-		req.ValidityDays = 3650 // 10 years
-	}
+	req.KeyType, req.KeySize, req.ValidityDays = services.DefaultIPSecCAKeyParams(req.KeyType, req.KeySize, req.ValidityDays)
 
 	// Verify agent exists
 	agent := g.GetAgentByID(req.AgentID)
