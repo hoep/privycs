@@ -1,6 +1,34 @@
 package services
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
+
+// Golden values captured from cmd/gateway's HandleGetPeers inline parser.
+func TestParseAllowedIPsField(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want []string
+	}{
+		{"json array", `["10.0.0.1/32","10.0.0.2/32"]`, []string{"10.0.0.1/32", "10.0.0.2/32"}},
+		{"csv trimmed", "10.0.0.1/32, 10.0.0.2/32", []string{"10.0.0.1/32", "10.0.0.2/32"}},
+		{"single csv", "10.0.0.1/32", []string{"10.0.0.1/32"}},
+		{"empty -> empty slice", "", []string{}},
+		{"whitespace-only -> single empty element", "  ", []string{""}}, // quirk pinned
+		{"json wins over csv-looking", `["a"]`, []string{"a"}},
+		{"messy csv trimmed", "a , b ,c", []string{"a", "b", "c"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := ParseAllowedIPsField(c.in)
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("ParseAllowedIPsField(%q) = %#v, want %#v", c.in, got, c.want)
+			}
+		})
+	}
+}
 
 func TestParseIntParam(t *testing.T) {
 	cases := []struct {

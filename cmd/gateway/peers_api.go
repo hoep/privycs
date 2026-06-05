@@ -106,21 +106,8 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Parse allowed IPs - handle both JSON array and comma-separated string
-		var allowedIPsList []string
-
-		// Try JSON first
-		if err := json.Unmarshal([]byte(allowedIPsRaw), &allowedIPsList); err != nil {
-			// Fallback to comma-separated string
-			if allowedIPsRaw != "" {
-				allowedIPsList = strings.Split(allowedIPsRaw, ",")
-				// Trim whitespace from each IP
-				for i, ip := range allowedIPsList {
-					allowedIPsList[i] = strings.TrimSpace(ip)
-				}
-			} else {
-				allowedIPsList = []string{}
-			}
-		}
+		// (extracted to services; behavior unchanged).
+		allowedIPsList := services.ParseAllowedIPsField(allowedIPsRaw)
 
 		// Compute the client-side AllowedIPs (what the .conf file actually
 		// contains under [Peer] AllowedIPs) so the UI can show the value users

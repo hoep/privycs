@@ -1,6 +1,7 @@
 package services
 
 import (
+	"encoding/json"
 	"net"
 	"strconv"
 	"strings"
@@ -66,4 +67,29 @@ func ExtractIPFromAddress(address string) string {
 	}
 
 	return address
+}
+
+// ParseAllowedIPsField parses an allowed-IPs DB field that may be stored either
+// as a JSON array (["a","b"]) or as a comma-separated string ("a, b"). JSON is
+// tried first; on failure it falls back to comma-splitting with per-element
+// TrimSpace. An empty string yields a non-nil empty slice. Extracted verbatim
+// from cmd/gateway's HandleGetPeers.
+//
+// Quirks preserved: a whitespace-only input ("  ") is not empty, so it
+// comma-splits to a single trimmed "" element; a JSON "null" unmarshals to a nil
+// slice (no error) and is returned as-is.
+func ParseAllowedIPsField(raw string) []string {
+	var list []string
+	if err := json.Unmarshal([]byte(raw), &list); err != nil {
+		// Fallback to comma-separated string.
+		if raw != "" {
+			list = strings.Split(raw, ",")
+			for i, ip := range list {
+				list[i] = strings.TrimSpace(ip)
+			}
+		} else {
+			list = []string{}
+		}
+	}
+	return list
 }
