@@ -2010,12 +2010,8 @@ func (g *Gateway) HandleCreateIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Validate
-	if req.Username == "" {
-		respondWithError(w, http.StatusBadRequest, "Username is required", nil)
-		return
-	}
-	if len(req.Password) < 6 {
-		respondWithError(w, http.StatusBadRequest, "Password must be at least 6 characters", nil)
+	if ve := services.ValidateIPSecEAPUserCreate(req.Username, req.Password); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
