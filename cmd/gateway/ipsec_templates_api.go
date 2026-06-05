@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/lib/pq"
 )
 
@@ -343,69 +344,52 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Validate required fields
-	if strings.TrimSpace(req.TemplateName) == "" {
-		respondWithError(w, http.StatusBadRequest, "template_name is required", nil)
+	if ve := services.ValidateIPSecTemplateCreate(req.TemplateName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
-	// Set defaults
-	if req.TemplateType == "" {
-		req.TemplateType = "custom"
-	}
-	if req.AuthMethod == "" {
-		req.AuthMethod = "psk"
-	}
-	if req.IKEVersion == 0 {
-		req.IKEVersion = 2
-	}
-	if len(req.IKEProposals) == 0 {
-		req.IKEProposals = []string{"aes256-sha256-modp2048"}
-	}
-	if req.IKELifetime == "" {
-		req.IKELifetime = "4h"
-	}
-	if len(req.ESPProposals) == 0 {
-		req.ESPProposals = []string{"aes256-sha256"}
-	}
-	if req.ChildLifetime == "" {
-		req.ChildLifetime = "1h"
-	}
-	if req.DPDDelay == "" {
-		req.DPDDelay = "30s"
-	}
-	if req.DPDTimeout == "" {
-		req.DPDTimeout = "120s"
-	}
-	if req.DPDAction == "" {
-		req.DPDAction = "restart"
-	}
-	if req.StartAction == "" {
-		req.StartAction = "none"
-	}
-	if req.CloseAction == "" {
-		req.CloseAction = "none"
-	}
-	if req.Mode == "" {
-		req.Mode = "tunnel"
-	}
-	if req.RekeyTime == "" {
-		req.RekeyTime = "3h"
-	}
-	if req.ReauthTime == "" {
-		req.ReauthTime = "0s"
-	}
-	if req.Fragmentation == "" {
-		req.Fragmentation = "yes"
-	}
-	if req.LocalTS == nil {
-		req.LocalTS = []string{}
-	}
-	if req.RemoteTS == nil {
-		req.RemoteTS = []string{}
-	}
-	if req.BypassNetworks == nil {
-		req.BypassNetworks = []string{}
-	}
+	// Set defaults (canonical IPSec template policy values live in services).
+	defaults := services.ApplyIPSecTemplateDefaults(services.IPSecTemplateFields{
+		TemplateType:   req.TemplateType,
+		AuthMethod:     req.AuthMethod,
+		IKEVersion:     req.IKEVersion,
+		IKEProposals:   req.IKEProposals,
+		IKELifetime:    req.IKELifetime,
+		ESPProposals:   req.ESPProposals,
+		ChildLifetime:  req.ChildLifetime,
+		DPDDelay:       req.DPDDelay,
+		DPDTimeout:     req.DPDTimeout,
+		DPDAction:      req.DPDAction,
+		StartAction:    req.StartAction,
+		CloseAction:    req.CloseAction,
+		Mode:           req.Mode,
+		RekeyTime:      req.RekeyTime,
+		ReauthTime:     req.ReauthTime,
+		Fragmentation:  req.Fragmentation,
+		LocalTS:        req.LocalTS,
+		RemoteTS:       req.RemoteTS,
+		BypassNetworks: req.BypassNetworks,
+	})
+	req.TemplateType = defaults.TemplateType
+	req.AuthMethod = defaults.AuthMethod
+	req.IKEVersion = defaults.IKEVersion
+	req.IKEProposals = defaults.IKEProposals
+	req.IKELifetime = defaults.IKELifetime
+	req.ESPProposals = defaults.ESPProposals
+	req.ChildLifetime = defaults.ChildLifetime
+	req.DPDDelay = defaults.DPDDelay
+	req.DPDTimeout = defaults.DPDTimeout
+	req.DPDAction = defaults.DPDAction
+	req.StartAction = defaults.StartAction
+	req.CloseAction = defaults.CloseAction
+	req.Mode = defaults.Mode
+	req.RekeyTime = defaults.RekeyTime
+	req.ReauthTime = defaults.ReauthTime
+	req.Fragmentation = defaults.Fragmentation
+	req.LocalTS = defaults.LocalTS
+	req.RemoteTS = defaults.RemoteTS
+	req.BypassNetworks = defaults.BypassNetworks
 
 	// Get user from context
 	createdBy := "user"
