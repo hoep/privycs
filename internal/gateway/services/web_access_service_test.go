@@ -296,3 +296,32 @@ func TestWebAccessService_ListAndStats_Forward(t *testing.T) {
 		t.Fatalf("GetStats = %v, %v", stats, err)
 	}
 }
+
+// GetResource + ListDomains are thin store passthroughs; verify the service
+// delegates (both the happy value and the error) to the store unchanged.
+func TestWebAccessService_GetResource_Delegates(t *testing.T) {
+	want := &repository.WebAccessResource{ID: 7}
+	svc := NewWebAccessService(&fakeWebAccessStore{getByID: map[int]*repository.WebAccessResource{7: want}})
+	got, err := svc.GetResource(context.Background(), 7)
+	if err != nil || got != want {
+		t.Fatalf("GetResource happy = (%v, %v), want (%v, nil)", got, err, want)
+	}
+	// store error propagates
+	svcErr := NewWebAccessService(&fakeWebAccessStore{getErr: errors.New("boom")})
+	if _, err := svcErr.GetResource(context.Background(), 1); err == nil {
+		t.Errorf("GetResource should propagate the store error")
+	}
+}
+
+func TestWebAccessService_ListDomains_Delegates(t *testing.T) {
+	want := []repository.WebAccessDomain{{ID: 1}, {ID: 2}}
+	svc := NewWebAccessService(&fakeWebAccessStore{domainList: want})
+	got, err := svc.ListDomains(context.Background())
+	if err != nil || len(got) != 2 {
+		t.Fatalf("ListDomains happy = (%v, %v), want 2 rows", got, err)
+	}
+	svcErr := NewWebAccessService(&fakeWebAccessStore{domainListErr: errors.New("boom")})
+	if _, err := svcErr.ListDomains(context.Background()); err == nil {
+		t.Errorf("ListDomains should propagate the store error")
+	}
+}
