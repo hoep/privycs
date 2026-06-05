@@ -130,13 +130,8 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Validate required fields
-	if req.AgentID == "" || req.InterfaceName == "" {
-		respondWithError(w, http.StatusBadRequest, "agent_id and interface_name are required", nil)
-		return
-	}
-
-	if req.AuthMethod == "" {
-		respondWithError(w, http.StatusBadRequest, "auth_method is required", nil)
+	if ve := services.ValidateIPSecInterfaceCreate(req.AgentID, req.InterfaceName, req.AuthMethod); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
@@ -154,18 +149,11 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Set defaults for required fields
+	// Set defaults for required fields.
 	// Note: InterfaceRole and InterfaceMode are derived in createIPSecInterface
-	// based on InterfaceType and IKEVersion respectively
-	if req.InterfaceType == "" {
-		req.InterfaceType = "roadwarrior"
-	}
-	if req.IKEVersion == 0 {
-		req.IKEVersion = 2 // Default to IKEv2
-	}
-	if req.ListenPort == 0 {
-		req.ListenPort = 500 // IKE default port
-	}
+	// based on InterfaceType and IKEVersion respectively.
+	req.InterfaceType, req.IKEVersion, req.ListenPort =
+		services.DefaultIPSecInterfaceFields(req.InterfaceType, req.IKEVersion, req.ListenPort)
 
 	// Validate IPSec-specific sanity (self-loop, identity collision, catch-all trap).
 	// Rejects configurations that have been observed to kill the agent host's
