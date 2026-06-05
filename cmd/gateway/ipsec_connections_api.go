@@ -129,8 +129,8 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	req.InterfaceID = interfaceID
 
 	// Validate required fields
-	if req.ConnectionName == "" {
-		respondWithError(w, http.StatusBadRequest, "connection_name is required", nil)
+	if ve := services.ValidateIPSecConnectionCreate(req.ConnectionName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
@@ -167,7 +167,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 			"remote_id":       req.RemoteID,
 			"remote_address":  req.RemoteAddress,
 			"local_ts":        req.LocalTS,
-			"remote_ts":       g.resolveConnectionRemoteTS(req.RemoteTS, req.PeerNetworks),
+			"remote_ts":       services.ResolveConnectionRemoteTS(req.RemoteTS, req.PeerNetworks),
 		},
 	}
 
@@ -816,18 +816,7 @@ func (g *Gateway) updateIPSecConnectionStatus(ctx context.Context, id int, isCon
 // Helper Functions
 // ============================================================================
 
-// resolveConnectionRemoteTS determines the remote traffic selectors for a connection.
-// Peer networks (networks behind the remote peer) take precedence when no explicit
-// remote_ts is set. This is used for site-to-site routing.
-func (g *Gateway) resolveConnectionRemoteTS(remoteTS, peerNetworks []string) []string {
-	if len(remoteTS) > 0 {
-		return remoteTS
-	}
-	if len(peerNetworks) > 0 {
-		return peerNetworks
-	}
-	return nil
-}
+// resolveConnectionRemoteTS moved to internal/gateway/services.ResolveConnectionRemoteTS
 
 func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionResponse {
 	return IPSecConnectionResponse{
