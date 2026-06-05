@@ -46,23 +46,13 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 		return
 	}
 
-	if req.Label == "" || req.InterfaceID <= 0 {
-		respondWithError(w, http.StatusBadRequest, "label and interface_id are required", nil)
+	if ve := services.ValidateConnectEnrollmentTokenCreate(req.Label, req.InterfaceID); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
-	if req.PeerType == "" {
-		req.PeerType = "connect_client"
-	}
-	if req.TunnelType == "" {
-		req.TunnelType = "full"
-	}
-	if req.ExpiresInHours <= 0 {
-		req.ExpiresInHours = 24
-	}
-	if req.MaxUses <= 0 {
-		req.MaxUses = 1
-	}
+	req.PeerType, req.TunnelType, req.ExpiresInHours, req.MaxUses =
+		services.DefaultConnectEnrollmentTokenFields(req.PeerType, req.TunnelType, req.ExpiresInHours, req.MaxUses)
 
 	// Get user ID from context
 	var createdBy *string
