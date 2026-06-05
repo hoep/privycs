@@ -138,10 +138,24 @@ func main() {
 				handleCommand(sc, *agentID, msg, recorder)
 			default:
 				// Config pushes (system_config, routing_sync, ip_rules_sync,
-				// wireguard_interface_sync, ...) are fire-and-forget on the
-				// gateway side -- safe to ignore. We still record them so a
-				// probe can assert what the gateway pushed.
+				// wireguard_interface_sync, ...) are fire-and-forget. We record
+				// them so a probe can assert what the gateway pushed.
 				recordFrame(recorder, msg)
+				// Some non-"command" messages are sent via sendCommandWithTimeout
+				// and the gateway BLOCKS on a response correlated by request_id
+				// (e.g. ipsec_update_interface). Ack any message that carries a
+				// request_id so those calls don't time out. Harmless for true
+				// fire-and-forget pushes: the gateway ignores responses whose
+				// request_id is not in its pendingCommands map.
+				if msg.RequestID != "" {
+					_ = sc.writeJSON(gatewayMessage{
+						Type:      "response",
+						AgentID:   *agentID,
+						Timestamp: time.Now(),
+						RequestID: msg.RequestID,
+						Data:      map[string]interface{}{"success": true},
+					})
+				}
 			}
 		}
 	}()
