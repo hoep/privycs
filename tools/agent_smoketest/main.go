@@ -223,8 +223,11 @@ func handleCommand(sc *safeConn, agentID string, msg gatewayMessage, recorder *o
 	}
 }
 
-// recordFrame appends a compact JSON line {type, command, request_id} for any
-// inbound frame, so a probe can assert what the gateway sent.
+// recordFrame appends a compact JSON line {type, command, request_id, data} for
+// any inbound frame, so a probe can assert what the gateway sent -- including the
+// full payload (e.g. the merged effective config in an ipsec_update_interface
+// command). The leading "type"/"command" keys are preserved so the gates'
+// `grep '"type":"..."'` assertions keep matching.
 func recordFrame(recorder *os.File, msg gatewayMessage) {
 	if recorder == nil {
 		return
@@ -234,6 +237,7 @@ func recordFrame(recorder *os.File, msg gatewayMessage) {
 		"type":       msg.Type,
 		"command":    cmd,
 		"request_id": msg.RequestID,
+		"data":       msg.Data,
 	})
 	_, _ = recorder.Write(append(line, '\n'))
 }
