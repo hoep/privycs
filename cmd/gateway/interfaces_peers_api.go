@@ -15,6 +15,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -340,13 +341,11 @@ func (g *Gateway) validateAddPeerRequest(req *AddPeerRequest, isVPNProvider bool
 		}
 	}
 
-	// Validate peer name doesn't contain problematic characters
+	// Validate peer name doesn't contain problematic characters (extracted to
+	// services; same plain error messages).
 	if req.PeerName != "" {
-		if strings.ContainsAny(req.PeerName, "<>\"'\\;&|`$(){}[]") {
-			return fmt.Errorf("peer_name contains invalid characters")
-		}
-		if placeholderPatterns.MatchString(req.PeerName) {
-			return fmt.Errorf("peer_name appears to be a placeholder - please provide a meaningful name")
+		if ve := services.ValidatePeerNameChars(req.PeerName); ve != nil {
+			return fmt.Errorf("%s", ve.Msg)
 		}
 	}
 

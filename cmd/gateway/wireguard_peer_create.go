@@ -5,19 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 )
-
-// Placeholder pattern for peer name validation (shared with interfaces_peers_api.go)
-var peerNamePlaceholderPattern = regexp.MustCompile(`(?i)(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])`)
 
 // ============================================================================
 // WIREGUARD PEER CREATION API WITH AUTO KEY GENERATION
@@ -91,13 +87,10 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Validate peer name for placeholder patterns and invalid characters
-	if strings.ContainsAny(req.PeerName, "<>\"'\\;&|`$(){}[]") {
-		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"peer_name contains invalid characters"}`, nil)
-		return
-	}
-	if peerNamePlaceholderPattern.MatchString(req.PeerName) {
-		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"peer_name appears to be a placeholder - please provide a meaningful name"}`, nil)
+	// Peer-name char/placeholder validation extracted to services; the plain
+	// message is JSON-wrapped here exactly as before.
+	if ve := services.ValidatePeerNameChars(req.PeerName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"`+ve.Msg+`"}`, nil)
 		return
 	}
 
