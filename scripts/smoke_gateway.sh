@@ -306,12 +306,53 @@ except Exception:
 print(json.dumps({'probe': 'enroll_token_lifecycle', 'create_status': int('${create_code}' or 0), 'delete_status': '${delete_code}', 'body_keys': keys}, sort_keys=True))"
 }
 
+# probe_encryption_backfill_roundtrip
+# L5 key-encryption scenario probe (READ-ONLY). POSTs the encryption backfill in
+# DRY-RUN mode. To classify each stored *_encrypted value, the endpoint must
+# DECRYPT every already-encrypted envelope (km.decryptKey) AND, for any plaintext
+# row, EncryptKey-then-decryptKeyMaterial self-verify the round-trip -- all
+# guarded by dryRun, so it writes NOTHING (backfillRow returns before the UPDATE
+# when dryRun=true; verified in encryption_backfill.go). A 200 therefore proves
+# the two-stage AES-GCM + tolerant-accessor key-encryption machinery round-trips
+# end-to-end over every encrypted column without error. This reproduces the
+# past-incident scenario for the agent key-encryption subsystem
+# (project_agent_key_encryption / feedback_key_material_tolerant_accessor) and is
+# the L5 gate the AgentService-enrollment extraction will rely on.
+#
+# Being read-only, it is safe on every iteration even with live agents connected.
+# Pins STATUS + the dry_run flag + the SORTED set of "table.column" specs (these
+# are fixed in code -> stable). Deliberately does NOT pin the per-table counts
+# (scanned / already_encrypted / encrypted), which legitimately drift as rows
+# come and go on a live system.
+probe_encryption_backfill_roundtrip() {
+  local resp code
+  resp="$(curl --silent --max-time 15 -X POST \
+    "${GATEWAY_URL}/api/v1/settings/encryption/backfill" \
+    -H "Authorization: Bearer ${BEARER}" -H "Content-Type: application/json" \
+    --data '{"dry_run":true}' \
+    -w $'\n__HTTPCODE__%{http_code}')"
+  code="${resp##*__HTTPCODE__}"
+  resp="${resp%__HTTPCODE__*}"
+
+  printf '%s' "$resp" | python3 -c "
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    cols = sorted('{}.{}'.format(r.get('table'), r.get('column')) for r in d.get('results', []))
+    dry = d.get('dry_run')
+except Exception:
+    cols = []
+    dry = None
+print(json.dumps({'probe': 'encryption_backfill_roundtrip', 'status': int('${code}' or 0), 'dry_run': dry, 'encrypted_columns': cols}, sort_keys=True))"
+}
+
 # probe_critical_writes
 # Hand-curated set of write-path probes -- these have expected bodies and
 # go beyond the "no 5xx" floor. Each function below emits a JSON result.
 # Add new probes as Phase 2+ touches a write path; never remove probes.
 probe_critical_writes() {
   probe_enroll_token_lifecycle
+  probe_encryption_backfill_roundtrip
 }
 
 # normalize_for_diff
