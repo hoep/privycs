@@ -242,13 +242,11 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 	req.CAID = caID
 
 	// Validate required fields
-	if req.CommonName == "" {
-		respondWithError(w, http.StatusBadRequest, "common_name is required", nil)
+	if ve := services.ValidateIPSecCertIssue(req.CommonName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
-	if req.CertificateType == "" {
-		req.CertificateType = "client" // Default to client cert
-	}
+	req.CertificateType = services.DefaultIPSecCertType(req.CertificateType)
 
 	// Verify CA exists
 	ca, err := g.getIPSecCAByID(r.Context(), caID)
@@ -263,15 +261,11 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 	}
 
 	// Set defaults
-	if req.ValidityDays == 0 {
-		req.ValidityDays = 365 // 1 year
-	}
+	req.ValidityDays = services.DefaultIPSecCertValidityDays(req.ValidityDays)
 
 	// Inherit CRL Distribution Points from CA if not explicitly set on request.
 	// This ensures end-entity certs include a CDP so Windows IKEv2 can verify revocation.
-	if len(req.CRLDistributionPoints) == 0 && len(ca.CRLDistributionPoints) > 0 {
-		req.CRLDistributionPoints = ca.CRLDistributionPoints
-	}
+	req.CRLDistributionPoints = services.InheritCRLDistributionPoints(req.CRLDistributionPoints, ca.CRLDistributionPoints)
 
 	// Verify CA has real certificate and key data
 	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
