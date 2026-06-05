@@ -461,9 +461,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Set defaults
-	if req.MTU == 0 {
-		req.MTU = 1420
-	}
+	req.MTU = services.DefaultWGInterfaceMTU(req.MTU)
 
 	// Generate keypair if not provided
 	if req.PrivateKey == "" {

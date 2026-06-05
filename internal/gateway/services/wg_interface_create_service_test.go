@@ -2,6 +2,26 @@ package services
 
 import "testing"
 
+func TestDefaultWGInterfaceMTU(t *testing.T) {
+	cases := []struct {
+		name     string
+		in, want int
+	}{
+		{"zero -> 1420 default", 0, 1420},
+		{"explicit 1280 unchanged", 1280, 1280},
+		{"explicit 1420 unchanged", 1420, 1420},
+		{"explicit 1500 unchanged", 1500, 1500},
+		{"negative passes through (only 0 replaced)", -1, -1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := DefaultWGInterfaceMTU(c.in); got != c.want {
+				t.Errorf("DefaultWGInterfaceMTU(%d) = %d, want %d", c.in, got, c.want)
+			}
+		})
+	}
+}
+
 func TestValidateWGInterfaceCreate(t *testing.T) {
 	cases := []struct {
 		name               string

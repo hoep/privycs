@@ -17,3 +17,16 @@ func ValidateWGInterfaceCreate(agentID, interfaceName string, addressCount int) 
 	}
 	return nil
 }
+
+// DefaultWGInterfaceMTU returns the MTU to use when CREATING a WireGuard
+// interface: an unset (zero) MTU falls back to the canonical WireGuard default
+// of 1420 (1500 minus the 80-byte WireGuard overhead); a non-zero value passes
+// through unchanged. NOTE this is the CREATE default only -- the UPDATE handler
+// instead keeps the existing DB MTU on a zero value (partial-update semantics),
+// which is a different rule and must not be folded in here.
+func DefaultWGInterfaceMTU(mtu int) int {
+	if mtu == 0 {
+		return 1420
+	}
+	return mtu
+}
