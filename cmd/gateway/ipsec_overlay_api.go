@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
@@ -96,16 +97,8 @@ func (g *Gateway) HandleCreateIPSecOverlayProvider(w http.ResponseWriter, r *htt
 	}
 
 	// Validate required fields
-	if req.AgentID == "" || req.Name == "" {
-		respondWithError(w, http.StatusBadRequest, "agent_id and name are required", nil)
-		return
-	}
-	if req.ProviderType == "" {
-		respondWithError(w, http.StatusBadRequest, "provider_type is required (mullvad, nordvpn, custom)", nil)
-		return
-	}
-	if req.AuthMethod == "" {
-		respondWithError(w, http.StatusBadRequest, "auth_method is required (psk, certificate, eap)", nil)
+	if ve := services.ValidateIPSecOverlayProviderCreate(req.AgentID, req.Name, req.ProviderType, req.AuthMethod); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
