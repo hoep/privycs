@@ -49,123 +49,37 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 
 	var peers []map[string]interface{}
 	for rows.Next() {
-		var (
-			id, interfaceID, interfaceMTU                                int
-			peerName, publicKey, agentID, interfaceName, interfaceStatus string
-			peerType, interfaceRole                                      string
-			userID                                                       *string
-			allowedIPsRaw                                                string
-			endpoint, wgInterfaceIP, peerNetworks, serverNetworks        sql.NullString
-			persistentKeepalive                                          int
-			presharedKeyEncrypted                                        sql.NullString
-			createdAt, updatedAt, lastHandshakeTime                      interface{}
-			isConnected, inConfigFile                                    bool
-			transferRx, transferTx                                       int64
-			latencyMs                                                    float64
-			healthStatus                                                 string
-			expiresAt                                                    sql.NullTime
-			dnsOnly                                                      bool
-			interfaceAddress                                             string
-		)
-
-		err := rows.Scan(
-			&id,
-			&peerName,
-			&publicKey,
-			&allowedIPsRaw,
-			&endpoint,
-			&persistentKeepalive,
-			&presharedKeyEncrypted,
-			&createdAt,
-			&updatedAt,
-			&peerType,
-			&userID,
-			&wgInterfaceIP,
-			&peerNetworks,
-			&serverNetworks,
-			&inConfigFile,
-			&interfaceID,
-			&interfaceName,
-			&agentID,
-			&interfaceStatus,
-			&isConnected,
-			&lastHandshakeTime,
-			&transferRx,
-			&transferTx,
-			&latencyMs,
-			&healthStatus,
-			&expiresAt,
-			&interfaceRole,
-			&interfaceMTU,
-			&dnsOnly,
-			&interfaceAddress,
-		)
-		if err != nil {
+		// Scan the wide peer+interface+metrics row into a typed PeerRow; the
+		// list query's column order ends ...interface_role, interface_mtu,
+		// dns_only, interface_address.
+		var row services.PeerRow
+		if err := rows.Scan(
+			&row.ID, &row.PeerName, &row.PublicKey, &row.AllowedIPsRaw, &row.Endpoint,
+			&row.PersistentKeepalive, &row.PresharedKeyEncrypted, &row.CreatedAt, &row.UpdatedAt,
+			&row.PeerType, &row.UserID, &row.WgInterfaceIP, &row.PeerNetworks, &row.ServerNetworks,
+			&row.InConfigFile, &row.InterfaceID, &row.InterfaceName, &row.AgentID, &row.InterfaceStatus,
+			&row.IsConnected, &row.LastHandshakeTime, &row.TransferRx, &row.TransferTx, &row.LatencyMs,
+			&row.HealthStatus, &row.ExpiresAt, &row.InterfaceRole, &row.InterfaceMTU, &row.DNSOnly,
+			&row.InterfaceAddress,
+		); err != nil {
 			logger.Info("Failed to scan peer row: %v", err)
 			continue
 		}
 
-		// Parse allowed IPs - handle both JSON array and comma-separated string
-		// (extracted to services; behavior unchanged).
-		allowedIPsList := services.ParseAllowedIPsField(allowedIPsRaw)
-
-		// Compute the client-side AllowedIPs (what the .conf file actually
-		// contains under [Peer] AllowedIPs) so the UI can show the value users
-		// recognise from their downloaded config. The DB column allowed_ips
-		// stores the server-side cryptokey-routing IPs (peer's own host IPs)
-		// which mirror the address column and are NOT what the client sees.
-		// Excluded networks (peer_bypass_networks) are NOT subtracted here for
-		// per-row efficiency; download the .conf for the precise final value.
-		clientAllowedIPs := services.ComputeWGClientAllowedIPsBase(
-			peerType,
-			interfaceRole == "overlay_clients",
-			serverNetworks.String,
-			interfaceAddress)
-
-		peer := map[string]interface{}{
-			"id":                   id,
-			"peer_name":            peerName,
-			"peer_type":            peerType,
-			"public_key":           publicKey,
-			"allowed_ips":          allowedIPsList,
-			"client_allowed_ips":   clientAllowedIPs,
-			"wg_interface_ip":      wgInterfaceIP.String,
-			"peer_networks":        peerNetworks.String,
-			"server_networks":      serverNetworks.String,
-			"endpoint":             endpoint.String,
-			"persistent_keepalive": persistentKeepalive,
-			"user_id":              userID,
-			"created_at":           createdAt,
-			"updated_at":           updatedAt,
-			"interface_id":         interfaceID,
-			"interface_name":       interfaceName,
-			"agent_id":             agentID,
-			"interface_status":     interfaceStatus,
-			"is_connected":         isConnected,
-			"in_config_file":       inConfigFile,
-			"last_handshake_time":  lastHandshakeTime,
-			"transfer_rx":          transferRx,
-			"transfer_tx":          transferTx,
-			"latency_ms":           latencyMs,
-			"health_status":        healthStatus,
-			"interface_role":       interfaceRole,
-			"expires_at":           nil,
-			"mtu_warning":          nil,
-			"dns_only":             dnsOnly,
-		}
-		if expiresAt.Valid {
-			peer["expires_at"] = expiresAt.Time
-		}
+		// 28-key base shared with HandleGetPeer (services); this handler adds
+		// the system-coupled mtu_warning below.
+		peer := services.BuildPeerBaseResponse(row)
+		peer["mtu_warning"] = nil
 
 		// Calculate MTU warning only for overlay_clients with actual fragmentation evidence.
 		// Skip overlay_providers (server-to-server tunnels, MTU managed server-side).
-		if interfaceRole == "overlay_clients" && interfaceMTU > services.RecommendedMTU(interfaceRole) {
-			recommended := services.RecommendedMTU(interfaceRole)
+		if row.InterfaceRole == "overlay_clients" && row.InterfaceMTU > services.RecommendedMTU(row.InterfaceRole) {
+			recommended := services.RecommendedMTU(row.InterfaceRole)
 			// Check for actual fragmentation evidence from agent metrics
 			hasFragmentation := false
 			if g.mtuFragHandler != nil {
-				if stats := g.mtuFragHandler.GetFragStats(agentID); stats != nil {
-					if ifStat, ok := stats.PerInterface[interfaceName]; ok {
+				if stats := g.mtuFragHandler.GetFragStats(row.AgentID); stats != nil {
+					if ifStat, ok := stats.PerInterface[row.InterfaceName]; ok {
 						hasFragmentation = ifStat.TxErrors > 0 || ifStat.TxDropped > 0
 					}
 					if stats.IPFragFails > 0 {
@@ -175,12 +89,12 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			}
 			if hasFragmentation {
 				severity := "warning"
-				if interfaceMTU-recommended > 60 {
+				if row.InterfaceMTU-recommended > 60 {
 					severity = "critical"
 				}
 				peer["mtu_warning"] = map[string]interface{}{
 					"severity":        severity,
-					"interface_mtu":   interfaceMTU,
+					"interface_mtu":   row.InterfaceMTU,
 					"recommended_mtu": recommended,
 				}
 			}
@@ -219,37 +133,20 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 
 	row := repository.NewWireGuardSQL(db).GetPeerWithDetailsRow(r.Context(), peerID)
 
-	var (
-		id, interfaceID                                              int
-		peerName, publicKey, agentID, interfaceName, interfaceStatus string
-		peerType, interfaceRole                                      string
-		userID                                                       *string
-		allowedIPsRaw                                                string
-		endpoint, wgInterfaceIP, peerNetworks, serverNetworks        sql.NullString
-		persistentKeepalive                                          int
-		presharedKeyEncrypted                                        sql.NullString
-		createdAt, updatedAt, lastHandshakeTime                      interface{}
-		isConnected, inConfigFile                                    bool
-		transferRx, transferTx                                       int64
-		latencyMs                                                    float64
-		healthStatus                                                 string
-		expiresAt                                                    sql.NullTime
-		dnsOnly                                                      bool
-		interfaceAddress                                             string
-		// AWG: per-peer Jc/Jmin/Jmax override JSONB column. Stored raw so
-		// the response payload matches what the edit modal expects (an
-		// object with optional jc/jmin/jmax keys or null).
-		obfuscationOverridesRaw []byte
-	)
+	// Scan into a typed PeerRow (shared with HandleGetPeers). This query's
+	// column order ends ...interface_role, dns_only, interface_address,
+	// obfuscation_overrides (no interface_mtu); the AWG per-peer override JSONB
+	// is scanned separately.
+	var pr services.PeerRow
+	var obfuscationOverridesRaw []byte
 	if err := row.Scan(
-		&id, &peerName, &publicKey, &allowedIPsRaw, &endpoint,
-		&persistentKeepalive, &presharedKeyEncrypted,
-		&createdAt, &updatedAt, &peerType, &userID,
-		&wgInterfaceIP, &peerNetworks, &serverNetworks, &inConfigFile,
-		&interfaceID, &interfaceName, &agentID, &interfaceStatus,
-		&isConnected, &lastHandshakeTime, &transferRx, &transferTx,
-		&latencyMs, &healthStatus, &expiresAt, &interfaceRole, &dnsOnly,
-		&interfaceAddress, &obfuscationOverridesRaw,
+		&pr.ID, &pr.PeerName, &pr.PublicKey, &pr.AllowedIPsRaw, &pr.Endpoint,
+		&pr.PersistentKeepalive, &pr.PresharedKeyEncrypted, &pr.CreatedAt, &pr.UpdatedAt,
+		&pr.PeerType, &pr.UserID, &pr.WgInterfaceIP, &pr.PeerNetworks, &pr.ServerNetworks,
+		&pr.InConfigFile, &pr.InterfaceID, &pr.InterfaceName, &pr.AgentID, &pr.InterfaceStatus,
+		&pr.IsConnected, &pr.LastHandshakeTime, &pr.TransferRx, &pr.TransferTx, &pr.LatencyMs,
+		&pr.HealthStatus, &pr.ExpiresAt, &pr.InterfaceRole, &pr.DNSOnly, &pr.InterfaceAddress,
+		&obfuscationOverridesRaw,
 	); err != nil {
 		if err == sql.ErrNoRows {
 			respondWithError(w, http.StatusNotFound, "Peer not found", nil)
@@ -260,48 +157,10 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var allowedIPsList []string
-	if jsonErr := json.Unmarshal([]byte(allowedIPsRaw), &allowedIPsList); jsonErr != nil {
-		if allowedIPsRaw != "" {
-			allowedIPsList = strings.Split(allowedIPsRaw, ",")
-			for i, ip := range allowedIPsList {
-				allowedIPsList[i] = strings.TrimSpace(ip)
-			}
-		} else {
-			allowedIPsList = []string{}
-		}
-	}
-
-	clientAllowedIPs := services.ComputeWGClientAllowedIPsBase(
-		peerType,
-		interfaceRole == "overlay_clients",
-		serverNetworks.String,
-		interfaceAddress)
-
-	peer := map[string]interface{}{
-		"id": id, "peer_name": peerName, "peer_type": peerType,
-		"public_key": publicKey, "allowed_ips": allowedIPsList,
-		"client_allowed_ips":   clientAllowedIPs,
-		"wg_interface_ip":      wgInterfaceIP.String,
-		"peer_networks":        peerNetworks.String,
-		"server_networks":      serverNetworks.String,
-		"endpoint":             endpoint.String,
-		"persistent_keepalive": persistentKeepalive,
-		"user_id":              userID,
-		"created_at":           createdAt, "updated_at": updatedAt,
-		"interface_id": interfaceID, "interface_name": interfaceName,
-		"agent_id": agentID, "interface_status": interfaceStatus,
-		"is_connected": isConnected, "in_config_file": inConfigFile,
-		"last_handshake_time": lastHandshakeTime,
-		"transfer_rx":         transferRx, "transfer_tx": transferTx,
-		"latency_ms": latencyMs, "health_status": healthStatus,
-		"interface_role": interfaceRole, "expires_at": nil,
-		"dns_only":              dnsOnly,
-		"obfuscation_overrides": nil,
-	}
-	if expiresAt.Valid {
-		peer["expires_at"] = expiresAt.Time
-	}
+	// 28-key base shared with HandleGetPeers (services); this handler adds the
+	// per-peer obfuscation overrides below.
+	peer := services.BuildPeerBaseResponse(pr)
+	peer["obfuscation_overrides"] = nil
 	// Decode the raw JSONB into a generic object so the response shape
 	// matches the WireGuardPeerEditModal's expectation (object with jc/jmin/jmax
 	// or null). Null / empty / malformed values surface as null so the edit
