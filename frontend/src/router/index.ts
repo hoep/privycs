@@ -941,6 +941,20 @@ const routes: RouteRecordRaw[] = [
     }
   },
 
+  // TV device-code linking ("Link a TV"). Accessible to any logged-in user
+  // (portalRoute so the 'user' role passes the guard); standalone card layout.
+  {
+    path: '/link',
+    name: 'LinkTV',
+    component: () => import('@/views/LinkTVView.vue'),
+    meta: {
+      requiresAuth: true,
+      portalRoute: true,
+      hideSidebar: true,
+      title: 'Link a TV'
+    }
+  },
+
   // User Self-Service Portal
   {
     path: '/portal',

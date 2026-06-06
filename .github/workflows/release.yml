@@ -7,15 +7,7 @@ name: Create Release
 on:
   push:
     tags:
-      # The dotted human tag (e.g. v0.9.1.5) is the SINGLE release trigger.
-      - 'v*'
-      # Never trigger on the +build-metadata variant (e.g. v0.9.1+5). That tag
-      # is a SemVer-compatible form this workflow derives internally for
-      # GoReleaser; the published GitHub Release is tagged with it. Pushing it
-      # (manually or by accident) would otherwise start a SECOND release run
-      # that collides with the already-published release and fails. Excluding
-      # it here makes the release flow trigger exactly once, on the dotted tag.
-      - '!v*+*'
+      - 'v*' # Triggered by pushing a git tag, e.g. v0.9.1.5
 
 permissions:
   contents: write # Required for GoReleaser to create GitHub releases
@@ -24,6 +16,13 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Run only for the dotted human tag (v0.9.1.5). Skip the +build-metadata
+    # variant (v0.9.1+5) that this workflow derives internally for GoReleaser
+    # and that the published Release is tagged with -- pushing it (manually or
+    # by accident) would otherwise start a SECOND release that collides with the
+    # already-published one. A job-level skip (vs a tags filter) is used because
+    # GitHub tag-filter globs treat '+' as a quantifier, so '!v*+*' is invalid.
+    if: ${{ !contains(github.ref_name, '+') }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6

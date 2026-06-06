@@ -36,22 +36,24 @@ func (g *Gateway) registerTVDeviceRoutes(router *mux.Router, authMiddleware *Aut
 // GET /api/v1/connect/my-configs* endpoints (read-only -- enforced in
 // auth_middleware for 'tv'-scoped keys).
 
-// tvVerificationBaseURL returns the public web base (e.g. https://www.privycs.com)
-// where the /link page lives, read from config (no hardcoded host); falls back
-// to the production domain like oauth_service does.
+// tvVerificationBaseURL returns the app base (e.g. https://app.privycs.com)
+// where the /link page lives. The /link page requires a logged-in session, so
+// it lives in the app (frontend/), not the marketing site -- the app base is
+// read from config (frontend.api_base_url, the same key oauth_service uses), no
+// hardcoded host.
 func tvVerificationBaseURL() string {
-	domain := "privycs.com"
+	base := "https://app.privycs.com"
 	if data, err := os.ReadFile("config/privycs.json"); err == nil {
 		var cfg map[string]interface{}
 		if json.Unmarshal(data, &cfg) == nil {
-			if sc, ok := cfg["system_config"].(map[string]interface{}); ok {
-				if d, ok := sc["production_domain"].(string); ok && d != "" {
-					domain = d
+			if fe, ok := cfg["frontend"].(map[string]interface{}); ok {
+				if u, ok := fe["api_base_url"].(string); ok && u != "" {
+					base = strings.TrimRight(u, "/")
 				}
 			}
 		}
 	}
-	return "https://www." + domain
+	return base
 }
 
 // requestBaseURL derives the scheme://host the caller reached us on (the gateway
