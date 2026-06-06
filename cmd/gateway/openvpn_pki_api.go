@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -296,7 +297,9 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 
 	// Check if CA exists
 	ca, err := repo.GetByIDPublic(r.Context(), id)
-	if err == sql.ErrNoRows {
+	// errors.Is (not ==): the repo wraps sql.ErrNoRows as "CA not found: %w",
+	// so a direct == would miss it and a missing CA would wrongly 500.
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}

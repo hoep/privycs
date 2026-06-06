@@ -3,15 +3,14 @@ package main
 // Characterization tests for HandleRenameOpenVPNCA's DB-backed branch. The
 // existing validation test covers only the 400s (bad id, name validation). After
 // the (extracted) ValidateOpenVPNCAName passes, a single GetByIDPublic lookup
-// gates the response. Test-only; pins CURRENT behavior.
+// gates the response.
 //
-// FINDING (pinned, not fixed -- outward-facing 404-vs-500 product decision):
-// the handler has an `if err == sql.ErrNoRows { 404 "CA not found" }` branch, but
-// that branch is DEAD CODE. The repository's scanCA() converts sql.ErrNoRows into
-// `fmt.Errorf("CA not found")` (a NEW error value), so the handler's direct
-// `== sql.ErrNoRows` comparison never matches and a missing CA falls through to
-// 500 "Failed to retrieve CA". Both the no-rows and the real-error cases below
-// therefore observably yield 500.
+// FIXED (owner-approved 2026-06-06): a missing CA now returns 404 "CA not
+// found", not 500. The repo scanCA() previously turned sql.ErrNoRows into a
+// plain "CA not found" string error, defeating the handler's direct
+// `== sql.ErrNoRows` and making the 404 dead. scanCA now wraps with %w and the
+// handler uses errors.Is, so the 404 branch is live. These tests pin that:
+// no-rows -> 404, real DB error -> 500.
 
 import (
 	"bytes"
@@ -45,20 +44,20 @@ func renameCAReq(t *testing.T, id string) *http.Request {
 	return mux.SetURLVars(req, map[string]string{"id": id})
 }
 
-// Missing CA: scanCA turns sql.ErrNoRows into a "CA not found" string error, so
-// the handler's `== sql.ErrNoRows` 404 branch is bypassed -> observable 500.
-func TestHandleRenameOpenVPNCA_NotFound_Yields500_DeadNotFoundBranch(t *testing.T) {
+// Missing CA -> 404 "CA not found" (scanCA wraps sql.ErrNoRows with %w; the
+// handler uses errors.Is, so the 404 branch is now reachable).
+func TestHandleRenameOpenVPNCA_NotFound_404(t *testing.T) {
 	g, mock := newRenameCATestGateway(t)
 	mock.ExpectQuery("FROM openvpn_certificate_authorities").WillReturnError(sql.ErrNoRows)
 
 	w := httptest.NewRecorder()
 	g.HandleRenameOpenVPNCA(w, renameCAReq(t, "3"))
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500 (404 branch is dead -- scanCA wraps ErrNoRows), got %d (body=%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d (body=%s)", w.Code, w.Body.String())
 	}
-	if !bytes.Contains(w.Body.Bytes(), []byte("Failed to retrieve CA")) {
-		t.Errorf("expected body 'Failed to retrieve CA', got %s", w.Body.String())
+	if !bytes.Contains(w.Body.Bytes(), []byte("CA not found")) {
+		t.Errorf("expected body 'CA not found', got %s", w.Body.String())
 	}
 }
 
