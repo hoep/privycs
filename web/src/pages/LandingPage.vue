@@ -1,544 +1,531 @@
+<template>
+<div class="pcx" :class="{ light }">
+<div class="bg-dots"></div>
+<div class="bg-bloom bloom-1"></div>
+<div class="bg-bloom bloom-2"></div>
+<div class="grain"></div>
+
+<!-- HUD frame -->
+<div class="hud">
+  <span class="corner tl"></span><span class="corner tr"></span>
+  <span class="corner bl"></span><span class="corner br"></span>
+  <span class="crosshair ch-l">LAT 50.110 · LON 8.682</span>
+  <span class="crosshair ch-r">AES-256-GCM · CHACHA20</span>
+</div>
+
+<!-- status strip -->
+<div class="strip"><div class="wrap">
+  <span class="live"><span class="dot"></span> gateway · all systems nominal</span>
+  <span class="right mono"><span><b id="liveAgents">42</b> agents online</span><span>4 protocols</span><span>uptime <b>312d</b></span><span>v2.4.1</span></span>
+</div></div>
+
+<!-- nav -->
+<nav><div class="wrap">
+  <a class="brand" href="#top">
+    <img src="/privycs.png" alt="Privycs">
+    <b>Privycs</b><span class="tag">GATEWAY</span>
+  </a>
+  <div class="nav-links">
+    <a href="#platform">Platform</a>
+    <a href="#mesh">Mesh</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#compare">Compare</a>
+    <a href="#deploy">Docs</a>
+  </div>
+  <div class="nav-cta">
+    <button class="theme-tgl" aria-label="Toggle light/dark" @click="toggleTheme" v-html="light ? SUN : MOON"></button>
+    
+    <a class="nav-switch" href="#"><span class="teal">◆</span> Client app <span class="ar">↗</span></a>
+    <a class="btn btn-ghost" href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.25.8-.56v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.2-1.3-5.2-5.7 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3 0 0 1-.3 3.2 1.2a11 11 0 015.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.5.2 2.7.1 3 .8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.2 5.7.4.3.8 1 .8 2.1v3.2c0 .3.2.7.8.5A11.5 11.5 0 0023.5 12C23.5 5.7 18.3.5 12 .5z"/></svg>GitHub</a>
+    <a class="btn btn-primary" href="#deploy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Deploy</a>
+  </div>
+</div></nav>
+
+<!-- hero -->
+<header class="hero" id="top">
+  <canvas id="heroMesh"></canvas>
+  <div class="wrap">
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <span class="kicker"><span class="br">[</span> <span class="num">00</span> <span class="sl">//</span> SELF-HOSTED VPN ORCHESTRATION <span class="br">]</span></span>
+      <h1 class="h1">Every VPN protocol.<br>One gateway <span class="em" id="scramble" data-final="you actually own.">you actually own.</span></h1>
+      <p class="hero-lead">Orchestrate WireGuard, AmneziaWG, OpenVPN and IPSec across every site from a single control plane — with <b>CrowdSec + Suricata</b> threat detection, multi-hop overlay routing and browser-based access. No cloud. No accounts. No telemetry.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="#deploy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Deploy your gateway</a>
+        <a class="btn btn-ghost btn-lg" href="#platform"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 7.5L10 12l-3.5 4.5M12.5 16.5H18"/></svg>Explore the platform</a>
+      </div>
+      <div class="hero-meta">
+        <div><b>4</b>protocols, one plane</div>
+        <div><b>1 min</b>setup per site</div>
+        <div><b>0</b>cloud dependencies</div>
+      </div>
+    </div>
+
+    <div class="hero-media reveal">
+      <div class="console">
+        <div class="scanline"></div>
+        <div class="con-bar">
+          <span class="tl2"><i></i><i></i><i></i></span>
+          <span class="ttl">privycs · <b>gateway.console</b></span>
+          <span class="uptime" id="conUptime">↑ 312d 04:17:09</span>
+        </div>
+        <div class="bootlog" id="bootlog"></div>
+        <div class="con-body">
+          <div class="agents" id="agents">
+            <div class="agent"><span class="pmark" data-mark="wireguard"></span><span class="loc">fra-01 <small>Frankfurt</small></span><span class="lat" data-base="18">18 ms</span><span class="st"><span class="d"></span>online</span></div>
+            <div class="agent"><span class="pmark" data-mark="amneziawg"></span><span class="loc">waw-03 <small>Warsaw</small></span><span class="lat" data-base="29">29 ms</span><span class="st"><span class="d"></span>online</span></div>
+            <div class="agent conn" id="connRow"><span class="pmark" data-mark="openvpn"></span><span class="loc">nyc-02 <small>New York</small></span><span class="lat">—</span><span class="st"><span class="d"></span>connecting</span></div>
+            <div class="agent warn"><span class="pmark" data-mark="ipsec"></span><span class="loc">sgp-01 <small>Singapore</small></span><span class="lat" data-base="141">141 ms</span><span class="st"><span class="d"></span>degraded</span></div>
+          </div>
+          <div class="con-split"></div>
+          <div class="con-foot">
+            <div class="spark">
+              <div class="slabel"><span>INGRESS · 60s</span><span class="teal" id="sparkPeak">peak 3.1G</span></div>
+              <svg viewBox="0 0 320 46" preserveAspectRatio="none"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(0,205,171,.35)"/><stop offset="1" stop-color="rgba(0,205,171,0)"/></linearGradient></defs><path id="sparkFill" fill="url(#sg)"></path><path id="sparkLine" fill="none" stroke="#00CDAB" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path></svg>
+            </div>
+            <div class="thru"><b id="thru">2.4 Gb/s</b><span>aggregate</span>
+              <div class="meter" id="meter"></div>
+            </div>
+          </div>
+          <div class="con-chips">
+            <span class="c"><span class="pmark" data-mark="wireguard"></span>WireGuard</span>
+            <span class="c"><span class="pmark" data-mark="amneziawg"></span>AmneziaWG</span>
+            <span class="c"><span class="pmark" data-mark="openvpn"></span>OpenVPN</span>
+            <span class="c"><span class="pmark" data-mark="ipsec"></span>IPSec</span>
+          </div>
+        </div>
+      </div>
+      <div class="float-badge"><span class="dot"></span>tunnel health · 99.98%</div>
+      <div class="float-tag"><span class="teal">▍</span> wg-keepalive · <span class="teal">25s</span></div>
+    </div>
+  </div>
+  </div>
+
+  <!-- marquee -->
+  <div class="marquee"><div class="marquee-track" id="mq"></div></div>
+</header>
+
+<!-- features -->
+<section class="block" id="platform"><div class="wrap">
+  <div class="sec-head reveal">
+    <div class="l">
+      <span class="kicker"><span class="br">[</span> <span class="num">01</span> <span class="sl">//</span> THE PLATFORM <span class="br">]</span></span>
+      <h2 class="sec-h2">One control plane for every tunnel, every site, every policy.</h2>
+    </div>
+    <div class="r">06 capabilities<br><span class="v">gateway core</span></div>
+  </div>
+  <div class="feat" id="feat"></div>
+</div></section>
+
+<!-- global mesh -->
+<section class="mesh-sec" id="mesh"><div class="wrap">
+  <div class="sec-head reveal">
+    <div class="l">
+      <span class="kicker"><span class="br">[</span> <span class="num">02</span> <span class="sl">//</span> GLOBAL AGENT MESH <span class="br">]</span></span>
+      <h2 class="sec-h2">Every site on one private mesh — that you run.</h2>
+      <p class="sec-sub">Agents hold a persistent encrypted link to the gateway and route between each other on demand. Watch tunnels come up, fail over and rebalance in real time — no broker in the middle.</p>
+    </div>
+    <div class="r">nodes online<br><span class="v" id="meshCount">12 / 12</span></div>
+  </div>
+  <div class="globe reveal">
+    <div class="sweep"></div>
+    <span class="ghud gh-tl">MESH · OVERVIEW</span>
+    <span class="ghud gh-tr">PROJ: EQUIRECTANGULAR</span>
+    <span class="ghud gh-bl">REFRESH 1.0s</span>
+    <span class="ghud gh-br" id="meshThru">↹ 2.4 Gb/s</span>
+    <svg class="globe-svg" viewBox="0 0 1000 460" id="globeSvg"></svg>
+  </div>
+  <div class="mesh-legend">
+    <span><b class="teal">●</b> online agent</span>
+    <span><b style="color:#f5b942">●</b> degraded</span>
+    <span><b class="teal">—</b> active tunnel</span>
+    <span><b>↹</b> live throughput</span>
+  </div>
+</div></section>
+
+<!-- architecture -->
+<section class="arch" id="architecture"><div class="wrap">
+  <div class="sec-head reveal">
+    <div class="l">
+      <span class="kicker"><span class="br">[</span> <span class="num">03</span> <span class="sl">//</span> ARCHITECTURE <span class="br">]</span></span>
+      <h2 class="sec-h2">A gateway that commands lightweight agents.</h2>
+      <p class="sec-sub">A central control plane pushes configuration down an encrypted WebSocket; agents enforce it locally and stream metrics back up. No inbound ports, no cloud broker.</p>
+    </div>
+  </div>
+  <div class="arch-stage reveal">
+    <div class="arch-col">
+      <div class="arch-lbl">Control plane</div>
+      <div class="arch-node">
+        <div class="nh"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><b>Gateway</b></div>
+        <p>Web UI, REST API, WebSocket hub and PostgreSQL. Everything configured from your browser.</p>
+      </div>
+    </div>
+    <div class="arch-col mid">
+      <div class="arch-lbl" style="text-align:center">Encrypted transport</div>
+      <div class="wire">
+        <span class="lbl">TLS · WebSocket</span>
+        <svg viewBox="0 0 300 64" preserveAspectRatio="none">
+          <line x1="6" y1="32" x2="294" y2="32" stroke="rgba(0,205,171,.3)" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>
+          <circle r="4" fill="#00CDAB"><animateMotion dur="2.6s" repeatCount="indefinite" path="M6,32 L294,32"/></circle>
+          <circle r="3" fill="#16E0BE"><animateMotion dur="3.4s" begin="1s" repeatCount="indefinite" path="M294,32 L6,32"/></circle>
+        </svg>
+      </div>
+      <p style="font-size:12.5px;line-height:1.55;color:var(--fg-3);text-align:center;margin:6px 0 0;font-family:var(--mono)">config ↓ &nbsp;·&nbsp; metrics ↑ &nbsp;·&nbsp; auto-reconnect</p>
+    </div>
+    <div class="arch-col">
+      <div class="arch-lbl">Edge agents</div>
+      <div class="arch-stack">
+        <div class="arch-node"><div class="nh"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 7l8-4 8 4-8 4-8-4zM4 7v6l8 4 8-4V7M4 13v4l8 4 8-4v-4"/></svg></span><b>Go agent</b></div><p>One static binary per site. Manages WireGuard, OpenVPN, IPSec, iptables, CoreDNS, CrowdSec & Suricata.</p></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<!-- comparison -->
+<section class="block" id="compare"><div class="wrap">
+  <div class="sec-head reveal">
+    <div class="l">
+      <span class="kicker"><span class="br">[</span> <span class="num">04</span> <span class="sl">//</span> HOW IT COMPARES <span class="br">]</span></span>
+      <h2 class="sec-h2">More protocols, more control, none of the cloud.</h2>
+    </div>
+    <div class="r">privycs vs.<br><span class="v">the field</span></div>
+  </div>
+  <div class="cmp-wrap reveal"><table class="cmp" id="cmp"></table></div>
+  <p class="mono" style="font-size:12px;color:var(--fg-4);margin-top:16px">/ competitors shown as text labels — third-party marks omitted</p>
+</div></section>
+
+<!-- stats -->
+<div class="stats reveal"><div class="wrap"><div class="stats-grid">
+  <div class="stat"><span class="tick">/01</span><div class="v" data-count="4">0</div><div class="l">VPN protocols, one plane</div></div>
+  <div class="stat"><span class="tick">/02</span><div class="v"><span data-count="1">0</span><span class="u"> min</span></div><div class="l">to onboard a new site</div></div>
+  <div class="stat"><span class="tick">/03</span><div class="v"><span data-count="100">0</span><span class="u">%</span></div><div class="l">self-hosted &amp; open source</div></div>
+  <div class="stat"><span class="tick">/04</span><div class="v" data-count="0">0</div><div class="l">cloud dependencies</div></div>
+</div></div></div>
+
+<!-- deploy CTA -->
+<section class="cta" id="deploy"><div class="wrap">
+  <div class="cta-inner reveal">
+    <span class="kicker"><span class="br">[</span> <span class="num">05</span> <span class="sl">//</span> DEPLOY <span class="br">]</span></span>
+    <h2 class="cta-h2">Bring up your gateway in a single line.</h2>
+    <p class="cta-sub">Self-host the control plane on any Linux box, enroll your first agent with a one-liner, and push your first tunnel before the kettle boils.</p>
+    <div class="term">
+      <span class="pr">$</span>
+      <span class="cmd" id="cmd">curl -sSL https://get.privycs.io <span class="pipe">|</span> sh</span>
+      <button class="copy" id="copyBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>copy</button>
+    </div>
+    <div class="cta-row">
+      <a class="btn btn-primary btn-lg" href="#">Read the admin guide</a>
+      <a class="btn btn-ghost btn-lg" href="#">Technical reference</a>
+    </div>
+  </div>
+</div></section>
+
+<!-- footer -->
+<footer><div class="wrap">
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <a class="brand" href="#top"><img src="/privycs.png" alt="Privycs"><b>Privycs</b><span class="tag">GATEWAY</span></a>
+      <p>Self-hosted, multi-protocol VPN orchestration. Your infrastructure, your keys, your rules.</p>
+      <div class="foot-tag">Secure. Private. Simple.</div>
+    </div>
+    <div class="foot-col"><h5>Platform</h5><a href="#">Protocols</a><a href="#">Overlay routing</a><a href="#">Threat detection</a><a href="#">Zero-trust posture</a></div>
+    <div class="foot-col"><h5>Resources</h5><a href="#">Documentation</a><a href="#">API reference</a><a href="#">Engineering blog</a><a href="#">Changelog</a></div>
+    <div class="foot-col"><h5>Project</h5><a href="#">GitHub</a><a href="#">Self-host guide</a><a href="#">Legal notice</a><a href="#">Privacy policy</a></div>
+  </div>
+  <div class="foot-bottom">
+    <span>© 2026 Privycs Maintainer — open source</span>
+    <span class="foot-cross">On the move? <a href="#">Privycs VPN client ↗</a></span>
+    <span>built to be owned, not rented</span>
+  </div>
+</div></footer>
+
+
+
+<div id="scrollProg"></div>
+</div>
+</template>
+
 <script setup>
-import { SunIcon, MoonIcon } from '@heroicons/vue/24/outline'
-import MobileNavMenu from '../components/MobileNavMenu.vue'
-import {
-  ShieldCheckIcon,
-  GlobeAltIcon,
-  ServerIcon,
-  LockClosedIcon,
-  EyeSlashIcon,
-  BoltIcon,
-  ChartBarIcon,
-  DevicePhoneMobileIcon,
-  WifiIcon,
-  CommandLineIcon,
-  CheckIcon,
-  XMarkIcon,
-  ArrowRightIcon,
-  ComputerDesktopIcon,
-  CpuChipIcon,
-  FingerPrintIcon,
-  CloudIcon,
-  ClockIcon,
-  NewspaperIcon,
-} from '@heroicons/vue/24/outline'
+import { onMounted, ref } from 'vue'
+const light = ref(false)
+const SUN = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='4'/><path d='M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.3 11.3l1.4 1.4M2 12h2m16 0h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4'/></svg>"
+const MOON = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z'/></svg>"
+const THEME_KEY = 'privycs-theme-srv'
+function toggleTheme(){ light.value = !light.value; try { localStorage.setItem(THEME_KEY, light.value ? 'light' : 'dark') } catch(e){} }
+onMounted(() => {
+  try { if (localStorage.getItem(THEME_KEY) === 'light') light.value = true } catch(e){}
+  // --- ported page behaviour (marks, marquee, data grids, canvas mesh, telemetry, reveal, fancy layer) ---
+  ;(function(){
 
-import { blogPosts } from '../docs-blog.js'
+const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const props = defineProps({
-  isDark: { type: Boolean, default: false }
-})
-const emit = defineEmits(['toggleTheme'])
+/* ---- protocol marks ---- */
+const MARKS = {
+  wireguard:'<svg viewBox="0 0 24 24" fill="#88171A"><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z"/></svg>',
+  openvpn:'<svg viewBox="0 0 24 24" fill="#EA7E20"><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>',
+  ipsec:'<svg viewBox="0 0 80 50" fill="#2563eb"><path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/></svg>',
+  amneziawg:'<span class="awgmark"></span>'
+};
+document.querySelectorAll('.pmark[data-mark]').forEach(e=>e.innerHTML=MARKS[e.dataset.mark]);
 
-function scrollTo(id) {
-  const el = document.getElementById(id)
-  if (el) el.scrollIntoView({ behavior: 'smooth' })
-}
+/* ---- marquee ---- */
+const MQ=[['amneziawg','AmneziaWG','DPI-resistant'],['wireguard','WireGuard','modern · fast'],['openvpn','OpenVPN','battle-tested'],['ipsec','IPSec / IKEv2','native · mobile']];
+let mqHtml='';
+for(let r=0;r<2;r++) MQ.forEach(([k,n,t])=>{mqHtml+=`<span class="mq-item"><span class="pmark">${MARKS[k]}</span>${n}<small>${t}</small></span>`;});
+document.getElementById('mq').innerHTML=mqHtml;
 
-const features = [
-  {
-    icon: WifiIcon,
-    title: 'Multi-Protocol VPN',
-    description: 'Manage WireGuard, AmneziaWG, OpenVPN and IPSec/IKEv2 from one dashboard. AmneziaWG adds DPI-bypass obfuscation on top of WireGuard. Create interfaces, add peers, export client configs.',
-    color: 'text-primary-500',
-    bgColor: 'bg-primary-500/10',
-  },
-  {
-    icon: EyeSlashIcon,
-    title: 'Privacy Overlay Routing',
-    description: 'Route client traffic through external VPN providers in isolated Linux network namespaces. Your clients connect to your gateway -- their real IP is never exposed.',
-    color: 'text-purple-500',
-    bgColor: 'bg-purple-500/10',
-  },
-  {
-    icon: ShieldCheckIcon,
-    title: 'Built-In Threat Detection',
-    description: 'Deploy CrowdSec and Suricata IDS/IPS on any site with one click. Community blocklists, behavioral detection, signature-based intrusion prevention.',
-    color: 'text-red-500',
-    bgColor: 'bg-red-500/10',
-  },
-  {
-    icon: FingerPrintIcon,
-    title: 'Zero Trust Compliance',
-    description: 'Device Posture Checks verify firewall, encryption, antivirus, and installed software. Non-compliant devices are warned, blocked, or quarantined automatically.',
-    color: 'text-amber-500',
-    bgColor: 'bg-amber-500/10',
-  },
-  {
-    icon: ComputerDesktopIcon,
-    title: 'Browser-Based Access',
-    description: 'Expose internal resources via reverse proxy at service.yourdomain.com. Automatic Cloudflare DNS, wildcard TLS, cross-subdomain auth. No VPN client needed.',
-    color: 'text-blue-500',
-    bgColor: 'bg-blue-500/10',
-  },
-  {
-    icon: GlobeAltIcon,
-    title: 'Site-to-Site in Seconds',
-    description: 'Connect any two sites with a WireGuard tunnel using the Quick Wizard. Select agents, choose networks, click deploy. Automatic key exchange and peer configuration.',
-    color: 'text-emerald-500',
-    bgColor: 'bg-emerald-500/10',
-  },
-  {
-    icon: ChartBarIcon,
-    title: 'Real-Time Monitoring',
-    description: 'Dashboards for site health, VPN connections, bandwidth, latency, and security events. 4-tier data retention with 98% storage efficiency over 365 days.',
-    color: 'text-cyan-500',
-    bgColor: 'bg-cyan-500/10',
-  },
-  {
-    icon: CpuChipIcon,
-    title: 'Domain-Based Routing',
-    description: 'Route traffic to different VPN exits based on destination domain. Geo-routing for streaming, banking, or compliance. DNS resolution refreshes every 60 seconds.',
-    color: 'text-orange-500',
-    bgColor: 'bg-orange-500/10',
-  },
-  {
-    icon: DevicePhoneMobileIcon,
-    title: 'Privycs Connect Client',
-    description: 'Zero-touch VPN client with one-liner enrollment. NAT traversal (STUN/TURN/TCP), systemd service, automatic route preservation. Linux, macOS, Windows.',
-    color: 'text-indigo-500',
-    bgColor: 'bg-indigo-500/10',
-  },
-  {
-    icon: ComputerDesktopIcon,
-    title: 'Desktop VPN Client',
-    description: 'Cross-platform GUI client for Windows, macOS, and Linux. Import .conf, .ovpn, .sswan configs. Switch protocols with one click. System tray, dark/light theme.',
-    color: 'text-teal-500',
-    bgColor: 'bg-teal-500/10',
-  },
-]
+/* ---- features ---- */
+const IC={
+  layers:'<path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>',
+  shield:'<path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  finger:'<path d="M12 11a3 3 0 016 0c0 4-1 6-2 8M6 8a8 8 0 0113 6M4 12a10 10 0 011-4M9 21c1.5-3 2-5 2-9"/>',
+  window:'<rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 9h18M7 6.5h.01"/>',
+  route:'<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H15a3 3 0 013 3v0a3 3 0 01-3 3H9a3 3 0 00-3 3v0a3 3 0 003 3h2.5"/>'
+};
+const FEATURES=[
+  ['01','layers','Multi-protocol orchestration',['WireGuard','AmneziaWG','OpenVPN','IPSec/IKEv2'],'Run all four protocols side by side from one dashboard. <code>AmneziaWG</code> layers DPI-bypass obfuscation on top of WireGuard, so a blocked tunnel fails over without anyone noticing.'],
+  ['02','eye','Privacy overlay routing',['network namespaces','multi-hop','no IP leak'],'Chain client traffic through external providers inside isolated Linux network namespaces. Traffic exits through the provider while the client\u2019s real IP is never exposed.'],
+  ['03','shield','Built-in threat detection',['CrowdSec','Suricata','IDS / IPS'],'Deploy behavioral and signature-based intrusion prevention to any site with one click. Community blocklists and alerts stream straight back to the gateway.'],
+  ['04','finger','Zero-trust device posture',['firewall','encryption','quarantine'],'Verify firewall, disk encryption, antivirus and installed software before a device connects. Non-compliant devices are warned or quarantined automatically.'],
+  ['05','window','Browser-based access',['reverse proxy','wildcard TLS','clientless'],'Expose internal resources at <code>service.yourdomain.com</code> with automatic DNS and wildcard certificates. Reach them from any browser — no VPN client required.'],
+  ['06','route','Domain-based routing',['geo-routing','per-domain exits','split'],'Steer traffic to different VPN exits by destination domain — streaming through one region, banking through another, everything else direct.']
+];
+document.getElementById('feat').innerHTML=FEATURES.map(([n,ic,t,tags,d])=>`
+  <div class="feat-row reveal">
+    <div class="feat-num"><span class="bk">[</span>${n}<span class="bk">]</span></div>
+    <div class="feat-main">
+      <h3><span class="ic"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">${IC[ic]}</svg></span>${t}</h3>
+      <div class="feat-tags">${tags.map(x=>`<span class="t">${x}</span>`).join('')}</div>
+    </div>
+    <div class="feat-desc">${d}</div>
+  </div>`).join('');
 
-const competitors = [
-  { feature: 'WireGuard', privycs: true, pangolin: true, defguard: true, netmaker: true, tailscale: true },
-  { feature: 'AmneziaWG (DPI bypass)', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
-  { feature: 'OpenVPN', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
-  { feature: 'IPSec / IKEv2', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
-  { feature: 'Multi-Hop Overlay', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
-  { feature: 'CrowdSec + Suricata IDS', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
-  { feature: 'LDAP / AD User Sync', privycs: true, pangolin: false, defguard: true, netmaker: false, tailscale: 'paid' },
-  { feature: 'Device Posture Checks', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: 'paid' },
-  { feature: 'Traffic Flow Logging', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: 'paid' },
-  { feature: 'Browser-Based Access', privycs: true, pangolin: true, defguard: false, netmaker: false, tailscale: false },
-  { feature: 'Domain-Based Routing', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
-  { feature: 'Zero-Touch Connect Client', privycs: true, pangolin: false, defguard: false, netmaker: true, tailscale: true },
-  { feature: 'Desktop GUI Client (Win/Mac/Linux)', privycs: true, pangolin: false, defguard: true, netmaker: false, tailscale: true },
-  { feature: 'Subnet Calculator', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
-  { feature: 'Remote Backup (SMB/NFS/SFTP)', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
-  { feature: 'Fully Self-Hosted', privycs: true, pangolin: true, defguard: true, netmaker: true, tailscale: false },
-  { feature: 'Prometheus Endpoint', privycs: true, pangolin: false, defguard: true, netmaker: true, tailscale: false },
-]
+/* ---- comparison ---- */
+const COLS=['Privycs','Pangolin','Defguard','Netmaker','Tailscale'];
+const ROWS=[
+  ['AmneziaWG (DPI bypass)',1,0,0,0,0],
+  ['OpenVPN + IPSec',1,0,0,0,0],
+  ['Multi-hop overlay',1,0,0,0,0],
+  ['CrowdSec + Suricata IDS',1,0,0,0,0],
+  ['Device posture checks',1,0,0,0,'paid'],
+  ['Browser-based access',1,'soft',0,0,0],
+  ['Domain-based routing',1,0,0,0,0],
+  ['Fully self-hosted',1,'soft','soft','soft',0]
+];
+const CK='<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>';
+const CKS='<svg class="ck soft" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>';
+const XK='<svg class="xk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function cell(v){if(v===1)return CK;if(v==='soft')return CKS;if(v==='paid')return '<span class="paid">paid</span>';return XK;}
+document.getElementById('cmp').innerHTML=`
+  <thead><tr><th>Capability</th>${COLS.map((c,i)=>`<th class="c ${i===0?'us':''}">${c}</th>`).join('')}</tr></thead>
+  <tbody>${ROWS.map(r=>`<tr><td class="feat-name">${r[0]}</td>${r.slice(1).map((v,i)=>`<td class="c ${i===0?'col-us':''}">${cell(v)}</td>`).join('')}</tr>`).join('')}</tbody>`;
 
-const stats = [
-  { value: '4', label: 'VPN Protocols' },
-  { value: '1 min', label: 'Setup Time per Site' },
-  { value: '100%', label: 'Self-Hosted' },
-  { value: '0', label: 'Cloud Dependencies' },
-]
+/* ---- hero network mesh (canvas) ---- */
+(function(){
+  const cv=document.getElementById('heroMesh');if(!cv)return;
+  const ctx=cv.getContext('2d');let W,H,DPR,nodes=[],raf,running=true;
+  function size(){const h=cv.parentElement;DPR=Math.min(window.devicePixelRatio||1,2);
+    W=h.offsetWidth;H=h.offsetHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}
+  function init(){const n=Math.min(64,Math.round(W*H/16000));nodes=[];
+    for(let i=0;i<n;i++)nodes.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.22,vy:(Math.random()-.5)*.22});}
+  function frame(){ctx.clearRect(0,0,W,H);
+    for(const p of nodes){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;}
+    for(let i=0;i<nodes.length;i++){for(let j=i+1;j<nodes.length;j++){
+      const a=nodes[i],b=nodes[j],dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);
+      if(d<118){ctx.strokeStyle='rgba(0,205,171,'+(0.16*(1-d/118))+')';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}}}
+    for(const p of nodes){ctx.fillStyle='rgba(0,205,171,.55)';ctx.beginPath();ctx.arc(p.x,p.y,1.4,0,7);ctx.fill();}
+    if(running)raf=requestAnimationFrame(frame);}
+  size();init();if(!RM)frame();else{ /* draw one static frame */ running=false;frame();}
+  window.addEventListener('resize',()=>{cancelAnimationFrame(raf);size();init();if(!RM){running=true;frame();}else frame();});
+  // pause when hero off-screen
+  const hero=cv.parentElement;
+  new IntersectionObserver(es=>{es.forEach(e=>{if(RM)return;
+    if(e.isIntersecting&&!running){running=true;frame();}
+    else if(!e.isIntersecting){running=false;cancelAnimationFrame(raf);}});},{threshold:0}).observe(hero);
+})();
+
+/* ---- headline scramble ---- */
+(function(){
+  if(RM)return;const el=document.getElementById('scramble');if(!el)return;
+  const final=el.dataset.final,chars='█▓▒ABCDEFGHIJKLMNOPQRSTUVWXYZ#@%&/<>';let f=0;
+  const id=setInterval(()=>{
+    let out='';for(let i=0;i<final.length;i++){
+      if(i<f||final[i]===' ')out+=final[i];
+      else out+=chars[Math.floor(Math.random()*chars.length)];}
+    el.textContent=out;f+=0.6;
+    if(f>=final.length){clearInterval(id);el.innerHTML=final+'<span class="cur">▍</span>';}
+  },42);
+})();
+
+/* ---- sparkline (streaming) ---- */
+(function(){
+  const N=30,line=document.getElementById('sparkLine'),fill=document.getElementById('sparkFill');
+  const W=320,H=46,step=W/(N-1);let data=[];
+  for(let i=0;i<N;i++)data.push(13+Math.sin(i/2.1)*7+Math.random()*12);
+  function draw(){let d='M0,'+(H-data[0]).toFixed(1);
+    for(let i=1;i<N;i++)d+=' L'+(i*step).toFixed(1)+','+(H-data[i]).toFixed(1);
+    line.setAttribute('d',d);fill.setAttribute('d',d+` L${W},${H} L0,${H} Z`);}
+  draw();
+  if(!RM)setInterval(()=>{data.shift();data.push(12+Math.random()*26);draw();},1100);
+})();
+
+/* ---- live telemetry: throughput, meter, latency jitter, uptime ---- */
+(function(){
+  const thru=document.getElementById('thru'),meter=document.getElementById('meter'),
+        meshThru=document.getElementById('meshThru'),liveAgents=document.getElementById('liveAgents');
+  for(let i=0;i<7;i++){const b=document.createElement('i');b.style.height=(6+Math.random()*16)+'px';meter.appendChild(b);}
+  const bars=[...meter.children];
+  function tick(){const v=(2.1+Math.random()*0.9);
+    thru.textContent=v.toFixed(1)+' Gb/s';if(meshThru)meshThru.textContent='↹ '+v.toFixed(1)+' Gb/s';
+    bars.forEach(b=>b.style.height=(6+Math.random()*16)+'px');
+    document.querySelectorAll('.lat[data-base]').forEach(l=>{const b=+l.dataset.base;
+      l.textContent=Math.max(1,Math.round(b+(Math.random()-.5)*6))+' ms';});}
+  if(!RM)setInterval(tick,1400);
+  // uptime ticker
+  const up=document.getElementById('conUptime');let s=312*86400+4*3600+17*60+9;
+  function fmt(){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;
+    up.textContent='↑ '+d+'d '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');}
+  fmt();if(!RM)setInterval(()=>{s++;fmt();},1000);
+  if(!RM)setInterval(()=>{liveAgents.textContent=41+Math.floor(Math.random()*3);},3200);
+})();
+
+/* ---- boot log typing ---- */
+(function(){
+  const el=document.getElementById('bootlog');if(!el)return;
+  const lines=['gateway: handshake ok','agents: 42 linked','suricata: rules synced','mesh: converged'];
+  if(RM){el.innerHTML='<span class="ok">✓</span> mesh: converged';return;}
+  let li=0,ci=0,cur='';
+  function type(){if(li>=lines.length){li=0;}const t=lines[li];
+    cur=t.slice(0,ci);el.innerHTML='<span class="ok">✓</span> '+cur+'<span class="bcur">▍</span>';
+    ci++;if(ci>t.length){setTimeout(()=>{li++;ci=0;type();},1400);}else setTimeout(type,38);}
+  type();
+})();
+
+/* ---- global mesh svg ---- */
+(function(){
+  const svg=document.getElementById('globeSvg');if(!svg)return;
+  const NS='http://www.w3.org/2000/svg';
+  const W=1000,H=460;
+  // faint lon/lat grid
+  let grid='';
+  for(let i=1;i<8;i++){const x=i*W/8;grid+=`<line x1="${x}" y1="20" x2="${x}" y2="${H-20}" stroke="rgba(255,255,255,.04)"/>`;}
+  for(let j=1;j<5;j++){const y=j*H/5;grid+=`<line x1="20" y1="${y}" x2="${W-20}" y2="${y}" stroke="rgba(255,255,255,.04)"/>`;}
+  // nodes [x,y,code,state]
+  const N=[[150,150,'sea-04',1],[265,170,'nyc-02',1],[360,330,'sao-05',1],[470,140,'lon-01',1],
+    [535,165,'fra-01',1],[575,150,'waw-03',1],[545,355,'cpt-02',1],[640,205,'dxb-04',1],
+    [705,225,'mum-06',2],[785,275,'sgp-01',1],[860,170,'tok-03',1],[885,355,'syd-07',1]];
+  const hub=4; // fra-01
+  const links=[[4,1],[4,3],[4,5],[4,7],[4,2],[1,2],[7,8],[8,9],[9,10],[3,2],[7,9],[9,11],[5,10]];
+  let arcs='';
+  links.forEach(([a,b],idx)=>{const A=N[a],B=N[b];
+    const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2-Math.hypot(A[0]-B[0],A[1]-B[1])*0.18;
+    const id='arc'+idx;
+    arcs+=`<path id="${id}" d="M${A[0]},${A[1]} Q${mx},${my} ${B[0]},${B[1]}" fill="none" stroke="rgba(0,205,171,.22)" stroke-width="1.2"/>`;
+    if(!RM&&idx%2===0)arcs+=`<circle r="2.4" fill="#16E0BE"><animateMotion dur="${(2.6+idx*0.4).toFixed(1)}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>`;
+  });
+  let dots='';
+  N.forEach(([x,y,code,st])=>{const col=st===2?'#f5b942':'#00CDAB';
+    if(!RM)dots+=`<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="${col}" stroke-width="1.4" class="node-pulse"/>`;
+    dots+=`<circle cx="${x}" cy="${y}" r="3.4" fill="${col}"/>`;
+    dots+=`<text x="${x+9}" y="${y+3.5}" font-family="'Fira Code',monospace" font-size="10" fill="rgba(157,178,189,.8)">${code}</text>`;});
+  svg.innerHTML=grid+arcs+dots;
+})();
+
+/* ---- count up ---- */
+function countUp(el){const target=+el.dataset.count;const dur=1100;const t0=performance.now();
+  function tick(t){const p=Math.min((t-t0)/dur,1);const e=1-Math.pow(1-p,3);
+    el.textContent=Math.round(target*e);if(p<1)requestAnimationFrame(tick);}requestAnimationFrame(tick);}
+
+/* ---- reveal ---- */
+const io=new IntersectionObserver((ents)=>{ents.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');
+  en.target.querySelectorAll&&en.target.querySelectorAll('[data-count]').forEach(countUp);io.unobserve(en.target);}});},{threshold:.16});
+document.querySelectorAll('.reveal').forEach(e=>io.observe(e));
+
+/* ---- connecting -> online ---- */
+setTimeout(()=>{const row=document.getElementById('connRow');if(!row)return;
+  row.classList.remove('conn');row.querySelector('.lat').textContent='37 ms';
+  row.querySelector('.lat').setAttribute('data-base','37');
+  row.querySelector('.st').innerHTML='<span class="d"></span>online';},2800);
+
+/* ---- copy ---- */
+document.getElementById('copyBtn').addEventListener('click',function(){
+  const txt='curl -sSL https://get.privycs.io | sh';navigator.clipboard&&navigator.clipboard.writeText(txt);
+  const b=this;b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>copied';
+  setTimeout(()=>{b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>copy';},1600);
+});
+
+
+
+(function(){
+  setTimeout(function(){document.querySelectorAll('.reveal:not(.in)').forEach(function(e){if(e.getBoundingClientRect().top<innerHeight*0.94)e.classList.add('in');});},500);
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  var doc=document.documentElement,bar=document.getElementById('scrollProg');
+  function prog(){var max=doc.scrollHeight-doc.clientHeight,y=doc.scrollTop||window.pageYOffset;bar.style.width=(max>0?(y/max*100):0).toFixed(2)+'%';}
+  prog();addEventListener('scroll',prog,{passive:true});addEventListener('resize',prog);
+  if(!window.matchMedia('(pointer:fine)').matches)return;
+  var hero=document.querySelector('.hero');
+  var vis=document.querySelector('.hero-media,.device-wrap');
+  if(hero){
+    var spot=document.createElement('div');spot.className='hero-spot';hero.appendChild(spot);
+    hero.addEventListener('pointermove',function(e){
+      var r=hero.getBoundingClientRect();
+      spot.style.setProperty('--mx',(e.clientX-r.left)+'px');
+      spot.style.setProperty('--my',(e.clientY-r.top)+'px');
+      spot.style.opacity=1;
+      if(vis){var v=vis.getBoundingClientRect(),dx=(e.clientX-(v.left+v.width/2))/v.width,dy=(e.clientY-(v.top+v.height/2))/v.height;
+        vis.style.transition='transform .25s cubic-bezier(.2,.6,.2,1)';
+        vis.style.transform='perspective(1100px) rotateY('+(dx*5).toFixed(2)+'deg) rotateX('+(-dy*5).toFixed(2)+'deg)';}
+    });
+    hero.addEventListener('pointerleave',function(){spot.style.opacity=0;if(vis)vis.style.transform='';});
+  }
+  document.querySelectorAll('.btn-primary').forEach(function(b){
+    b.addEventListener('pointermove',function(e){var r=b.getBoundingClientRect();
+      b.style.transform='translate('+((e.clientX-(r.left+r.width/2))/r.width*6).toFixed(1)+'px,'+((e.clientY-(r.top+r.height/2))/r.height*6).toFixed(1)+'px)';});
+    b.addEventListener('pointerleave',function(){b.style.transform='';});
+  });
+})();
+
+  })();
+});
 </script>
 
-<template>
-  <div class="min-h-screen">
-    <!-- Landing Nav -->
-    <nav class="fixed top-0 left-0 right-0 z-50 bg-surface/80 backdrop-blur-md border-b border-border/50">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-16">
-          <div class="flex items-center gap-3">
-            <img src="/privycs.png" alt="" width="36" height="36" decoding="async" class="w-9 h-9 rounded-lg" />
-            <span class="font-bold text-xl text-text">Privycs</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <router-link to="/app" class="px-3 py-1.5 text-sm font-medium text-primary-700 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors">Apps</router-link>
-            <a href="#features" @click.prevent="scrollTo('features')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Features</a>
-            <a href="#comparison" @click.prevent="scrollTo('comparison')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Compare</a>
-            <a href="#blog" @click.prevent="scrollTo('blog')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Blog</a>
-            <router-link
-              to="/docs/overview"
-              class="hidden sm:inline-block px-4 py-2 text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 rounded-lg transition-colors"
-            >
-              Documentation
-            </router-link>
-            <!-- Mobile-only hamburger + drawer with the same items hidden
-                 on small screens by `hidden sm:*`. Drawer items match
-                 the desktop nav so the small-screen UX has parity. -->
-            <MobileNavMenu>
-              <a href="#features" @click.prevent="scrollTo('features')" class="px-3 py-3 text-base text-text-secondary hover:bg-surface-hover rounded-lg transition-colors">Features</a>
-              <a href="#comparison" @click.prevent="scrollTo('comparison')" class="px-3 py-3 text-base text-text-secondary hover:bg-surface-hover rounded-lg transition-colors">Compare</a>
-              <a href="#blog" @click.prevent="scrollTo('blog')" class="px-3 py-3 text-base text-text-secondary hover:bg-surface-hover rounded-lg transition-colors">Blog</a>
-              <router-link to="/docs/overview" class="px-3 py-3 text-base text-text font-medium hover:bg-surface-hover rounded-lg transition-colors">Documentation</router-link>
-            </MobileNavMenu>
-            <button
-              @click="emit('toggleTheme')"
-              :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
-              class="p-2 rounded-lg text-text-secondary hover:bg-surface-hover transition-colors"
-            >
-              <MoonIcon v-if="!isDark" class="w-5 h-5" />
-              <SunIcon v-else class="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-      </div>
-    </nav>
-
-    <!-- Hero Section -->
-    <section class="pt-16">
-      <div class="relative overflow-hidden">
-        <!-- Background gradient (pointer-events-none so it doesn't block clicks) -->
-        <div class="absolute inset-0 bg-gradient-to-b from-primary-950/20 via-transparent to-transparent dark:from-primary-950/40 pointer-events-none"></div>
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-8 lg:pt-24 lg:pb-16">
-          <div class="grid lg:grid-cols-2 gap-12 items-center">
-            <!-- Left: Text -->
-            <div class="text-center lg:text-left">
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-700/10 text-primary-700 dark:text-primary-400 text-sm font-medium mb-6">
-                <LockClosedIcon class="w-4 h-4" />
-                Self-Hosted. Open Source. Zero Cloud Dependencies.
-              </div>
-              <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold text-text leading-tight mb-6">
-                Self-Hosted
-                <span class="text-primary-700 dark:text-primary-400">Multi-Protocol VPN</span>
-                Management Platform
-              </h1>
-              <p class="text-lg sm:text-xl text-text-secondary max-w-xl mx-auto lg:mx-0 mb-8 leading-relaxed">
-                Run and manage WireGuard, AmneziaWG, OpenVPN and IPSec/IKEv2 across every site
-                from a single gateway. Built-in CrowdSec and Suricata threat detection, multi-hop privacy overlay
-                routing, device-posture compliance and browser-based access — fully self-hosted on
-                your own infrastructure, with zero cloud dependencies.
-              </p>
-              <div class="flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start">
-                <router-link
-                  to="/docs/getting-started"
-                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-base font-semibold text-white bg-primary-700 hover:bg-primary-800 rounded-xl transition-all shadow-lg shadow-primary-600/20 hover:shadow-primary-600/30"
-                >
-                  Get Started
-                  <ArrowRightIcon class="w-5 h-5" />
-                </router-link>
-                <router-link
-                  to="/docs/tech-architecture"
-                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-base font-medium text-text border border-border hover:bg-surface-hover rounded-xl transition-colors"
-                >
-                  <CommandLineIcon class="w-5 h-5" />
-                  Technical Docs
-                </router-link>
-              </div>
-            </div>
-
-            <!-- Right: Hero Image -->
-            <div class="relative">
-              <div class="relative rounded-2xl overflow-hidden shadow-2xl shadow-primary-900/20 dark:shadow-primary-400/10 border border-border/50">
-                <img
-                  src="/privycs-2.webp"
-                  alt="Privycs self-hosted multi-protocol VPN management platform dashboard"
-                  width="1600"
-                  height="1073"
-                  fetchpriority="high"
-                  decoding="async"
-                  class="w-full h-auto"
-                />
-              </div>
-              <!-- Decorative glow -->
-              <div class="absolute -inset-4 bg-primary-500/5 dark:bg-primary-500/10 rounded-3xl blur-3xl -z-10"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Stats Bar -->
-    <section class="border-y border-border bg-surface-secondary/50">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
-          <div v-for="stat in stats" :key="stat.label" class="text-center">
-            <div class="text-3xl sm:text-4xl font-bold text-primary-700 dark:text-primary-400">{{ stat.value }}</div>
-            <div class="text-sm text-text-secondary mt-1">{{ stat.label }}</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Features Grid -->
-    <section id="features" class="py-20 lg:py-28">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">Multi-Protocol VPN Management, Security and Compliance</h2>
-          <p class="text-lg text-text-secondary max-w-2xl mx-auto">
-            One platform for multi-protocol VPN management, security monitoring, compliance enforcement, and network access control.
-          </p>
-        </div>
-
-        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
-          <div
-            v-for="feature in features"
-            :key="feature.title"
-            class="group rounded-2xl border border-border bg-surface p-6 hover:border-primary-500/30 hover:shadow-lg hover:shadow-primary-500/5 transition-all duration-300"
-          >
-            <div :class="[feature.bgColor, 'w-12 h-12 rounded-xl flex items-center justify-center mb-4']">
-              <component :is="feature.icon" :class="[feature.color, 'w-6 h-6']" />
-            </div>
-            <h3 class="text-lg font-semibold text-text mb-2">{{ feature.title }}</h3>
-            <p class="text-sm text-text-secondary leading-relaxed">{{ feature.description }}</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Comparison Table -->
-    <section id="comparison" class="py-20 lg:py-28 bg-surface-secondary/30">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">How Privycs Compares to Other Self-Hosted VPN Platforms</h2>
-          <p class="text-lg text-text-secondary max-w-2xl mx-auto">
-            Feature comparison with leading VPN management platforms.
-          </p>
-        </div>
-
-        <div class="overflow-x-auto rounded-2xl border border-border bg-surface shadow-sm">
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="border-b border-border bg-surface-secondary">
-                <th class="text-left px-4 py-4 font-semibold text-text min-w-[180px]">Feature</th>
-                <th class="px-4 py-4 text-center">
-                  <div class="flex flex-col items-center gap-1.5">
-                    <img src="/privycs.png" alt="" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg" />
-                    <span class="font-semibold text-primary-700 dark:text-primary-400 text-xs">Privycs</span>
-                  </div>
-                </th>
-                <th class="px-4 py-4 text-center">
-                  <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/pangolin-icon.png" alt="" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
-                    <span class="font-medium text-text-secondary text-xs">Pangolin</span>
-                  </div>
-                </th>
-                <th class="px-4 py-4 text-center">
-                  <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/defguard-icon.png" alt="" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
-                    <span class="font-medium text-text-secondary text-xs">Defguard</span>
-                  </div>
-                </th>
-                <th class="px-4 py-4 text-center hidden md:table-cell">
-                  <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/netmaker-icon.png" alt="" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
-                    <span class="font-medium text-text-secondary text-xs">Netmaker</span>
-                  </div>
-                </th>
-                <th class="px-4 py-4 text-center hidden md:table-cell">
-                  <div class="flex flex-col items-center gap-1.5">
-                    <img src="/logos/tailscale-icon.png" alt="" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-contain" />
-                    <span class="font-medium text-text-secondary text-xs">Tailscale</span>
-                  </div>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="(row, idx) in competitors"
-                :key="row.feature"
-                :class="idx % 2 === 0 ? '' : 'bg-surface-secondary/50'"
-                class="border-b border-border/50 last:border-0"
-              >
-                <td class="px-4 py-3 font-medium text-text">{{ row.feature }}</td>
-                <td class="px-4 py-3 text-center">
-                  <CheckIcon class="w-5 h-5 text-emerald-500 mx-auto" />
-                </td>
-                <td class="px-4 py-3 text-center">
-                  <CheckIcon v-if="row.pangolin === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
-                  <XMarkIcon v-else class="w-5 h-5 text-text-secondary/40 mx-auto" />
-                </td>
-                <td class="px-4 py-3 text-center">
-                  <CheckIcon v-if="row.defguard === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
-                  <XMarkIcon v-else class="w-5 h-5 text-text-secondary/40 mx-auto" />
-                </td>
-                <td class="px-4 py-3 text-center hidden md:table-cell">
-                  <CheckIcon v-if="row.netmaker === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
-                  <XMarkIcon v-else class="w-5 h-5 text-text-secondary/40 mx-auto" />
-                </td>
-                <td class="px-4 py-3 text-center hidden md:table-cell">
-                  <CheckIcon v-if="row.tailscale === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
-                  <span v-else-if="row.tailscale === 'paid'" class="text-xs text-amber-700 dark:text-amber-500 font-medium">Paid</span>
-                  <XMarkIcon v-else class="w-5 h-5 text-text-secondary/40 mx-auto" />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <p class="text-center text-xs text-text-secondary mt-4">
-          See the full
-          <router-link to="/docs/competitive-analysis" class="text-primary-700 dark:text-primary-400 underline">competitive analysis</router-link>
-          for detailed comparisons.
-        </p>
-      </div>
-    </section>
-
-    <!-- Architecture Overview -->
-    <section class="py-20 lg:py-28">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">Gateway-and-Agent Architecture</h2>
-          <p class="text-lg text-text-secondary max-w-2xl mx-auto">
-            A central gateway manages distributed agents on your VPN sites via encrypted WebSocket.
-          </p>
-        </div>
-
-        <div class="grid md:grid-cols-3 gap-8">
-          <!-- Gateway -->
-          <div class="text-center p-8 rounded-2xl border border-border bg-surface">
-            <div class="w-16 h-16 rounded-2xl bg-primary-500/10 flex items-center justify-center mx-auto mb-5">
-              <ServerIcon class="w-8 h-8 text-primary-500" />
-            </div>
-            <h3 class="text-xl font-semibold text-text mb-3">Gateway</h3>
-            <p class="text-sm text-text-secondary leading-relaxed">
-              Central management server. Web UI, REST API, WebSocket hub, PostgreSQL database. Everything configurable from your browser.
-            </p>
-          </div>
-
-          <!-- Connection -->
-          <div class="text-center p-8 rounded-2xl border border-border bg-surface">
-            <div class="w-16 h-16 rounded-2xl bg-emerald-500/10 flex items-center justify-center mx-auto mb-5">
-              <BoltIcon class="w-8 h-8 text-emerald-500" />
-            </div>
-            <h3 class="text-xl font-semibold text-text mb-3">TLS WebSocket</h3>
-            <p class="text-sm text-text-secondary leading-relaxed">
-              Persistent encrypted connections between gateway and agents. Config pushes down, metrics and events flow up. Auto-reconnect on failure.
-            </p>
-          </div>
-
-          <!-- Agents -->
-          <div class="text-center p-8 rounded-2xl border border-border bg-surface">
-            <div class="w-16 h-16 rounded-2xl bg-blue-500/10 flex items-center justify-center mx-auto mb-5">
-              <CloudIcon class="w-8 h-8 text-blue-500" />
-            </div>
-            <h3 class="text-xl font-semibold text-text mb-3">Agents</h3>
-            <p class="text-sm text-text-secondary leading-relaxed">
-              Lightweight Go binaries on each VPN site. Manage WireGuard, AmneziaWG, OpenVPN, IPSec, iptables, CoreDNS, CrowdSec, and Suricata locally.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Why Self-Host (indexable prose + internal links) -->
-    <section class="py-20 lg:py-28">
-      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h2 class="text-3xl sm:text-4xl font-bold text-text mb-6">Why Self-Host Your VPN Management Platform</h2>
-        <div class="space-y-5 text-text-secondary leading-relaxed">
-          <p>
-            Privycs is a self-hosted VPN management platform: a central gateway plus lightweight
-            agents that run on each of your sites. From one dashboard you create and operate
-            <router-link to="/docs/vpn-wireguard" class="text-primary-700 dark:text-primary-400 underline">WireGuard</router-link>
-            (including AmneziaWG traffic obfuscation),
-            <router-link to="/docs/vpn-openvpn" class="text-primary-700 dark:text-primary-400 underline">OpenVPN</router-link>
-            and
-            <router-link to="/docs/vpn-ipsec" class="text-primary-700 dark:text-primary-400 underline">IPSec/IKEv2</router-link>
-            interfaces side by side, add peers and clients, and push configuration to every site
-            over an encrypted WebSocket — no SaaS subscription, no vendor lock-in, and no traffic
-            or metadata leaving your own infrastructure.
-          </p>
-          <p>
-            Beyond the tunnels, the platform layers in what a real multi-site deployment needs:
-            multi-hop
-            <router-link to="/docs/overlay-privacy" class="text-primary-700 dark:text-primary-400 underline">privacy overlay routing</router-link>
-            through external providers in isolated Linux network namespaces, one-click
-            <router-link to="/docs/security-deployment" class="text-primary-700 dark:text-primary-400 underline">CrowdSec and Suricata threat detection</router-link>,
-            device-posture compliance, domain-based and geo routing, site-to-site tunnels, and
-            <router-link to="/docs/web-access" class="text-primary-700 dark:text-primary-400 underline">browser-based access</router-link>
-            to internal resources without any VPN client at all.
-          </p>
-          <p>
-            For endpoints, Privycs also ships companion
-            <router-link to="/app" class="text-primary-700 dark:text-primary-400 underline">VPN client apps</router-link>
-            for Android, Windows, macOS and Linux that pair with the platform — and because the
-            gateway speaks standard WireGuard, OpenVPN and IPSec, any standards-compliant client
-            works too. The management platform and the client apps are separate products: this
-            page is the self-hosted server platform.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Blog Section -->
-    <section id="blog" class="py-20 lg:py-28 bg-surface-secondary/30">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center mb-16">
-          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">VPN Engineering from the Privycs Blog</h2>
-          <p class="text-lg text-text-secondary max-w-2xl mx-auto">
-            Deep dives into Privycs features, architecture decisions, and best practices.
-          </p>
-        </div>
-
-        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          <router-link
-            v-for="post in blogPosts.slice(0, 6)"
-            :key="post.slug"
-            :to="'/blog/' + post.slug"
-            class="group rounded-2xl border border-border bg-surface overflow-hidden hover:border-primary-500/30 hover:shadow-lg hover:shadow-primary-500/5 transition-all duration-300"
-          >
-            <div class="p-6">
-              <div class="flex items-center gap-3 mb-4">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-700/10 text-primary-700 dark:text-primary-400">
-                  {{ post.category }}
-                </span>
-                <span class="text-xs text-text-secondary flex items-center gap-1">
-                  <ClockIcon class="w-3 h-3" />
-                  {{ post.readTime }}
-                </span>
-              </div>
-              <h3 class="text-lg font-semibold text-text mb-3 group-hover:text-primary-700 dark:group-hover:text-primary-400 transition-colors line-clamp-2">
-                {{ post.title }}
-              </h3>
-              <p class="text-sm text-text-secondary leading-relaxed line-clamp-3">
-                {{ post.excerpt }}
-              </p>
-              <div class="mt-4 flex items-center gap-1 text-sm font-medium text-primary-700 dark:text-primary-400">
-                Read more
-                <ArrowRightIcon class="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </div>
-          </router-link>
-        </div>
-
-        <div v-if="blogPosts.length > 6" class="text-center mt-10">
-          <router-link
-            to="/blog"
-            class="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-text border border-border hover:bg-surface-hover rounded-xl transition-colors"
-          >
-            <NewspaperIcon class="w-5 h-5" />
-            View all {{ blogPosts.length }} articles
-          </router-link>
-        </div>
-      </div>
-    </section>
-
-    <!-- CTA Section -->
-    <section class="py-20 lg:py-28 bg-gradient-to-b from-primary-950/10 to-primary-950/30 dark:from-primary-950/30 dark:to-primary-950/50">
-      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <h2 class="text-3xl sm:text-4xl font-bold text-text mb-6">Deploy Your Self-Hosted VPN Platform</h2>
-        <p class="text-lg text-text-secondary mb-10 max-w-xl mx-auto">
-          Explore the documentation to set up your first site, configure VPN interfaces, and deploy security monitoring.
-        </p>
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-          <router-link
-            to="/docs/overview"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-lg font-semibold text-white bg-primary-700 hover:bg-primary-800 rounded-xl transition-all shadow-lg shadow-primary-600/25"
-          >
-            Read the Admin Guide
-            <ArrowRightIcon class="w-5 h-5" />
-          </router-link>
-          <router-link
-            to="/docs/tech-architecture"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-lg font-medium text-text border border-border hover:bg-surface-hover rounded-xl transition-colors"
-          >
-            <CodeBracketIcon class="w-5 h-5" />
-            Technical Reference
-          </router-link>
-          <router-link
-            to="/docs/api-authentication"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-lg font-medium text-text border border-border hover:bg-surface-hover rounded-xl transition-colors"
-          >
-            <CommandLineIcon class="w-5 h-5" />
-            API Reference
-          </router-link>
-        </div>
-      </div>
-    </section>
-  </div>
-</template>
+<style>
+.pcx{min-height:100vh}
+.pcx .pmark{display:inline-block;line-height:0}.pcx .pmark>svg,.pcx .pmark>.awgmark{display:block;width:100%;height:100%}.pcx .awgmark{--awgm:url("/img/amneziawg.svg");-webkit-mask:var(--awgm) center/contain no-repeat;mask:var(--awgm) center/contain no-repeat;background-color:#6366F1}.pcx{
+  --teal:#00CDAB; --teal-2:#16E0BE; --teal-deep:#0F766E; --teal-700:#0c5f59;
+  --ink:#070B0E; --ink-2:#0A1014; --surface:#0E161C; --surface-2:#121C24; --surface-3:#17242E;
+  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.14); --line-teal:rgba(0,205,171,.28);
+  --fg:#EAF1F3; --fg-2:#9DB2BD; --fg-3:#5C7280; --fg-4:#3C4E58;
+  --mono:'Fira Code','SF Mono',ui-monospace,monospace;
+  --sans:'Inter','Helvetica Neue',system-ui,sans-serif;
+  --maxw:1240px;
+}.pcx *{box-sizing:border-box}.pcx{scroll-behavior:smooth}.pcx{margin:0;background:var(--ink);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}.pcx a{color:inherit;text-decoration:none}.pcx ::selection{background:rgba(0,205,171,.3);color:#fff}.pcx #heroMesh{position:absolute;inset:0;z-index:0;pointer-events:none;width:100%;height:100%}.pcx .bg-dots{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);
+  background-size:42px 42px;mask-image:radial-gradient(ellipse 100% 70% at 50% 0%,#000 35%,transparent 78%)}.pcx .bg-bloom{position:fixed;z-index:0;pointer-events:none;filter:blur(90px);opacity:.55}.pcx .bloom-1{top:-220px;right:-120px;width:620px;height:620px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,205,171,.34),transparent 64%)}.pcx .bloom-2{top:780px;left:-240px;width:680px;height:680px;border-radius:50%;
+  background:radial-gradient(circle,rgba(15,118,110,.34),transparent 66%)}.pcx .grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.04;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}.pcx .hud{position:fixed;inset:0;z-index:30;pointer-events:none}.pcx .hud .corner{position:absolute;width:24px;height:24px;border:1.5px solid var(--line-teal)}.pcx .hud .tl{top:16px;left:16px;border-right:0;border-bottom:0}.pcx .hud .tr{top:16px;right:16px;border-left:0;border-bottom:0}.pcx .hud .bl{bottom:16px;left:16px;border-right:0;border-top:0}.pcx .hud .br{bottom:16px;right:16px;border-left:0;border-top:0}.pcx .hud .crosshair{position:absolute;font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;color:var(--fg-4)}.pcx .hud .ch-l{top:50%;left:18px;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl}.pcx .hud .ch-r{top:50%;right:18px;transform:translateY(-50%);writing-mode:vertical-rl}.pcx .wrap{max-width:var(--maxw);margin:0 auto;padding:0 32px;position:relative;z-index:2}.pcx .mono{font-family:var(--mono)}.pcx .teal{color:var(--teal)}.pcx .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);display:inline-flex;align-items:center;gap:9px}.pcx .kicker .br{color:var(--fg-4)}.pcx .kicker .num{color:var(--teal-2)}.pcx .kicker .sl{color:var(--fg-4)}.pcx .strip{position:relative;z-index:5;border-bottom:1px solid var(--line);background:rgba(7,11,14,.6);backdrop-filter:blur(8px)}.pcx .strip .wrap{display:flex;justify-content:space-between;align-items:center;height:38px;font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;color:var(--fg-3)}.pcx .strip .live{display:inline-flex;align-items:center;gap:8px;color:var(--fg-2)}.pcx .dot{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 0 rgba(0,205,171,.6);animation:pulse 2.4s infinite}@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,205,171,.5)}70%{box-shadow:0 0 0 7px rgba(0,205,171,0)}100%{box-shadow:0 0 0 0 rgba(0,205,171,0)}}.pcx .strip .right span{margin-left:18px}.pcx .strip .right b{color:var(--fg-2);font-weight:500}.pcx nav{position:sticky;top:0;z-index:40;border-bottom:1px solid var(--line);background:rgba(7,11,14,.72);backdrop-filter:blur(14px)}.pcx nav .wrap{display:flex;align-items:center;justify-content:space-between;height:72px}.pcx .brand{display:flex;align-items:center;gap:12px}.pcx .brand img{width:36px;height:36px;border-radius:9px;box-shadow:0 0 0 1px var(--line-teal),0 6px 18px -6px rgba(0,205,171,.5)}.pcx .brand b{font-size:19px;font-weight:700;letter-spacing:-.01em}.pcx .brand .tag{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--fg-3);border:1px solid var(--line);padding:2px 7px;border-radius:5px;margin-left:2px}.pcx .nav-links{display:flex;align-items:center;gap:6px}.pcx .nav-links a{font-size:14px;color:var(--fg-2);padding:9px 14px;border-radius:9px;transition:.2s;font-weight:450}.pcx .nav-links a:hover{color:var(--fg);background:rgba(255,255,255,.04)}.pcx .btn{display:inline-flex;align-items:center;gap:9px;font-family:var(--sans);font-weight:600;font-size:14px;border:0;cursor:pointer;border-radius:11px;transition:.2s;text-decoration:none}.pcx .btn svg{width:16px;height:16px}.pcx .btn-primary{background:var(--teal);color:#04231d;padding:11px 20px;box-shadow:0 10px 24px -10px rgba(0,205,171,.7)}.pcx .btn-primary:hover{background:var(--teal-2);transform:translateY(-1px);box-shadow:0 16px 30px -10px rgba(0,205,171,.8)}.pcx .btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2);padding:10px 19px}.pcx .btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}.pcx .btn-lg{font-size:15px;padding:14px 26px}.pcx .nav-cta{display:flex;align-items:center;gap:12px}.pcx .nav-switch{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;color:var(--fg-2);border:1px solid var(--line);border-radius:9px;padding:8px 12px;transition:.2s}.pcx .nav-switch:hover{border-color:var(--line-teal);color:var(--teal);background:rgba(0,205,171,.05)}.pcx .nav-switch .ar{color:var(--fg-4)}.pcx .foot-cross{color:var(--fg-3)}.pcx .foot-cross a{color:var(--teal)}.pcx .foot-cross a:hover{text-decoration:underline}.pcx .hero{position:relative;padding:84px 0 72px;overflow:hidden}.pcx .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}.pcx .h1{font-size:clamp(40px,5.4vw,68px);line-height:1.02;letter-spacing:-.028em;font-weight:700;margin:26px 0 0}.pcx .h1 .em{position:relative;color:var(--teal);white-space:nowrap}.pcx .h1 .em .cur{color:var(--teal-2);animation:caret 1.05s steps(2) infinite}@keyframes caret{50%{opacity:0}}.pcx .hero-lead{font-size:19px;line-height:1.62;color:var(--fg-2);margin:26px 0 0;max-width:34em}.pcx .hero-lead b{color:var(--fg);font-weight:600}.pcx .hero-cta{display:flex;gap:14px;flex-wrap:wrap;margin-top:34px}.pcx .hero-meta{display:flex;gap:26px;flex-wrap:wrap;margin-top:30px;padding-top:26px;border-top:1px solid var(--line)}.pcx .hero-meta div{font-family:var(--mono);font-size:12.5px;color:var(--fg-3)}.pcx .hero-meta div b{display:block;font-size:21px;color:var(--fg);font-weight:600;letter-spacing:-.01em;margin-bottom:3px;font-family:var(--sans)}.pcx .console{position:relative;border:1px solid var(--line-2);border-radius:18px;background:linear-gradient(180deg,var(--surface),var(--ink-2));
+  box-shadow:0 40px 90px -40px rgba(0,0,0,.9),0 0 0 1px rgba(0,205,171,.05),inset 0 1px 0 rgba(255,255,255,.04);overflow:hidden}.pcx .console::after{content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;
+  background:linear-gradient(120deg,rgba(0,205,171,.08),transparent 40%)}.pcx .scanline{position:absolute;left:0;right:0;height:60px;z-index:2;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(0,205,171,.07),transparent);animation:scan 5.5s linear infinite}@keyframes scan{0%{top:-60px}100%{top:100%}}.pcx .con-bar{display:flex;align-items:center;gap:8px;padding:13px 16px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.015)}.pcx .con-bar .tl2{display:flex;gap:7px}.pcx .con-bar .tl2 i{width:11px;height:11px;border-radius:50%;background:var(--surface-3);display:block}.pcx .con-bar .ttl{font-family:var(--mono);font-size:12px;color:var(--fg-3);margin-left:8px}.pcx .con-bar .ttl b{color:var(--fg-2);font-weight:500}.pcx .con-bar .uptime{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--fg-4)}.pcx .bootlog{font-family:var(--mono);font-size:11px;color:var(--fg-3);padding:11px 16px;border-bottom:1px solid var(--line);min-height:34px;background:rgba(0,0,0,.18)}.pcx .bootlog .ok{color:var(--teal)}.pcx .bootlog .bcur{color:var(--teal-2);animation:caret 1.05s steps(2) infinite}.pcx .con-body{padding:18px;position:relative;z-index:1}.pcx .agents{display:flex;flex-direction:column;gap:2px;font-family:var(--mono);font-size:12.5px}.pcx .agent{display:grid;grid-template-columns:16px 1fr auto auto;align-items:center;gap:12px;padding:9px 10px;border-radius:8px;transition:background .3s}.pcx .agent:hover{background:rgba(255,255,255,.03)}.pcx .agent .pmark{width:16px;height:16px}.pcx .agent .loc{color:var(--fg);font-weight:500}.pcx .agent .loc small{color:var(--fg-3);font-weight:400;margin-left:8px}.pcx .agent .lat{color:var(--fg-3);font-size:11.5px;font-variant-numeric:tabular-nums}.pcx .agent .st{display:inline-flex;align-items:center;gap:7px;color:var(--teal);font-size:11.5px}.pcx .agent .st .d{width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal)}.pcx .agent.warn .st{color:#f5b942}.pcx .agent.warn .st .d{background:#f5b942;box-shadow:0 0 8px #f5b942}.pcx .agent.conn .st{color:var(--fg-3)}.pcx .agent.conn .st .d{background:var(--fg-3);box-shadow:none;animation:blink 1s steps(2) infinite}@keyframes blink{50%{opacity:.25}}.pcx .con-split{height:1px;background:var(--line);margin:14px 0}.pcx .con-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}.pcx .spark{flex:1}.pcx .spark .slabel{font-family:var(--mono);font-size:10px;color:var(--fg-4);letter-spacing:.1em;margin-bottom:4px;display:flex;justify-content:space-between}.pcx .spark svg{display:block;width:100%;height:46px}.pcx .thru{font-family:var(--mono);text-align:right}.pcx .thru b{display:block;font-size:18px;color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}.pcx .thru span{font-size:11px;color:var(--fg-3)}.pcx .meter{display:flex;align-items:flex-end;gap:3px;height:22px;margin-top:6px;justify-content:flex-end}.pcx .meter i{width:4px;background:var(--teal);border-radius:1px;opacity:.85;transition:height .4s ease}.pcx .con-chips{display:flex;gap:7px;margin-top:14px;flex-wrap:wrap}.pcx .con-chips .c{font-family:var(--mono);font-size:11px;color:var(--fg-2);border:1px solid var(--line);border-radius:6px;padding:5px 9px;display:inline-flex;align-items:center;gap:7px}.pcx .con-chips .c .pmark{width:14px;height:14px}.pcx .float-badge{position:absolute;right:-14px;bottom:38px;z-index:4;font-family:var(--mono);font-size:11px;color:var(--teal);
+  background:rgba(10,16,20,.92);border:1px solid var(--line-teal);border-radius:9px;padding:9px 13px;
+  box-shadow:0 16px 40px -18px rgba(0,0,0,.9);backdrop-filter:blur(6px);display:flex;align-items:center;gap:8px}.pcx .float-tag{position:absolute;left:-16px;top:64px;z-index:4;font-family:var(--mono);font-size:10px;color:var(--fg-2);
+  background:rgba(10,16,20,.9);border:1px solid var(--line);border-radius:8px;padding:7px 11px;
+  box-shadow:0 16px 40px -18px rgba(0,0,0,.9);letter-spacing:.06em}.pcx .float-tag .teal{color:var(--teal)}.pcx .marquee{position:relative;z-index:2;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  padding:22px 0;margin-top:30px;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}.pcx .marquee-track{display:flex;gap:54px;width:max-content;animation:scroll 28s linear infinite}.pcx .marquee:hover .marquee-track{animation-play-state:paused}@keyframes scroll{to{transform:translateX(-50%)}}.pcx .mq-item{display:flex;align-items:center;gap:14px;font-family:var(--mono);font-size:15px;color:var(--fg-2);white-space:nowrap}.pcx .mq-item .pmark{width:24px;height:24px}.pcx .mq-item small{color:var(--fg-4);font-size:11px;letter-spacing:.1em;text-transform:uppercase}.pcx section.block{position:relative;z-index:2;padding:104px 0}.pcx .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:40px;margin-bottom:64px}.pcx .sec-head .l{max-width:640px}.pcx .sec-h2{font-size:clamp(30px,3.6vw,46px);line-height:1.08;letter-spacing:-.02em;font-weight:700;margin:18px 0 0}.pcx .sec-sub{font-size:17px;line-height:1.6;color:var(--fg-2);margin:18px 0 0}.pcx .sec-head .r{font-family:var(--mono);font-size:11px;color:var(--fg-3);text-align:right;white-space:nowrap;padding-bottom:6px;line-height:1.7}.pcx .sec-head .r .v{color:var(--teal)}.pcx .mesh-sec{position:relative;z-index:2;padding:104px 0;border-top:1px solid var(--line);overflow:hidden}.pcx .globe{position:relative;margin-top:50px;border:1px solid var(--line);border-radius:18px;background:
+  radial-gradient(ellipse 70% 90% at 50% 50%,rgba(0,205,171,.06),transparent 70%),linear-gradient(180deg,rgba(14,22,28,.6),rgba(10,16,20,.6));
+  overflow:hidden}.pcx .globe-svg{display:block;width:100%;height:auto}.pcx .globe .sweep{position:absolute;inset:0;pointer-events:none;
+  background:conic-gradient(from 0deg at 50% 50%,transparent 0deg,rgba(0,205,171,.10) 26deg,transparent 52deg);
+  animation:rot 9s linear infinite;mix-blend-mode:screen}@keyframes rot{to{transform:rotate(360deg)}}.pcx .globe .ghud{position:absolute;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--fg-4)}.pcx .globe .gh-tl{top:14px;left:16px;color:var(--fg-3)}.pcx .globe .gh-tr{top:14px;right:16px}.pcx .globe .gh-bl{bottom:14px;left:16px}.pcx .globe .gh-br{bottom:14px;right:16px;color:var(--teal)}.pcx .node-pulse{transform-box:fill-box;transform-origin:center;animation:ping 2.6s ease-out infinite}@keyframes ping{0%{r:4;opacity:.7}70%{r:18;opacity:0}100%{opacity:0}}.pcx .mesh-legend{display:flex;gap:28px;flex-wrap:wrap;margin-top:26px;font-family:var(--mono);font-size:12px;color:var(--fg-3)}.pcx .mesh-legend b{color:var(--fg);font-weight:500}.pcx .feat{border-top:1px solid var(--line)}.pcx .feat-row{display:grid;grid-template-columns:80px 1.1fr 1fr;gap:40px;padding:38px 0;border-bottom:1px solid var(--line);align-items:start;transition:.4s}.pcx .feat-row:hover{background:linear-gradient(90deg,rgba(0,205,171,.04),transparent 70%)}.pcx .feat-num{font-family:var(--mono);font-size:13px;color:var(--teal);padding-top:6px;letter-spacing:.05em}.pcx .feat-num .bk{color:var(--fg-4)}.pcx .feat-main h3{font-size:25px;font-weight:600;letter-spacing:-.015em;margin:0;display:flex;align-items:center;gap:13px}.pcx .feat-main h3 .ic{width:30px;height:30px;color:var(--teal);flex:none}.pcx .feat-main h3 .ic svg{width:30px;height:30px;stroke-width:1.5;fill:none;stroke:currentColor}.pcx .feat-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.pcx .feat-tags .t{font-family:var(--mono);font-size:11px;color:var(--fg-3);border:1px solid var(--line);border-radius:6px;padding:4px 9px}.pcx .feat-desc{font-size:15.5px;line-height:1.66;color:var(--fg-2);padding-top:5px}.pcx .feat-desc code{font-family:var(--mono);font-size:13px;color:var(--teal);background:rgba(0,205,171,.08);padding:2px 6px;border-radius:5px}.pcx .arch{position:relative;z-index:2;padding:104px 0;border-top:1px solid var(--line);background:linear-gradient(180deg,transparent,rgba(0,205,171,.025))}.pcx .arch-stage{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:0;align-items:center;margin-top:54px;
+  border:1px solid var(--line);border-radius:18px;background:rgba(14,22,28,.5);overflow:hidden}.pcx .arch-col{padding:38px 30px}.pcx .arch-col.mid{border-left:1px solid var(--line);border-right:1px solid var(--line);background:rgba(0,205,171,.03);position:relative}.pcx .arch-node{border:1px solid var(--line-2);border-radius:13px;padding:18px;background:var(--surface)}.pcx .arch-node .nh{display:flex;align-items:center;gap:11px;margin-bottom:10px}.pcx .arch-node .nh .ic{width:34px;height:34px;border-radius:9px;background:rgba(0,205,171,.12);color:var(--teal);display:flex;align-items:center;justify-content:center}.pcx .arch-node .nh .ic svg{width:19px;height:19px;stroke-width:1.7;fill:none;stroke:currentColor}.pcx .arch-node .nh b{font-size:16px;font-weight:600}.pcx .arch-node p{font-size:13px;line-height:1.55;color:var(--fg-2);margin:0}.pcx .arch-stack{display:flex;flex-direction:column;gap:12px}.pcx .arch-lbl{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-3);margin-bottom:16px}.pcx .wire{position:relative;height:64px;display:flex;align-items:center;justify-content:center}.pcx .wire svg{width:100%;height:64px;overflow:visible}.pcx .wire .lbl{position:absolute;top:-8px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:10.5px;color:var(--teal);background:var(--ink);padding:0 8px;letter-spacing:.08em}.pcx .cmp-wrap{margin-top:50px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:rgba(14,22,28,.5)}.pcx table.cmp{width:100%;border-collapse:collapse;font-size:14px}.pcx table.cmp th,.pcx table.cmp td{padding:15px 18px;text-align:left}.pcx table.cmp thead th{font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);font-weight:500;border-bottom:1px solid var(--line)}.pcx table.cmp thead th.us{color:var(--teal)}.pcx table.cmp tbody td{border-bottom:1px solid var(--line);color:var(--fg-2)}.pcx table.cmp tbody tr:last-child td{border-bottom:0}.pcx table.cmp tbody tr:hover td{background:rgba(255,255,255,.02)}.pcx table.cmp td.feat-name{color:var(--fg);font-weight:500}.pcx table.cmp td.c{text-align:center}.pcx .col-us{background:rgba(0,205,171,.05)}.pcx .ck{width:19px;height:19px;color:var(--teal);margin:0 auto;display:block}.pcx .ck.soft{color:rgba(0,205,171,.45)}.pcx .xk{width:15px;height:15px;color:var(--fg-4);margin:0 auto;display:block}.pcx .paid{font-family:var(--mono);font-size:11px;color:#f5b942}.pcx .stats{position:relative;z-index:2;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.pcx .stats-grid{display:grid;grid-template-columns:repeat(4,1fr)}.pcx .stat{padding:46px 30px;border-right:1px solid var(--line);position:relative}.pcx .stat:last-child{border-right:0}.pcx .stat .tick{position:absolute;top:0;left:30px;font-family:var(--mono);font-size:10px;color:var(--fg-4);letter-spacing:.1em}.pcx .stat .v{font-family:var(--mono);font-size:46px;font-weight:600;letter-spacing:-.02em;color:var(--fg);line-height:1;margin-top:14px;font-variant-numeric:tabular-nums}.pcx .stat .v .u{color:var(--teal);font-size:30px}.pcx .stat .l{font-size:13.5px;color:var(--fg-3);margin-top:12px}.pcx .cta{position:relative;z-index:2;padding:110px 0}.pcx .cta-inner{position:relative;border:1px solid var(--line-2);border-radius:22px;padding:64px 56px;overflow:hidden;
+  background:linear-gradient(140deg,var(--surface),var(--ink-2));box-shadow:0 40px 100px -50px rgba(0,205,171,.4)}.pcx .cta-inner::before{content:"";position:absolute;top:-160px;right:-120px;width:480px;height:480px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,205,171,.22),transparent 64%);filter:blur(40px);pointer-events:none}.pcx .cta-h2{font-size:clamp(30px,3.8vw,48px);line-height:1.06;letter-spacing:-.022em;font-weight:700;margin:18px 0 0;max-width:16em;position:relative}.pcx .cta-sub{font-size:17px;line-height:1.6;color:var(--fg-2);margin:20px 0 0;max-width:40em;position:relative}.pcx .term{position:relative;margin-top:34px;display:flex;align-items:center;gap:14px;font-family:var(--mono);font-size:14.5px;
+  background:rgba(7,11,14,.7);border:1px solid var(--line-2);border-radius:12px;padding:16px 18px;max-width:560px}.pcx .term .pr{color:var(--teal)}.pcx .term .cmd{color:var(--fg);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pcx .term .cmd .pipe{color:var(--fg-3)}.pcx .copy{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--fg-2);font-family:var(--mono);font-size:12px;
+  padding:7px 12px;border-radius:8px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}.pcx .copy:hover{border-color:var(--line-teal);color:var(--teal)}.pcx .copy svg{width:13px;height:13px}.pcx .cta-row{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap;position:relative}.pcx footer{position:relative;z-index:2;border-top:1px solid var(--line);padding:64px 0 40px;margin-top:20px}.pcx .foot-grid{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:40px}.pcx .foot-brand .brand{margin-bottom:18px}.pcx .foot-brand p{font-size:14px;color:var(--fg-3);line-height:1.6;max-width:26em}.pcx .foot-tag{font-family:var(--mono);font-size:12px;color:var(--teal);margin-top:14px;letter-spacing:.04em}.pcx .foot-col h5{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-3);margin:0 0 16px;font-weight:500}.pcx .foot-col a{display:block;font-size:14px;color:var(--fg-2);padding:6px 0;transition:.2s}.pcx .foot-col a:hover{color:var(--teal)}.pcx .foot-bottom{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-top:54px;padding-top:26px;border-top:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--fg-4)}.pcx .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s cubic-bezier(.2,.6,.2,1),transform .7s cubic-bezier(.2,.6,.2,1)}.pcx .reveal.in{opacity:1;transform:none}@media(prefers-reduced-motion:reduce){.pcx .reveal{opacity:1;transform:none;transition:none}.pcx .marquee-track,.pcx .dot,.pcx .scanline,.pcx .globe .sweep,.pcx .node-pulse,.pcx .h1 .em .cur,.pcx .bcur{animation:none}}@media(max-width:980px){.pcx .hero-grid{grid-template-columns:1fr;gap:44px}.pcx .feat-row{grid-template-columns:48px 1fr;gap:20px}.pcx .feat-desc{grid-column:1/-1;padding-left:68px}.pcx .arch-stage{grid-template-columns:1fr}.pcx .arch-col.mid{border-left:0;border-right:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.pcx .stats-grid{grid-template-columns:1fr 1fr}.pcx .stat:nth-child(2){border-right:0}.pcx .foot-grid{grid-template-columns:1fr 1fr}.pcx .nav-links{display:none}.pcx .sec-head{flex-direction:column;align-items:flex-start;gap:18px}.pcx .sec-head .r{text-align:left}.pcx .hud .crosshair{display:none}}@media(max-width:560px){.pcx .wrap{padding:0 20px}.pcx .strip .right span:nth-child(1){display:none}.pcx .stats-grid{grid-template-columns:1fr}.pcx .stat{border-right:0;border-bottom:1px solid var(--line)}.pcx .cta-inner{padding:40px 26px}.pcx .nav-cta .btn-ghost{display:none}}.pcx .theme-tgl{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;border:1px solid var(--line-2);background:transparent;color:var(--fg-2);cursor:pointer;transition:.2s;flex:none}.pcx .theme-tgl:hover{border-color:var(--line-teal);color:var(--teal)}.pcx .theme-tgl svg{width:18px;height:18px}.pcx.light{--ink:#EDF3F2;--ink-2:#ffffff;--surface:#ffffff;--surface-2:#f2f7f6;--surface-3:#e7eeed;
+  --line:rgba(12,38,36,.10);--line-2:rgba(12,38,36,.16);--line-teal:rgba(0,150,127,.34);
+  --fg:#08191C;--fg-2:#44585E;--fg-3:#71848A;--fg-4:#A7B6B9;--teal-deep:#0a7d69;background:#EDF3F2}.pcx.light .kicker,.pcx.light .teal,.pcx.light .h1 .em,.pcx.light .h1 .em .cur,.pcx.light .eyebrow,.pcx.light .stat .v,.pcx.light .proto-t,.pcx.light .foot-tag,.pcx.light .foot-cross a{color:#0a8f78}.pcx.light .kicker .num{color:#08a085}.pcx.light .bloom-1{background:radial-gradient(circle,rgba(0,205,171,.18),transparent 64%)}.pcx.light .bloom-2{background:radial-gradient(circle,rgba(15,118,110,.14),transparent 66%)}.pcx.light .grain{opacity:.02}.pcx.light .bg-dots{background-image:radial-gradient(rgba(12,44,42,.07) 1px,transparent 1px)}.pcx.light .strip{background:rgba(255,255,255,.72)}.pcx.light nav{background:rgba(255,255,255,.8)}.pcx.light .nav-links a:hover{background:rgba(12,38,36,.05)}.pcx.light .btn-ghost:hover,.pcx.light .nav-switch:hover{background:rgba(0,205,171,.08)}.pcx.light .btn-primary{color:#04231d}.pcx.light .btn-ghost{color:#0a1a1e}.pcx.light .nav-links a{color:#44585E}.pcx.light .console{background:linear-gradient(180deg,#ffffff,#f3f8f7);box-shadow:0 30px 70px -34px rgba(12,44,42,.28),0 0 0 1px rgba(0,205,171,.06),inset 0 1px 0 rgba(255,255,255,.6)}.pcx.light .console::after{background:linear-gradient(120deg,rgba(0,205,171,.06),transparent 40%)}.pcx.light .con-bar{background:rgba(12,44,42,.02)}.pcx.light .con-bar .tl2 i{background:#d5dfde}.pcx.light .bootlog{background:rgba(12,44,42,.03)}.pcx.light .agent:hover{background:rgba(12,44,42,.04)}.pcx.light .scanline{background:linear-gradient(180deg,transparent,rgba(0,205,171,.1),transparent)}.pcx.light .arch-stage,.pcx.light .cmp-wrap,.pcx.light .globe{background:#ffffff}.pcx.light .arch-col.mid{background:rgba(0,205,171,.04)}.pcx.light .arch-node{background:#ffffff}.pcx.light table.cmp tbody tr:hover td{background:rgba(12,44,42,.025)}.pcx.light .feat-row:hover{background:linear-gradient(90deg,rgba(0,205,171,.06),transparent 70%)}.pcx.light .cta-inner{background:linear-gradient(140deg,#ffffff,#f1f7f6)}.pcx.light .term{background:#0b1418}.pcx.light .float-badge,.pcx.light .float-tag{background:rgba(255,255,255,.94);box-shadow:0 16px 40px -18px rgba(12,44,42,.28)}.pcx.light .float-tag{color:#44585E}.pcx.light .globe-svg line[stroke^="rgba(255"]{stroke:rgba(12,44,42,.06)}.pcx #scrollProg{position:fixed;top:0;left:0;height:2px;width:0;z-index:60;background:linear-gradient(90deg,var(--teal-deep),var(--teal),var(--teal-2));box-shadow:0 0 12px rgba(0,205,171,.7);transition:width .12s linear}.pcx .hero-spot{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .45s ease;background:radial-gradient(440px circle at var(--mx,50%) var(--my,28%),rgba(0,205,171,.12),transparent 60%);mix-blend-mode:screen}@media(prefers-reduced-motion:reduce){.pcx .hero-spot{display:none}}.pcx .theme-tgl{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;border:1px solid var(--line-2);background:transparent;color:var(--fg-2);cursor:pointer;transition:.2s;flex:none}.pcx .theme-tgl:hover{border-color:var(--line-teal);color:var(--teal)}.pcx .theme-tgl svg{width:18px;height:18px}.pcx.light{--ink:#EDF3F2;--ink-2:#ffffff;--surface:#ffffff;--surface-2:#f2f7f6;--surface-3:#e7eeed;
+  --line:rgba(12,38,36,.10);--line-2:rgba(12,38,36,.16);--line-teal:rgba(0,150,127,.34);
+  --fg:#08191C;--fg-2:#44585E;--fg-3:#71848A;--fg-4:#A7B6B9;--teal-deep:#0a7d69;background:#EDF3F2}.pcx.light .kicker,.pcx.light .teal,.pcx.light .h1 .em,.pcx.light .h1 .em .cur,.pcx.light .eyebrow,.pcx.light .stat .v,.pcx.light .proto-t,.pcx.light .foot-tag,.pcx.light .foot-cross a{color:#0a8f78}.pcx.light .kicker .num{color:#08a085}.pcx.light .bloom-1{background:radial-gradient(circle,rgba(0,205,171,.18),transparent 64%)}.pcx.light .bloom-2{background:radial-gradient(circle,rgba(15,118,110,.14),transparent 66%)}.pcx.light .grain{opacity:.02}.pcx.light .bg-dots{background-image:radial-gradient(rgba(12,44,42,.07) 1px,transparent 1px)}.pcx.light .strip{background:rgba(255,255,255,.72)}.pcx.light nav{background:rgba(255,255,255,.8)}.pcx.light .nav-links a:hover{background:rgba(12,38,36,.05)}.pcx.light .btn-ghost:hover,.pcx.light .nav-switch:hover{background:rgba(0,205,171,.08)}.pcx.light .btn-primary{color:#04231d}.pcx.light .btn-ghost{color:#0a1a1e}.pcx.light .nav-links a{color:#44585E}.pcx.light .console{background:linear-gradient(180deg,#ffffff,#f3f8f7);box-shadow:0 30px 70px -34px rgba(12,44,42,.28),0 0 0 1px rgba(0,205,171,.06),inset 0 1px 0 rgba(255,255,255,.6)}.pcx.light .console::after{background:linear-gradient(120deg,rgba(0,205,171,.06),transparent 40%)}.pcx.light .con-bar{background:rgba(12,44,42,.02)}.pcx.light .con-bar .tl2 i{background:#d5dfde}.pcx.light .bootlog{background:rgba(12,44,42,.03)}.pcx.light .agent:hover{background:rgba(12,44,42,.04)}.pcx.light .scanline{background:linear-gradient(180deg,transparent,rgba(0,205,171,.1),transparent)}.pcx.light .arch-stage,.pcx.light .cmp-wrap,.pcx.light .globe{background:#ffffff}.pcx.light .arch-col.mid{background:rgba(0,205,171,.04)}.pcx.light .arch-node{background:#ffffff}.pcx.light table.cmp tbody tr:hover td{background:rgba(12,44,42,.025)}.pcx.light .feat-row:hover{background:linear-gradient(90deg,rgba(0,205,171,.06),transparent 70%)}.pcx.light .cta-inner{background:linear-gradient(140deg,#ffffff,#f1f7f6)}.pcx.light .term{background:#0b1418}.pcx.light .float-badge,.pcx.light .float-tag{background:rgba(255,255,255,.94);box-shadow:0 16px 40px -18px rgba(12,44,42,.28)}.pcx.light .float-tag{color:#44585E}.pcx.light .globe-svg line[stroke^="rgba(255"]{stroke:rgba(12,44,42,.06)}
+</style>
