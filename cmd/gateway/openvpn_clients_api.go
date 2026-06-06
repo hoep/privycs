@@ -4,16 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/internal/gateway/services"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -216,7 +218,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), interfaceID)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
@@ -997,7 +999,7 @@ func (g *Gateway) HandleDisconnectOpenVPNClient(w http.ResponseWriter, r *http.R
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
@@ -1073,7 +1075,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}

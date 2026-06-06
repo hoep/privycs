@@ -363,7 +363,7 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}

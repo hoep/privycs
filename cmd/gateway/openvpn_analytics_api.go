@@ -2,10 +2,12 @@ package main
 
 import (
 	"database/sql"
-	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/pkg/logger"
+	"errors"
 	"net/http"
 	"strconv"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -183,7 +185,7 @@ func (g *Gateway) HandleGetOpenVPNTopClients(w http.ResponseWriter, r *http.Requ
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	_, err = interfaceRepo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
@@ -230,7 +232,7 @@ func (g *Gateway) HandleGetOpenVPNConnectionHistory(w http.ResponseWriter, r *ht
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	_, err = interfaceRepo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
