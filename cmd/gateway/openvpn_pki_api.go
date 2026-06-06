@@ -98,7 +98,7 @@ func (g *Gateway) HandleGetOpenVPNCA(w http.ResponseWriter, r *http.Request) {
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -167,7 +167,7 @@ func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 
 	// Check if CA exists
 	ca, err := repo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -425,7 +425,7 @@ func (g *Gateway) HandleUpdateOpenVPNCRL(w http.ResponseWriter, r *http.Request)
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -480,7 +480,7 @@ func (g *Gateway) HandleGetOpenVPNCRL(w http.ResponseWriter, r *http.Request) {
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -573,7 +573,7 @@ func (g *Gateway) HandleGenerateDHParams(w http.ResponseWriter, r *http.Request)
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -626,7 +626,7 @@ func (g *Gateway) HandleGenerateTLSAuth(w http.ResponseWriter, r *http.Request) 
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
