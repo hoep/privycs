@@ -4,7 +4,25 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.1.4 (2026-06-02) -- Current Release
+## v0.9.1.5 (2026-06-06) -- Current Release
+
+### Changed: gateway service-layer refactoring (no functional changes)
+
+Internal maintainability release. The gateway codebase was reorganized:
+pure validation, defaulting, normalization, and configuration-assembly
+logic was extracted from the HTTP handlers into a dedicated,
+independently unit-tested service layer. The extraction is
+behavior-preserving and byte-identical at every step -- no API
+endpoints, request/response shapes, or features changed. The work also
+adds characterization tests and a verification harness (apply-path smoke
+gates) that guard the VPN configuration paths against regressions.
+
+No action required for operators or clients. Existing interfaces, peers,
+and connections behave exactly as before.
+
+---
+
+## v0.9.1.4 (2026-06-02)
 
 ### Fixed: OpenVPN-shielded clients lacked periodic IPv6 return-route self-heal
 
