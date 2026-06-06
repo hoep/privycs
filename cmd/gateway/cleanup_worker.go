@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -120,22 +121,12 @@ func (w *CleanupWorker) Stop() {
 // loadConfigFromDatabase loads cleanup configuration from data_retention_config
 func (w *CleanupWorker) loadConfigFromDatabase() (bool, int) {
 	ctx := context.Background()
-	db := w.gateway.dbManager.GetDB()
-
-	query := `
-		SELECT
-			COALESCE(cleanup_enabled, false) as cleanup_enabled,
-			COALESCE(cleanup_interval_hours, 6) as cleanup_interval_hours
-		FROM data_retention_config
-		WHERE enabled = true
-		ORDER BY created_at DESC
-		LIMIT 1
-	`
+	repo := repository.NewCleanupWorkerSQL(w.gateway.dbManager.GetDB())
 
 	var enabled bool
 	var intervalHours int
 
-	err := db.QueryRowContext(ctx, query).Scan(&enabled, &intervalHours)
+	err := repo.GetCleanupConfigRow(ctx).Scan(&enabled, &intervalHours)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			// Return default config if none exists
@@ -151,18 +142,10 @@ func (w *CleanupWorker) loadConfigFromDatabase() (bool, int) {
 // getLastCleanupJobTime retrieves the start time of the last cleanup job
 func (w *CleanupWorker) getLastCleanupJobTime() time.Time {
 	ctx := context.Background()
-	db := w.gateway.dbManager.GetDB()
-
-	query := `
-		SELECT start_time
-		FROM data_retention_job_log
-		WHERE job_type = 'cleanup'
-		ORDER BY start_time DESC
-		LIMIT 1
-	`
+	repo := repository.NewCleanupWorkerSQL(w.gateway.dbManager.GetDB())
 
 	var lastJobTime time.Time
-	err := db.QueryRowContext(ctx, query).Scan(&lastJobTime)
+	err := repo.GetLastCleanupJobTimeRow(ctx).Scan(&lastJobTime)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return time.Time{} // Zero time if no previous cleanup job
@@ -177,18 +160,10 @@ func (w *CleanupWorker) getLastCleanupJobTime() time.Time {
 // isDryRunEnabled checks if dry run mode is enabled in configuration
 func (w *CleanupWorker) isDryRunEnabled() bool {
 	ctx := context.Background()
-	db := w.gateway.dbManager.GetDB()
-
-	query := `
-		SELECT COALESCE(dry_run, false) as dry_run
-		FROM data_retention_config
-		WHERE enabled = true
-		ORDER BY created_at DESC
-		LIMIT 1
-	`
+	repo := repository.NewCleanupWorkerSQL(w.gateway.dbManager.GetDB())
 
 	var dryRun bool
-	err := db.QueryRowContext(ctx, query).Scan(&dryRun)
+	err := repo.GetDryRunRow(ctx).Scan(&dryRun)
 	if err != nil {
 		return false
 	}
@@ -208,18 +183,11 @@ func (w *CleanupWorker) runCleanup() {
 	startTime := time.Now()
 
 	ctx := context.Background()
-	db := w.gateway.dbManager.GetDB()
+	repo := repository.NewCleanupWorkerSQL(w.gateway.dbManager.GetDB())
 
 	// Create job log entry
 	var jobID int64
-	jobQuery := `
-		INSERT INTO data_retention_job_log (
-			job_name, job_type, tier, start_time, status,
-			triggered_by, is_dry_run
-		) VALUES ($1, $2, $3, $4, $5, $6, $7)
-		RETURNING id
-	`
-	err := db.QueryRowContext(ctx, jobQuery,
+	err := repo.InsertCleanupJobLogRow(ctx,
 		"Automatic Cleanup", "cleanup", "all", startTime, "running",
 		"cron", isDryRun,
 	).Scan(&jobID)
@@ -320,7 +288,7 @@ func (w *CleanupWorker) runCleanup() {
 	}
 
 	for _, fn := range cleanupFunctions {
-		rowsDeleted := w.callCleanupFunction(ctx, db, fn)
+		rowsDeleted := w.callCleanupFunction(ctx, repo, fn)
 		totalRowsDeleted += rowsDeleted
 	}
 
@@ -328,13 +296,7 @@ func (w *CleanupWorker) runCleanup() {
 	durationMs := int(duration.Milliseconds())
 
 	// Update job log entry
-	updateQuery := `
-		UPDATE data_retention_job_log
-		SET end_time = $1, duration_ms = $2, status = $3,
-		    rows_deleted = $4
-		WHERE id = $5
-	`
-	_, err = db.ExecContext(ctx, updateQuery,
+	err = repo.UpdateCleanupJobLog(ctx,
 		time.Now(), durationMs, "succeeded", totalRowsDeleted, jobID,
 	)
 	if err != nil {
@@ -351,9 +313,7 @@ func (w *CleanupWorker) runCleanup() {
 }
 
 // callCleanupFunction calls a specific cleanup function and returns rows deleted
-func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, functionName string) int {
-	query := "SELECT * FROM " + functionName + "()"
-
+func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repository.CleanupWorkerSQL, functionName string) int {
 	// Functions that return TABLE(rows_deleted integer, time_taken interval)
 	tableFunctions := map[string]bool{
 		"cleanup_peer_traffic_raw":                       true,
@@ -406,7 +366,7 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, fun
 	if tableFunctions[functionName] {
 		// TABLE return type: (rows_deleted integer, time_taken interval)
 		var timeTaken string
-		err := db.QueryRowContext(ctx, query).Scan(&rowsDeleted, &timeTaken)
+		err := repo.CallCleanupFunctionRow(ctx, functionName).Scan(&rowsDeleted, &timeTaken)
 		if err != nil {
 			logger.Error("Failed to call %s: %v", functionName, err)
 			return 0
@@ -418,7 +378,7 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, fun
 		}
 	} else {
 		// INTEGER return type
-		err := db.QueryRowContext(ctx, query).Scan(&rowsDeleted)
+		err := repo.CallCleanupFunctionRow(ctx, functionName).Scan(&rowsDeleted)
 		if err != nil {
 			logger.Error("Failed to call %s: %v", functionName, err)
 			return 0

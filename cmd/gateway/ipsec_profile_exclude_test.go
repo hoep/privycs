@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // These tests cover the dual-stack split-tunnel exclude fix across the
@@ -12,8 +14,8 @@ import (
 // IPv6 excluded networks were silently tunnelled. Assertions are made on
 // the generated profile text -- the contract a client actually consumes.
 
-func baseExcludeParams() MobileProfileParams {
-	return MobileProfileParams{
+func baseExcludeParams() services.MobileProfileParams {
+	return services.MobileProfileParams{
 		ConnectionName:     "unit-excl",
 		ProfileDisplayName: "Unit Excl",
 		RemoteAddress:      "vpn.example.test",
@@ -27,7 +29,7 @@ func TestIOSMobileConfig_ExcludedRoutesDualStack(t *testing.T) {
 	p.BypassNetworks = []string{"10.10.10.0/24", "2001:db8:b:14ee::/64"}
 	p.DNSServers = []string{"10.100.10.150"}
 
-	out, err := generateIOSMobileConfig(p, "Example CA")
+	out, err := services.GenerateIOSMobileConfig(p, "Example CA")
 	if err != nil {
 		t.Fatalf("generateIOSMobileConfig: %v", err)
 	}
@@ -53,7 +55,7 @@ func TestIOSMobileConfig_ExcludedRoutesDualStack(t *testing.T) {
 func TestIOSMobileConfig_NoExcludesKeepsFullTunnel(t *testing.T) {
 	p := baseExcludeParams()
 	// No BypassNetworks -> behaviour must stay byte-compatible: full tunnel.
-	out, err := generateIOSMobileConfig(p, "Example CA")
+	out, err := services.GenerateIOSMobileConfig(p, "Example CA")
 	if err != nil {
 		t.Fatalf("generateIOSMobileConfig: %v", err)
 	}
@@ -71,7 +73,7 @@ func TestWindowsProfile_IPv6ComplementAndDNS(t *testing.T) {
 	p.BypassNetworks = []string{"10.10.10.0/24", "2001:db8:b:14ee::/64"}
 	p.DNSServers = []string{"10.100.10.150"}
 
-	out, err := generateWindowsPowerShellProfile(p)
+	out, err := services.GenerateWindowsPowerShellProfile(p)
 	if err != nil {
 		t.Fatalf("generateWindowsPowerShellProfile: %v", err)
 	}
@@ -90,7 +92,7 @@ func TestWindowsProfile_IPv6ComplementAndDNS(t *testing.T) {
 func TestWindowsProfile_NoV6ExcludesKeepsFullV6Tunnel(t *testing.T) {
 	p := baseExcludeParams()
 	p.BypassNetworks = []string{"10.10.10.0/24"} // IPv4-only excludes
-	out, err := generateWindowsPowerShellProfile(p)
+	out, err := services.GenerateWindowsPowerShellProfile(p)
 	if err != nil {
 		t.Fatalf("generateWindowsPowerShellProfile: %v", err)
 	}

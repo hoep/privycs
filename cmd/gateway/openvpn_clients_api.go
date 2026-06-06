@@ -4,15 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -46,9 +49,6 @@ func readRedirectGatewayFromConfig(interfaceName string) string {
 	}
 	return ""
 }
-
-// Placeholder pattern for client name validation (same as WireGuard peer validation)
-var clientNamePlaceholderPattern = regexp.MustCompile(`(?i)(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])`)
 
 // ============================================================================
 // OpenVPN Clients API Handlers
@@ -209,33 +209,16 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if req.ClientName == "" {
-		respondWithError(w, http.StatusBadRequest, "client_name is required", nil)
-		return
-	}
-
-	// Validate client name for namespace-safe characters (same as WireGuard peer validation)
-	// These characters could cause issues in namespace naming, shell commands, or config files
-	if strings.ContainsAny(req.ClientName, "<>\"'\\;&|`$(){}[] ") {
-		respondWithError(w, http.StatusBadRequest, "client_name contains invalid characters (spaces and special characters not allowed)", nil)
-		return
-	}
-
-	// Validate against placeholder patterns
-	if clientNamePlaceholderPattern.MatchString(req.ClientName) {
-		respondWithError(w, http.StatusBadRequest, "client_name appears to be a placeholder - please provide a meaningful name", nil)
-		return
-	}
-
-	// Validate naming convention compliance (alphanumeric, dash, underscore only)
-	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(req.ClientName) {
-		respondWithError(w, http.StatusBadRequest, "client_name must contain only letters, numbers, dashes, and underscores", nil)
+	// Client-name validation (required + namespace-safe charset + placeholder +
+	// alphanumeric) extracted to services; messages unchanged.
+	if ve := services.ValidateOpenVPNClientName(req.ClientName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), interfaceID)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
@@ -300,9 +283,8 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if assignedIP != "" {
 		var existingID int
 		var existingName string
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip = $2`,
-			interfaceID, assignedIP).Scan(&existingID, &existingName)
+		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).
+			FindOpenVPNClientByIPRow(r.Context(), interfaceID, assignedIP).Scan(&existingID, &existingName)
 		if err == nil {
 			respondWithError(w, http.StatusConflict,
 				fmt.Sprintf("Assigned IP %s already used by client %q on this interface", assignedIP, existingName), nil)
@@ -312,9 +294,8 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if assignedIPv6 != "" {
 		var existingID int
 		var existingName string
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip_ipv6 = $2`,
-			interfaceID, assignedIPv6).Scan(&existingID, &existingName)
+		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).
+			FindOpenVPNClientByIPv6Row(r.Context(), interfaceID, assignedIPv6).Scan(&existingID, &existingName)
 		if err == nil {
 			respondWithError(w, http.StatusConflict,
 				fmt.Sprintf("Assigned IPv6 %s already used by client %q on this interface", assignedIPv6, existingName), nil)
@@ -654,9 +635,8 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if assignedIP != "" {
 		var existingID int
 		var existingName string
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip = $2 AND id != $3`,
-			existing.InterfaceID, assignedIP, existing.ID).Scan(&existingID, &existingName)
+		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).
+			FindOpenVPNClientByIPExcludingRow(r.Context(), existing.InterfaceID, assignedIP, existing.ID).Scan(&existingID, &existingName)
 		if err == nil {
 			respondWithError(w, http.StatusConflict,
 				fmt.Sprintf("Assigned IP %s already used by client %q on this interface", assignedIP, existingName), nil)
@@ -666,9 +646,8 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if assignedIPv6 != "" {
 		var existingID int
 		var existingName string
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip_ipv6 = $2 AND id != $3`,
-			existing.InterfaceID, assignedIPv6, existing.ID).Scan(&existingID, &existingName)
+		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).
+			FindOpenVPNClientByIPv6ExcludingRow(r.Context(), existing.InterfaceID, assignedIPv6, existing.ID).Scan(&existingID, &existingName)
 		if err == nil {
 			respondWithError(w, http.StatusConflict,
 				fmt.Sprintf("Assigned IPv6 %s already used by client %q on this interface", assignedIPv6, existingName), nil)
@@ -1020,7 +999,7 @@ func (g *Gateway) HandleDisconnectOpenVPNClient(w http.ResponseWriter, r *http.R
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
@@ -1096,7 +1075,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}

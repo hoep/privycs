@@ -5,10 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -37,7 +39,7 @@ func (ps *PasskeyService) BeginUsernamelessLogin(ctx context.Context) (*protocol
 	}
 
 	// Generate session ID
-	sessionID := generatePasskeySession(32)
+	sessionID := services.GeneratePasskeySession(32)
 
 	// Store session data using the SAME method as normal passkey auth
 	err = ps.storeLoginSession(sessionID, session)

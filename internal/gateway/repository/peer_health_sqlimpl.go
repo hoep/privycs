@@ -1,0 +1,134 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+)
+
+// PeerHealthSQL is the production *sql.DB-backed PeerHealthRepository.
+type PeerHealthSQL struct {
+	db *sql.DB
+}
+
+// NewPeerHealthSQL returns a PeerHealthSQL bound to the given *sql.DB.
+func NewPeerHealthSQL(db *sql.DB) *PeerHealthSQL {
+	return &PeerHealthSQL{db: db}
+}
+
+// GetWGPeerHealthByName migrated from
+// cmd/gateway/websocket_peer_health_handler.go's
+// queryCurrentHealthStatus WG primary. SQL preserved verbatim
+// including the overlay_providers interface subquery.
+func (r *PeerHealthSQL) GetWGPeerHealthByName(ctx context.Context, peerName, agentID string) (string, error) {
+	var status string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(health_status, 'unknown')
+		FROM wireguard_peers
+		WHERE peer_name = $1
+		  AND interface_id IN (
+		      SELECT id FROM wireguard_interfaces
+		      WHERE agent_id = $2 AND interface_role = 'overlay_providers'
+		  )
+	`, peerName, agentID).Scan(&status)
+	return status, err
+}
+
+// GetWGPeerHealthByID migrated from
+// cmd/gateway/websocket_peer_health_handler.go's
+// queryCurrentHealthStatus WG fallback. SQL preserved verbatim.
+func (r *PeerHealthSQL) GetWGPeerHealthByID(ctx context.Context, peerID int) (string, error) {
+	var status string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(health_status, 'unknown') FROM wireguard_peers WHERE id = $1`,
+		peerID).Scan(&status)
+	return status, err
+}
+
+// GetOpenVPNExitHealthByName migrated from
+// cmd/gateway/websocket_peer_health_handler.go's
+// queryCurrentHealthStatus openvpn branch. SQL preserved verbatim.
+func (r *PeerHealthSQL) GetOpenVPNExitHealthByName(ctx context.Context, exitName string) (string, error) {
+	var status string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(health_status, 'unknown') FROM openvpn_overlay_exits WHERE exit_name = $1`,
+		exitName).Scan(&status)
+	return status, err
+}
+
+// GetIPSecExitHealthByName migrated from
+// cmd/gateway/websocket_peer_health_handler.go's
+// queryCurrentHealthStatus ipsec branch. SQL preserved verbatim.
+func (r *PeerHealthSQL) GetIPSecExitHealthByName(ctx context.Context, exitName string) (string, error) {
+	var status string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(health_status, 'unknown') FROM ipsec_overlay_exits WHERE exit_name = $1`,
+		exitName).Scan(&status)
+	return status, err
+}
+
+// UpdateWGPeerHealthByName migrated from
+// cmd/gateway/websocket_peer_health_handler.go's
+// updateWireGuardPeerHealth primary. SQL preserved verbatim including
+// the ::double precision cast, the conditional last_handshake CASE,
+// and the overlay_providers interface subquery.
+func (r *PeerHealthSQL) UpdateWGPeerHealthByName(ctx context.Context, agentID, peerName, healthStatus string, isConnected bool, latencyMs float64) (sql.Result, error) {
+	return r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET health_status = $1,
+		    is_connected = $2,
+		    latency_ms = $3::double precision,
+		    last_health_check = NOW(),
+		    last_handshake = CASE WHEN $2 = true THEN NOW() ELSE last_handshake END,
+		    updated_at = NOW()
+		WHERE peer_name = $4
+		  AND interface_id IN (
+		      SELECT id FROM wireguard_interfaces
+		      WHERE agent_id = $5 AND interface_role = 'overlay_providers'
+		  )
+	`, healthStatus, isConnected, latencyMs, peerName, agentID)
+}
+
+// UpdateWGPeerHealthByID migrated from
+// cmd/gateway/websocket_peer_health_handler.go's
+// updateWireGuardPeerHealth by-id fallback. SQL preserved verbatim.
+func (r *PeerHealthSQL) UpdateWGPeerHealthByID(ctx context.Context, peerID int, healthStatus string, isConnected bool, latencyMs float64) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET health_status = $1,
+		    is_connected = $2,
+		    latency_ms = $3::double precision,
+		    last_health_check = NOW(),
+		    last_handshake = CASE WHEN $2 = true THEN NOW() ELSE last_handshake END,
+		    updated_at = NOW()
+		WHERE id = $4
+	`, healthStatus, isConnected, latencyMs, peerID)
+	return err
+}
+
+// UpdateOpenVPNExitHealth migrated from
+// cmd/gateway/websocket_peer_health_handler.go's
+// updateOpenVPNExitHealth. SQL preserved verbatim.
+func (r *PeerHealthSQL) UpdateOpenVPNExitHealth(ctx context.Context, exitName, healthStatus string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_overlay_exits
+		SET health_status = $1,
+		    last_health_check = NOW(),
+		    updated_at = NOW()
+		WHERE exit_name = $2
+	`, healthStatus, exitName)
+	return err
+}
+
+// UpdateIPSecExitHealth migrated from
+// cmd/gateway/websocket_peer_health_handler.go's updateIPSecExitHealth.
+// SQL preserved verbatim.
+func (r *PeerHealthSQL) UpdateIPSecExitHealth(ctx context.Context, exitName, healthStatus string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE ipsec_overlay_exits
+		SET health_status = $1,
+		    last_health_check = NOW(),
+		    updated_at = NOW()
+		WHERE exit_name = $2
+	`, healthStatus, exitName)
+	return err
+}

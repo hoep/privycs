@@ -1,8 +1,6 @@
 package main
 
-import (
-	"strings"
-)
+import "github.com/hoep/privycs/internal/gateway/services"
 
 // Email validation utilities
 
@@ -32,10 +30,10 @@ func validateSMTPConfiguration(config *SMTPConfiguration, isUpdate bool) error {
 	}
 
 	// Validate email formats
-	if config.FromEmail != "" && !isValidEmail(config.FromEmail) {
+	if config.FromEmail != "" && !services.IsValidEmail(config.FromEmail) {
 		return &EmailValidationError{Field: "from_email", Message: "Invalid from email format"}
 	}
-	if config.ReplyToEmail != "" && !isValidEmail(config.ReplyToEmail) {
+	if config.ReplyToEmail != "" && !services.IsValidEmail(config.ReplyToEmail) {
 		return &EmailValidationError{Field: "reply_to_email", Message: "Invalid reply-to email format"}
 	}
 
@@ -57,7 +55,7 @@ func validateTestEmailRequest(req *TestEmailRequest) error {
 	if req.ToEmail == "" {
 		return &EmailValidationError{Field: "to_email", Message: "To email is required"}
 	}
-	if !isValidEmail(req.ToEmail) {
+	if !services.IsValidEmail(req.ToEmail) {
 		return &EmailValidationError{Field: "to_email", Message: "Invalid email format"}
 	}
 	if req.Subject == "" {
@@ -77,7 +75,7 @@ func validateTemplateEmailRequest(req *TemplateEmailRequest) error {
 	if req.ToEmail == "" {
 		return &EmailValidationError{Field: "to_email", Message: "To email is required"}
 	}
-	if !isValidEmail(req.ToEmail) {
+	if !services.IsValidEmail(req.ToEmail) {
 		return &EmailValidationError{Field: "to_email", Message: "Invalid email format"}
 	}
 	if req.Variables == nil {
@@ -98,7 +96,7 @@ func validateFrontendEmailConfig(config *FrontendEmailConfig) error {
 		if config.FromEmail == "" {
 			return &EmailValidationError{Field: "fromEmail", Message: "From email is required"}
 		}
-		if !isValidEmail(config.FromEmail) {
+		if !services.IsValidEmail(config.FromEmail) {
 			return &EmailValidationError{Field: "fromEmail", Message: "Invalid from email format"}
 		}
 		if config.Port <= 0 || config.Port > 65535 {
@@ -108,57 +106,5 @@ func validateFrontendEmailConfig(config *FrontendEmailConfig) error {
 	return nil
 }
 
-// isValidEmail validates email format
-func isValidEmail(email string) bool {
-	// Simple email validation - could be enhanced with more sophisticated regex
-	if len(email) < 5 || len(email) > 254 {
-		return false
-	}
-
-	// Must contain @ symbol
-	atIndex := strings.LastIndex(email, "@")
-	if atIndex <= 0 || atIndex == len(email)-1 {
-		return false
-	}
-
-	localPart := email[:atIndex]
-	domainPart := email[atIndex+1:]
-
-	// Basic validation
-	if len(localPart) == 0 || len(localPart) > 64 {
-		return false
-	}
-	if len(domainPart) == 0 || len(domainPart) > 253 {
-		return false
-	}
-
-	// Domain must contain at least one dot
-	if !strings.Contains(domainPart, ".") {
-		return false
-	}
-
-	return true
-}
-
-// convertEncryptionType converts frontend encryption type to backend security type
-func convertEncryptionType(encryption string) string {
-	switch strings.ToLower(encryption) {
-	case "tls", "starttls":
-		return "STARTTLS"
-	case "ssl":
-		return "SSL"
-	case "none":
-		return "NONE"
-	default:
-		return "STARTTLS"
-	}
-}
-
-// convertSecurityTypeToFrontend converts backend security type to frontend encryption type
-func convertSecurityTypeToFrontend(securityType string) string {
-	frontendEncryption := strings.ToLower(securityType)
-	if frontendEncryption == "starttls" {
-		return "TLS"
-	}
-	return frontendEncryption
-}
+// isValidEmail / convertEncryptionType / convertSecurityTypeToFrontend moved
+// to internal/gateway/services (email_format_service.go).

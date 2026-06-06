@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // broadcastServerCount broadcasts total connected server count and per-agent
@@ -26,8 +28,8 @@ func (g *Gateway) broadcastServerCount() {
 	// Query total configured agents from database (includes offline)
 	var totalCount int
 	if g.dbManager != nil {
-		query := `SELECT COUNT(*) FROM agent_configurations WHERE status = 'active'`
-		err := g.dbManager.GetDB().QueryRowContext(context.Background(), query).Scan(&totalCount)
+		count, err := repository.NewAgentSQL(g.dbManager.GetDB()).CountActiveAgentConfigs(context.Background())
+		totalCount = count
 		if err != nil {
 			logger.Error("Failed to query total server count: %v", err)
 			// Fallback to connected count only

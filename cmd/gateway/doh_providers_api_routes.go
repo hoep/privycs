@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
@@ -31,7 +32,7 @@ func (g *Gateway) RegisterDohProviderRoutes(router *mux.Router, authMiddleware *
 
 // HandleListDohProviders returns all DoH providers
 func (g *Gateway) HandleListDohProviders(w http.ResponseWriter, r *http.Request) {
-	repo := NewDohProvidersRepository(g.dbManager.GetDB())
+	repo := repository.NewDohProvidersRepository(g.dbManager.GetDB())
 	providers, err := repo.ListDohProviders(r.Context())
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to list DoH providers", err)
@@ -39,7 +40,7 @@ func (g *Gateway) HandleListDohProviders(w http.ResponseWriter, r *http.Request)
 	}
 
 	if providers == nil {
-		providers = []DohProvider{}
+		providers = []repository.DohProvider{}
 	}
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
@@ -51,7 +52,7 @@ func (g *Gateway) HandleListDohProviders(w http.ResponseWriter, r *http.Request)
 
 // HandleCreateDohProvider creates a custom DoH provider
 func (g *Gateway) HandleCreateDohProvider(w http.ResponseWriter, r *http.Request) {
-	var req DohProvider
+	var req repository.DohProvider
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
@@ -62,7 +63,7 @@ func (g *Gateway) HandleCreateDohProvider(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	repo := NewDohProvidersRepository(g.dbManager.GetDB())
+	repo := repository.NewDohProvidersRepository(g.dbManager.GetDB())
 	provider, err := repo.CreateDohProvider(r.Context(), &req)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to create DoH provider", err)
@@ -88,13 +89,13 @@ func (g *Gateway) HandleUpdateDohProvider(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	var req DohProvider
+	var req repository.DohProvider
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
-	repo := NewDohProvidersRepository(g.dbManager.GetDB())
+	repo := repository.NewDohProvidersRepository(g.dbManager.GetDB())
 	provider, err := repo.UpdateDohProvider(r.Context(), id, &req)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to update DoH provider", err)
@@ -120,7 +121,7 @@ func (g *Gateway) HandleDeleteDohProvider(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	repo := NewDohProvidersRepository(g.dbManager.GetDB())
+	repo := repository.NewDohProvidersRepository(g.dbManager.GetDB())
 	if err := repo.DeleteDohProvider(r.Context(), id); err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete DoH provider", err)
 		return
@@ -137,7 +138,7 @@ func (g *Gateway) HandleDeleteDohProvider(w http.ResponseWriter, r *http.Request
 
 // HandleResetDohProviders resets to defaults (delete custom, re-enable all builtins)
 func (g *Gateway) HandleResetDohProviders(w http.ResponseWriter, r *http.Request) {
-	repo := NewDohProvidersRepository(g.dbManager.GetDB())
+	repo := repository.NewDohProvidersRepository(g.dbManager.GetDB())
 	if err := repo.ResetDohProviders(r.Context()); err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to reset DoH providers", err)
 		return

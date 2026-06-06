@@ -106,7 +106,7 @@ func TestPhase55Integration_RoutingIntegrationFlow(t *testing.T) {
 
 	// 6. Verify peer AllowedIPs updated
 	// peer := getPeer(db, peerID)
-	// if !contains(peer.AllowedIPs, destinationCIDR) {
+	// if !repository.Contains(peer.AllowedIPs, destinationCIDR) {
 	//     t.Errorf("Expected AllowedIPs to contain %s, got %v", destinationCIDR, peer.AllowedIPs)
 	// }
 

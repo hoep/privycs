@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"io"
 	"net/http"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/gorilla/mux"
@@ -225,7 +227,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 		}
 
 		// Generate session ID and store the challenge
-		sessionID := generatePasskeySession(32)
+		sessionID := services.GeneratePasskeySession(32)
 		usernamelessChallenges[sessionID] = string(challenge)
 
 		// Return login options
@@ -359,7 +361,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 
 		// Log user login event
 		clientIPStr := getClientIP(r)
-		clientIP := parseIPAddress(clientIPStr)
+		clientIP := services.ParseIPAddress(clientIPStr)
 		api.gateway.LogUserLogin(user.ID, user.Email, clientIP, sessionID, true)
 
 		// Set cross-subdomain auth cookie for web access proxy
@@ -463,7 +465,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	}
 
 	// Log user login event
-	clientIP := parseIPAddress(clientIPStr)
+	clientIP := services.ParseIPAddress(clientIPStr)
 	api.gateway.LogUserLogin(user.ID, user.Email, clientIP, sessionID, true)
 
 	// Set cross-subdomain auth cookie for web access proxy (same as auth_endpoints.go HandleLogin)

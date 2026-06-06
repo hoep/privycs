@@ -3,11 +3,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // MTURecommendation calculates the optimal MTU values for an interface
@@ -32,7 +33,8 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 	var recs []MTURecommendation
 
 	// WireGuard interfaces
-	wgRows, err := db.QueryContext(r.Context(), `SELECT interface_name, interface_role, COALESCE(mtu, 1420) FROM wireguard_interfaces WHERE agent_id = $1 ORDER BY interface_name`, agentID)
+	mtuRepo := repository.NewMTUFixSQL(db)
+	wgRows, err := mtuRepo.ListAgentWGInterfacesForMTURows(r.Context(), agentID)
 	if err == nil {
 		for wgRows.Next() {
 			var name, role string
@@ -45,7 +47,7 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 	}
 
 	// OpenVPN interfaces
-	ovpnRows, err := db.QueryContext(r.Context(), `SELECT interface_name, interface_role FROM openvpn_interfaces WHERE agent_id = $1 ORDER BY interface_name`, agentID)
+	ovpnRows, err := mtuRepo.ListAgentOpenVPNInterfacesForMTURows(r.Context(), agentID)
 	if err == nil {
 		for ovpnRows.Next() {
 			var name, role string
@@ -61,7 +63,7 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 	}
 
 	// IPSec interfaces
-	ipsecRows, err := db.QueryContext(r.Context(), `SELECT interface_name, interface_role FROM ipsec_interfaces WHERE agent_id = $1 ORDER BY interface_name`, agentID)
+	ipsecRows, err := mtuRepo.ListAgentIPSecInterfacesForMTURows(r.Context(), agentID)
 	if err == nil {
 		for ipsecRows.Next() {
 			var name, role string
@@ -163,12 +165,9 @@ func (g *Gateway) HandleFixMTU(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	db := g.connectionPool.GetDB()
-
 	// Step 1: Update DB
-	result, err := db.ExecContext(r.Context(), `UPDATE wireguard_interfaces SET mtu = $1, updated_at = NOW()
-		WHERE agent_id = $2 AND interface_name = $3`,
-		req.NewMTU, agentID, req.InterfaceName)
+	result, err := repository.NewMTUFixSQL(g.connectionPool.GetDB()).
+		UpdateInterfaceMTU(r.Context(), req.NewMTU, agentID, req.InterfaceName)
 	if err != nil {
 		logger.Info("[MTU Fix] DB update failed: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update database", nil)

@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -13,11 +15,11 @@ import (
 // WireGuardAPIHandler handles HTTP API requests for WireGuard management
 type WireGuardAPIHandler struct {
 	integration *WireGuardIntegration
-	peersRepo   *VPNPeersRepository
+	peersRepo   *repository.VPNPeersRepository
 }
 
 // NewWireGuardAPIHandler creates a new WireGuard API handler
-func NewWireGuardAPIHandler(integration *WireGuardIntegration, peersRepo *VPNPeersRepository) *WireGuardAPIHandler {
+func NewWireGuardAPIHandler(integration *WireGuardIntegration, peersRepo *repository.VPNPeersRepository) *WireGuardAPIHandler {
 	return &WireGuardAPIHandler{
 		integration: integration,
 		peersRepo:   peersRepo,

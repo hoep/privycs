@@ -9,8 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
-	"github.com/lib/pq"
 )
 
 // MigrationService handles interface migration/clone operations between agents
@@ -191,8 +192,7 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 
 		if req.Protocol == "wireguard" && targetID > 0 {
 			// Check if migrated interface is a provider — update client references
-			var sourceRole string
-			_ = db.QueryRowContext(ctx, `SELECT COALESCE(interface_role, '') FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&sourceRole)
+			sourceRole, _ := repository.NewWireGuardSQL(db).GetInterfaceRole(ctx, req.InterfaceID)
 			if sourceRole == "overlay_providers" {
 				ms.updateJobProgress(job.ID, 88, "Updating client interface references...")
 				for _, table := range []string{"wireguard_interfaces", "openvpn_interfaces", "ipsec_interfaces"} {
@@ -244,1337 +244,6 @@ func (ms *MigrationService) validate(req MigrationRequest) error {
 	}
 
 	return nil
-}
-
-// ============================================================================
-// WireGuard Migration
-// ============================================================================
-
-func (ms *MigrationService) previewWireguard(ctx context.Context, db *sql.DB, req MigrationRequest) (*MigrationPreview, error) {
-	// Get source interface
-	var name, role string
-	var port int
-	err := db.QueryRowContext(ctx, `SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 51820)
-		FROM wireguard_interfaces WHERE id = $1 AND agent_id = $2`, req.InterfaceID, req.SourceAgentID).Scan(&name, &role, &port)
-	if err != nil {
-		return nil, fmt.Errorf("source interface not found: %w", err)
-	}
-
-	// Count peers
-	var peersCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1`, req.InterfaceID).Scan(&peersCount)
-
-	// Count connect clients
-	var connectCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM connect_client_credentials cc
-		JOIN wireguard_peers wp ON cc.peer_id = wp.id WHERE wp.interface_id = $1`, req.InterfaceID).Scan(&connectCount)
-
-	// Count overlay providers
-	var overlayCount int
-	if req.IncludeOverlayProviders {
-		_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM overlay_provider_peers WHERE interface_id = $1`, req.InterfaceID).Scan(&overlayCount)
-	}
-
-	// Count enrollment tokens
-	var tokenCount int
-	if req.IncludeEnrollmentTokens {
-		_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM connect_enrollment_tokens WHERE interface_id = $1`, req.InterfaceID).Scan(&tokenCount)
-	}
-
-	// Count overlay_clients specific data
-	var bypassNetworkCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM peer_bypass_networks pbn
-		JOIN wireguard_peers wp ON pbn.peer_id = wp.id
-		WHERE wp.interface_id = $1`, req.InterfaceID).Scan(&bypassNetworkCount)
-
-	var routingRulesCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM peer_routing_rules prr
-		JOIN wireguard_peers wp ON prr.peer_id = wp.id
-		WHERE wp.interface_id = $1`, req.InterfaceID).Scan(&routingRulesCount)
-
-	// Check overlay provider link
-	var overlayProviderID sql.NullInt64
-	_ = db.QueryRowContext(ctx, `SELECT overlay_provider_interface_id FROM wireguard_interfaces WHERE id = $1`,
-		req.InterfaceID).Scan(&overlayProviderID)
-
-	// Check port conflicts on target
-	targetPort := port
-	if req.PortOverride > 0 {
-		targetPort = req.PortOverride
-	}
-	var conflicts []MigrationConflict
-	var portConflict int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port = $2`,
-		req.TargetAgentID, targetPort).Scan(&portConflict)
-	if portConflict > 0 {
-		nextPort := ms.findNextFreePort(db, req.TargetAgentID, targetPort)
-		conflicts = append(conflicts, MigrationConflict{
-			Type:    "port",
-			Message: fmt.Sprintf("Port %d already in use on target agent, will use %d", targetPort, nextPort),
-		})
-		targetPort = nextPort
-	}
-
-	// Check name conflicts
-	var nameConflict int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2`,
-		req.TargetAgentID, name).Scan(&nameConflict)
-	if nameConflict > 0 {
-		conflicts = append(conflicts, MigrationConflict{
-			Type:    "name",
-			Message: fmt.Sprintf("Interface name '%s' already exists on target agent", name),
-		})
-	}
-
-	// Warnings
-	var warnings []string
-	if peersCount > 0 && !req.RegenerateKeys {
-		warnings = append(warnings, fmt.Sprintf("%d peers reference the current server endpoint -- clients may need config update after migration", peersCount))
-	}
-	if connectCount > 0 {
-		warnings = append(warnings, fmt.Sprintf("%d connect-clients will need endpoint update (or update DNS record)", connectCount))
-	}
-	if req.RegenerateKeys {
-		warnings = append(warnings, "New keys will be generated -- all peers need updated server public key")
-	}
-
-	// Count peer routing rules that reference provider peers on this interface
-	var routingRuleCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM peer_routing_rules prr
-		JOIN wireguard_peers p ON prr.routing_provider_peer_id = p.id
-		WHERE p.interface_id = $1 AND prr.enabled = true`, req.InterfaceID).Scan(&routingRuleCount)
-	if routingRuleCount > 0 {
-		warnings = append(warnings, fmt.Sprintf("%d peer routing rules will be remapped to new provider peer IDs", routingRuleCount))
-	}
-
-	// Move mode: warn about client interfaces referencing this provider
-	if req.Mode == "move" {
-		var clientRefCount int
-		_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&clientRefCount)
-		var ovpnRefCount int
-		_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&ovpnRefCount)
-		var ipsecRefCount int
-		_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&ipsecRefCount)
-		totalRefs := clientRefCount + ovpnRefCount + ipsecRefCount
-		if totalRefs > 0 {
-			warnings = append(warnings, fmt.Sprintf("%d client interface(s) reference this as overlay provider -- their references will be updated to the new interface", totalRefs))
-		}
-	}
-
-	// Overlay client warnings
-	if overlayProviderID.Valid && role == "overlay_clients" {
-		if bypassNetworkCount > 0 {
-			warnings = append(warnings, fmt.Sprintf("%d bypass network rules will be copied", bypassNetworkCount))
-		}
-		if routingRulesCount > 0 {
-			warnings = append(warnings, fmt.Sprintf("%d client routing rules will be remapped", routingRulesCount))
-		}
-		warnings = append(warnings, fmt.Sprintf("Overlay provider link (ID %d) will be preserved", overlayProviderID.Int64))
-	}
-
-	steps := 3 + peersCount // create + start + autostart + peers
-	if req.IncludeOverlayProviders {
-		steps += overlayCount * 4 // namespace_create + setup_routing + start_wg + activate
-	}
-
-	suggestedName := ms.generateUniqueInterfaceName(ctx, db, req)
-
-	return &MigrationPreview{
-		Interface: MigrationInterfaceInfo{
-			Name:        name,
-			Role:        role,
-			Protocol:    "wireguard",
-			CurrentPort: port,
-		},
-		TargetPort:            targetPort,
-		SuggestedName:         suggestedName,
-		PeersCount:            peersCount,
-		ConnectClientsCount:   connectCount,
-		OverlayProvidersCount: overlayCount,
-		EnrollmentTokensCount: tokenCount,
-		Conflicts:             conflicts,
-		Warnings:              warnings,
-		EstimatedSteps:        steps,
-	}, nil
-}
-
-func (ms *MigrationService) migrateWireguard(ctx context.Context, job *MigrationJob, db *sql.DB, req MigrationRequest) error {
-	ms.updateJobProgress(job.ID, 5, "Copying interface record...")
-
-	// Determine target port
-	targetPort := ms.resolveTargetPort(ctx, db, req, "wireguard_interfaces")
-
-	// Generate unique interface name for the target agent.
-	// Linux WireGuard interface names are limited to 15 characters.
-	targetName := ms.generateUniqueInterfaceName(ctx, db, req)
-
-	// Phase 1: Copy interface record (including PostUp/PostDown for NAT/routing).
-	// AWG obfuscation columns are migrated as-is from source — if the source
-	// interface had `obfuscation_enabled=true` the migrated copy keeps the same
-	// AWG configuration. Capability of the TARGET agent must be verified by the
-	// caller before initiating migration; if the target agent is not AWG-capable
-	// the interface will fall back to vanilla WireGuard at apply time and the
-	// agent will reject the variant in its WS command path.
-	var targetInterfaceID int
-	err := db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_interfaces
-			(agent_id, interface_name, interface_type, interface_role, interface_mode,
-			 listen_port, address, private_key_encrypted, public_key, dns, mtu,
-			 pre_up, post_up, pre_down, post_down,
-			 status, autostart, systemd_enabled,
-			 fw_mark, description, overlay_provider_interface_id, overlay_routing_policy,
-			 obfuscation_enabled, obfuscation_config,
-			 created_at, updated_at)
-		SELECT $1, $4, interface_type, interface_role, interface_mode,
-			$2, address, private_key_encrypted, public_key, dns, mtu,
-			pre_up, post_up, pre_down, post_down,
-			'inactive', autostart, false,
-			fw_mark, description, overlay_provider_interface_id, overlay_routing_policy,
-			obfuscation_enabled, obfuscation_config,
-			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-		FROM wireguard_interfaces WHERE id = $3
-		RETURNING id`,
-		req.TargetAgentID, targetPort, req.InterfaceID, targetName,
-	).Scan(&targetInterfaceID)
-	if err != nil {
-		return fmt.Errorf("failed to copy interface: %w", err)
-	}
-
-	// Re-point overlay_provider_interface_id via the shared heuristic:
-	// user override > auto-match on target agent > NULL. The bulk INSERT
-	// above copied the source's value verbatim, which on a cross-agent
-	// twin would leave a dangling reference to an interface that lives
-	// on the source agent.
-	ms.applyTwinOverlayProvider(ctx, db,
-		"wireguard_interfaces", req.InterfaceID,
-		"wireguard_interfaces", targetInterfaceID,
-		req.TargetAgentID, req.TargetOverlayProviderID)
-
-	// Apply address overrides for clone mode
-	if req.Mode == "clone" && (req.AddressOverride != "" || req.IPv6AddressOverride != "") {
-		// Source-vs-target subnet remap of the copied peers happens in
-		// Phase 2b (remapClonedPeerSubnets); here we only set the target
-		// interface ADDRESS, whose row already exists pre-copy.
-		newAddress := req.AddressOverride
-		if newAddress == "" {
-			var targetAddr sql.NullString
-			_ = db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAddr)
-			newAddress = targetAddr.String
-		}
-		if req.IPv6AddressOverride != "" && newAddress != "" {
-			newAddress = newAddress + "," + req.IPv6AddressOverride
-		}
-		if newAddress != "" {
-			_, err = db.ExecContext(ctx, "UPDATE wireguard_interfaces SET address = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
-				newAddress, targetInterfaceID)
-			if err != nil {
-				return fmt.Errorf("failed to apply address override: %w", err)
-			}
-
-			// Peer AllowedIPs / wg_interface_ip subnet remap is performed
-			// in Phase 2b (remapClonedPeerSubnets), AFTER the peers are
-			// copied onto the target interface. Running it here matched
-			// zero rows because no peer existed on targetInterfaceID yet,
-			// leaving cloned peers stranded in the SOURCE subnet (wrong
-			// client-config Address + broken shielded policy routing on
-			// the target agent). The target interface ADDRESS update
-			// above stays here: that row already exists pre-copy.
-		}
-	}
-
-	// Remap PostUp/PostDown/PreDown rules: replace source interface name and subnets
-	if req.Mode == "clone" {
-		var srcName string
-		_ = db.QueryRowContext(ctx, "SELECT interface_name FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcName)
-		if srcName != "" && srcName != targetName {
-			// Replace interface name (e.g. wgMobile1 -> wgMobile2)
-			for _, col := range []string{"post_up", "post_down", "pre_down", "pre_up"} {
-				if err := checkValidIdentifier(col); err != nil {
-					logger.Error("[MigrationService] skipping invalid column %q: %v", col, err)
-					continue
-				}
-				_, _ = db.ExecContext(ctx, fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
-					srcName, targetName, targetInterfaceID)
-			}
-			logger.Info("[MigrationService] Remapped PostUp/PostDown interface name: %s -> %s", srcName, targetName)
-		}
-
-		// Replace IPv4 subnet in PostUp/PostDown (e.g. 10.100.110.0/24 -> 10.101.110.0/24)
-		if req.AddressOverride != "" {
-			var srcAddr string
-			_ = db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcAddr)
-			if srcAddr != "" {
-				srcParts := strings.Split(srcAddr, ",")
-				oldV4Prefix := extractSubnetPrefix(strings.TrimSpace(srcParts[0]))
-				newV4Prefix := extractSubnetPrefix(req.AddressOverride)
-				if oldV4Prefix != "" && newV4Prefix != "" && oldV4Prefix != newV4Prefix {
-					// e.g. "10.100.110." -> "10.101.110." in iptables rules and routes
-					oldSubnetCIDR := oldV4Prefix + "0/24"
-					newSubnetCIDR := newV4Prefix + "0/24"
-					for _, col := range []string{"post_up", "post_down", "pre_down"} {
-						if err := checkValidIdentifier(col); err != nil {
-							logger.Error("[MigrationService] skipping invalid column %q: %v", col, err)
-							continue
-						}
-						_, _ = db.ExecContext(ctx, fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(REPLACE(%s, $1, $2), $3, $4) WHERE id = $5`, col, col),
-							oldSubnetCIDR, newSubnetCIDR, oldV4Prefix, newV4Prefix, targetInterfaceID)
-					}
-					logger.Info("[MigrationService] Remapped PostUp/PostDown IPv4: %s -> %s", oldV4Prefix, newV4Prefix)
-				}
-
-				// Replace IPv6 prefix in PostUp/PostDown
-				var oldV6Prefix, newV6Prefix string
-				for _, s := range srcParts {
-					if strings.Contains(strings.TrimSpace(s), ":") {
-						oldV6Prefix = extractIPv6Prefix(strings.TrimSpace(s))
-						break
-					}
-				}
-				if req.IPv6AddressOverride != "" {
-					newV6Prefix = extractIPv6Prefix(req.IPv6AddressOverride)
-				}
-				if oldV6Prefix != "" && newV6Prefix != "" && oldV6Prefix != newV6Prefix {
-					for _, col := range []string{"post_up", "post_down", "pre_down"} {
-						if err := checkValidIdentifier(col); err != nil {
-							logger.Error("[MigrationService] skipping invalid column %q: %v", col, err)
-							continue
-						}
-						_, _ = db.ExecContext(ctx, fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
-							oldV6Prefix, newV6Prefix, targetInterfaceID)
-					}
-					logger.Info("[MigrationService] Remapped PostUp/PostDown IPv6: %s -> %s", oldV6Prefix, newV6Prefix)
-				}
-			}
-		}
-	}
-
-	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
-	ms.updateJobProgress(job.ID, 15, "Copying peers...")
-
-	// Phase 2: Copy peers (including encrypted key columns for config download)
-	rows, err := db.QueryContext(ctx, `
-		INSERT INTO wireguard_peers
-			(interface_id, public_key, peer_name, preshared_key_encrypted,
-			 private_key_encrypted, encryption_method, endpoint, allowed_ips,
-			 persistent_keepalive, peer_type, routing_policy, routing_provider_peer_id,
-			 provider_country_code, provider_city, wg_interface_ip, peer_networks, server_networks,
-			 user_id, country_code, network_namespace, overlay_autostart,
-			 obfuscation_overrides,
-			 created_at, updated_at)
-		SELECT $1, public_key, peer_name, preshared_key_encrypted,
-			private_key_encrypted, encryption_method, endpoint, allowed_ips,
-			persistent_keepalive, peer_type, routing_policy, NULL,
-			provider_country_code, provider_city, wg_interface_ip, peer_networks, server_networks,
-			user_id, country_code, network_namespace, overlay_autostart,
-			obfuscation_overrides,
-			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-		FROM wireguard_peers WHERE interface_id = $2
-		RETURNING id`,
-		targetInterfaceID, req.InterfaceID,
-	)
-	if err != nil {
-		ms.rollbackWireguard(ctx, db, rb)
-		return fmt.Errorf("failed to copy peers: %w", err)
-	}
-	for rows.Next() {
-		var peerID int
-		_ = rows.Scan(&peerID)
-		rb.CreatedPeerIDs = append(rb.CreatedPeerIDs, peerID)
-	}
-	_ = rows.Close()
-
-	peerCount := len(rb.CreatedPeerIDs)
-	ms.updateJobProgress(job.ID, 30, fmt.Sprintf("Copied %d peers", peerCount))
-
-	// Phase 2b: Remap cloned peer subnets to the target interface's
-	// subnet. MUST run here (after Phase 2) — the peers now exist on
-	// targetInterfaceID so the interface_id-keyed UPDATEs match. Same
-	// gate as the historical inline block: clone with an address
-	// override. No-op when source and target subnets already match.
-	if req.Mode == "clone" && peerCount > 0 && (req.AddressOverride != "" || req.IPv6AddressOverride != "") {
-		ms.updateJobProgress(job.ID, 31, "Remapping cloned peer subnets...")
-		ms.remapClonedPeerSubnets(ctx, db, req.InterfaceID, targetInterfaceID)
-	}
-
-	// Phase 3: Copy connect client credentials (map old peer IDs to new)
-	if req.IncludeConnectClients && peerCount > 0 {
-		ms.updateJobProgress(job.ID, 35, "Copying connect client credentials...")
-		err = ms.copyConnectCredentials(ctx, db, req.InterfaceID, targetInterfaceID)
-		if err != nil {
-			logger.Info("[MigrationService] WARNING: Failed to copy connect credentials: %v", err)
-		}
-	}
-
-	// Phase 3b: Copy peer bypass networks (overlay_clients specific)
-	if peerCount > 0 {
-		ms.updateJobProgress(job.ID, 36, "Copying peer bypass networks...")
-		ms.copyPeerBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID)
-	}
-
-	// Phase 3c: Copy interface pool assignments (overlay exit pool links)
-	ms.updateJobProgress(job.ID, 37, "Copying interface pool assignments...")
-	ms.copyInterfacePoolAssignmentsForType(ctx, db, req.InterfaceID, targetInterfaceID, "wireguard")
-
-	// Phase 3d: Remap client-side peer routing rules (overlay_clients peers -> same provider exits)
-	if peerCount > 0 {
-		ms.updateJobProgress(job.ID, 38, "Remapping client routing rules...")
-		ms.remapClientRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
-	}
-
-	// Phase 3e: Re-encrypt keys for target agent (cross-agent clone only)
-	// Keys in DB are encrypted with source agent's key. For the target agent to decrypt
-	// them (e.g., config downloads, deploy), they must be re-encrypted with the target agent's key.
-	if req.SourceAgentID != req.TargetAgentID {
-		ms.updateJobProgress(job.ID, 39, "Re-encrypting keys for target agent...")
-		ms.reEncryptKeysForTargetAgent(ctx, db, req.SourceAgentID, req.TargetAgentID, targetInterfaceID)
-	}
-
-	// Phase 4: Copy enrollment tokens
-	if req.IncludeEnrollmentTokens {
-		ms.updateJobProgress(job.ID, 40, "Copying enrollment tokens...")
-		ms.copyEnrollmentTokens(ctx, db, req.InterfaceID, targetInterfaceID)
-	}
-
-	// Phase 5: Copy overlay providers
-	if req.IncludeOverlayProviders {
-		ms.updateJobProgress(job.ID, 45, "Copying overlay providers...")
-		ms.copyOverlayProviders(ctx, db, req.InterfaceID, targetInterfaceID, &rb)
-	}
-
-	// Phase 5b: Remap peer routing rules to new provider peer IDs
-	if peerCount > 0 {
-		ms.updateJobProgress(job.ID, 48, "Remapping peer routing rules...")
-		remapped, remapErr := ms.remapPeerRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
-		if remapErr != nil {
-			logger.Info("[MigrationService] WARNING: Failed to remap peer routing rules: %v", remapErr)
-		} else if remapped > 0 {
-			logger.Info("[MigrationService] Remapped %d peer routing rules to new provider peer IDs", remapped)
-		}
-	}
-
-	// Save rollback data
-	rbJSON, _ := json.Marshal(rb)
-	_, _ = db.ExecContext(ctx, `UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2,
-		items_total = $3 WHERE id = $4`, targetInterfaceID, rbJSON, peerCount, job.ID)
-
-	// Phase 6: Deploy to target agent
-	ms.updateJobProgress(job.ID, 50, "Deploying interface to target agent...")
-	ms.updateJobStatus(job.ID, "deploying", "")
-
-	if err := ms.deployWireguardToAgent(ctx, db, req.SourceAgentID, req.TargetAgentID, targetInterfaceID, req.IncludeOverlayProviders); err != nil {
-		ms.rollbackWireguard(ctx, db, rb)
-		return fmt.Errorf("failed to deploy to target agent: %w", err)
-	}
-
-	// Defensive trigger of the overlay-routing engine for each cloned
-	// WG peer that already has a routing_provider_peer_id set. WG
-	// usually gets away without this because freshly-cloned peers are
-	// disconnected and the per-peer setup_overlay_client_routing fires
-	// at first Connect (via websocket_peer_connected_handler). But the
-	// edge case where a cloned peer keeps its provider (in-agent
-	// migration -- not cross-agent, where remapClientRoutingRules
-	// already NULLs the provider) would otherwise rely on a future
-	// reconnect to install ip rules. Mirrors the OpenVPN/IPSec branches
-	// added above so the three protocols converge on the same
-	// post-migration contract: clones are routing-ready before the
-	// first reconnect, not after it.
-	ms.updateJobProgress(job.ID, 80, "Triggering overlay-routing engine for cloned WG peers...")
-	{
-		rows, err := db.QueryContext(ctx, `
-			SELECT prr.peer_id, prr.routing_provider_peer_id
-			FROM peer_routing_rules prr
-			JOIN wireguard_peers p ON p.id = prr.peer_id
-			WHERE p.interface_id = $1
-			  AND prr.routing_provider_peer_id IS NOT NULL
-			  AND prr.enabled = true`, targetInterfaceID)
-		if err == nil {
-			type pair struct{ peer, exit int }
-			var pairs []pair
-			for rows.Next() {
-				var p pair
-				if rows.Scan(&p.peer, &p.exit) == nil && p.peer > 0 && p.exit > 0 {
-					pairs = append(pairs, p)
-				}
-			}
-			_ = rows.Close()
-			for _, p := range pairs {
-				ms.gateway.triggerRoutingUpdate(ctx, p.peer, p.exit, targetInterfaceID)
-			}
-			if len(pairs) > 0 {
-				logger.Info("[MigrationService] Triggered overlay-routing update for %d cloned WG peer/exit pairs", len(pairs))
-			}
-		}
-	}
-
-	ms.updateJobProgress(job.ID, 85, "Interface deployed and running on target agent")
-	return nil
-}
-
-// DeployWireguardToAgent deploys a WireGuard interface config to an agent.
-// Exported for use by the migration redeploy API endpoint.
-func (ms *MigrationService) DeployWireguardToAgent(ctx context.Context, db *sql.DB, sourceAgentID, agentID string, interfaceID int) error {
-	return ms.deployWireguardToAgent(ctx, db, sourceAgentID, agentID, interfaceID, false)
-}
-
-func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.DB, sourceAgentID, agentID string, interfaceID int, includeOverlay bool) error {
-	agent := ms.gateway.GetAgentByID(agentID)
-	if agent == nil {
-		return fmt.Errorf("target agent %s not connected", agentID)
-	}
-
-	// Read interface config from DB (including PostUp/PostDown for NAT/routing).
-	// obfuscation_enabled drives the systemd unit choice (awg-quick@ vs wg-quick@)
-	// when we later enable autostart for the migrated interface.
-	var name, address, privateKeyEncrypted, publicKey, dns string
-	var postUp, postDown, preDown sql.NullString
-	var port, mtu int
-	var autostart, obfuscationEnabled bool
-	err := db.QueryRowContext(ctx, `
-		SELECT interface_name, COALESCE(address, ''), COALESCE(private_key_encrypted, ''),
-			public_key, COALESCE(dns, ''), COALESCE(listen_port, 51820), COALESCE(mtu, 1420),
-			COALESCE(autostart, false), COALESCE(obfuscation_enabled, false),
-			post_up, post_down, pre_down
-		FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(
-		&name, &address, &privateKeyEncrypted, &publicKey, &dns, &port, &mtu, &autostart,
-		&obfuscationEnabled, &postUp, &postDown, &preDown)
-	if err != nil {
-		return fmt.Errorf("failed to read interface config: %w", err)
-	}
-
-	// Decrypt interface private key before building config for the agent.
-	// Order matters: after reEncryptKeysForTargetAgent has run (line ~648 in
-	// CloneAndDeploy), the target row's blob is encrypted with the TARGET
-	// agent's key, NOT the source agent's. Old code used sourceAgentID only
-	// which silently broke cross-agent clones in 0bf6b445 when re-encryption
-	// was introduced. Try TARGET first, then SOURCE as fallback (covers the
-	// edge case where re-encrypt failed and target row still holds the
-	// source-encrypted blob), then master key.
-	privateKey := privateKeyEncrypted
-	if privateKeyEncrypted != "" {
-		decrypted, decErr := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(agentID, privateKeyEncrypted)
-		if decErr != nil {
-			decrypted, decErr = ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(sourceAgentID, privateKeyEncrypted)
-		}
-		if decErr != nil {
-			logger.Info("[MigrationService] DecryptWithAnyAgentKey failed for target=%s and source=%s: %v, trying master key", agentID, sourceAgentID, decErr)
-			decrypted, decErr = ms.gateway.agentKeyManager.decryptKey(privateKeyEncrypted)
-		}
-		if decErr != nil {
-			logger.Info("[MigrationService] ERROR: All decryption methods failed for interface private key (target=%s, source=%s, encrypted=%s...): %v", agentID, sourceAgentID, privateKeyEncrypted[:20], decErr)
-			return fmt.Errorf("cannot decrypt interface private key (target=%s, source=%s): %w", agentID, sourceAgentID, decErr)
-		} else {
-			privateKey = decrypted
-		}
-	}
-
-	// Hard-fail when the source has no usable private key. This catches the
-	// data-state where the encrypted column is empty (e.g. an interface
-	// whose keypair was rotated out-of-band, only the cleartext written to
-	// the agent's conf file but never re-encrypted into DB). Emitting
-	// `PrivateKey =` with no value produced a broken target conf that
-	// wg-quick/awg-quick rejected with "Configuration parsing error" —
-	// migration looked like it half-worked but actually left a zombie row.
-	if privateKey == "" {
-		return fmt.Errorf("source interface has no stored private key — clone requires the source keypair to be re-encrypted into DB first (interface %d, source agent %s)", interfaceID, sourceAgentID)
-	}
-
-	// Load interface_role up-front — the peer-render loop below needs it to
-	// decide whether to emit Endpoint lines for each [Peer] block. The same
-	// variable is also used later in the deploy branch.
-	var interfaceRole string
-	_ = db.QueryRowContext(ctx, `SELECT COALESCE(interface_role, 'server') FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
-
-	// Read peers (decrypt preshared_key_encrypted for config)
-	peerRows, err := db.QueryContext(ctx, `
-		SELECT public_key, COALESCE(peer_name, ''),
-			COALESCE(preshared_key_encrypted, ''),
-			COALESCE(endpoint, ''), allowed_ips, COALESCE(persistent_keepalive, 0)
-		FROM wireguard_peers WHERE interface_id = $1`, interfaceID)
-	if err != nil {
-		return fmt.Errorf("failed to read peers: %w", err)
-	}
-	defer peerRows.Close()
-
-	type peerData struct {
-		PublicKey           string
-		PeerName            string
-		PresharedKey        string
-		Endpoint            string
-		AllowedIPs          string
-		PersistentKeepalive int
-	}
-	var peers []peerData
-	for peerRows.Next() {
-		var p peerData
-		var pskEncrypted string
-		_ = peerRows.Scan(&p.PublicKey, &p.PeerName, &pskEncrypted, &p.Endpoint, &p.AllowedIPs, &p.PersistentKeepalive)
-		// Decrypt PSK: same target-first/source-fallback/master-fallback chain
-		// as the interface key above. reEncryptKeysForTargetAgent re-encrypts
-		// peer PSKs with the target agent key after the migration INSERT.
-		if pskEncrypted != "" {
-			if decPSK, err := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(agentID, pskEncrypted); err == nil {
-				p.PresharedKey = decPSK
-			} else if decPSK, err := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(sourceAgentID, pskEncrypted); err == nil {
-				p.PresharedKey = decPSK
-			} else if decPSK, err := ms.gateway.agentKeyManager.decryptKey(pskEncrypted); err == nil {
-				p.PresharedKey = decPSK
-			}
-		}
-		peers = append(peers, p)
-	}
-
-	// In-memory remap peer AllowedIPs if this is a cloned interface with different address.
-	// The source interface peers have AllowedIPs in the source subnet (e.g. 10.100.110.x).
-	// We need to remap them to the target subnet (e.g. 10.101.110.x) based on the
-	// interface Address which was already updated to the new value.
-	// Also remap IPv6 prefixes if present.
-	if sourceAgentID != agentID {
-		// This is a cross-agent deploy (clone/move) — check if subnet changed
-		var sourceAddress string
-		// Find source interface address by matching a peer public key back to the source agent
-		var firstPeerKey string
-		_ = db.QueryRowContext(ctx, `SELECT public_key FROM wireguard_peers WHERE interface_id = $1 LIMIT 1`, interfaceID).Scan(&firstPeerKey)
-		rows2, _ := db.QueryContext(ctx, `SELECT wi.address FROM wireguard_interfaces wi
-			JOIN wireguard_peers wp ON wp.interface_id = wi.id
-			WHERE wi.agent_id = $1 AND wp.public_key = $2 LIMIT 1`,
-			sourceAgentID, firstPeerKey)
-		if rows2 != nil {
-			if rows2.Next() {
-				_ = rows2.Scan(&sourceAddress)
-			}
-			_ = rows2.Close()
-		}
-
-		if sourceAddress != "" && sourceAddress != address {
-			srcParts := strings.Split(sourceAddress, ",")
-			dstParts := strings.Split(address, ",")
-
-			// IPv4 remap
-			oldV4Prefix := extractSubnetPrefix(strings.TrimSpace(srcParts[0]))
-			newV4Prefix := extractSubnetPrefix(strings.TrimSpace(dstParts[0]))
-			if oldV4Prefix != "" && newV4Prefix != "" && oldV4Prefix != newV4Prefix {
-				for i := range peers {
-					peers[i].AllowedIPs = strings.ReplaceAll(peers[i].AllowedIPs, oldV4Prefix, newV4Prefix)
-				}
-				logger.Info("[MigrationService] In-memory IPv4 remap: %s* -> %s*", oldV4Prefix, newV4Prefix)
-			}
-
-			// IPv6 remap
-			var oldV6Prefix, newV6Prefix string
-			for _, s := range srcParts {
-				if strings.Contains(strings.TrimSpace(s), ":") {
-					oldV6Prefix = extractIPv6Prefix(strings.TrimSpace(s))
-					break
-				}
-			}
-			for _, s := range dstParts {
-				if strings.Contains(strings.TrimSpace(s), ":") {
-					newV6Prefix = extractIPv6Prefix(strings.TrimSpace(s))
-					break
-				}
-			}
-			if oldV6Prefix != "" && newV6Prefix != "" && oldV6Prefix != newV6Prefix {
-				for i := range peers {
-					peers[i].AllowedIPs = strings.ReplaceAll(peers[i].AllowedIPs, oldV6Prefix, newV6Prefix)
-				}
-				logger.Info("[MigrationService] In-memory IPv6 remap: %s* -> %s*", oldV6Prefix, newV6Prefix)
-			}
-		}
-	}
-
-	// Build WireGuard config content
-	config := fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s\nListenPort = %d\nMTU = %d\n",
-		privateKey, address, port, mtu)
-	if dns != "" {
-		config += fmt.Sprintf("DNS = %s\n", dns)
-	}
-	// AmneziaWG obfuscation. This migrate/clone deploy path hand-builds
-	// the [Interface] block and never emitted the Jc/Jmin/Jmax/S/H/I
-	// fields, so a cloned AWG interface silently degraded to vanilla
-	// WireGuard (obfuscation_enabled=true in DB but no AWG lines in the
-	// pushed config). Reuse the same resolver the working client-config
-	// path uses; it loads obfuscation_config by interface id, is gated on
-	// obfuscation_enabled internally, and returns "" for vanilla, so this
-	// is safe to embed unconditionally.
-	config += ms.gateway.resolveAWGObfuscationLines(ctx, interfaceID, 0)
-	// Include PostUp/PostDown/PreDown for NAT, forwarding, routing
-	if postUp.Valid && postUp.String != "" {
-		for _, line := range strings.Split(postUp.String, "\n") {
-			line = strings.TrimSpace(line)
-			if line != "" {
-				config += fmt.Sprintf("PostUp = %s\n", line)
-			}
-		}
-	}
-	if preDown.Valid && preDown.String != "" {
-		for _, line := range strings.Split(preDown.String, "\n") {
-			line = strings.TrimSpace(line)
-			if line != "" {
-				config += fmt.Sprintf("PreDown = %s\n", line)
-			}
-		}
-	}
-	if postDown.Valid && postDown.String != "" {
-		for _, line := range strings.Split(postDown.String, "\n") {
-			line = strings.TrimSpace(line)
-			if line != "" {
-				config += fmt.Sprintf("PostDown = %s\n", line)
-			}
-		}
-	}
-	// Endpoint in a SERVER-side [Peer] block only makes sense when the
-	// gateway acts as a CLIENT to that peer — i.e. overlay_providers
-	// interfaces, where each peer IS the external VPN exit and we need
-	// to initiate handshakes outward. For every other role (overlay_clients,
-	// server, routing) the server waits for the peer to initiate and the
-	// kernel auto-learns the endpoint from the first valid handshake.
-	// Copying the source peer's stale endpoint into the target's [Peer]
-	// block makes the target server attempt outbound handshakes against
-	// whatever IP the kernel last saw — usually the wrong NAT IP, often
-	// even the gateway's own address from earlier buggy flows. Just omit.
-	emitPeerEndpoint := interfaceRole == "overlay_providers"
-
-	for _, p := range peers {
-		config += fmt.Sprintf("\n[Peer]\nPublicKey = %s\n", p.PublicKey)
-		if p.PresharedKey != "" {
-			config += fmt.Sprintf("PresharedKey = %s\n", p.PresharedKey)
-		}
-		config += fmt.Sprintf("AllowedIPs = %s\n", p.AllowedIPs)
-		if emitPeerEndpoint && p.Endpoint != "" {
-			config += fmt.Sprintf("Endpoint = %s\n", p.Endpoint)
-		}
-		if p.PersistentKeepalive > 0 {
-			config += fmt.Sprintf("PersistentKeepalive = %d\n", p.PersistentKeepalive)
-		}
-	}
-
-	if interfaceRole == "overlay_providers" {
-		// Overlay provider interfaces do NOT run as a host WG interface.
-		// Each provider peer runs in its own network namespace.
-		// Skip wg-quick entirely — just trigger overlay_config_sync which
-		// creates namespaces via the standard agent boot mechanism.
-		logger.Info("[MigrationService] Overlay provider interface — skipping wg-quick, triggering namespace sync")
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
-
-		go ms.gateway.sendOverlayPeersToAgent(agent)
-		time.Sleep(2 * time.Second)
-	} else {
-		// Standard interface: write config file and start via wg-quick or
-		// awg-quick depending on the variant. Without passing
-		// obfuscation_enabled, the agent defaults to vanilla wg-quick —
-		// `wg setconf` then chokes on the AmneziaWG-specific fields
-		// (`Line unrecognized: Jc=`) and rolls back the deploy. Carrying
-		// the flag through here is the same fix pattern as the
-		// set_interface_autostart and HandleUpdateInterface paths.
-		configTimeout := 60*time.Second + time.Duration(len(peers))*time.Second
-		_, err = ms.gateway.SendCommandAndWait(agentID, "update_wireguard_config", map[string]interface{}{
-			"interface":           name,
-			"config":              config,
-			"obfuscation_enabled": obfuscationEnabled,
-		}, configTimeout)
-		if err != nil {
-			return fmt.Errorf("update_wireguard_config failed: %w", err)
-		}
-
-		// Note: update_wireguard_config already runs wg-quick up internally.
-		// Do NOT call start_wireguard_interface again — it would fail with
-		// "already exists" because the interface is already running.
-
-		if autostart {
-			// Use the agent's expected key names (interface_name, autostart)
-			// and pass obfuscation_enabled so the agent picks awg-quick@ for
-			// AWG interfaces. The previous "interface"/"enabled" keys were
-			// silently no-ops on the agent side.
-			if _, autostartErr := ms.gateway.SendCommandAndWait(agentID, "set_interface_autostart", map[string]interface{}{
-				"interface_name":      name,
-				"autostart":           true,
-				"obfuscation_enabled": obfuscationEnabled,
-			}, 10*time.Second); autostartErr == nil {
-				// Mirror the host state into DB. The clone INSERT seeds
-				// systemd_enabled=false because the symlink doesn't exist yet;
-				// after the agent runs `systemctl enable`, the DB must catch up
-				// or the UI shows a stale autostart-disabled badge.
-				if _, dbErr := db.ExecContext(ctx,
-					`UPDATE wireguard_interfaces SET systemd_enabled = true WHERE id = $1`,
-					interfaceID); dbErr != nil {
-					logger.Warning("Failed to persist systemd_enabled=true after migration for interface %d: %v", interfaceID, dbErr)
-				}
-			} else {
-				logger.Warning("set_interface_autostart failed for interface %d (%s): %v — DB systemd_enabled left at false", interfaceID, name, autostartErr)
-			}
-		}
-
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
-	}
-
-	return nil
-}
-
-func (ms *MigrationService) deployOverlayProviders(ctx context.Context, db *sql.DB, agentID string, interfaceID int) error {
-	agent := ms.gateway.GetAgentByID(agentID)
-	if agent == nil {
-		return fmt.Errorf("agent not connected")
-	}
-
-	rows, err := db.QueryContext(ctx, `
-		SELECT p.id, COALESCE(p.peer_name, ''), COALESCE(p.provider_country_code, ''), COALESCE(p.provider_city, ''),
-			COALESCE(p.endpoint, ''), p.public_key, COALESCE(p.preshared_key_encrypted, ''),
-			COALESCE(p.allowed_ips, '0.0.0.0/0'),
-			COALESCE(p.private_key_encrypted, ''), COALESCE(p.wg_interface_ip, ''),
-			COALESCE(p.network_namespace, ''), COALESCE(p.persistent_keepalive, 25)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.interface_id = $1 AND i.interface_role = 'overlay_providers'
-			AND p.pending_deletion = false`, interfaceID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-
-	deployed := 0
-	for rows.Next() {
-		var providerID, name, country, city, endpoint, pubKey, psk string
-		var clientPrivKey, clientAddr, ifaceName string
-		var keepalive int
-		var allowedIPsStr string
-		if err := rows.Scan(&providerID, &name, &country, &city, &endpoint, &pubKey, &psk, &allowedIPsStr,
-			&clientPrivKey, &clientAddr, &ifaceName, &keepalive); err != nil {
-			logger.Info("[MigrationService] Failed to scan overlay provider: %v", err)
-			continue
-		}
-
-		// Parse comma-separated allowed_ips into slice
-		allowedIPs := strings.Split(allowedIPsStr, ",")
-		for i := range allowedIPs {
-			allowedIPs[i] = strings.TrimSpace(allowedIPs[i])
-		}
-
-		nsName := fmt.Sprintf("ns-%s", name)
-
-		// Create namespace
-		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_create", map[string]interface{}{
-			"namespace":   nsName,
-			"provider_id": providerID,
-		}, 15*time.Second)
-
-		// Setup routing
-		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_setup_routing", map[string]interface{}{
-			"namespace":   nsName,
-			"endpoint":    endpoint,
-			"allowed_ips": allowedIPs,
-		}, 15*time.Second)
-
-		// Start WireGuard in namespace (include client_private_key for [Interface] section)
-		startCmd := map[string]interface{}{
-			"namespace":     nsName,
-			"public_key":    pubKey,
-			"endpoint":      endpoint,
-			"preshared_key": psk,
-			"allowed_ips":   allowedIPs,
-			"keepalive":     keepalive,
-		}
-		if clientPrivKey != "" {
-			startCmd["client_private_key"] = clientPrivKey
-		}
-		if clientAddr != "" {
-			startCmd["client_address"] = clientAddr
-		}
-		if ifaceName != "" {
-			startCmd["interface_name"] = ifaceName
-		}
-		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_start_wireguard", startCmd, 15*time.Second)
-
-		// Activate
-		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_activate", map[string]interface{}{
-			"namespace": nsName,
-		}, 10*time.Second)
-
-		deployed++
-	}
-
-	logger.Info("[MigrationService] Deployed %d overlay providers to agent %s", deployed, agentID)
-	return nil
-}
-
-// ============================================================================
-// OpenVPN Migration
-// ============================================================================
-
-func (ms *MigrationService) previewOpenVPN(ctx context.Context, db *sql.DB, req MigrationRequest) (*MigrationPreview, error) {
-	var name, role string
-	var port int
-	err := db.QueryRowContext(ctx, `SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 1194)
-		FROM openvpn_interfaces WHERE id = $1 AND agent_id = $2`, req.InterfaceID, req.SourceAgentID).Scan(&name, &role, &port)
-	if err != nil {
-		return nil, fmt.Errorf("source OpenVPN interface not found: %w", err)
-	}
-
-	var clientsCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1`, req.InterfaceID).Scan(&clientsCount)
-
-	targetPort := port
-	if req.PortOverride > 0 {
-		targetPort = req.PortOverride
-	}
-
-	var conflicts []MigrationConflict
-	var portConflict int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_interfaces WHERE agent_id = $1 AND listen_port = $2`,
-		req.TargetAgentID, targetPort).Scan(&portConflict)
-	if portConflict > 0 {
-		nextPort := ms.findNextFreePortOpenVPN(db, req.TargetAgentID, targetPort)
-		conflicts = append(conflicts, MigrationConflict{
-			Type:    "port",
-			Message: fmt.Sprintf("Port %d already in use, will use %d", targetPort, nextPort),
-		})
-		targetPort = nextPort
-	}
-
-	var warnings []string
-	warnings = append(warnings, "PKI material (CA, server cert, client certs, DH params) will be copied -- all existing clients work immediately")
-	if clientsCount > 0 && req.Mode == "move" {
-		warnings = append(warnings, fmt.Sprintf("%d clients will need updated .ovpn config if server address changes", clientsCount))
-	}
-
-	return &MigrationPreview{
-		Interface:      MigrationInterfaceInfo{Name: name, Role: role, Protocol: "openvpn", CurrentPort: port},
-		TargetPort:     targetPort,
-		PeersCount:     clientsCount,
-		PKIItemsCount:  1, // CA
-		Conflicts:      conflicts,
-		Warnings:       warnings,
-		EstimatedSteps: 3 + clientsCount,
-	}, nil
-}
-
-// migrationTargetName returns the interface name for the clone: the
-// caller's NameOverride when set, otherwise the source interface's own
-// name (which is fine, since the clone lives on a different agent).
-// table is a fixed protocol-specific interface table — no injection.
-// migrationTargetName returns the interface_name for the clone row.
-// Without an explicit NameOverride it reuses the source name; that
-// works for cross-agent twins (source and clone live on different
-// agents so UNIQUE(agent_id, interface_name) does not fire), but
-// breaks the second time around if a previous twin under the same
-// name is still in the target agent's namespace -- the INSERT then
-// raises pq: duplicate key value, the migration aborts with a raw
-// PG error and the operator is left without a clean retry path.
-// To make the failure mode survivable, we probe the target table
-// for the auto-derived name and, on collision, append "-2", "-3", ...
-// until we find a free slot. NameOverride still wins verbatim so
-// the operator can pick whatever they want.
-func (ms *MigrationService) migrationTargetName(ctx context.Context, db *sql.DB, req MigrationRequest, table string) string {
-	if n := strings.TrimSpace(req.NameOverride); n != "" {
-		return n
-	}
-	var base string
-	_ = db.QueryRowContext(ctx, "SELECT interface_name FROM "+table+" WHERE id = $1", req.InterfaceID).Scan(&base)
-	if base == "" {
-		return base
-	}
-	name := base
-	for i := 2; i < 100; i++ {
-		var exists int
-		_ = db.QueryRowContext(ctx,
-			"SELECT 1 FROM "+table+" WHERE agent_id = $1 AND interface_name = $2 LIMIT 1",
-			req.TargetAgentID, name).Scan(&exists)
-		if exists == 0 {
-			return name
-		}
-		name = fmt.Sprintf("%s-%d", base, i)
-	}
-	return name
-}
-
-func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJob, db *sql.DB, req MigrationRequest) error {
-	ms.updateJobProgress(job.ID, 5, "Copying OpenVPN interface...")
-
-	targetPort := ms.resolveTargetPort(ctx, db, req, "openvpn_interfaces")
-	targetName := ms.migrationTargetName(ctx, db, req, "openvpn_interfaces")
-
-	// Copy interface ($4 = target name: the caller's NameOverride when
-	// set, otherwise the source interface name).
-	var targetInterfaceID int
-	err := db.QueryRowContext(ctx, `
-		INSERT INTO openvpn_interfaces
-			(agent_id, interface_name, interface_type, interface_role, interface_mode,
-			 listen_address, listen_port, protocol, device_type, topology,
-			 server_network, server_network_ipv6, push_routes, push_dns,
-			 ca_id, server_cert, server_key_encrypted, dh_params, tls_auth_key, tls_crypt_key,
-			 auth_type, cipher, tls_version_min,
-			 keepalive_interval, keepalive_timeout, max_clients,
-			 management_address, management_port, management_password_encrypted,
-			 autostart, status, config_file_path,
-			 overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
-			 created_at, updated_at)
-		SELECT $1, $4, interface_type, interface_role, interface_mode,
-			listen_address, $2, protocol, device_type, topology,
-			server_network, server_network_ipv6, push_routes, push_dns,
-			ca_id, server_cert, server_key_encrypted, dh_params, tls_auth_key, tls_crypt_key,
-			auth_type, cipher, tls_version_min,
-			keepalive_interval, keepalive_timeout, max_clients,
-			management_address, management_port, management_password_encrypted,
-			autostart, 'inactive', NULL,
-			overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
-			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-		FROM openvpn_interfaces WHERE id = $3
-		RETURNING id`,
-		req.TargetAgentID, targetPort, req.InterfaceID, targetName,
-	).Scan(&targetInterfaceID)
-	if err != nil {
-		return fmt.Errorf("failed to copy OpenVPN interface: %w", err)
-	}
-
-	// Track the freshly-inserted target interface so every subsequent
-	// error branch can call rollbackOpenVPN(rb) for a complete cleanup.
-	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
-
-	// Re-point overlay_provider_interface_id via shared heuristic
-	// (see applyTwinOverlayProvider). Replaces the previous explicit-
-	// override-only path which left cross-agent dangling refs when the
-	// operator did not pre-pick a provider in the twin dialog.
-	ms.applyTwinOverlayProvider(ctx, db,
-		"openvpn_interfaces", req.InterfaceID,
-		"openvpn_interfaces", targetInterfaceID,
-		req.TargetAgentID, req.TargetOverlayProviderID)
-
-	ms.updateJobProgress(job.ID, 25, "Copying clients...")
-
-	// Copy clients
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO openvpn_clients
-			(interface_id, client_name, user_id,
-			 certificate_cn, certificate_serial, certificate_pem, private_key_encrypted,
-			 assigned_ip, assigned_ip_ipv6, push_routes, iroute, ccd_config,
-			 created_at, updated_at)
-		SELECT $1, client_name, user_id,
-			certificate_cn, certificate_serial, certificate_pem, private_key_encrypted,
-			assigned_ip, assigned_ip_ipv6, push_routes, iroute, ccd_config,
-			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-		FROM openvpn_clients WHERE interface_id = $2`,
-		targetInterfaceID, req.InterfaceID)
-	if err != nil {
-		ms.rollbackOpenVPN(ctx, db, rb)
-		return fmt.Errorf("failed to copy OpenVPN clients: %w", err)
-	}
-
-	// The interface server key and client private keys were copied
-	// verbatim — still enveloped with the SOURCE agent's key and thus
-	// undecryptable on the clone agent. Re-encrypt them for the target.
-	{
-		var srcAgentID string
-		_ = db.QueryRowContext(ctx, `SELECT agent_id FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID).Scan(&srcAgentID)
-		ms.reEncryptOpenVPNKeysForTargetAgent(ctx, db, srcAgentID, req.TargetAgentID, targetInterfaceID)
-	}
-
-	// Mirror the WG-side copyPeerBypassNetworks for the openvpn_client_id
-	// branch of peer_bypass_networks. Without this, every cloned OpenVPN
-	// overlay_clients client started its life on the twin with ZERO
-	// excluded networks (the table rows were only created against the
-	// SOURCE client id and the twin's client.id had no matching rows).
-	// The CCD-updater then computed an empty route-set, the agent pushed
-	// only a bare DNS host route, and the resulting tunnel was up but
-	// carried no default-route redirect — exactly the "whatismyip = home
-	// IP" symptom on the powerhouse clone.
-	ms.copyOpenVPNClientBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID)
-
-	// Mirror the WG-side copy of interface_pool_assignments rows so an
-	// OpenVPN overlay_clients twin keeps the same exit-pool routing
-	// preferences as its source. Filtered by interface_vpn_type='openvpn'
-	// to be defensive against numeric-id collisions across the multi-
-	// protocol assignments table. IPSec deliberately omitted (table
-	// CHECK constraint forbids 'ipsec').
-	ms.copyInterfacePoolAssignmentsForType(ctx, db, req.InterfaceID, targetInterfaceID, "openvpn")
-
-	// Re-home the clone's interface subnet + client IPs onto the
-	// address override (host part preserved). Must run before deploy.
-	if req.Mode == "clone" {
-		ms.rehomeOpenVPNClone(ctx, db, req, targetInterfaceID)
-	}
-
-	// Remap OpenVPN client routing rules (overlay_clients specific)
-	ms.updateJobProgress(job.ID, 40, "Remapping client routing rules...")
-	ms.remapOpenVPNClientRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
-
-	// Save rollback data
-	rbJSON, _ := json.Marshal(rb)
-	_, _ = db.ExecContext(ctx, `UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
-		targetInterfaceID, rbJSON, job.ID)
-
-	// Clone the CA onto the target agent and repoint ca_id so the clone
-	// interface owns a target-agent-side CA row. Without this the bulk
-	// INSERT above copied ca_id verbatim, leaving a dangling cross-agent
-	// reference (the deploy still works because keys travel plaintext
-	// over the WS, but every later CA op — revoke→CRL, manual cert
-	// issuance, rotation — would hit the source agent's row).
-	ms.updateJobProgress(job.ID, 45, "Cloning OpenVPN PKI to target agent...")
-	if err := ms.gateway.cloneOpenVPNPKIForInterface(ctx, db, req.InterfaceID, targetInterfaceID, req.TargetAgentID); err != nil {
-		ms.rollbackOpenVPN(ctx, db, rb)
-		return fmt.Errorf("failed to clone OpenVPN PKI: %w", err)
-	}
-
-	// Deploy to agent
-	ms.updateJobProgress(job.ID, 50, "Deploying OpenVPN to target agent...")
-	ms.updateJobStatus(job.ID, "deploying", "")
-
-	if err := ms.deployOpenVPNToAgent(ctx, db, req.TargetAgentID, targetInterfaceID); err != nil {
-		ms.rollbackOpenVPN(ctx, db, rb)
-		return fmt.Errorf("failed to deploy OpenVPN: %w", err)
-	}
-
-	// Trigger the overlay-routing engine for each cloned client so the
-	// agent writes a proper CCD on disk (redirect-gateway def1, IPv6
-	// ::/0 push, DNS host route, excluded/bypass routes). Without this
-	// the twin clients had a complete openvpn_clients row + a complete
-	// peer_bypass_networks set (after H1) but the agent's ccd/ dir
-	// stayed empty -- the existing twin-deploy only writes a CCD when
-	// the raw push_routes/iroute columns are non-empty, which they
-	// aren't for overlay_clients (the routes are computed at runtime
-	// from the bypass set + interface defaults).
-	// triggerExcludedNetworkCCDUpdate is the same code path the normal
-	// "add client" UI flow takes, so the result is bit-identical to a
-	// freshly-created client. Best-effort per client: a failing CCD
-	// update is logged but does not roll back the migration.
-	ms.updateJobProgress(job.ID, 80, "Triggering overlay-routing engine for cloned clients...")
-	{
-		rows, err := db.QueryContext(ctx,
-			"SELECT id FROM openvpn_clients WHERE interface_id = $1", targetInterfaceID)
-		if err == nil {
-			var clonedIDs []int
-			for rows.Next() {
-				var id int
-				if rows.Scan(&id) == nil {
-					clonedIDs = append(clonedIDs, id)
-				}
-			}
-			_ = rows.Close()
-			for _, cid := range clonedIDs {
-				ms.gateway.triggerExcludedNetworkCCDUpdate(ctx, cid)
-			}
-			if len(clonedIDs) > 0 {
-				logger.Info("[MigrationService] Triggered overlay-routing/CCD update for %d cloned OpenVPN clients", len(clonedIDs))
-			}
-		}
-	}
-
-	ms.updateJobProgress(job.ID, 85, "OpenVPN deployed successfully")
-	return nil
-}
-
-// reEncryptOpenVPNKeysForTargetAgent re-encrypts the cloned OpenVPN
-// interface server key and every cloned client private key for the target
-// agent. They were copied verbatim by migrateOpenVPN and are still
-// enveloped with the source agent's AES-256-GCM key; without this the
-// clone agent cannot decrypt them. Best-effort: a row is only rewritten
-// when re-encryption succeeds (mirrors reEncryptKeysForTargetAgent).
-func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Context, db *sql.DB, sourceAgentID, targetAgentID string, targetInterfaceID int) {
-	if sourceAgentID == "" || targetAgentID == "" || sourceAgentID == targetAgentID {
-		return
-	}
-	km := ms.gateway.agentKeyManager
-	if km == nil {
-		return
-	}
-
-	// Interface server key. A plaintext-PEM key is not agent-specific —
-	// the verbatim copy already works on the target agent; only an
-	// agent-key envelope needs re-sealing.
-	var srvKey string
-	if db.QueryRowContext(ctx,
-		`SELECT COALESCE(server_key_encrypted, '') FROM openvpn_interfaces WHERE id = $1`,
-		targetInterfaceID).Scan(&srvKey) == nil && srvKey != "" && !strings.Contains(srvKey, "-----BEGIN") {
-		if re, rerr := km.ReEncryptForAgent(sourceAgentID, targetAgentID, srvKey); rerr == nil && re != "" {
-			_, _ = db.ExecContext(ctx,
-				`UPDATE openvpn_interfaces SET server_key_encrypted = $1 WHERE id = $2`, re, targetInterfaceID)
-		} else if rerr != nil {
-			logger.Warning("[MigrationService] OVPN server key re-encrypt failed (iface %d): %v", targetInterfaceID, rerr)
-		}
-	}
-
-	// Client private keys.
-	rows, err := db.QueryContext(ctx,
-		`SELECT id, COALESCE(private_key_encrypted, '') FROM openvpn_clients WHERE interface_id = $1`,
-		targetInterfaceID)
-	if err != nil {
-		return
-	}
-	type ck struct {
-		id  int
-		key string
-	}
-	var list []ck
-	for rows.Next() {
-		var c ck
-		if rows.Scan(&c.id, &c.key) == nil {
-			list = append(list, c)
-		}
-	}
-	_ = rows.Close()
-	n := 0
-	for _, c := range list {
-		if c.key == "" || strings.Contains(c.key, "-----BEGIN") {
-			continue // empty, or plaintext PEM that needs no re-sealing
-		}
-		if re, rerr := km.ReEncryptForAgent(sourceAgentID, targetAgentID, c.key); rerr == nil && re != "" {
-			if _, e := db.ExecContext(ctx,
-				`UPDATE openvpn_clients SET private_key_encrypted = $1 WHERE id = $2`, re, c.id); e == nil {
-				n++
-			}
-		} else if rerr != nil {
-			logger.Warning("[MigrationService] OVPN client %d key re-encrypt failed: %v", c.id, rerr)
-		}
-	}
-	if n > 0 {
-		logger.Info("[MigrationService] OVPN re-encrypted %d client key(s) for target agent %s", n, targetAgentID)
-	}
-}
-
-// DeployOpenVPNToAgent deploys an OpenVPN interface to an agent.
-func (ms *MigrationService) DeployOpenVPNToAgent(ctx context.Context, db *sql.DB, agentID string, interfaceID int) error {
-	return ms.deployOpenVPNToAgent(ctx, db, agentID, interfaceID)
-}
-
-func (ms *MigrationService) deployOpenVPNToAgent(ctx context.Context, db *sql.DB, agentID string, interfaceID int) error {
-	g := ms.gateway
-	if g.GetAgentByID(agentID) == nil {
-		return fmt.Errorf("target agent not connected")
-	}
-
-	// Load the full interface config + PKI from the migrated row.
-	// server_network_ipv6 is non-optional for dual-stack twins -- without
-	// it the agent generator's `if sn6, ok := args["server_network_ipv6"]`
-	// branch is silently skipped and the generated ovnShield2.conf ends
-	// up IPv4-only (no ifconfig-ipv6, no tun-ipv6, no IPv6 pool), so
-	// clients connect but receive no v6 address and route nothing v6.
-	var name, role, mode, protocol, serverNetwork, serverNetworkIPv6, cipher string
-	var listenPort int
-	var caID sql.NullInt64
-	var serverCert, serverKeyEnc, dhParams, tlsAuthKey sql.NullString
-	var pushDNS pq.StringArray
-	err := db.QueryRowContext(ctx, `
-		SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(interface_mode, 'server'),
-		       COALESCE(protocol, 'udp'), COALESCE(server_network, ''), COALESCE(server_network_ipv6, ''),
-		       COALESCE(cipher, 'AES-256-GCM'),
-		       COALESCE(listen_port, 1194), ca_id, server_cert, server_key_encrypted,
-		       dh_params, tls_auth_key, push_dns
-		  FROM openvpn_interfaces WHERE id = $1`, interfaceID,
-	).Scan(&name, &role, &mode, &protocol, &serverNetwork, &serverNetworkIPv6, &cipher, &listenPort,
-		&caID, &serverCert, &serverKeyEnc, &dhParams, &tlsAuthKey, &pushDNS)
-	if err != nil {
-		return fmt.Errorf("load openvpn interface %d: %w", interfaceID, err)
-	}
-
-	// Resolve the CA cert / key / CRL from the linked CA row.
-	var caCert, caKeyEnc, caCRL string
-	if caID.Valid && caID.Int64 != 0 {
-		_ = db.QueryRowContext(ctx,
-			`SELECT COALESCE(ca_cert, ''), COALESCE(ca_key_encrypted, ''), COALESCE(crl, '')
-			   FROM openvpn_certificate_authorities WHERE id = $1`, caID.Int64,
-		).Scan(&caCert, &caKeyEnc, &caCRL)
-	}
-	if caCert == "" {
-		return fmt.Errorf("openvpn interface %d has no CA certificate to deploy", interfaceID)
-	}
-
-	// Resolve the key material. OpenVPN keys are stored plaintext PEM
-	// (the "_encrypted" column names are historical); decryptKeyMaterial
-	// passes PEM through and decrypts a genuine envelope.
-	serverKey := g.decryptKeyMaterial(agentID, serverKeyEnc.String)
-	caKey := g.decryptKeyMaterial(agentID, caKeyEnc)
-
-	// Step 1: push the PKI onto the target agent's disk. OpenVPN agents
-	// have no other way to obtain a cloned interface's PKI.
-	if _, err := g.SendCommandAndWait(agentID, "openvpn_deploy_pki", map[string]interface{}{
-		"interface_name": name,
-		"ca_cert":        caCert,
-		"ca_key":         caKey,
-		"server_cert":    serverCert.String,
-		"server_key":     serverKey,
-		"dh_params":      dhParams.String,
-		"tls_auth_key":   tlsAuthKey.String,
-		"crl":            caCRL,
-	}, 30*time.Second); err != nil {
-		return fmt.Errorf("deploy openvpn PKI: %w", err)
-	}
-
-	// Step 2: create the interface — use_existing_ca, the PKI is now on disk.
-	// server_network_ipv6 MUST be passed when the twin row has it;
-	// otherwise the agent generator skips the entire IPv6 branch and the
-	// deployed ovnShield2.conf is IPv4-only.
-	createArgs := map[string]interface{}{
-		"interface_name":  name,
-		"interface_role":  role,
-		"interface_mode":  mode,
-		"listen_port":     listenPort,
-		"protocol":        protocol,
-		"server_network":  serverNetwork,
-		"push_dns":        g.resolveOpenVPNPushDNS(ctx, []string(pushDNS), agentID),
-		"cipher":          cipher,
-		"use_existing_ca": true,
-		"ca_id":           caID.Int64,
-	}
-	if serverNetworkIPv6 != "" {
-		createArgs["server_network_ipv6"] = serverNetworkIPv6
-	}
-	if _, err := g.SendCommandAndWait(agentID, "openvpn_create_interface", createArgs, 60*time.Second); err != nil {
-		return fmt.Errorf("create openvpn interface on agent: %w", err)
-	}
-
-	// Step 3: start the interface.
-	if _, err := g.SendCommandAndWait(agentID, "openvpn_start", map[string]interface{}{
-		"interface_name": name,
-	}, 30*time.Second); err != nil {
-		return fmt.Errorf("start openvpn interface on agent: %w", err)
-	}
-
-	// Step 4: push each client's CCD (static IP / routes). Best-effort —
-	// client certs validate against the CA and are never on the server.
-	ms.deployOpenVPNClientCCDs(ctx, db, agentID, name, role, interfaceID)
-
-	_, _ = db.ExecContext(ctx, `UPDATE openvpn_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
-	return nil
-}
-
-// deployOpenVPNClientCCDs pushes the client-config-dir entry (assigned IP,
-// pushed routes, iroutes) for every client of a freshly deployed clone
-// interface. Best-effort per client: a CCD failure is logged, not fatal —
-// the interface itself is already up.
-func (ms *MigrationService) deployOpenVPNClientCCDs(ctx context.Context, db *sql.DB, agentID, interfaceName, role string, interfaceID int) {
-	rows, err := db.QueryContext(ctx,
-		`SELECT client_name, COALESCE(assigned_ip, ''), COALESCE(push_routes, ''), COALESCE(iroute, '')
-		   FROM openvpn_clients WHERE interface_id = $1`, interfaceID)
-	if err != nil {
-		return
-	}
-	type ccdRow struct{ name, ip, routes, iroute string }
-	var list []ccdRow
-	for rows.Next() {
-		var c ccdRow
-		if rows.Scan(&c.name, &c.ip, &c.routes, &c.iroute) == nil {
-			list = append(list, c)
-		}
-	}
-	_ = rows.Close()
-
-	for _, c := range list {
-		if c.ip == "" && c.routes == "" && c.iroute == "" {
-			continue
-		}
-		ccd := map[string]interface{}{
-			"interface_name": interfaceName,
-			"client_name":    c.name,
-			"assigned_ip":    c.ip,
-			"push_routes":    c.routes,
-			"iroutes":        c.iroute,
-			"interface_role": role,
-		}
-		for k, v := range ms.gateway.buildOpenVPNCCDIPv6Fields(ctx, interfaceID, c.ip) {
-			ccd[k] = v
-		}
-		if _, err := ms.gateway.SendCommandAndWait(agentID, "openvpn_update_client_ccd", ccd, 15*time.Second); err != nil {
-			logger.Warning("[MigrationService] OVPN CCD push for client %s failed: %v", c.name, err)
-		}
-	}
 }
 
 // ============================================================================
@@ -1794,7 +463,7 @@ func (ms *MigrationService) deployIPSecToAgent(ctx context.Context, db *sql.DB, 
 	if err := ms.gateway.deployIPSecInterfaceToAgent(ctx, interfaceID); err != nil {
 		return err
 	}
-	_, _ = db.ExecContext(ctx, `UPDATE ipsec_interfaces SET status = 'active', is_running = true WHERE id = $1`, interfaceID)
+	_ = repository.NewIPSecSQL(db).SetInterfaceActiveAndRunning(ctx, interfaceID)
 	return nil
 }
 
@@ -2013,12 +682,13 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 		}
 
 		if newPrivKey != "" || newPSK != "" {
+			wgRepo := repository.NewWireGuardSQL(db)
 			if newPrivKey != "" && newPSK != "" {
-				_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET private_key_encrypted = $1, preshared_key_encrypted = $2 WHERE id = $3`, newPrivKey, newPSK, peerID)
+				_ = wgRepo.SetPeerEncryptedKeys(ctx, peerID, newPrivKey, newPSK)
 			} else if newPrivKey != "" {
-				_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET private_key_encrypted = $1 WHERE id = $2`, newPrivKey, peerID)
+				_ = wgRepo.SetPeerEncryptedPrivateKey(ctx, peerID, newPrivKey)
 			} else {
-				_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET preshared_key_encrypted = $1 WHERE id = $2`, newPSK, peerID)
+				_, _ = wgRepo.SetPeerEncryptedPresharedKey(ctx, peerID, newPSK)
 			}
 			reEncryptedCount++
 		}
@@ -2034,9 +704,9 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 // The GEO/latency optimizer will auto-select the correct exit on first client connect.
 func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	// Detect if this is a cross-agent clone (source and target on different agents)
-	var sourceAgentID, targetAgentID string
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	wgRepo := repository.NewWireGuardSQL(db)
+	sourceAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, sourceInterfaceID)
+	targetAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, targetInterfaceID)
 	isCrossAgent := sourceAgentID != targetAgentID
 
 	if isCrossAgent {
@@ -2078,9 +748,9 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 // For cross-agent clones, routing_provider_peer_id is set to NULL (auto-select on connect).
 func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	// Detect cross-agent clone
-	var sourceAgentID, targetAgentID string
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	wgRepo := repository.NewWireGuardSQL(db)
+	sourceAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, sourceInterfaceID)
+	targetAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, targetInterfaceID)
 	isCrossAgent := sourceAgentID != targetAgentID
 
 	result, err := db.ExecContext(ctx, `
@@ -2118,9 +788,9 @@ func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, 
 // For cross-agent clones, routing_provider_peer_id is set to NULL (auto-select on connect).
 func (ms *MigrationService) remapIPSecConnectionRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	// Detect cross-agent clone
-	var sourceAgentID, targetAgentID string
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
-	_ = db.QueryRowContext(ctx, "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	wgRepo := repository.NewWireGuardSQL(db)
+	sourceAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, sourceInterfaceID)
+	targetAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, targetInterfaceID)
 	isCrossAgent := sourceAgentID != targetAgentID
 
 	result, err := db.ExecContext(ctx, `
@@ -2222,15 +892,14 @@ func (ms *MigrationService) generateUniqueInterfaceName(ctx context.Context, db 
 	}
 
 	// Get original name
-	var originalName string
-	_ = db.QueryRowContext(ctx, `SELECT interface_name FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&originalName)
+	originalName, _ := repository.NewWireGuardSQL(db).GetInterfaceName(ctx, req.InterfaceID)
 	if originalName == "" {
 		originalName = "wgClone"
 	}
 
 	// Check if the name is already globally unique (no other interface has it)
 	var count int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`, originalName).Scan(&count)
+	count, _ = repository.NewWireGuardSQL(db).CountInterfacesByName(ctx, originalName)
 	if count <= 1 {
 		return originalName
 	}
@@ -2254,7 +923,7 @@ func (ms *MigrationService) generateUniqueInterfaceName(ctx context.Context, db 
 			candidate = candidate[:15]
 		}
 		var exists int
-		_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`, candidate).Scan(&exists)
+		exists, _ = repository.NewWireGuardSQL(db).CountInterfacesByName(ctx, candidate)
 		if exists == 0 {
 			return candidate
 		}
@@ -2290,15 +959,15 @@ func (ms *MigrationService) cleanupSource(ctx context.Context, db *sql.DB, req M
 		var name string
 		switch req.Protocol {
 		case "wireguard":
-			_ = db.QueryRowContext(ctx, `SELECT interface_name FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			name, _ = repository.NewWireGuardSQL(db).GetInterfaceName(ctx, req.InterfaceID)
 			ms.gateway.sendCommandToAgent(agent, "stop_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "delete_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		case "openvpn":
-			_ = db.QueryRowContext(ctx, `SELECT interface_name FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			name, _ = repository.NewOpenVPNSQL(db).GetInterfaceName(ctx, req.InterfaceID)
 			ms.gateway.sendCommandToAgent(agent, "openvpn_stop", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "openvpn_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		case "ipsec":
-			_ = db.QueryRowContext(ctx, `SELECT interface_name FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			name, _ = repository.NewIPSecSQL(db).GetInterfaceNameByID(ctx, req.InterfaceID)
 			ms.gateway.sendCommandToAgent(agent, "ipsec_stop_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "ipsec_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		}
@@ -2307,13 +976,13 @@ func (ms *MigrationService) cleanupSource(ctx context.Context, db *sql.DB, req M
 	// Delete DB records (CASCADE handles peers/clients/connections)
 	switch req.Protocol {
 	case "wireguard":
-		_, err := db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID)
+		err := repository.NewWireGuardSQL(db).DeleteInterface(ctx, req.InterfaceID)
 		return err
 	case "openvpn":
-		_, err := db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID)
+		err := repository.NewOpenVPNSQL(db).DeleteInterface(ctx, req.InterfaceID)
 		return err
 	case "ipsec":
-		_, err := db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID)
+		err := repository.NewIPSecSQL(db).DeleteInterface(ctx, req.InterfaceID)
 		return err
 	}
 	return nil
@@ -2334,7 +1003,7 @@ func (ms *MigrationService) rollbackWireguard(ctx context.Context, db *sql.DB, r
 			}, 10*time.Second)
 		}
 		_, _ = db.ExecContext(ctx, `DELETE FROM interface_pool_assignments WHERE interface_id = $1`, rb.TargetInterfaceID)
-		_, _ = db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		_ = repository.NewWireGuardSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		logger.Info("[MigrationService] Rollback: stopped and deleted interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}
 }
@@ -2363,7 +1032,7 @@ func (ms *MigrationService) rollbackOpenVPN(ctx context.Context, db *sql.DB, rb 
 		_, _ = db.ExecContext(ctx,
 			`DELETE FROM interface_pool_assignments WHERE interface_id = $1 AND interface_vpn_type = 'openvpn'`,
 			rb.TargetInterfaceID)
-		_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		_ = repository.NewOpenVPNSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		logger.Info("[MigrationService] Rollback: stopped and deleted OpenVPN interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}
 }
@@ -2390,7 +1059,7 @@ func (ms *MigrationService) rollbackIPSec(ctx context.Context, db *sql.DB, rb ro
 				"interface": ifaceName,
 			}, 10*time.Second)
 		}
-		_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		_ = repository.NewIPSecSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		logger.Info("[MigrationService] Rollback: stopped and deleted IPSec interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}
 }
@@ -2463,11 +1132,11 @@ func (ms *MigrationService) Rollback(ctx context.Context, jobID string) error {
 	if rb.TargetInterfaceID > 0 {
 		switch protocol {
 		case "wireguard":
-			_, _ = db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+			_ = repository.NewWireGuardSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		case "openvpn":
-			_, _ = db.ExecContext(ctx, `DELETE FROM openvpn_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+			_ = repository.NewOpenVPNSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		case "ipsec":
-			_, _ = db.ExecContext(ctx, `DELETE FROM ipsec_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+			_ = repository.NewIPSecSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
 		}
 	}
 
@@ -2553,9 +1222,9 @@ func (ms *MigrationService) updateJobStatus(jobID, status, errorMsg string) {
 // IPv6 suffix are preserved; the REPLACE transform mirrors the original
 // inline logic byte-for-byte. No-op when the subnets already match.
 func (ms *MigrationService) remapClonedPeerSubnets(ctx context.Context, db *sql.DB, srcInterfaceID, targetInterfaceID int) {
-	var srcAddrRaw, newAddrRaw sql.NullString
-	_ = db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", srcInterfaceID).Scan(&srcAddrRaw)
-	_ = db.QueryRowContext(ctx, "SELECT address FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&newAddrRaw)
+	wgRepo := repository.NewWireGuardSQL(db)
+	srcAddrRaw, _ := wgRepo.GetInterfaceAddress(ctx, srcInterfaceID)
+	newAddrRaw, _ := wgRepo.GetInterfaceAddress(ctx, targetInterfaceID)
 	if !srcAddrRaw.Valid || !newAddrRaw.Valid {
 		return
 	}
@@ -2564,8 +1233,8 @@ func (ms *MigrationService) remapClonedPeerSubnets(ctx context.Context, db *sql.
 
 	// Remap IPv4 subnet (host octet preserved via prefix REPLACE)
 	if len(srcAddresses) > 0 && len(newAddresses) > 0 {
-		oldSubnet := extractSubnetPrefix(strings.TrimSpace(srcAddresses[0]))
-		newSubnet := extractSubnetPrefix(strings.TrimSpace(newAddresses[0]))
+		oldSubnet := services.ExtractSubnetPrefix(strings.TrimSpace(srcAddresses[0]))
+		newSubnet := services.ExtractSubnetPrefix(strings.TrimSpace(newAddresses[0]))
 		if oldSubnet != "" && newSubnet != "" && oldSubnet != newSubnet {
 			_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
 				oldSubnet, newSubnet, targetInterfaceID)
@@ -2579,13 +1248,13 @@ func (ms *MigrationService) remapClonedPeerSubnets(ctx context.Context, db *sql.
 	var oldIPv6Prefix, newIPv6Prefix string
 	for _, addr := range srcAddresses {
 		if strings.Contains(strings.TrimSpace(addr), ":") {
-			oldIPv6Prefix = extractIPv6Prefix(strings.TrimSpace(addr))
+			oldIPv6Prefix = services.ExtractIPv6Prefix(strings.TrimSpace(addr))
 			break
 		}
 	}
 	for _, addr := range newAddresses {
 		if strings.Contains(strings.TrimSpace(addr), ":") {
-			newIPv6Prefix = extractIPv6Prefix(strings.TrimSpace(addr))
+			newIPv6Prefix = services.ExtractIPv6Prefix(strings.TrimSpace(addr))
 			break
 		}
 	}
@@ -2594,37 +1263,6 @@ func (ms *MigrationService) remapClonedPeerSubnets(ctx context.Context, db *sql.
 			oldIPv6Prefix, newIPv6Prefix, targetInterfaceID)
 		logger.Info("[MigrationService] Phase 2b: remapped IPv6 peer AllowedIPs: %s* -> %s*", oldIPv6Prefix, newIPv6Prefix)
 	}
-}
-
-// extractSubnetPrefix extracts the network prefix from a CIDR address.
-// For IPv4 /24: "10.100.110.254/24" -> "10.100.110."
-// For IPv4 /16: "10.100.110.254/16" -> "10.100."
-// For other masks, extracts up to the last dot before the host part.
-func extractSubnetPrefix(cidr string) string {
-	// Strip CIDR suffix
-	ip := strings.Split(cidr, "/")[0]
-	parts := strings.Split(ip, ".")
-	if len(parts) == 4 {
-		// IPv4: return first 3 octets + dot (assumes /24)
-		return parts[0] + "." + parts[1] + "." + parts[2] + "."
-	}
-	return ""
-}
-
-// extractIPv6Prefix extracts the IPv6 network prefix from a CIDR address.
-// "fd42:42:42::1/128" -> "fd42:42:42::"
-// "fd52:52:52::ffff:ffff:ffff:ffff/64" -> "fd52:52:52::"
-func extractIPv6Prefix(cidr string) string {
-	ip := strings.Split(cidr, "/")[0]
-	// Find the "::" and take everything up to and including it
-	if idx := strings.Index(ip, "::"); idx >= 0 {
-		return ip[:idx+2]
-	}
-	// No :: — take up to last colon
-	if idx := strings.LastIndex(ip, ":"); idx >= 0 {
-		return ip[:idx+1]
-	}
-	return ""
 }
 
 // prefixReplace re-homes one address column in place: every value under
@@ -2660,14 +1298,14 @@ func (ms *MigrationService) rehomeOpenVPNClone(ctx context.Context, db *sql.DB, 
 		req.InterfaceID).Scan(&srcV4, &srcV6)
 
 	if req.AddressOverride != "" {
-		oldP, newP := extractSubnetPrefix(srcV4.String), extractSubnetPrefix(req.AddressOverride)
+		oldP, newP := services.ExtractSubnetPrefix(srcV4.String), services.ExtractSubnetPrefix(req.AddressOverride)
 		prefixReplace(ctx, db, "openvpn_interfaces", "server_network", "id", targetInterfaceID, oldP, newP, "")
 		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip", "interface_id", targetInterfaceID, oldP, newP, "inet")
 		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] OpenVPN clone %d: re-homed IPv4 %s* -> %s*", targetInterfaceID, oldP, newP)
 	}
 	if req.IPv6AddressOverride != "" {
-		oldP, newP := extractIPv6Prefix(srcV6.String), extractIPv6Prefix(req.IPv6AddressOverride)
+		oldP, newP := services.ExtractIPv6Prefix(srcV6.String), services.ExtractIPv6Prefix(req.IPv6AddressOverride)
 		prefixReplace(ctx, db, "openvpn_interfaces", "server_network_ipv6", "id", targetInterfaceID, oldP, newP, "")
 		prefixReplace(ctx, db, "openvpn_clients", "assigned_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP, "inet")
 		prefixReplace(ctx, db, "openvpn_clients", "ccd_config", "interface_id", targetInterfaceID, oldP, newP, "")
@@ -2687,13 +1325,13 @@ func (ms *MigrationService) rehomeIPSecClone(ctx context.Context, db *sql.DB, re
 		req.InterfaceID).Scan(&srcV4, &srcV6)
 
 	if req.AddressOverride != "" {
-		oldP, newP := extractSubnetPrefix(srcV4.String), extractSubnetPrefix(req.AddressOverride)
+		oldP, newP := services.ExtractSubnetPrefix(srcV4.String), services.ExtractSubnetPrefix(req.AddressOverride)
 		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool", "id", targetInterfaceID, oldP, newP, "cidr")
 		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] IPSec clone %d: re-homed IPv4 %s* -> %s*", targetInterfaceID, oldP, newP)
 	}
 	if req.IPv6AddressOverride != "" {
-		oldP, newP := extractIPv6Prefix(srcV6.String), extractIPv6Prefix(req.IPv6AddressOverride)
+		oldP, newP := services.ExtractIPv6Prefix(srcV6.String), services.ExtractIPv6Prefix(req.IPv6AddressOverride)
 		prefixReplace(ctx, db, "ipsec_interfaces", "virtual_ip_pool_ipv6", "id", targetInterfaceID, oldP, newP, "cidr")
 		prefixReplace(ctx, db, "ipsec_connections", "virtual_ip_ipv6", "interface_id", targetInterfaceID, oldP, newP, "")
 		logger.Info("[MigrationService] IPSec clone %d: re-homed IPv6 %s* -> %s*", targetInterfaceID, oldP, newP)

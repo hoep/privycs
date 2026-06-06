@@ -5,11 +5,12 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"math"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // safeInt64ToUint32 safely converts int64 to uint32 with validation
@@ -26,14 +27,7 @@ func safeInt64ToUint32(val int64) (uint32, error) {
 
 // GetUserCredentials retrieves all passkey credentials for a user
 func (ps *PasskeyService) GetUserCredentials(ctx context.Context, userID string) ([]webauthn.Credential, error) {
-	query := `
-		SELECT credential_id, public_key, aaguid, sign_count
-		FROM user_passkeys
-		WHERE user_id = $1
-		ORDER BY created_at ASC
-	`
-
-	rows, err := ps.gateway.connectionPool.GetDB().QueryContext(ctx, query, userID)
+	rows, err := repository.NewPasskeySQL(ps.gateway.connectionPool.GetDB()).ListUserPasskeysRows(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query user passkeys: %w", err)
 	}
@@ -105,13 +99,8 @@ func (ps *PasskeyService) storeCredential(ctx context.Context, userID string, cr
 		aaguidStr = &aaguidString
 	}
 
-	query := `
-		INSERT INTO user_passkeys (user_id, credential_id, public_key, name, aaguid, sign_count)
-		VALUES ($1, $2, $3, $4, $5, $6)
-	`
-
-	_, err := ps.gateway.connectionPool.GetDB().ExecContext(ctx,
-		query, userID, credentialID, credential.PublicKey, name,
+	err := repository.NewPasskeySQL(ps.gateway.connectionPool.GetDB()).InsertPasskey(ctx,
+		userID, credentialID, credential.PublicKey, name,
 		aaguidStr, credential.Authenticator.SignCount,
 	)
 	if err != nil {
@@ -123,9 +112,7 @@ func (ps *PasskeyService) storeCredential(ctx context.Context, userID string, cr
 
 // updateCredentialSignCount updates the sign count for a credential
 func (ps *PasskeyService) updateCredentialSignCount(ctx context.Context, credentialID string, signCount uint32) error {
-	query := `UPDATE user_passkeys SET sign_count = $1 WHERE credential_id = $2`
-
-	_, err := ps.gateway.connectionPool.GetDB().ExecContext(ctx, query, signCount, credentialID)
+	err := repository.NewPasskeySQL(ps.gateway.connectionPool.GetDB()).UpdatePasskeySignCount(ctx, signCount, credentialID)
 	if err != nil {
 		return fmt.Errorf("failed to update credential sign count: %w", err)
 	}
@@ -135,9 +122,7 @@ func (ps *PasskeyService) updateCredentialSignCount(ctx context.Context, credent
 
 // updateCredentialLastUsed updates the last used timestamp for a credential
 func (ps *PasskeyService) updateCredentialLastUsed(ctx context.Context, credentialID string) error {
-	query := `UPDATE user_passkeys SET last_used = CURRENT_TIMESTAMP WHERE credential_id = $1`
-
-	_, err := ps.gateway.connectionPool.GetDB().ExecContext(ctx, query, credentialID)
+	err := repository.NewPasskeySQL(ps.gateway.connectionPool.GetDB()).TouchPasskeyLastUsed(ctx, credentialID)
 	if err != nil {
 		return fmt.Errorf("failed to update credential last used: %w", err)
 	}
@@ -163,18 +148,11 @@ func (ps *PasskeyService) getUserByCredentialID(ctx context.Context, credentialI
 		credentialIDWithPadding = credentialID + "="
 	}
 
-	query := `
-		SELECT up.user_id, up.credential_id, up.public_key, up.aaguid, up.sign_count, up.name,
-		       u.id, u.email, u.first_name, u.last_name, u.role, u.created_at, u.updated_at
-		FROM user_passkeys up
-		JOIN users u ON up.user_id = u.id
-		WHERE up.credential_id = $1 OR up.credential_id = $2
-	`
-
 	var pc PasskeyCredential
 	var user User
 
-	err := ps.gateway.connectionPool.GetDB().QueryRowContext(ctx, query, credentialID, credentialIDWithPadding).Scan(
+	err := repository.NewPasskeySQL(ps.gateway.connectionPool.GetDB()).
+		GetUserByPasskeyCredentialRow(ctx, credentialID, credentialIDWithPadding).Scan(
 		&pc.UserID, &pc.CredentialID, &pc.PublicKey, &pc.AAGUID, &pc.SignCount, &pc.Name,
 		&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.Role, &user.CreatedAt, &user.UpdatedAt,
 	)

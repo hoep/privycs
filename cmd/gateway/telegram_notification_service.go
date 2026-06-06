@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"io"
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // TelegramService sends notifications via Telegram Bot API
@@ -105,14 +107,12 @@ func (s *TelegramService) ValidateBotToken(token string) (string, error) {
 
 // getUserConfig reads Telegram config for a user
 func (s *TelegramService) getUserConfig(ctx context.Context, userID string) (*TelegramConfig, error) {
-	db := s.getDB()
 	var enabled bool
 	var chatID, botTokenEnc sql.NullString
 	var notifJSON []byte
 
-	err := db.QueryRowContext(ctx, `
-		SELECT COALESCE(telegram_enabled, false), telegram_chat_id, telegram_bot_token_encrypted, telegram_notifications
-		FROM user_settings WHERE user_id = $1`, userID).Scan(&enabled, &chatID, &botTokenEnc, &notifJSON)
+	err := repository.NewUserSettingsSQL(s.getDB()).
+		GetTelegramConfigRow(ctx, userID).Scan(&enabled, &chatID, &botTokenEnc, &notifJSON)
 	if err != nil {
 		return nil, err
 	}

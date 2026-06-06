@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os/exec"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"os"
 	"path/filepath"
@@ -82,7 +84,6 @@ func (g *Gateway) handleUpdatesSummary(agent *AgentConnection, msg GatewayMessag
 // GET /api/v1/dashboard/updates
 func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	db := g.dbManager.GetDB()
 
 	// Force refresh if ?refresh=true query param, otherwise check hourly cache
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
@@ -124,11 +125,7 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 
 	// All known agents from DB (including offline ones)
 	latestAgentVersion := getLatestAgentVersion()
-	rows, err := db.QueryContext(ctx, `
-		SELECT agent_id, COALESCE(agent_hostname, agent_id) as display_name,
-		       COALESCE(agent_version, '') as agent_version
-		FROM agent_configurations ORDER BY agent_id
-	`)
+	rows, err := repository.NewDashboardSQL(g.dbManager.GetDB()).ListAgentVersionsRows(ctx)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -266,9 +263,9 @@ func gatewayAptVersions(pkg string) (installed, candidate string) {
 
 // resolveAgentDisplayName looks up the agent hostname from the database
 func (g *Gateway) resolveAgentDisplayName(agentID string) string {
-	db := g.dbManager.GetDB()
 	var name string
-	err := db.QueryRowContext(context.Background(), "SELECT COALESCE(agent_hostname, $1) FROM agent_configurations WHERE agent_id = $1", agentID).Scan(&name)
+	err := repository.NewDashboardSQL(g.dbManager.GetDB()).
+		GetAgentDisplayNameRow(context.Background(), agentID).Scan(&name)
 	if err != nil {
 		return agentID
 	}

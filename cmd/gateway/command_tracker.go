@@ -5,11 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -330,18 +331,7 @@ func (ct *CommandTracker) insertCommandToDB(ctx context.Context, cmd *Command) e
 		return fmt.Errorf("failed to marshal metadata: %w", err)
 	}
 
-	query := `
-		INSERT INTO commands (
-			id, command_type, command_payload, agent_id, interface_id, peer_id,
-			state, initiated_by_user_id, initiated_by_username,
-			created_at, acknowledgment_timeout_ms, execution_timeout_ms,
-			retry_count, max_retries, parent_command_id, metadata, updated_at
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
-		)
-	`
-
-	_, err = ct.db.ExecContext(ctx, query,
+	err = repository.NewCommandTrackerSQL(ct.db).InsertCommand(ctx,
 		cmd.ID, cmd.CommandType, payloadJSON, cmd.AgentID, cmd.InterfaceID, cmd.PeerID,
 		cmd.State, cmd.InitiatedByUserID, cmd.InitiatedByUsername,
 		cmd.CreatedAt, cmd.AcknowledgmentTimeoutMs, cmd.ExecutionTimeoutMs,
@@ -357,22 +347,7 @@ func (ct *CommandTracker) updateCommandInDB(ctx context.Context, cmd *Command) e
 	preStateJSON := toNullJSONString(cmd.PreState)
 	postStateJSON := toNullJSONString(cmd.PostState)
 
-	query := `
-		UPDATE commands SET
-			state = $1,
-			acknowledged_at = $2,
-			executing_at = $3,
-			completed_at = $4,
-			success = $5,
-			error_message = $6,
-			result_data = $7,
-			pre_state = $8,
-			post_state = $9,
-			updated_at = $10
-		WHERE id = $11
-	`
-
-	_, err := ct.db.ExecContext(ctx, query,
+	return repository.NewCommandTrackerSQL(ct.db).UpdateCommand(ctx,
 		cmd.State,
 		cmd.AcknowledgedAt,
 		cmd.ExecutingAt,
@@ -385,8 +360,6 @@ func (ct *CommandTracker) updateCommandInDB(ctx context.Context, cmd *Command) e
 		cmd.UpdatedAt,
 		cmd.ID,
 	)
-
-	return err
 }
 
 // marshalNullableJSON marshals a map to JSON, returning nil for nil maps, {} for empty maps
@@ -411,23 +384,7 @@ func toNullJSONString(data map[string]interface{}) sql.NullString {
 
 // LoadCommandsFromDB loads commands from database into memory cache
 func (ct *CommandTracker) LoadCommandsFromDB(ctx context.Context, limit int) error {
-	query := `
-		SELECT
-			id, command_type, command_payload, agent_id, interface_id, peer_id,
-			state, initiated_by_user_id, initiated_by_username,
-			created_at, acknowledged_at, executing_at, completed_at,
-			acknowledgment_timeout_ms, execution_timeout_ms,
-			success, error_message, result_data, pre_state, post_state,
-			retry_count, max_retries, parent_command_id, metadata,
-			deleted_at, updated_at
-		FROM commands
-		WHERE deleted_at IS NULL
-		  AND state IN ('pending', 'acknowledged', 'executing')
-		ORDER BY created_at DESC
-		LIMIT $1
-	`
-
-	rows, err := ct.db.QueryContext(ctx, query, limit)
+	rows, err := repository.NewCommandTrackerSQL(ct.db).ListActiveCommandsRows(ctx, limit)
 	if err != nil {
 		return fmt.Errorf("failed to query commands: %w", err)
 	}

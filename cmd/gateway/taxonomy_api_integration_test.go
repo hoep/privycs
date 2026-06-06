@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"testing"
 
@@ -41,7 +43,7 @@ func createTestGateway(t *testing.T) *Gateway {
 		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A; needs sqlmock")
 	}
 	return &Gateway{
-		dbManager: &DatabaseManager{},
+		dbManager: newSQLMockDBManager(t),
 		config: &GatewayConfig{
 			JWTSecret: "test-secret-key-for-testing",
 		},
@@ -68,15 +70,18 @@ func TestTaxonomyAPIAuthenticationRequired(t *testing.T) {
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
-			name:       "Get domain categories requires auth",
+			// RegisterTaxonomyRoutes exposes per-domain statistics at
+			// /domains/{domain} (not /domains/{domain}/categories).
+			name:       "Get domain statistics requires auth",
 			method:     "GET",
-			path:       "/api/v1/taxonomy/domains/RECONNAISSANCE/categories",
+			path:       "/api/v1/taxonomy/domains/RECONNAISSANCE",
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
-			name:       "Get category details requires auth",
+			// Category listing is at /categories (there is no per-id route).
+			name:       "Get categories requires auth",
 			method:     "GET",
-			path:       "/api/v1/taxonomy/categories/T1001",
+			path:       "/api/v1/taxonomy/categories",
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
@@ -97,12 +102,13 @@ func TestTaxonomyAPIAuthenticationRequired(t *testing.T) {
 			// Register routes with authentication
 			RegisterTaxonomyRoutes(router, gateway.dbManager.GetDB, authMiddleware)
 
-			// Create request without authentication
-			var body *bytes.Buffer
+			// Create request without authentication. body is declared as the
+			// io.Reader interface (not *bytes.Buffer) so the no-body case passes
+			// an untyped-nil reader; passing a typed-nil *bytes.Buffer here makes
+			// httptest.NewRequest call (*bytes.Buffer).Len on nil and panic.
+			var body io.Reader
 			if tt.method == "POST" {
 				body = bytes.NewBuffer([]byte(`{"source":"suricata","classtype":"trojan-activity"}`))
-			} else {
-				body = nil
 			}
 			req := httptest.NewRequest(tt.method, tt.path, body)
 			w := httptest.NewRecorder()
@@ -131,19 +137,17 @@ func TestTaxonomyAPICORSHeaders(t *testing.T) {
 
 	RegisterTaxonomyRoutes(router, gateway.dbManager.GetDB, authMiddleware)
 
-	// Test OPTIONS request (preflight)
+	// Test OPTIONS request (preflight). CORS headers are now emitted by nginx
+	// (the reverse proxy), not the Go middleware -- CORSMiddleware deliberately
+	// does NOT set Access-Control-* headers to avoid duplicates. The middleware's
+	// only job is to short-circuit the preflight with a 200.
 	req := httptest.NewRequest("OPTIONS", "/api/v1/taxonomy/domains", nil)
 	w := httptest.NewRecorder()
 
 	router.ServeHTTP(w, req)
 
-	// Verify CORS headers
-	headers := w.Header()
-	if headers.Get("Access-Control-Allow-Origin") == "" {
-		t.Error("Missing Access-Control-Allow-Origin header")
-	}
-	if headers.Get("Access-Control-Allow-Methods") == "" {
-		t.Error("Missing Access-Control-Allow-Methods header")
+	if w.Code != http.StatusOK {
+		t.Errorf("Expected preflight OPTIONS to return 200, got %d", w.Code)
 	}
 }
 
@@ -563,12 +567,14 @@ func TestHandleGetDomainsValidation(t *testing.T) {
 	gateway := createTestGateway(t)
 	handler := NewTaxonomyAPIHandler(gateway.dbManager.GetDB)
 
-	req := httptest.NewRequest("GET", "/api/v1/taxonomy/domains", nil)
+	// HandleGetDomains requires an agent_id query param; supply a valid one so the
+	// handler reaches the (mock) DB query rather than short-circuiting with 400.
+	req := httptest.NewRequest("GET", "/api/v1/taxonomy/domains?agent_id=test-agent-001", nil)
 	w := httptest.NewRecorder()
 
 	handler.HandleGetDomains(w, req)
 
-	// Should fail with mock DB but shouldn't panic
+	// Should fail with mock DB (no expectation set) but shouldn't panic.
 	if w.Code != http.StatusInternalServerError && w.Code != http.StatusOK {
 		t.Errorf("Unexpected status code: %d", w.Code)
 	}
@@ -604,7 +610,11 @@ func TestHandleGetDomainCategories(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest("GET", "/api/v1/taxonomy/domains/"+tt.domain+"/categories", nil)
+			// PathEscape the domain: some test domains contain a space (e.g.
+			// "UNAUTHORIZED ACCESS") which would otherwise make httptest.NewRequest
+			// parse the space as the request-line separator and panic. The mux var
+			// below still carries the raw, unescaped domain.
+			req := httptest.NewRequest("GET", "/api/v1/taxonomy/domains/"+url.PathEscape(tt.domain)+"/categories", nil)
 			w := httptest.NewRecorder()
 			req = mux.SetURLVars(req, map[string]string{"domain": tt.domain})
 
@@ -644,14 +654,19 @@ func TestHandleGetCategoryDetails(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest("GET", "/api/v1/taxonomy/categories/"+tt.categoryID, nil)
+			req := httptest.NewRequest("GET", "/api/v1/taxonomy/categories/"+url.PathEscape(tt.categoryID), nil)
 			w := httptest.NewRecorder()
 			req = mux.SetURLVars(req, map[string]string{"category_id": tt.categoryID})
 
 			handler.HandleGetCategoryDetails(w, req)
 
-			// Mock DB will cause error, but shouldn't panic
-			if w.Code != http.StatusInternalServerError && w.Code != http.StatusNotFound && w.Code != http.StatusOK {
+			// HandleGetCategoryDetails is currently a documented stub that returns
+			// 501 Not Implemented for any non-empty category_id. Accept that plus the
+			// future DB-backed outcomes; the contract is just "no panic".
+			switch w.Code {
+			case http.StatusNotImplemented, http.StatusInternalServerError, http.StatusNotFound, http.StatusOK:
+				// acceptable
+			default:
 				t.Errorf("Unexpected status code: %d", w.Code)
 			}
 		})
@@ -742,14 +757,18 @@ func TestWriteTaxonomyResponseHelper(t *testing.T) {
 		t.Error("Expected Content-Type: application/json")
 	}
 
-	// Verify JSON structure
+	// Verify JSON structure. writeTaxonomyResponse now encodes the TaxonomyMapping
+	// directly (no {success: true, ...} envelope), so assert the mapping fields.
 	var response map[string]interface{}
 	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
 		t.Fatalf("Failed to unmarshal response: %v", err)
 	}
 
-	if response["success"] != true {
-		t.Error("Expected success: true")
+	if response["category_id"] != "T1001" {
+		t.Errorf("Expected category_id T1001, got %v", response["category_id"])
+	}
+	if response["threat_domain"] != "COMMAND & CONTROL" {
+		t.Errorf("Expected threat_domain 'COMMAND & CONTROL', got %v", response["threat_domain"])
 	}
 }
 

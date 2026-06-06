@@ -1,3 +1,5 @@
+{"body_keys": ["created_at", "dns_override", "expires_at", "id", "interface_id", "is_revoked", "label", "max_uses", "peer_type", "server_networks", "token", "tunnel_type", "use_count"], "create_status": 201, "delete_status": "204", "probe": "enroll_token_lifecycle"}
+{"dry_run": true, "encrypted_columns": ["ipsec_eap_users.password_encrypted", "oauth_providers.client_secret_encrypted", "openvpn_certificate_authorities.ca_key_encrypted", "openvpn_clients.private_key_encrypted", "openvpn_interfaces.server_key_encrypted", "smtp_configurations.password_encrypted"], "probe": "encryption_backfill_roundtrip", "status": 200}
 {"method": "GET", "path": "/agents/<AGENT_ID>/routes", "status": 404}
 {"method": "GET", "path": "/api/interfaces/1/next-free-ip", "status": 404}
 {"method": "GET", "path": "/api/v1/access-control", "status": 200}

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // NotificationThresholdPreset defines available presets
@@ -130,24 +132,7 @@ func (s *NotificationThresholdService) GetThresholds(ctx context.Context, userID
 	thresholds := &NotificationThresholds{}
 
 	var eventTypeOverridesJSON []byte
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			id, user_id, preset_name,
-			agent_disconnect_threshold_seconds, agent_reconnect_cooldown_seconds,
-			agent_flap_protection_enabled, agent_flap_window_seconds, agent_flap_threshold_count,
-			vpn_metrics_stale_threshold_seconds, vpn_metrics_failure_count,
-			vpn_high_latency_threshold_ms, vpn_packet_loss_threshold_percent,
-			cert_warning_days, cert_critical_days, cert_check_interval_hours,
-			cpu_warning_threshold_percent, cpu_critical_threshold_percent,
-			memory_warning_threshold_percent, memory_critical_threshold_percent,
-			disk_warning_threshold_percent, disk_critical_threshold_percent,
-			brute_force_attempt_threshold, brute_force_window_minutes,
-			notification_cooldown_minutes, min_severity,
-			escalation_enabled, escalation_tier2_count, escalation_tier3_count, escalation_window_minutes,
-			event_type_overrides, created_at, updated_at
-		FROM notification_thresholds
-		WHERE user_id = $1
-	`, userID).Scan(
+	err := repository.NewNotificationSQL(db).GetThresholdsRow(ctx, userID).Scan(
 		&thresholds.ID, &thresholds.UserID, &thresholds.PresetName,
 		&thresholds.AgentDisconnectThresholdSeconds, &thresholds.AgentReconnectCooldownSeconds,
 		&thresholds.AgentFlapProtectionEnabled, &thresholds.AgentFlapWindowSeconds, &thresholds.AgentFlapThresholdCount,
@@ -203,27 +188,7 @@ func (s *NotificationThresholdService) CreateDefaultThresholds(ctx context.Conte
 		eventTypeOverridesJSON = []byte("{}")
 	}
 
-	err := db.QueryRowContext(ctx, `
-		INSERT INTO notification_thresholds (
-			user_id, preset_name,
-			agent_disconnect_threshold_seconds, agent_reconnect_cooldown_seconds,
-			agent_flap_protection_enabled, agent_flap_window_seconds, agent_flap_threshold_count,
-			vpn_metrics_stale_threshold_seconds, vpn_metrics_failure_count,
-			vpn_high_latency_threshold_ms, vpn_packet_loss_threshold_percent,
-			cert_warning_days, cert_critical_days, cert_check_interval_hours,
-			cpu_warning_threshold_percent, cpu_critical_threshold_percent,
-			memory_warning_threshold_percent, memory_critical_threshold_percent,
-			disk_warning_threshold_percent, disk_critical_threshold_percent,
-			brute_force_attempt_threshold, brute_force_window_minutes,
-			notification_cooldown_minutes, min_severity,
-			escalation_enabled, escalation_tier2_count, escalation_tier3_count, escalation_window_minutes,
-			event_type_overrides
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-			$21, $22, $23, $24, $25, $26, $27, $28, $29
-		)
-		RETURNING id, created_at, updated_at
-	`,
+	err := repository.NewNotificationSQL(db).InsertThresholdsRow(ctx,
 		userID, thresholds.PresetName,
 		thresholds.AgentDisconnectThresholdSeconds, thresholds.AgentReconnectCooldownSeconds,
 		thresholds.AgentFlapProtectionEnabled, thresholds.AgentFlapWindowSeconds, thresholds.AgentFlapThresholdCount,
@@ -263,24 +228,7 @@ func (s *NotificationThresholdService) UpdateThresholds(ctx context.Context, use
 		eventTypeOverridesJSON = []byte("{}")
 	}
 
-	_, err := db.ExecContext(ctx, `
-		UPDATE notification_thresholds SET
-			preset_name = $2,
-			agent_disconnect_threshold_seconds = $3, agent_reconnect_cooldown_seconds = $4,
-			agent_flap_protection_enabled = $5, agent_flap_window_seconds = $6, agent_flap_threshold_count = $7,
-			vpn_metrics_stale_threshold_seconds = $8, vpn_metrics_failure_count = $9,
-			vpn_high_latency_threshold_ms = $10, vpn_packet_loss_threshold_percent = $11,
-			cert_warning_days = $12, cert_critical_days = $13, cert_check_interval_hours = $14,
-			cpu_warning_threshold_percent = $15, cpu_critical_threshold_percent = $16,
-			memory_warning_threshold_percent = $17, memory_critical_threshold_percent = $18,
-			disk_warning_threshold_percent = $19, disk_critical_threshold_percent = $20,
-			brute_force_attempt_threshold = $21, brute_force_window_minutes = $22,
-			notification_cooldown_minutes = $23, min_severity = $24,
-			escalation_enabled = $25, escalation_tier2_count = $26, escalation_tier3_count = $27, escalation_window_minutes = $28,
-			event_type_overrides = $29,
-			updated_at = CURRENT_TIMESTAMP
-		WHERE user_id = $1
-	`,
+	err := repository.NewNotificationSQL(db).UpdateThresholds(ctx,
 		userID, thresholds.PresetName,
 		thresholds.AgentDisconnectThresholdSeconds, thresholds.AgentReconnectCooldownSeconds,
 		thresholds.AgentFlapProtectionEnabled, thresholds.AgentFlapWindowSeconds, thresholds.AgentFlapThresholdCount,
@@ -494,11 +442,8 @@ func (f *FlappingDetector) RecordStateChange(ctx context.Context, userID, source
 	var state FlappingState
 	var flapSuppressedUntil sql.NullTime
 
-	err = db.QueryRowContext(ctx, `
-		SELECT source_id, source_type, event_type, state_changes, first_change_at, last_change_at, is_flapping, flap_suppressed_until
-		FROM notification_flap_tracker
-		WHERE user_id = $1 AND source_id = $2 AND source_type = $3
-	`, userID, sourceID, sourceType).Scan(
+	notifRepo := repository.NewNotificationSQL(db)
+	err = notifRepo.GetFlapTrackerRow(ctx, userID, sourceID, sourceType).Scan(
 		&state.SourceID, &state.SourceType, &state.EventType,
 		&state.StateChanges, &state.FirstChangeAt, &state.LastChangeAt,
 		&state.IsFlapping, &flapSuppressedUntil,
@@ -510,10 +455,7 @@ func (f *FlappingDetector) RecordStateChange(ctx context.Context, userID, source
 
 	if err == sql.ErrNoRows {
 		// Create new entry
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO notification_flap_tracker (user_id, source_id, source_type, event_type, state_changes, first_change_at, last_change_at)
-			VALUES ($1, $2, $3, $4, 1, $5, $5)
-		`, userID, sourceID, sourceType, eventType, now)
+		err = notifRepo.InsertFlapTracker(ctx, userID, sourceID, sourceType, eventType, now)
 		if err != nil {
 			return false, "", fmt.Errorf("failed to create flap tracker: %w", err)
 		}
@@ -530,11 +472,7 @@ func (f *FlappingDetector) RecordStateChange(ctx context.Context, userID, source
 
 	// Reset if outside window
 	if state.FirstChangeAt.Before(windowStart) {
-		_, err = db.ExecContext(ctx, `
-			UPDATE notification_flap_tracker
-			SET state_changes = 1, first_change_at = $3, last_change_at = $3, is_flapping = false, flap_suppressed_until = NULL
-			WHERE user_id = $1 AND source_id = $2
-		`, userID, sourceID, now)
+		err = notifRepo.ResetFlapTracker(ctx, userID, sourceID, now)
 		if err != nil {
 			return false, "", fmt.Errorf("failed to reset flap tracker: %w", err)
 		}
@@ -552,11 +490,7 @@ func (f *FlappingDetector) RecordStateChange(ctx context.Context, userID, source
 		suppressUntil = &t
 	}
 
-	_, err = db.ExecContext(ctx, `
-		UPDATE notification_flap_tracker
-		SET state_changes = $3, last_change_at = $4, is_flapping = $5, flap_suppressed_until = $6
-		WHERE user_id = $1 AND source_id = $2
-	`, userID, sourceID, newCount, now, isFlapping, suppressUntil)
+	err = notifRepo.UpdateFlapTracker(ctx, userID, sourceID, newCount, now, isFlapping, suppressUntil)
 	if err != nil {
 		return false, "", fmt.Errorf("failed to update flap tracker: %w", err)
 	}
@@ -570,12 +504,7 @@ func (f *FlappingDetector) RecordStateChange(ctx context.Context, userID, source
 
 // ClearFlappingState clears the flapping state for a source
 func (f *FlappingDetector) ClearFlappingState(ctx context.Context, userID, sourceID, sourceType string) error {
-	db := f.getDB()
-	_, err := db.ExecContext(ctx, `
-		DELETE FROM notification_flap_tracker
-		WHERE user_id = $1 AND source_id = $2 AND source_type = $3
-	`, userID, sourceID, sourceType)
-	return err
+	return repository.NewNotificationSQL(f.getDB()).DeleteFlapTracker(ctx, userID, sourceID, sourceType)
 }
 
 // ToHealthMonitorConfig converts NotificationThresholds to HealthMonitorConfig

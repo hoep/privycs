@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +12,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
 
@@ -127,8 +129,8 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	req.InterfaceID = interfaceID
 
 	// Validate required fields
-	if req.ConnectionName == "" {
-		respondWithError(w, http.StatusBadRequest, "connection_name is required", nil)
+	if ve := services.ValidateIPSecConnectionCreate(req.ConnectionName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
@@ -165,7 +167,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 			"remote_id":       req.RemoteID,
 			"remote_address":  req.RemoteAddress,
 			"local_ts":        req.LocalTS,
-			"remote_ts":       g.resolveConnectionRemoteTS(req.RemoteTS, req.PeerNetworks),
+			"remote_ts":       services.ResolveConnectionRemoteTS(req.RemoteTS, req.PeerNetworks),
 		},
 	}
 
@@ -793,9 +795,7 @@ func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecCon
 }
 
 func (g *Gateway) deleteIPSecConnection(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
-	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE id = $1", id)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteConnection(ctx, id)
 }
 
 func (g *Gateway) updateIPSecConnectionStatus(ctx context.Context, id int, isConnected bool) error {
@@ -816,18 +816,7 @@ func (g *Gateway) updateIPSecConnectionStatus(ctx context.Context, id int, isCon
 // Helper Functions
 // ============================================================================
 
-// resolveConnectionRemoteTS determines the remote traffic selectors for a connection.
-// Peer networks (networks behind the remote peer) take precedence when no explicit
-// remote_ts is set. This is used for site-to-site routing.
-func (g *Gateway) resolveConnectionRemoteTS(remoteTS, peerNetworks []string) []string {
-	if len(remoteTS) > 0 {
-		return remoteTS
-	}
-	if len(peerNetworks) > 0 {
-		return peerNetworks
-	}
-	return nil
-}
+// resolveConnectionRemoteTS moved to internal/gateway/services.ResolveConnectionRemoteTS
 
 func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionResponse {
 	return IPSecConnectionResponse{
@@ -864,16 +853,7 @@ func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionRespo
 // fallback. Windows IKEv2 rejects a cert without a SAN matching the
 // IKE-ID with error 13801 ("the certificate's CN does not match the
 // passed value"); this helper produces the SANs that satisfy it.
-func buildIPSecClientCertSANs(cn, localID, remoteID string) []string {
-	var sans []string
-	if localID != "" && cn != "" {
-		sans = append(sans, cn+"."+localID)
-	}
-	if strings.Contains(remoteID, "@") {
-		sans = append(sans, remoteID)
-	}
-	return sans
-}
+// buildIPSecClientCertSANs moved to internal/gateway/services.BuildIPSecClientCertSANs
 
 // autoIssueClientCert automatically generates a client certificate when a new
 // connection is created on a pubkey-authenticated interface with a CA.
@@ -906,7 +886,7 @@ func (g *Gateway) autoIssueClientCert(ctx context.Context, iface *IPSecInterface
 	if iface.LocalID != nil {
 		localID = *iface.LocalID
 	}
-	sans := buildIPSecClientCertSANs(cn, localID, clientID)
+	sans := services.BuildIPSecClientCertSANs(cn, localID, clientID)
 
 	// Load CA
 	ca, err := g.getIPSecCAByID(ctx, caID)

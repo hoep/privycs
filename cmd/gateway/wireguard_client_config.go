@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -82,10 +84,10 @@ func reHomePeerIPsToInterface(peerIPs []string, interfaceAddress, peerName strin
 		a = strings.TrimSpace(a)
 		if strings.Contains(a, ":") {
 			if ifV6Prefix == "" {
-				ifV6Prefix = extractIPv6Prefix(a)
+				ifV6Prefix = services.ExtractIPv6Prefix(a)
 			}
 		} else if ifV4Prefix == "" {
-			ifV4Prefix = extractSubnetPrefix(a)
+			ifV4Prefix = services.ExtractSubnetPrefix(a)
 		}
 	}
 	out := make([]string, 0, len(peerIPs))
@@ -93,13 +95,13 @@ func reHomePeerIPsToInterface(peerIPs []string, interfaceAddress, peerName strin
 		fixed := ip
 		if strings.Contains(ip, ":") {
 			if ifV6Prefix != "" {
-				if op := extractIPv6Prefix(ip); op != "" && op != ifV6Prefix {
+				if op := services.ExtractIPv6Prefix(ip); op != "" && op != ifV6Prefix {
 					fixed = strings.Replace(ip, op, ifV6Prefix, 1)
 					logger.Warning("[ClientConfig] re-homed stranded IPv6 peer addr for %s: %s -> %s", peerName, ip, fixed)
 				}
 			}
 		} else if ifV4Prefix != "" {
-			if op := extractSubnetPrefix(ip); op != "" && op != ifV4Prefix {
+			if op := services.ExtractSubnetPrefix(ip); op != "" && op != ifV4Prefix {
 				fixed = strings.Replace(ip, op, ifV4Prefix, 1)
 				logger.Warning("[ClientConfig] re-homed stranded IPv4 peer addr for %s: %s -> %s", peerName, ip, fixed)
 			}
@@ -124,44 +126,6 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	// includes the Jc/Jmin/Jmax/S/H lines when the parent interface is
 	// running awg-quick. Without these the downloaded conf is vanilla WG
 	// even on AWG interfaces — peer connects without DPI bypass.
-	query := `
-		SELECT
-			p.id,
-			p.peer_name,
-			p.peer_type,
-			p.private_key_encrypted,
-			p.public_key,
-			p.allowed_ips,
-			p.wg_interface_ip,
-			p.peer_networks,
-			p.server_networks,
-			p.preshared_key_encrypted,
-			p.persistent_keepalive,
-			p.obfuscation_overrides,
-			i.id as interface_id,
-			i.interface_name,
-			i.address as interface_address,
-			i.public_key as server_public_key,
-			i.listen_port,
-			i.dns,
-			i.agent_id,
-			i.interface_role,
-			COALESCE(i.obfuscation_enabled, false),
-			i.obfuscation_config,
-			ac.public_fqdn,
-			ac.public_ipv4,
-			ac.public_ipv6,
-			ac.endpoint_preference,
-			ac.dns_ipv4_primary,
-			ac.dns_ipv4_secondary,
-			ac.dns_ipv6_primary,
-			ac.dns_ipv6_secondary
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		LEFT JOIN agent_configurations ac ON i.agent_id = ac.agent_id
-		WHERE p.id = $1
-	`
-
 	var config ClientConfigData
 	var privateKeyEncrypted *string
 	var presharedKeyEncrypted *string
@@ -186,7 +150,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	var peerObfuscationOverridesJSON []byte
 	var interfaceObfuscationConfigJSON []byte
 
-	err := db.QueryRowContext(ctx, query, peerIDStr).Scan(
+	err := repository.NewWGClientConfigSQL(db).GetWGClientConfigDataRow(ctx, peerIDStr).Scan(
 		&config.PeerID,
 		&config.PeerName,
 		&config.PeerType,
@@ -282,12 +246,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	// These are networks that should NOT go through the VPN exit (server-side routing)
 	var bypassNetworksFromTable string
 	if isOverlayClient {
-		rows, err := db.QueryContext(ctx, `
-			SELECT network::text
-			FROM peer_bypass_networks
-			WHERE peer_id = $1 AND enabled = true
-			ORDER BY priority DESC, network ASC
-		`, peerIDStr)
+		rows, err := repository.NewWGClientConfigSQL(db).ListPeerBypassNetworksRows(ctx, peerIDStr)
 		if err != nil {
 			logger.Error("Failed to query bypass networks for overlay client %s: %v", peerIDStr, err)
 		} else {
@@ -322,7 +281,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	if interfaceAddress != nil {
 		ifAddr = *interfaceAddress
 	}
-	config.AllowedIPs = ComputeWGClientAllowedIPsBase(config.PeerType, isOverlayClient, serverNetworksField, ifAddr)
+	config.AllowedIPs = services.ComputeWGClientAllowedIPsBase(config.PeerType, isOverlayClient, serverNetworksField, ifAddr)
 	if config.PeerType == "router" && config.AllowedIPs != "" && config.ServerNetworks == "" {
 		// Router fallback case: when ComputeWGClientAllowedIPsBase derives
 		// AllowedIPs from interfaceAddress (because server_networks was empty),
@@ -341,12 +300,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	// networks for split-tunnel peers; applyExcludedNetworksToAllowedIPs now
 	// subtracts per-family from each existing prefix in the AllowedIPs list.
 	if config.PeerType != "router" {
-		excludedRows, err := db.QueryContext(ctx, `
-			SELECT network::text
-			FROM peer_bypass_networks
-			WHERE peer_id = $1 AND network_type = 'excluded' AND enabled = true
-			ORDER BY network ASC
-		`, peerIDStr)
+		excludedRows, err := repository.NewWGClientConfigSQL(db).ListPeerExcludedNetworksRows(ctx, peerIDStr)
 		if err != nil {
 			logger.Error("Failed to query excluded networks for peer %s: %v", peerIDStr, err)
 		} else {
@@ -361,7 +315,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 				excludedCIDRs = append(excludedCIDRs, network)
 			}
 			if len(excludedCIDRs) > 0 {
-				config.AllowedIPs = applyExcludedNetworksToAllowedIPs(config.AllowedIPs, excludedCIDRs)
+				config.AllowedIPs = services.ApplyExcludedNetworksToAllowedIPs(config.AllowedIPs, excludedCIDRs)
 				logger.Info("[ClientConfig] Excluded %d networks from AllowedIPs for peer %s: %s",
 					len(excludedCIDRs), config.PeerName, strings.Join(excludedCIDRs, ", "))
 			}

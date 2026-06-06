@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -48,11 +49,9 @@ func (g *Gateway) handleOpenVPNClientIPChanged(agent *AgentConnection, msg Gatew
 	// 2. Look up interface routing policy from DB - skip if manual or round_robin
 	var overlayRoutingPolicy string
 	var interfaceRole string
-	err := db.QueryRowContext(ctx, `
-		SELECT i.interface_role, COALESCE(i.overlay_routing_policy, 'lowest_latency')
-		FROM openvpn_interfaces i
-		WHERE i.interface_name = $1 AND i.agent_id = $2
-	`, interfaceName, agent.ID).Scan(&interfaceRole, &overlayRoutingPolicy)
+	err := repository.NewOpenVPNSQL(db).
+		GetInterfaceRoleAndRoutingPolicyRow(ctx, interfaceName, agent.ID).
+		Scan(&interfaceRole, &overlayRoutingPolicy)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -94,13 +93,7 @@ func (g *Gateway) handleOpenVPNClientIPChanged(agent *AgentConnection, msg Gatew
 	}
 
 	// 4. Update real_address in DB before rerouting
-	_, _ = db.ExecContext(ctx, `
-		UPDATE openvpn_clients
-		SET real_address = $1, updated_at = NOW()
-		WHERE certificate_cn = $2 AND interface_id IN (
-			SELECT id FROM openvpn_interfaces WHERE interface_name = $3 AND agent_id = $4
-		)
-	`, newIP, clientName, interfaceName, agent.ID)
+	_ = repository.NewOpenVPNSQL(db).UpdateClientRealAddress(ctx, newIP, clientName, interfaceName, agent.ID)
 
 	// 5. Trigger reroute using existing processOpenVPNAutoRouting
 	g.processOpenVPNAutoRouting(agent.ID, interfaceName, clientName, realAddress, virtualAddress)

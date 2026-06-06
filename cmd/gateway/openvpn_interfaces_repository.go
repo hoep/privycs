@@ -332,7 +332,10 @@ func (r *OpenVPNInterfacesRepository) scanInterface(row *sql.Row) (*OpenVPNInter
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("OpenVPN interface not found")
+		// Wrap with %w so handlers can detect not-found via
+		// errors.Is(err, sql.ErrNoRows) and return 404 (the plain string error
+		// previously defeated handlers' direct == sql.ErrNoRows -> dead 404).
+		return nil, fmt.Errorf("OpenVPN interface not found: %w", sql.ErrNoRows)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to scan interface: %w", err)

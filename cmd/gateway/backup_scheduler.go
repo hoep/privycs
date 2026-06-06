@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // BackupScheduler runs automatic backups on a daily schedule
@@ -94,7 +96,6 @@ type backupConfig struct {
 }
 
 func (bs *BackupScheduler) getConfig() backupConfig {
-	db := bs.gateway.connectionPool.GetDB()
 	config := backupConfig{
 		enabled:            true,
 		hour:               3,
@@ -113,15 +114,8 @@ func (bs *BackupScheduler) getConfig() backupConfig {
 	var hour, minute sql.NullInt64
 	var inclDB, inclGW, inclAgent sql.NullBool
 
-	err := db.QueryRowContext(context.Background(), `
-		SELECT backup_automatic_backups,
-			COALESCE(backup_retention_db, backup_retention, '30'),
-			COALESCE(backup_retention_gateway, backup_retention, '30'),
-			COALESCE(backup_retention_agents, backup_retention, '30'),
-			backup_location,
-			backup_schedule_hour, backup_schedule_minute,
-			backup_include_db, backup_include_gateway, backup_include_agents
-		FROM server_settings WHERE id = 1`).Scan(
+	err := repository.NewServerSettingsSQL(bs.gateway.connectionPool.GetDB()).
+		GetBackupSchedulerConfigRow(context.Background()).Scan(
 		&enabled, &retDB, &retGW, &retAgent, &location, &hour, &minute, &inclDB, &inclGW, &inclAgent)
 	if err != nil {
 		logger.Info("[BackupScheduler] Failed to read config: %v", err)
@@ -391,9 +385,8 @@ func (bs *BackupScheduler) enforceRetentionForPattern(location, pattern string, 
 }
 
 func (bs *BackupScheduler) updateStatus(status, errMsg string) {
-	db := bs.gateway.connectionPool.GetDB()
-	_, _ = db.ExecContext(context.Background(), `UPDATE server_settings SET backup_last_run = NOW(), backup_last_status = $1, backup_last_error = $2 WHERE id = 1`,
-		status, errMsg)
+	_ = repository.NewServerSettingsSQL(bs.gateway.connectionPool.GetDB()).
+		SetBackupLastRunStatus(context.Background(), status, errMsg)
 }
 
 // enforceRemoteAgentRetention deletes old agent backups on remote agents via WebSocket

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strconv"
@@ -14,6 +13,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
 
@@ -128,13 +130,8 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Validate required fields
-	if req.AgentID == "" || req.InterfaceName == "" {
-		respondWithError(w, http.StatusBadRequest, "agent_id and interface_name are required", nil)
-		return
-	}
-
-	if req.AuthMethod == "" {
-		respondWithError(w, http.StatusBadRequest, "auth_method is required", nil)
+	if ve := services.ValidateIPSecInterfaceCreate(req.AgentID, req.InterfaceName, req.AuthMethod); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
@@ -152,18 +149,11 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Set defaults for required fields
+	// Set defaults for required fields.
 	// Note: InterfaceRole and InterfaceMode are derived in createIPSecInterface
-	// based on InterfaceType and IKEVersion respectively
-	if req.InterfaceType == "" {
-		req.InterfaceType = "roadwarrior"
-	}
-	if req.IKEVersion == 0 {
-		req.IKEVersion = 2 // Default to IKEv2
-	}
-	if req.ListenPort == 0 {
-		req.ListenPort = 500 // IKE default port
-	}
+	// based on InterfaceType and IKEVersion respectively.
+	req.InterfaceType, req.IKEVersion, req.ListenPort =
+		services.DefaultIPSecInterfaceFields(req.InterfaceType, req.IKEVersion, req.ListenPort)
 
 	// Validate IPSec-specific sanity (self-loop, identity collision, catch-all trap).
 	// Rejects configurations that have been observed to kill the agent host's
@@ -352,68 +342,60 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 
 	// Merge request values with existing - the agent gets the FULL effective config,
 	// not just the delta. Without this, nil optional fields wipe out existing values.
-	effectivePoolAddrs := ptrToString(existing.VirtualIPPool)
-	if req.VirtualIPPool != nil {
-		effectivePoolAddrs = *req.VirtualIPPool
-	}
-	effectivePoolAddrsIPv6 := ptrToString(existing.VirtualIPPoolIPv6)
-	if req.VirtualIPPoolIPv6 != nil {
-		effectivePoolAddrsIPv6 = *req.VirtualIPPoolIPv6
-	} else if effectivePoolAddrsIPv6 == "" && effectivePoolAddrs != "" {
-		effectivePoolAddrsIPv6 = generateIPv6PoolFromIPv4(effectivePoolAddrs)
-	}
-	effectiveLocalID := ptrToString(existing.LocalID)
-	if req.LocalID != nil {
-		effectiveLocalID = *req.LocalID
-	}
-	effectiveRemoteID := ptrToString(existing.RemoteID)
-	if req.RemoteID != nil {
-		effectiveRemoteID = *req.RemoteID
-	}
-	effectiveDNS := existing.PushDNS
-	if len(req.PushDNS) > 0 {
-		effectiveDNS = req.PushDNS
-	}
-	effectiveIKEProposals := existing.IKEProposals
-	if len(req.IKEProposals) > 0 {
-		effectiveIKEProposals = req.IKEProposals
-	}
-	effectiveESPProposals := existing.ESPProposals
-	if len(req.ESPProposals) > 0 {
-		effectiveESPProposals = req.ESPProposals
-	}
-	effectiveIKELifetime := ptrToString(existing.IKELifetime)
-	if req.IKELifetime != nil {
-		effectiveIKELifetime = *req.IKELifetime
-	}
-	effectiveESPLifetime := ptrToString(existing.ESPLifetime)
-	if req.ESPLifetime != nil {
-		effectiveESPLifetime = *req.ESPLifetime
-	}
-	effectiveDPDDelay := ptrToString(existing.DPDDelay)
-	if req.DPDDelay != nil {
-		effectiveDPDDelay = *req.DPDDelay
-	}
-	effectiveDPDTimeout := ptrToString(existing.DPDTimeout)
-	if req.DPDTimeout != nil {
-		effectiveDPDTimeout = *req.DPDTimeout
-	}
-	effectiveLocalAddrs := existing.LocalAddrs
-	if len(req.LocalAddrs) > 0 {
-		effectiveLocalAddrs = req.LocalAddrs
-	}
-	effectiveRemoteAddrs := existing.RemoteAddrs
-	if len(req.RemoteAddrs) > 0 {
-		effectiveRemoteAddrs = req.RemoteAddrs
-	}
-	effectiveLocalTS := existing.LocalTS
-	if len(req.LocalTS) > 0 {
-		effectiveLocalTS = req.LocalTS
-	}
-	effectiveRemoteTS := existing.RemoteTS
-	if len(req.RemoteTS) > 0 {
-		effectiveRemoteTS = req.RemoteTS
-	}
+	// Pointer/slice keep-existing rules + the IPv6-pool auto-derive live in
+	// services.ComputeEffectiveIPSecConfig. The effectiveX locals below are kept so
+	// the downstream sanity check + agent command remain untouched.
+	eff := services.ComputeEffectiveIPSecConfig(
+		services.IPSecUpdateInput{
+			VirtualIPPool:     req.VirtualIPPool,
+			VirtualIPPoolIPv6: req.VirtualIPPoolIPv6,
+			LocalID:           req.LocalID,
+			RemoteID:          req.RemoteID,
+			IKELifetime:       req.IKELifetime,
+			ESPLifetime:       req.ESPLifetime,
+			DPDDelay:          req.DPDDelay,
+			DPDTimeout:        req.DPDTimeout,
+			PushDNS:           req.PushDNS,
+			IKEProposals:      req.IKEProposals,
+			ESPProposals:      req.ESPProposals,
+			LocalAddrs:        req.LocalAddrs,
+			RemoteAddrs:       req.RemoteAddrs,
+			LocalTS:           req.LocalTS,
+			RemoteTS:          req.RemoteTS,
+		},
+		services.IPSecExistingConfig{
+			VirtualIPPool:     existing.VirtualIPPool,
+			VirtualIPPoolIPv6: existing.VirtualIPPoolIPv6,
+			LocalID:           existing.LocalID,
+			RemoteID:          existing.RemoteID,
+			IKELifetime:       existing.IKELifetime,
+			ESPLifetime:       existing.ESPLifetime,
+			DPDDelay:          existing.DPDDelay,
+			DPDTimeout:        existing.DPDTimeout,
+			PushDNS:           existing.PushDNS,
+			IKEProposals:      existing.IKEProposals,
+			ESPProposals:      existing.ESPProposals,
+			LocalAddrs:        existing.LocalAddrs,
+			RemoteAddrs:       existing.RemoteAddrs,
+			LocalTS:           existing.LocalTS,
+			RemoteTS:          existing.RemoteTS,
+		},
+	)
+	effectivePoolAddrs := eff.PoolAddrs
+	effectivePoolAddrsIPv6 := eff.PoolAddrsIPv6
+	effectiveLocalID := eff.LocalID
+	effectiveRemoteID := eff.RemoteID
+	effectiveDNS := eff.DNS
+	effectiveIKEProposals := eff.IKEProposals
+	effectiveESPProposals := eff.ESPProposals
+	effectiveIKELifetime := eff.IKELifetime
+	effectiveESPLifetime := eff.ESPLifetime
+	effectiveDPDDelay := eff.DPDDelay
+	effectiveDPDTimeout := eff.DPDTimeout
+	effectiveLocalAddrs := eff.LocalAddrs
+	effectiveRemoteAddrs := eff.RemoteAddrs
+	effectiveLocalTS := eff.LocalTS
+	effectiveRemoteTS := eff.RemoteTS
 
 	// Validate the EFFECTIVE (post-merge) config for IPSec sanity. Catches
 	// cases where UPDATE restores a previously-saved broken config (e.g. the
@@ -693,7 +675,7 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 		// auto-derivation when the column is empty.
 		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
 			startData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
-		} else if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+		} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
 			startData["pool_addrs_ipv6"] = ipv6Pool
 		}
 	}
@@ -975,7 +957,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		// detailed why; symmetrically applied here so restarts don't undo it).
 		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
 			restartData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
-		} else if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+		} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
 			restartData["pool_addrs_ipv6"] = ipv6Pool
 		}
 	}
@@ -1361,32 +1343,9 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 
 func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInterface, error) {
 	filter := &IPSecInterfaceFilter{Limit: 1}
-	db := g.dbManager.GetDB()
-
-	query := `
-		SELECT i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode,
-		       i.listen_port, i.local_id, i.remote_id, i.local_addrs, i.remote_addrs,
-		       i.virtual_ip_pool, i.virtual_ip_pool_ipv6, i.push_dns, i.push_routes,
-		       i.ike_version, i.ike_proposals, i.ike_lifetime, i.rekey_time, i.dpd_delay, i.dpd_timeout,
-		       i.fragmentation, i.mobike, i.encap, i.send_cert_request, i.send_cert,
-		       i.esp_proposals, i.esp_lifetime, i.local_ts, i.remote_ts, i.start_action, i.close_action,
-		       i.dpd_action, i.mode, i.replay_window, i.compress,
-		       i.auth_method, i.local_auth_method, i.remote_auth_method, i.local_cert_id, i.remote_cert_id,
-		       i.ca_id, i.psk_encrypted, i.local_key_encrypted, i.eap_identity, i.eap_method,
-		       COALESCE(i.eap_enabled, false) as eap_enabled,
-		       i.status, i.autostart, COALESCE(i.pq_safe, false) AS pq_safe,
-		       i.ppk_id, i.ppk_secret_encrypted, i.created_at, i.updated_at,
-		       i.overlay_provider_interface_id, i.overlay_provider_vpn_type, i.overlay_routing_policy,
-		       COALESCE(ca.name, '') as ca_name,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id), 0) as connection_count,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id AND c.is_connected = true), 0) as connected_count
-		FROM ipsec_interfaces i
-		LEFT JOIN ipsec_certificate_authorities ca ON i.ca_id = ca.id
-		WHERE i.id = $1
-	`
 
 	var iface IPSecInterface
-	err := db.QueryRowContext(ctx, query, id).Scan(
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetInterfaceRowByID(ctx, id).Scan(
 		&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType, &iface.InterfaceRole, &iface.InterfaceMode,
 		&iface.ListenPort, &iface.LocalID, &iface.RemoteID, pq.Array(&iface.LocalAddrs), pq.Array(&iface.RemoteAddrs),
 		&iface.VirtualIPPool, &iface.VirtualIPPoolIPv6, pq.Array(&iface.PushDNS), pq.Array(&iface.PushRoutes),
@@ -1411,10 +1370,7 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 }
 
 func (g *Gateway) getIPSecInterfaceByName(ctx context.Context, agentID, name string) (*IPSecInterface, error) {
-	db := g.dbManager.GetDB()
-	query := `SELECT id FROM ipsec_interfaces WHERE agent_id = $1 AND interface_name = $2`
-	var id int
-	err := db.QueryRowContext(ctx, query, agentID, name).Scan(&id)
+	id, err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetInterfaceIDByName(ctx, agentID, name)
 	if err != nil {
 		return nil, err
 	}
@@ -1431,7 +1387,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 	// shares the same PPK material at IKE_AUTH time.
 	var ppkID, ppkSecretEncrypted *string
 	if req.PQSafe {
-		id, secretHex, err := generateIPSecPPK()
+		id, secretHex, err := services.GenerateIPSecPPK()
 		if err != nil {
 			return nil, fmt.Errorf("generate PPK: %w", err)
 		}
@@ -1442,26 +1398,6 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 		ppkID = &id
 		ppkSecretEncrypted = &encrypted
 	}
-
-	query := `
-		INSERT INTO ipsec_interfaces (
-			agent_id, interface_name, interface_type, interface_role, interface_mode,
-			listen_port, local_id, remote_id, local_addrs, remote_addrs,
-			virtual_ip_pool, push_dns, push_routes,
-			ike_version, ike_proposals, ike_lifetime, dpd_delay, dpd_timeout,
-			esp_proposals, esp_lifetime, local_ts, remote_ts,
-			auth_method, ca_id, local_cert_id, psk_encrypted, eap_identity, eap_method,
-			status, autostart, address, mobike, encap, pq_safe, ppk_id, ppk_secret_encrypted
-		) VALUES (
-			$1, $2, $3, $4, $5,
-			$6, $7, $8, $9, $10,
-			$11, $12, $13,
-			$14, $15, $16, $17, $18,
-			$19, $20, $21, $22,
-			$23, $24, $25, $26, $27, $28,
-			$29, $30, $31, $32, $33, $34, $35, $36
-		) RETURNING id, created_at, updated_at
-	`
 
 	// Encrypt PSK if provided (reads go through decryptKeyMaterial, tolerant).
 	var pskEncrypted *string
@@ -1502,7 +1438,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 
 	var id int
 	var createdAt, updatedAt time.Time
-	err := db.QueryRowContext(ctx, query,
+	err := repository.NewIPSecSQL(db).InsertInterfaceRow(ctx,
 		req.AgentID, req.InterfaceName, req.InterfaceType, interfaceRole, interfaceMode,
 		req.ListenPort, req.LocalID, req.RemoteID, pq.Array(req.LocalAddrs), pq.Array(req.RemoteAddrs),
 		req.VirtualIPPool, pq.Array(req.PushDNS), pq.Array(req.PushRoutes),
@@ -1533,37 +1469,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateIPSecInterfaceRequest) (*IPSecInterface, error) {
 	db := g.dbManager.GetDB()
 
-	query := `
-		UPDATE ipsec_interfaces SET
-			listen_port = COALESCE($2, listen_port),
-			local_id = COALESCE($3, local_id),
-			remote_id = COALESCE($4, remote_id),
-			local_addrs = COALESCE($5, local_addrs),
-			remote_addrs = COALESCE($6, remote_addrs),
-			virtual_ip_pool = COALESCE($7, virtual_ip_pool),
-			virtual_ip_pool_ipv6 = COALESCE($25, virtual_ip_pool_ipv6),
-			push_dns = COALESCE($8, push_dns),
-			push_routes = COALESCE($9, push_routes),
-			ike_proposals = COALESCE($10, ike_proposals),
-			ike_lifetime = COALESCE($11, ike_lifetime),
-			dpd_delay = COALESCE($12, dpd_delay),
-			dpd_timeout = COALESCE($13, dpd_timeout),
-			esp_proposals = COALESCE($14, esp_proposals),
-			esp_lifetime = COALESCE($15, esp_lifetime),
-			local_ts = COALESCE($16, local_ts),
-			remote_ts = COALESCE($17, remote_ts),
-			autostart = COALESCE($18, autostart),
-			ca_id = COALESCE($19, ca_id),
-			local_cert_id = COALESCE($20, local_cert_id),
-			auth_method = COALESCE($21, auth_method),
-			eap_enabled = COALESCE($22, eap_enabled),
-			mobike = COALESCE($23, mobike),
-			encap = COALESCE($24, encap),
-			updated_at = NOW()
-		WHERE id = $1
-	`
-
-	_, err := db.ExecContext(ctx, query, id,
+	_, err := repository.NewIPSecSQL(db).UpdateInterfacePartial(ctx, id,
 		req.ListenPort, req.LocalID, req.RemoteID,
 		pq.Array(req.LocalAddrs), pq.Array(req.RemoteAddrs),
 		req.VirtualIPPool, pq.Array(req.PushDNS), pq.Array(req.PushRoutes),
@@ -1614,22 +1520,15 @@ func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, 
 		return
 	}
 
-	db := g.dbManager.GetDB()
+	netRepo := repository.NewNetworksSQL(g.dbManager.GetDB())
 	networkName := interfaceName + " VPN Net"
 	description := fmt.Sprintf("Auto-discovered from %s interface %s", vpnType, interfaceName)
 
 	// Check if network already exists for this CIDR
-	var existingID string
-	err := db.QueryRowContext(ctx,
-		"SELECT id FROM networks WHERE network_cidr = $1 LIMIT 1", subnetCIDR,
-	).Scan(&existingID)
-
+	existingID, err := netRepo.FindIDByCIDR(ctx, subnetCIDR)
 	if err == nil {
 		// Network exists - update it
-		_, err = db.ExecContext(ctx, `
-			UPDATE networks SET network_name = $1, description = $2, is_active = true, updated_at = NOW()
-			WHERE id = $3
-		`, networkName, description, existingID)
+		err = netRepo.UpdateVPNNetworkBasics(ctx, existingID, networkName, description)
 		if err != nil {
 			logger.Info("[%s] Failed to update VPN network for %s: %v", vpnType, interfaceName, err)
 		} else {
@@ -1637,10 +1536,7 @@ func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, 
 		}
 	} else {
 		// Network doesn't exist - create it
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO networks (network_name, network_cidr, network_type, description, is_active, discovered_by_agent)
-			VALUES ($1, $2, 'vpn_subnet', $3, true, $4)
-		`, networkName, subnetCIDR, description, agentID)
+		err = netRepo.InsertVPNNetwork(ctx, networkName, subnetCIDR, description, agentID)
 		if err != nil {
 			logger.Info("[%s] Failed to create VPN network for %s: %v", vpnType, interfaceName, err)
 		} else {
@@ -1650,29 +1546,24 @@ func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, 
 }
 
 func (g *Gateway) deleteIPSecInterface(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
-	// Delete connections first
-	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE interface_id = $1", id)
-	if err != nil {
+	// Delete connections first. Original handler logs but proceeds on
+	// failure (operator-visible semantics during interface removal).
+	if err := repo.DeleteConnectionsByInterfaceID(ctx, id); err != nil {
 		logger.Warning("Failed to delete connections for interface %d: %v", id, err)
 	}
 
 	// Delete interface
-	_, err = db.ExecContext(ctx, "DELETE FROM ipsec_interfaces WHERE id = $1", id)
-	return err
+	return repo.DeleteInterface(ctx, id)
 }
 
 func (g *Gateway) updateIPSecInterfaceStatus(ctx context.Context, id int, status string) error {
-	db := g.dbManager.GetDB()
-	_, err := db.ExecContext(ctx, "UPDATE ipsec_interfaces SET status = $2, updated_at = NOW() WHERE id = $1", id, status)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).SetInterfaceStatus(ctx, id, status)
 }
 
 func (g *Gateway) updateIPSecInterfaceAutostart(ctx context.Context, id int, enabled bool) error {
-	db := g.dbManager.GetDB()
-	_, err := db.ExecContext(ctx, "UPDATE ipsec_interfaces SET autostart = $2, updated_at = NOW() WHERE id = $1", id, enabled)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).SetInterfaceAutostart(ctx, id, enabled)
 }
 
 // ============================================================================
@@ -1728,17 +1619,13 @@ func convertIPSecInterfaceToResponse(iface IPSecInterface) IPSecInterfaceRespons
 // resolveIPSecCertPaths looks up certificate and CA names from the DB
 // and returns the file paths (e.g., ["my-cert.pem"]) for swanctl config.
 func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterface) (localCerts, caCerts []string) {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
 	// Resolve local certificate path from local_cert_id
 	if iface.LocalCertID != nil {
-		var certName string
-		err := db.QueryRowContext(ctx,
-			"SELECT common_name FROM ipsec_certificates WHERE id = $1",
-			*iface.LocalCertID,
-		).Scan(&certName)
+		certName, err := repo.GetCertificateCommonName(ctx, *iface.LocalCertID)
 		if err == nil && certName != "" {
-			localCerts = append(localCerts, sanitizeCertNameForPath(certName)+".pem")
+			localCerts = append(localCerts, services.SanitizeCertName(certName)+".pem")
 		} else if err != nil {
 			logger.Warning("Could not resolve cert name for local_cert_id=%d: %v", *iface.LocalCertID, err)
 		}
@@ -1746,41 +1633,15 @@ func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterfa
 
 	// Resolve CA certificate path from ca_id
 	if iface.CAID != nil {
-		var caName string
-		err := db.QueryRowContext(ctx,
-			"SELECT name FROM ipsec_certificate_authorities WHERE id = $1",
-			*iface.CAID,
-		).Scan(&caName)
+		caName, err := repo.GetCertificateAuthorityName(ctx, *iface.CAID)
 		if err == nil && caName != "" {
-			caCerts = append(caCerts, sanitizeCertNameForPath(caName)+".pem")
+			caCerts = append(caCerts, services.SanitizeCertName(caName)+".pem")
 		} else if err != nil {
 			logger.Warning("Could not resolve CA name for ca_id=%d: %v", *iface.CAID, err)
 		}
 	}
 
 	return localCerts, caCerts
-}
-
-// sanitizeCertNameForPath produces a safe filename component.
-func sanitizeCertNameForPath(name string) string {
-	safe := make([]byte, 0, len(name))
-	for _, c := range []byte(name) {
-		switch {
-		case c >= 'a' && c <= 'z',
-			c >= 'A' && c <= 'Z',
-			c >= '0' && c <= '9',
-			c == '-', c == '_', c == '.':
-			safe = append(safe, c)
-		case c == ' ':
-			safe = append(safe, '_')
-		default:
-			safe = append(safe, '_')
-		}
-	}
-	if len(safe) == 0 {
-		return "cert"
-	}
-	return string(safe)
 }
 
 // autoProvisonIPSecPKI creates a CA, issues a server certificate, deploys both
@@ -1875,34 +1736,21 @@ func buildSANsFromInterface(req *CreateIPSecInterfaceRequest) []string {
 
 // linkCertToInterface updates the interface's ca_id and optionally local_cert_id.
 func (g *Gateway) linkCertToInterface(ctx context.Context, interfaceID, caID, certID int) {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 	if certID > 0 {
-		_, err := db.ExecContext(ctx,
-			"UPDATE ipsec_interfaces SET ca_id = $1, local_cert_id = $2, updated_at = NOW() WHERE id = $3",
-			caID, certID, interfaceID,
-		)
-		if err != nil {
+		if err := repo.SetInterfaceCAAndCert(ctx, interfaceID, caID, certID); err != nil {
 			logger.Warning("Auto-PKI: failed to link ca_id=%d cert_id=%d to interface %d: %v", caID, certID, interfaceID, err)
 		}
 	} else {
-		_, err := db.ExecContext(ctx,
-			"UPDATE ipsec_interfaces SET ca_id = $1, updated_at = NOW() WHERE id = $2",
-			caID, interfaceID,
-		)
-		if err != nil {
+		if err := repo.SetInterfaceCA(ctx, interfaceID, caID); err != nil {
 			logger.Warning("Auto-PKI: failed to link ca_id=%d to interface %d: %v", caID, interfaceID, err)
 		}
 	}
 }
 
 func (g *Gateway) logIPSecControlEvent(agentID, interfaceName, action string, r *http.Request, success bool, details string) {
-	db := g.dbManager.GetDB()
-	query := `
-		INSERT INTO ipsec_control_events (agent_id, interface_name, action, success, details, user_agent, client_ip)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`
-	_, err := db.ExecContext(r.Context(), query,
-		agentID, interfaceName, action, success, details,
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).InsertControlEvent(
+		r.Context(), agentID, interfaceName, action, success, details,
 		r.UserAgent(), r.RemoteAddr,
 	)
 	if err != nil {
@@ -1920,11 +1768,7 @@ func (g *Gateway) resolveIPSecPoolDNS(ctx context.Context, pushDNS []string, age
 	// Load the agent's own DNS IP (where CoreDNS/dnsmasq runs)
 	var agentDNSIP string
 	if g.dbManager != nil {
-		var dnsPrimary sql.NullString
-		err := g.dbManager.GetDB().QueryRowContext(ctx,
-			`SELECT dns_ipv4_primary FROM agent_configurations WHERE agent_id = $1`,
-			agentID,
-		).Scan(&dnsPrimary)
+		dnsPrimary, err := repository.NewAgentSQL(g.dbManager.GetDB()).GetDNSIPv4Primary(ctx, agentID)
 		if err == nil && dnsPrimary.Valid && dnsPrimary.String != "" {
 			agentDNSIP = dnsPrimary.String
 		}
@@ -1998,248 +1842,16 @@ func (g *Gateway) resolveIPSecPoolDNSDomains(ctx context.Context) []string {
 	return nil
 }
 
-// generateIPv6PoolFromIPv4Ptr is a convenience wrapper for *string pointers.
 // resolveIPv6Pool returns the explicit IPv6 pool if provided, otherwise auto-generates from IPv4.
 func resolveIPv6Pool(explicitIPv6 *string, ipv4Pool *string) string {
 	if explicitIPv6 != nil && *explicitIPv6 != "" {
 		return *explicitIPv6
 	}
-	return generateIPv6PoolFromIPv4Ptr(ipv4Pool)
+	return services.GenerateIPv6PoolFromIPv4Ptr(ipv4Pool)
 }
 
-func generateIPv6PoolFromIPv4Ptr(ipv4Pool *string) string {
-	if ipv4Pool == nil || *ipv4Pool == "" {
-		return ""
-	}
-	return generateIPv6PoolFromIPv4(*ipv4Pool)
-}
-
-// generateIPv6PoolFromIPv4 auto-generates a ULA IPv6 pool from an IPv4 pool.
-// Maps IPv4 octets into a fd-prefixed ULA address for dual-stack VIP assignment.
-// Example: "10.100.126.0/24" -> "fd10:100:126::/112"
-// The /112 prefix gives 65534 addresses, matching typical IPv4 /24 pool capacity.
-func generateIPv6PoolFromIPv4(ipv4Pool string) string {
-	parts := strings.SplitN(ipv4Pool, "/", 2)
-	if len(parts) < 1 {
-		return ""
-	}
-	octets := strings.Split(parts[0], ".")
-	if len(octets) != 4 {
-		return ""
-	}
-	// Build ULA address: fd<octet1>:<octet2><octet3>:<octet4>::/<prefix>
-	// Use hex encoding for each octet to stay in valid IPv6 format
-	o1, _ := strconv.Atoi(octets[0])
-	o2, _ := strconv.Atoi(octets[1])
-	o3, _ := strconv.Atoi(octets[2])
-	return fmt.Sprintf("fd%02x:%02x%02x:%02x00::/112", o1, o2, o3, 0)
-}
-
-// ============================================================================
-// EAP User Management (for Windows IKEv2 EAP-MSCHAPv2 clients)
-// ============================================================================
-
-// getIPSecEAPUsers returns all enabled EAP users for a given interface.
-// Used internally by Start/Restart handlers to include credentials in agent commands.
-func (g *Gateway) getIPSecEAPUsers(ctx context.Context, interfaceID int) []IPSecEAPUser {
-	db := g.dbManager.GetDB()
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, interface_id, username, password_encrypted, enabled, created_at, updated_at
-		FROM ipsec_eap_users
-		WHERE interface_id = $1 AND enabled = true
-		ORDER BY username
-	`, interfaceID)
-	if err != nil {
-		logger.Warning("Failed to query EAP users for interface %d: %v", interfaceID, err)
-		return nil
-	}
-	defer rows.Close()
-
-	var users []IPSecEAPUser
-	for rows.Next() {
-		var u IPSecEAPUser
-		var pw EncryptedString
-		if err := rows.Scan(&u.ID, &u.InterfaceID, &u.Username, &pw, &u.Enabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
-			logger.Warning("Failed to scan EAP user row: %v", err)
-			continue
-		}
-		// password_encrypted decrypted transparently (tolerant of legacy plaintext)
-		u.PasswordEncrypted = pw.String()
-		users = append(users, u)
-	}
-	return users
-}
-
-// HandleListIPSecEAPUsers returns all EAP users for a given interface.
-// GET /api/v1/ipsec/interfaces/{id}/eap-users
-func (g *Gateway) HandleListIPSecEAPUsers(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	interfaceID, err := strconv.Atoi(vars["id"])
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
-		return
-	}
-
-	// Verify interface exists
-	_, err = g.getIPSecInterfaceByID(r.Context(), interfaceID)
-	if err == sql.ErrNoRows {
-		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
-		return
-	}
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
-		return
-	}
-
-	db := g.dbManager.GetDB()
-	rows, err := db.QueryContext(r.Context(), `
-		SELECT id, interface_id, username, enabled, created_at, updated_at
-		FROM ipsec_eap_users
-		WHERE interface_id = $1
-		ORDER BY username
-	`, interfaceID)
-	if err != nil {
-		logger.Error("Failed to list EAP users: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to list EAP users", nil)
-		return
-	}
-	defer rows.Close()
-
-	type eapUserResponse struct {
-		ID          int       `json:"id"`
-		InterfaceID int       `json:"interface_id"`
-		Username    string    `json:"username"`
-		Enabled     bool      `json:"enabled"`
-		CreatedAt   time.Time `json:"created_at"`
-		UpdatedAt   time.Time `json:"updated_at"`
-	}
-
-	var users []eapUserResponse
-	for rows.Next() {
-		var u eapUserResponse
-		if err := rows.Scan(&u.ID, &u.InterfaceID, &u.Username, &u.Enabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
-			logger.Warning("Failed to scan EAP user: %v", err)
-			continue
-		}
-		users = append(users, u)
-	}
-
-	if users == nil {
-		users = []eapUserResponse{}
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"users": users,
-		"total": len(users),
-	})
-}
-
-// HandleCreateIPSecEAPUser creates a new EAP user for a given interface.
-// POST /api/v1/ipsec/interfaces/{id}/eap-users
-func (g *Gateway) HandleCreateIPSecEAPUser(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	interfaceID, err := strconv.Atoi(vars["id"])
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
-		return
-	}
-
-	var req CreateIPSecEAPUserRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
-		return
-	}
-
-	// Validate
-	if req.Username == "" {
-		respondWithError(w, http.StatusBadRequest, "Username is required", nil)
-		return
-	}
-	if len(req.Password) < 6 {
-		respondWithError(w, http.StatusBadRequest, "Password must be at least 6 characters", nil)
-		return
-	}
-
-	// Verify interface exists
-	existing, err := g.getIPSecInterfaceByID(r.Context(), interfaceID)
-	if err == sql.ErrNoRows {
-		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
-		return
-	}
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
-		return
-	}
-
-	// Store password (EAP-MSCHAPv2 requires plaintext password for NTLM hash computation)
-	db := g.dbManager.GetDB()
-	var userID int
-	err = db.QueryRowContext(r.Context(), `
-		INSERT INTO ipsec_eap_users (interface_id, username, password_encrypted, enabled)
-		VALUES ($1, $2, $3, true)
-		RETURNING id
-	`, interfaceID, req.Username, EncryptedString(req.Password)).Scan(&userID)
-	if err != nil {
-		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
-			respondWithError(w, http.StatusConflict, fmt.Sprintf("User '%s' already exists for this interface", req.Username), nil)
-			return
-		}
-		logger.Error("Failed to create EAP user: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to create EAP user", nil)
-		return
-	}
-
-	logger.Info("Created EAP user '%s' (id=%d) for IPSec interface %s (id=%d)", req.Username, userID, existing.InterfaceName, interfaceID)
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	g.respondJSON(w, map[string]interface{}{
-		"id":           userID,
-		"interface_id": interfaceID,
-		"username":     req.Username,
-		"enabled":      true,
-		"message":      "EAP user created. Restart the interface to apply changes.",
-	})
-}
-
-// HandleDeleteIPSecEAPUser deletes an EAP user.
-// DELETE /api/v1/ipsec/eap-users/{id}
-func (g *Gateway) HandleDeleteIPSecEAPUser(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	userID, err := strconv.Atoi(vars["id"])
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid user ID", nil)
-		return
-	}
-
-	db := g.dbManager.GetDB()
-
-	// Check user exists and get interface info for logging
-	var username string
-	var interfaceID int
-	err = db.QueryRowContext(r.Context(),
-		"SELECT username, interface_id FROM ipsec_eap_users WHERE id = $1", userID,
-	).Scan(&username, &interfaceID)
-	if err == sql.ErrNoRows {
-		respondWithError(w, http.StatusNotFound, "EAP user not found", nil)
-		return
-	}
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve EAP user", nil)
-		return
-	}
-
-	_, err = db.ExecContext(r.Context(), "DELETE FROM ipsec_eap_users WHERE id = $1", userID)
-	if err != nil {
-		logger.Error("Failed to delete EAP user %d: %v", userID, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to delete EAP user", nil)
-		return
-	}
-
-	logger.Info("Deleted EAP user '%s' (id=%d) from interface %d", username, userID, interfaceID)
-	w.WriteHeader(http.StatusNoContent)
-}
+// generateIPv6PoolFromIPv4 + generateIPv6PoolFromIPv4Ptr moved to
+// internal/gateway/services.GenerateIPv6PoolFromIPv4(Ptr).
 
 // ============================================================================
 // SERVER-SIDE TRAFFIC SELECTOR NARROWING
@@ -2263,12 +1875,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 
 	// Query all connections for this interface that have bypass networks enabled.
 	// For each, compute per-identity local_ts overrides (CIDR complement).
-	rows, err := db.QueryContext(ctx, `
-		SELECT DISTINCT c.id, c.remote_id, c.remote_cert_id
-		FROM ipsec_connections c
-		WHERE c.interface_id = $1 AND c.remote_id IS NOT NULL AND c.remote_id != ''
-		  AND EXISTS (SELECT 1 FROM ipsec_bypass_networks bn WHERE bn.connection_id = c.id AND bn.enabled = true)
-	`, interfaceID)
+	rows, err := repository.NewIPSecSQL(db).QueryConnectionsWithBypassNetworksByInterfaceID(ctx, interfaceID)
 	if err != nil {
 		logger.Warning("Failed to query connections with bypass networks for interface %d: %v", interfaceID, err)
 		return nil
@@ -2296,10 +1903,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 	// Resolve the pool DNS servers for this interface so we can ensure they're always
 	// reachable through the tunnel, even if their subnets are configured as bypass networks.
 	var poolDNSServers []string
-	var ifacePushDNS []string
-	var ifaceAgentID string
-	var ifaceV6Pool sql.NullString
-	err = db.QueryRowContext(ctx, `SELECT COALESCE(push_dns, '{}'), COALESCE(agent_id, ''), virtual_ip_pool_ipv6 FROM ipsec_interfaces WHERE id = $1`, interfaceID).Scan(pq.Array(&ifacePushDNS), &ifaceAgentID, &ifaceV6Pool)
+	ifacePushDNS, ifaceAgentID, ifaceV6Pool, err := repository.NewIPSecSQL(db).GetInterfacePoolDNSAndAgent(ctx, interfaceID)
 	if err == nil {
 		poolDNSServers = g.resolveIPSecPoolDNS(ctx, ifacePushDNS, ifaceAgentID)
 	}
@@ -2348,7 +1952,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 		// IPv4 complement (existing behaviour)
 		var localTS []string
 		if len(v4Excludes) > 0 {
-			complementIPv4 := computeIPv4ComplementCIDRs(v4Excludes)
+			complementIPv4 := services.ComputeIPv4ComplementCIDRs(v4Excludes)
 			localTS = append(localTS, complementIPv4...)
 		} else {
 			localTS = append(localTS, "0.0.0.0/0")
@@ -2362,7 +1966,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 		// SA matches, instead of black-holing every v6 packet into a tunnel
 		// the server cannot route out.
 		if len(v6Excludes) > 0 {
-			complementIPv6 := subtractMultipleCIDRs("::/0", v6Excludes)
+			complementIPv6 := services.SubtractMultipleCIDRs("::/0", v6Excludes)
 			localTS = append(localTS, complementIPv6...)
 		} else if interfaceHasV6 {
 			localTS = append(localTS, "::/0")
@@ -2419,10 +2023,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 // extractCertSubjectDN loads a certificate by ID and returns its Subject DN in the
 // format strongSwan uses for identity matching (e.g., "O=Privycs, CN=name").
 func (g *Gateway) extractCertSubjectDN(ctx context.Context, certID int) string {
-	var certPEM string
-	err := g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT certificate_pem FROM ipsec_certificates WHERE id = $1`, certID,
-	).Scan(&certPEM)
+	certPEM, err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetCertificatePEM(ctx, certID)
 	if err != nil || certPEM == "" {
 		return ""
 	}
@@ -2508,7 +2109,7 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 		// rationale; this third copy exists for the autostart code path).
 		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
 			startData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
-		} else if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+		} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
 			startData["pool_addrs_ipv6"] = ipv6Pool
 		}
 	}

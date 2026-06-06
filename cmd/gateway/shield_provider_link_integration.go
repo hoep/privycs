@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -316,8 +317,7 @@ func (g *Gateway) activateWireGuardExitNamespace(ctx context.Context, exit *Exit
 
 	// Get interface ID for the peer
 	db := g.dbManager.GetDB()
-	var interfaceID int
-	err := db.QueryRowContext(ctx, `SELECT interface_id FROM wireguard_peers WHERE id = $1`, exit.ExitID).Scan(&interfaceID)
+	interfaceID, err := repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, exit.ExitID)
 	if err != nil {
 		return fmt.Errorf("failed to get interface ID for peer: %w", err)
 	}
@@ -347,8 +347,7 @@ func (g *Gateway) createShieldProviderLinkRecord(ctx context.Context, config Shi
 	db := g.dbManager.GetDB()
 
 	// Get next routing table number
-	var routingTableBase int
-	err := db.QueryRowContext(ctx, `SELECT get_next_routing_table_number()`).Scan(&routingTableBase)
+	routingTableBase, err := repository.NewShieldProviderLinkSQL(db).NextRoutingTableNumber(ctx)
 	if err != nil {
 		routingTableBase = 6000
 	}

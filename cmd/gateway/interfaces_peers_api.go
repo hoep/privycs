@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -15,6 +14,9 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -118,7 +120,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	// Check interface role for provider-specific validation
 	var interfaceRoleForValidation sql.NullString
-	_ = g.dbManager.GetDB().QueryRowContext(ctx, `SELECT interface_role FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRoleForValidation)
+	interfaceRoleForValidation, _ = repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceRoleRaw(ctx, interfaceID)
 	isVPNProvider := interfaceRoleForValidation.Valid && interfaceRoleForValidation.String == "overlay_providers"
 
 	if err := g.validateAddPeerRequest(&req, isVPNProvider); err != nil {
@@ -173,10 +175,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	// /etc/amnezia/amneziawg/ + awg-quick / awg syncconf; missing this
 	// flag caused peer.add to write to /etc/wireguard/ and the running
 	// awg interface never saw the new peer.
-	var parentObfEnabled bool
-	_ = g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
-		interfaceID).Scan(&parentObfEnabled)
+	parentObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, interfaceID)
 
 	wsPayload := g.buildWebSocketPayload(interfaceName, &req, allowedIPs)
 	wsPayload.ObfuscationEnabled = parentObfEnabled
@@ -196,7 +195,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	// Optimistically mark peer as in_config_file=true (will be confirmed by agent response)
 	// If agent command fails, response handler in websocket_special_handlers.go will revert this flag
-	_, err = g.dbManager.GetDB().ExecContext(ctx, `UPDATE wireguard_peers SET in_config_file = true WHERE id = $1`, peerID)
+	err = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetPeerInConfigFile(ctx, peerID, true)
 	if err != nil {
 		logger.Error("Failed to set in_config_file=true for peer %d: %v - will be corrected by WireGuard sync", peerID, err)
 	}
@@ -205,7 +204,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	// Check if interface is overlay_providers - if so, automatically activate namespace
 	var interfaceRole sql.NullString
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `SELECT interface_role FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
+	interfaceRole, err = repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceRoleRaw(ctx, interfaceID)
 	if err == nil && interfaceRole.Valid && interfaceRole.String == "overlay_providers" {
 		logger.Info("Interface %s has overlay_providers role - activating namespace for peer %d automatically", interfaceName, peerID)
 
@@ -342,13 +341,11 @@ func (g *Gateway) validateAddPeerRequest(req *AddPeerRequest, isVPNProvider bool
 		}
 	}
 
-	// Validate peer name doesn't contain problematic characters
+	// Validate peer name doesn't contain problematic characters (extracted to
+	// services; same plain error messages).
 	if req.PeerName != "" {
-		if strings.ContainsAny(req.PeerName, "<>\"'\\;&|`$(){}[]") {
-			return fmt.Errorf("peer_name contains invalid characters")
-		}
-		if placeholderPatterns.MatchString(req.PeerName) {
-			return fmt.Errorf("peer_name appears to be a placeholder - please provide a meaningful name")
+		if ve := services.ValidatePeerNameChars(req.PeerName); ve != nil {
+			return fmt.Errorf("%s", ve.Msg)
 		}
 	}
 
@@ -357,10 +354,7 @@ func (g *Gateway) validateAddPeerRequest(req *AddPeerRequest, isVPNProvider bool
 
 // getInterfaceAgentInfo retrieves agent ID and interface name for an interface
 func (g *Gateway) getInterfaceAgentInfo(ctx context.Context, interfaceID int) (string, string, error) {
-	var agentID, interfaceName string
-	query := `SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1`
-
-	err := g.dbManager.GetDB().QueryRowContext(ctx, query, interfaceID).Scan(&agentID, &interfaceName)
+	agentID, interfaceName, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceAgentAndName(ctx, interfaceID)
 	if err != nil {
 		return "", "", fmt.Errorf("interface not found")
 	}
@@ -386,19 +380,9 @@ func (g *Gateway) buildAllowedIPs(req *AddPeerRequest) []string {
 
 // insertPeerToDB inserts peer into database (ONLY gateway writes to DB)
 func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddPeerRequest, allowedIPs []string, privateKeyEncrypted, presharedKeyEncrypted string) (int, error) {
-	query := `
-		INSERT INTO wireguard_peers (
-			interface_id, peer_name, peer_type, public_key, private_key_encrypted, wg_interface_ip,
-			allowed_ips, server_networks, peer_networks, endpoint,
-			persistent_keepalive, preshared_key_encrypted, user_id,
-			provider_country_code, provider_city, overlay_autostart, routing_policy, expires_at, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW())
-		RETURNING id
-	`
-
 	// Check if this is an overlay_providers interface (VPN exit point)
 	var interfaceRole sql.NullString
-	_ = g.dbManager.GetDB().QueryRowContext(ctx, `SELECT interface_role FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
+	interfaceRole, _ = repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceRoleRaw(ctx, interfaceID)
 	isVPNProvider := interfaceRole.Valid && interfaceRole.String == "overlay_providers"
 
 	var allowedIPsStr string
@@ -423,9 +407,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		} else {
 			// Fallback: copy tunnel IP from existing peer in same interface (all VPN provider peers share same tunnel IP)
 			var existingTunnelIP sql.NullString
-			_ = g.dbManager.GetDB().QueryRowContext(ctx,
-				`SELECT wg_interface_ip FROM wireguard_peers WHERE interface_id = $1 AND wg_interface_ip IS NOT NULL AND wg_interface_ip != '' LIMIT 1`,
-				interfaceID).Scan(&existingTunnelIP)
+			_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).GetExistingTunnelIPRow(ctx, interfaceID).Scan(&existingTunnelIP)
 			if existingTunnelIP.Valid && existingTunnelIP.String != "" {
 				wgInterfaceIP = existingTunnelIP.String
 			} else {
@@ -523,7 +505,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 	}
 
 	var peerID int
-	err := g.dbManager.GetDB().QueryRowContext(ctx, query,
+	err := repository.NewWireGuardSQL(g.dbManager.GetDB()).InsertPeerReturningIDRow(ctx,
 		interfaceID,
 		req.PeerName,
 		req.PeerType,
@@ -559,10 +541,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 			if network == "" {
 				continue
 			}
-			_, err := g.dbManager.GetDB().ExecContext(ctx,
-				`INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority) VALUES ($1, $2, true, 100)
-				 ON CONFLICT (peer_id, network) DO NOTHING`,
-				peerID, network)
+			err := repository.NewWireGuardSQL(g.dbManager.GetDB()).InsertPeerBypassNetworkBasic(ctx, peerID, network)
 			if err != nil {
 				logger.Error("Failed to insert bypass network %s for peer %d: %v", network, peerID, err)
 			}
@@ -579,12 +558,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 			roundRobinInterval = req.RoundRobinInterval
 		}
 
-		_, err := g.dbManager.GetDB().ExecContext(ctx,
-			`INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, round_robin_region, round_robin_interval_seconds, enabled)
-			 VALUES ($1, $2, $3, $4, $5, true)
-			 ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-			 DO UPDATE SET routing_policy = EXCLUDED.routing_policy, round_robin_region = EXCLUDED.round_robin_region, round_robin_interval_seconds = EXCLUDED.round_robin_interval_seconds`,
-			interfaceID, peerID, req.RoutingPolicy, roundRobinRegion, roundRobinInterval)
+		err := repository.NewWireGuardSQL(g.dbManager.GetDB()).InsertPeerRoutingRuleOnCreate(ctx, interfaceID, peerID, req.RoutingPolicy, roundRobinRegion, roundRobinInterval)
 		if err != nil {
 			logger.Error("Failed to insert peer routing rule for peer %d: %v", peerID, err)
 		}
@@ -691,8 +665,7 @@ func (g *Gateway) waitForCommandCompletion(ctx context.Context, cmd *Command) er
 
 // rollbackPeerCreation deletes peer from DB if agent command failed
 func (g *Gateway) rollbackPeerCreation(ctx context.Context, peerID int) {
-	query := `DELETE FROM wireguard_peers WHERE id = $1`
-	_, err := g.dbManager.GetDB().ExecContext(ctx, query, peerID)
+	_, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).DeletePeer(ctx, peerID)
 	if err != nil {
 		logger.Error("Failed to rollback peer creation (peer_id=%d): %v", peerID, err)
 	} else {
@@ -739,15 +712,13 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get interface address (contains both IPv4 and IPv6)
-	var address string
-	err = g.dbManager.GetDB().QueryRowContext(r.Context(), `
-		SELECT address FROM wireguard_interfaces WHERE id = $1
-	`, interfaceID).Scan(&address)
-
+	wgRepo := repository.NewWireGuardSQL(g.dbManager.GetDB())
+	addressNull, err := wgRepo.GetInterfaceAddress(r.Context(), interfaceID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
+	address := addressNull.String
 
 	// Parse address - format: "10.100.110.254/24,fd42:42:42::1/64"
 	addresses := strings.Split(address, ",")
@@ -762,9 +733,7 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get all used IPs for this interface from allowed_ips column (populated by agent sync)
-	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), `
-		SELECT allowed_ips FROM wireguard_peers WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''
-	`, interfaceID)
+	rows, err := wgRepo.ListPeerAllowedIPsByInterfaceRows(r.Context(), interfaceID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return

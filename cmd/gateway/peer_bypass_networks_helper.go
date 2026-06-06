@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"database/sql"
-	"github.com/hoep/privycs/pkg/logger"
 	"strings"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -21,14 +23,7 @@ import (
 // GetPeerBypassNetworksCSV reads bypass networks from peer_bypass_networks table
 // and returns them as comma-separated string for Agent compatibility
 func GetPeerBypassNetworksCSV(ctx context.Context, db *sql.DB, peerID int) (string, error) {
-	query := `
-		SELECT network::text
-		FROM peer_bypass_networks
-		WHERE peer_id = $1 AND enabled = true
-		ORDER BY priority DESC, network ASC
-	`
-
-	rows, err := db.QueryContext(ctx, query, peerID)
+	rows, err := repository.NewPeerBypassNetworksSQL(db).ListEnabledNetworksRows(ctx, peerID)
 	if err != nil {
 		return "", err
 	}

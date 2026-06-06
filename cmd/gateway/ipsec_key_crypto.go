@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"database/sql"
-	"strings"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -24,12 +25,8 @@ import (
 // (no agent rollout).
 //
 // decryptIPSecKey is tolerant of not-yet-migrated rows: a value that still
-// looks like PEM is passed through unchanged, so the code can go live before
-// the in-place data migration has run.
-
-func ipsecLooksLikePEM(s string) bool {
-	return strings.HasPrefix(strings.TrimSpace(s), "-----BEGIN")
-}
+// looks like PEM (services.LooksLikePEM) is passed through unchanged, so the
+// code can go live before the in-place data migration has run.
 
 // encryptIPSecKey envelopes a plaintext PEM key for the given agent. Empty
 // input (PSK-only interfaces have no key) stays empty.
@@ -47,7 +44,7 @@ func (g *Gateway) decryptIPSecKey(agentID, stored string) (string, error) {
 	if stored == "" {
 		return "", nil
 	}
-	if ipsecLooksLikePEM(stored) {
+	if services.LooksLikePEM(stored) {
 		return stored, nil
 	}
 	if agentID == "" {
@@ -74,8 +71,7 @@ func (g *Gateway) reEncryptIPSecKey(srcAgentID, targetAgentID, stored string) (s
 func (g *Gateway) ipsecAgentIDForCA(ctx context.Context, db *sql.DB, caID int) string {
 	var agentID string
 	if db != nil {
-		_ = db.QueryRowContext(ctx,
-			`SELECT agent_id FROM ipsec_certificate_authorities WHERE id = $1`, caID).Scan(&agentID)
+		_ = repository.NewIPSecSQL(db).GetCAAgentIDRow(ctx, caID).Scan(&agentID)
 	}
 	return agentID
 }
@@ -96,8 +92,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 	}
 
 	caCount := 0
-	if rows, err := db.QueryContext(ctx,
-		`SELECT id, agent_id, COALESCE(ca_key_encrypted, '') FROM ipsec_certificate_authorities`); err == nil {
+	if rows, err := repository.NewIPSecSQL(db).ListCAEncryptedKeysRows(ctx); err == nil {
 		var list []row
 		for rows.Next() {
 			var x row
@@ -107,7 +102,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 		}
 		_ = rows.Close()
 		for _, x := range list {
-			if x.key == "" || !ipsecLooksLikePEM(x.key) {
+			if x.key == "" || !services.LooksLikePEM(x.key) {
 				continue
 			}
 			enc, e := g.encryptIPSecKey(x.agent, x.key)
@@ -115,18 +110,14 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 				logger.Warning("[IPSecKeyMigrate] CA %d (agent %s) encrypt skipped: %v", x.id, x.agent, e)
 				continue
 			}
-			if _, e := db.ExecContext(ctx,
-				`UPDATE ipsec_certificate_authorities SET ca_key_encrypted = $1 WHERE id = $2`, enc, x.id); e == nil {
+			if e := repository.NewIPSecSQL(db).SetCAEncryptedKey(ctx, enc, x.id); e == nil {
 				caCount++
 			}
 		}
 	}
 
 	certCount := 0
-	if rows, err := db.QueryContext(ctx, `
-		SELECT c.id, ca.agent_id, COALESCE(c.private_key_encrypted, '')
-		FROM ipsec_certificates c
-		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id`); err == nil {
+	if rows, err := repository.NewIPSecSQL(db).ListCertEncryptedKeysRows(ctx); err == nil {
 		var list []row
 		for rows.Next() {
 			var x row
@@ -136,7 +127,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 		}
 		_ = rows.Close()
 		for _, x := range list {
-			if x.key == "" || !ipsecLooksLikePEM(x.key) {
+			if x.key == "" || !services.LooksLikePEM(x.key) {
 				continue
 			}
 			enc, e := g.encryptIPSecKey(x.agent, x.key)
@@ -144,8 +135,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 				logger.Warning("[IPSecKeyMigrate] cert %d (agent %s) encrypt skipped: %v", x.id, x.agent, e)
 				continue
 			}
-			if _, e := db.ExecContext(ctx,
-				`UPDATE ipsec_certificates SET private_key_encrypted = $1 WHERE id = $2`, enc, x.id); e == nil {
+			if e := repository.NewIPSecSQL(db).SetCertificateEncryptedPrivateKey(ctx, x.id, enc); e == nil {
 				certCount++
 			}
 		}

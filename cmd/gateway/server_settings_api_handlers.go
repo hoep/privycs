@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
@@ -54,16 +55,6 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 
 	settings := &ServerSettings{}
 
-	query := `
-		SELECT id, system_hostname, system_timezone, system_log_level,
-		       network_primary_dns, network_secondary_dns, network_default_gateway,
-		       security_firewall_enabled, security_auto_updates, security_ssh_key_auth,
-		       backup_automatic_backups, backup_retention, backup_location,
-		       updated_at
-		FROM server_settings
-		WHERE id = 1
-	`
-
 	var systemHostname, systemTimezone, systemLogLevel sql.NullString
 	var networkPrimaryDNS, networkSecondaryDNS, networkDefaultGateway sql.NullString
 	var securityFirewallEnabled, securityAutoUpdates, securitySSHKeyAuth sql.NullBool
@@ -71,7 +62,7 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 	var backupRetention, backupLocation sql.NullString
 	var updatedAt sql.NullTime
 
-	err := h.db.QueryRowContext(r.Context(), query).Scan(
+	err := repository.NewServerSettingsSQL(h.db).GetServerSettingsRow(r.Context()).Scan(
 		&settings.ID, &systemHostname, &systemTimezone, &systemLogLevel,
 		&networkPrimaryDNS, &networkSecondaryDNS, &networkDefaultGateway,
 		&securityFirewallEnabled, &securityAutoUpdates, &securitySSHKeyAuth,

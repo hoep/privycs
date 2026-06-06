@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
@@ -124,8 +125,7 @@ func (h *HealthMonitor) getEffectiveConfig(ctx context.Context) HealthMonitorCon
 
 	// Get admin users' thresholds (for system-wide alerts, we use first admin's config)
 	db := h.getDB()
-	var adminUserID string
-	err := db.QueryRowContext(ctx, `SELECT id FROM users WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1`).Scan(&adminUserID)
+	adminUserID, err := repository.NewUserSQL(db).GetOldestAdminID(ctx)
 	if err != nil {
 		return h.config
 	}
@@ -337,12 +337,7 @@ func (h *HealthMonitor) checkCertificates() {
 	// Query certificates from ssl_configurations table
 	// Uses is_active (not ssl_enabled) and certificate_path to check for valid certs.
 	// The table has no ssl_expiry_date column — expiry is tracked via renewal_threshold.
-	rows, err := db.QueryContext(ctx, `
-		SELECT domain, updated_at
-		FROM ssl_configurations
-		WHERE is_active = true
-		AND certificate_path IS NOT NULL
-	`)
+	rows, err := repository.NewSSLHealthSQL(db).ListActiveCertsRows(ctx)
 	if err != nil {
 		logger.Error("Failed to query SSL certificates: %v", err)
 		return
@@ -394,8 +389,7 @@ func (h *HealthMonitor) shouldSuppressFlapping(sourceID, sourceType, eventType s
 
 	// Get admin user ID for threshold lookup
 	db := h.getDB()
-	var adminUserID string
-	err := db.QueryRowContext(ctx, `SELECT id FROM users WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1`).Scan(&adminUserID)
+	adminUserID, err := repository.NewUserSQL(db).GetOldestAdminID(ctx)
 	if err != nil {
 		// No admin user found or DB error - don't suppress
 		return false

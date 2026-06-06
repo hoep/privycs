@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -189,16 +190,8 @@ func (m *PolicyRoutingManager) UpdateRoutingPolicyForInterface(
 	interfaceID int,
 	selectedPeerID int,
 ) error {
-	db := m.getDB()
-
 	// Get interface details
-	var interfaceName string
-	err := db.QueryRowContext(ctx, `
-		SELECT interface_name
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&interfaceName)
-
+	interfaceName, err := repository.NewWireGuardSQL(m.getDB()).GetInterfaceName(ctx, interfaceID)
 	if err != nil {
 		return fmt.Errorf("failed to get interface: %w", err)
 	}

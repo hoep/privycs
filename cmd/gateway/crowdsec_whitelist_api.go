@@ -3,14 +3,16 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
-	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
-	"github.com/hoep/privycs/pkg/security"
 )
 
 // ============================================================================
@@ -30,8 +32,8 @@ func (g *Gateway) handleGetWhitelistEntries(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
-	entries, err := repo.GetAllEntries(r.Context(), agentID)
+	svc := services.NewWhitelistService(repository.NewWhitelistRepository(g.dbManager.GetDB))
+	entries, err := svc.GetEntries(r.Context(), agentID)
 	if err != nil {
 		logger.Error("Failed to get whitelist entries for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
@@ -61,40 +63,20 @@ func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Validate CIDR notation
-	isIP, isCIDR, err := security.ValidateIPOrCIDR(req.CIDRNotation)
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid IP/CIDR", err)
-		return
-	}
-
-	// Determine whitelist type
-	whitelistType := "cidr"
-	if isIP {
-		whitelistType = "ip"
-	}
-
 	// Get username from request
 	username := r.Header.Get("X-User-Email")
 	if username == "" {
 		username = "admin"
 	}
 
-	// Create entry
-	entry := &WhitelistEntry{
-		AgentID:       agentID,
-		IPAddress:     req.CIDRNotation,
-		CIDRNotation:  req.CIDRNotation,
-		WhitelistType: whitelistType,
-		Reason:        &req.Reason,
-		CreatedBy:     &username,
-		CreatedAt:     time.Now(),
-		IsActive:      true,
-	}
-
-	// Store in database
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
-	if err := repo.CreateEntry(r.Context(), entry); err != nil {
+	svc := services.NewWhitelistService(repository.NewWhitelistRepository(g.dbManager.GetDB))
+	entry, isCIDR, err := svc.CreateEntry(r.Context(), agentID, username, req.CIDRNotation, req.Reason)
+	if err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			respondWithError(w, http.StatusBadRequest, ve.Msg, ve.Err)
+			return
+		}
 		logger.Error("Failed to create whitelist entry for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create whitelist entry", nil)
 		return
@@ -136,34 +118,14 @@ func (g *Gateway) handleUpdateWhitelistEntry(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Validate CIDR notation
-	isIP, _, err := security.ValidateIPOrCIDR(req.CIDRNotation)
+	svc := services.NewWhitelistService(repository.NewWhitelistRepository(g.dbManager.GetDB))
+	entry, err := svc.UpdateEntry(r.Context(), entryID, agentID, req.CIDRNotation, req.Reason)
 	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid IP/CIDR", err)
-		return
-	}
-
-	// Determine whitelist type
-	whitelistType := "cidr"
-	if isIP {
-		whitelistType = "ip"
-	}
-
-	// Update entry
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
-	updatedAt := time.Now()
-	entry := &WhitelistEntry{
-		ID:            entryID,
-		AgentID:       agentID,
-		IPAddress:     req.CIDRNotation,
-		CIDRNotation:  req.CIDRNotation,
-		WhitelistType: whitelistType,
-		Reason:        &req.Reason,
-		UpdatedAt:     &updatedAt,
-		IsActive:      true,
-	}
-
-	if err := repo.UpdateEntry(r.Context(), entry); err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			respondWithError(w, http.StatusBadRequest, ve.Msg, ve.Err)
+			return
+		}
 		logger.Error("Failed to update whitelist entry %d for agent %s: %v", entryID, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update whitelist entry", nil)
 		return
@@ -199,8 +161,8 @@ func (g *Gateway) handleDeleteWhitelistEntry(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Delete from database
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
-	if err := repo.DeleteEntryByID(r.Context(), entryID, agentID); err != nil {
+	svc := services.NewWhitelistService(repository.NewWhitelistRepository(g.dbManager.GetDB))
+	if err := svc.DeleteEntry(r.Context(), entryID, agentID); err != nil {
 		logger.Error("Failed to delete whitelist entry %d for agent %s: %v", entryID, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete whitelist entry", nil)
 		return
@@ -266,7 +228,7 @@ func sendWhitelistSyncCommand(ctx context.Context, g *Gateway, agentID string) {
 	logger.Info("[WHITELIST] Remote agent detected (%s) - sending WebSocket command", agentID)
 
 	// Get all active entries for this agent
-	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	repo := repository.NewWhitelistRepository(g.dbManager.GetDB)
 	entries, err := repo.GetAllEntries(ctx, agentID)
 	if err != nil {
 		logger.Error("Failed to get whitelist entries for sync: %v", err)

@@ -1,0 +1,1540 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	gwservices "github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/internal/overlay-service/application/services"
+	"github.com/hoep/privycs/internal/overlay-service/domain/entities"
+	"github.com/hoep/privycs/internal/overlay-service/infrastructure/persistence"
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// OpenVPN overlay EXIT API handlers -- split out of
+// openvpn_overlay_api_handlers.go for cohesion. Pure same-package
+// relocation, no logic change.
+
+// ============================================================================
+// OpenVPN Overlay Exit API Handlers
+// ============================================================================
+
+// OpenVPNOverlayExitRequest represents an exit creation/update request
+type OpenVPNOverlayExitRequest struct {
+	ProviderID     int     `json:"provider_id"`
+	ExitName       string  `json:"exit_name"`
+	Description    string  `json:"description,omitempty"`
+	ServerHostname string  `json:"server_hostname"`
+	RemoteHost     string  `json:"remote_host,omitempty"` // Alternative field name from frontend
+	ServerIP       string  `json:"server_ip,omitempty"`
+	Port           int     `json:"port"`
+	RemotePort     int     `json:"remote_port,omitempty"` // Alternative field name from frontend
+	Protocol       string  `json:"protocol"`              // udp, tcp
+	Cipher         string  `json:"cipher,omitempty"`
+	Auth           string  `json:"auth,omitempty"`
+	CountryCode    string  `json:"country_code,omitempty"`
+	CountryName    string  `json:"country_name,omitempty"`
+	City           string  `json:"city,omitempty"`
+	Region         string  `json:"region,omitempty"`
+	Latitude       float64 `json:"latitude,omitempty"`
+	Longitude      float64 `json:"longitude,omitempty"`
+	Weight         int     `json:"weight"`
+	Autostart      bool    `json:"autostart"`
+	ExtraConfig    string  `json:"extra_config,omitempty"`
+	// Per-exit authentication (overrides provider auth if set)
+	AuthUsername string `json:"auth_username,omitempty"`
+	AuthPassword string `json:"auth_password,omitempty"`
+}
+
+// HandleListOpenVPNOverlayExits lists all exits for a provider
+func (g *Gateway) HandleListOpenVPNOverlayExits(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	providerID, err := strconv.Atoi(vars["provider_id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
+		return
+	}
+
+	// Optional filters
+	countryCode := r.URL.Query().Get("country")
+	activeOnly := r.URL.Query().Get("active") == "true"
+	healthyOnly := r.URL.Query().Get("healthy") == "true"
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	repo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
+	var exits []*entities.OpenVPNOverlayExit
+
+	if healthyOnly {
+		exits, err = repo.GetHealthy(ctx, providerID)
+	} else if activeOnly {
+		exits, err = repo.GetActive(ctx, providerID)
+	} else if countryCode != "" {
+		exits, err = repo.GetByCountry(ctx, providerID, countryCode)
+	} else {
+		exits, err = repo.GetByProviderID(ctx, providerID)
+	}
+
+	if err != nil {
+		logger.Error("Failed to list OpenVPN overlay exits: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list exits", nil)
+		return
+	}
+
+	// Look up provider name and associated interface name
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+	provider, providerErr := providerRepo.GetByID(ctx, providerID)
+	var providerName, interfaceName string
+	if providerErr == nil && provider != nil {
+		providerName = provider.Name
+		// Try to find the associated interface (interface name is typically provider name without " Provider" suffix)
+		interfaceName = g.lookupProviderInterfaceName(ctx, provider.Name)
+	}
+
+	response := make([]map[string]interface{}, 0, len(exits))
+	for _, e := range exits {
+		exitResp := g.formatExitResponse(e)
+		// Add provider_name and interface_name to each exit
+		exitResp["provider_name"] = providerName
+		exitResp["interface_name"] = interfaceName
+		response = append(response, exitResp)
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"exits": response,
+		"total": len(exits),
+	})
+}
+
+// HandleGetOpenVPNOverlayExit retrieves a single exit
+func (g *Gateway) HandleGetOpenVPNOverlayExit(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	exitID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	repo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
+	exit, err := repo.GetByID(ctx, exitID)
+	if err != nil {
+		if err.Error() == "exit not found" {
+			respondWithError(w, http.StatusNotFound, "Exit not found", nil)
+			return
+		}
+		logger.Error("Failed to get OpenVPN overlay exit: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get exit", nil)
+		return
+	}
+
+	// Look up provider name and associated interface name
+	exitResp := g.formatExitResponse(exit)
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+	provider, providerErr := providerRepo.GetByID(ctx, exit.ProviderID)
+	if providerErr == nil && provider != nil {
+		exitResp["provider_name"] = provider.Name
+		exitResp["interface_name"] = g.lookupProviderInterfaceName(ctx, provider.Name)
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"exit": exitResp,
+	})
+}
+
+// HandleCreateOpenVPNOverlayExit creates a new exit
+func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.Request) {
+	var req OpenVPNOverlayExitRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+
+	// Support both field name conventions (server_hostname OR remote_host)
+	serverHostname := req.ServerHostname
+	if serverHostname == "" {
+		serverHostname = req.RemoteHost
+	}
+
+	if req.ProviderID <= 0 || req.ExitName == "" || serverHostname == "" {
+		respondWithError(w, http.StatusBadRequest, "provider_id, exit_name, and server_hostname (or remote_host) are required", nil)
+		return
+	}
+
+	// Exit-name validation (namespace-safe charset + placeholder + alphanumeric;
+	// exit names feed ns-ovpn-{exit_name}) extracted to services; messages
+	// unchanged. Emptiness is covered by the combined required check above.
+	if ve := gwservices.ValidateOpenVPNExitName(req.ExitName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// Set default port and protocol (support both port and remote_port)
+	port := req.Port
+	if port == 0 {
+		port = req.RemotePort
+	}
+	if port == 0 {
+		port = 1194
+	}
+	protocol := req.Protocol
+	if protocol == "" {
+		protocol = "udp"
+	}
+
+	// Create exit entity
+	exit, err := entities.NewOpenVPNOverlayExit(req.ProviderID, req.ExitName, serverHostname, port, protocol)
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Validation failed", err)
+		return
+	}
+
+	// Set optional fields
+	if req.Description != "" {
+		exit.SetDescription(req.Description)
+	}
+	if req.ServerIP != "" {
+		if err := exit.SetServerIP(req.ServerIP); err != nil {
+			respondWithError(w, http.StatusBadRequest, "Invalid server_ip", err)
+			return
+		}
+	}
+	if req.Cipher != "" || req.Auth != "" {
+		cipher := &req.Cipher
+		auth := &req.Auth
+		if req.Cipher == "" {
+			cipher = nil
+		}
+		if req.Auth == "" {
+			auth = nil
+		}
+		exit.SetOverrides(cipher, auth)
+	}
+	if req.CountryCode != "" {
+		if err := exit.SetGeoLocation(req.CountryCode, req.CountryName, req.City, req.Region, req.Latitude, req.Longitude); err != nil {
+			respondWithError(w, http.StatusBadRequest, "Invalid geo location", err)
+			return
+		}
+	}
+	if req.Weight > 0 {
+		if err := exit.SetWeight(req.Weight); err != nil {
+			respondWithError(w, http.StatusBadRequest, "Invalid weight", err)
+			return
+		}
+	}
+	exit.Autostart = req.Autostart
+
+	// Handle per-exit authentication credentials
+	if req.AuthUsername != "" {
+		exit.AuthUsername = &req.AuthUsername
+	}
+	if req.AuthPassword != "" {
+		// Encrypt the password before storing using AgentKeyManager
+		encryptedPassword, err := g.agentKeyManager.EncryptKey(req.AuthPassword)
+		if err != nil {
+			logger.Error("Failed to encrypt exit auth password: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt credentials", nil)
+			return
+		}
+		exit.AuthPasswordEncrypted = &encryptedPassword
+	}
+
+	// Handle extra config
+	if req.ExtraConfig != "" {
+		exit.ExtraConfig = &req.ExtraConfig
+	}
+
+	// Auto-resolve interface_id from provider's agent -> overlay_providers interface
+	var interfaceID *int
+	err = repository.NewOverlayRoutingSQL(g.dbManager.GetDB()).GetProviderOverlayInterfaceIDRow(ctx, req.ProviderID).Scan(&interfaceID)
+	if err == nil && interfaceID != nil {
+		exit.InterfaceID = interfaceID
+	}
+
+	// Create exit
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
+	manager := services.NewOpenVPNOverlayManager(providerRepo, exitRepo)
+
+	if err := manager.CreateExit(ctx, exit); err != nil {
+		logger.Error("Failed to create OpenVPN overlay exit: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create exit", err)
+		return
+	}
+
+	logger.Info("Created OpenVPN overlay exit '%s' for provider %d", req.ExitName, req.ProviderID)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": fmt.Sprintf("Exit '%s' created successfully", req.ExitName),
+		"id":      exit.ID,
+	})
+}
+
+// HandleUpdateOpenVPNOverlayExit updates an existing exit
+func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	exitID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
+		return
+	}
+
+	var req OpenVPNOverlayExitRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	repo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
+	exit, err := repo.GetByID(ctx, exitID)
+	if err != nil {
+		if err.Error() == "exit not found" {
+			respondWithError(w, http.StatusNotFound, "Exit not found", nil)
+			return
+		}
+		respondWithError(w, http.StatusInternalServerError, "Failed to get exit", nil)
+		return
+	}
+
+	// CRITICAL: Detect if exit_name is being changed - requires full rename flow via agent
+	// Simply changing exit_name in DB causes inconsistency with namespace/config on system
+	if req.ExitName != "" && req.ExitName != exit.ExitName {
+		logger.Info("Exit name change detected for exit %d: '%s' -> '%s', redirecting to rename flow", exitID, exit.ExitName, req.ExitName)
+
+		// Create rename request and call rename handler logic
+		renameReq := RenameOpenVPNExitRequest{NewExitName: req.ExitName}
+
+		// Get provider for agent info
+		providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+		provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+		if err != nil {
+			respondWithError(w, http.StatusNotFound, "Provider not found", nil)
+			return
+		}
+
+		// Get agent connection
+		agent := g.GetAgentByID(provider.AgentID)
+		if agent == nil {
+			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename exit (name change requires agent)", nil)
+			return
+		}
+
+		// Check if new name already exists for this provider
+		_, err = repo.GetByProviderAndName(ctx, exit.ProviderID, renameReq.NewExitName)
+		if err == nil {
+			respondWithError(w, http.StatusConflict, "An exit with this name already exists for this provider", nil)
+			return
+		}
+
+		// Generate OpenVPN configuration for new exit name
+		configContent := g.generateOpenVPNOverlayConfig(exit, provider)
+
+		// Prepare auth content
+		var authContent string
+		authUsername := ""
+		authPassword := ""
+
+		if exit.AuthUsername != nil && *exit.AuthUsername != "" &&
+			exit.AuthPasswordEncrypted != nil && *exit.AuthPasswordEncrypted != "" {
+			authUsername = *exit.AuthUsername
+			decryptedPwd, err := g.agentKeyManager.decryptKey(*exit.AuthPasswordEncrypted)
+			if err == nil {
+				authPassword = decryptedPwd
+			}
+		} else if provider.AuthUsername != nil && *provider.AuthUsername != "" &&
+			provider.AuthPasswordEncrypted != nil && *provider.AuthPasswordEncrypted != "" {
+			authUsername = *provider.AuthUsername
+			decryptedPwd, err := g.agentKeyManager.decryptKey(*provider.AuthPasswordEncrypted)
+			if err == nil {
+				authPassword = decryptedPwd
+			}
+		}
+
+		if authUsername != "" && authPassword != "" {
+			authContent = authUsername + "\n" + authPassword + "\n"
+		}
+
+		oldExitName := exit.ExitName
+
+		// Send rename command to agent
+		commandMsg := GatewayMessage{
+			Type:      "command",
+			AgentID:   provider.AgentID,
+			Timestamp: time.Now(),
+			Data: map[string]interface{}{
+				"command": "ovpn_overlay_rename",
+				"arguments": map[string]interface{}{
+					"exit_id":        exit.ID,
+					"old_exit_name":  oldExitName,
+					"new_exit_name":  renameReq.NewExitName,
+					"provider_id":    exit.ProviderID,
+					"config_content": configContent,
+					"auth_content":   authContent,
+					"autostart":      exit.Autostart,
+					"use_dco":        provider.UseDCO,
+					"vpn_endpoint":   fmt.Sprintf("%s:%d", exit.ServerHostname, exit.Port),
+				},
+			},
+			RequestID: fmt.Sprintf("rename-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
+		}
+
+		response, err := g.sendCommandWithTimeout(agent, commandMsg, 45*time.Second)
+		if err != nil {
+			logger.Error("Failed to communicate with agent for rename: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
+			return
+		}
+
+		success, _ := response.Data["success"].(bool)
+		if !success {
+			errorMsg, _ := response.Data["error"].(string)
+			if strings.Contains(errorMsg, "namespace") && strings.Contains(errorMsg, "not") {
+				logger.Info("Exit %d has no namespace to rename (inactive), proceeding with DB update only", exitID)
+			} else {
+				logger.Error("Agent rename failed: %s", errorMsg)
+				respondWithError(w, http.StatusInternalServerError, "Rename failed: "+errorMsg, nil)
+				return
+			}
+		} else {
+			logger.Info("Agent successfully renamed namespace for exit %d", exitID)
+		}
+
+		// Update database with new name and namespace
+		newNamespace := fmt.Sprintf("ns-%s", renameReq.NewExitName)
+		exit.ExitName = renameReq.NewExitName
+		exit.NetworkNamespace = &newNamespace
+
+		if err := repo.Update(ctx, exit); err != nil {
+			logger.Error("Failed to update exit in database after successful rename: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "Agent rename succeeded but database update failed", nil)
+			return
+		}
+
+		logger.Info("Successfully renamed OpenVPN exit %d from '%s' to '%s' via update endpoint", exitID, oldExitName, renameReq.NewExitName)
+
+		g.respondJSON(w, map[string]interface{}{
+			"success":       true,
+			"message":       fmt.Sprintf("Exit renamed from '%s' to '%s'", oldExitName, renameReq.NewExitName),
+			"exit_id":       exitID,
+			"old_exit_name": oldExitName,
+			"new_exit_name": renameReq.NewExitName,
+			"namespace":     newNamespace,
+		})
+		return
+	}
+
+	// Update fields (exit_name unchanged or not provided)
+	if req.Description != "" {
+		exit.SetDescription(req.Description)
+	}
+	// Support both field name conventions (server_hostname OR remote_host)
+	if req.ServerHostname != "" {
+		exit.ServerHostname = req.ServerHostname
+	} else if req.RemoteHost != "" {
+		exit.ServerHostname = req.RemoteHost
+	}
+	if req.ServerIP != "" {
+		if err := exit.SetServerIP(req.ServerIP); err != nil {
+			respondWithError(w, http.StatusBadRequest, "Invalid server_ip", err)
+			return
+		}
+	}
+	// Support both field name conventions (port OR remote_port)
+	if req.Port > 0 {
+		exit.Port = req.Port
+	} else if req.RemotePort > 0 {
+		exit.Port = req.RemotePort
+	}
+	if req.Protocol != "" {
+		exit.Protocol = req.Protocol
+	}
+	if req.CountryCode != "" {
+		if err := exit.SetGeoLocation(req.CountryCode, req.CountryName, req.City, req.Region, req.Latitude, req.Longitude); err != nil {
+			respondWithError(w, http.StatusBadRequest, "Invalid geo location", err)
+			return
+		}
+	}
+	if req.Weight > 0 {
+		if err := exit.SetWeight(req.Weight); err != nil {
+			respondWithError(w, http.StatusBadRequest, "Invalid weight", err)
+			return
+		}
+	}
+	exit.Autostart = req.Autostart
+
+	// Handle per-exit authentication credentials
+	if req.AuthUsername != "" {
+		exit.AuthUsername = &req.AuthUsername
+	}
+	if req.AuthPassword != "" {
+		// Encrypt the password before storing using AgentKeyManager
+		encryptedPassword, err := g.agentKeyManager.EncryptKey(req.AuthPassword)
+		if err != nil {
+			logger.Error("Failed to encrypt exit auth password: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt credentials", nil)
+			return
+		}
+		exit.AuthPasswordEncrypted = &encryptedPassword
+	}
+
+	// Handle extra config
+	if req.ExtraConfig != "" {
+		exit.ExtraConfig = &req.ExtraConfig
+	}
+
+	// Check if exit is currently active - if so, we need to sync to agent first
+	wasActive := exit.IsActive
+
+	if err := repo.Update(ctx, exit); err != nil {
+		logger.Error("Failed to update OpenVPN overlay exit: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update exit", nil)
+		return
+	}
+
+	logger.Info("Updated OpenVPN overlay exit %d", exitID)
+
+	// If the exit was active, notify the agent to reload configuration
+	if wasActive {
+		// Get the provider to find the agent
+		providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+		provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+		if err == nil && provider != nil {
+			// Send update command to agent via WebSocket
+			g.sendOpenVPNOverlayExitUpdate(provider.AgentID, exit)
+		}
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Exit updated successfully",
+	})
+}
+
+// sendOpenVPNOverlayExitUpdate sends a config update command to the agent for an active exit
+// This triggers the agent to reload the OpenVPN configuration with the new settings
+func (g *Gateway) sendOpenVPNOverlayExitUpdate(agentID string, exit *entities.OpenVPNOverlayExit) {
+	// Find the agent connection
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists || agent == nil {
+		logger.Warning("Cannot send exit update - agent %s not connected", agentID)
+		return
+	}
+
+	// Build the update command
+	message := GatewayMessage{
+		Type: "command",
+		Data: map[string]interface{}{
+			"command": "ovpn_overlay_exit_update",
+			"args": map[string]interface{}{
+				"exit_id":     exit.ID,
+				"exit_name":   exit.ExitName,
+				"provider_id": exit.ProviderID,
+			},
+		},
+		RequestID: generateRequestID(),
+	}
+
+	if err := agent.SendMessage(message); err != nil {
+		logger.Error("Failed to send exit update to agent %s: %v", agentID, err)
+	} else {
+		logger.Info("Sent exit update to agent %s for exit %d (%s)", agentID, exit.ID, exit.ExitName)
+	}
+}
+
+// HandleDeleteOpenVPNOverlayExit deletes an exit (auto-deactivates if active)
+func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	exitID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(db)
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(db)
+
+	// First check if exit exists and get its status
+	exit, err := exitRepo.GetByID(ctx, exitID)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			respondWithError(w, http.StatusNotFound, "Exit not found", nil)
+			return
+		}
+		logger.Error("Failed to fetch exit %d: %v", exitID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to fetch exit", nil)
+		return
+	}
+
+	// If exit is active, deactivate it first via agent
+	if exit.IsActive {
+		provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+		if err != nil {
+			logger.Error("Failed to fetch provider for exit %d: %v", exitID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to fetch provider", nil)
+			return
+		}
+
+		agent := g.GetAgentByID(provider.AgentID)
+		if agent == nil {
+			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot deactivate active exit for deletion", nil)
+			return
+		}
+
+		logger.Info("Exit %d (%s) is active - sending deactivate command before deletion", exitID, exit.ExitName)
+
+		// Send deactivation command to agent
+		commandMsg := GatewayMessage{
+			Type:      "command",
+			AgentID:   provider.AgentID,
+			Timestamp: time.Now(),
+			Data: map[string]interface{}{
+				"command": "ovpn_overlay_deactivate",
+				"arguments": map[string]interface{}{
+					"exit_id":          exit.ID,
+					"exit_name":        exit.ExitName,
+					"remove_autostart": true,
+				},
+			},
+			RequestID: fmt.Sprintf("delete-deactivate-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
+		}
+
+		response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
+		if err != nil {
+			logger.Error("Failed to deactivate exit %d before deletion: %v", exitID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to deactivate exit", err)
+			return
+		}
+
+		success, _ := response.Data["success"].(bool)
+		if !success {
+			errorMsg, _ := response.Data["error"].(string)
+			logger.Error("Agent failed to deactivate exit %d: %s", exitID, errorMsg)
+			respondWithError(w, http.StatusInternalServerError, "Failed to deactivate exit: "+errorMsg, nil)
+			return
+		}
+
+		logger.Info("Successfully deactivated exit %d (%s) via agent", exitID, exit.ExitName)
+
+		// Update exit status in database
+		_ = exitRepo.SetActive(ctx, exitID, false)
+	}
+
+	// Clean up overlay_provider_interface_exits assignments before deletion
+	err = repository.NewOverlayRoutingSQL(db).DeleteOpenVPNExitInterfaceAssignments(ctx, strconv.Itoa(exitID))
+	if err != nil {
+		logger.Warning("Failed to clean up interface exit assignments for exit %d: %v", exitID, err)
+	}
+
+	// Clean up peer_routing_rules referencing this exit
+	err = repository.NewOverlayRoutingSQL(db).ClearPeerRoutingRulesForOpenVPNExit(ctx, exitID)
+	if err != nil {
+		logger.Warning("Failed to clean up routing rules for exit %d: %v", exitID, err)
+	}
+
+	// Now delete the exit from database
+	if err := exitRepo.Delete(ctx, exitID); err != nil {
+		logger.Error("Failed to delete OpenVPN overlay exit %d: %v", exitID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete exit", err)
+		return
+	}
+
+	logger.Info("Deleted OpenVPN overlay exit %d (%s)", exitID, exit.ExitName)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":   true,
+		"message":   "Exit deleted successfully",
+		"exit_id":   exitID,
+		"exit_name": exit.ExitName,
+	})
+}
+
+// MultiDeleteOpenVPNExitsRequest represents the request for bulk delete
+type MultiDeleteOpenVPNExitsRequest struct {
+	ExitIDs []int `json:"exit_ids"`
+}
+
+// HandleMultiDeleteOpenVPNOverlayExits deletes multiple exits at once (auto-deactivates if active)
+func (g *Gateway) HandleMultiDeleteOpenVPNOverlayExits(w http.ResponseWriter, r *http.Request) {
+	var req MultiDeleteOpenVPNExitsRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+
+	if len(req.ExitIDs) == 0 {
+		respondWithError(w, http.StatusBadRequest, "No exit IDs provided", nil)
+		return
+	}
+
+	if len(req.ExitIDs) > 100 {
+		respondWithError(w, http.StatusBadRequest, "Cannot delete more than 100 exits at once", nil)
+		return
+	}
+
+	// Get user info from context for audit logging
+	userID := "system"
+	userEmail := "system"
+	if id := r.Context().Value("user_id"); id != nil {
+		userID = id.(string)
+	}
+	if email := r.Context().Value("user_email"); email != nil {
+		userEmail = email.(string)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(db)
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(db)
+
+	// Build provider name lookup for logging
+	providerNames := make(map[int]string)
+
+	var deleted []int
+	var skipped []map[string]interface{}
+	var failed []map[string]interface{}
+
+	for _, exitID := range req.ExitIDs {
+		// Get exit info
+		exit, err := exitRepo.GetByID(ctx, exitID)
+		if err != nil {
+			if strings.Contains(err.Error(), "not found") {
+				skipped = append(skipped, map[string]interface{}{
+					"exit_id": exitID,
+					"reason":  "not found",
+				})
+			} else {
+				failed = append(failed, map[string]interface{}{
+					"exit_id": exitID,
+					"reason":  err.Error(),
+				})
+			}
+			continue
+		}
+
+		// If exit is active, deactivate it first via agent
+		if exit.IsActive {
+			provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+			if err != nil {
+				failed = append(failed, map[string]interface{}{
+					"exit_id":   exitID,
+					"exit_name": exit.ExitName,
+					"reason":    "failed to fetch provider",
+				})
+				continue
+			}
+
+			agent := g.GetAgentByID(provider.AgentID)
+			if agent == nil {
+				failed = append(failed, map[string]interface{}{
+					"exit_id":   exitID,
+					"exit_name": exit.ExitName,
+					"reason":    "agent not connected - cannot deactivate",
+				})
+				continue
+			}
+
+			logger.Info("Exit %d (%s) is active - deactivating before deletion", exitID, exit.ExitName)
+
+			// Send deactivation command to agent
+			commandMsg := GatewayMessage{
+				Type:      "command",
+				AgentID:   provider.AgentID,
+				Timestamp: time.Now(),
+				Data: map[string]interface{}{
+					"command": "ovpn_overlay_deactivate",
+					"arguments": map[string]interface{}{
+						"exit_id":          exit.ID,
+						"exit_name":        exit.ExitName,
+						"remove_autostart": true,
+					},
+				},
+				RequestID: fmt.Sprintf("multi-delete-deactivate-%d-%d", exitID, time.Now().Unix()),
+			}
+
+			response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
+			if err != nil {
+				failed = append(failed, map[string]interface{}{
+					"exit_id":   exitID,
+					"exit_name": exit.ExitName,
+					"reason":    fmt.Sprintf("deactivate failed: %v", err),
+				})
+				continue
+			}
+
+			success, _ := response.Data["success"].(bool)
+			if !success {
+				errorMsg, _ := response.Data["error"].(string)
+				failed = append(failed, map[string]interface{}{
+					"exit_id":   exitID,
+					"exit_name": exit.ExitName,
+					"reason":    fmt.Sprintf("deactivate failed: %s", errorMsg),
+				})
+				continue
+			}
+
+			_ = exitRepo.SetActive(ctx, exitID, false)
+			logger.Info("Deactivated exit %d (%s) before deletion", exitID, exit.ExitName)
+		}
+
+		// Clean up overlay_provider_interface_exits assignments
+		_ = repository.NewOverlayRoutingSQL(db).DeleteOpenVPNExitInterfaceAssignments(ctx, strconv.Itoa(exitID))
+
+		// Clean up peer_routing_rules
+		_ = repository.NewOverlayRoutingSQL(db).ClearPeerRoutingRulesForOpenVPNExit(ctx, exitID)
+
+		// Delete exit
+		if err := exitRepo.Delete(ctx, exitID); err != nil {
+			failed = append(failed, map[string]interface{}{
+				"exit_id":   exitID,
+				"exit_name": exit.ExitName,
+				"reason":    err.Error(),
+			})
+			continue
+		}
+
+		deleted = append(deleted, exitID)
+		logger.Info("Deleted OpenVPN overlay exit %d (%s)", exitID, exit.ExitName)
+
+		// Get provider name for logging (cache lookups)
+		providerName := providerNames[exit.ProviderID]
+		if providerName == "" {
+			if provider, err := providerRepo.GetByID(ctx, exit.ProviderID); err == nil {
+				providerName = provider.Name
+				providerNames[exit.ProviderID] = providerName
+			}
+		}
+
+		// Broadcast exit deleted event for real-time progress tracking
+		g.LogOpenvpnExitDeleted(userID, userEmail, exitID, exit.ExitName, providerName)
+	}
+
+	logger.Info("Multi-delete completed: %d deleted, %d skipped, %d failed",
+		len(deleted), len(skipped), len(failed))
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": len(failed) == 0,
+		"deleted": deleted,
+		"skipped": skipped,
+		"failed":  failed,
+		"summary": map[string]int{
+			"total_requested": len(req.ExitIDs),
+			"deleted":         len(deleted),
+			"skipped":         len(skipped),
+			"failed":          len(failed),
+		},
+	})
+}
+
+// HandleActivateOpenVPNOverlayExit activates an exit via agent
+func (g *Gateway) HandleActivateOpenVPNOverlayExit(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	exitID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	// Get exit and provider info
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
+	exit, err := exitRepo.GetByID(ctx, exitID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
+		return
+	}
+
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+	provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
+		return
+	}
+
+	// Get agent connection
+	agent := g.GetAgentByID(provider.AgentID)
+	if agent == nil {
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		return
+	}
+
+	// Prepare auth content: prioritize per-exit credentials, fall back to provider credentials
+	var authContent string
+	authUsername := ""
+	authPassword := ""
+
+	// Check for per-exit auth credentials first
+	if exit.AuthUsername != nil && *exit.AuthUsername != "" &&
+		exit.AuthPasswordEncrypted != nil && *exit.AuthPasswordEncrypted != "" {
+		authUsername = *exit.AuthUsername
+		decryptedPwd, err := g.agentKeyManager.decryptKey(*exit.AuthPasswordEncrypted)
+		if err != nil {
+			logger.Warning("Failed to decrypt exit auth password: %v", err)
+		} else {
+			authPassword = decryptedPwd
+		}
+	} else if provider.AuthUsername != nil && *provider.AuthUsername != "" &&
+		provider.AuthPasswordEncrypted != nil && *provider.AuthPasswordEncrypted != "" {
+		// Fall back to provider-level credentials
+		authUsername = *provider.AuthUsername
+		decryptedPwd, err := g.agentKeyManager.decryptKey(*provider.AuthPasswordEncrypted)
+		if err != nil {
+			logger.Warning("Failed to decrypt provider auth password: %v", err)
+		} else {
+			authPassword = decryptedPwd
+		}
+	}
+
+	// Format auth content as "username\npassword\n" for OpenVPN auth-user-pass file
+	if authUsername != "" && authPassword != "" {
+		authContent = authUsername + "\n" + authPassword + "\n"
+	}
+
+	// Generate OpenVPN configuration content
+	configContent := g.generateOpenVPNOverlayConfig(exit, provider)
+	if configContent == "" {
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate OpenVPN configuration", nil)
+		return
+	}
+
+	// Build command arguments
+	cmdArgs := map[string]interface{}{
+		"exit_id":        exit.ID,
+		"exit_name":      exit.ExitName,
+		"provider_id":    exit.ProviderID,
+		"config_content": configContent,
+		"autostart":      exit.Autostart,
+		"vpn_endpoint":   fmt.Sprintf("%s:%d", exit.ServerHostname, exit.Port),
+		"use_dco":        provider.UseDCO,
+	}
+
+	// Add auth_content if credentials are available
+	if authContent != "" {
+		cmdArgs["auth_content"] = authContent
+	}
+
+	// Send activation command to agent
+	commandMsg := GatewayMessage{
+		Type:      "command",
+		AgentID:   provider.AgentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"command":   "ovpn_overlay_activate",
+			"arguments": cmdArgs,
+		},
+		RequestID: fmt.Sprintf("activate-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
+	}
+
+	response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
+		return
+	}
+
+	success, _ := response.Data["success"].(bool)
+	if !success {
+		errorMsg, _ := response.Data["error"].(string)
+		respondWithError(w, http.StatusInternalServerError, "Activation failed: "+errorMsg, nil)
+		return
+	}
+
+	// Update exit status in database
+	if err := exitRepo.SetActive(ctx, exitID, true); err != nil {
+		logger.Warning("Failed to update exit active status: %v", err)
+	}
+
+	logger.Info("Activated OpenVPN overlay exit %d (%s)", exitID, exit.ExitName)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": fmt.Sprintf("Exit '%s' activated successfully", exit.ExitName),
+	})
+}
+
+// HandleDeactivateOpenVPNOverlayExit deactivates an exit via agent
+func (g *Gateway) HandleDeactivateOpenVPNOverlayExit(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	exitID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	// Get exit and provider info
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
+	exit, err := exitRepo.GetByID(ctx, exitID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
+		return
+	}
+
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+	provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
+		return
+	}
+
+	// Get agent connection
+	agent := g.GetAgentByID(provider.AgentID)
+	if agent == nil {
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
+		return
+	}
+
+	// Send deactivation command to agent
+	commandMsg := GatewayMessage{
+		Type:      "command",
+		AgentID:   provider.AgentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"command": "ovpn_overlay_deactivate",
+			"arguments": map[string]interface{}{
+				"exit_id":   exit.ID,
+				"exit_name": exit.ExitName,
+			},
+		},
+		RequestID: fmt.Sprintf("deactivate-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
+	}
+
+	response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
+		return
+	}
+
+	success, _ := response.Data["success"].(bool)
+	if !success {
+		errorMsg, _ := response.Data["error"].(string)
+		respondWithError(w, http.StatusInternalServerError, "Deactivation failed: "+errorMsg, nil)
+		return
+	}
+
+	// Update exit status in database
+	if err := exitRepo.SetActive(ctx, exitID, false); err != nil {
+		logger.Warning("Failed to update exit active status: %v", err)
+	}
+
+	logger.Info("Deactivated OpenVPN overlay exit %d (%s)", exitID, exit.ExitName)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": fmt.Sprintf("Exit '%s' deactivated successfully", exit.ExitName),
+	})
+}
+
+// HandleGetOpenVPNOverlayExitStatus gets real-time status of an exit
+func (g *Gateway) HandleGetOpenVPNOverlayExitStatus(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	exitID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	// Get exit and provider info
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
+	exit, err := exitRepo.GetByID(ctx, exitID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
+		return
+	}
+
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+	provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
+		return
+	}
+
+	// Get agent connection
+	agent := g.GetAgentByID(provider.AgentID)
+	if agent == nil {
+		// Return database status if agent not connected
+		g.respondJSON(w, map[string]interface{}{
+			"exit_id":         exit.ID,
+			"exit_name":       exit.ExitName,
+			"is_active":       exit.IsActive,
+			"health_status":   exit.HealthStatus.String(),
+			"latency_ms":      exit.LatencyMs,
+			"agent_connected": false,
+		})
+		return
+	}
+
+	// Query agent for real-time status
+	commandMsg := GatewayMessage{
+		Type:      "command",
+		AgentID:   provider.AgentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"command": "ovpn_overlay_status",
+			"arguments": map[string]interface{}{
+				"exit_name": exit.ExitName,
+			},
+		},
+		RequestID: fmt.Sprintf("status-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
+	}
+
+	response, err := g.sendCommandWithTimeout(agent, commandMsg, 10*time.Second)
+	if err != nil {
+		// Return database status on agent error
+		g.respondJSON(w, map[string]interface{}{
+			"exit_id":         exit.ID,
+			"exit_name":       exit.ExitName,
+			"is_active":       exit.IsActive,
+			"health_status":   exit.HealthStatus.String(),
+			"latency_ms":      exit.LatencyMs,
+			"agent_connected": true,
+			"agent_error":     err.Error(),
+		})
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"exit_id":         exit.ID,
+		"exit_name":       exit.ExitName,
+		"agent_connected": true,
+		"status":          response.Data,
+	})
+}
+
+// RenameOpenVPNExitRequest represents the request for renaming an exit
+type RenameOpenVPNExitRequest struct {
+	NewExitName string `json:"new_exit_name"`
+}
+
+// HandleRenameOpenVPNOverlayExit renames an exit including namespace rename via agent
+func (g *Gateway) HandleRenameOpenVPNOverlayExit(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	exitID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
+		return
+	}
+
+	var req RenameOpenVPNExitRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+
+	// Validate new_exit_name: required + namespace-safe charset (no placeholder
+	// or alnum check -- the rename path is deliberately more lenient).
+	if ve := gwservices.ValidateOpenVPNExitRename(req.NewExitName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(db)
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(db)
+
+	// Get exit info
+	exit, err := exitRepo.GetByID(ctx, exitID)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			respondWithError(w, http.StatusNotFound, "Exit not found", nil)
+			return
+		}
+		logger.Error("Failed to fetch exit %d: %v", exitID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to fetch exit", nil)
+		return
+	}
+
+	oldExitName := exit.ExitName
+
+	// Check if new name is same as old
+	if oldExitName == req.NewExitName {
+		respondWithError(w, http.StatusBadRequest, "New exit name is same as current name", nil)
+		return
+	}
+
+	// Check if new name already exists for this provider
+	_, err = exitRepo.GetByProviderAndName(ctx, exit.ProviderID, req.NewExitName)
+	if err == nil {
+		respondWithError(w, http.StatusConflict, "An exit with this name already exists for this provider", nil)
+		return
+	}
+
+	// Get provider for agent info
+	provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
+		return
+	}
+
+	// Get agent connection
+	agent := g.GetAgentByID(provider.AgentID)
+	if agent == nil {
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename exit", nil)
+		return
+	}
+
+	// Generate OpenVPN configuration for new exit name
+	configContent := g.generateOpenVPNOverlayConfig(exit, provider)
+
+	// Prepare auth content
+	var authContent string
+	authUsername := ""
+	authPassword := ""
+
+	if exit.AuthUsername != nil && *exit.AuthUsername != "" &&
+		exit.AuthPasswordEncrypted != nil && *exit.AuthPasswordEncrypted != "" {
+		authUsername = *exit.AuthUsername
+		decryptedPwd, err := g.agentKeyManager.decryptKey(*exit.AuthPasswordEncrypted)
+		if err == nil {
+			authPassword = decryptedPwd
+		}
+	} else if provider.AuthUsername != nil && *provider.AuthUsername != "" &&
+		provider.AuthPasswordEncrypted != nil && *provider.AuthPasswordEncrypted != "" {
+		authUsername = *provider.AuthUsername
+		decryptedPwd, err := g.agentKeyManager.decryptKey(*provider.AuthPasswordEncrypted)
+		if err == nil {
+			authPassword = decryptedPwd
+		}
+	}
+
+	if authUsername != "" && authPassword != "" {
+		authContent = authUsername + "\n" + authPassword + "\n"
+	}
+
+	logger.Info("Initiating rename for exit %d from '%s' to '%s' (active: %v)", exitID, oldExitName, req.NewExitName, exit.IsActive)
+
+	// ALWAYS send rename command to agent - the agent will check if namespace exists
+	// and handle the full rename (namespace, veth, routing, OpenVPN restart)
+	// This ensures proper cleanup even if DB is_active is out of sync with actual state
+	commandMsg := GatewayMessage{
+		Type:      "command",
+		AgentID:   provider.AgentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"command": "ovpn_overlay_rename",
+			"arguments": map[string]interface{}{
+				"exit_id":        exit.ID,
+				"old_exit_name":  oldExitName,
+				"new_exit_name":  req.NewExitName,
+				"provider_id":    exit.ProviderID,
+				"config_content": configContent,
+				"auth_content":   authContent,
+				"autostart":      exit.Autostart,
+				"use_dco":        provider.UseDCO,
+				"vpn_endpoint":   fmt.Sprintf("%s:%d", exit.ServerHostname, exit.Port),
+			},
+		},
+		RequestID: fmt.Sprintf("rename-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
+	}
+
+	response, err := g.sendCommandWithTimeout(agent, commandMsg, 45*time.Second)
+	if err != nil {
+		logger.Error("Failed to communicate with agent for rename: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
+		return
+	}
+
+	success, _ := response.Data["success"].(bool)
+	if !success {
+		errorMsg, _ := response.Data["error"].(string)
+		// Check if this is just "namespace doesn't exist" - that's OK for truly inactive exits
+		if strings.Contains(errorMsg, "namespace") && strings.Contains(errorMsg, "not") {
+			logger.Info("Exit %d has no namespace to rename (inactive), proceeding with DB update only", exitID)
+		} else {
+			logger.Error("Agent rename failed: %s", errorMsg)
+			respondWithError(w, http.StatusInternalServerError, "Rename failed: "+errorMsg, nil)
+			return
+		}
+	} else {
+		logger.Info("Agent successfully renamed namespace for exit %d", exitID)
+	}
+
+	// Update database with new name and namespace
+	newNamespace := fmt.Sprintf("ns-%s", req.NewExitName)
+	exit.ExitName = req.NewExitName
+	exit.NetworkNamespace = &newNamespace
+
+	if err := exitRepo.Update(ctx, exit); err != nil {
+		logger.Error("Failed to update exit in database after successful rename: %v", err)
+		// Note: The agent has already renamed - this is a partial failure
+		respondWithError(w, http.StatusInternalServerError, "Agent rename succeeded but database update failed", nil)
+		return
+	}
+
+	// Update overlay_provider_interface_exits if exit_id is stored as string
+	err = repository.NewOverlayRoutingSQL(db).TouchOpenVPNExitInterfaceAssignments(ctx, strconv.Itoa(exitID))
+	if err != nil {
+		logger.Warning("Failed to update interface exit assignments: %v", err)
+	}
+
+	logger.Info("Successfully renamed OpenVPN exit %d from '%s' to '%s'", exitID, oldExitName, req.NewExitName)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":       true,
+		"message":       fmt.Sprintf("Exit renamed from '%s' to '%s'", oldExitName, req.NewExitName),
+		"exit_id":       exitID,
+		"old_exit_name": oldExitName,
+		"new_exit_name": req.NewExitName,
+		"namespace":     newNamespace,
+	})
+}
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+// formatExitResponse formats an exit entity for JSON response
+func (g *Gateway) formatExitResponse(exit *entities.OpenVPNOverlayExit) map[string]interface{} {
+	return map[string]interface{}{
+		"id":                   exit.ID,
+		"provider_id":          exit.ProviderID,
+		"exit_name":            exit.ExitName,
+		"description":          exit.Description,
+		"server_hostname":      exit.ServerHostname,
+		"server_ip":            exit.ServerIP,
+		"port":                 exit.Port,
+		"protocol":             exit.Protocol,
+		"cipher":               exit.Cipher,
+		"auth":                 exit.Auth,
+		"auth_username":        exit.AuthUsername,
+		"has_auth_password":    exit.AuthPasswordEncrypted != nil && *exit.AuthPasswordEncrypted != "",
+		"extra_config":         exit.ExtraConfig,
+		"country_code":         exit.CountryCode,
+		"country_name":         exit.CountryName,
+		"city":                 exit.City,
+		"region":               exit.Region,
+		"latitude":             exit.Latitude,
+		"longitude":            exit.Longitude,
+		"network_namespace":    exit.NetworkNamespace,
+		"veth_host":            exit.VethHost,
+		"veth_namespace":       exit.VethNamespace,
+		"veth_subnet":          exit.VethSubnet,
+		"tunnel_ip":            exit.TunnelIP,
+		"is_active":            exit.IsActive,
+		"health_status":        exit.HealthStatus.String(),
+		"latency_ms":           exit.LatencyMs,
+		"last_health_check":    exit.LastHealthCheck,
+		"consecutive_failures": exit.ConsecutiveFailures,
+		"bytes_received":       exit.BytesReceived,
+		"bytes_sent":           exit.BytesSent,
+		"max_connections":      exit.MaxConnections,
+		"current_connections":  exit.CurrentConnections,
+		"weight":               exit.Weight,
+		"autostart":            exit.Autostart,
+		"config_hash":          exit.ConfigHash,
+		"created_at":           exit.CreatedAt,
+		"updated_at":           exit.UpdatedAt,
+	}
+}
+
+// lookupProviderInterfaceName finds the OpenVPN interface associated with a provider
+// The interface name is typically derived from the provider name (e.g., "ovnVPNProviders1 Provider" -> "ovnVPNProviders1")
+func (g *Gateway) lookupProviderInterfaceName(ctx context.Context, providerName string) string {
+	// Remove common suffixes to get the base name
+	baseName := strings.TrimSuffix(providerName, " Provider")
+	baseName = strings.TrimSuffix(baseName, " provider")
+	baseName = strings.TrimSpace(baseName)
+
+	if baseName == "" {
+		return ""
+	}
+
+	// Query for an interface with a matching name
+	var interfaceName sql.NullString
+	err := repository.NewOverlayRoutingSQL(g.dbManager.GetDB()).GetOpenVPNInterfaceNameByNameRow(ctx, baseName).Scan(&interfaceName)
+
+	if err == nil && interfaceName.Valid {
+		return interfaceName.String
+	}
+
+	// If exact match not found, return the base name as fallback
+	return baseName
+}
+
+// generateOpenVPNOverlayConfig is a thin adapter over
+// services.BuildOpenVPNOverlayConfig: it lifts the one side effect (decrypting
+// the client key via the gateway key manager) out and passes the plaintext PEM
+// into the pure renderer. The decrypt is gated identically to the <key> block,
+// so behavior is byte-identical.
+func (g *Gateway) generateOpenVPNOverlayConfig(exit *entities.OpenVPNOverlayExit, provider *entities.OpenVPNOverlayProvider) string {
+	clientKey := ""
+	if provider.ClientKeyEncrypted != nil && *provider.ClientKeyEncrypted != "" {
+		clientKey = g.decryptKeyMaterial("", *provider.ClientKeyEncrypted)
+	}
+	return gwservices.BuildOpenVPNOverlayConfig(exit, provider, clientKey)
+}
+
+// ============================================================================
+// OpenVPN Overlay Exit History API
+// ============================================================================
+
+// OpenVPNOverlayExitHistoryEntry represents a history-like entry for exit status
+type OpenVPNOverlayExitHistoryEntry struct {
+	ID            int       `json:"id"`
+	EventType     string    `json:"event_type"`
+	CreatedAt     time.Time `json:"created_at"`
+	ExitID        int       `json:"exit_id"`
+	ExitName      string    `json:"exit_name"`
+	ExitCountry   string    `json:"exit_country"`
+	ProviderName  string    `json:"provider_name"`
+	OldStatus     string    `json:"old_status,omitempty"`
+	NewStatus     string    `json:"new_status"`
+	LatencyMs     int       `json:"latency_ms"`
+	TriggerReason string    `json:"trigger_reason,omitempty"`
+	AgentID       string    `json:"agent_id,omitempty"`
+	EventSummary  string    `json:"event_summary"`
+}
+
+// HandleGetOpenVPNOverlayExitHistory retrieves exit status history
+// Since there's no dedicated history table yet, this returns current status of all exits
+// formatted as history-like entries showing their current state
+func (g *Gateway) HandleGetOpenVPNOverlayExitHistory(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	// Parse query parameters
+	hoursStr := r.URL.Query().Get("hours")
+	hours := 24
+	if hoursStr != "" {
+		if parsed, err := strconv.Atoi(hoursStr); err == nil && parsed > 0 {
+			hours = parsed
+		}
+	}
+	_ = hours // Will use when we have proper history tracking
+
+	eventType := r.URL.Query().Get("event_type")
+
+	// Get all providers
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+	providers, err := providerRepo.ListAll(ctx)
+	if err != nil {
+		logger.Error("Failed to get OpenVPN overlay providers: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get providers", nil)
+		return
+	}
+
+	// Build provider name lookup
+	providerNames := make(map[int]string)
+	for _, p := range providers {
+		providerNames[p.ID] = p.Name
+	}
+
+	// Get all exits
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
+	var allExits []*entities.OpenVPNOverlayExit
+
+	for _, provider := range providers {
+		exits, err := exitRepo.GetByProviderID(ctx, provider.ID)
+		if err != nil {
+			logger.Error("Failed to get exits for provider %d: %v", provider.ID, err)
+			continue
+		}
+		allExits = append(allExits, exits...)
+	}
+
+	// Build history entries from current exit states
+	entries := []OpenVPNOverlayExitHistoryEntry{}
+
+	for _, exit := range allExits {
+		// Determine event type based on current status
+		currentEventType := "health_change"
+		status := exit.HealthStatus.String()
+		if !exit.IsActive {
+			status = "inactive"
+		}
+
+		// Filter by event type if specified
+		if eventType != "" && eventType != currentEventType {
+			continue
+		}
+
+		// Get pointer values safely
+		countryCode := ""
+		if exit.CountryCode != nil {
+			countryCode = *exit.CountryCode
+		}
+		latencyMs := 0
+		if exit.LatencyMs != nil {
+			latencyMs = *exit.LatencyMs
+		}
+
+		// Build summary
+		var summary string
+		if exit.IsActive {
+			summary = fmt.Sprintf("%s: %s (latency: %dms)", exit.ExitName, status, latencyMs)
+		} else {
+			summary = fmt.Sprintf("%s: inactive", exit.ExitName)
+		}
+
+		entry := OpenVPNOverlayExitHistoryEntry{
+			ID:           exit.ID,
+			EventType:    currentEventType,
+			CreatedAt:    exit.UpdatedAt,
+			ExitID:       exit.ID,
+			ExitName:     exit.ExitName,
+			ExitCountry:  countryCode,
+			ProviderName: providerNames[exit.ProviderID],
+			NewStatus:    status,
+			LatencyMs:    latencyMs,
+			EventSummary: summary,
+		}
+
+		entries = append(entries, entry)
+	}
+
+	// Calculate stats
+	healthChanges := len(entries)
+	var reroutes, assignments int // Will be populated when we have proper history
+
+	response := map[string]interface{}{
+		"history":     entries,
+		"total_count": len(entries),
+		"limit":       50,
+		"offset":      0,
+		"stats": map[string]int{
+			"health_changes":     healthChanges,
+			"client_reroutes":    reroutes,
+			"client_assignments": assignments,
+		},
+	}
+
+	g.respondJSON(w, response)
+}
+
+// Suppress unused import warning for sql
+var _ = sql.ErrNoRows

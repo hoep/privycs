@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
@@ -22,12 +23,9 @@ func (g *Gateway) HandleGetWorkerStatus(w http.ResponseWriter, r *http.Request) 
 	// Get worker configuration
 	var config WorkerConfiguration
 	var enabled bool
-	err := db.QueryRowContext(ctx, `
-		SELECT enabled, timeseries_1min_interval_minutes,
-		       one_min_5min_interval_minutes, five_min_hourly_interval_minutes
-		FROM data_retention_aggregation_config
-		ORDER BY created_at DESC LIMIT 1
-	`).Scan(&enabled, &config.Timeseries1MinInterval, &config.OneMin5MinInterval, &config.FiveMinHourlyInterval)
+	err := repository.NewMetricsSQL(db).GetAggregationConfigRow(ctx).Scan(
+		&enabled, &config.Timeseries1MinInterval, &config.OneMin5MinInterval, &config.FiveMinHourlyInterval,
+	)
 
 	if err != nil {
 		logger.Info("[Maintenance] Error getting worker config: %v", err)
@@ -115,16 +113,16 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 	switch req.TableName {
 	case "network_metrics_daily":
 		// Run daily aggregation (core metrics + OpenVPN + IPSec)
-		_, err = db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
+		err = repository.NewMetricsSQL(db).RunDailyMetricsAggregation(ctx)
 		if err == nil {
-			_ = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_metrics_daily WHERE time >= NOW() - INTERVAL '7 days'").Scan(&rowsAggregated)
+			rowsAggregated, _ = repository.NewMetricsSQL(db).CountDailyMetricsLast7Days(ctx)
 		}
 		// Also run OpenVPN and IPSec daily aggregations
 		for _, funcName := range []string{"aggregate_openvpn_traffic_hourly_to_daily", "aggregate_ipsec_traffic_hourly_to_daily"} {
 			var rows int64
 			var startTime, endTime time.Time
 			var execTime float64
-			queryErr := db.QueryRowContext(ctx, fmt.Sprintf("SELECT * FROM %s()", funcName)).
+			queryErr := repository.NewMetricsSQL(db).RunAggregationFunctionRow(ctx, funcName).
 				Scan(&rows, &startTime, &endTime, &execTime)
 			if queryErr != nil {
 				logger.Info("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
@@ -171,7 +169,7 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 			var startTime, endTime time.Time
 			var execTime float64
 
-			queryErr := db.QueryRowContext(ctx, fmt.Sprintf("SELECT * FROM %s()", funcName)).
+			queryErr := repository.NewMetricsSQL(db).RunAggregationFunctionRow(ctx, funcName).
 				Scan(&rows, &startTime, &endTime, &execTime)
 
 			if queryErr != nil {
@@ -204,7 +202,7 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 			var startTime, endTime time.Time
 			var execTime float64
 
-			queryErr := db.QueryRowContext(ctx, fmt.Sprintf("SELECT * FROM %s()", funcName)).
+			queryErr := repository.NewMetricsSQL(db).RunAggregationFunctionRow(ctx, funcName).
 				Scan(&rows, &startTime, &endTime, &execTime)
 
 			if queryErr != nil {
@@ -237,7 +235,7 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 			var startTime, endTime time.Time
 			var execTime float64
 
-			queryErr := db.QueryRowContext(ctx, fmt.Sprintf("SELECT * FROM %s()", funcName)).
+			queryErr := repository.NewMetricsSQL(db).RunAggregationFunctionRow(ctx, funcName).
 				Scan(&rows, &startTime, &endTime, &execTime)
 
 			if queryErr != nil {
@@ -252,15 +250,16 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 	case "all":
 		// Run all aggregations sequentially
 		logger.Info("[Maintenance] Running full backfill: timeseries→1min→5min→hourly→daily")
-		_, err = db.ExecContext(ctx, "SELECT aggregate_all_to_1min()")
+		metricsRepo := repository.NewMetricsSQL(db)
+		err = metricsRepo.RunAggregateAllToOneMin(ctx)
 		if err == nil {
-			_, err = db.ExecContext(ctx, "SELECT aggregate_all_1min_to_5min()")
+			err = metricsRepo.RunAggregateAllOneMinToFiveMin(ctx)
 		}
 		if err == nil {
-			_, err = db.ExecContext(ctx, "SELECT aggregate_all_5min_to_hourly()")
+			err = metricsRepo.RunAggregateAllFiveMinToHourly(ctx)
 		}
 		if err == nil {
-			_, err = db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
+			err = metricsRepo.RunDailyMetricsAggregation(ctx)
 		}
 
 	default:
@@ -294,6 +293,35 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 	_ = json.NewEncoder(w).Encode(response)
 }
 
+// validGapBackfillTables is the fixed allowlist of table_name values
+// accepted by HandleBackfillGap. Each entry maps 1:1 to a
+// backfill_gap_<name>(start, end) Postgres function that exists in the
+// schema. This is an allowlist (not config) by design: it constrains a
+// value that is interpolated into SQL function-name text, so it must be
+// a closed, code-owned set -- never derived from user-reachable data.
+// Keep in sync with the backfill_gap_* functions in the metrics
+// aggregation migrations (9 metric families x 4 retention tiers).
+var validGapBackfillTables = map[string]bool{
+	"crowdsec_metrics_1min": true, "crowdsec_metrics_5min": true,
+	"crowdsec_metrics_hourly": true, "crowdsec_metrics_daily": true,
+	"ipsec_traffic_metrics_1min": true, "ipsec_traffic_metrics_5min": true,
+	"ipsec_traffic_metrics_hourly": true, "ipsec_traffic_metrics_daily": true,
+	"network_metrics_1min": true, "network_metrics_5min": true,
+	"network_metrics_hourly": true, "network_metrics_daily": true,
+	"openvpn_traffic_metrics_1min": true, "openvpn_traffic_metrics_5min": true,
+	"openvpn_traffic_metrics_hourly": true, "openvpn_traffic_metrics_daily": true,
+	"peer_traffic_metrics_1min": true, "peer_traffic_metrics_5min": true,
+	"peer_traffic_metrics_hourly": true, "peer_traffic_metrics_daily": true,
+	"server_metrics_1min": true, "server_metrics_5min": true,
+	"server_metrics_hourly": true, "server_metrics_daily": true,
+	"site_gateway_latency_1min": true, "site_gateway_latency_5min": true,
+	"site_gateway_latency_hourly": true, "site_gateway_latency_daily": true,
+	"system_metrics_1min": true, "system_metrics_5min": true,
+	"system_metrics_hourly": true, "system_metrics_daily": true,
+	"wireguard_metrics_1min": true, "wireguard_metrics_5min": true,
+	"wireguard_metrics_hourly": true, "wireguard_metrics_daily": true,
+}
+
 // HandleBackfillGap backfills a specific gap in aggregation data
 func (g *Gateway) HandleBackfillGap(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -320,13 +348,26 @@ func (g *Gateway) HandleBackfillGap(w http.ResponseWriter, r *http.Request) {
 		respondWithError(w, http.StatusBadRequest, "end_time must be after start_time", nil)
 		return
 	}
+	// SECURITY: req.TableName is interpolated into the SQL function
+	// name below (backfill_gap_<TableName>). It MUST be validated
+	// against a fixed allowlist of known backfill functions before
+	// it touches the query text -- otherwise an attacker-supplied
+	// table_name would be a function-name-injection vector. The
+	// allowlist mirrors the validSortColumns allowlist pattern used
+	// in dead_letter_queue_query.go and matches the backfill_gap_*
+	// functions that actually exist in the database.
+	if !validGapBackfillTables[req.TableName] {
+		respondWithError(w, http.StatusBadRequest, "Unsupported table for gap backfill", nil)
+		return
+	}
 
 	ctx := context.Background()
 	db := g.dbManager.GetDB()
 
 	startTime := time.Now()
 
-	// Determine the gap backfill function to call
+	// Determine the gap backfill function to call. Safe to interpolate:
+	// req.TableName was validated against validGapBackfillTables above.
 	funcName := fmt.Sprintf("backfill_gap_%s", req.TableName)
 
 	var rowsAggregated int64
@@ -336,10 +377,8 @@ func (g *Gateway) HandleBackfillGap(w http.ResponseWriter, r *http.Request) {
 		req.TableName, req.StartTime.Format(time.RFC3339), req.EndTime.Format(time.RFC3339), funcName)
 
 	// Call the gap backfill function
-	err := db.QueryRowContext(ctx,
-		fmt.Sprintf("SELECT * FROM %s($1, $2)", funcName),
-		req.StartTime, req.EndTime,
-	).Scan(&rowsAggregated, &execTimeMs)
+	err := repository.NewMetricsSQL(db).RunGapBackfillFunctionRow(ctx, funcName, req.StartTime, req.EndTime).
+		Scan(&rowsAggregated, &execTimeMs)
 
 	executionTime := time.Since(startTime)
 

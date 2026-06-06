@@ -281,10 +281,12 @@ func TestLogin_Success(t *testing.T) {
 		"id", "email", "password_hash", "role", "first_name", "last_name", "avatar",
 		"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled", "last_login_at",
 		"failed_attempts", "locked_until", "password_changed_at", "created_at", "updated_at",
+		"ldap_source", "ldap_dn",
 	}).AddRow(
 		user.ID, user.Email, user.PasswordHash, user.Role, user.FirstName, user.LastName, user.Avatar,
 		user.IsActive, user.MFAEnabled, user.TOTPEnabled, user.PasskeyEnabled, user.LastLoginAt,
 		user.FailedAttempts, user.LockedUntil, user.PasswordChangedAt, user.CreatedAt, user.UpdatedAt,
+		user.LDAPSource, user.LDAPDN,
 	)
 	mock.ExpectQuery("SELECT (.+) FROM users WHERE email").
 		WithArgs(user.Email).
@@ -360,10 +362,12 @@ func TestLogin_MFARequired(t *testing.T) {
 		"id", "email", "password_hash", "role", "first_name", "last_name", "avatar",
 		"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled", "last_login_at",
 		"failed_attempts", "locked_until", "password_changed_at", "created_at", "updated_at",
+		"ldap_source", "ldap_dn",
 	}).AddRow(
 		user.ID, user.Email, user.PasswordHash, user.Role, user.FirstName, user.LastName, user.Avatar,
 		user.IsActive, user.MFAEnabled, user.TOTPEnabled, user.PasskeyEnabled, user.LastLoginAt,
 		user.FailedAttempts, user.LockedUntil, user.PasswordChangedAt, user.CreatedAt, user.UpdatedAt,
+		user.LDAPSource, user.LDAPDN,
 	)
 	mock.ExpectQuery("SELECT (.+) FROM users WHERE email").
 		WithArgs(user.Email).
@@ -430,10 +434,12 @@ func TestLogin_FailedCases(t *testing.T) {
 					"id", "email", "password_hash", "role", "first_name", "last_name", "avatar",
 					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled", "last_login_at",
 					"failed_attempts", "locked_until", "password_changed_at", "created_at", "updated_at",
+					"ldap_source", "ldap_dn",
 				}).AddRow(
 					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName, u.Avatar,
 					u.IsActive, u.MFAEnabled, u.TOTPEnabled, u.PasskeyEnabled, u.LastLoginAt,
 					u.FailedAttempts, lockedUntil, u.PasswordChangedAt, u.CreatedAt, u.UpdatedAt,
+					u.LDAPSource, u.LDAPDN,
 				)
 				mock.ExpectQuery("SELECT (.+) FROM users WHERE email").
 					WithArgs(u.Email).
@@ -454,10 +460,12 @@ func TestLogin_FailedCases(t *testing.T) {
 					"id", "email", "password_hash", "role", "first_name", "last_name", "avatar",
 					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled", "last_login_at",
 					"failed_attempts", "locked_until", "password_changed_at", "created_at", "updated_at",
+					"ldap_source", "ldap_dn",
 				}).AddRow(
 					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName, u.Avatar,
 					u.IsActive, u.MFAEnabled, u.TOTPEnabled, u.PasskeyEnabled, u.LastLoginAt,
 					u.FailedAttempts, u.LockedUntil, u.PasswordChangedAt, u.CreatedAt, u.UpdatedAt,
+					u.LDAPSource, u.LDAPDN,
 				)
 				mock.ExpectQuery("SELECT (.+) FROM users WHERE email").
 					WithArgs(u.Email).
@@ -477,10 +485,12 @@ func TestLogin_FailedCases(t *testing.T) {
 					"id", "email", "password_hash", "role", "first_name", "last_name", "avatar",
 					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled", "last_login_at",
 					"failed_attempts", "locked_until", "password_changed_at", "created_at", "updated_at",
+					"ldap_source", "ldap_dn",
 				}).AddRow(
 					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName, u.Avatar,
 					u.IsActive, u.MFAEnabled, u.TOTPEnabled, u.PasskeyEnabled, u.LastLoginAt,
 					u.FailedAttempts, u.LockedUntil, u.PasswordChangedAt, u.CreatedAt, u.UpdatedAt,
+					u.LDAPSource, u.LDAPDN,
 				)
 				mock.ExpectQuery("SELECT (.+) FROM users WHERE email").
 					WithArgs(u.Email).
@@ -824,11 +834,13 @@ func TestChangePassword(t *testing.T) {
 					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled",
 					"last_login_at", "failed_attempts", "locked_until", "password_changed_at",
 					"created_at", "updated_at",
+					"ldap_source", "ldap_dn",
 				}).AddRow(
 					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName, nil,
 					u.IsActive, false, false, false,
 					nil, 0, nil, nil,
 					u.CreatedAt, u.UpdatedAt,
+					false, "",
 				)
 				mock.ExpectQuery("SELECT (.+) FROM users WHERE id").
 					WithArgs(u.ID).
@@ -857,11 +869,13 @@ func TestChangePassword(t *testing.T) {
 					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled",
 					"last_login_at", "failed_attempts", "locked_until", "password_changed_at",
 					"created_at", "updated_at",
+					"ldap_source", "ldap_dn",
 				}).AddRow(
 					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName, nil,
 					u.IsActive, false, false, false,
 					nil, 0, nil, nil,
 					u.CreatedAt, u.UpdatedAt,
+					false, "",
 				)
 				mock.ExpectQuery("SELECT (.+) FROM users WHERE id").
 					WithArgs(u.ID).
@@ -883,11 +897,13 @@ func TestChangePassword(t *testing.T) {
 					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled",
 					"last_login_at", "failed_attempts", "locked_until", "password_changed_at",
 					"created_at", "updated_at",
+					"ldap_source", "ldap_dn",
 				}).AddRow(
 					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName, nil,
 					u.IsActive, false, false, false,
 					nil, 0, nil, nil,
 					u.CreatedAt, u.UpdatedAt,
+					false, "",
 				)
 				mock.ExpectQuery("SELECT (.+) FROM users WHERE id").
 					WithArgs(u.ID).
@@ -970,15 +986,19 @@ func TestGetSessionTimeoutForRole(t *testing.T) {
 	if testing.Short() {
 		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
 	}
+	// Mirrors getSessionTimeoutForRole in auth_service.go: only admin/user/api
+	// are special-cased; every other role (incl. super_admin) falls to the
+	// 30-minute default.
 	tests := []struct {
 		role            string
 		expectedTimeout int32
 	}{
-		{"super_admin", 240},
-		{"admin", 720},
-		{"user", 5},
-		{"unknown", 5}, // default
-		{"", 5},        // default
+		{"super_admin", 30}, // not special-cased -> default
+		{"admin", 720},      // 12 hours
+		{"user", 480},       // 8 hours
+		{"api", 43200},      // 30 days
+		{"unknown", 30},     // default
+		{"", 30},            // default
 	}
 
 	for _, tt := range tests {

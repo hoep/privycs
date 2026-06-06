@@ -6,8 +6,9 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
-	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
@@ -310,7 +311,7 @@ func (s *EnrollmentService) ValidateAndConsume(ctx context.Context, tokenStr, ag
 
 	// Derive agent_id from hostname if not provided
 	if agentID == "" {
-		agentID = "agent-" + sanitizeAgentID(hostname)
+		agentID = "agent-" + services.SanitizeAgentID(hostname)
 	}
 
 	agentLocation := ""
@@ -409,7 +410,7 @@ func (s *EnrollmentService) IssueAgentJWT(ctx context.Context, agentID string) (
 	}
 
 	// Update last_used_at
-	_, _ = s.db.ExecContext(ctx, `UPDATE agent_credentials SET last_used_at = NOW() WHERE agent_id = $1`, agentID)
+	_ = repository.NewAgentSQL(s.db).TouchCredentialLastUsed(ctx, agentID)
 
 	var location string
 	_ = s.db.QueryRowContext(ctx, `SELECT COALESCE(location, '') FROM agent_configurations WHERE agent_id = $1`, agentID).Scan(&location)
@@ -489,27 +490,9 @@ func (s *EnrollmentService) ValidateAgentJWT(ctx context.Context, tokenString st
 	}
 
 	// Update last_used_at
-	_, _ = s.db.ExecContext(ctx, `UPDATE agent_credentials SET last_used_at = NOW() WHERE agent_id = $1`, agentID)
+	_ = repository.NewAgentSQL(s.db).TouchCredentialLastUsed(ctx, agentID)
 
 	return agentID, nil
 }
 
-// sanitizeAgentID converts a hostname to a safe agent ID
-func sanitizeAgentID(hostname string) string {
-	hostname = strings.ToLower(hostname)
-	// Replace unsafe characters with hyphens
-	var result []byte
-	for i := 0; i < len(hostname); i++ {
-		c := hostname[i]
-		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' {
-			result = append(result, c)
-		} else if c == '.' || c == '_' || c == ' ' {
-			result = append(result, '-')
-		}
-	}
-	s := strings.Trim(string(result), "-")
-	if s == "" {
-		s = "unknown"
-	}
-	return s
-}
+// sanitizeAgentID moved to internal/gateway/services.SanitizeAgentID

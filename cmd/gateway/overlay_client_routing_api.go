@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -107,21 +108,16 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	clientProtocol := req.ClientProtocol
 	if clientProtocol == "" {
 		// Try WireGuard first
-		var wgExists bool
-		err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM wireguard_peers WHERE id = $1)`, req.ClientPeerID).Scan(&wgExists)
+		wgExists, err := repository.NewWireGuardSQL(db).PeerExists(ctx, req.ClientPeerID)
 		if err == nil && wgExists {
 			clientProtocol = "wireguard"
 		} else {
 			// Check OpenVPN
-			var ovpnExists bool
-			err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM openvpn_clients WHERE id = $1)`, req.ClientPeerID).Scan(&ovpnExists)
-			if err == nil && ovpnExists {
+			if ovpnExists, err := repository.NewOpenVPNSQL(db).ClientExists(ctx, req.ClientPeerID); err == nil && ovpnExists {
 				clientProtocol = "openvpn"
 			} else {
 				// Check IPSec
-				var ipsecExists bool
-				err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM ipsec_connections WHERE id = $1)`, req.ClientPeerID).Scan(&ipsecExists)
-				if err == nil && ipsecExists {
+				if ipsecExists, err := repository.NewIPSecSQL(db).ConnectionExists(ctx, req.ClientPeerID); err == nil && ipsecExists {
 					clientProtocol = "ipsec"
 				}
 			}
@@ -139,26 +135,14 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	// one it finds), but each protocol-specific interface has its own FK to the
 	// correct provider (e.g., IPSec -> WireGuard provider 2939, not OpenVPN 24).
 	if clientProtocol == "ipsec" {
-		var actualProviderID int
-		err := db.QueryRowContext(ctx, `
-			SELECT ii.overlay_provider_interface_id
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
-		`, req.ClientPeerID).Scan(&actualProviderID)
+		actualProviderID, err := repository.NewIPSecSQL(db).GetConnectionProviderInterfaceID(ctx, req.ClientPeerID)
 		if err == nil && actualProviderID > 0 {
 			logger.Debug("SelectExit: Overriding provider_interface_id %d -> %d for IPSec connection %d",
 				req.ProviderInterfaceID, actualProviderID, req.ClientPeerID)
 			req.ProviderInterfaceID = actualProviderID
 		}
 	} else if clientProtocol == "openvpn" {
-		var actualProviderID int
-		err := db.QueryRowContext(ctx, `
-			SELECT oi.overlay_provider_interface_id
-			FROM openvpn_clients oc
-			JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
-			WHERE oc.id = $1 AND oi.overlay_provider_interface_id IS NOT NULL
-		`, req.ClientPeerID).Scan(&actualProviderID)
+		actualProviderID, err := repository.NewOpenVPNSQL(db).GetClientProviderInterfaceID(ctx, req.ClientPeerID)
 		if err == nil && actualProviderID > 0 {
 			logger.Debug("SelectExit: Overriding provider_interface_id %d -> %d for OpenVPN client %d",
 				req.ProviderInterfaceID, actualProviderID, req.ClientPeerID)
@@ -174,19 +158,13 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	if clientInterfaceID == 0 {
 		if clientProtocol == "wireguard" {
 			// Get the WireGuard interface the peer belongs to
-			_ = db.QueryRowContext(ctx, `
-				SELECT interface_id FROM wireguard_peers WHERE id = $1
-			`, req.ClientPeerID).Scan(&clientInterfaceID)
+			clientInterfaceID, _ = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, req.ClientPeerID)
 		} else if clientProtocol == "openvpn" {
 			// Get the OpenVPN interface the client belongs to
-			_ = db.QueryRowContext(ctx, `
-				SELECT interface_id FROM openvpn_clients WHERE id = $1
-			`, req.ClientPeerID).Scan(&clientInterfaceID)
+			clientInterfaceID, _ = repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, req.ClientPeerID)
 		} else if clientProtocol == "ipsec" {
 			// Get the IPSec interface the connection belongs to
-			_ = db.QueryRowContext(ctx, `
-				SELECT interface_id FROM ipsec_connections WHERE id = $1
-			`, req.ClientPeerID).Scan(&clientInterfaceID)
+			clientInterfaceID, _ = repository.NewIPSecSQL(db).GetConnectionInterfaceID(ctx, req.ClientPeerID)
 		}
 	}
 
@@ -207,12 +185,8 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	if clientProtocol == "ipsec" {
 		// IPSec connection: get the overlay_provider_interface_id (WireGuard interface)
 		// because peer_routing_rules.server_interface_id has FK to wireguard_interfaces
-		err := db.QueryRowContext(ctx, `
-			SELECT i.overlay_provider_interface_id
-			FROM ipsec_connections c
-			JOIN ipsec_interfaces i ON c.interface_id = i.id
-			WHERE c.id = $1 AND i.overlay_provider_interface_id IS NOT NULL
-		`, req.ClientPeerID).Scan(&serverInterfaceID)
+		var err error
+		serverInterfaceID, err = repository.NewIPSecSQL(db).GetConnectionProviderInterfaceID(ctx, req.ClientPeerID)
 		if err != nil {
 			logger.Error("Failed to get IPSec connection overlay provider interface: %v", err)
 			respondWithError(w, http.StatusBadRequest, "Failed to get client interface (no overlay provider configured for IPSec interface)", nil)
@@ -227,20 +201,11 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			exitProtocol = "wireguard"
 		}
 
+		ipsecRepo := repository.NewIPSecSQL(db)
 		if exitProtocol == "openvpn" {
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'ipsec', 'openvpn', true)
-				ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
-				DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', server_interface_id = $1, updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = ipsecRepo.UpsertConnectionRoutingRuleOVExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		} else {
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'ipsec', 'wireguard', true)
-				ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
-				DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', server_interface_id = $1, updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = ipsecRepo.UpsertConnectionRoutingRuleWGExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		}
 
 		if err != nil {
@@ -259,12 +224,9 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		var connAgentID string
 		var connInterfaceName string
 		var isConnected bool
-		connErr := db.QueryRowContext(ctx, `
-			SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.agent_id, ii.interface_name, ic.is_connected
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ic.id = $1
-		`, req.ClientPeerID).Scan(&connVIP, &connVIPv6, &connAgentID, &connInterfaceName, &isConnected)
+		connErr := repository.NewIPSecSQL(db).GetConnectionConnectionStateRow(ctx, req.ClientPeerID).Scan(
+			&connVIP, &connVIPv6, &connAgentID, &connInterfaceName, &isConnected,
+		)
 		if connErr == nil && isConnected && connVIP.Valid && connVIP.String != "" {
 			vip := connVIP.String
 			vip6 := ""
@@ -279,12 +241,8 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		// OpenVPN client: ALWAYS get the overlay_provider_interface_id (WireGuard interface)
 		// because peer_routing_rules.server_interface_id has FK to wireguard_interfaces
 		// The frontend may send the OpenVPN interface ID, but we need the WireGuard provider ID
-		err := db.QueryRowContext(ctx, `
-			SELECT i.overlay_provider_interface_id
-			FROM openvpn_clients c
-			JOIN openvpn_interfaces i ON c.interface_id = i.id
-			WHERE c.id = $1 AND i.overlay_provider_interface_id IS NOT NULL
-		`, req.ClientPeerID).Scan(&serverInterfaceID)
+		var err error
+		serverInterfaceID, err = repository.NewOpenVPNSQL(db).GetClientProviderInterfaceID(ctx, req.ClientPeerID)
 		if err != nil {
 			logger.Error("Failed to get OpenVPN client overlay provider interface: %v", err)
 			respondWithError(w, http.StatusBadRequest, "Failed to get client interface (no overlay provider configured)", nil)
@@ -299,22 +257,13 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			exitProtocol = "wireguard"
 		}
 
+		ovRepo := repository.NewOpenVPNSQL(db)
 		if exitProtocol == "openvpn" {
 			// OpenVPN client → OpenVPN exit
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'openvpn', 'openvpn', true)
-				ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
-				DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', server_interface_id = $1, updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = ovRepo.UpsertClientRoutingRuleOVExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		} else {
 			// OpenVPN client → WireGuard exit
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'openvpn', 'wireguard', true)
-				ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
-				DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', server_interface_id = $1, updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = ovRepo.UpsertClientRoutingRuleWGExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		}
 
 		if err != nil {
@@ -328,9 +277,8 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	} else {
 		// WireGuard peer: original logic
 		if serverInterfaceID == 0 {
-			err := db.QueryRowContext(ctx, `
-				SELECT interface_id FROM wireguard_peers WHERE id = $1
-			`, req.ClientPeerID).Scan(&serverInterfaceID)
+			var err error
+			serverInterfaceID, err = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, req.ClientPeerID)
 			if err != nil {
 				logger.Error("Failed to get peer interface: %v", err)
 				respondWithError(w, http.StatusInternalServerError, "Failed to get peer interface", nil)
@@ -345,22 +293,13 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			exitProtocol = "wireguard" // Default for backwards compatibility
 		}
 
+		wgRepo := repository.NewWireGuardSQL(db)
 		if exitProtocol == "openvpn" {
 			// Cross-protocol: WireGuard client using OpenVPN exit
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, peer_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'wireguard', 'openvpn', true)
-				ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-				DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = wgRepo.UpsertPeerRoutingRuleOVExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		} else {
 			// Same-protocol: WireGuard client using WireGuard exit
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
-				VALUES ($1, $2, $3, $4, 'wireguard', 'wireguard', true)
-				ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-				DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', updated_at = NOW()
-			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+			err = wgRepo.UpsertPeerRoutingRuleWGExit(ctx, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
 		}
 
 		if err != nil {
@@ -393,12 +332,8 @@ func (g *Gateway) HandleListAvailableExits(w http.ResponseWriter, r *http.Reques
 	if providerInterfaceID == 0 {
 		// Try to find the default overlay_providers interface
 		var defaultID int
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT id FROM wireguard_interfaces
-			WHERE interface_role = 'overlay_providers'
-			ORDER BY id ASC
-			LIMIT 1
-		`).Scan(&defaultID)
+		err := repository.NewOverlayClientRoutingSQL(g.dbManager.GetDB()).
+			GetDefaultOverlayProviderInterfaceRow(r.Context()).Scan(&defaultID)
 
 		if err != nil {
 			respondWithError(w, http.StatusBadRequest, "provider_interface_id is required", nil)
@@ -429,12 +364,8 @@ func (g *Gateway) HandleListAvailableRegions(w http.ResponseWriter, r *http.Requ
 
 	if providerInterfaceID == 0 {
 		var defaultID int
-		_ = g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT id FROM wireguard_interfaces
-			WHERE interface_role = 'overlay_providers'
-			ORDER BY id ASC
-			LIMIT 1
-		`).Scan(&defaultID)
+		_ = repository.NewOverlayClientRoutingSQL(g.dbManager.GetDB()).
+			GetDefaultOverlayProviderInterfaceRow(r.Context()).Scan(&defaultID)
 		providerInterfaceID = defaultID
 	}
 
@@ -563,52 +494,17 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 	var exitPeerName string
 
 	// Build query based on client type
-	var query string
+	routingRepo := repository.NewOverlayClientRoutingSQL(db)
+	var ruleRow *sql.Row
 	if clientType == ClientTypeIPSec {
-		query = `
-			SELECT
-				COALESCE(prr.routing_policy, 'lowest_latency'),
-				COALESCE(prr.round_robin_region, ''),
-				COALESCE(prr.round_robin_interval_seconds, 300),
-				COALESCE(prr.round_robin_current_index, 0),
-				COALESCE(prr.routing_provider_peer_id, 0),
-				COALESCE(ep.peer_name, '')
-			FROM peer_routing_rules prr
-			LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
-			WHERE prr.ipsec_connection_id = $1 AND prr.enabled = true
-			LIMIT 1
-		`
+		ruleRow = routingRepo.GetPeerRoutingRuleByIPSecRow(r.Context(), clientID)
 	} else if clientType == ClientTypeOpenVPN {
-		query = `
-			SELECT
-				COALESCE(prr.routing_policy, 'lowest_latency'),
-				COALESCE(prr.round_robin_region, ''),
-				COALESCE(prr.round_robin_interval_seconds, 300),
-				COALESCE(prr.round_robin_current_index, 0),
-				COALESCE(prr.routing_provider_peer_id, 0),
-				COALESCE(ep.peer_name, '')
-			FROM peer_routing_rules prr
-			LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
-			WHERE prr.openvpn_client_id = $1 AND prr.enabled = true
-			LIMIT 1
-		`
+		ruleRow = routingRepo.GetPeerRoutingRuleByOpenVPNRow(r.Context(), clientID)
 	} else {
-		query = `
-			SELECT
-				COALESCE(prr.routing_policy, 'lowest_latency'),
-				COALESCE(prr.round_robin_region, ''),
-				COALESCE(prr.round_robin_interval_seconds, 300),
-				COALESCE(prr.round_robin_current_index, 0),
-				COALESCE(prr.routing_provider_peer_id, 0),
-				COALESCE(ep.peer_name, '')
-			FROM peer_routing_rules prr
-			LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
-			WHERE prr.peer_id = $1 AND prr.enabled = true
-			LIMIT 1
-		`
+		ruleRow = routingRepo.GetPeerRoutingRuleByPeerRow(r.Context(), clientID)
 	}
 
-	err = db.QueryRowContext(r.Context(), query, clientID).Scan(&routingPolicy, &region, &intervalSeconds, &currentIndex, &exitPeerID, &exitPeerName)
+	err = ruleRow.Scan(&routingPolicy, &region, &intervalSeconds, &currentIndex, &exitPeerID, &exitPeerName)
 
 	if err != nil {
 		g.respondJSON(w, map[string]interface{}{
@@ -772,8 +668,8 @@ func (g *Gateway) HandleDeleteBypassNetwork(w http.ResponseWriter, r *http.Reque
 
 	// Get interface ID before deleting (for agent notification)
 	var interfaceID int
-	_ = g.dbManager.GetDB().QueryRowContext(r.Context(),
-		`SELECT interface_id FROM overlay_bypass_networks WHERE id = $1`, networkID).Scan(&interfaceID)
+	_ = repository.NewOverlayClientRoutingSQL(g.dbManager.GetDB()).
+		GetBypassNetworkInterfaceIDRow(r.Context(), networkID).Scan(&interfaceID)
 
 	routingManager := NewOverlayClientRoutingManager(g)
 	err = routingManager.DeleteBypassNetwork(r.Context(), networkID)
@@ -804,22 +700,12 @@ func (g *Gateway) HandleGetPeerGeoInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	db := g.dbManager.GetDB()
-
 	var lastSeenIP, countryCode, city string
 	var latitude, longitude, rttMs float64
 
-	err = db.QueryRowContext(r.Context(), `
-		SELECT
-			COALESCE(last_seen_ip::text, ''),
-			COALESCE(client_country_code, ''),
-			COALESCE(client_city, ''),
-			COALESCE(client_latitude, 0),
-			COALESCE(client_longitude, 0),
-			COALESCE(client_rtt_ms, 0)
-		FROM wireguard_peers
-		WHERE id = $1
-	`, peerID).Scan(&lastSeenIP, &countryCode, &city, &latitude, &longitude, &rttMs)
+	err = repository.NewOverlayClientRoutingSQL(g.dbManager.GetDB()).
+		GetPeerGeoInfoRow(r.Context(), peerID).
+		Scan(&lastSeenIP, &countryCode, &city, &latitude, &longitude, &rttMs)
 
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
@@ -882,11 +768,7 @@ func (g *Gateway) HandleUpdatePeerGeoInfo(w http.ResponseWriter, r *http.Request
 // triggerRoutingUpdate sends a WebSocket command to the agent to update routing
 func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPeerID, serverInterfaceID int) {
 	// Get agent ID for this interface
-	var agentID string
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT agent_id FROM wireguard_interfaces WHERE id = $1
-	`, serverInterfaceID).Scan(&agentID)
-
+	agentID, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceAgentID(ctx, serverInterfaceID)
 	if err != nil {
 		logger.Error("Failed to get agent ID for routing update: %v", err)
 		return
@@ -903,18 +785,9 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 	var wgInterfaceIP, allowedIPs sql.NullString
 
 	var interfaceDNS sql.NullString
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT
-			i.interface_name,
-			COALESCE(ep.network_namespace, CONCAT('ns-', ep.peer_name)),
-			cp.wg_interface_ip,
-			cp.allowed_ips,
-			i.dns
-		FROM wireguard_interfaces i
-		JOIN wireguard_peers cp ON cp.interface_id = i.id
-		JOIN wireguard_peers ep ON ep.id = $1
-		WHERE cp.id = $2
-	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace, &wgInterfaceIP, &allowedIPs, &interfaceDNS)
+	err = repository.NewWireGuardSQL(g.dbManager.GetDB()).TwinPeerRoutingDetailsRow(ctx, exitPeerID, clientPeerID).Scan(
+		&interfaceName, &exitNamespace, &wgInterfaceIP, &allowedIPs, &interfaceDNS,
+	)
 
 	if err != nil {
 		// CRITICAL — cross-protocol case (exit is OpenVPN/IPSec, not WireGuard):
@@ -1004,11 +877,7 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 // triggerBypassNetworkUpdate sends a WebSocket command to update bypass networks
 func (g *Gateway) triggerBypassNetworkUpdate(ctx context.Context, interfaceID int) {
 	// Get agent ID and bypass networks
-	var agentID, interfaceName string
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1
-	`, interfaceID).Scan(&agentID, &interfaceName)
-
+	agentID, interfaceName, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceAgentAndName(ctx, interfaceID)
 	if err != nil {
 		logger.Error("Failed to get agent ID for bypass update: %v", err)
 		return
@@ -1257,13 +1126,9 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 		// Get IPSec connection details - use virtual_ip as clientAllowedIPs,
 		// and virtual_ip_ipv6 so IPv6 bypass rules get the correct source.
 		var clientIPv6Raw sql.NullString
-		err := db.QueryRowContext(ctx, `
-			SELECT ii.agent_id, ii.interface_name, COALESCE(ic.virtual_ip, ''), ic.virtual_ip_ipv6
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ic.id = $1
-		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs, &clientIPv6Raw)
-
+		err := repository.NewIPSecSQL(db).GetConnectionRoutingDetailsRow(ctx, clientID).Scan(
+			&agentID, &interfaceName, &clientAllowedIPs, &clientIPv6Raw,
+		)
 		if err != nil {
 			logger.Error("Failed to get IPSec connection details for bypass update: %v", err)
 			return
@@ -1283,26 +1148,18 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 		return
 	} else if clientType == ClientTypeOpenVPN {
 		// Get OpenVPN client details
-		err := db.QueryRowContext(ctx, `
-			SELECT i.agent_id, i.interface_name, COALESCE(host(c.virtual_address)::text, '')
-			FROM openvpn_clients c
-			JOIN openvpn_interfaces i ON c.interface_id = i.id
-			WHERE c.id = $1
-		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs)
-
+		err := repository.NewOpenVPNSQL(db).GetClientBypassUpdateDetailsRow(ctx, clientID).Scan(
+			&agentID, &interfaceName, &clientAllowedIPs,
+		)
 		if err != nil {
 			logger.Error("Failed to get OpenVPN client details for bypass update: %v", err)
 			return
 		}
 	} else {
 		// Get WireGuard peer details
-		err := db.QueryRowContext(ctx, `
-			SELECT i.agent_id, i.interface_name, p.allowed_ips
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			WHERE p.id = $1
-		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs)
-
+		err := repository.NewWireGuardSQL(db).GetPeerBypassUpdateDetailsRow(ctx, clientID).Scan(
+			&agentID, &interfaceName, &clientAllowedIPs,
+		)
 		if err != nil {
 			logger.Error("Failed to get WireGuard peer details for bypass update: %v", err)
 			return
@@ -1350,13 +1207,9 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	var persistentTunnel bool
 	var interfaceID int
 
-	err := db.QueryRowContext(ctx, `
-		SELECT c.client_name, i.interface_name, i.agent_id, c.assigned_ip,
-		       c.persistent_tunnel, c.interface_id, i.interface_role
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE c.id = $1
-	`, clientID).Scan(&clientName, &interfaceName, &agentID, &assignedIP, &persistentTunnel, &interfaceID, &interfaceRole)
+	err := repository.NewOpenVPNSQL(db).GetClientCCDDetailsRow(ctx, clientID).Scan(
+		&clientName, &interfaceName, &agentID, &assignedIP, &persistentTunnel, &interfaceID, &interfaceRole,
+	)
 
 	if err != nil {
 		logger.Error("Failed to get OpenVPN client details for excluded network CCD update: %v", err)
@@ -1364,24 +1217,14 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	}
 
 	// Get push_routes and iroutes from client
-	var pushRoutesRaw, iroutesRaw sql.NullString
-	pushRoutesErr := db.QueryRowContext(ctx, `
-		SELECT
-			array_to_string(push_routes, ','),
-			array_to_string(iroute, ',')
-		FROM openvpn_clients WHERE id = $1
-	`, clientID).Scan(&pushRoutesRaw, &iroutesRaw)
+	pushRoutesRaw, iroutesRaw, pushRoutesErr := repository.NewOpenVPNSQL(db).GetClientPushRoutesAndIroute(ctx, clientID)
 	if pushRoutesErr != nil {
 		logger.Error("Failed to get push_routes for client %d: %v", clientID, pushRoutesErr)
 	}
 
 	// Get interface DNS servers and resolve with agent's CoreDNS IP
-	var pushDNSRaw sql.NullString
+	pushDNSRaw, _ := repository.NewOpenVPNSQL(db).GetInterfacePushDNS(ctx, interfaceID)
 	var ifacePushDNS []string
-	_ = db.QueryRowContext(ctx, `
-		SELECT array_to_string(push_dns, ',')
-		FROM openvpn_interfaces WHERE id = $1
-	`, interfaceID).Scan(&pushDNSRaw)
 	if pushDNSRaw.Valid && pushDNSRaw.String != "" {
 		for _, dns := range strings.Split(pushDNSRaw.String, ",") {
 			dns = strings.TrimSpace(dns)
@@ -1432,11 +1275,7 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	// through the tunnel via the overlay exit.
 	if interfaceRole == "overlay_clients" {
 		if _, hasPR := ccdData["push_routes"]; !hasPR {
-			var ifacePushRoutes sql.NullString
-			_ = db.QueryRowContext(ctx, `
-				SELECT array_to_string(push_routes, ',')
-				FROM openvpn_interfaces WHERE id = $1
-			`, interfaceID).Scan(&ifacePushRoutes)
+			ifacePushRoutes, _ := repository.NewOpenVPNSQL(db).GetInterfacePushRoutes(ctx, interfaceID)
 			if ifacePushRoutes.Valid && ifacePushRoutes.String != "" {
 				ccdData["push_routes"] = ifacePushRoutes.String
 				logger.Debug("Using interface push_routes for overlay_client CCD: %s", ifacePushRoutes.String)

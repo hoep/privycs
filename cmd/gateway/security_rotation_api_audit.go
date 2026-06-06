@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // auditLogSecurityChange logs security changes for compliance
@@ -37,13 +39,7 @@ func (api *SecurityRotationAPI) storeAuditLog(auditEntry map[string]interface{})
 
 	auditJSON, _ := json.Marshal(auditEntry)
 
-	query := `
-		INSERT INTO security_audit_log (
-			timestamp, operation, user_id, details, created_at
-		) VALUES ($1, $2, $3, $4, NOW())
-	`
-
-	_, err := api.db.ExecContext(ctx, query,
+	err := repository.NewSecurityAuditSQL(api.db).InsertAuditLog(ctx,
 		auditEntry["timestamp"],
 		auditEntry["operation"],
 		auditEntry["user_id"],

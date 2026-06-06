@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -36,19 +38,15 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	db := g.dbManager.GetDB()
+	autostartRepo := repository.NewInterfaceAutostartSQL(g.dbManager.GetDB())
 
 	// Get interface details. obfuscation_enabled is required so the agent
 	// picks the right systemd unit template (wg-quick@ vs awg-quick@) —
 	// otherwise an AWG interface gets enabled as the wrong unit.
 	var agentID, interfaceName, interfaceRole string
 	var obfuscationEnabled bool
-	err = db.QueryRowContext(r.Context(), `
-		SELECT agent_id, interface_name, COALESCE(interface_role, 'server'),
-		       COALESCE(obfuscation_enabled, false)
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&agentID, &interfaceName, &interfaceRole, &obfuscationEnabled)
+	err = autostartRepo.GetInterfaceAutostartDetailsRow(r.Context(), interfaceID).
+		Scan(&agentID, &interfaceName, &interfaceRole, &obfuscationEnabled)
 
 	if err != nil {
 		logger.Error("Failed to get interface %d: %v", interfaceID, err)
@@ -76,11 +74,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 		}
 
 		// Also update all peers on this interface with overlay_autostart
-		_, err = db.ExecContext(r.Context(), `
-			UPDATE wireguard_peers
-			SET overlay_autostart = $1
-			WHERE interface_id = $2 AND network_namespace IS NOT NULL
-		`, req.Autostart, interfaceID)
+		err = autostartRepo.SetPeersOverlayAutostart(r.Context(), req.Autostart, interfaceID)
 		if err != nil {
 			logger.Warning("Failed to update peer autostart flags: %v", err)
 		}
@@ -127,11 +121,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 		systemdEnabled = req.Autostart
 	}
 
-	_, err = db.ExecContext(r.Context(), `
-		UPDATE wireguard_interfaces
-		SET autostart = $1, systemd_enabled = $2, updated_at = NOW()
-		WHERE id = $3
-	`, req.Autostart, systemdEnabled, interfaceID)
+	err = autostartRepo.SetInterfaceAutostart(r.Context(), req.Autostart, systemdEnabled, interfaceID)
 
 	if err != nil {
 		logger.Warning("Failed to update autostart in database: %v", err)
@@ -157,15 +147,10 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	db := g.dbManager.GetDB()
+	autostartRepo := repository.NewInterfaceAutostartSQL(g.dbManager.GetDB())
 
 	// Get regular interfaces with autostart
-	rows, err := db.QueryContext(r.Context(), `
-		SELECT id, interface_name, interface_role, autostart, systemd_enabled
-		FROM wireguard_interfaces
-		WHERE agent_id = $1 AND autostart = true
-		ORDER BY interface_name
-	`, agentID)
+	rows, err := autostartRepo.ListAutostartInterfacesRows(r.Context(), agentID)
 	if err != nil {
 		logger.Error("Failed to query autostart interfaces: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query interfaces", nil)
@@ -191,13 +176,7 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 	}
 
 	// Get overlay peers with autostart
-	peerRows, err := db.QueryContext(r.Context(), `
-		SELECT p.id, p.peer_name, i.interface_name, p.overlay_autostart
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1 AND p.overlay_autostart = true AND p.network_namespace IS NOT NULL
-		ORDER BY p.peer_name
-	`, agentID)
+	peerRows, err := autostartRepo.ListAutostartOverlayPeersRows(r.Context(), agentID)
 	if err != nil {
 		logger.Warning("Failed to query autostart peers: %v", err)
 	} else {
@@ -231,25 +210,11 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 
 // GetAutostartOverlayPeersForAgent returns overlay peers with autostart for an agent (for WebSocket command)
 func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string]interface{}, error) {
-	db := g.dbManager.GetDB()
-
 	// Get all overlay peers with autostart=true including full config data
 	// Must include overlay_veth_subnet, private_key, preshared_key, wg_interface_ip
 	// for the agent to create namespaces with veth pairs and WireGuard tunnels
-	rows, err := db.QueryContext(context.Background(), `
-		SELECT
-			p.id, p.peer_name, p.interface_id, i.interface_name,
-			p.public_key, p.endpoint, p.allowed_ips, p.persistent_keepalive,
-			p.network_namespace, p.overlay_veth_subnet::text,
-			p.private_key_encrypted, p.preshared_key_encrypted,
-			COALESCE(p.wg_interface_ip, '')
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND p.overlay_autostart = true
-		  AND i.interface_role = 'overlay_providers'
-		ORDER BY p.peer_name
-	`, agentID)
+	rows, err := repository.NewInterfaceAutostartSQL(g.dbManager.GetDB()).
+		ListAutostartOverlayPeerConfigsRows(context.Background(), agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query autostart peers: %w", err)
 	}

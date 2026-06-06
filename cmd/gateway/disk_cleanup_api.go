@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
@@ -27,20 +28,7 @@ func (g *Gateway) HandleGetDiskCleanup(w http.ResponseWriter, r *http.Request) {
 
 	var lastRun, lastResult *string
 
-	err := db.QueryRowContext(r.Context(), `
-		SELECT
-			COALESCE(cleanup_suricata_days, 3),
-			COALESCE(cleanup_openvpn_days, 7),
-			COALESCE(cleanup_postgresql_days, 7),
-			COALESCE(cleanup_web_backups_keep, 3),
-			COALESCE(cleanup_suricata_stats_max_mb, 500),
-			COALESCE(cleanup_disk_warning_percent, 80),
-			COALESCE(cleanup_auto_enabled, true),
-			COALESCE(cleanup_auto_hour, 4),
-			cleanup_last_run::text,
-			cleanup_last_result
-		FROM server_settings WHERE id = 1
-	`).Scan(
+	err := repository.NewServerSettingsSQL(db).GetCleanupConfigFullRow(r.Context()).Scan(
 		&config.SuricataDays,
 		&config.OpenVPNDays,
 		&config.PostgreSQLDays,
@@ -92,57 +80,58 @@ func (g *Gateway) HandleUpdateDiskCleanup(w http.ResponseWriter, r *http.Request
 
 	db := g.connectionPool.GetDB()
 
+	settingsRepo := repository.NewServerSettingsSQL(db)
 	if req.SuricataDays != nil {
 		if *req.SuricataDays < 1 || *req.SuricataDays > 365 {
 			respondWithError(w, http.StatusBadRequest, "suricata_days must be between 1 and 365", nil)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET cleanup_suricata_days = $1 WHERE id = 1", *req.SuricataDays)
+		_ = settingsRepo.SetCleanupSuricataDays(r.Context(), *req.SuricataDays)
 	}
 	if req.OpenVPNDays != nil {
 		if *req.OpenVPNDays < 1 || *req.OpenVPNDays > 365 {
 			respondWithError(w, http.StatusBadRequest, "openvpn_days must be between 1 and 365", nil)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET cleanup_openvpn_days = $1 WHERE id = 1", *req.OpenVPNDays)
+		_ = settingsRepo.SetCleanupOpenVPNDays(r.Context(), *req.OpenVPNDays)
 	}
 	if req.PostgreSQLDays != nil {
 		if *req.PostgreSQLDays < 1 || *req.PostgreSQLDays > 365 {
 			respondWithError(w, http.StatusBadRequest, "postgresql_days must be between 1 and 365", nil)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET cleanup_postgresql_days = $1 WHERE id = 1", *req.PostgreSQLDays)
+		_ = settingsRepo.SetCleanupPostgreSQLDays(r.Context(), *req.PostgreSQLDays)
 	}
 	if req.WebBackupsKeep != nil {
 		if *req.WebBackupsKeep < 1 || *req.WebBackupsKeep > 100 {
 			respondWithError(w, http.StatusBadRequest, "web_backups_keep must be between 1 and 100", nil)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET cleanup_web_backups_keep = $1 WHERE id = 1", *req.WebBackupsKeep)
+		_ = settingsRepo.SetCleanupWebBackupsKeep(r.Context(), *req.WebBackupsKeep)
 	}
 	if req.SuricataStatsMaxMB != nil {
 		if *req.SuricataStatsMaxMB < 10 || *req.SuricataStatsMaxMB > 10000 {
 			respondWithError(w, http.StatusBadRequest, "suricata_stats_max_mb must be between 10 and 10000", nil)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET cleanup_suricata_stats_max_mb = $1 WHERE id = 1", *req.SuricataStatsMaxMB)
+		_ = settingsRepo.SetCleanupSuricataStatsMaxMB(r.Context(), *req.SuricataStatsMaxMB)
 	}
 	if req.DiskWarningPercent != nil {
 		if *req.DiskWarningPercent < 50 || *req.DiskWarningPercent > 99 {
 			respondWithError(w, http.StatusBadRequest, "disk_warning_percent must be between 50 and 99", nil)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET cleanup_disk_warning_percent = $1 WHERE id = 1", *req.DiskWarningPercent)
+		_ = settingsRepo.SetCleanupDiskWarningPercent(r.Context(), *req.DiskWarningPercent)
 	}
 	if req.AutoEnabled != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET cleanup_auto_enabled = $1 WHERE id = 1", *req.AutoEnabled)
+		_ = settingsRepo.SetCleanupAutoEnabled(r.Context(), *req.AutoEnabled)
 	}
 	if req.AutoHour != nil {
 		if *req.AutoHour < 0 || *req.AutoHour > 23 {
 			respondWithError(w, http.StatusBadRequest, "auto_hour must be between 0 and 23", nil)
 			return
 		}
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET cleanup_auto_hour = $1 WHERE id = 1", *req.AutoHour)
+		_ = settingsRepo.SetCleanupAutoHour(r.Context(), *req.AutoHour)
 	}
 
 	logger.Info("[DiskCleanup] Settings updated")
@@ -165,16 +154,7 @@ func (g *Gateway) HandleRunDiskCleanup(w http.ResponseWriter, r *http.Request) {
 		DiskWarningPercent: 80,
 	}
 
-	_ = db.QueryRowContext(r.Context(), `
-		SELECT
-			COALESCE(cleanup_suricata_days, 3),
-			COALESCE(cleanup_openvpn_days, 7),
-			COALESCE(cleanup_postgresql_days, 7),
-			COALESCE(cleanup_web_backups_keep, 3),
-			COALESCE(cleanup_suricata_stats_max_mb, 500),
-			COALESCE(cleanup_disk_warning_percent, 80)
-		FROM server_settings WHERE id = 1
-	`).Scan(
+	_ = repository.NewServerSettingsSQL(db).GetCleanupConfigRow(r.Context()).Scan(
 		&config.SuricataDays,
 		&config.OpenVPNDays,
 		&config.PostgreSQLDays,
@@ -217,7 +197,7 @@ func (g *Gateway) HandleRunDiskCleanup(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Update last run status in DB
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET cleanup_last_run = NOW(), cleanup_last_result = $1 WHERE id = 1", summary)
+		_ = repository.NewServerSettingsSQL(db).SetCleanupLastResultNow(r.Context(), summary)
 
 		// Send notification if disk warning
 		if result.DiskWarning && g.notificationDispatcher != nil {
@@ -242,8 +222,7 @@ func (g *Gateway) HandleRunDiskCleanup(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) runScheduledDiskCleanup() {
 	db := g.connectionPool.GetDB()
 
-	var autoEnabled bool
-	err := db.QueryRowContext(context.Background(), "SELECT COALESCE(cleanup_auto_enabled, true) FROM server_settings WHERE id = 1").Scan(&autoEnabled)
+	autoEnabled, err := repository.NewServerSettingsSQL(db).GetCleanupAutoEnabled(context.Background())
 	if err != nil || !autoEnabled {
 		return
 	}
@@ -257,16 +236,7 @@ func (g *Gateway) runScheduledDiskCleanup() {
 		DiskWarningPercent: 80,
 	}
 
-	_ = db.QueryRowContext(context.Background(), `
-		SELECT
-			COALESCE(cleanup_suricata_days, 3),
-			COALESCE(cleanup_openvpn_days, 7),
-			COALESCE(cleanup_postgresql_days, 7),
-			COALESCE(cleanup_web_backups_keep, 3),
-			COALESCE(cleanup_suricata_stats_max_mb, 500),
-			COALESCE(cleanup_disk_warning_percent, 80)
-		FROM server_settings WHERE id = 1
-	`).Scan(
+	_ = repository.NewServerSettingsSQL(db).GetCleanupConfigRow(context.Background()).Scan(
 		&config.SuricataDays,
 		&config.OpenVPNDays,
 		&config.PostgreSQLDays,
@@ -282,8 +252,7 @@ func (g *Gateway) runScheduledDiskCleanup() {
 	if len(result.Errors) > 0 {
 		summary = fmt.Sprintf("auto cleanup completed with errors: %s", strings.Join(result.Errors, "; "))
 	}
-	_, _ = db.ExecContext(context.Background(), "UPDATE server_settings SET cleanup_last_run = $1, cleanup_last_result = $2 WHERE id = 1",
-		time.Now(), summary)
+	_ = repository.NewServerSettingsSQL(db).SetCleanupLastRunAndResult(context.Background(), time.Now(), summary)
 
 	// Disk warning notification
 	if result.DiskWarning && g.notificationDispatcher != nil {

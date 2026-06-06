@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -210,12 +212,8 @@ func extractSuricataAlertHTTPFields(alert *SuricataAlert, data map[string]interf
 // isIPWhitelisted checks if IP is in CrowdSec whitelist
 func (g *Gateway) isIPWhitelisted(ipAddress string) bool {
 	// Query CrowdSec whitelist
-	var count int
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
-		SELECT COUNT(*) FROM crowdsec_whitelist
-		WHERE ip_address = $1 OR $1::inet <<= ip_range
-	`, ipAddress).Scan(&count)
-
+	count, err := repository.NewSuricataAutoBanSQL(g.dbManager.GetDB()).
+		CountWhitelistMatches(context.Background(), ipAddress)
 	if err != nil {
 		logger.Error("Failed to check CrowdSec whitelist: %v", err)
 		return false
@@ -270,15 +268,15 @@ func (g *Gateway) createCrowdSecDecisionFromSuricata(agentID string, autoBan *Su
 // AGENT STATUS HELPERS
 // ============================================================================
 
-// updateAgentSuricataInstalled updates agent installation status
+// updateAgentSuricataInstalled updates agent installation status.
+//
+// The SQL UPDATE lives in internal/gateway/repository as of the Phase 2.2
+// migration (see docs/gateway_refactor_plan.md). This handler is the
+// repository's only caller today; future call sites should depend on the
+// AgentRepository interface, not on the *AgentSQL implementation.
 func (g *Gateway) updateAgentSuricataInstalled(agentID string, installed bool) {
-	// Update in database
-	_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-		UPDATE agents SET suricata_installed = $1, updated_at = $2
-		WHERE agent_id = $3
-	`, installed, time.Now(), agentID)
-
-	if err != nil {
+	repo := repository.NewAgentSQL(g.dbManager.GetDB())
+	if err := repo.SetSuricataInstalled(context.Background(), agentID, installed); err != nil {
 		logger.Error("Failed to update agent Suricata installed status: %v", err)
 	}
 }

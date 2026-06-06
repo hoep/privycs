@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/testutil"
 )
 
@@ -306,7 +307,7 @@ func TestSecurityMetricsRepo_GetBanReleaseStatistics_ScanError(t *testing.T) {
 }
 
 // ============================================================================
-// SiteGatewayLatencyRepository.GetServerHealthRanking
+// repository.SiteGatewayLatencyRepository.GetServerHealthRanking
 // ============================================================================
 
 var serverHealthCols = []string{
@@ -318,10 +319,10 @@ var serverHealthCols = []string{
 	"health_score",
 }
 
-func newSiteGatewayLatencyRepoForTest(t *testing.T) (*SiteGatewayLatencyRepository, sqlmock.Sqlmock) {
+func newSiteGatewayLatencyRepoForTest(t *testing.T) (*repository.SiteGatewayLatencyRepository, sqlmock.Sqlmock) {
 	t.Helper()
 	db, mock := testutil.NewSQLMock(t)
-	return NewSiteGatewayLatencyRepository(func() *sql.DB { return db }), mock
+	return repository.NewSiteGatewayLatencyRepository(func() *sql.DB { return db }), mock
 }
 
 func TestSiteGatewayLatencyRepo_GetServerHealthRanking_Happy(t *testing.T) {
@@ -353,7 +354,7 @@ func TestSiteGatewayLatencyRepo_GetServerHealthRanking_Happy(t *testing.T) {
 	if got[0].Rank != 1 || got[1].Rank != 2 {
 		t.Errorf("ranks: %d, %d", got[0].Rank, got[1].Rank)
 	}
-	// Status derived from health score (uses GetStatus method on ServerHealthScore).
+	// Status derived from health score (uses GetStatus method on repository.ServerHealthScore).
 	if got[0].Status == "" {
 		t.Error("Status should be derived from health score")
 	}
@@ -384,7 +385,7 @@ func TestSiteGatewayLatencyRepo_GetServerHealthRanking_ScanErrorContinues(t *tes
 }
 
 // ============================================================================
-// SiteGatewayLatencyRepository.GetAllAgentsHealthRanking -- complex CTE query
+// repository.SiteGatewayLatencyRepository.GetAllAgentsHealthRanking -- complex CTE query
 // ============================================================================
 
 func TestSiteGatewayLatencyRepo_GetAllAgentsHealthRanking_Happy(t *testing.T) {

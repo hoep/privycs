@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -127,29 +128,21 @@ type twinEntity struct {
 // listTwinEntities returns the pairing keys for one interface, per
 // protocol (WG peers / OVPN clients / IPSec connections).
 func (g *Gateway) listTwinEntities(ctx context.Context, db *sql.DB, protocol string, interfaceID int) []twinEntity {
-	var q string
+	// Per-protocol enumeration: SQL preserved inside each repository
+	// so the table-scoped row shape and pending-deletion semantics
+	// live with the table. The protocol-switch stays here because the
+	// engine's policy (which protocol to enumerate for this twin)
+	// belongs to the worker, not the repository.
+	var rows *sql.Rows
+	var err error
 	switch protocol {
 	case "openvpn":
-		// Exclude in-flight deletes: the async two-phase handler marks
-		// pending_deletion before the agent confirms; counting such a
-		// row would re-fire the delete every reconcile. Match key is
-		// client_name (the per-interface unique name the clone path
-		// collision-checks on) — NOT common_name/name, which do not
-		// exist on openvpn_clients and made this query error out.
-		q = `SELECT id, COALESCE(client_name, ''), '' FROM openvpn_clients
-		      WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false`
+		rows, err = repository.NewOpenVPNSQL(db).ListTwinEntitiesByInterfaceRows(ctx, interfaceID)
 	case "ipsec":
-		// IPSec delete is synchronous (no pending flag) — once the
-		// handler returns the row is gone, so no exclusion is needed.
-		// Match key is connection_name; "name" is not a column and
-		// previously made this query error out (autosync saw zero
-		// connections and silently did nothing).
-		q = `SELECT id, COALESCE(connection_name, remote_id, ''), '' FROM ipsec_connections WHERE interface_id = $1`
+		rows, err = repository.NewIPSecSQL(db).ListTwinEntitiesByInterfaceRows(ctx, interfaceID)
 	default: // wireguard / amneziawg
-		q = `SELECT id, COALESCE(peer_name, ''), COALESCE(public_key, '') FROM wireguard_peers
-		      WHERE interface_id = $1 AND COALESCE(pending_deletion, false) = false`
+		rows, err = repository.NewWireGuardSQL(db).ListTwinEntitiesByInterfaceRows(ctx, interfaceID)
 	}
-	rows, err := db.QueryContext(ctx, q, interfaceID)
 	if err != nil {
 		return nil
 	}
@@ -164,6 +157,21 @@ func (g *Gateway) listTwinEntities(ctx context.Context, db *sql.DB, protocol str
 	return out
 }
 
+// matchTwinEntity pairs a source entity with its clone in two tiers:
+//
+//  1. by name — the steady-state key; clone names mirror the source 1:1
+//     and are unique per interface, so this is unambiguous.
+//  2. by identity (twinEntity.pub) — the rename-stable fallback. When the
+//     admin renames the source, tier 1 no longer matches, but the
+//     cryptographic / IKE identity is unchanged and identical on both
+//     sides: public_key (WG/AWG), certificate_serial (OpenVPN), remote_id
+//     (IPSec). This is what lets a rename propagate instead of orphaning
+//     the clone and re-cloning a duplicate (issue #10). It also keeps the
+//     clone-only delete sweep from spuriously flagging a just-renamed
+//     clone as removable.
+//
+// Only a simultaneous rename AND identity change defeats both tiers — a
+// pathological case that degrades to add+delete, not data loss.
 func matchTwinEntity(src twinEntity, clones []twinEntity) *twinEntity {
 	for i := range clones {
 		if src.name != "" && clones[i].name == src.name {
@@ -382,57 +390,21 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 }
 
 // syncIPSecConnectionFields copies the source connection's syncable
-// (non-secret, non-identity) fields onto the matched clone connection.
-// connection_name (the match key), remote_cert_id (the clone owns its
-// own mirrored cert), psk/eap secrets (agent-key sealed) and user_id are
-// deliberately left alone. The UPDATE is guarded by IS DISTINCT FROM so
-// it touches the row — and reports true — only on an actual divergence,
-// keeping a steady-state reconcile from triggering a needless re-deploy.
+// (non-secret) fields onto the matched clone connection, INCLUDING
+// connection_name (display-name propagation, issue #10 — pairing is now
+// by remote_id, so the name is no longer the immutable match key).
+// remote_cert_id (the clone owns its own mirrored cert), psk/eap secrets
+// (agent-key sealed) and user_id are deliberately left alone. The UPDATE
+// is guarded by IS DISTINCT FROM so it touches the row — and reports true
+// — only on an actual divergence, keeping a steady-state reconcile from
+// triggering a needless re-deploy.
 func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, srcConnID, cloneConnID int) bool {
-	res, err := db.ExecContext(ctx, `
-		UPDATE ipsec_connections AS c SET
-			remote_id          = s.remote_id,
-			remote_id_type     = s.remote_id_type,
-			remote_address     = s.remote_address,
-			remote_port        = s.remote_port,
-			local_ts           = s.local_ts,
-			remote_ts          = s.remote_ts,
-			connection_type    = s.connection_type,
-			start_action       = s.start_action,
-			close_action       = s.close_action,
-			dpd_action         = s.dpd_action,
-			auth_method        = s.auth_method,
-			eap_identity       = s.eap_identity,
-			virtual_ip         = s.virtual_ip,
-			virtual_ip_ipv6    = s.virtual_ip_ipv6,
-			request_virtual_ip = s.request_virtual_ip,
-			peer_networks      = s.peer_networks,
-			updated_at         = now()
-		FROM ipsec_connections AS s
-		WHERE c.id = $1 AND s.id = $2 AND (
-			c.remote_id          IS DISTINCT FROM s.remote_id          OR
-			c.remote_id_type     IS DISTINCT FROM s.remote_id_type     OR
-			c.remote_address     IS DISTINCT FROM s.remote_address     OR
-			c.remote_port        IS DISTINCT FROM s.remote_port        OR
-			c.local_ts           IS DISTINCT FROM s.local_ts           OR
-			c.remote_ts          IS DISTINCT FROM s.remote_ts          OR
-			c.connection_type    IS DISTINCT FROM s.connection_type    OR
-			c.start_action       IS DISTINCT FROM s.start_action       OR
-			c.close_action       IS DISTINCT FROM s.close_action       OR
-			c.dpd_action         IS DISTINCT FROM s.dpd_action         OR
-			c.auth_method        IS DISTINCT FROM s.auth_method        OR
-			c.eap_identity       IS DISTINCT FROM s.eap_identity       OR
-			c.virtual_ip         IS DISTINCT FROM s.virtual_ip         OR
-			c.virtual_ip_ipv6    IS DISTINCT FROM s.virtual_ip_ipv6    OR
-			c.request_virtual_ip IS DISTINCT FROM s.request_virtual_ip OR
-			c.peer_networks      IS DISTINCT FROM s.peer_networks
-		)`, cloneConnID, srcConnID)
+	changed, err := repository.NewIPSecSQL(db).SyncConnectionFieldsToClone(ctx, srcConnID, cloneConnID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] IPSec connection field sync %d->%d failed: %v", srcConnID, cloneConnID, err)
 		return false
 	}
-	n, _ := res.RowsAffected()
-	return n > 0
+	return changed
 }
 
 // syncIPSecInterfaceFields copies the source IPSec interface's syncable
@@ -442,52 +414,23 @@ func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, src
 // synced — the clone keeps its own re-homed identity. Guarded by
 // IS DISTINCT FROM: returns true only when a field actually diverged.
 func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcID, cloneID int) bool {
-	res, err := db.ExecContext(ctx, `
-		UPDATE ipsec_interfaces AS c SET
-			auth_method       = s.auth_method,
-			ike_proposals     = s.ike_proposals,
-			esp_proposals     = s.esp_proposals,
-			ike_lifetime      = s.ike_lifetime,
-			child_sa_lifetime = s.child_sa_lifetime,
-			rekey_margin      = s.rekey_margin,
-			rekey_fuzz        = s.rekey_fuzz,
-			dpd_delay         = s.dpd_delay,
-			dpd_timeout       = s.dpd_timeout,
-			nat_traversal     = s.nat_traversal,
-			push_dns          = s.push_dns,
-			push_routes       = s.push_routes,
-			psk_encrypted     = s.psk_encrypted,
-			updated_at        = now()
-		FROM ipsec_interfaces AS s
-		WHERE c.id = $1 AND s.id = $2 AND (
-			c.auth_method       IS DISTINCT FROM s.auth_method       OR
-			c.ike_proposals     IS DISTINCT FROM s.ike_proposals     OR
-			c.esp_proposals     IS DISTINCT FROM s.esp_proposals     OR
-			c.ike_lifetime      IS DISTINCT FROM s.ike_lifetime      OR
-			c.child_sa_lifetime IS DISTINCT FROM s.child_sa_lifetime OR
-			c.rekey_margin      IS DISTINCT FROM s.rekey_margin      OR
-			c.rekey_fuzz        IS DISTINCT FROM s.rekey_fuzz        OR
-			c.dpd_delay         IS DISTINCT FROM s.dpd_delay         OR
-			c.dpd_timeout       IS DISTINCT FROM s.dpd_timeout       OR
-			c.nat_traversal     IS DISTINCT FROM s.nat_traversal     OR
-			c.push_dns          IS DISTINCT FROM s.push_dns          OR
-			c.push_routes       IS DISTINCT FROM s.push_routes       OR
-			c.psk_encrypted     IS DISTINCT FROM s.psk_encrypted
-		)`, cloneID, srcID)
+	changed, err := repository.NewIPSecSQL(db).SyncInterfaceFieldsToClone(ctx, srcID, cloneID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] IPSec interface field sync %d->%d failed: %v", srcID, cloneID, err)
 		return false
 	}
-	n, _ := res.RowsAffected()
-	return n > 0
+	return changed
 }
 
 // syncOpenVPNClientFields copies the source OpenVPN client's syncable
-// per-client configuration onto the clone client row. Match key is
-// client_name (the join is performed by the caller via listTwinEntities).
+// per-client configuration onto the clone client row. Pairing is by
+// certificate_serial (rename-stable identity, see listTwinEntities), so
+// client_name is now a SYNCED display field rather than the immutable
+// match key (issue #10).
 //
 // Synced (admin-changeable, source-of-truth fields):
 //
+//	client_name                           — display name (propagates renames)
 //	push_routes, iroute, ccd_config       — split-tunnel + per-client overrides
 //	push_reset, ifconfig_push_netmask     — option flags
 //	persistent_tunnel                     — keepalive option
@@ -511,46 +454,12 @@ func (g *Gateway) syncIPSecInterfaceFields(ctx context.Context, db *sql.DB, srcI
 // diverged. NULL-safe (text[] columns + nullable timestamps + nullable
 // strings all handled by IS DISTINCT FROM).
 func (g *Gateway) syncOpenVPNClientFields(ctx context.Context, db *sql.DB, srcClientID, cloneClientID int) bool {
-	res, err := db.ExecContext(ctx, `
-		UPDATE openvpn_clients AS c SET
-			push_routes               = s.push_routes,
-			iroute                    = s.iroute,
-			ccd_config                = s.ccd_config,
-			push_reset                = s.push_reset,
-			ifconfig_push_netmask     = s.ifconfig_push_netmask,
-			persistent_tunnel         = s.persistent_tunnel,
-			user_id                   = s.user_id,
-			client_country_code       = s.client_country_code,
-			client_type               = s.client_type,
-			static_ip                 = s.static_ip,
-			expires_at                = s.expires_at,
-			certificate_revoked       = s.certificate_revoked,
-			certificate_revoked_at    = s.certificate_revoked_at,
-			certificate_revoked_reason = s.certificate_revoked_reason,
-			updated_at                = now()
-		FROM openvpn_clients AS s
-		WHERE c.id = $1 AND s.id = $2 AND (
-			c.push_routes               IS DISTINCT FROM s.push_routes               OR
-			c.iroute                    IS DISTINCT FROM s.iroute                    OR
-			c.ccd_config                IS DISTINCT FROM s.ccd_config                OR
-			c.push_reset                IS DISTINCT FROM s.push_reset                OR
-			c.ifconfig_push_netmask     IS DISTINCT FROM s.ifconfig_push_netmask     OR
-			c.persistent_tunnel         IS DISTINCT FROM s.persistent_tunnel         OR
-			c.user_id                   IS DISTINCT FROM s.user_id                   OR
-			c.client_country_code       IS DISTINCT FROM s.client_country_code       OR
-			c.client_type               IS DISTINCT FROM s.client_type               OR
-			c.static_ip                 IS DISTINCT FROM s.static_ip                 OR
-			c.expires_at                IS DISTINCT FROM s.expires_at                OR
-			c.certificate_revoked       IS DISTINCT FROM s.certificate_revoked       OR
-			c.certificate_revoked_at    IS DISTINCT FROM s.certificate_revoked_at    OR
-			c.certificate_revoked_reason IS DISTINCT FROM s.certificate_revoked_reason
-		)`, cloneClientID, srcClientID)
+	changed, err := repository.NewOpenVPNSQL(db).SyncClientFieldsToClone(ctx, srcClientID, cloneClientID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] OpenVPN client field sync %d->%d failed: %v", srcClientID, cloneClientID, err)
 		return false
 	}
-	n, _ := res.RowsAffected()
-	return n > 0
+	return changed
 }
 
 // propagateOpenVPNClientCertToTwins copies a freshly-issued client cert
@@ -600,17 +509,15 @@ func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClie
 	}
 
 	// Load the source-side cert blob and the source interface id.
+	ovRepo := repository.NewOpenVPNSQL(db)
 	var sourceInterfaceID int
 	var clientName, certPEM, privKeyEnc string
 	var serial, fingerprint sql.NullString
 	var issuedAt, expiresAt sql.NullTime
-	err := db.QueryRowContext(ctx, `
-		SELECT interface_id, client_name,
-		       COALESCE(certificate_pem, ''), COALESCE(private_key_encrypted, ''),
-		       certificate_serial, certificate_fingerprint,
-		       certificate_issued_at, certificate_expires_at
-		FROM openvpn_clients WHERE id = $1`,
-		srcClientID).Scan(&sourceInterfaceID, &clientName, &certPEM, &privKeyEnc, &serial, &fingerprint, &issuedAt, &expiresAt)
+	err := ovRepo.GetClientCertPropagationDetailsRow(ctx, srcClientID).Scan(
+		&sourceInterfaceID, &clientName, &certPEM, &privKeyEnc,
+		&serial, &fingerprint, &issuedAt, &expiresAt,
+	)
 	if err != nil {
 		logger.Warning("[TwinCertPropagation] OpenVPN: load source client %d failed: %v", srcClientID, err)
 		return
@@ -627,11 +534,7 @@ func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClie
 	for _, t := range twins {
 		// Find matched clone-client by client_name on the clone interface.
 		var cloneClientID int
-		err := db.QueryRowContext(ctx, `
-			SELECT id FROM openvpn_clients
-			WHERE interface_id = $1 AND client_name = $2
-			LIMIT 1`,
-			t.CloneInterfaceID, clientName).Scan(&cloneClientID)
+		err := ovRepo.FindClientIDByInterfaceAndNameRow(ctx, t.CloneInterfaceID, clientName).Scan(&cloneClientID)
 		if err == sql.ErrNoRows {
 			// No matched clone row yet — next reconcile adds it and
 			// copies the cert columns verbatim then. Skip silently.
@@ -645,17 +548,7 @@ func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClie
 		// Verbatim copy of the cert columns. The encryption envelope is
 		// universal (master-key for the new regen path; tolerant decrypt
 		// handles all variants), so no re-sealing is required.
-		_, err = db.ExecContext(ctx, `
-			UPDATE openvpn_clients SET
-				certificate_pem         = $1,
-				private_key_encrypted   = $2,
-				certificate_serial      = $3,
-				certificate_fingerprint = $4,
-				certificate_issued_at   = $5,
-				certificate_expires_at  = $6,
-				updated_at              = NOW()
-			WHERE id = $7`,
-			certPEM, privKeyEnc, serial, fingerprint, issuedAt, expiresAt, cloneClientID)
+		err = ovRepo.CopyClientCertColumns(ctx, certPEM, privKeyEnc, serial, fingerprint, issuedAt, expiresAt, cloneClientID)
 		if err != nil {
 			logger.Warning("[TwinCertPropagation] OpenVPN twin=%d clone UPDATE %d failed: %v", t.ID, cloneClientID, err)
 			continue
@@ -690,11 +583,8 @@ func (g *Gateway) propagateOpenVPNRevokeToTwins(ctx context.Context, srcClientID
 		return
 	}
 
-	var sourceInterfaceID int
-	var clientName string
-	err := db.QueryRowContext(ctx,
-		`SELECT interface_id, client_name FROM openvpn_clients WHERE id = $1`,
-		srcClientID).Scan(&sourceInterfaceID, &clientName)
+	ovRepo := repository.NewOpenVPNSQL(db)
+	sourceInterfaceID, clientName, err := ovRepo.GetClientInterfaceIDAndName(ctx, srcClientID)
 	if err != nil || clientName == "" {
 		return
 	}
@@ -706,10 +596,7 @@ func (g *Gateway) propagateOpenVPNRevokeToTwins(ctx context.Context, srcClientID
 
 	for _, t := range twins {
 		// Look up clone interface name + agent_id for the revoke command.
-		var cloneIfaceName, cloneAgentID string
-		err := db.QueryRowContext(ctx,
-			`SELECT interface_name, agent_id FROM openvpn_interfaces WHERE id = $1`,
-			t.CloneInterfaceID).Scan(&cloneIfaceName, &cloneAgentID)
+		cloneIfaceName, cloneAgentID, err := ovRepo.GetInterfaceNameAndAgentByID(ctx, t.CloneInterfaceID)
 		if err != nil {
 			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d clone iface lookup failed: %v", t.ID, err)
 			continue
@@ -763,13 +650,7 @@ func (g *Gateway) propagateOpenVPNCRLToTwins(ctx context.Context, srcCAID int) {
 	}
 
 	// Walk: source CA → source interfaces → twin → clone interfaces → clone CAs.
-	rows, err := db.QueryContext(ctx, `
-		SELECT DISTINCT cca.id, cca.agent_id, cca.name
-		FROM openvpn_interfaces si
-		JOIN interface_twins it ON it.protocol = 'openvpn' AND it.source_interface_id = si.id
-		JOIN openvpn_interfaces ci ON ci.id = it.clone_interface_id
-		JOIN openvpn_certificate_authorities cca ON cca.id = ci.ca_id
-		WHERE si.ca_id = $1`, srcCAID)
+	rows, err := repository.NewOpenVPNSQL(db).EnumerateCloneCAsByTwinChainRows(ctx, srcCAID)
 	if err != nil {
 		logger.Warning("[TwinCertPropagation] OpenVPN CRL: clone-CA enumeration failed: %v", err)
 		return
@@ -841,22 +722,14 @@ func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCe
 		return
 	}
 
-	var srcCAID int
-	var commonName string
-	err := db.QueryRowContext(ctx,
-		`SELECT ca_id, common_name FROM ipsec_certificates WHERE id = $1`,
-		srcCertID).Scan(&srcCAID, &commonName)
+	ipsecRepo := repository.NewIPSecSQL(db)
+	srcCAID, commonName, err := ipsecRepo.GetCertificateCAAndCN(ctx, srcCertID)
 	if err != nil || commonName == "" {
 		return
 	}
 
 	// Find clone CAs via twin chain.
-	rows, err := db.QueryContext(ctx, `
-		SELECT DISTINCT ci.ca_id
-		FROM ipsec_interfaces si
-		JOIN interface_twins it ON it.protocol = 'ipsec' AND it.source_interface_id = si.id
-		JOIN ipsec_interfaces ci ON ci.id = it.clone_interface_id
-		WHERE si.ca_id = $1`, srcCAID)
+	rows, err := ipsecRepo.EnumerateCloneCAIDsByTwinChainRows(ctx, srcCAID)
 	if err != nil {
 		logger.Warning("[TwinCertPropagation] IPSec revoke: clone-CA enumeration failed: %v", err)
 		return
@@ -874,16 +747,12 @@ func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCe
 	}
 
 	for _, cloneCAID := range cloneCAIDs {
-		res, err := db.ExecContext(ctx, `
-			UPDATE ipsec_certificates
-			SET revoked = true, revoked_at = NOW(), revocation_reason = $3
-			WHERE ca_id = $1 AND common_name = $2 AND revoked = false`,
-			cloneCAID, commonName, reason)
+		n, err := ipsecRepo.RevokeCertsOnCloneCAByCN(ctx, cloneCAID, commonName, reason)
 		if err != nil {
 			logger.Warning("[TwinCertPropagation] IPSec revoke: clone CA %d cert %q UPDATE failed: %v", cloneCAID, commonName, err)
 			continue
 		}
-		if n, _ := res.RowsAffected(); n > 0 {
+		if n > 0 {
 			logger.Info("[TwinCertPropagation] IPSec revoke: propagated CN=%q to clone CA %d (rows=%d, reason=%s)", commonName, cloneCAID, n, reason)
 		}
 	}
@@ -929,34 +798,24 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCert
 		return
 	}
 
+	ipsecRepo := repository.NewIPSecSQL(db)
+
 	// Load the source-side NEW cert row.
 	var srcCAID int
 	var commonName, certType, certPEM, srcPrivKeyEnc, serial string
 	var fingerprint sql.NullString
 	var issuedAt, expiresAt sql.NullTime
 	var srcCAAgentID string
-	err := db.QueryRowContext(ctx, `
-		SELECT c.ca_id, c.common_name, c.certificate_type,
-		       COALESCE(c.certificate_pem, ''), COALESCE(c.private_key_encrypted, ''),
-		       COALESCE(c.serial_number, ''), c.fingerprint_sha256,
-		       c.issued_at, c.expires_at,
-		       ca.agent_id
-		FROM ipsec_certificates c
-		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
-		WHERE c.id = $1`,
-		srcNewCertID).Scan(&srcCAID, &commonName, &certType, &certPEM, &srcPrivKeyEnc, &serial, &fingerprint, &issuedAt, &expiresAt, &srcCAAgentID)
+	err := ipsecRepo.GetCertificateForRegenPropagationRow(ctx, srcNewCertID).Scan(
+		&srcCAID, &commonName, &certType, &certPEM, &srcPrivKeyEnc, &serial,
+		&fingerprint, &issuedAt, &expiresAt, &srcCAAgentID,
+	)
 	if err != nil || certPEM == "" {
 		return
 	}
 
 	// Find clone CAs via twin chain.
-	rows, err := db.QueryContext(ctx, `
-		SELECT DISTINCT ci.ca_id, cca.agent_id
-		FROM ipsec_interfaces si
-		JOIN interface_twins it ON it.protocol = 'ipsec' AND it.source_interface_id = si.id
-		JOIN ipsec_interfaces ci ON ci.id = it.clone_interface_id
-		JOIN ipsec_certificate_authorities cca ON cca.id = ci.ca_id
-		WHERE si.ca_id = $1`, srcCAID)
+	rows, err := ipsecRepo.EnumerateCloneCAsWithAgentByTwinChainRows(ctx, srcCAID)
 	if err != nil {
 		logger.Warning("[TwinCertPropagation] IPSec regen: clone-CA enumeration failed: %v", err)
 		return
@@ -994,22 +853,13 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCert
 		// the revocation propagation step running just before this).
 		// We need its id so we can repoint connections from it.
 		var oldCloneCertID sql.NullInt64
-		_ = db.QueryRowContext(ctx, `
-			SELECT id FROM ipsec_certificates
-			WHERE ca_id = $1 AND common_name = $2 AND revoked = true
-			ORDER BY id DESC LIMIT 1`,
-			t.caID, commonName).Scan(&oldCloneCertID)
+		_ = ipsecRepo.FindLastRevokedCloneCertRow(ctx, t.caID, commonName).Scan(&oldCloneCertID)
 
 		// Insert the new clone-side cert row.
 		var cloneCertID int
-		err := db.QueryRowContext(ctx, `
-			INSERT INTO ipsec_certificates (
-				ca_id, common_name, certificate_type, serial_number,
-				certificate_pem, private_key_encrypted, fingerprint_sha256,
-				issued_at, expires_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-			RETURNING id`,
-			t.caID, commonName, certType, serial, certPEM, cloneKey, fingerprint, issuedAt, expiresAt,
+		err := ipsecRepo.InsertCloneCertificateRow(ctx,
+			t.caID, commonName, certType, serial, certPEM, cloneKey,
+			fingerprint, issuedAt, expiresAt,
 		).Scan(&cloneCertID)
 		if err != nil {
 			logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d INSERT new cert failed: %v", t.caID, err)
@@ -1022,13 +872,10 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCert
 		// repoint here ensures swanctl picks the new cert immediately
 		// without waiting for the next reconcile.
 		if oldCloneCertID.Valid {
-			repointRes, repointErr := db.ExecContext(ctx, `
-				UPDATE ipsec_connections SET remote_cert_id = $1, updated_at = NOW()
-				WHERE remote_cert_id = $2`,
-				cloneCertID, oldCloneCertID.Int64)
+			rn, repointErr := ipsecRepo.RepointConnectionsToCloneCert(ctx, cloneCertID, oldCloneCertID.Int64)
 			if repointErr != nil {
 				logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d repoint connections failed: %v", t.caID, repointErr)
-			} else if rn, _ := repointRes.RowsAffected(); rn > 0 {
+			} else if rn > 0 {
 				logger.Info("[TwinCertPropagation] IPSec regen: clone CA %d repointed %d connection(s) to new cert %d", t.caID, rn, cloneCertID)
 			}
 		}

@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
 	"github.com/hoep/privycs/pkg/logger"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
 	"github.com/lib/pq"
 )
@@ -195,13 +197,13 @@ func (r *AccessControlRepository) GetUserPermittedNetworks(ctx context.Context, 
 
 		if allowedPorts != nil {
 			if arr, ok := allowedPorts.(pq.Int64Array); ok {
-				perm.AllowedPorts = int64ArrayToIntArray([]int64(arr))
+				perm.AllowedPorts = repository.Int64ArrayToIntArray([]int64(arr))
 			}
 		}
 
 		if deniedPorts != nil {
 			if arr, ok := deniedPorts.(pq.Int64Array); ok {
-				perm.DeniedPorts = int64ArrayToIntArray([]int64(arr))
+				perm.DeniedPorts = repository.Int64ArrayToIntArray([]int64(arr))
 			}
 		}
 

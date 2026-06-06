@@ -3,14 +3,17 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -78,7 +81,7 @@ func (g *Gateway) HandleListAllDomainRoutingGroups(w http.ResponseWriter, r *htt
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	groups, err := repo.ListAllGroups(ctx)
 	if err != nil {
 		logger.Error("Failed to list all domain routing groups: %v", err)
@@ -87,7 +90,7 @@ func (g *Gateway) HandleListAllDomainRoutingGroups(w http.ResponseWriter, r *htt
 	}
 
 	if groups == nil {
-		groups = []DomainRoutingGroup{}
+		groups = []repository.DomainRoutingGroup{}
 	}
 
 	g.respondJSON(w, map[string]interface{}{
@@ -108,7 +111,7 @@ func (g *Gateway) HandleListDomainRoutingGroups(w http.ResponseWriter, r *http.R
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	groups, err := repo.ListGroups(ctx, agentID)
 	if err != nil {
 		logger.Error("Failed to list domain routing groups: %v", err)
@@ -117,7 +120,7 @@ func (g *Gateway) HandleListDomainRoutingGroups(w http.ResponseWriter, r *http.R
 	}
 
 	if groups == nil {
-		groups = []DomainRoutingGroup{}
+		groups = []repository.DomainRoutingGroup{}
 	}
 
 	g.respondJSON(w, map[string]interface{}{
@@ -141,70 +144,33 @@ func (g *Gateway) HandleCreateDomainRoutingGroup(w http.ResponseWriter, r *http.
 		return
 	}
 
-	if req.GroupName == "" {
-		respondWithError(w, http.StatusBadRequest, "group_name is required", nil)
-		return
-	}
-	if req.ExitProtocol == "" {
-		respondWithError(w, http.StatusBadRequest, "exit_protocol is required", nil)
-		return
-	}
-
-	// Validate exit_protocol
-	validProtocols := map[string]bool{"wireguard": true, "openvpn": true, "ipsec": true, "default": true}
-	if !validProtocols[strings.ToLower(req.ExitProtocol)] {
-		respondWithError(w, http.StatusBadRequest, "exit_protocol must be wireguard, openvpn, ipsec, or default", nil)
-		return
-	}
-
-	// exit_id is required for VPN protocols, optional (0) for default gateway
-	if req.ExitID == 0 && strings.ToLower(req.ExitProtocol) != "default" {
-		respondWithError(w, http.StatusBadRequest, "exit_id is required for VPN protocols", nil)
-		return
-	}
-
-	enabled := true
-	if req.Enabled != nil {
-		enabled = *req.Enabled
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	// Layer option defaults: dns_intercept and auto_resolve default to true, conntrack defaults to false
-	dnsIntercept := true
-	if req.DnsInterceptEnabled != nil {
-		dnsIntercept = *req.DnsInterceptEnabled
-	}
-	autoResolve := true
-	if req.AutoResolveEnabled != nil {
-		autoResolve = *req.AutoResolveEnabled
-	}
-	conntrackDiscovery := false
-	if req.ConntrackDiscoveryEnabled != nil {
-		conntrackDiscovery = *req.ConntrackDiscoveryEnabled
-	}
-
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
-	group := &DomainRoutingGroup{
+	svc := services.NewDomainRoutingService(repository.NewDomainRoutingRepository(g.dbManager.GetDB()))
+	group, err := svc.CreateGroup(ctx, services.CreateGroupInput{
 		AgentID:                   agentID,
 		GroupName:                 req.GroupName,
 		Description:               req.Description,
-		ExitProtocol:              strings.ToLower(req.ExitProtocol),
+		ExitProtocol:              req.ExitProtocol,
 		ExitID:                    req.ExitID,
-		Enabled:                   enabled,
-		DnsInterceptEnabled:       dnsIntercept,
-		AutoResolveEnabled:        autoResolve,
-		ConntrackDiscoveryEnabled: conntrackDiscovery,
-	}
-
-	if err := repo.CreateGroup(ctx, group); err != nil {
-		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
-			respondWithError(w, http.StatusConflict, fmt.Sprintf("Group '%s' already exists for this agent", req.GroupName), nil)
-			return
+		Enabled:                   req.Enabled,
+		DnsInterceptEnabled:       req.DnsInterceptEnabled,
+		AutoResolveEnabled:        req.AutoResolveEnabled,
+		ConntrackDiscoveryEnabled: req.ConntrackDiscoveryEnabled,
+	})
+	if err != nil {
+		var ve *services.ValidationError
+		var ce *services.ConflictError
+		switch {
+		case errors.As(err, &ve):
+			respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+		case errors.As(err, &ce):
+			respondWithError(w, http.StatusConflict, ce.Msg, nil)
+		default:
+			logger.Error("Failed to create domain routing group: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to create group", nil)
 		}
-		logger.Error("Failed to create domain routing group: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to create group", nil)
 		return
 	}
 
@@ -231,7 +197,7 @@ func (g *Gateway) HandleGetDomainRoutingGroup(w http.ResponseWriter, r *http.Req
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	group, err := repo.GetGroup(ctx, groupID)
 	if err != nil {
 		if err.Error() == "not found" {
@@ -264,7 +230,7 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 
 	// Get existing group to fill in defaults for unset fields
 	existing, err := repo.GetGroup(ctx, groupID)
@@ -278,40 +244,20 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Apply defaults from existing for unset fields
-	groupName := req.GroupName
-	if groupName == "" {
-		groupName = existing.GroupName
-	}
-	description := req.Description
-	exitProtocol := req.ExitProtocol
-	if exitProtocol == "" {
-		exitProtocol = existing.ExitProtocol
-	}
-	exitID := req.ExitID
-	if exitID == 0 {
-		exitID = existing.ExitID
-	}
-	enabled := existing.Enabled
-	if req.Enabled != nil {
-		enabled = *req.Enabled
-	}
-	dnsIntercept := existing.DnsInterceptEnabled
-	if req.DnsInterceptEnabled != nil {
-		dnsIntercept = *req.DnsInterceptEnabled
-	}
-	autoResolve := existing.AutoResolveEnabled
-	if req.AutoResolveEnabled != nil {
-		autoResolve = *req.AutoResolveEnabled
-	}
-	conntrackDiscovery := existing.ConntrackDiscoveryEnabled
-	if req.ConntrackDiscoveryEnabled != nil {
-		conntrackDiscovery = *req.ConntrackDiscoveryEnabled
-	}
-
-	if err := repo.UpdateGroup(ctx, groupID, groupName, description, exitProtocol, exitID, enabled, dnsIntercept, autoResolve, conntrackDiscovery); err != nil {
-		if err.Error() == "not found" {
-			respondWithError(w, http.StatusNotFound, "Group not found", nil)
+	svc := services.NewDomainRoutingService(repo)
+	if err := svc.MergeAndUpdateGroup(ctx, groupID, existing, services.UpdateGroupInput{
+		GroupName:                 req.GroupName,
+		Description:               req.Description,
+		ExitProtocol:              req.ExitProtocol,
+		ExitID:                    req.ExitID,
+		Enabled:                   req.Enabled,
+		DnsInterceptEnabled:       req.DnsInterceptEnabled,
+		AutoResolveEnabled:        req.AutoResolveEnabled,
+		ConntrackDiscoveryEnabled: req.ConntrackDiscoveryEnabled,
+	}); err != nil {
+		var nfe *services.NotFoundError
+		if errors.As(err, &nfe) {
+			respondWithError(w, http.StatusNotFound, nfe.Msg, nil)
 			return
 		}
 		logger.Error("Failed to update domain routing group: %v", err)
@@ -342,7 +288,7 @@ func (g *Gateway) HandleDeleteDomainRoutingGroup(w http.ResponseWriter, r *http.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 
 	// Get group first (need agentID for sync after delete)
 	existing, err := repo.GetGroup(ctx, groupID)
@@ -390,22 +336,22 @@ func (g *Gateway) HandleAddDomainRoutingRule(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if req.DomainPattern == "" {
-		respondWithError(w, http.StatusBadRequest, "domain_pattern is required", nil)
+	normalizedPattern, err := services.NormalizeRulePattern(req.DomainPattern)
+	if err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+			return
+		}
+		respondWithError(w, http.StatusInternalServerError, "Failed to validate rule", nil)
 		return
 	}
-
-	// Basic domain validation
-	req.DomainPattern = strings.TrimSpace(strings.ToLower(req.DomainPattern))
-	if strings.ContainsAny(req.DomainPattern, " \t\n\r") {
-		respondWithError(w, http.StatusBadRequest, "domain_pattern must not contain whitespace", nil)
-		return
-	}
+	req.DomainPattern = normalizedPattern
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 
 	// Verify group exists and get agentID
 	group, err := repo.GetGroup(ctx, groupID)
@@ -449,12 +395,12 @@ func (g *Gateway) HandleRemoveDomainRoutingRule(w http.ResponseWriter, r *http.R
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 
 	// Get rule's group to find agentID for sync
 	var groupID int
-	err = g.dbManager.GetDB().QueryRowContext(ctx,
-		"SELECT group_id FROM domain_routing_rules WHERE id = $1", ruleID).Scan(&groupID)
+	err = repository.NewDomainRoutingSyncSQL(g.dbManager.GetDB()).
+		GetGroupIDByRuleRow(ctx, ruleID).Scan(&groupID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Rule not found", nil)
 		return
@@ -498,7 +444,7 @@ func (g *Gateway) HandleForceSyncDomainRouting(w http.ResponseWriter, r *http.Re
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	group, err := repo.GetGroup(ctx, groupID)
 	if err != nil {
 		if err.Error() == "not found" {
@@ -522,17 +468,17 @@ func (g *Gateway) HandleListDomainRoutingPresets(w http.ResponseWriter, r *http.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	templates, err := repo.ListTemplates(ctx)
 	if err == nil && len(templates) > 0 {
 		// Convert DB templates to preset format for backwards compatibility
-		presets := make([]DomainRoutingPreset, 0, len(templates))
+		presets := make([]repository.DomainRoutingPreset, 0, len(templates))
 		for _, t := range templates {
 			domains := make([]string, 0, len(t.Domains))
 			for _, d := range t.Domains {
 				domains = append(domains, d.DomainPattern)
 			}
-			presets = append(presets, DomainRoutingPreset{
+			presets = append(presets, repository.DomainRoutingPreset{
 				Name:        t.Name,
 				DisplayName: t.DisplayName,
 				Description: t.Description,
@@ -548,7 +494,7 @@ func (g *Gateway) HandleListDomainRoutingPresets(w http.ResponseWriter, r *http.
 	}
 
 	// Fallback to hardcoded presets
-	presets := GetPresetServiceGroups()
+	presets := repository.GetPresetServiceGroups()
 	g.respondJSON(w, map[string]interface{}{
 		"presets": presets,
 		"total":   len(presets),
@@ -586,9 +532,9 @@ func (g *Gateway) HandleCreateDomainRoutingFromPreset(w http.ResponseWriter, r *
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 
-	var group *DomainRoutingGroup
+	var group *repository.DomainRoutingGroup
 	var err error
 
 	if req.TemplateID > 0 {
@@ -640,7 +586,7 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	group, err := repo.GetGroup(ctx, groupID)
 	if err != nil {
 		if err.Error() == "not found" {
@@ -742,7 +688,7 @@ func (g *Gateway) HandleListDomainServiceTemplates(w http.ResponseWriter, r *htt
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	templates, err := repo.ListTemplates(ctx)
 	if err != nil {
 		logger.Error("Failed to list templates: %v", err)
@@ -751,7 +697,7 @@ func (g *Gateway) HandleListDomainServiceTemplates(w http.ResponseWriter, r *htt
 	}
 
 	if templates == nil {
-		templates = []DomainServiceTemplate{}
+		templates = []repository.DomainServiceTemplate{}
 	}
 
 	g.respondJSON(w, map[string]interface{}{
@@ -772,7 +718,7 @@ func (g *Gateway) HandleGetDomainServiceTemplate(w http.ResponseWriter, r *http.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	tmpl, err := repo.GetTemplate(ctx, templateID)
 	if err != nil {
 		if err.Error() == "not found" {
@@ -812,8 +758,8 @@ func (g *Gateway) HandleCreateDomainServiceTemplate(w http.ResponseWriter, r *ht
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
-	tmpl := &DomainServiceTemplate{
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
+	tmpl := &repository.DomainServiceTemplate{
 		Name:        strings.ToLower(strings.ReplaceAll(req.Name, " ", "_")),
 		DisplayName: req.DisplayName,
 		Description: req.Description,
@@ -857,7 +803,7 @@ func (g *Gateway) HandleUpdateDomainServiceTemplate(w http.ResponseWriter, r *ht
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 
 	existing, err := repo.GetTemplate(ctx, templateID)
 	if err != nil {
@@ -909,7 +855,7 @@ func (g *Gateway) HandleDeleteDomainServiceTemplate(w http.ResponseWriter, r *ht
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	if err := repo.DeleteTemplate(ctx, templateID); err != nil {
 		if err.Error() == "not found" {
 			respondWithError(w, http.StatusNotFound, "Template not found", nil)
@@ -957,7 +903,7 @@ func (g *Gateway) HandleAddDomainServiceTemplateDomain(w http.ResponseWriter, r 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 
 	// Verify template exists
 	if _, err := repo.GetTemplate(ctx, templateID); err != nil {
@@ -998,7 +944,7 @@ func (g *Gateway) HandleRemoveDomainServiceTemplateDomain(w http.ResponseWriter,
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	if err := repo.RemoveTemplateDomain(ctx, domainID); err != nil {
 		if err.Error() == "not found" {
 			respondWithError(w, http.StatusNotFound, "Domain not found", nil)
@@ -1050,18 +996,8 @@ func (g *Gateway) handleDomainRoutingLearnedIPs(agent *AgentConnection, msg Gate
 		// currently in the ipset (e.g. after restart when ipsets are still filling up).
 		// Uses jsonb set-union: existing IPs + new IPs, deduplicated.
 		ipsJSON, _ := json.Marshal(ips)
-		_, err := db.ExecContext(context.Background(), `
-			UPDATE domain_routing_groups
-			SET learned_ips = (
-				SELECT jsonb_agg(DISTINCT val)
-				FROM (
-					SELECT val FROM jsonb_array_elements_text(COALESCE(learned_ips, '[]'::jsonb)) AS val
-					UNION
-					SELECT val FROM jsonb_array_elements_text($1::jsonb) AS val
-				) combined
-			)
-			WHERE id = $2 AND agent_id = $3`,
-			string(ipsJSON), groupID, agent.ID)
+		err := repository.NewDomainRoutingSyncSQL(db).
+			UpdateLearnedIPsUnion(context.Background(), string(ipsJSON), groupID, agent.ID)
 		if err != nil {
 			logger.Warning("Failed to store learned IPs for group %d: %v", groupID, err)
 		}

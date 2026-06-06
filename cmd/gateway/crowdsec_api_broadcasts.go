@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -115,11 +116,8 @@ func (g *Gateway) broadcastSecurityBanCreated(decision *CrowdSecDecision) {
 // isIPAlreadyBanned checks if IP has active ban event (last event was ban_created)
 func (g *Gateway) isIPAlreadyBanned(ipAddress string) bool {
 	var lastEventType string
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
-		SELECT event_type FROM system_activity_events
-		WHERE target_id = $1 AND event_type IN ('security_ban_created', 'security_ban_expired')
-		ORDER BY event_timestamp DESC LIMIT 1
-	`, ipAddress).Scan(&lastEventType)
+	err := repository.NewCrowdSecBroadcastSQL(g.dbManager.GetDB()).
+		GetLastBanEventTypeRow(context.Background(), ipAddress).Scan(&lastEventType)
 
 	if err != nil {
 		return false
@@ -175,11 +173,8 @@ func (g *Gateway) broadcastSecurityBanExpired(decision *CrowdSecDecision) {
 // wasIPBannedBefore checks if IP had previous ban event (last event was ban_created)
 func (g *Gateway) wasIPBannedBefore(ipAddress string) bool {
 	var lastEventType string
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
-		SELECT event_type FROM system_activity_events
-		WHERE target_id = $1 AND event_type IN ('security_ban_created', 'security_ban_expired')
-		ORDER BY event_timestamp DESC LIMIT 1
-	`, ipAddress).Scan(&lastEventType)
+	err := repository.NewCrowdSecBroadcastSQL(g.dbManager.GetDB()).
+		GetLastBanEventTypeRow(context.Background(), ipAddress).Scan(&lastEventType)
 
 	if err != nil {
 		return false
@@ -220,8 +215,7 @@ func (g *Gateway) broadcastSecurityAlertCountNow() {
 	suricataRepo := NewSuricataRepository(g.dbManager.GetDB)
 
 	// Get all agents
-	query := `SELECT agent_id FROM agent_configurations WHERE status = 'active'`
-	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query)
+	rows, err := repository.NewCrowdSecBroadcastSQL(g.dbManager.GetDB()).ListActiveAgentIDsRows(context.Background())
 	if err != nil {
 		logger.Error("Failed to query agents for alert count: %v", err)
 		return
@@ -285,9 +279,8 @@ func (g *Gateway) broadcastSecurityAlertCountNow() {
 func (g *Gateway) broadcastActiveBansCount() {
 	// Query total active bans across all agents (Manual + CrowdSec)
 	// Only count non-expired bans: is_active = true AND (expires_at IS NULL OR expires_at > NOW())
-	query := `SELECT COUNT(*) FROM crowdsec_decisions WHERE is_active = true AND (expires_at IS NULL OR expires_at > NOW())`
 	var totalBans int
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query).Scan(&totalBans)
+	err := repository.NewCrowdSecBroadcastSQL(g.dbManager.GetDB()).CountActiveBansRow(context.Background()).Scan(&totalBans)
 	if err != nil {
 		logger.Error("Failed to query active bans count: %v", err)
 		return

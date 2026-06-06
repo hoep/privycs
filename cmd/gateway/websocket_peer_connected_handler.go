@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -75,13 +76,7 @@ func (g *Gateway) syncBypassTableIfRoutingInterface(agent *AgentConnection, inte
 	db := g.dbManager.GetDB()
 
 	// Check interface role
-	var interfaceRole string
-	err := db.QueryRowContext(ctx, `
-		SELECT interface_role
-		FROM wireguard_interfaces
-		WHERE interface_name = $1 AND agent_id = $2
-	`, interfaceName, agent.ID).Scan(&interfaceRole)
-
+	interfaceRole, err := repository.NewWireGuardSQL(db).GetInterfaceRoleByNameAndAgent(ctx, interfaceName, agent.ID)
 	if err != nil {
 		if err != sql.ErrNoRows {
 			logger.Error("Failed to query interface role: %v", err)
@@ -115,16 +110,14 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 	defer cancel()
 
 	db := g.dbManager.GetDB()
+	wgRepo := repository.NewWireGuardSQL(db)
 
 	// 1. Get peer details from database
 	var peerID, interfaceID int
 	var peerName string
-	err := db.QueryRowContext(ctx, `
-		SELECT p.id, p.interface_id, p.peer_name
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.interface_name = $1 AND i.agent_id = $2 AND p.public_key = $3
-	`, interfaceName, agentID, peerPublicKey).Scan(&peerID, &interfaceID, &peerName)
+	err := wgRepo.GetPeerForAutoRoutingRow(ctx, interfaceName, agentID, peerPublicKey).Scan(
+		&peerID, &interfaceID, &peerName,
+	)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -138,11 +131,7 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 	logger.Debug("Found peer: id=%d, name=%s, interface_id=%d", peerID, peerName, interfaceID)
 
 	// 2. Update peer endpoint IP in database
-	_, err = db.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET last_seen_ip = $1, updated_at = NOW()
-		WHERE id = $2
-	`, endpointIP, peerID)
+	err = wgRepo.UpdatePeerLastSeenIP(ctx, endpointIP, peerID)
 
 	if err != nil {
 		logger.Error("Failed to update peer endpoint IP: %v", err)
@@ -152,13 +141,7 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 	// 3. Check if peer has routing policy configured
 	var routingPolicy string
 	var providerInterfaceID sql.NullInt64
-	err = db.QueryRowContext(ctx, `
-		SELECT prr.routing_policy, i.overlay_provider_interface_id
-		FROM peer_routing_rules prr
-		JOIN wireguard_interfaces i ON prr.server_interface_id = i.id
-		WHERE prr.peer_id = $1 AND prr.enabled = true
-		LIMIT 1
-	`, peerID).Scan(&routingPolicy, &providerInterfaceID)
+	err = wgRepo.GetRoutingPolicyAndProviderRow(ctx, peerID).Scan(&routingPolicy, &providerInterfaceID)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -186,13 +169,7 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 	switch RoutingPolicy(routingPolicy) {
 	case RoutingPolicyManual:
 		// Manual policy: exit already configured in database
-		err = db.QueryRowContext(ctx, `
-			SELECT routing_provider_peer_id
-			FROM peer_routing_rules
-			WHERE peer_id = $1 AND enabled = true
-			LIMIT 1
-		`, peerID).Scan(&selectedExitPeerID)
-
+		selectedExitPeerID, err = wgRepo.GetRoutingProviderPeerIDByPeer(ctx, peerID)
 		if err != nil || selectedExitPeerID == 0 {
 			logger.Warning("Manual policy configured but no exit assigned for peer %d", peerID)
 			return
@@ -234,13 +211,7 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 
 	case RoutingPolicyRoundRobin:
 		// Round robin: handled by worker, get current exit from database
-		err = db.QueryRowContext(ctx, `
-			SELECT routing_provider_peer_id
-			FROM peer_routing_rules
-			WHERE peer_id = $1 AND enabled = true
-			LIMIT 1
-		`, peerID).Scan(&selectedExitPeerID)
-
+		selectedExitPeerID, err = wgRepo.GetRoutingProviderPeerIDByPeer(ctx, peerID)
 		if err != nil || selectedExitPeerID == 0 {
 			// First connection: trigger initial round robin selection
 			routingManager := NewOverlayClientRoutingManager(g)
@@ -264,11 +235,7 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 	}
 
 	// 5. Update routing rule in database
-	_, err = db.ExecContext(ctx, `
-		UPDATE peer_routing_rules
-		SET routing_provider_peer_id = $1, updated_at = NOW()
-		WHERE peer_id = $2 AND enabled = true
-	`, selectedExitPeerID, peerID)
+	err = wgRepo.UpdateRoutingProviderByPeer(ctx, selectedExitPeerID, peerID)
 
 	if err != nil {
 		logger.Error("Failed to update routing rule: %v", err)
@@ -308,20 +275,9 @@ func (g *Gateway) logAutoRoutingEvent(ctx context.Context, agentID string, peerI
 		clientIP = clientIP[:100]
 	}
 
-	_, err := g.dbManager.GetDB().ExecContext(ctx, `
-		INSERT INTO routing_events (
-			agent_id,
-			event_type,
-			peer_id,
-			exit_peer_id,
-			routing_policy,
-			trigger_type,
-			client_ip,
-			success,
-			created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-	`, agentID, "wireguard_routing", peerID, exitPeerID, policy, "peer_connected", clientIP, true)
-
+	err := repository.NewWireGuardSQL(g.dbManager.GetDB()).InsertWireGuardAutoRoutingEvent(
+		ctx, agentID, "wireguard_routing", peerID, exitPeerID, policy, "peer_connected", clientIP,
+	)
 	if err != nil {
 		logger.Error("Failed to log auto-routing event: %v", err)
 	}
@@ -332,16 +288,15 @@ func (g *Gateway) logAutoRoutingEvent(ctx context.Context, agentID string, peerI
 // overlay_routing_policy (default: lowest_latency) to select the best exit.
 func (g *Gateway) autoCreateWireGuardRoutingRule(ctx context.Context, agentID string, peerID int, peerName string, interfaceID int, endpointIP string) {
 	db := g.dbManager.GetDB()
+	wgRepo := repository.NewWireGuardSQL(db)
 
 	// Check if this is an overlay_clients interface with a routing policy
 	var interfaceRole string
 	var overlayRoutingPolicy string
 	var overlayProviderInterfaceID sql.NullInt64
-	err := db.QueryRowContext(ctx, `
-		SELECT interface_role, COALESCE(overlay_routing_policy, 'lowest_latency'), overlay_provider_interface_id
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&interfaceRole, &overlayRoutingPolicy, &overlayProviderInterfaceID)
+	err := wgRepo.GetInterfaceForAutoRoutingRow(ctx, interfaceID).Scan(
+		&interfaceRole, &overlayRoutingPolicy, &overlayProviderInterfaceID,
+	)
 
 	if err != nil || interfaceRole != "overlay_clients" {
 		logger.Debug("No routing policy configured for peer %d (%s), interface not overlay_clients", peerID, peerName)
@@ -379,20 +334,10 @@ func (g *Gateway) autoCreateWireGuardRoutingRule(ctx context.Context, agentID st
 
 	if exitProtocol == "openvpn" {
 		// OpenVPN exit: store in openvpn_exit_id, leave routing_provider_peer_id NULL
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO peer_routing_rules (server_interface_id, peer_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
-			VALUES ($1, $2, $3, $4, 'wireguard', 'openvpn', true)
-			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-			DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', updated_at = NOW()
-		`, providerIfaceID, peerID, exit.ExitPeerID, string(policy))
+		err = wgRepo.UpsertWGRoutingRuleOpenVPNExit(ctx, providerIfaceID, peerID, exit.ExitPeerID, string(policy))
 	} else {
 		// WireGuard exit: store in routing_provider_peer_id
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
-			VALUES ($1, $2, $3, $4, 'wireguard', 'wireguard', true)
-			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-			DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', updated_at = NOW()
-		`, providerIfaceID, peerID, exit.ExitPeerID, string(policy))
+		err = wgRepo.UpsertWGRoutingRuleWGExit(ctx, providerIfaceID, peerID, exit.ExitPeerID, string(policy))
 	}
 
 	if err != nil {
@@ -449,10 +394,7 @@ func (g *Gateway) triggerCrossProtocolRoutingForWGPeer(
 	// Get the client peer's tunnel IP (first /32 from allowed_ips). The
 	// agent uses this as the rule-source IP and as the bypass-anchor.
 	var clientNetwork string
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT COALESCE(wg_interface_ip, SPLIT_PART(allowed_ips, ',', 1))
-		FROM wireguard_peers WHERE id = $1
-	`, clientPeerID).Scan(&clientNetwork)
+	err = repository.NewWireGuardSQL(g.dbManager.GetDB()).GetClientNetworkByPeerIDRow(ctx, clientPeerID).Scan(&clientNetwork)
 	if err != nil {
 		logger.Error("[CrossProtocol-Auto] Failed to get client network for WG peer %d: %v", clientPeerID, err)
 		return

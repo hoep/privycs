@@ -2,9 +2,12 @@ package main
 
 import (
 	"database/sql"
-	"github.com/hoep/privycs/pkg/logger"
+	"errors"
 	"net/http"
 	"strconv"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -20,7 +23,7 @@ func (g *Gateway) HandleGetOpenVPNMetrics(w http.ResponseWriter, r *http.Request
 	interfaceID := r.URL.Query().Get("interface_id")
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	analyticsRepo := NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
+	analyticsRepo := repository.NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
 
 	var filters *OpenVPNInterfaceListFilters
 	if agentID != "" || interfaceID != "" {
@@ -111,7 +114,7 @@ func (g *Gateway) HandleGetOpenVPNClientStats(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	analyticsRepo := NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
+	analyticsRepo := repository.NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
 	stats, err := analyticsRepo.GetClientStats(r.Context(), id)
 	if err != nil {
 		logger.Error("Failed to get client stats for %d: %v", id, err)
@@ -133,7 +136,7 @@ func (g *Gateway) HandleGetOpenVPNInterfaceStats(w http.ResponseWriter, r *http.
 		return
 	}
 
-	analyticsRepo := NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
+	analyticsRepo := repository.NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
 	stats, err := analyticsRepo.GetInterfaceStats(r.Context(), id)
 	if err != nil {
 		logger.Error("Failed to get interface stats for %d: %v", id, err)
@@ -152,7 +155,7 @@ func (g *Gateway) HandleGetOpenVPNInterfaceStats(w http.ResponseWriter, r *http.
 	topClients, err := analyticsRepo.GetTopClients(r.Context(), id, limit)
 	if err != nil {
 		logger.Warning("Failed to get top clients for interface %d: %v", id, err)
-		topClients = []OpenVPNClientStats{}
+		topClients = []repository.OpenVPNClientStats{}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -182,7 +185,7 @@ func (g *Gateway) HandleGetOpenVPNTopClients(w http.ResponseWriter, r *http.Requ
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	_, err = interfaceRepo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
@@ -192,7 +195,7 @@ func (g *Gateway) HandleGetOpenVPNTopClients(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	analyticsRepo := NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
+	analyticsRepo := repository.NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
 	topClients, err := analyticsRepo.GetTopClients(r.Context(), id, limit)
 	if err != nil {
 		logger.Error("Failed to get top clients for interface %d: %v", id, err)
@@ -229,7 +232,7 @@ func (g *Gateway) HandleGetOpenVPNConnectionHistory(w http.ResponseWriter, r *ht
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	_, err = interfaceRepo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
@@ -239,7 +242,7 @@ func (g *Gateway) HandleGetOpenVPNConnectionHistory(w http.ResponseWriter, r *ht
 		return
 	}
 
-	analyticsRepo := NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
+	analyticsRepo := repository.NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
 	history, err := analyticsRepo.GetConnectionHistory(r.Context(), id, hours)
 	if err != nil {
 		logger.Error("Failed to get connection history for interface %d: %v", id, err)

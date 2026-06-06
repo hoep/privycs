@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/security"
 	"github.com/lib/pq"
 )
@@ -262,15 +263,7 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 		NotificationLevel string          `json:"notificationLevel"`
 	}
 
-	query := `
-		SELECT id, domain, email, certificate_type, dns_provider, dns_credentials,
-		       auto_renewal, wildcard, key_size, renewal_frequency, renewal_threshold,
-		       auto_deployment, deployment_targets, hot_reload, webhook_url, notification_level
-		FROM ssl_configurations
-		WHERE domain = $1 AND is_active = true
-	`
-
-	err := h.getDB().QueryRowContext(r.Context(), query, domain).Scan(
+	err := repository.NewSSLConfigSQL(h.getDB()).GetSSLConfigByDomainRow(r.Context(), domain).Scan(
 		&config.ID, &config.Domain, &config.Email, &config.CertificateType,
 		&config.DNSProvider, &config.DNSCredentials, &config.AutoRenewal,
 		&config.Wildcard, &config.KeySize, &config.RenewalFrequency, &config.RenewalThreshold,
@@ -308,18 +301,7 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 	}
 
 	// Try to get the most recent configuration
-	query := `
-		SELECT domain, email, dns_provider,
-		       COALESCE(dns_credentials->>'apiToken', '') as api_token,
-		       COALESCE(dns_credentials->>'accountId', '') as account_id,
-		       auto_renewal, wildcard, certificate_type, key_size
-		FROM ssl_configurations
-		WHERE is_active = true
-		ORDER BY updated_at DESC
-		LIMIT 1
-	`
-
-	err := h.getDB().QueryRowContext(r.Context(), query).Scan(
+	err := repository.NewSSLConfigSQL(h.getDB()).GetDefaultSSLConfigRow(r.Context()).Scan(
 		&config.Domain, &config.Email, &config.DNSProvider,
 		&config.APIToken, &config.AccountID, &config.AutoRenewal,
 		&config.Wildcard, &config.CertificateType, &config.KeySize,
@@ -422,25 +404,8 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 	// Create DNS credentials JSON
 	dnsCredentials := fmt.Sprintf(`{"apiToken": "%s", "accountId": "%s"}`, config.APIToken, config.AccountID)
 
-	query := `
-		INSERT INTO ssl_configurations (
-			domain, email, certificate_type, dns_provider, dns_credentials,
-			auto_renewal, wildcard, key_size
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		ON CONFLICT (domain) DO UPDATE SET
-			email = EXCLUDED.email,
-			certificate_type = EXCLUDED.certificate_type,
-			dns_provider = EXCLUDED.dns_provider,
-			dns_credentials = EXCLUDED.dns_credentials,
-			auto_renewal = EXCLUDED.auto_renewal,
-			wildcard = EXCLUDED.wildcard,
-			key_size = EXCLUDED.key_size,
-			updated_at = CURRENT_TIMESTAMP
-		RETURNING id
-	`
-
 	var id int
-	err := h.getDB().QueryRowContext(r.Context(), query,
+	err := repository.NewSSLConfigSQL(h.getDB()).UpsertSSLConfigRow(r.Context(),
 		config.Domain, config.Email, config.CertificateType, config.DNSProvider,
 		dnsCredentials, config.AutoRenewal, config.Wildcard, config.KeySize,
 	).Scan(&id)

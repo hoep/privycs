@@ -1,0 +1,81 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+)
+
+// ConnectEnrollmentSQL is the production *sql.DB-backed
+// ConnectEnrollmentRepository.
+type ConnectEnrollmentSQL struct {
+	db *sql.DB
+}
+
+// NewConnectEnrollmentSQL returns a ConnectEnrollmentSQL bound to the given
+// *sql.DB.
+func NewConnectEnrollmentSQL(db *sql.DB) *ConnectEnrollmentSQL {
+	return &ConnectEnrollmentSQL{db: db}
+}
+
+// GetInterfaceForEnrollmentRow -- HandleConnectEnroll interface lookup. SQL
+// preserved verbatim.
+func (r *ConnectEnrollmentSQL) GetInterfaceForEnrollmentRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT agent_id, interface_name, COALESCE(address, ''), COALESCE(listen_port, 51820), COALESCE(public_key, '')
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, interfaceID)
+}
+
+// InsertEnrollmentPeerRow -- HandleConnectEnroll peer insert. SQL preserved
+// verbatim (RETURNING id; 9 values variadic).
+func (r *ConnectEnrollmentSQL) InsertEnrollmentPeerRow(ctx context.Context, args ...interface{}) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		INSERT INTO wireguard_peers (
+			interface_id, public_key, peer_name, preshared_key_encrypted,
+			allowed_ips, persistent_keepalive, peer_type,
+			private_key_encrypted, encryption_method,
+			created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+		RETURNING id
+	`, args...)
+}
+
+// SetPeerEnrollmentContext -- HandleConnectEnroll context update. SQL
+// preserved verbatim.
+func (r *ConnectEnrollmentSQL) SetPeerEnrollmentContext(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET connected_ip = COALESCE(NULLIF($1, ''), connected_ip),
+		    last_seen_ip = COALESCE(NULLIF($1, ''), last_seen_ip),
+		    server_networks = COALESCE(NULLIF($2, ''), server_networks)
+		WHERE id = $3
+	`, args...)
+	return err
+}
+
+// GetAgentIDByPeerRow -- HandleConnectRefresh agent lookup. SQL preserved
+// verbatim.
+func (r *ConnectEnrollmentSQL) GetAgentIDByPeerRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT i.agent_id FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
+		WHERE p.id = $1
+	`, peerID)
+}
+
+// GetAgentPublicEndpointRow -- resolveServerEndpoint. SQL preserved verbatim.
+func (r *ConnectEnrollmentSQL) GetAgentPublicEndpointRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(public_fqdn, ''), COALESCE(public_ipv4, '')
+		FROM agent_configurations WHERE agent_id = $1
+	`, agentID)
+}
+
+// GetAgentDNSRow -- resolveDNS. SQL preserved verbatim.
+func (r *ConnectEnrollmentSQL) GetAgentDNSRow(ctx context.Context, agentID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(dns_ipv4_primary, ''), COALESCE(dns_ipv4_secondary, '')
+		FROM agent_configurations WHERE agent_id = $1
+	`, agentID)
+}

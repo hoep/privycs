@@ -6,12 +6,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"io"
 	"net"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // cloudflareAPI is the base URL for the Cloudflare API
@@ -116,12 +118,7 @@ func (m *CloudflareDNSManager) RemoveWildcardDNS(ctx context.Context, baseDomain
 // detectServerIPs reads the server's public IPv4 and IPv6 from agent_configurations or network interfaces
 func (m *CloudflareDNSManager) detectServerIPs() (ipv4, ipv6 string, err error) {
 	// Try agent_configurations first
-	row := m.db.QueryRowContext(context.Background(), `
-		SELECT COALESCE(public_ipv4, ''), COALESCE(public_ipv6, '')
-		FROM agent_configurations
-		WHERE public_ipv4 IS NOT NULL AND public_ipv4 != ''
-		ORDER BY agent_id ASC LIMIT 1
-	`)
+	row := repository.NewServiceDiscoverySQL(m.db).GetSystemAgentPublicIPsRow(context.Background())
 	_ = row.Scan(&ipv4, &ipv6)
 
 	// Fallback to network interfaces if DB has no data

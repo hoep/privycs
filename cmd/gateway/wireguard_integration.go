@@ -7,18 +7,20 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/security"
 )
 
 // WireGuardIntegration handles WireGuard-specific operations
 type WireGuardIntegration struct {
-	peersRepo         *VPNPeersRepository
+	peersRepo         *repository.VPNPeersRepository
 	networkAccessRepo *NetworkAccessRepository
 	firewallService   *FirewallService
 }
 
 // NewWireGuardIntegration creates a new WireGuard integration
-func NewWireGuardIntegration(peersRepo *VPNPeersRepository, networkAccessRepo *NetworkAccessRepository, firewallService *FirewallService) *WireGuardIntegration {
+func NewWireGuardIntegration(peersRepo *repository.VPNPeersRepository, networkAccessRepo *NetworkAccessRepository, firewallService *FirewallService) *WireGuardIntegration {
 	return &WireGuardIntegration{
 		peersRepo:         peersRepo,
 		networkAccessRepo: networkAccessRepo,
@@ -26,16 +28,8 @@ func NewWireGuardIntegration(peersRepo *VPNPeersRepository, networkAccessRepo *N
 	}
 }
 
-// WireGuardClientConfig represents a WireGuard client configuration
-type WireGuardClientConfig struct {
-	PrivateKeyPlaceholder string
-	Address               string
-	DNS                   string
-	ServerPublicKey       string
-	ServerEndpoint        string
-	AllowedIPs            []string
-	PersistentKeepalive   int
-}
+// WireGuardClientConfig + the .conf renderer moved to internal/gateway/services
+// (services.WireGuardClientConfig / services.BuildWireGuardClientConfig).
 
 // GenerateClientConfig generates a WireGuard client configuration for a user
 func (w *WireGuardIntegration) GenerateClientConfig(ctx context.Context, userID string, interfaceID int) (string, error) {
@@ -77,7 +71,7 @@ func (w *WireGuardIntegration) GenerateClientConfig(ctx context.Context, userID 
 	dnsServer := w.getDNSServer(interfaceID)
 
 	// Generate client config
-	config := WireGuardClientConfig{
+	config := services.WireGuardClientConfig{
 		PrivateKeyPlaceholder: "<REPLACE_WITH_YOUR_PRIVATE_KEY>",
 		Address:               peer.VPNIP,
 		DNS:                   dnsServer,
@@ -87,38 +81,7 @@ func (w *WireGuardIntegration) GenerateClientConfig(ctx context.Context, userID 
 		PersistentKeepalive:   peer.PersistentKeepalive,
 	}
 
-	return w.formatClientConfig(userID, peer.UserEmail, config), nil
-}
-
-// formatClientConfig formats the client configuration as WireGuard .conf file
-func (w *WireGuardIntegration) formatClientConfig(userID, userEmail string, config WireGuardClientConfig) string {
-	var sb strings.Builder
-
-	sb.WriteString("[Interface]\n")
-	sb.WriteString(fmt.Sprintf("# User: %s\n", userEmail))
-	sb.WriteString(fmt.Sprintf("# User ID: %s\n", userID))
-	sb.WriteString(fmt.Sprintf("# Allocated IP: %s\n", config.Address))
-	sb.WriteString(fmt.Sprintf("# Generated: %s\n", time.Now().Format(time.RFC3339)))
-	sb.WriteString(fmt.Sprintf("PrivateKey = %s\n", config.PrivateKeyPlaceholder))
-	sb.WriteString(fmt.Sprintf("Address = %s/32\n", config.Address))
-	sb.WriteString(fmt.Sprintf("DNS = %s\n\n", config.DNS))
-
-	sb.WriteString("[Peer]\n")
-	sb.WriteString(fmt.Sprintf("PublicKey = %s\n", config.ServerPublicKey))
-	sb.WriteString(fmt.Sprintf("Endpoint = %s\n", config.ServerEndpoint))
-
-	// Format AllowedIPs (only networks user can access)
-	if len(config.AllowedIPs) > 0 {
-		sb.WriteString(fmt.Sprintf("AllowedIPs = %s\n", strings.Join(config.AllowedIPs, ", ")))
-	} else {
-		sb.WriteString("AllowedIPs = 0.0.0.0/0\n")
-	}
-
-	if config.PersistentKeepalive > 0 {
-		sb.WriteString(fmt.Sprintf("PersistentKeepalive = %d\n", config.PersistentKeepalive))
-	}
-
-	return sb.String()
+	return services.BuildWireGuardClientConfig(userID, peer.UserEmail, time.Now().Format(time.RFC3339), config), nil
 }
 
 // AddPeerToInterface adds a peer to a WireGuard interface
@@ -200,7 +163,7 @@ func (w *WireGuardIntegration) SyncAllPeers(ctx context.Context, interfaceID int
 }
 
 // syncDatabasePeersToInterface adds or updates peers from database to WireGuard interface
-func (w *WireGuardIntegration) syncDatabasePeersToInterface(ctx context.Context, interfaceName string, peers []VPNPeer) {
+func (w *WireGuardIntegration) syncDatabasePeersToInterface(ctx context.Context, interfaceName string, peers []repository.VPNPeer) {
 	for _, peer := range peers {
 		if peer.PublicKey == nil || *peer.PublicKey == "" {
 			continue
@@ -219,7 +182,7 @@ func (w *WireGuardIntegration) syncDatabasePeersToInterface(ctx context.Context,
 }
 
 // removeOrphanedPeers removes peers from WireGuard interface that are not in database
-func (w *WireGuardIntegration) removeOrphanedPeers(ctx context.Context, interfaceName string, peers []VPNPeer, currentPeers map[string]bool) {
+func (w *WireGuardIntegration) removeOrphanedPeers(ctx context.Context, interfaceName string, peers []repository.VPNPeer, currentPeers map[string]bool) {
 	dbPeerKeys := make(map[string]bool)
 	for _, peer := range peers {
 		if peer.PublicKey != nil {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
@@ -59,8 +60,7 @@ func (g *Gateway) buildIPSecClientsGeoGraph(ctx context.Context) (*GeoGraphRespo
 
 	// Get interface public IPs from agent_configurations table
 	agentIPs := make(map[string]string)
-	ipQuery := `SELECT agent_id, public_ipv4, public_fqdn FROM agent_configurations`
-	ipRows, err := db.QueryContext(ctx, ipQuery)
+	ipRows, err := repository.NewGeoGraphSQL(db).ListAgentPublicIPsRows(ctx)
 	if err != nil {
 		logger.Warning("Failed to query agent IPs for IPSec: %v", err)
 	} else {
@@ -85,28 +85,7 @@ func (g *Gateway) buildIPSecClientsGeoGraph(ctx context.Context) (*GeoGraphRespo
 	}
 
 	// Query IPSec interfaces and their connections
-	query := `
-		SELECT
-			i.id as interface_id,
-			i.interface_name,
-			i.interface_type,
-			i.interface_role,
-			i.agent_id,
-			i.status,
-			i.listen_port,
-			c.id as connection_id,
-			c.connection_name,
-			c.remote_address,
-			c.remote_id,
-			c.is_connected,
-			c.connected_since
-		FROM ipsec_interfaces i
-		LEFT JOIN ipsec_connections c ON c.interface_id = i.id
-		WHERE i.status = 'active'
-		ORDER BY i.agent_id, i.id, c.id
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewGeoGraphSQL(db).ListIPSecGeoGraphRows(ctx)
 	if err != nil {
 		return nil, err
 	}

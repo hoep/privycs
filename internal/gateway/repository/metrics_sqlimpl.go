@@ -1,0 +1,486 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+)
+
+// MetricsSQL is the production *sql.DB-backed MetricsRepository.
+type MetricsSQL struct {
+	db *sql.DB
+}
+
+// NewMetricsSQL returns a MetricsSQL bound to the given *sql.DB.
+func NewMetricsSQL(db *sql.DB) *MetricsSQL {
+	return &MetricsSQL{db: db}
+}
+
+// RunDailyMetricsAggregation migrated from three sites:
+//   - cmd/gateway/aggregation_worker.go::runHourlyDailyAggregations
+//     (periodic worker tick)
+//   - cmd/gateway/maintenance_handlers.go (manual backfill, daily branch)
+//   - cmd/gateway/maintenance_handlers.go (manual backfill, full-chain branch)
+//
+// SQL preserved verbatim.
+func (r *MetricsSQL) RunDailyMetricsAggregation(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
+	return err
+}
+
+// GetAggregationConfigRow migrated from
+// cmd/gateway/maintenance_handlers.go's HandleGetWorkerStatus. SQL
+// preserved verbatim including the ORDER BY created_at DESC LIMIT 1
+// that selects the newest config row.
+func (r *MetricsSQL) GetAggregationConfigRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT enabled, timeseries_1min_interval_minutes,
+		       one_min_5min_interval_minutes, five_min_hourly_interval_minutes
+		FROM data_retention_aggregation_config
+		ORDER BY created_at DESC LIMIT 1
+	`)
+}
+
+// CountDailyMetricsLast7Days migrated from
+// cmd/gateway/maintenance_handlers.go's HandleBackfillAggregations
+// daily branch. SQL preserved verbatim including the
+// NOW() - INTERVAL '7 days' window.
+func (r *MetricsSQL) CountDailyMetricsLast7Days(ctx context.Context) (int64, error) {
+	var n int64
+	err := r.db.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM network_metrics_daily WHERE time >= NOW() - INTERVAL '7 days'").Scan(&n)
+	return n, err
+}
+
+// RunAggregationFunctionRow migrated from four byte-identical sites
+// in cmd/gateway/maintenance_handlers.go's HandleBackfillAggregations
+// (daily protocol rollups, 5min->hourly, 1min->5min,
+// timeseries->1min branches). SQL shape preserved verbatim:
+// SELECT * FROM <funcName>() returning (rows, window_start,
+// window_end, exec_time_ms).
+func (r *MetricsSQL) RunAggregationFunctionRow(ctx context.Context, funcName string) *sql.Row {
+	// #nosec G201 -- funcName is supplied only from the handler's
+	// hard-coded aggregation-function name slices, never from user
+	// input. The trust boundary is documented on the interface.
+	return r.db.QueryRowContext(ctx, fmt.Sprintf("SELECT * FROM %s()", funcName))
+}
+
+// RunAggregateAllToOneMin migrated from
+// cmd/gateway/maintenance_handlers.go's full-chain backfill (step 1).
+// SQL preserved verbatim as a literal -- not a parameterized funcName
+// variant -- so the static SQL stays static.
+func (r *MetricsSQL) RunAggregateAllToOneMin(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, "SELECT aggregate_all_to_1min()")
+	return err
+}
+
+// RunAggregateAllOneMinToFiveMin migrated from
+// cmd/gateway/maintenance_handlers.go's full-chain backfill (step 2).
+func (r *MetricsSQL) RunAggregateAllOneMinToFiveMin(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, "SELECT aggregate_all_1min_to_5min()")
+	return err
+}
+
+// RunAggregateAllFiveMinToHourly migrated from
+// cmd/gateway/maintenance_handlers.go's full-chain backfill (step 3).
+func (r *MetricsSQL) RunAggregateAllFiveMinToHourly(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, "SELECT aggregate_all_5min_to_hourly()")
+	return err
+}
+
+// RunGapBackfillFunctionRow migrated from
+// cmd/gateway/maintenance_handlers.go's HandleBackfillGap. SQL shape
+// preserved verbatim: SELECT * FROM <funcName>($1, $2) returning
+// (rows, exec_time_ms). funcName is interpolated; see the interface
+// doc-comment + the caller for the trust boundary.
+func (r *MetricsSQL) RunGapBackfillFunctionRow(ctx context.Context, funcName string, startTime, endTime time.Time) *sql.Row {
+	// #nosec G201 -- funcName is interpolated, but the sole caller
+	// (HandleBackfillGap) validates req.TableName against the fixed
+	// validGapBackfillTables allowlist before building
+	// "backfill_gap_" + req.TableName, so the value reaching this
+	// method is always a known schema function name.
+	return r.db.QueryRowContext(ctx,
+		fmt.Sprintf("SELECT * FROM %s($1, $2)", funcName),
+		startTime, endTime)
+}
+
+// --- Dashboard reader queries (migrated from
+// cmd/gateway/database_metrics_reader.go, Phase 2.37). All SQL preserved
+// verbatim; the scan structs (AgentSummary, VPNAggregatedMetrics,
+// AgentStatusInfo) live in package main, so these are Pattern-D
+// row-handoff. ---
+
+// GetLatestSystemMetricsRows -- GetLatestMetrics.
+func (r *MetricsSQL) GetLatestSystemMetricsRows(ctx context.Context, agentID string, limit int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT timestamp, server_id, cpu_usage, memory_usage, memory_total,
+		       disk_usage, disk_total, load_average, process_count, uptime_seconds
+		FROM system_metrics_timeseries
+		WHERE ($1 = '' OR server_id = $1)
+		ORDER BY timestamp DESC
+		LIMIT $2
+	`, agentID, limit)
+}
+
+// GetWGAgentSummaryRow -- GetAgentSummary wgQuery (active-agent + latest
+// interface metrics CTE chain). Returns total_agents, wireguard_endpoints,
+// connected_clients, total_peers.
+func (r *MetricsSQL) GetWGAgentSummaryRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		WITH active_agents AS (
+			SELECT DISTINCT agent_id
+			FROM wireguard_metrics_timeseries
+			WHERE time >= NOW() - INTERVAL '5 minutes'
+		),
+		configured_wg_interfaces AS (
+			SELECT COUNT(*) as total_wg_interfaces
+			FROM wireguard_interfaces
+		),
+		latest_interface_metrics AS (
+			SELECT DISTINCT ON (agent_id, interface_name)
+				agent_id,
+				interface_name,
+				connected_peers,
+				total_peers
+			FROM wireguard_metrics_timeseries w
+			WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
+			  AND w.time >= NOW() - INTERVAL '5 minutes'
+			  AND w.peer_public_key IS NULL
+			  AND w.interface_name NOT LIKE '%@ns-%'
+			ORDER BY agent_id, interface_name, time DESC
+		),
+		wireguard_stats AS (
+			SELECT
+				agent_id,
+				COUNT(DISTINCT interface_name) as wg_interfaces,
+				COALESCE(SUM(connected_peers), 0) as wg_connected_clients,
+				COALESCE(SUM(total_peers), 0) as wg_total_peers
+			FROM latest_interface_metrics
+			GROUP BY agent_id
+		)
+		SELECT
+			COALESCE(COUNT(DISTINCT aa.agent_id), 0) as total_agents,
+			(SELECT COALESCE(total_wg_interfaces, 0) FROM configured_wg_interfaces) as wireguard_endpoints,
+			COALESCE(SUM(ws.wg_connected_clients), 0) as connected_clients,
+			COALESCE(SUM(ws.wg_total_peers), 0) as total_peers
+		FROM active_agents aa
+		LEFT JOIN wireguard_stats ws ON aa.agent_id = ws.agent_id
+	`)
+}
+
+// CountActiveOpenVPNInterfacesRow -- GetAgentSummary openvpnCountQuery.
+func (r *MetricsSQL) CountActiveOpenVPNInterfacesRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_interfaces WHERE status = 'active'`)
+}
+
+// GetVPNProviderPeerStatsRow -- GetAgentSummary vpnProviderQuery.
+func (r *MetricsSQL) GetVPNProviderPeerStatsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(COUNT(*), 0) as total,
+			COALESCE(SUM(CASE WHEN is_connected = true THEN 1 ELSE 0 END), 0) as connected,
+			COALESCE(SUM(CASE WHEN health_status = 'healthy' THEN 1 ELSE 0 END), 0) as healthy
+		FROM wireguard_peers wp
+		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+		WHERE wi.interface_role = 'overlay_providers'
+		  AND wp.network_namespace IS NOT NULL
+	`)
+}
+
+// GetUserPeerStatsRow -- GetAgentSummary userPeersQuery.
+func (r *MetricsSQL) GetUserPeerStatsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(COUNT(*), 0) as total,
+			COALESCE(SUM(CASE WHEN is_connected = true THEN 1 ELSE 0 END), 0) as connected
+		FROM wireguard_peers wp
+		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+		WHERE wi.interface_role != 'overlay_providers'
+	`)
+}
+
+// GetOpenVPNClientStatsRow -- GetAgentSummary openvpnClientsQuery.
+func (r *MetricsSQL) GetOpenVPNClientStatsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(COUNT(*), 0) as total,
+			COALESCE(SUM(CASE WHEN c.is_connected = true THEN 1 ELSE 0 END), 0) as connected
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE i.interface_role NOT IN ('overlay_providers', 'overlay')
+	`)
+}
+
+// GetOpenVPNExitStatsRow -- GetAgentSummary openvpnExitsQuery.
+func (r *MetricsSQL) GetOpenVPNExitStatsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(COUNT(*), 0) as total,
+			COALESCE(SUM(CASE WHEN network_namespace IS NOT NULL AND network_namespace != '' THEN 1 ELSE 0 END), 0) as connected,
+			COALESCE(SUM(CASE WHEN health_status = 'healthy' THEN 1 ELSE 0 END), 0) as healthy
+		FROM openvpn_overlay_exits
+	`)
+}
+
+// CountActiveIPSecInterfacesRow -- GetAgentSummary ipsecCountQuery.
+func (r *MetricsSQL) CountActiveIPSecInterfacesRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_interfaces WHERE status = 'active'`)
+}
+
+// GetIPSecConnectionStatsRow -- GetAgentSummary ipsecConnectionsQuery.
+func (r *MetricsSQL) GetIPSecConnectionStatsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(COUNT(*), 0) as total,
+			COALESCE(SUM(CASE WHEN c.is_connected = true THEN 1 ELSE 0 END), 0) as connected
+		FROM ipsec_connections c
+		JOIN ipsec_interfaces i ON c.interface_id = i.id
+		WHERE i.interface_role NOT IN ('overlay_providers', 'overlay')
+	`)
+}
+
+// GetVPNAggregatedMetricsRow -- GetVPNAggregatedMetrics (WG rate-delta +
+// OpenVPN/IPSec 1min-aggregation UNION).
+func (r *MetricsSQL) GetVPNAggregatedMetricsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		WITH wg_active_agents AS (
+			SELECT DISTINCT agent_id
+			FROM wireguard_metrics_timeseries
+			WHERE time >= NOW() - INTERVAL '2 minutes'
+		),
+		wg_interface_traffic_deltas AS (
+			SELECT
+				agent_id,
+				interface_name,
+				rx_bytes,
+				tx_bytes,
+				latency_ms,
+				packet_loss_percent,
+				time,
+				LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) as prev_rx_bytes,
+				LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) as prev_tx_bytes,
+				LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time) as prev_time
+			FROM wireguard_metrics_timeseries w
+			WHERE w.agent_id IN (SELECT agent_id FROM wg_active_agents)
+			  AND w.time >= NOW() - INTERVAL '5 minutes'
+			  AND w.peer_public_key IS NULL
+		),
+		wg_calculated_rates AS (
+			SELECT
+				agent_id,
+				interface_name,
+				rx_bytes,
+				tx_bytes,
+				latency_ms,
+				packet_loss_percent,
+				time,
+				CASE
+					WHEN prev_rx_bytes IS NOT NULL AND prev_time IS NOT NULL
+					AND EXTRACT(EPOCH FROM (time - prev_time)) > 0
+					AND rx_bytes >= prev_rx_bytes
+					THEN (rx_bytes - prev_rx_bytes) / EXTRACT(EPOCH FROM (time - prev_time))
+					ELSE 0
+				END as rx_rate_bytes_per_sec,
+				CASE
+					WHEN prev_tx_bytes IS NOT NULL AND prev_time IS NOT NULL
+					AND EXTRACT(EPOCH FROM (time - prev_time)) > 0
+					AND tx_bytes >= prev_tx_bytes
+					THEN (tx_bytes - prev_tx_bytes) / EXTRACT(EPOCH FROM (time - prev_time))
+					ELSE 0
+				END as tx_rate_bytes_per_sec
+			FROM wg_interface_traffic_deltas
+		),
+		wg_latest_metrics AS (
+			SELECT DISTINCT ON (agent_id, interface_name)
+				agent_id,
+				interface_name,
+				rx_bytes,
+				tx_bytes,
+				rx_rate_bytes_per_sec,
+				tx_rate_bytes_per_sec,
+				latency_ms,
+				packet_loss_percent
+			FROM wg_calculated_rates
+			WHERE time >= NOW() - INTERVAL '2 minutes'
+			ORDER BY agent_id, interface_name, time DESC
+		),
+		ovpn_latest_metrics AS (
+			SELECT
+				agent_id,
+				interface_name,
+				SUM(rx_bytes) as rx_bytes,
+				SUM(tx_bytes) as tx_bytes,
+				SUM(rx_bytes) / 60.0 as rx_rate_bytes_per_sec,
+				SUM(tx_bytes) / 60.0 as tx_rate_bytes_per_sec,
+				0::float as latency_ms,
+				0::float as packet_loss_percent
+			FROM openvpn_traffic_metrics_1min
+			WHERE time >= NOW() - INTERVAL '2 minutes'
+			GROUP BY agent_id, interface_name
+		),
+		ipsec_latest_metrics AS (
+			SELECT
+				agent_id,
+				interface_name,
+				SUM(rx_bytes) as rx_bytes,
+				SUM(tx_bytes) as tx_bytes,
+				SUM(rx_bytes) / 60.0 as rx_rate_bytes_per_sec,
+				SUM(tx_bytes) / 60.0 as tx_rate_bytes_per_sec,
+				0::float as latency_ms,
+				0::float as packet_loss_percent
+			FROM ipsec_traffic_metrics_1min
+			WHERE time >= NOW() - INTERVAL '2 minutes'
+			GROUP BY agent_id, interface_name
+		),
+		combined_metrics AS (
+			SELECT * FROM wg_latest_metrics
+			UNION ALL
+			SELECT * FROM ovpn_latest_metrics
+			UNION ALL
+			SELECT * FROM ipsec_latest_metrics
+		)
+		SELECT
+			COALESCE(SUM((rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) * 8.0 / 1000000.0), 0) as total_bandwidth_mbps,
+			COALESCE(SUM(rx_bytes + tx_bytes), 0) as total_traffic_bytes,
+			COALESCE(AVG(NULLIF(latency_ms, 0)), 0) as avg_latency_ms,
+			COALESCE(AVG(NULLIF(packet_loss_percent, 0)), 0) as avg_packet_loss
+		FROM combined_metrics
+	`)
+}
+
+// GetAgentStatusBreakdownRows -- GetAgentStatusBreakdown (per-agent
+// interface/client counts + bandwidth across all protocols).
+func (r *MetricsSQL) GetAgentStatusBreakdownRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		WITH active_agents AS (
+			SELECT
+				agent_id,
+				MAX(time) as last_seen
+			FROM system_metrics_timeseries
+			WHERE time >= NOW() - INTERVAL '5 minutes'
+			GROUP BY agent_id
+		),
+		agent_vpn_metrics AS (
+			SELECT
+				agent_id,
+				SUM((rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) * 8.0 / 1000000.0) as bandwidth_mbps,
+				SUM(rx_bytes + tx_bytes) as total_traffic_bytes
+			FROM (
+				SELECT DISTINCT ON (agent_id, interface_name)
+					agent_id,
+					interface_name,
+					rx_bytes,
+					tx_bytes,
+					CASE
+						WHEN LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
+						AND LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
+						AND EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time))) > 0
+						AND rx_bytes >= LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)
+						THEN (rx_bytes - LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)) /
+							 EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time)))
+						ELSE 0
+					END as rx_rate_bytes_per_sec,
+					CASE
+						WHEN LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
+						AND LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
+						AND EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time))) > 0
+						AND tx_bytes >= LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)
+						THEN (tx_bytes - LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)) /
+							 EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time)))
+						ELSE 0
+					END as tx_rate_bytes_per_sec
+				FROM (
+					SELECT
+						agent_id,
+						interface_name,
+						time,
+						rx_bytes,
+						tx_bytes
+					FROM wireguard_metrics_timeseries w
+					WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
+					  AND w.time >= NOW() - INTERVAL '5 minutes'
+					  AND w.peer_public_key IS NULL
+					ORDER BY agent_id, interface_name, time
+				) ordered_metrics
+				WHERE time >= NOW() - INTERVAL '2 minutes'
+				ORDER BY agent_id, interface_name, time DESC
+			) latest_interface_metrics
+			GROUP BY agent_id
+		),
+		agent_interface_counts AS (
+			SELECT agent_id, COUNT(*) as total_interfaces FROM (
+				SELECT agent_id FROM wireguard_interfaces
+				WHERE agent_id IN (SELECT agent_id FROM active_agents)
+				  AND interface_role NOT IN ('overlay_providers', 'overlay_clients', 'overlay')
+				UNION ALL
+				SELECT agent_id FROM openvpn_interfaces
+				WHERE agent_id IN (SELECT agent_id FROM active_agents)
+				UNION ALL
+				SELECT agent_id FROM ipsec_interfaces
+				WHERE agent_id IN (SELECT agent_id FROM active_agents)
+			) all_ifaces
+			GROUP BY agent_id
+		),
+		agent_client_counts AS (
+			SELECT agent_id, SUM(cnt) as total_connected FROM (
+				SELECT wi.agent_id, COUNT(*) as cnt
+				FROM wireguard_peers wp
+				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+				WHERE wp.is_connected = true
+				  AND wi.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY wi.agent_id
+				UNION ALL
+				SELECT oi.agent_id, COUNT(*) as cnt
+				FROM openvpn_clients oc
+				JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+				WHERE oc.is_connected = true
+				  AND oi.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY oi.agent_id
+				UNION ALL
+				SELECT oop.agent_id, COUNT(*) as cnt
+				FROM openvpn_overlay_exits ooe
+				JOIN openvpn_overlay_providers oop ON ooe.provider_id = oop.id
+				WHERE ooe.network_namespace IS NOT NULL AND ooe.network_namespace != ''
+				  AND oop.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY oop.agent_id
+				UNION ALL
+				SELECT ii.agent_id, COUNT(*) as cnt
+				FROM ipsec_connections ic
+				JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+				WHERE ic.is_connected = true
+				  AND ii.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY ii.agent_id
+				UNION ALL
+				SELECT iop.agent_id, COUNT(*) as cnt
+				FROM ipsec_overlay_exits ioe
+				JOIN ipsec_overlay_providers iop ON ioe.provider_id = iop.id
+				WHERE ioe.network_namespace IS NOT NULL AND ioe.network_namespace != ''
+				  AND iop.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY iop.agent_id
+			) sub
+			GROUP BY agent_id
+		)
+		SELECT
+			aa.agent_id,
+			'online' as status,
+			COALESCE(aic.total_interfaces, 0) as vpn_endpoints,
+			COALESCE(acc.total_connected, 0) as connected_clients,
+			COALESCE(avm.bandwidth_mbps, 0) as bandwidth_mbps,
+			COALESCE(avm.total_traffic_bytes, 0) as total_traffic_bytes,
+			aa.last_seen
+		FROM active_agents aa
+		LEFT JOIN agent_vpn_metrics avm ON aa.agent_id = avm.agent_id
+		LEFT JOIN agent_interface_counts aic ON aa.agent_id = aic.agent_id
+		LEFT JOIN agent_client_counts acc ON aa.agent_id = acc.agent_id
+		ORDER BY aa.agent_id
+	`)
+}
+
+// GetLastVPNMetricTimeRow -- GetLastVPNMetricTime.
+func (r *MetricsSQL) GetLastVPNMetricTimeRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT MAX(time)
+		FROM wireguard_metrics_timeseries
+	`)
+}

@@ -3,6 +3,8 @@ package main
 import (
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // HandleBandwidthHistory returns aggregated bandwidth data for dashboard charts
@@ -41,15 +43,7 @@ func (g *Gateway) HandleBandwidthHistory(w http.ResponseWriter, r *http.Request)
 
 	db := g.connectionPool.GetDB()
 
-	// #nosec G202 -- interval and table are hardcoded literals set by a validated switch (invalid range -> HTTP 400)
-	query := `SELECT date_trunc('` + interval + `', time) as bucket,
-		COALESCE(SUM(rx_bytes), 0) as rx,
-		COALESCE(SUM(tx_bytes), 0) as tx
-	FROM ` + table + `
-	WHERE time > $1
-	GROUP BY bucket ORDER BY bucket`
-
-	rows, err := db.QueryContext(r.Context(), query, since)
+	rows, err := repository.NewDashboardSQL(db).QueryBandwidthHistoryRows(r.Context(), interval, table, since)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query bandwidth data", err)
 		return

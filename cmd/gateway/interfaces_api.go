@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -409,13 +411,8 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		req.AgentID, req.InterfaceName, req.InterfaceRole, req.InterfaceMode, req.Address, req.DNS)
 
 	// Validate required fields
-	if req.AgentID == "" || req.InterfaceName == "" {
-		respondWithError(w, http.StatusBadRequest, "agent_id and interface_name are required", nil)
-		return
-	}
-
-	if len(req.Address) == 0 {
-		respondWithError(w, http.StatusBadRequest, "at least one address is required", nil)
+	if ve := services.ValidateWGInterfaceCreate(req.AgentID, req.InterfaceName, len(req.Address)); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
@@ -464,9 +461,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Set defaults
-	if req.MTU == 0 {
-		req.MTU = 1420
-	}
+	req.MTU = services.DefaultWGInterfaceMTU(req.MTU)
 
 	// Generate keypair if not provided
 	if req.PrivateKey == "" {
@@ -597,7 +592,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	} else {
 		logger.Info("Interface %s stored in database with role=%s, mode=%s, obfuscation=%v", req.InterfaceName, req.InterfaceRole, req.InterfaceMode, req.ObfuscationEnabled)
 		// Set autostart=true for all new interfaces
-		_, _ = g.dbManager.GetDB().ExecContext(r.Context(), `UPDATE wireguard_interfaces SET autostart = true WHERE agent_id = $1 AND interface_name = $2`, req.AgentID, req.InterfaceName)
+		_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceAutostartByName(r.Context(), req.AgentID, req.InterfaceName)
 	}
 
 	// For overlay_clients role, we need to update the overlay fields and create Shield-Provider Link

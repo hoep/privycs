@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleGetBackupSchedule returns the auto-backup configuration
@@ -26,22 +28,8 @@ func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request
 		LastError        *string `json:"last_error"`
 	}
 
-	err := db.QueryRowContext(r.Context(), `
-		SELECT COALESCE(backup_automatic_backups, true),
-			COALESCE(backup_retention_db, backup_retention, '30'),
-			COALESCE(backup_retention_gateway, backup_retention, '30'),
-			COALESCE(backup_retention_agents, backup_retention, '30'),
-			COALESCE(backup_location, '/var/backups/privycs'),
-			COALESCE(backup_schedule_hour, 3),
-			COALESCE(backup_schedule_minute, 0),
-			COALESCE(backup_include_db, true),
-			COALESCE(backup_include_gateway, true),
-			COALESCE(backup_include_agents, true),
-			backup_last_run::text,
-			backup_last_status,
-			backup_last_error
-		FROM server_settings WHERE id = 1
-	`).Scan(&config.Enabled, &config.RetentionDB, &config.RetentionGateway, &config.RetentionAgents,
+	err := repository.NewServerSettingsSQL(db).GetBackupScheduleRow(r.Context()).Scan(
+		&config.Enabled, &config.RetentionDB, &config.RetentionGateway, &config.RetentionAgents,
 		&config.Location, &config.Hour, &config.Minute,
 		&config.IncludeDB, &config.IncludeGateway, &config.IncludeAgents,
 		&config.LastRun, &config.LastStatus, &config.LastError)
@@ -77,37 +65,37 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	db := g.connectionPool.GetDB()
+	repo := repository.NewServerSettingsSQL(g.connectionPool.GetDB())
 
 	if req.Enabled != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_automatic_backups = $1 WHERE id = 1", *req.Enabled)
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_automatic_backups", *req.Enabled)
 	}
 	if req.RetentionDB != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_db = $1 WHERE id = 1", *req.RetentionDB)
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_retention_db", *req.RetentionDB)
 	}
 	if req.RetentionGateway != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_gateway = $1 WHERE id = 1", *req.RetentionGateway)
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_retention_gateway", *req.RetentionGateway)
 	}
 	if req.RetentionAgents != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_agents = $1 WHERE id = 1", *req.RetentionAgents)
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_retention_agents", *req.RetentionAgents)
 	}
 	if req.ScheduleHour != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_schedule_hour = $1 WHERE id = 1", *req.ScheduleHour)
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_schedule_hour", *req.ScheduleHour)
 	}
 	if req.ScheduleMinute != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_schedule_minute = $1 WHERE id = 1", *req.ScheduleMinute)
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_schedule_minute", *req.ScheduleMinute)
 	}
 	if req.IncludeDB != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_db = $1 WHERE id = 1", *req.IncludeDB)
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_include_db", *req.IncludeDB)
 	}
 	if req.IncludeGateway != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_gateway = $1 WHERE id = 1", *req.IncludeGateway)
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_include_gateway", *req.IncludeGateway)
 	}
 	if req.IncludeAgents != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_agents = $1 WHERE id = 1", *req.IncludeAgents)
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_include_agents", *req.IncludeAgents)
 	}
 	if req.BackupLocation != nil {
-		_, _ = db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", *req.BackupLocation)
+		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_location", *req.BackupLocation)
 	}
 
 	logger.Info("[Backup] Schedule updated")

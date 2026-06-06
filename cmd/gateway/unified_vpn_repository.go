@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -403,12 +405,12 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 			if conn.ServerNetworks != nil {
 				serverNets = *conn.ServerNetworks
 			}
-			conn.ClientAllowedIPs = ComputeWGClientAllowedIPsBase(
+			conn.ClientAllowedIPs = services.ComputeWGClientAllowedIPsBase(
 				conn.PeerType,
 				conn.InterfaceRole == "overlay_clients",
 				serverNets,
-				"",
-			)
+				"")
+
 		}
 
 		connections = append(connections, conn)
@@ -509,12 +511,12 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 		if conn.ServerNetworks != nil {
 			serverNets = *conn.ServerNetworks
 		}
-		conn.ClientAllowedIPs = ComputeWGClientAllowedIPsBase(
+		conn.ClientAllowedIPs = services.ComputeWGClientAllowedIPsBase(
 			conn.PeerType,
 			conn.InterfaceRole == "overlay_clients",
 			serverNets,
-			"", // interface_address not joined in unified view; router fallback skipped
-		)
+			"")
+
 	}
 
 	return &conn, nil
@@ -602,12 +604,12 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 			if conn.ServerNetworks != nil {
 				serverNets = *conn.ServerNetworks
 			}
-			conn.ClientAllowedIPs = ComputeWGClientAllowedIPsBase(
+			conn.ClientAllowedIPs = services.ComputeWGClientAllowedIPsBase(
 				conn.PeerType,
 				conn.InterfaceRole == "overlay_clients",
 				serverNets,
-				"",
-			)
+				"")
+
 		}
 
 		connections = append(connections, conn)

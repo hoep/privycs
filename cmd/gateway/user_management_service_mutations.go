@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
@@ -289,9 +290,9 @@ func (s *UserManagementService) generateUserID(ctx context.Context, firstName, l
 	originalID := userID
 	counter := 1
 
+	userRepo := repository.NewUserSQL(s.db)
 	for {
-		var count int
-		err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
+		count, err := userRepo.CountByID(ctx, userID)
 		if err != nil {
 			logger.Error("Failed to check existing user ID: %v", err)
 			break

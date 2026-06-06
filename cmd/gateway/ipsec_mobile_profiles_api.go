@@ -3,13 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
-	cryptorand "crypto/rand"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"os"
@@ -18,6 +16,9 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
 
@@ -103,22 +104,7 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	var agentID string
 
 	var interfaceRole sql.NullString
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ic.connection_name,
-		       ic.remote_address, ic.remote_id, ii.local_id,
-		       ii.interface_name, ii.ike_proposals, ii.esp_proposals,
-		       ic.remote_cert_id,
-		       ac.public_fqdn,
-		       ii.push_routes,
-		       ic.peer_networks,
-		       ic.server_networks,
-		       COALESCE(ii.interface_role, 'server'),
-		       ii.pq_safe, ii.ppk_id, ii.ppk_secret_encrypted, ii.agent_id
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		LEFT JOIN agent_configurations ac ON ii.agent_id = ac.agent_id
-		WHERE ic.id = $1
-	`, connectionID).Scan(
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetMobileProfileConnectionRow(ctx, connectionID).Scan(
 		&data.ConnectionName,
 		&remoteAddress, &remoteID, &localID,
 		&data.InterfaceName, &ikeProposals, &espProposals,
@@ -191,23 +177,15 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	if certID.Valid && certID.Int64 > 0 {
 		certQueryID = certID.Int64
 	} else {
-		// Find latest client certificate for this interface's CA
-		err = g.dbManager.GetDB().QueryRowContext(ctx, `
-			SELECT c.id
-			FROM ipsec_certificates c
-			JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
-			JOIN ipsec_interfaces ii ON ii.agent_id = ca.agent_id
-			JOIN ipsec_connections ic ON ic.interface_id = ii.id
-			WHERE ic.id = $1
-			  AND c.certificate_type = 'client'
-			  AND c.revoked = false
-			ORDER BY c.created_at DESC
-			LIMIT 1
-		`, connectionID).Scan(&certQueryID)
-
+		// Find latest client certificate for this interface's CA. Shared
+		// query with ipsec_rename_cert_reissue.go (migrated to repo in
+		// Phase 2.3f) -- reused here via the same repository method.
+		var foundID int
+		foundID, err = repository.NewIPSecSQL(g.dbManager.GetDB()).GetLatestClientCertForConnection(ctx, connectionID)
 		if err != nil {
 			return nil, fmt.Errorf("no client certificate found for this connection")
 		}
+		certQueryID = int64(foundID)
 	}
 
 	// Load certificate + CA data
@@ -249,21 +227,12 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 // loadAgentDNSServers retrieves DNS server addresses from agent_configurations
 // for the agent associated with the given IPSec interface.
 func (g *Gateway) loadAgentDNSServers(ctx context.Context, interfaceName string) []string {
-	var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
-
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ac.dns_ipv4_primary, ac.dns_ipv4_secondary,
-		       ac.dns_ipv6_primary, ac.dns_ipv6_secondary
-		FROM agent_configurations ac
-		JOIN ipsec_interfaces ii ON ii.agent_id = ac.agent_id
-		WHERE ii.interface_name = $1
-		LIMIT 1
-	`, interfaceName).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary)
-
+	dns, err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetInterfaceDNSServers(ctx, interfaceName)
 	if err != nil {
 		logger.Warning("Failed to load DNS servers for interface %s: %v", interfaceName, err)
 		return nil
 	}
+	dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary := dns.IPv4Primary, dns.IPv4Secondary, dns.IPv6Primary, dns.IPv6Secondary
 
 	var servers []string
 	if dnsIPv4Primary.Valid && dnsIPv4Primary.String != "" {
@@ -286,16 +255,12 @@ func (g *Gateway) loadAgentDNSServers(ctx context.Context, interfaceName string)
 // for use in iOS SupplementalMatchDomains (forces iOS to resolve these via VPN DNS).
 func (g *Gateway) loadDomainSuffixes(ctx context.Context) []string {
 	var suffixesJSON []byte
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT domain_suffixes FROM global_dns_settings WHERE id = 1
-	`).Scan(&suffixesJSON)
+	err := repository.NewGlobalDNSSettingsSQL(g.dbManager.GetDB()).GetDomainSuffixesRow(ctx).Scan(&suffixesJSON)
 
 	if err != nil {
 		// Fallback to single domain_suffix
 		var suffix sql.NullString
-		err2 := g.dbManager.GetDB().QueryRowContext(ctx, `
-			SELECT domain_suffix FROM global_dns_settings WHERE id = 1
-		`).Scan(&suffix)
+		err2 := repository.NewGlobalDNSSettingsSQL(g.dbManager.GetDB()).GetDomainSuffixRow(ctx).Scan(&suffix)
 		if err2 == nil && suffix.Valid && suffix.String != "" {
 			return []string{suffix.String}
 		}
@@ -336,7 +301,7 @@ func (g *Gateway) generatePKCS12ForConnectionWithOptions(data *connectionProfile
 	// it for the user (e.g. copy to clipboard before the Android KeyChain
 	// install dialog). A static password here would let anyone who scrapes
 	// one .sswan file decrypt every other user's bundle.
-	password, err := randomPKCS12Password()
+	password, err := services.RandomPKCS12Password()
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to generate PKCS12 password: %w", err)
 	}
@@ -428,7 +393,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	params.DoTServerName = data.RemoteAddress
 
 	// Generate iOS profile
-	profileData, err := generateIOSMobileConfig(params, data.CACName)
+	profileData, err := services.GenerateIOSMobileConfig(params, data.CACName)
 	if err != nil {
 		logger.Error("Failed to generate iOS profile for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
@@ -440,7 +405,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	profileData = signMobileConfig(profileData)
 
 	// Send as downloadable file
-	filename := fmt.Sprintf("%s.mobileconfig", sanitizeFilename(data.ConnectionName))
+	filename := fmt.Sprintf("%s.mobileconfig", services.SanitizeFilename(data.ConnectionName))
 	w.Header().Set("Content-Type", "application/x-apple-aspen-config")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(profileData)))
@@ -565,7 +530,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	}
 
 	// Generate Android profile
-	profileData, err := generateAndroidSSWANProfile(params)
+	profileData, err := services.GenerateAndroidSSWANProfile(params)
 	if err != nil {
 		logger.Error("Failed to generate Android profile for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
@@ -573,7 +538,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	}
 
 	// Send as downloadable file
-	filename := fmt.Sprintf("%s.sswan", sanitizeFilename(data.ConnectionName))
+	filename := fmt.Sprintf("%s.sswan", services.SanitizeFilename(data.ConnectionName))
 	w.Header().Set("Content-Type", "application/vnd.strongswan.profile")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(profileData)))
@@ -644,7 +609,7 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 	}
 
 	// Send as downloadable .sh file
-	filename := fmt.Sprintf("%s-vpn-setup.sh", sanitizeFilename(data.ConnectionName))
+	filename := fmt.Sprintf("%s-vpn-setup.sh", services.SanitizeFilename(data.ConnectionName))
 	w.Header().Set("Content-Type", "application/x-shellscript")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
@@ -677,7 +642,7 @@ func (g *Gateway) HandleDownloadIPSecPKCS12(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Send as downloadable file with password in header
-	filename := fmt.Sprintf("%s.p12", sanitizeFilename(data.ConnectionName))
+	filename := fmt.Sprintf("%s.p12", services.SanitizeFilename(data.ConnectionName))
 	w.Header().Set("Content-Type", "application/x-pkcs12")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(p12Data)))
@@ -759,7 +724,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	params.DomainSuffixes = data.DomainSuffixes
 
 	// Generate Windows PowerShell script
-	scriptData, err := generateWindowsPowerShellProfile(params)
+	scriptData, err := services.GenerateWindowsPowerShellProfile(params)
 	if err != nil {
 		logger.Error("Failed to generate Windows profile for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
@@ -767,7 +732,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	}
 
 	// Send as downloadable .cmd file (polyglot batch + PowerShell)
-	filename := fmt.Sprintf("%s-vpn-setup.cmd", sanitizeFilename(data.ConnectionName))
+	filename := fmt.Sprintf("%s-vpn-setup.cmd", services.SanitizeFilename(data.ConnectionName))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
@@ -831,11 +796,8 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 
 	// Get server address from agent_configurations.public_fqdn
 	var serverAddress string
-	var publicFQDN sql.NullString
-	err = g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT public_fqdn FROM agent_configurations WHERE agent_id = $1`,
-		iface.AgentID,
-	).Scan(&publicFQDN)
+	publicFQDN, ferr := repository.NewAgentSQL(g.dbManager.GetDB()).GetPublicFQDN(ctx, iface.AgentID)
+	err = ferr
 	if err == nil && publicFQDN.Valid && publicFQDN.String != "" {
 		serverAddress = publicFQDN.String
 	} else {
@@ -885,7 +847,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 	// Load DNS servers and domain suffixes for this interface's agent
 	eapDNSServers := g.loadAgentDNSServers(ctx, iface.InterfaceName)
 	eapDomainSuffixes := g.loadDomainSuffixes(ctx)
-	scriptData, err := generateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals, eapDNSServers, eapDomainSuffixes)
+	scriptData, err := services.GenerateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals, eapDNSServers, eapDomainSuffixes)
 	if err != nil {
 		logger.Error("Failed to generate Windows EAP profile for interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
@@ -893,7 +855,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 	}
 
 	// Send as downloadable .cmd file
-	filename := fmt.Sprintf("%s-eap-vpn-setup.cmd", sanitizeFilename(iface.InterfaceName))
+	filename := fmt.Sprintf("%s-eap-vpn-setup.cmd", services.SanitizeFilename(iface.InterfaceName))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
@@ -905,7 +867,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 // ============================================================================
 
 // buildSignedMacOSMobileConfig generates a .mobileconfig from the same
-// MobileProfileParams the iOS endpoint uses, then signs it with the
+// services.MobileProfileParams the iOS endpoint uses, then signs it with the
 // gateway's S/MIME signing cert. The Apple IKE stack on macOS treats
 // the iOS-shape .mobileconfig the same way it treats one downloaded
 // to an iPhone — fields specific to one platform (iOS-only Cloud
@@ -922,7 +884,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 // in that case we treat the result as "not signed, don't embed" so
 // the client-side fallback path still kicks in instead of installing
 // an unsigned profile on the macOS-Pro user.
-func buildSignedMacOSMobileConfig(params MobileProfileParams, caCommonName string) ([]byte, error) {
+func buildSignedMacOSMobileConfig(params services.MobileProfileParams, caCommonName string) ([]byte, error) {
 	// PayloadScope = System makes macOS install the profile at
 	// system scope. Without this it lands at user scope, which on
 	// Sonoma+ means the VPN payload does NOT get a scutil --nc
@@ -938,7 +900,7 @@ func buildSignedMacOSMobileConfig(params MobileProfileParams, caCommonName strin
 	// OnDemand handler running alongside causes flapping connects
 	// (both reach for the same VPN service in opposite directions).
 	params.SuppressOSOnDemand = true
-	unsigned, err := generateIOSMobileConfig(params, caCommonName)
+	unsigned, err := services.GenerateIOSMobileConfig(params, caCommonName)
 	if err != nil {
 		return nil, fmt.Errorf("generate iOS-style mobileconfig: %w", err)
 	}
@@ -1006,26 +968,6 @@ func signMobileConfig(unsignedProfile []byte) []byte {
 // HELPERS
 // ============================================================================
 
-// sanitizeFilename removes characters unsafe for filenames.
-func sanitizeFilename(name string) string {
-	if name == "" {
-		return "privycs-vpn"
-	}
-	// Replace unsafe characters with hyphens
-	replacer := func(r rune) rune {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
-			return r
-		}
-		return '-'
-	}
-
-	result := []rune{}
-	for _, r := range name {
-		result = append(result, replacer(r))
-	}
-	return string(result)
-}
-
 // nullStr converts sql.NullString to plain string.
 func nullStr(ns sql.NullString) string {
 	if ns.Valid {
@@ -1060,17 +1002,4 @@ func resolveToIP(host string) string {
 	return ips[0].String()
 }
 
-// randomPKCS12Password returns a 12-char password drawn from a URL-safe
-// alphabet. Avoids characters that behave unpredictably in URL bars,
-// XML/plist attributes, or shell pastes (backticks, quotes, backslashes).
-func randomPKCS12Password() (string, error) {
-	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
-	buf := make([]byte, 12)
-	if _, err := cryptorand.Read(buf); err != nil {
-		return "", err
-	}
-	for i, b := range buf {
-		buf[i] = alphabet[int(b)%len(alphabet)]
-	}
-	return string(buf), nil
-}
+// randomPKCS12Password moved to internal/gateway/services (services.RandomPKCS12Password).

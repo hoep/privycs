@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"database/sql"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/smtp"
 	"time"
@@ -14,20 +15,7 @@ import (
 
 // GetSMTPConfigurations retrieves all SMTP configurations
 func (s *EmailService) GetSMTPConfigurations(ctx context.Context) ([]*SMTPConfiguration, error) {
-	db := s.connectionPool.GetDB()
-
-	query := `
-		SELECT id, name, smtp_host, smtp_port, security_type, username,
-		       from_email, from_name, reply_to_email, connection_timeout,
-		       read_timeout, max_connections, max_emails_per_hour,
-		       max_emails_per_day, enabled, is_default, verify_ssl,
-		       test_mode, created_at, updated_at, created_by,
-		       last_tested_at, test_status, test_error_message
-		FROM smtp_configurations
-		ORDER BY is_default DESC, name
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewAdminConfigSQL(s.connectionPool.GetDB()).ListSMTPConfigurationsRows(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query SMTP configurations: %w", err)
 	}
@@ -82,19 +70,6 @@ func (s *EmailService) GetSMTPConfigurations(ctx context.Context) ([]*SMTPConfig
 
 // GetSMTPConfiguration retrieves a specific SMTP configuration
 func (s *EmailService) GetSMTPConfiguration(ctx context.Context, configID string) (*SMTPConfiguration, error) {
-	db := s.connectionPool.GetDB()
-
-	query := `
-		SELECT id, name, smtp_host, smtp_port, security_type, username,
-		       password_encrypted, encryption_key_id, from_email, from_name,
-		       reply_to_email, connection_timeout, read_timeout, max_connections,
-		       max_emails_per_hour, max_emails_per_day, enabled, is_default,
-		       verify_ssl, test_mode, created_at, updated_at, created_by,
-		       last_tested_at, test_status, test_error_message
-		FROM smtp_configurations
-		WHERE id = $1
-	`
-
 	var config SMTPConfiguration
 	var passwordEncrypted EncryptedString
 	var encryptionKeyID string
@@ -102,7 +77,7 @@ func (s *EmailService) GetSMTPConfiguration(ctx context.Context, configID string
 	var lastTestedAt sql.NullTime
 	var testStatus sql.NullString
 
-	err := db.QueryRowContext(ctx, query, configID).Scan(
+	err := repository.NewAdminConfigSQL(s.connectionPool.GetDB()).GetSMTPConfigurationRow(ctx, configID).Scan(
 		&config.ID, &config.Name, &config.SMTPHost, &config.SMTPPort,
 		&config.SecurityType, &config.Username, &passwordEncrypted,
 		&encryptionKeyID, &config.FromEmail, &config.FromName,
@@ -189,20 +164,7 @@ func (s *EmailService) CreateSMTPConfiguration(ctx context.Context, config *SMTP
 		config.MaxEmailsPerDay = 1000
 	}
 
-	db := s.connectionPool.GetDB()
-	query := `
-		INSERT INTO smtp_configurations (
-			id, name, smtp_host, smtp_port, security_type, username,
-			password_encrypted, encryption_key_id, from_email, from_name,
-			reply_to_email, connection_timeout, read_timeout, max_connections,
-			max_emails_per_hour, max_emails_per_day, enabled, is_default,
-			verify_ssl, test_mode, created_at, updated_at, created_by
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23
-		)
-	`
-
-	_, err := db.ExecContext(ctx, query,
+	err := repository.NewAdminConfigSQL(s.connectionPool.GetDB()).InsertSMTPConfiguration(ctx,
 		config.ID, config.Name, config.SMTPHost, config.SMTPPort,
 		config.SecurityType, config.Username, EncryptedString(config.Password), keyID,
 		config.FromEmail, config.FromName, config.ReplyToEmail,
@@ -230,25 +192,14 @@ func (s *EmailService) UpdateSMTPConfiguration(ctx context.Context, configID str
 		keyID = "default-key"
 	}
 
-	db := s.connectionPool.GetDB()
+	repo := repository.NewAdminConfigSQL(s.connectionPool.GetDB())
 
-	var query string
-	var args []interface{}
+	var result sql.Result
+	var err error
 
 	if encryptedPassword != "" {
 		// Update with new password
-		query = `
-			UPDATE smtp_configurations SET
-				name = $2, smtp_host = $3, smtp_port = $4, security_type = $5,
-				username = $6, password_encrypted = $7, encryption_key_id = $8,
-				from_email = $9, from_name = $10, reply_to_email = $11,
-				connection_timeout = $12, read_timeout = $13, max_connections = $14,
-				max_emails_per_hour = $15, max_emails_per_day = $16, enabled = $17,
-				is_default = $18, verify_ssl = $19, test_mode = $20,
-				updated_at = $21, updated_by = $22
-			WHERE id = $1
-		`
-		args = []interface{}{
+		result, err = repo.UpdateSMTPConfigurationWithPassword(ctx,
 			configID, updates.Name, updates.SMTPHost, updates.SMTPPort,
 			updates.SecurityType, updates.Username, encryptedPassword, keyID,
 			updates.FromEmail, updates.FromName, updates.ReplyToEmail,
@@ -256,30 +207,19 @@ func (s *EmailService) UpdateSMTPConfiguration(ctx context.Context, configID str
 			updates.MaxEmailsPerHour, updates.MaxEmailsPerDay, updates.Enabled,
 			updates.IsDefault, updates.VerifySSL, updates.TestMode,
 			time.Now(), updatedByUserID,
-		}
+		)
 	} else {
 		// Update without changing password
-		query = `
-			UPDATE smtp_configurations SET
-				name = $2, smtp_host = $3, smtp_port = $4, security_type = $5,
-				username = $6, from_email = $7, from_name = $8, reply_to_email = $9,
-				connection_timeout = $10, read_timeout = $11, max_connections = $12,
-				max_emails_per_hour = $13, max_emails_per_day = $14, enabled = $15,
-				is_default = $16, verify_ssl = $17, test_mode = $18,
-				updated_at = $19, updated_by = $20
-			WHERE id = $1
-		`
-		args = []interface{}{
+		result, err = repo.UpdateSMTPConfigurationWithoutPassword(ctx,
 			configID, updates.Name, updates.SMTPHost, updates.SMTPPort,
 			updates.SecurityType, updates.Username, updates.FromEmail,
 			updates.FromName, updates.ReplyToEmail, updates.ConnectionTimeout,
 			updates.ReadTimeout, updates.MaxConnections, updates.MaxEmailsPerHour,
 			updates.MaxEmailsPerDay, updates.Enabled, updates.IsDefault,
 			updates.VerifySSL, updates.TestMode, time.Now(), updatedByUserID,
-		}
+		)
 	}
 
-	result, err := db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to update SMTP configuration: %w", err)
 	}
@@ -299,11 +239,11 @@ func (s *EmailService) UpdateSMTPConfiguration(ctx context.Context, configID str
 
 // DeleteSMTPConfiguration deletes an SMTP configuration
 func (s *EmailService) DeleteSMTPConfiguration(ctx context.Context, configID string) error {
-	db := s.connectionPool.GetDB()
+	repo := repository.NewAdminConfigSQL(s.connectionPool.GetDB())
 
 	// Check if configuration is in use
 	var queueCount int
-	err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM email_queue WHERE smtp_config_id = $1 AND status IN ('pending', 'sending')", configID).Scan(&queueCount)
+	err := repo.CountActiveEmailQueueForConfigRow(ctx, configID).Scan(&queueCount)
 	if err != nil {
 		return fmt.Errorf("failed to check SMTP configuration usage: %w", err)
 	}
@@ -313,7 +253,7 @@ func (s *EmailService) DeleteSMTPConfiguration(ctx context.Context, configID str
 	}
 
 	// Delete configuration
-	result, err := db.ExecContext(ctx, "DELETE FROM smtp_configurations WHERE id = $1", configID)
+	result, err := repo.DeleteSMTPConfiguration(ctx, configID)
 	if err != nil {
 		return fmt.Errorf("failed to delete SMTP configuration: %w", err)
 	}
@@ -342,7 +282,6 @@ func (s *EmailService) TestSMTPConfiguration(ctx context.Context, configID strin
 	err = s.testSMTPConnection(config)
 
 	// Update test status in database
-	db := s.connectionPool.GetDB()
 	var testStatus, testErrorMessage string
 
 	if err != nil {
@@ -353,8 +292,7 @@ func (s *EmailService) TestSMTPConfiguration(ctx context.Context, configID strin
 		testErrorMessage = ""
 	}
 
-	_, updateErr := db.ExecContext(ctx,
-		"UPDATE smtp_configurations SET last_tested_at = $1, test_status = $2, test_error_message = $3 WHERE id = $4",
+	updateErr := repository.NewAdminConfigSQL(s.connectionPool.GetDB()).SetSMTPTestStatus(ctx,
 		time.Now(), testStatus, testErrorMessage, configID,
 	)
 	if updateErr != nil {

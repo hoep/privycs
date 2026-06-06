@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )
@@ -386,7 +388,7 @@ func (r *UserGroupsRepository) ListUserGroupsForUser(ctx context.Context, userID
 func (r *UserGroupsRepository) GrantGroupNetworkAccess(ctx context.Context, groupID, networkID, accessType string, createdBy *string) (*GroupNetworkAccess, error) {
 	// Validate access type
 	validAccessTypes := []string{"full", "ssh_only", "web_only", "rdp_only", "custom"}
-	if !contains(validAccessTypes, accessType) {
+	if !repository.Contains(validAccessTypes, accessType) {
 		return nil, fmt.Errorf("invalid access_type: %s", accessType)
 	}
 
@@ -423,8 +425,8 @@ func (r *UserGroupsRepository) GrantGroupNetworkAccess(ctx context.Context, grou
 
 	// Convert pq arrays to Go slices
 	access.AllowedProtocols = []string(allowedProtocols)
-	access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-	access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+	access.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+	access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 	return &access, nil
 }
@@ -502,8 +504,8 @@ func (r *UserGroupsRepository) ListGroupNetworkAccess(ctx context.Context, group
 
 		// Convert pq arrays to Go slices
 		access.AllowedProtocols = []string(allowedProtocols)
-		access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-		access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+		access.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+		access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 		accessList = append(accessList, access)
 	}
@@ -548,8 +550,8 @@ func (r *UserGroupsRepository) GetUserCombinedNetworkAccess(ctx context.Context,
 
 		// Convert pq arrays to Go slices
 		access.AllowedProtocols = []string(allowedProtocols)
-		access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-		access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+		access.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+		access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 		accessList = append(accessList, access)
 	}
@@ -610,8 +612,8 @@ func (r *UserGroupsRepository) ListAllGroupNetworkAccess(ctx context.Context) ([
 
 		// Convert pq arrays to Go slices
 		access.AllowedProtocols = []string(allowedProtocols)
-		access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
-		access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+		access.AllowedPorts = repository.Int64ArrayToIntArray(allowedPorts)
+		access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 		accessList = append(accessList, access)
 	}

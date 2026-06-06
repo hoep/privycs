@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -182,49 +183,21 @@ func (g *Gateway) HandleListShieldProviderLinks(w http.ResponseWriter, r *http.R
 
 	db := g.dbManager.GetDB()
 
-	// Build query with filters
-	query := `SELECT id, shield_interface_id, shield_interface_type, shield_interface_name,
-	                 shield_client_subnet, shield_agent_id, provider_type, provider_agent_id,
-	                 provider_wg_peer_id, provider_ovpn_exit_id, provider_namespace,
-	                 provider_tunnel_device, link_status, routing_rules_count, nat_rules_count,
-	                 last_error, created_at, activated_at
-	          FROM overlay_shield_provider_links WHERE 1=1`
-
-	args := []interface{}{}
-	argNum := 1
-
+	// URL params -> repository filter struct. The dynamic-SQL builder
+	// (1=1 anchor + optional AND clauses) lives in the repository.
+	filter := repository.ShieldLinkListFilter{
+		ShieldInterfaceType: shieldType,
+		ProviderType:        providerType,
+		Status:              status,
+		AgentID:             agentID,
+	}
 	if shieldInterfaceID != "" {
 		if id, err := strconv.Atoi(shieldInterfaceID); err == nil {
-			query += fmt.Sprintf(" AND shield_interface_id = $%d", argNum)
-			args = append(args, id)
-			argNum++
+			filter.ShieldInterfaceID = id
 		}
 	}
-	if shieldType != "" {
-		query += fmt.Sprintf(" AND shield_interface_type = $%d", argNum)
-		args = append(args, shieldType)
-		argNum++
-	}
-	if providerType != "" {
-		query += fmt.Sprintf(" AND provider_type = $%d", argNum)
-		args = append(args, providerType)
-		argNum++
-	}
-	if status != "" {
-		query += fmt.Sprintf(" AND link_status = $%d", argNum)
-		args = append(args, status)
-		argNum++
-	}
-	if agentID != "" {
-		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-		query += fmt.Sprintf(" AND shield_agent_id = $%d", argNum)
-		args = append(args, agentID)
-		argNum++
-	}
 
-	query += " ORDER BY created_at DESC"
-
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := repository.NewShieldProviderLinkSQL(db).ListShieldProviderLinksRows(ctx, filter)
 	if err != nil {
 		logger.Error("Failed to list shield-provider links: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list links", nil)
@@ -284,29 +257,10 @@ func (g *Gateway) HandleListAvailableProviders(w http.ResponseWriter, r *http.Re
 
 	db := g.dbManager.GetDB()
 
-	query := `SELECT provider_type, provider_id, provider_name, namespace,
-	                 tunnel_device, agent_id, country_code, city, latency_ms,
-	                 health_status, is_active
-	          FROM v_overlay_providers WHERE 1=1`
-
-	args := []interface{}{}
-	argNum := 1
-
-	if providerType != "" && providerType != "all" {
-		query += fmt.Sprintf(" AND provider_type = $%d", argNum)
-		args = append(args, providerType)
-		argNum++
-	}
-	if agentID != "" {
-		// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-		query += fmt.Sprintf(" AND agent_id = $%d", argNum)
-		args = append(args, agentID)
-		argNum++
-	}
-
-	query += " ORDER BY is_active DESC, latency_ms ASC NULLS LAST"
-
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := repository.NewShieldProviderLinkSQL(db).ListAvailableProvidersRows(ctx, repository.AvailableProvidersFilter{
+		ProviderType: providerType,
+		AgentID:      agentID,
+	})
 	if err != nil {
 		logger.Error("Failed to list available providers: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list providers", nil)
@@ -499,7 +453,7 @@ func (g *Gateway) HandleDeleteShieldProviderLink(w http.ResponseWriter, r *http.
 
 	// Delete from database
 	db := g.dbManager.GetDB()
-	_, err = db.ExecContext(ctx, `DELETE FROM overlay_shield_provider_links WHERE id = $1`, linkID)
+	err = repository.NewShieldProviderLinkSQL(db).DeleteLink(ctx, linkID)
 	if err != nil {
 		logger.Error("Failed to delete link: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete link", nil)
@@ -567,28 +521,20 @@ func (m *ShieldProviderLinkManager) getShieldInterfaceInfo(ctx context.Context, 
 		InterfaceType: interfaceType,
 	}
 
+	shieldRepo := repository.NewShieldProviderLinkSQL(db)
 	var err error
 	if interfaceType == "wireguard" {
-		query := `SELECT id, interface_name, agent_id, address
-		          FROM wireguard_interfaces
-		          WHERE id = $1 AND interface_role = 'overlay_clients'`
-		err = db.QueryRowContext(ctx, query, interfaceID).Scan(
+		err = shieldRepo.GetShieldInterfaceInfoWGRow(ctx, interfaceID).Scan(
 			&info.InterfaceID, &info.InterfaceName, &info.AgentID, &info.ClientSubnet,
 		)
 	} else {
 		// Try openvpn_overlay_clients first (new table)
-		query := `SELECT id, interface_name, agent_id, network_address::TEXT
-		          FROM openvpn_overlay_clients
-		          WHERE id = $1 AND enabled = true`
-		err = db.QueryRowContext(ctx, query, interfaceID).Scan(
+		err = shieldRepo.GetShieldInterfaceInfoOVPNRow(ctx, interfaceID).Scan(
 			&info.InterfaceID, &info.InterfaceName, &info.AgentID, &info.ClientSubnet,
 		)
 		if err != nil {
 			// Fallback to openvpn_interfaces with overlay_clients role (legacy)
-			query = `SELECT id, interface_name, agent_id, server_network
-			         FROM openvpn_interfaces
-			         WHERE id = $1 AND interface_role = 'overlay_clients'`
-			err = db.QueryRowContext(ctx, query, interfaceID).Scan(
+			err = shieldRepo.GetShieldInterfaceInfoOVPNLegacyRow(ctx, interfaceID).Scan(
 				&info.InterfaceID, &info.InterfaceName, &info.AgentID, &info.ClientSubnet,
 			)
 		}
@@ -611,17 +557,10 @@ func (m *ShieldProviderLinkManager) getProviderInfo(ctx context.Context, provide
 
 	info := &ProviderInfo{}
 
+	shieldRepo := repository.NewShieldProviderLinkSQL(db)
 	if providerType == "wireguard" {
 		// For WireGuard providers, also fetch interface_id from wireguard_peers
-		query := `SELECT p.provider_type, p.provider_id, p.provider_name, p.namespace,
-		                 p.veth_host, p.veth_ns, p.veth_host_ip, p.veth_ns_ip,
-		                 p.tunnel_device, p.agent_id, p.is_active,
-		                 COALESCE(wp.interface_id, 0)
-		          FROM v_overlay_providers p
-		          LEFT JOIN wireguard_peers wp ON wp.id = p.provider_id
-		          WHERE p.provider_type = $1 AND p.provider_id = $2`
-
-		err := db.QueryRowContext(ctx, query, providerType, providerID).Scan(
+		err := shieldRepo.GetProviderInfoWGRow(ctx, providerType, providerID).Scan(
 			&info.ProviderType, &info.ProviderID, &info.ProviderName, &info.Namespace,
 			&info.VethHost, &info.VethNs, &info.VethHostIP, &info.VethNsIP,
 			&info.TunnelDevice, &info.AgentID, &info.IsActive, &info.InterfaceID,
@@ -631,13 +570,7 @@ func (m *ShieldProviderLinkManager) getProviderInfo(ctx context.Context, provide
 		}
 	} else {
 		// For OpenVPN providers, no interface_id needed
-		query := `SELECT provider_type, provider_id, provider_name, namespace,
-		                 veth_host, veth_ns, veth_host_ip, veth_ns_ip,
-		                 tunnel_device, agent_id, is_active
-		          FROM v_overlay_providers
-		          WHERE provider_type = $1 AND provider_id = $2`
-
-		err := db.QueryRowContext(ctx, query, providerType, providerID).Scan(
+		err := shieldRepo.GetProviderInfoNonWGRow(ctx, providerType, providerID).Scan(
 			&info.ProviderType, &info.ProviderID, &info.ProviderName, &info.Namespace,
 			&info.VethHost, &info.VethNs, &info.VethHostIP, &info.VethNsIP,
 			&info.TunnelDevice, &info.AgentID, &info.IsActive,
@@ -654,8 +587,7 @@ func (m *ShieldProviderLinkManager) createLink(ctx context.Context, shield *Shie
 	db := m.getDB()
 
 	// Get next routing table number
-	var routingTableBase int
-	err := db.QueryRowContext(ctx, `SELECT get_next_routing_table_number()`).Scan(&routingTableBase)
+	routingTableBase, err := repository.NewShieldProviderLinkSQL(db).NextRoutingTableNumber(ctx)
 	if err != nil {
 		routingTableBase = 6000
 	}
@@ -671,18 +603,7 @@ func (m *ShieldProviderLinkManager) createLink(ctx context.Context, shield *Shie
 		ovpnExitID = sql.NullInt64{Int64: int64(provider.ProviderID), Valid: true}
 	}
 
-	query := `INSERT INTO overlay_shield_provider_links (
-		shield_interface_id, shield_interface_type, shield_interface_name,
-		shield_agent_id, shield_client_subnet,
-		provider_type, provider_agent_id,
-		provider_wg_peer_id, provider_wg_interface_id, provider_ovpn_exit_id,
-		provider_namespace, provider_veth_host, provider_veth_ns,
-		provider_veth_host_ip, provider_veth_ns_ip, provider_tunnel_device,
-		routing_table_base, link_status
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'pending')
-	RETURNING id`
-
-	err = db.QueryRowContext(ctx, query,
+	err = repository.NewShieldProviderLinkSQL(db).InsertLinkRow(ctx,
 		shield.InterfaceID, shield.InterfaceType, shield.InterfaceName,
 		shield.AgentID, shield.ClientSubnet,
 		provider.ProviderType, provider.AgentID,
@@ -740,15 +661,8 @@ type LinkDetails struct {
 func (m *ShieldProviderLinkManager) getLinkByID(ctx context.Context, linkID int) (*LinkDetails, error) {
 	db := m.getDB()
 
-	query := `SELECT id, shield_interface_id, shield_interface_type, shield_interface_name,
-	                 shield_agent_id, shield_client_subnet,
-	                 provider_type, provider_agent_id, provider_namespace,
-	                 provider_veth_host, provider_veth_ns, provider_veth_host_ip, provider_veth_ns_ip,
-	                 provider_tunnel_device, routing_table_base, routing_priority, link_status
-	          FROM overlay_shield_provider_links WHERE id = $1`
-
 	link := &LinkDetails{}
-	err := db.QueryRowContext(ctx, query, linkID).Scan(
+	err := repository.NewShieldProviderLinkSQL(db).GetLinkByIDRow(ctx, linkID).Scan(
 		&link.ID, &link.ShieldInterfaceID, &link.ShieldInterfaceType, &link.ShieldInterfaceName,
 		&link.ShieldAgentID, &link.ShieldClientSubnet,
 		&link.ProviderType, &link.ProviderAgentID, &link.ProviderNamespace,
@@ -763,14 +677,7 @@ func (m *ShieldProviderLinkManager) getLinkByID(ctx context.Context, linkID int)
 }
 
 func (m *ShieldProviderLinkManager) updateLinkStatus(ctx context.Context, linkID int, status, lastError string) error {
-	db := m.getDB()
-
-	query := `UPDATE overlay_shield_provider_links SET
-	          link_status = $1, last_error = NULLIF($2, ''), updated_at = NOW()
-	          WHERE id = $3`
-
-	_, err := db.ExecContext(ctx, query, status, lastError, linkID)
-	return err
+	return repository.NewShieldProviderLinkSQL(m.getDB()).UpdateLinkStatusAndError(ctx, status, lastError, linkID)
 }
 
 // getBypassNetworks retrieves all push_routes from clients on the shield interface
@@ -781,11 +688,10 @@ func (m *ShieldProviderLinkManager) getBypassNetworks(ctx context.Context, inter
 	db := m.getDB()
 	networkSet := make(map[string]bool)
 
+	shieldRepo := repository.NewShieldProviderLinkSQL(db)
 	if interfaceType == "openvpn" {
 		// Query OpenVPN clients for push_routes
-		query := `SELECT push_routes FROM openvpn_clients
-		          WHERE interface_id = $1 AND push_routes IS NOT NULL AND array_length(push_routes, 1) > 0`
-		rows, err := db.QueryContext(ctx, query, interfaceID)
+		rows, err := shieldRepo.ListOpenVPNClientPushRoutesRows(ctx, interfaceID)
 		if err != nil {
 			logger.Warning("Failed to query OpenVPN client push_routes: %v", err)
 			return nil
@@ -807,9 +713,7 @@ func (m *ShieldProviderLinkManager) getBypassNetworks(ctx context.Context, inter
 		}
 	} else if interfaceType == "wireguard" {
 		// Query WireGuard peers for server_networks
-		query := `SELECT server_networks FROM wireguard_peers
-		          WHERE interface_id = $1 AND server_networks IS NOT NULL AND array_length(server_networks, 1) > 0`
-		rows, err := db.QueryContext(ctx, query, interfaceID)
+		rows, err := shieldRepo.ListWireGuardPeerServerNetworksRows(ctx, interfaceID)
 		if err != nil {
 			logger.Warning("Failed to query WireGuard peer server_networks: %v", err)
 			return nil
@@ -962,10 +866,7 @@ func (g *Gateway) activateShieldProviderLinkAsync(linkID int) {
 		}
 
 		db := g.dbManager.GetDB()
-		_, err = db.ExecContext(ctx, `UPDATE overlay_shield_provider_links SET
-			link_status = 'active', routing_rules_count = $1, nat_rules_count = $2,
-			activated_at = NOW(), updated_at = NOW()
-			WHERE id = $3`, routingRules, natRules, linkID)
+		err = repository.NewShieldProviderLinkSQL(db).MarkLinkActive(ctx, linkID, routingRules, natRules)
 		if err != nil {
 			logger.Error("Failed to update link status: %v", err)
 		}
@@ -1025,10 +926,7 @@ func (g *Gateway) deactivateShieldProviderLinkSync(linkID int) {
 
 	// Update status
 	db := g.dbManager.GetDB()
-	_, _ = db.ExecContext(ctx, `UPDATE overlay_shield_provider_links SET
-		link_status = 'inactive', routing_rules_count = 0, nat_rules_count = 0,
-		deactivated_at = NOW(), updated_at = NOW()
-		WHERE id = $1`, linkID)
+	_ = repository.NewShieldProviderLinkSQL(db).MarkLinkInactive(ctx, linkID)
 
 	logger.Info("Shield-provider link %d deactivated", linkID)
 
@@ -1060,15 +958,7 @@ func (g *Gateway) TriggerShieldBypassNetworkUpdate(ctx context.Context, interfac
 	db := g.dbManager.GetDB()
 
 	// Find all active shield-provider links for this interface
-	query := `
-		SELECT id, shield_agent_id, shield_client_subnet
-		FROM overlay_shield_provider_links
-		WHERE shield_interface_id = $1
-		  AND shield_interface_type = $2
-		  AND link_status = 'active'
-	`
-
-	rows, err := db.QueryContext(ctx, query, interfaceID, interfaceType)
+	rows, err := repository.NewShieldProviderLinkSQL(db).ListActiveLinksByInterfaceRows(ctx, interfaceID, interfaceType)
 	if err != nil {
 		logger.Error("Failed to query active shield links for bypass update: %v", err)
 		return
@@ -1133,9 +1023,9 @@ func (g *Gateway) TriggerShieldBypassNetworkUpdateForClient(ctx context.Context,
 	var err error
 
 	if clientType == "openvpn" {
-		err = db.QueryRowContext(ctx, `SELECT interface_id FROM openvpn_clients WHERE id = $1`, clientID).Scan(&interfaceID)
+		interfaceID, err = repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, clientID)
 	} else {
-		err = db.QueryRowContext(ctx, `SELECT interface_id FROM wireguard_peers WHERE id = $1`, clientID).Scan(&interfaceID)
+		interfaceID, err = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, clientID)
 	}
 
 	if err != nil {

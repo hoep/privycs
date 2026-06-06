@@ -130,10 +130,13 @@ func TestHandleDetectInterfaceMode(t *testing.T) {
 			expectedMode: "hybrid",
 		},
 		{
-			name:         "server mode default - no port, no endpoints",
+			// No listen port means the interface is not listening, so it is
+			// classified as a client regardless of endpoints (see
+			// entities.DetectInterfaceMode).
+			name:         "client mode default - no port, no endpoints",
 			listenPort:   0,
 			hasEndpoints: false,
-			expectedMode: "server",
+			expectedMode: "client",
 		},
 	}
 
@@ -307,28 +310,40 @@ func TestHandleBackfillRoleMode(t *testing.T) {
 	mock.ExpectQuery("SELECT id, interface_type, listen_port FROM wireguard_interfaces WHERE interface_role IS NULL OR interface_mode IS NULL").
 		WillReturnRows(interfaceRows)
 
-	// Mock peer count queries
+	// The handler processes each interface in a single pass:
+	//   read existing role (skip if already an overlay role) -> count peers -> update.
+	// Mocks must follow that interleaved order (ordered sqlmock). A NULL existing
+	// role means "not yet set", so the backfill proceeds.
+
+	// interface 1: type=server, port=51820, 0 peers -> role=server, mode=server
+	mock.ExpectQuery("SELECT interface_role FROM wireguard_interfaces WHERE id =").
+		WithArgs(1).
+		WillReturnRows(sqlmock.NewRows([]string{"interface_role"}).AddRow(nil))
 	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM wireguard_peers WHERE interface_id =").
 		WithArgs(1).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-
-	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM wireguard_peers WHERE interface_id =").
-		WithArgs(2).
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
-
-	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM wireguard_peers WHERE interface_id =").
-		WithArgs(3).
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-
-	// Mock update queries
 	mock.ExpectExec("UPDATE wireguard_interfaces SET interface_role =").
 		WithArgs("server", "server", 1).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
+	// interface 2: type=routing, no port, 2 peers -> role=routing, mode=client
+	mock.ExpectQuery("SELECT interface_role FROM wireguard_interfaces WHERE id =").
+		WithArgs(2).
+		WillReturnRows(sqlmock.NewRows([]string{"interface_role"}).AddRow(nil))
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM wireguard_peers WHERE interface_id =").
+		WithArgs(2).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 	mock.ExpectExec("UPDATE wireguard_interfaces SET interface_role =").
 		WithArgs("routing", "client", 2).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
+	// interface 3: type=client, port=51821, 1 peer -> role=server, mode=hybrid
+	mock.ExpectQuery("SELECT interface_role FROM wireguard_interfaces WHERE id =").
+		WithArgs(3).
+		WillReturnRows(sqlmock.NewRows([]string{"interface_role"}).AddRow(nil))
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM wireguard_peers WHERE interface_id =").
+		WithArgs(3).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 	mock.ExpectExec("UPDATE wireguard_interfaces SET interface_role =").
 		WithArgs("server", "hybrid", 3).
 		WillReturnResult(sqlmock.NewResult(1, 1))

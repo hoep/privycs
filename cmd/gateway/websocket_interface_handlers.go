@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // handleInterfaceStateChange processes interface up/down events from agent
@@ -53,10 +55,8 @@ func mapStateToStatus(state string) string {
 // checkInterfaceStatusChanged checks if interface status actually changed
 func (g *Gateway) checkInterfaceStatusChanged(interfaceName, agentID, newStatus string) bool {
 	var currentStatus string
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
-		SELECT status FROM wireguard_interfaces
-		WHERE interface_name = $1 AND agent_id = $2
-	`, interfaceName, agentID).Scan(&currentStatus)
+	err := repository.NewWSInterfaceStatusSQL(g.dbManager.GetDB()).
+		GetInterfaceStatusByNameRow(context.Background(), interfaceName, agentID).Scan(&currentStatus)
 
 	if err != nil {
 		logger.Error("gateway: Failed to query interface status for %s: %v", interfaceName, err)
@@ -73,11 +73,8 @@ func (g *Gateway) checkInterfaceStatusChanged(interfaceName, agentID, newStatus 
 
 // updateInterfaceStatusInDB updates interface status in database
 func (g *Gateway) updateInterfaceStatusInDB(interfaceName, agentID, newStatus string) bool {
-	result, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-		UPDATE wireguard_interfaces
-		SET status = $1, updated_at = NOW()
-		WHERE interface_name = $2 AND agent_id = $3
-	`, newStatus, interfaceName, agentID)
+	result, err := repository.NewWSInterfaceStatusSQL(g.dbManager.GetDB()).
+		UpdateInterfaceStatusByName(context.Background(), newStatus, interfaceName, agentID)
 
 	if err != nil {
 		logger.Error("gateway: Failed to update interface status for %s: %v", interfaceName, err)
@@ -98,11 +95,8 @@ func (g *Gateway) logInterfaceStateChangeEvent(interfaceName, agentID, state str
 	eventID := fmt.Sprintf("state_change_%s_%d", interfaceName, time.Now().UnixNano())
 	eventType := "state_change_" + state
 
-	_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-		INSERT INTO interface_control_events (
-			event_id, interface_name, agent_id, event_type, triggered_by, success, error_message
-		) VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`, eventID, interfaceName, agentID, eventType, "system", true, "")
+	err := repository.NewWSInterfaceStatusSQL(g.dbManager.GetDB()).InsertInterfaceStateChangeEvent(context.Background(),
+		eventID, interfaceName, agentID, eventType, "system", true, "")
 
 	if err != nil {
 		logger.Error("gateway: Failed to log interface state change event: %v", err)

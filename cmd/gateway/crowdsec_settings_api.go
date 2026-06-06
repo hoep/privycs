@@ -2,11 +2,12 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -43,13 +44,8 @@ func (g *Gateway) handleGetCrowdSecSettings(w http.ResponseWriter, r *http.Reque
 
 	// Query settings from database
 	var settings CrowdSecSettings
-	query := `
-		SELECT agent_id, ban_duration, progressive_ban, progressive_multiplier, debug_mode, updated_at
-		FROM crowdsec_settings
-		WHERE agent_id = $1
-	`
-
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, agentID).Scan(
+	err := repository.NewCrowdSecSettingsSQL(g.dbManager.GetDB()).
+		GetSettingsRow(r.Context(), agentID).Scan(
 		&settings.AgentID,
 		&settings.BanDuration,
 		&settings.ProgressiveBan,
@@ -129,19 +125,7 @@ func (g *Gateway) handleUpdateCrowdSecSettings(w http.ResponseWriter, r *http.Re
 	}
 
 	// Update database
-	query := `
-		INSERT INTO crowdsec_settings (agent_id, ban_duration, progressive_ban, progressive_multiplier, debug_mode, updated_at)
-		VALUES ($1, $2, $3, $4, $5, NOW())
-		ON CONFLICT (agent_id)
-		DO UPDATE SET
-			ban_duration = EXCLUDED.ban_duration,
-			progressive_ban = EXCLUDED.progressive_ban,
-			progressive_multiplier = EXCLUDED.progressive_multiplier,
-			debug_mode = EXCLUDED.debug_mode,
-			updated_at = NOW()
-	`
-
-	_, err := g.dbManager.GetDB().ExecContext(r.Context(), query,
+	err := repository.NewCrowdSecSettingsSQL(g.dbManager.GetDB()).UpsertSettings(r.Context(),
 		agentID,
 		req.BanDuration,
 		req.ProgressiveBan,

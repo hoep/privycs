@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -204,32 +205,15 @@ func (m *OverlayClientRoutingManager) selectExitFromPool(
 func (m *OverlayClientRoutingManager) getClientCountry(ctx context.Context, clientPeerID int) string {
 	db := m.getDB()
 
-	var lastSeenIP sql.NullString
-	var storedCountry sql.NullString
-
 	// Try WireGuard peers first
-	err := db.QueryRowContext(ctx, `
-		SELECT last_seen_ip, client_country_code
-		FROM wireguard_peers
-		WHERE id = $1
-	`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
-
+	lastSeenIP, storedCountry, err := repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountry(ctx, clientPeerID)
 	if err != nil {
 		// Try OpenVPN clients
-		err = db.QueryRowContext(ctx, `
-			SELECT split_part(real_address, '/', 1), ''
-			FROM openvpn_clients
-			WHERE id = $1
-		`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, err = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountry(ctx, clientPeerID)
 	}
-
 	if err != nil {
 		// Try IPSec connections
-		_ = db.QueryRowContext(ctx, `
-			SELECT COALESCE(remote_address, ''), ''
-			FROM ipsec_connections
-			WHERE id = $1
-		`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, _ = repository.NewIPSecSQL(db).GetConnectionLastSeenAndCountry(ctx, clientPeerID)
 	}
 
 	// Try fresh GeoIP lookup
@@ -250,18 +234,9 @@ func (m *OverlayClientRoutingManager) selectManualExit(ctx context.Context, clie
 	var exitPeerName, exitCountryCode, exitCity sql.NullString
 	var exitLatencyMs sql.NullFloat64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			prr.routing_provider_peer_id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms
-		FROM peer_routing_rules prr
-		JOIN wireguard_peers p ON prr.routing_provider_peer_id = p.id
-		WHERE prr.peer_id = $1 AND prr.enabled = true
-		LIMIT 1
-	`, clientPeerID).Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs)
+	err := repository.NewWireGuardSQL(db).ManualExitForPeerRow(ctx, clientPeerID).Scan(
+		&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs,
+	)
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("no manual exit assigned for peer %d", clientPeerID)
@@ -291,32 +266,17 @@ func (m *OverlayClientRoutingManager) selectGeoExit(
 
 	// Get client's last seen IP and stored country
 	// Try WireGuard peers first, then OpenVPN clients
-	var lastSeenIP sql.NullString
-	var storedCountry sql.NullString
 	var clientProtocol string
 
-	err := db.QueryRowContext(ctx, `
-		SELECT last_seen_ip, client_country_code
-		FROM wireguard_peers
-		WHERE id = $1
-	`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
-
+	lastSeenIP, storedCountry, err := repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountry(ctx, clientPeerID)
 	if err == sql.ErrNoRows {
 		// Try OpenVPN clients - use real_address for geolocation
-		err = db.QueryRowContext(ctx, `
-			SELECT split_part(real_address, '/', 1), ''
-			FROM openvpn_clients
-			WHERE id = $1
-		`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, err = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountry(ctx, clientPeerID)
 		if err == nil {
 			clientProtocol = "openvpn"
 		} else if err == sql.ErrNoRows {
 			// Try IPSec connections - use remote_address for geolocation
-			err = db.QueryRowContext(ctx, `
-				SELECT COALESCE(remote_address, ''), ''
-				FROM ipsec_connections
-				WHERE id = $1
-			`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+			lastSeenIP, storedCountry, err = repository.NewIPSecSQL(db).GetConnectionLastSeenAndCountry(ctx, clientPeerID)
 			if err == nil {
 				clientProtocol = "ipsec"
 			}
@@ -340,12 +300,9 @@ func (m *OverlayClientRoutingManager) selectGeoExit(
 			country = geoInfo.CountryCode
 			// Update geo info if country changed or was empty
 			if country != storedCountry.String {
-				_, _ = db.ExecContext(ctx, `
-					UPDATE wireguard_peers
-					SET client_country_code = $1, client_city = $2,
-					    client_latitude = $3, client_longitude = $4
-					WHERE id = $5
-				`, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude, clientPeerID)
+				_ = repository.NewWireGuardSQL(db).SetPeerGeoInfoWithoutIP(
+					ctx, clientPeerID, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude,
+				)
 			}
 		}
 	}
@@ -397,11 +354,7 @@ func (m *OverlayClientRoutingManager) selectLowestLatencyExit(
 	db := m.getDB()
 
 	// Get client RTT
-	var clientRTT sql.NullFloat64
-	_ = db.QueryRowContext(ctx, `
-		SELECT client_rtt_ms FROM wireguard_peers WHERE id = $1
-	`, clientPeerID).Scan(&clientRTT)
-
+	clientRTT, _ := repository.NewWireGuardSQL(db).GetPeerRTT(ctx, clientPeerID)
 	clientLatency := clientRTT.Float64 // 0 if not measured
 
 	// Find exit with lowest total latency
@@ -409,23 +362,9 @@ func (m *OverlayClientRoutingManager) selectLowestLatencyExit(
 	var exitPeerName, exitCountryCode, exitCity sql.NullString
 	var exitLatencyMs sql.NullFloat64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.id = $1
-		  AND i.interface_role = 'overlay_providers'
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND p.latency_ms IS NOT NULL
-		ORDER BY p.latency_ms ASC
-		LIMIT 1
-	`, providerInterfaceID).Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs)
+	err := repository.NewWireGuardSQL(db).LowestLatencyExitForInterfaceRow(ctx, providerInterfaceID).Scan(
+		&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs,
+	)
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("no healthy connected exits available")
@@ -463,13 +402,9 @@ func (m *OverlayClientRoutingManager) selectRoundRobinExit(
 	var lastRotation sql.NullTime
 	var routingRuleID int
 
-	err := db.QueryRowContext(ctx, `
-		SELECT id, round_robin_region, round_robin_interval_seconds,
-		       round_robin_current_index, round_robin_last_rotation
-		FROM peer_routing_rules
-		WHERE peer_id = $1 AND enabled = true
-		LIMIT 1
-	`, clientPeerID).Scan(&routingRuleID, &region, &intervalSeconds, &currentIndex, &lastRotation)
+	err := repository.NewWireGuardSQL(db).GetRoundRobinConfigByPeerRow(ctx, clientPeerID).Scan(
+		&routingRuleID, &region, &intervalSeconds, &currentIndex, &lastRotation,
+	)
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("no round robin config for peer %d", clientPeerID)
@@ -501,11 +436,7 @@ func (m *OverlayClientRoutingManager) selectRoundRobinExit(
 	if needsRotation {
 		index = (index + 1) % len(exits)
 		// Update rotation state
-		_, _ = db.ExecContext(ctx, `
-			UPDATE peer_routing_rules
-			SET round_robin_current_index = $1, round_robin_last_rotation = NOW()
-			WHERE id = $2
-		`, index, routingRuleID)
+		_ = repository.NewWireGuardSQL(db).AdvanceRoundRobinRotation(ctx, routingRuleID, index)
 	}
 
 	selectedExit := exits[index]
@@ -530,37 +461,16 @@ func (m *OverlayClientRoutingManager) findExitByCountry(
 	// Use UPPER for case-insensitive matching of country codes
 	upperCountryCode := strings.ToUpper(strings.TrimSpace(countryCode))
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			p.provider_city,
-			p.latency_ms
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.id = $1
-		  AND UPPER(COALESCE(p.provider_country_code, p.country_code)) = $2
-		  AND p.is_connected = true
-		  AND p.health_status IN ('healthy', 'unknown')
-		  AND COALESCE(p.dns_only, false) = false
-		  AND (p.latency_ms > 0 OR p.latency_ms IS NULL)
-		ORDER BY p.latency_ms ASC NULLS LAST
-		LIMIT 1
-	`, providerInterfaceID, upperCountryCode).Scan(&exitPeerID, &exitPeerName, &exitCity, &exitLatencyMs)
+	err := repository.NewWireGuardSQL(db).ExitByCountryForInterfaceRow(ctx, providerInterfaceID, upperCountryCode).Scan(
+		&exitPeerID, &exitPeerName, &exitCity, &exitLatencyMs,
+	)
 
 	if err == sql.ErrNoRows {
 		// Debug: Log available exits for this interface to help troubleshoot
 		logger.Debug("[GeoRouting] No exit found in country %s for interface %d", upperCountryCode, providerInterfaceID)
 
 		// Log what exits ARE available
-		rows, debugErr := db.QueryContext(ctx, `
-			SELECT p.peer_name, COALESCE(p.provider_country_code, p.country_code) as country,
-			       p.is_connected, p.health_status, p.latency_ms
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			WHERE i.id = $1
-			LIMIT 10
-		`, providerInterfaceID)
+		rows, debugErr := repository.NewWireGuardSQL(db).AvailableExitsForInterfaceRows(ctx, providerInterfaceID)
 		if debugErr == nil {
 			defer rows.Close()
 			for rows.Next() {
@@ -605,22 +515,9 @@ func (m *OverlayClientRoutingManager) findLowestLatencyExitFromDB(
 	var exitPeerName, exitCountryCode, exitCity sql.NullString
 	var exitLatencyMs sql.NullFloat64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.id = $1
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND p.latency_ms > 0
-		ORDER BY p.latency_ms ASC NULLS LAST
-		LIMIT 1
-	`, providerInterfaceID).Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs)
+	err := repository.NewWireGuardSQL(db).LowestLatencyHealthyExitForInterfaceRow(ctx, providerInterfaceID).Scan(
+		&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs,
+	)
 
 	if err != nil {
 		return nil, err
@@ -643,23 +540,7 @@ func (m *OverlayClientRoutingManager) getExitsInRegion(
 ) ([]*ExitSelection, error) {
 	db := m.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
-		WHERE i.id = $1
-		  AND r.region_code = $2
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND COALESCE(p.dns_only, false) = false
-		ORDER BY p.latency_ms ASC NULLS LAST
-	`, providerInterfaceID, regionCode)
+	rows, err := repository.NewOverlayRoutingSQL(db).ExitsInRegionRows(ctx, providerInterfaceID, regionCode)
 
 	if err != nil {
 		return nil, err
@@ -690,12 +571,7 @@ func (m *OverlayClientRoutingManager) getExitsInRegion(
 
 // getRegionForCountry looks up which region a country belongs to
 func (m *OverlayClientRoutingManager) getRegionForCountry(ctx context.Context, countryCode string) (string, error) {
-	var region string
-	err := m.getDB().QueryRowContext(ctx, `
-		SELECT region_code FROM overlay_exit_regions
-		WHERE $1 = ANY(country_codes) LIMIT 1
-	`, countryCode).Scan(&region)
-	return region, err
+	return repository.NewOverlayRoutingSQL(m.getDB()).GetRegionForCountry(ctx, countryCode)
 }
 
 // PoolExitSelection represents an exit from the interface exit pool (supports both WG and OVPN)
@@ -726,65 +602,7 @@ func (m *OverlayClientRoutingManager) getExitsFromInterfacePool(
 	db := m.getDB()
 
 	// Query the exit pool junction table, joining with both WireGuard peers and OpenVPN exits
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			a.exit_id,
-			a.exit_vpn_type,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.peer_name
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.exit_name
-			END AS exit_name,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wp.provider_country_code, wp.country_code)
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.country_code
-			END AS country_code,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.provider_city
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.city
-			END AS city,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.latency_ms
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.latency_ms::FLOAT
-			END AS latency_ms,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.health_status
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.health_status
-			END AS health_status,
-			COALESCE(a.priority, 100) as priority,
-			COALESCE(a.weight, 100) as weight,
-			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.network_namespace
-				ELSE NULL
-			END AS namespace,
-			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_host
-				ELSE NULL
-			END AS veth_host,
-			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_namespace
-				ELSE NULL
-			END AS veth_namespace,
-			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_subnet
-				ELSE NULL
-			END AS veth_subnet,
-			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.tunnel_ip
-				ELSE NULL
-			END AS tunnel_ip
-		FROM overlay_provider_interface_exits a
-		LEFT JOIN wireguard_peers wp ON a.exit_vpn_type = 'wireguard' AND a.exit_id = wp.id::VARCHAR(36)
-		LEFT JOIN openvpn_overlay_exits oe ON a.exit_vpn_type = 'openvpn' AND a.exit_id = oe.id::VARCHAR(36)
-		WHERE a.interface_id = $1
-		  AND a.interface_vpn_type = $2
-		  AND a.enabled = true
-		  AND (
-		    (a.exit_vpn_type = 'wireguard' AND wp.is_connected = true AND wp.health_status IN ('healthy', 'unknown'))
-		    OR
-		    (a.exit_vpn_type = 'openvpn' AND oe.is_active = true AND oe.health_status IN ('healthy', 'degraded'))
-		  )
-		ORDER BY a.priority ASC, latency_ms ASC NULLS LAST
-	`, clientInterfaceID, clientVPNType)
+	rows, err := repository.NewOverlayRoutingSQL(db).ExitsFromInterfacePoolRows(ctx, clientInterfaceID, clientVPNType)
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to query interface exit pool: %w", err)
@@ -833,12 +651,7 @@ func (m *OverlayClientRoutingManager) GetBypassNetworks(
 ) ([]BypassNetwork, error) {
 	db := m.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, network::text, description, enabled, priority
-		FROM overlay_bypass_networks
-		WHERE interface_id = $1
-		ORDER BY priority ASC, network ASC
-	`, interfaceID)
+	rows, err := repository.NewOverlayRoutingSQL(db).BypassNetworksByInterfaceRows(ctx, interfaceID)
 
 	if err != nil {
 		return nil, err
@@ -873,15 +686,7 @@ func (m *OverlayClientRoutingManager) AddBypassNetwork(
 		return 0, fmt.Errorf("invalid CIDR: %w", err)
 	}
 
-	db := m.getDB()
-
-	var id int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO overlay_bypass_networks (interface_id, network, description, priority)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id
-	`, interfaceID, network, description, priority).Scan(&id)
-
+	id, err := repository.NewOverlayRoutingSQL(m.getDB()).InsertBypassNetwork(ctx, interfaceID, network, description, priority)
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate") {
 			return 0, fmt.Errorf("network %s already exists for this interface", network)
@@ -894,9 +699,7 @@ func (m *OverlayClientRoutingManager) AddBypassNetwork(
 
 // DeleteBypassNetwork removes a bypass network
 func (m *OverlayClientRoutingManager) DeleteBypassNetwork(ctx context.Context, networkID int) error {
-	db := m.getDB()
-	_, err := db.ExecContext(ctx, `DELETE FROM overlay_bypass_networks WHERE id = $1`, networkID)
-	return err
+	return repository.NewOverlayRoutingSQL(m.getDB()).DeleteBypassNetwork(ctx, networkID)
 }
 
 // UpdateClientGeoInfo updates the client's geographic information based on their IP
@@ -906,27 +709,14 @@ func (m *OverlayClientRoutingManager) UpdateClientGeoInfo(ctx context.Context, p
 		return nil // No geo info available
 	}
 
-	db := m.getDB()
-	_, err := db.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET last_seen_ip = $1,
-		    client_country_code = $2,
-		    client_city = $3,
-		    client_latitude = $4,
-		    client_longitude = $5
-		WHERE id = $6
-	`, clientIP, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude, peerID)
-
-	return err
+	return repository.NewWireGuardSQL(m.getDB()).SetPeerGeoInfo(
+		ctx, peerID, clientIP, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude,
+	)
 }
 
 // UpdateClientRTT updates the client's measured round-trip time
 func (m *OverlayClientRoutingManager) UpdateClientRTT(ctx context.Context, peerID int, rttMs float64) error {
-	db := m.getDB()
-	_, err := db.ExecContext(ctx, `
-		UPDATE wireguard_peers SET client_rtt_ms = $1 WHERE id = $2
-	`, rttMs, peerID)
-	return err
+	return repository.NewWireGuardSQL(m.getDB()).SetPeerRTT(ctx, peerID, rttMs)
 }
 
 // SetManualExit manually assigns an exit to a peer.
@@ -937,14 +727,10 @@ func (m *OverlayClientRoutingManager) SetManualExit(
 	exitPeerID int,
 	serverInterfaceID int,
 ) error {
-	db := m.getDB()
+	wgRepo := repository.NewWireGuardSQL(m.getDB())
 
 	// Update existing rule for this peer (regardless of server_interface_id)
-	res, err := db.ExecContext(ctx, `
-		UPDATE peer_routing_rules
-		SET routing_provider_peer_id = $1, routing_policy = 'manual', updated_at = NOW()
-		WHERE peer_id = $2 AND enabled = true
-	`, exitPeerID, clientPeerID)
+	res, err := wgRepo.SetPeerRoutingProviderManual(ctx, clientPeerID, exitPeerID)
 	if err != nil {
 		return err
 	}
@@ -955,12 +741,7 @@ func (m *OverlayClientRoutingManager) SetManualExit(
 	}
 
 	// No existing rule - insert new one
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, enabled)
-		VALUES ($1, $2, $3, 'manual', true)
-	`, serverInterfaceID, clientPeerID, exitPeerID)
-
-	return err
+	return wgRepo.InsertManualPeerRoutingRule(ctx, serverInterfaceID, clientPeerID, exitPeerID)
 }
 
 // SetRoundRobinConfig configures round robin routing for a peer
@@ -971,25 +752,9 @@ func (m *OverlayClientRoutingManager) SetRoundRobinConfig(
 	region string,
 	intervalSeconds int,
 ) error {
-	db := m.getDB()
-
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO peer_routing_rules (
-			server_interface_id, peer_id, routing_policy,
-			round_robin_region, round_robin_interval_seconds, enabled
-		)
-		VALUES ($1, $2, 'round_robin', $3, $4, true)
-		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-		DO UPDATE SET
-			routing_policy = 'round_robin',
-			round_robin_region = $3,
-			round_robin_interval_seconds = $4,
-			round_robin_current_index = 0,
-			round_robin_last_rotation = NULL,
-			updated_at = NOW()
-	`, serverInterfaceID, clientPeerID, region, intervalSeconds)
-
-	return err
+	return repository.NewWireGuardSQL(m.getDB()).UpsertRoundRobinRoutingRule(
+		ctx, serverInterfaceID, clientPeerID, region, intervalSeconds,
+	)
 }
 
 // GetAvailableExits returns all available VPN exits for selection
@@ -999,22 +764,7 @@ func (m *OverlayClientRoutingManager) GetAvailableExits(
 ) ([]*ExitSelection, error) {
 	db := m.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			r.region_code
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		LEFT JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
-		WHERE i.id = $1
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		ORDER BY r.region_code, p.latency_ms ASC NULLS LAST
-	`, providerInterfaceID)
+	rows, err := repository.NewOverlayRoutingSQL(db).AvailableExitsForInterfaceWithRegionRows(ctx, providerInterfaceID)
 
 	if err != nil {
 		return nil, err
@@ -1051,20 +801,7 @@ func (m *OverlayClientRoutingManager) GetAvailableRegions(
 ) ([]map[string]interface{}, error) {
 	db := m.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			r.region_code,
-			r.region_name,
-			COUNT(p.id) as exit_count
-		FROM overlay_exit_regions r
-		LEFT JOIN wireguard_peers p ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
-		LEFT JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE (i.id = $1 OR i.id IS NULL)
-		  AND (p.is_connected = true OR p.id IS NULL)
-		  AND (p.health_status = 'healthy' OR p.id IS NULL)
-		GROUP BY r.region_code, r.region_name
-		ORDER BY r.region_name
-	`, providerInterfaceID)
+	rows, err := repository.NewOverlayRoutingSQL(db).AvailableRegionsWithExitCountRows(ctx, providerInterfaceID)
 
 	if err != nil {
 		return nil, err
@@ -1113,48 +850,29 @@ func (m *OverlayClientRoutingManager) DetectClientType(ctx context.Context, id i
 	db := m.getDB()
 
 	// First check if it's an OpenVPN client (overlay shield clients have interface_role = 'overlay_clients')
-	var count int
-	err := db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE c.id = $1 AND i.interface_role = 'overlay_clients'
-	`, id).Scan(&count)
-
-	if err == nil && count > 0 {
+	ovRepo := repository.NewOpenVPNSQL(db)
+	if count, err := ovRepo.CountOverlayClientsByID(ctx, id); err == nil && count > 0 {
 		return ClientTypeOpenVPN, true
 	}
 
 	// Check if it's a WireGuard peer (overlay shield clients have interface_role = 'overlay_clients')
-	err = db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1 AND i.interface_role = 'overlay_clients'
-	`, id).Scan(&count)
-
-	if err == nil && count > 0 {
+	if count, err := repository.NewWireGuardSQL(db).CountOverlayClientPeersByID(ctx, id); err == nil && count > 0 {
 		return ClientTypeWireGuard, true
 	}
 
 	// Check if it's an IPSec connection (overlay shield clients have interface_role = 'overlay_clients')
-	err = db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM ipsec_connections c
-		JOIN ipsec_interfaces i ON c.interface_id = i.id
-		WHERE c.id = $1 AND i.interface_role = 'overlay_clients'
-	`, id).Scan(&count)
-
-	if err == nil && count > 0 {
+	if count, err := repository.NewIPSecSQL(db).CountOverlayConnectionsByID(ctx, id); err == nil && count > 0 {
 		return ClientTypeIPSec, true
 	}
 
 	// Fallback: check any OpenVPN client (for excluded networks on non-overlay clients)
-	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE id = $1`, id).Scan(&count)
-	if err == nil && count > 0 {
+	if count, err := ovRepo.CountClientsByID(ctx, id); err == nil && count > 0 {
 		return ClientTypeOpenVPN, true
 	}
 
 	// Fallback: check any WireGuard peer (for backwards compatibility)
-	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE id = $1`, id).Scan(&count)
-	if err == nil && count > 0 {
+	exists, perr := repository.NewWireGuardSQL(db).PeerExists(ctx, id)
+	if perr == nil && exists {
 		return ClientTypeWireGuard, true
 	}
 
@@ -1185,7 +903,7 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 
 	// Build a map of CIDR -> network name from networks table
 	networkNames := make(map[string]string)
-	rows, err := db.QueryContext(ctx, `SELECT network_cidr, network_name FROM networks`)
+	rows, err := repository.NewNetworksSQL(db).ListCIDRsAndNamesRows(ctx)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -1207,12 +925,7 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 		// (it used a separate local `nt` variable), so networks were saved
 		// to ipsec_bypass_networks but invisible in the routing-policy edit
 		// modal.
-		ipsecRows, err := db.QueryContext(ctx, `
-			SELECT network, enabled, COALESCE(network_type, 'bypass')
-			FROM ipsec_bypass_networks
-			WHERE connection_id = $1 AND COALESCE(network_type, 'bypass') = $2
-			ORDER BY priority ASC, created_at ASC
-		`, clientID, ntFilter)
+		ipsecRows, err := repository.NewIPSecSQL(db).BypassNetworksByConnectionAndTypeRows(ctx, clientID, ntFilter)
 		if err == nil {
 			defer ipsecRows.Close()
 			for ipsecRows.Next() {
@@ -1237,24 +950,12 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	}
 
 	// Query based on client type (WireGuard or OpenVPN) with network_type filter
-	var query string
+	var networkRows *sql.Rows
 	if clientType == ClientTypeOpenVPN {
-		query = `
-			SELECT network, enabled, COALESCE(network_type, 'bypass')
-			FROM peer_bypass_networks
-			WHERE openvpn_client_id = $1 AND COALESCE(network_type, 'bypass') = $2
-			ORDER BY priority DESC, network ASC
-		`
+		networkRows, err = repository.NewOpenVPNSQL(db).ClientBypassNetworksByTypeRows(ctx, clientID, ntFilter)
 	} else {
-		query = `
-			SELECT network, enabled, COALESCE(network_type, 'bypass')
-			FROM peer_bypass_networks
-			WHERE peer_id = $1 AND COALESCE(network_type, 'bypass') = $2
-			ORDER BY priority DESC, network ASC
-		`
+		networkRows, err = repository.NewWireGuardSQL(db).PeerBypassNetworksByTypeRows(ctx, clientID, ntFilter)
 	}
-
-	networkRows, err := db.QueryContext(ctx, query, clientID, ntFilter)
 
 	if err == nil {
 		defer networkRows.Close()
@@ -1286,15 +987,7 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	// NOT bypass networks. Only use this fallback for routing/server interfaces where server_networks
 	// truly represents bypass networks.
 	if len(networks) == 0 && clientType == ClientTypeWireGuard && ntFilter == "bypass" {
-		var serverNetworks sql.NullString
-		var interfaceRole sql.NullString
-		err := db.QueryRowContext(ctx, `
-			SELECT wp.server_networks, wi.interface_role
-			FROM wireguard_peers wp
-			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-			WHERE wp.id = $1
-		`, clientID).Scan(&serverNetworks, &interfaceRole)
-
+		serverNetworks, interfaceRole, err := repository.NewWireGuardSQL(db).GetPeerServerNetworksAndRole(ctx, clientID)
 		if err != nil && err != sql.ErrNoRows {
 			return nil, err
 		}
@@ -1357,28 +1050,13 @@ func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 	}
 
 	// Insert into appropriate bypass networks table
-	var query string
-	if clientType == ClientTypeIPSec {
-		query = `
-			INSERT INTO ipsec_bypass_networks (connection_id, network, enabled, priority, network_type)
-			VALUES ($1, $2, true, 100, $3)
-			ON CONFLICT (connection_id, network, network_type) DO NOTHING
-		`
-		_, err = db.ExecContext(ctx, query, clientID, network, nt)
-	} else if clientType == ClientTypeOpenVPN {
-		query = `
-			INSERT INTO peer_bypass_networks (openvpn_client_id, network, enabled, priority, network_type)
-			VALUES ($1, $2, true, 100, $3)
-			ON CONFLICT (openvpn_client_id, network, network_type) WHERE openvpn_client_id IS NOT NULL DO NOTHING
-		`
-		_, err = db.ExecContext(ctx, query, clientID, network, nt)
-	} else {
-		query = `
-			INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type)
-			VALUES ($1, $2, true, 100, $3)
-			ON CONFLICT (peer_id, network, network_type) WHERE peer_id IS NOT NULL DO NOTHING
-		`
-		_, err = db.ExecContext(ctx, query, clientID, network, nt)
+	switch clientType {
+	case ClientTypeIPSec:
+		err = repository.NewIPSecSQL(db).InsertConnectionBypassNetwork(ctx, clientID, network, nt)
+	case ClientTypeOpenVPN:
+		err = repository.NewOpenVPNSQL(db).InsertClientBypassNetwork(ctx, clientID, network, nt)
+	default:
+		err = repository.NewWireGuardSQL(db).InsertPeerBypassNetwork(ctx, clientID, network, nt)
 	}
 
 	if err != nil {
@@ -1411,18 +1089,16 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 	}
 
 	// Delete from appropriate bypass networks table based on client type
-	var query string
-	if clientType == ClientTypeIPSec {
-		query = `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`
-	} else if clientType == ClientTypeOpenVPN {
-		query = `DELETE FROM peer_bypass_networks WHERE openvpn_client_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`
-	} else {
-		query = `DELETE FROM peer_bypass_networks WHERE peer_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`
-	}
-
 	var result sql.Result
 	var err error
-	result, err = db.ExecContext(ctx, query, clientID, network, nt)
+	switch clientType {
+	case ClientTypeIPSec:
+		result, err = repository.NewIPSecSQL(db).DeleteConnectionBypassNetwork(ctx, clientID, network, nt)
+	case ClientTypeOpenVPN:
+		result, err = repository.NewOpenVPNSQL(db).DeleteClientBypassNetwork(ctx, clientID, network, nt)
+	default:
+		result, err = repository.NewWireGuardSQL(db).DeletePeerBypassNetwork(ctx, clientID, network, nt)
+	}
 
 	if err == nil {
 		rowsAffected, _ := result.RowsAffected()
@@ -1433,11 +1109,8 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 
 	// For WireGuard peers only: fall back to server_networks field (legacy implementation, bypass only)
 	if clientType == ClientTypeWireGuard && nt == "bypass" {
-		var serverNetworks sql.NullString
-		err = db.QueryRowContext(ctx, `
-			SELECT server_networks FROM wireguard_peers WHERE id = $1
-		`, clientID).Scan(&serverNetworks)
-
+		wgRepo := repository.NewWireGuardSQL(db)
+		serverNetworks, err := wgRepo.GetPeerServerNetworks(ctx, clientID)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				return nil
@@ -1472,11 +1145,7 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 			newServerNetworks = &joined
 		}
 
-		_, err = db.ExecContext(ctx, `
-			UPDATE wireguard_peers SET server_networks = $1, updated_at = NOW() WHERE id = $2
-		`, newServerNetworks, clientID)
-
-		return err
+		return wgRepo.SetPeerServerNetworks(ctx, clientID, newServerNetworks)
 	}
 
 	return nil
@@ -1490,11 +1159,7 @@ func (m *OverlayClientRoutingManager) GetAllBypassNetworksForPeer(
 	db := m.getDB()
 
 	// Get interface ID for this peer
-	var interfaceID int
-	err := db.QueryRowContext(ctx, `
-		SELECT interface_id FROM wireguard_peers WHERE id = $1
-	`, peerID).Scan(&interfaceID)
-
+	interfaceID, err := repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, peerID)
 	if err != nil {
 		return nil, err
 	}

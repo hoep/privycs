@@ -7,8 +7,10 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )
@@ -80,18 +82,9 @@ func hashAPIKey(key string) string {
 func validateAPIKey(ctx context.Context, db *sql.DB, key string) (userID string, email string, role string, scopes []string, err error) {
 	keyHash := hashAPIKey(key)
 
-	query := `
-		SELECT ak.id, ak.user_id, ak.scopes, u.email, u.role
-		FROM api_keys ak
-		JOIN users u ON ak.user_id = u.id
-		WHERE ak.key_hash = $1
-		  AND ak.revoked_at IS NULL
-		  AND (ak.expires_at IS NULL OR ak.expires_at > NOW())
-		  AND u.is_active = true
-	`
-
+	apiKeyRepo := repository.NewAPIKeySQL(db)
 	var keyID string
-	err = db.QueryRowContext(ctx, query, keyHash).Scan(&keyID, &userID, pq.Array(&scopes), &email, &role)
+	err = apiKeyRepo.ValidateAPIKeyByHashRow(ctx, keyHash).Scan(&keyID, &userID, pq.Array(&scopes), &email, &role)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return "", "", "", nil, fmt.Errorf("invalid or expired API key")
@@ -101,12 +94,7 @@ func validateAPIKey(ctx context.Context, db *sql.DB, key string) (userID string,
 
 	// Update last_used_at and increment request_count asynchronously
 	go func() {
-		_, updateErr := db.ExecContext(ctx, `
-			UPDATE api_keys
-			SET last_used_at = NOW(), request_count = request_count + 1, updated_at = NOW()
-			WHERE id = $1
-		`, keyID)
-		if updateErr != nil {
+		if updateErr := apiKeyRepo.UpdateAPIKeyUsage(ctx, keyID); updateErr != nil {
 			logger.Info("[APIKeys] Failed to update usage stats for key %s: %v", keyID, updateErr)
 		}
 	}()
@@ -116,14 +104,9 @@ func validateAPIKey(ctx context.Context, db *sql.DB, key string) (userID string,
 
 // createAPIKey stores a new API key record in the database
 func createAPIKey(ctx context.Context, db *sql.DB, userID string, name string, prefix string, keyHash string, scopes []string, expiresAt *time.Time) (*APIKey, error) {
-	query := `
-		INSERT INTO api_keys (user_id, name, key_prefix, key_hash, scopes, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id, user_id, name, key_prefix, scopes, expires_at, created_at, updated_at
-	`
-
 	apiKey := &APIKey{}
-	err := db.QueryRowContext(ctx, query, userID, name, prefix, keyHash, pq.Array(scopes), expiresAt).Scan(
+	err := repository.NewAPIKeySQL(db).
+		InsertAPIKeyRow(ctx, userID, name, prefix, keyHash, pq.Array(scopes), expiresAt).Scan(
 		&apiKey.ID,
 		&apiKey.UserID,
 		&apiKey.Name,
@@ -142,14 +125,7 @@ func createAPIKey(ctx context.Context, db *sql.DB, userID string, name string, p
 
 // listAPIKeysByUser returns all non-deleted API keys for a user (never returns hash)
 func listAPIKeysByUser(ctx context.Context, db *sql.DB, userID string) ([]*APIKey, error) {
-	query := `
-		SELECT id, user_id, name, key_prefix, scopes, last_used_at, request_count, expires_at, revoked_at, created_at, updated_at
-		FROM api_keys
-		WHERE user_id = $1
-		ORDER BY created_at DESC
-	`
-
-	rows, err := db.QueryContext(ctx, query, userID)
+	rows, err := repository.NewAPIKeySQL(db).ListUserAPIKeysRows(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list API keys: %w", err)
 	}
@@ -172,15 +148,7 @@ func listAPIKeysByUser(ctx context.Context, db *sql.DB, userID string) ([]*APIKe
 
 // listAllAPIKeys returns all API keys for admin view with user email (never returns hash)
 func listAllAPIKeys(ctx context.Context, db *sql.DB) ([]*APIKey, error) {
-	query := `
-		SELECT ak.id, ak.user_id, COALESCE(u.email, ''), ak.name, ak.key_prefix, ak.scopes,
-		       ak.last_used_at, ak.request_count, ak.expires_at, ak.revoked_at, ak.created_at, ak.updated_at
-		FROM api_keys ak
-		LEFT JOIN users u ON ak.user_id = u.id
-		ORDER BY ak.created_at DESC
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewAPIKeySQL(db).ListAllAPIKeysRows(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list all API keys: %w", err)
 	}
@@ -203,20 +171,16 @@ func listAllAPIKeys(ctx context.Context, db *sql.DB) ([]*APIKey, error) {
 
 // revokeAPIKey sets revoked_at on an API key (soft delete)
 func revokeAPIKey(ctx context.Context, db *sql.DB, keyID string, userID string, isAdmin bool) error {
-	var query string
-	var args []interface{}
-
+	apiKeyRepo := repository.NewAPIKeySQL(db)
+	var result sql.Result
+	var err error
 	if isAdmin {
 		// Admin can revoke any key
-		query = `UPDATE api_keys SET revoked_at = NOW(), updated_at = NOW() WHERE id = $1 AND revoked_at IS NULL`
-		args = []interface{}{keyID}
+		result, err = apiKeyRepo.RevokeAPIKeyAsAdmin(ctx, keyID)
 	} else {
 		// Regular users can only revoke their own keys
-		query = `UPDATE api_keys SET revoked_at = NOW(), updated_at = NOW() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`
-		args = []interface{}{keyID, userID}
+		result, err = apiKeyRepo.RevokeAPIKeyAsOwner(ctx, keyID, userID)
 	}
-
-	result, err := db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to revoke API key: %w", err)
 	}

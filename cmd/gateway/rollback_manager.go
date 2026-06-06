@@ -5,11 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -241,25 +242,13 @@ func (rm *RollbackManager) insertSnapshotToDB(
 		return fmt.Errorf("failed to marshal metadata: %w", err)
 	}
 
-	query := `
-		INSERT INTO config_snapshots (
-			id, command_id, agent_id, snapshot_type, resource_id, resource_name,
-			config_before, config_after, rollback_status,
-			created_at, created_by_user_id, created_by_username, metadata
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
-		)
-	`
-
-	_, err = rm.db.ExecContext(ctx, query,
+	return repository.NewRollbackManagerSQL(rm.db).InsertConfigSnapshot(ctx,
 		snapshot.ID, snapshot.CommandID, snapshot.AgentID,
 		snapshot.SnapshotType, snapshot.ResourceID, snapshot.ResourceName,
 		configBeforeJSON, configAfterJSON, snapshot.RollbackStatus,
 		snapshot.CreatedAt, snapshot.CreatedByUserID,
 		snapshot.CreatedByUsername, metadataJSON,
 	)
-
-	return err
 }
 
 // updateSnapshotInDB updates an existing snapshot in the database
@@ -267,17 +256,7 @@ func (rm *RollbackManager) updateSnapshotInDB(
 	ctx context.Context,
 	snapshot *ConfigSnapshot,
 ) error {
-	query := `
-		UPDATE config_snapshots SET
-			rollback_status = $1,
-			applied_at = $2,
-			rolled_back_at = $3,
-			rollback_reason = $4,
-			rollback_error = $5
-		WHERE id = $6
-	`
-
-	_, err := rm.db.ExecContext(ctx, query,
+	return repository.NewRollbackManagerSQL(rm.db).UpdateConfigSnapshot(ctx,
 		snapshot.RollbackStatus,
 		snapshot.AppliedAt,
 		snapshot.RolledBackAt,
@@ -285,8 +264,6 @@ func (rm *RollbackManager) updateSnapshotInDB(
 		snapshot.RollbackError,
 		snapshot.ID,
 	)
-
-	return err
 }
 
 // loadSnapshotFromDB loads a snapshot from the database
@@ -294,21 +271,10 @@ func (rm *RollbackManager) loadSnapshotFromDB(
 	ctx context.Context,
 	snapshotID uuid.UUID,
 ) (*ConfigSnapshot, error) {
-	query := `
-		SELECT
-			id, command_id, agent_id, snapshot_type, resource_id, resource_name,
-			config_before, config_after, rollback_status,
-			created_at, applied_at, rolled_back_at,
-			rollback_reason, rollback_error,
-			metadata, created_by_user_id, created_by_username, deleted_at
-		FROM config_snapshots
-		WHERE id = $1 AND deleted_at IS NULL
-	`
-
 	var snapshot ConfigSnapshot
 	var configBeforeJSON, configAfterJSON, metadataJSON []byte
 
-	err := rm.db.QueryRowContext(ctx, query, snapshotID).Scan(
+	err := repository.NewRollbackManagerSQL(rm.db).GetConfigSnapshotRow(ctx, snapshotID).Scan(
 		&snapshot.ID, &snapshot.CommandID, &snapshot.AgentID,
 		&snapshot.SnapshotType, &snapshot.ResourceID, &snapshot.ResourceName,
 		&configBeforeJSON, &configAfterJSON, &snapshot.RollbackStatus,

@@ -1,0 +1,194 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+)
+
+// NetworkAccessSyncSQL is the production *sql.DB-backed
+// NetworkAccessSyncRepository.
+type NetworkAccessSyncSQL struct {
+	db *sql.DB
+}
+
+// NewNetworkAccessSyncSQL returns a NetworkAccessSyncSQL bound to the given
+// *sql.DB.
+func NewNetworkAccessSyncSQL(db *sql.DB) *NetworkAccessSyncSQL {
+	return &NetworkAccessSyncSQL{db: db}
+}
+
+// DeleteAgentFirewallRulesCache -- cacheAccessRulesForAgent clear. SQL
+// preserved verbatim.
+func (r *NetworkAccessSyncSQL) DeleteAgentFirewallRulesCache(ctx context.Context, agentID string) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM firewall_rules_cache WHERE agent_id = $1`, agentID)
+	return err
+}
+
+// InsertFirewallRuleCache -- cacheAccessRulesForAgent insert. SQL preserved
+// verbatim (15 values variadic).
+func (r *NetworkAccessSyncSQL) InsertFirewallRuleCache(ctx context.Context, args ...interface{}) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO firewall_rules_cache (
+			user_id, agent_id, rule_chain, rule_type, rule_content,
+			source_ip, destination_cidr, protocol, destination_port, action,
+			is_applied, applied_at, generated_at, peer_name, vpn_protocol
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`, args...)
+	return err
+}
+
+// ListVPNClientUserMappingsRows -- getVPNClientUserMappings. SQL preserved
+// verbatim.
+func (r *NetworkAccessSyncSQL) ListVPNClientUserMappingsRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		WITH wg_peers AS (
+			SELECT wp.user_id,
+			       split_part(split_part(wp.allowed_ips, ',', 1), '/', 1) AS vpn_ip,
+			       wp.allowed_ips,
+			       'wireguard' AS protocol,
+			       COALESCE(wp.peer_name, '') AS peer_name
+			FROM wireguard_peers wp
+			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+			WHERE wi.agent_id = $1
+			  AND wp.user_id IS NOT NULL AND wp.user_id != ''
+			  AND wp.allowed_ips IS NOT NULL AND wp.allowed_ips != ''
+			  AND wp.allowed_ips LIKE '%/32%'
+		)
+		SELECT user_id, vpn_ip,
+		       COALESCE((
+		           SELECT split_part(trim(elem), '/', 1)
+		           FROM unnest(string_to_array(allowed_ips, ',')) AS elem
+		           WHERE trim(elem) LIKE '%:%'
+		           LIMIT 1
+		       ), '') AS vpn_ipv6,
+		       protocol, peer_name
+		FROM wg_peers
+
+		UNION ALL
+
+		SELECT oc.user_id,
+		       split_part(COALESCE(oc.static_ip::text, oc.assigned_ip::text, ''), '/', 1) AS vpn_ip,
+		       '' AS vpn_ipv6,
+		       'openvpn' AS protocol,
+		       COALESCE(oc.client_name, '') AS peer_name
+		FROM openvpn_clients oc
+		JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+		WHERE oi.agent_id = $1
+		  AND oc.user_id IS NOT NULL AND oc.user_id != ''
+		  AND COALESCE(oc.static_ip::text, oc.assigned_ip::text, '') != ''
+
+		UNION ALL
+
+		SELECT ic.user_id, ic.virtual_ip,
+		       '' AS vpn_ipv6,
+		       'ipsec' AS protocol,
+		       COALESCE(ic.connection_name, '') AS peer_name
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ii.agent_id = $1
+		  AND ic.user_id IS NOT NULL AND ic.user_id != ''
+		  AND ic.virtual_ip IS NOT NULL AND ic.virtual_ip != ''
+	`, agentID)
+}
+
+// ListUnassignedClientPeersRows -- getUnassignedClientPeers. SQL preserved
+// verbatim.
+func (r *NetworkAccessSyncSQL) ListUnassignedClientPeersRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		WITH unassigned AS (
+			SELECT '' AS user_id,
+			       split_part(split_part(wp.allowed_ips, ',', 1), '/', 1) AS vpn_ip,
+			       wp.allowed_ips,
+			       'wireguard' AS protocol,
+			       COALESCE(wp.peer_name, '') AS peer_name
+			FROM wireguard_peers wp
+			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+			WHERE wi.agent_id = $1
+			  AND (wp.user_id IS NULL OR wp.user_id = '')
+			  AND wp.allowed_ips IS NOT NULL AND wp.allowed_ips != ''
+			  AND wp.allowed_ips LIKE '%/32%'
+			  AND wi.interface_role != 'overlay_providers'
+			  AND wi.interface_name NOT LIKE 'wgRouter%'
+			  AND wi.interface_name NOT LIKE 'wgVPNProviders%'
+		)
+		SELECT user_id, vpn_ip,
+		       COALESCE((
+		           SELECT split_part(trim(elem), '/', 1)
+		           FROM unnest(string_to_array(allowed_ips, ',')) AS elem
+		           WHERE trim(elem) LIKE '%:%'
+		           LIMIT 1
+		       ), '') AS vpn_ipv6,
+		       protocol, peer_name
+		FROM unassigned
+	`, agentID)
+}
+
+// GetUserEmailRow -- resolveUserNetworkAccess email lookup. SQL preserved
+// verbatim.
+func (r *NetworkAccessSyncSQL) GetUserEmailRow(ctx context.Context, userID string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `SELECT COALESCE(email, '') FROM users WHERE id = $1`, userID)
+}
+
+// ListDirectNetworkAccessRows -- resolveUserNetworkAccess directQuery. SQL
+// preserved verbatim.
+func (r *NetworkAccessSyncSQL) ListDirectNetworkAccessRows(ctx context.Context, userID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT n.network_cidr, n.network_name, una.access_type,
+		       una.allowed_protocols, una.allowed_ports, una.denied_ports
+		FROM user_network_access una
+		JOIN networks n ON una.network_id = n.id
+		WHERE una.user_id = $1 AND una.is_active = true
+		  AND (una.starts_at IS NULL OR una.starts_at <= NOW())
+		  AND (una.expires_at IS NULL OR una.expires_at > NOW())
+		  AND n.is_active = true
+	`, userID)
+}
+
+// ListGroupNetworkAccessRows -- resolveUserNetworkAccess groupQuery. SQL
+// preserved verbatim.
+func (r *NetworkAccessSyncSQL) ListGroupNetworkAccessRows(ctx context.Context, userID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT DISTINCT n.network_cidr, n.network_name, gna.access_type,
+		       gna.allowed_protocols, gna.allowed_ports, gna.denied_ports
+		FROM group_network_access gna
+		JOIN user_group_members ugm ON gna.user_group_id = ugm.user_group_id
+		JOIN networks n ON gna.network_id = n.id
+		WHERE ugm.user_id = $1 AND ugm.is_active = true
+		  AND gna.is_active = true
+		  AND (gna.starts_at IS NULL OR gna.starts_at <= NOW())
+		  AND (gna.expires_at IS NULL OR gna.expires_at > NOW())
+		  AND n.is_active = true
+	`, userID)
+}
+
+// ListMatrixNetworkAccessRows -- resolveUserNetworkAccess matrixQuery. SQL
+// preserved verbatim.
+func (r *NetworkAccessSyncSQL) ListMatrixNetworkAccessRows(ctx context.Context, userID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT DISTINCT n.network_cidr, n.network_name, acm.access_type,
+		       acm.allowed_protocols, acm.allowed_ports, acm.denied_ports
+		FROM access_control_matrix acm
+		LEFT JOIN user_group_members ugm
+		     ON acm.user_group_id IS NOT NULL
+		    AND acm.user_group_id = ugm.user_group_id
+		    AND ugm.is_active = true
+		LEFT JOIN network_group_members ngm
+		     ON acm.network_group_id IS NOT NULL
+		    AND acm.network_group_id::text = ngm.network_group_id::text
+		JOIN networks n
+		     ON n.id = COALESCE(ngm.network_id, acm.network_id)
+		WHERE acm.is_active = true
+		  AND (acm.starts_at IS NULL OR acm.starts_at <= NOW())
+		  AND (acm.expires_at IS NULL OR acm.expires_at > NOW())
+		  AND n.is_active = true
+		  AND (
+		       acm.user_id = $1
+		    OR ugm.user_id = $1
+		    OR acm.applies_to_all_users = true
+		  )
+		  AND (
+		       acm.network_id IS NOT NULL
+		    OR acm.network_group_id IS NOT NULL
+		    OR acm.applies_to_all_networks = true
+		  )
+	`, userID)
+}

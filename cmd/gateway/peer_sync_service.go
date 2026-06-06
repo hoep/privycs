@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -38,10 +39,10 @@ type PeerSyncRequest struct {
 }
 
 type PeerSyncResponse struct {
-	Status  string          `json:"status"` // synced | already_twin | ip_conflict | unsupported_protocol | deploy_failed | error
-	Applied bool            `json:"applied"`
-	Plan    []SyncFieldPlan `json:"plan,omitempty"`
-	Error   string          `json:"error,omitempty"`
+	Status  string                   `json:"status"` // synced | already_twin | ip_conflict | unsupported_protocol | deploy_failed | error
+	Applied bool                     `json:"applied"`
+	Plan    []services.SyncFieldPlan `json:"plan,omitempty"`
+	Error   string                   `json:"error,omitempty"`
 }
 
 // loadPeerBypassExcluded returns the peer's bypass and excluded network
@@ -120,20 +121,63 @@ func (g *Gateway) executePeerSync(ctx context.Context, req PeerSyncRequest) *Pee
 	tgtBypass, tgtExcluded := g.loadPeerBypassExcluded(ctx, db, req.TargetPeerID)
 
 	ifaceV4, ifaceV6 := splitIfaceAddr(tIface.Address)
-	baseShape := PeerSyncShape{
+	baseShape := services.PeerSyncShape{
 		AllowedIPs: strings.Split(base.AllowedIPs, ","), WgInterfaceIP: base.WgInterfaceIP,
 		PeerNetworks: base.PeerNetworks, ServerNetworks: base.ServerNetworks,
 		Bypass: baseBypass, Excluded: baseExcluded,
 	}
-	targetShape := PeerSyncShape{
+	targetShape := services.PeerSyncShape{
 		AllowedIPs: strings.Split(target.AllowedIPs, ","), WgInterfaceIP: target.WgInterfaceIP,
 		PeerNetworks: target.PeerNetworks, ServerNetworks: target.ServerNetworks,
 		Bypass: tgtBypass, Excluded: tgtExcluded,
 	}
 
-	plan := BuildPeerSyncPlan(baseShape, targetShape, ifaceV4, ifaceV6)
-	if len(plan) == 0 {
+	plan := services.BuildPeerSyncPlan(baseShape, targetShape, ifaceV4, ifaceV6)
+
+	// Metadata diff: peer_name (display name), peer_type (the client-type
+	// classification — the frontend's type label AND its derived device
+	// icon both read from this) and obfuscation_overrides (per-peer
+	// AmneziaWG Jc/Jmin/Jmax). None are part of the routing plan, so a
+	// pure rename / retype / obfuscation tweak produces an empty plan;
+	// without this the sync used to short-circuit to "already_twin" and
+	// the change never reached the clone (issue #10).
+	metaChanged := base.PeerName != target.PeerName ||
+		base.PeerType != target.PeerType ||
+		base.ObfuscationOverrides.Valid != target.ObfuscationOverrides.Valid ||
+		base.ObfuscationOverrides.String != target.ObfuscationOverrides.String
+
+	if len(plan) == 0 && !metaChanged {
 		return &PeerSyncResponse{Status: "already_twin", Applied: false}
+	}
+
+	// Fast path: only metadata diverged (no routing delta). Sync the
+	// display columns without the IP re-home machinery. peer_name and
+	// peer_type never appear in the wg/awg conf (the tunnel is keyed by
+	// public_key), so a pure rename/retype needs no agent redeploy; an
+	// obfuscation_overrides change DOES alter the rendered Jc/Jmin/Jmax,
+	// so redeploy only in that case.
+	if len(plan) == 0 {
+		obfChanged := base.ObfuscationOverrides.Valid != target.ObfuscationOverrides.Valid ||
+			base.ObfuscationOverrides.String != target.ObfuscationOverrides.String
+		if _, err := db.ExecContext(ctx, `
+			UPDATE wireguard_peers
+			SET peer_name = $1, peer_type = $2, obfuscation_overrides = $3::jsonb, updated_at = CURRENT_TIMESTAMP
+			WHERE id = $4`,
+			base.PeerName, base.PeerType, base.ObfuscationOverrides, req.TargetPeerID); err != nil {
+			return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("update target peer metadata: %v", err)}
+		}
+		if obfChanged {
+			ms := &MigrationService{gateway: g}
+			if err := ms.DeployWireguardToAgent(ctx, db, tIface.AgentID, tIface.AgentID, tIface.ID); err != nil {
+				logger.Warning("[PeerSync] peer %d metadata synced but interface %d redeploy failed: %v (DB correct; next reconcile converges)",
+					req.TargetPeerID, tIface.ID, err)
+				return &PeerSyncResponse{Status: "deploy_failed", Applied: true,
+					Error: fmt.Sprintf("metadata synced but agent redeploy failed: %v", err)}
+			}
+		}
+		logger.Info("[PeerSync] Peer %d metadata synced to base %d (name/type/obfuscation; obfChanged=%v)",
+			req.TargetPeerID, req.BasePeerID, obfChanged)
+		return &PeerSyncResponse{Status: "synced", Applied: true}
 	}
 
 	// Re-home base addressing into the TARGET interface subnet (host
@@ -186,12 +230,18 @@ func (g *Gateway) executePeerSync(ctx context.Context, req PeerSyncRequest) *Pee
 		}
 	}()
 
+	// Routing + metadata in one UPDATE: when a routing delta exists we also
+	// carry peer_name, peer_type and obfuscation_overrides (issue #10) so a
+	// combined rename/retype+re-home propagates in a single pass.
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE wireguard_peers
 		SET allowed_ips = $1, wg_interface_ip = $2,
-		    peer_networks = $3, server_networks = $4, updated_at = CURRENT_TIMESTAMP
+		    peer_networks = $3, server_networks = $4,
+		    peer_name = $6, peer_type = $7, obfuscation_overrides = $8::jsonb,
+		    updated_at = CURRENT_TIMESTAMP
 		WHERE id = $5`,
-		newAllowedIPs, newWgIP, base.PeerNetworks, base.ServerNetworks, req.TargetPeerID); err != nil {
+		newAllowedIPs, newWgIP, base.PeerNetworks, base.ServerNetworks, req.TargetPeerID,
+		base.PeerName, base.PeerType, base.ObfuscationOverrides); err != nil {
 		return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("update target peer: %v", err)}
 	}
 

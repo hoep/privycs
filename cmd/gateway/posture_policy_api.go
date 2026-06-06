@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
@@ -73,9 +74,8 @@ func (h *PosturePolicyAPIHandler) getDB() *sql.DB {
 // --- Policy CRUD ---
 
 func (h *PosturePolicyAPIHandler) handleListPolicies(w http.ResponseWriter, r *http.Request) {
-	rows, err := h.getDB().QueryContext(r.Context(),
-		`SELECT id, name, description, action, enabled, priority, created_at, updated_at
-		 FROM posture_policies ORDER BY priority DESC, name ASC`)
+	postureRepo := repository.NewPostureSQL(h.getDB())
+	rows, err := postureRepo.ListPoliciesRows(r.Context())
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to list policies: "+err.Error())
 		return
@@ -93,9 +93,7 @@ func (h *PosturePolicyAPIHandler) handleListPolicies(w http.ResponseWriter, r *h
 		}
 
 		// Count rules for this policy
-		var ruleCount int
-		_ = h.getDB().QueryRowContext(r.Context(),
-			"SELECT COUNT(*) FROM posture_policy_rules WHERE policy_id = $1", id).Scan(&ruleCount)
+		ruleCount, _ := postureRepo.CountPolicyRules(r.Context(), id)
 
 		policies = append(policies, map[string]interface{}{
 			"id":          id,
@@ -145,9 +143,7 @@ func (h *PosturePolicyAPIHandler) handleCreatePolicy(w http.ResponseWriter, r *h
 	}
 
 	var id int
-	err := h.getDB().QueryRowContext(r.Context(),
-		`INSERT INTO posture_policies (name, description, action, enabled, priority)
-		 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+	err := repository.NewPostureSQL(h.getDB()).InsertPolicyRow(r.Context(),
 		req.Name, req.Description, req.Action, enabled, req.Priority).Scan(&id)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to create policy: "+err.Error())
@@ -166,9 +162,10 @@ func (h *PosturePolicyAPIHandler) handleGetPolicy(w http.ResponseWriter, r *http
 	var name, description, action, createdAt, updatedAt string
 	var enabled bool
 	var priority int
-	err := h.getDB().QueryRowContext(r.Context(),
-		`SELECT name, description, action, enabled, priority, created_at, updated_at
-		 FROM posture_policies WHERE id = $1`, id).Scan(&name, &description, &action, &enabled, &priority, &createdAt, &updatedAt)
+	postureRepo := repository.NewPostureSQL(h.getDB())
+	err := postureRepo.GetPolicyRow(r.Context(), id).Scan(
+		&name, &description, &action, &enabled, &priority, &createdAt, &updatedAt,
+	)
 	if err == sql.ErrNoRows {
 		h.sendError(w, http.StatusNotFound, "Policy not found")
 		return
@@ -179,9 +176,7 @@ func (h *PosturePolicyAPIHandler) handleGetPolicy(w http.ResponseWriter, r *http
 	}
 
 	// Get rules
-	ruleRows, err := h.getDB().QueryContext(r.Context(),
-		`SELECT id, check_type, operator, expected_value, created_at
-		 FROM posture_policy_rules WHERE policy_id = $1 ORDER BY id`, id)
+	ruleRows, err := postureRepo.ListPolicyRulesRows(r.Context(), id)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to get rules: "+err.Error())
 		return
@@ -238,21 +233,12 @@ func (h *PosturePolicyAPIHandler) handleUpdatePolicy(w http.ResponseWriter, r *h
 		return
 	}
 
-	result, err := h.getDB().ExecContext(r.Context(),
-		`UPDATE posture_policies
-		 SET name = COALESCE(NULLIF($1, ''), name),
-		     description = COALESCE(NULLIF($2, ''), description),
-		     action = COALESCE(NULLIF($3, ''), action),
-		     enabled = COALESCE($4, enabled),
-		     priority = COALESCE($5, priority),
-		     updated_at = NOW()
-		 WHERE id = $6`,
+	rows, err := repository.NewPostureSQL(h.getDB()).UpdatePolicy(r.Context(),
 		req.Name, req.Description, req.Action, req.Enabled, req.Priority, id)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to update policy: "+err.Error())
 		return
 	}
-	rows, _ := result.RowsAffected()
 	if rows == 0 {
 		h.sendError(w, http.StatusNotFound, "Policy not found")
 		return
@@ -266,12 +252,11 @@ func (h *PosturePolicyAPIHandler) handleUpdatePolicy(w http.ResponseWriter, r *h
 func (h *PosturePolicyAPIHandler) handleDeletePolicy(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(mux.Vars(r)["id"])
 
-	result, err := h.getDB().ExecContext(r.Context(), "DELETE FROM posture_policies WHERE id = $1", id)
+	rows, err := repository.NewPostureSQL(h.getDB()).DeletePolicy(r.Context(), id)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to delete policy: "+err.Error())
 		return
 	}
-	rows, _ := result.RowsAffected()
 	if rows == 0 {
 		h.sendError(w, http.StatusNotFound, "Policy not found")
 		return
@@ -287,9 +272,7 @@ func (h *PosturePolicyAPIHandler) handleDeletePolicy(w http.ResponseWriter, r *h
 func (h *PosturePolicyAPIHandler) handleListPolicyRules(w http.ResponseWriter, r *http.Request) {
 	policyID, _ := strconv.Atoi(mux.Vars(r)["id"])
 
-	rows, err := h.getDB().QueryContext(r.Context(),
-		`SELECT id, check_type, operator, expected_value, created_at
-		 FROM posture_policy_rules WHERE policy_id = $1 ORDER BY id`, policyID)
+	rows, err := repository.NewPostureSQL(h.getDB()).ListPolicyRulesRows(r.Context(), policyID)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to list rules: "+err.Error())
 		return
@@ -339,9 +322,7 @@ func (h *PosturePolicyAPIHandler) handleAddPolicyRule(w http.ResponseWriter, r *
 	}
 
 	var id int
-	err := h.getDB().QueryRowContext(r.Context(),
-		`INSERT INTO posture_policy_rules (policy_id, check_type, operator, expected_value)
-		 VALUES ($1, $2, $3, $4) RETURNING id`,
+	err := repository.NewPostureSQL(h.getDB()).InsertPolicyRuleRow(r.Context(),
 		policyID, req.CheckType, req.Operator, req.ExpectedValue).Scan(&id)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to add rule: "+err.Error())
@@ -357,12 +338,11 @@ func (h *PosturePolicyAPIHandler) handleAddPolicyRule(w http.ResponseWriter, r *
 func (h *PosturePolicyAPIHandler) handleDeletePolicyRule(w http.ResponseWriter, r *http.Request) {
 	ruleID, _ := strconv.Atoi(mux.Vars(r)["rule_id"])
 
-	result, err := h.getDB().ExecContext(r.Context(), "DELETE FROM posture_policy_rules WHERE id = $1", ruleID)
+	rows, err := repository.NewPostureSQL(h.getDB()).DeletePolicyRule(r.Context(), ruleID)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to delete rule: "+err.Error())
 		return
 	}
-	rows, _ := result.RowsAffected()
 	if rows == 0 {
 		h.sendError(w, http.StatusNotFound, "Rule not found")
 		return
@@ -376,12 +356,7 @@ func (h *PosturePolicyAPIHandler) handleDeletePolicyRule(w http.ResponseWriter, 
 // --- Posture Reports ---
 
 func (h *PosturePolicyAPIHandler) handleListReports(w http.ResponseWriter, r *http.Request) {
-	rows, err := h.getDB().QueryContext(r.Context(),
-		`SELECT pr.agent_id, pr.report_data, pr.compliance_status, pr.violations, pr.last_checked,
-		        COALESCE(ac.agent_hostname, pr.agent_id) as hostname
-		 FROM posture_reports pr
-		 LEFT JOIN agent_configurations ac ON ac.agent_id = pr.agent_id
-		 ORDER BY pr.compliance_status ASC, pr.last_checked DESC`)
+	rows, err := repository.NewPostureSQL(h.getDB()).ListPostureReportsRows(r.Context())
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to list reports: "+err.Error())
 		return
@@ -426,9 +401,10 @@ func (h *PosturePolicyAPIHandler) handleGetAgentReport(w http.ResponseWriter, r 
 
 	var reportDataJSON, violationsJSON []byte
 	var complianceStatus, lastChecked string
-	err := h.getDB().QueryRowContext(r.Context(),
-		`SELECT report_data, compliance_status, violations, last_checked
-		 FROM posture_reports WHERE agent_id = $1`, agentID).Scan(&reportDataJSON, &complianceStatus, &violationsJSON, &lastChecked)
+	postureRepo := repository.NewPostureSQL(h.getDB())
+	err := postureRepo.GetAgentPostureReportRow(r.Context(), agentID).Scan(
+		&reportDataJSON, &complianceStatus, &violationsJSON, &lastChecked,
+	)
 	if err == sql.ErrNoRows {
 		h.sendError(w, http.StatusNotFound, "No posture report for this agent")
 		return
@@ -444,9 +420,7 @@ func (h *PosturePolicyAPIHandler) handleGetAgentReport(w http.ResponseWriter, r 
 	_ = json.Unmarshal(violationsJSON, &violations)
 
 	// Get history
-	histRows, _ := h.getDB().QueryContext(r.Context(),
-		`SELECT time, compliance_status, violations FROM posture_report_history
-		 WHERE agent_id = $1 ORDER BY time DESC LIMIT 50`, agentID)
+	histRows, _ := postureRepo.ListPostureHistoryByAgentRows(r.Context(), agentID)
 	var history []map[string]interface{}
 	if histRows != nil {
 		defer histRows.Close()
@@ -485,18 +459,13 @@ func (h *PosturePolicyAPIHandler) handleGetAgentReport(w http.ResponseWriter, r 
 // --- Compliance Summary ---
 
 func (h *PosturePolicyAPIHandler) handleComplianceSummary(w http.ResponseWriter, r *http.Request) {
-	var compliant, nonCompliant, unknown int
-	_ = h.getDB().QueryRowContext(r.Context(),
-		"SELECT COUNT(*) FROM posture_reports WHERE compliance_status = 'compliant'").Scan(&compliant)
-	_ = h.getDB().QueryRowContext(r.Context(),
-		"SELECT COUNT(*) FROM posture_reports WHERE compliance_status = 'non_compliant'").Scan(&nonCompliant)
-	_ = h.getDB().QueryRowContext(r.Context(),
-		"SELECT COUNT(*) FROM posture_reports WHERE compliance_status = 'unknown'").Scan(&unknown)
+	postureRepo := repository.NewPostureSQL(h.getDB())
+	compliant, _ := postureRepo.CountPostureReportsByStatus(r.Context(), "compliant")
+	nonCompliant, _ := postureRepo.CountPostureReportsByStatus(r.Context(), "non_compliant")
+	unknown, _ := postureRepo.CountPostureReportsByStatus(r.Context(), "unknown")
 
 	// Also count agents without any posture report
-	var totalAgents int
-	_ = h.getDB().QueryRowContext(r.Context(),
-		"SELECT COUNT(*) FROM agent_configurations").Scan(&totalAgents)
+	totalAgents, _ := postureRepo.CountAgentConfigurations(r.Context())
 	reportedAgents := compliant + nonCompliant + unknown
 	if totalAgents > reportedAgents {
 		unknown += totalAgents - reportedAgents

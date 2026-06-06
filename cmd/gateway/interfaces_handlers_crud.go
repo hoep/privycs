@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -42,17 +44,8 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	var existingPreUp, existingPostUp, existingPreDown, existingPostDown string
 	var existingRole, existingMode, existingRoutingPolicy string
 	var existingProviderID sql.NullInt64
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-		`SELECT agent_id, interface_name, private_key_encrypted,
-		 COALESCE(listen_port, 0), COALESCE(mtu, 0), COALESCE(fw_mark, 0),
-		 COALESCE(address, ''), COALESCE(dns, ''), COALESCE(description, ''),
-		 COALESCE(autostart, false),
-		 COALESCE(pre_up, ''), COALESCE(post_up, ''), COALESCE(pre_down, ''), COALESCE(post_down, ''),
-		 COALESCE(interface_role, ''), COALESCE(interface_mode, ''),
-		 overlay_provider_interface_id, COALESCE(overlay_routing_policy, '')
-		 FROM wireguard_interfaces WHERE id = $1`,
-		interfaceID,
-	).Scan(&agentID, &interfaceName, &privateKeyEncrypted,
+	err := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceForUpdateRow(r.Context(), interfaceID).Scan(
+		&agentID, &interfaceName, &privateKeyEncrypted,
 		&existingListenPort, &existingMTU, &existingFwMark,
 		&existingAddress, &existingDNS, &existingDescription,
 		&existingAutostart,
@@ -91,67 +84,59 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Merge missing scalar/slice fields from DB into req so partial PUTs do not
-	// collapse to Go-zero values when the config generator runs. Without this,
-	// an obfuscation-only PUT would re-render the conf with:
-	//   ListenPort = 0           → kernel falls back to ephemeral
-	//   Address    = []          → no Address line
-	//   InterfaceRole/Mode = ""  → buildWireGuardConfigWithRoleMode takes the
-	//                              legacy path, dropping overlay_clients PostUp
-	//                              (no table-100 route, no accept_local, generic
-	//                              0.0.0.0/0 MASQUERADE).
-	// Frontend already omits these fields on partial updates; we treat zero/
-	// nil here as "keep DB value", not "set to zero".
-	if req.ListenPort == 0 {
-		req.ListenPort = existingListenPort
-	}
-	if req.MTU == 0 {
-		req.MTU = existingMTU
-	}
-	if len(req.Address) == 0 && existingAddress != "" {
-		req.Address = strings.Split(existingAddress, ",")
-		for i := range req.Address {
-			req.Address[i] = strings.TrimSpace(req.Address[i])
-		}
-	}
-	if len(req.DNS) == 0 && existingDNS != "" {
-		req.DNS = strings.Split(existingDNS, ",")
-		for i := range req.DNS {
-			req.DNS[i] = strings.TrimSpace(req.DNS[i])
-		}
-	}
-	if req.InterfaceRole == "" {
-		req.InterfaceRole = existingRole
-	}
-	if req.InterfaceMode == "" {
-		req.InterfaceMode = existingMode
-	}
-	// Hook fields (PreUp / PostUp / PreDown / PostDown) and overlay-routing
-	// fields are likewise omitted from partial PUTs but absolutely must round-
-	// trip — the agent-push UPDATE further below writes them directly (no
-	// COALESCE) so an empty req would clobber the DB and leave the interface
-	// without its overlay_clients PostUp lines, breaking source-routing on
-	// next agent restart. Net-effect for AmneziaWG interfaces in particular
-	// was: post_up = NULL, overlay_provider_interface_id = NULL, edit modal
-	// showed empty even though wgShield1's vanilla-WG twin worked fine.
-	if req.PreUp == "" {
-		req.PreUp = existingPreUp
-	}
-	if req.PostUp == "" {
-		req.PostUp = existingPostUp
-	}
-	if req.PreDown == "" {
-		req.PreDown = existingPreDown
-	}
-	if req.PostDown == "" {
-		req.PostDown = existingPostDown
-	}
-	if req.OverlayRoutingPolicy == "" {
-		req.OverlayRoutingPolicy = existingRoutingPolicy
-	}
-	if req.OverlayProviderInterfaceID == nil && existingProviderID.Valid {
-		id := int(existingProviderID.Int64)
-		req.OverlayProviderInterfaceID = &id
-	}
+	// collapse to Go-zero values when the config generator runs. Without this an
+	// obfuscation-only PUT would re-render the conf with ListenPort=0 (ephemeral),
+	// no Address line, and InterfaceRole/Mode="" (legacy path drops overlay_clients
+	// PostUp / table-100 route). Hook + overlay fields MUST round-trip too — the
+	// agent-push UPDATE below writes them with no COALESCE, so an empty req would
+	// clobber the DB (the AmneziaWG post_up=NULL / overlay_provider=NULL regression).
+	// Frontend omits these on partial updates; zero/nil means "keep DB value".
+	// Rules + the Address/DNS split-trim-keep-empty live in
+	// services.MergeWGInterfaceUpdate. AgentID/InterfaceName were merged above
+	// (before the private-key decrypt) and stay inline.
+	merged := services.MergeWGInterfaceUpdate(
+		services.WGInterfaceUpdateFields{
+			ListenPort:                 req.ListenPort,
+			MTU:                        req.MTU,
+			Address:                    req.Address,
+			DNS:                        req.DNS,
+			InterfaceRole:              req.InterfaceRole,
+			InterfaceMode:              req.InterfaceMode,
+			PreUp:                      req.PreUp,
+			PostUp:                     req.PostUp,
+			PreDown:                    req.PreDown,
+			PostDown:                   req.PostDown,
+			OverlayRoutingPolicy:       req.OverlayRoutingPolicy,
+			OverlayProviderInterfaceID: req.OverlayProviderInterfaceID,
+		},
+		services.WGInterfaceExistingValues{
+			ListenPort:             existingListenPort,
+			MTU:                    existingMTU,
+			Address:                existingAddress,
+			DNS:                    existingDNS,
+			InterfaceRole:          existingRole,
+			InterfaceMode:          existingMode,
+			PreUp:                  existingPreUp,
+			PostUp:                 existingPostUp,
+			PreDown:                existingPreDown,
+			PostDown:               existingPostDown,
+			OverlayRoutingPolicy:   existingRoutingPolicy,
+			OverlayProviderIDValid: existingProviderID.Valid,
+			OverlayProviderID:      int(existingProviderID.Int64),
+		},
+	)
+	req.ListenPort = merged.ListenPort
+	req.MTU = merged.MTU
+	req.Address = merged.Address
+	req.DNS = merged.DNS
+	req.InterfaceRole = merged.InterfaceRole
+	req.InterfaceMode = merged.InterfaceMode
+	req.PreUp = merged.PreUp
+	req.PostUp = merged.PostUp
+	req.PreDown = merged.PreDown
+	req.PostDown = merged.PostDown
+	req.OverlayRoutingPolicy = merged.OverlayRoutingPolicy
+	req.OverlayProviderInterfaceID = merged.OverlayProviderInterfaceID
 
 	// Role+Mode validation. We only re-validate when the operator actually
 	// changes role / mode / listen_port — otherwise an UPDATE that touches
@@ -171,9 +156,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		listenPortChanged := listenPortForCheck != existingListenPort
 		if roleChanged || modeChanged || listenPortChanged {
 			var peerEndpointCount int
-			_ = g.dbManager.GetDB().QueryRowContext(r.Context(),
-				`SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND endpoint IS NOT NULL AND endpoint != ''`,
-				idInt).Scan(&peerEndpointCount)
+			_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).CountPeersWithEndpointRow(r.Context(), idInt).Scan(&peerEndpointCount)
 			role := entities.InterfaceRole(req.InterfaceRole)
 			mode := entities.InterfaceMode(req.InterfaceMode)
 			if err := entities.ValidateRoleModeCombination(role, mode, listenPortForCheck, peerEndpointCount > 0); err != nil {
@@ -218,9 +201,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// providing a link should not be allowed silently.
 	if req.InterfaceRole == "overlay_clients" && req.OverlayProviderInterfaceID == nil {
 		var existingOverlayProviderID sql.NullInt64
-		_ = g.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT overlay_provider_interface_id FROM wireguard_interfaces WHERE id = $1`,
-			idInt).Scan(&existingOverlayProviderID)
+		_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).GetOverlayProviderInterfaceIDRow(r.Context(), idInt).Scan(&existingOverlayProviderID)
 		if !existingOverlayProviderID.Valid {
 			respondWithError(w, http.StatusBadRequest,
 				"overlay_clients interfaces require overlay_provider_interface_id", nil)
@@ -283,21 +264,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 			obfuscationConfigParam = obfuscationConfigJSON
 		}
 
-		updateQuery := `
-			UPDATE wireguard_interfaces SET
-				description = $1, autostart = $2,
-				overlay_routing_policy = COALESCE(NULLIF($3, ''), overlay_routing_policy),
-				overlay_provider_interface_id = COALESCE($4, overlay_provider_interface_id),
-				interface_type = COALESCE(NULLIF($5, ''), interface_type),
-				interface_role = COALESCE(NULLIF($6, ''), interface_role),
-				interface_mode = COALESCE(NULLIF($7, ''), interface_mode),
-				address = $8, dns = $9,
-				obfuscation_enabled = $10,
-				obfuscation_config = $11::jsonb,
-				updated_at = NOW()
-			WHERE id = $12
-		`
-		_, dbErr := g.dbManager.GetDB().ExecContext(r.Context(), updateQuery,
+		dbErr := repository.NewWireGuardSQL(g.dbManager.GetDB()).UpdateInterfaceCrudPartial(r.Context(),
 			req.Description, req.Autostart,
 			req.OverlayRoutingPolicy, overlayProviderID,
 			req.InterfaceType, req.InterfaceRole, req.InterfaceMode,
@@ -449,32 +416,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		obfuscationConfigParam = obfuscationConfigJSON
 	}
 
-	updateQuery := `
-		UPDATE wireguard_interfaces SET
-			interface_type = COALESCE(NULLIF($1, ''), interface_type),
-			interface_role = COALESCE(NULLIF($2, ''), interface_role),
-			interface_mode = COALESCE(NULLIF($3, ''), interface_mode),
-			listen_port = CASE WHEN $4 > 0 THEN $4 ELSE listen_port END,
-			mtu = CASE WHEN $5 > 0 THEN $5 ELSE mtu END,
-			fw_mark = $6,
-			routing_table = COALESCE(NULLIF($7, ''), routing_table),
-			pre_up = $8,
-			post_up = $9,
-			pre_down = $10,
-			post_down = $11,
-			description = $12,
-			autostart = $13,
-			address = $15,
-			dns = $16,
-			overlay_routing_policy = COALESCE(NULLIF($17, ''), overlay_routing_policy),
-			overlay_provider_interface_id = COALESCE($18, overlay_provider_interface_id),
-			country_code = COALESCE(NULLIF($19, ''), country_code),
-			obfuscation_enabled = $20,
-			obfuscation_config = $21::jsonb,
-			updated_at = NOW()
-		WHERE id = $14
-	`
-	_, dbErr := g.dbManager.GetDB().ExecContext(r.Context(), updateQuery,
+	dbErr := repository.NewWireGuardSQL(g.dbManager.GetDB()).UpdateInterfaceCrudFull(r.Context(),
 		req.InterfaceType,        // $1
 		req.InterfaceRole,        // $2
 		req.InterfaceMode,        // $3
@@ -523,11 +465,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 // [Peer] blocks. Private keys (PresharedKey) are decrypted using the agent key manager.
 // This is called during interface updates to preserve existing peer configurations.
 func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID string) (string, error) {
-	rows, err := g.dbManager.GetDB().QueryContext(ctx, `
-		SELECT public_key, COALESCE(allowed_ips, ''), COALESCE(endpoint, ''),
-		       COALESCE(preshared_key_encrypted, ''), COALESCE(persistent_keepalive, 0)
-		FROM wireguard_peers WHERE interface_id = $1 ORDER BY id
-	`, interfaceID)
+	rows, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).ListPeerConfigsForInterfaceRows(ctx, interfaceID)
 	if err != nil {
 		return "", fmt.Errorf("query peers: %w", err)
 	}
@@ -586,10 +524,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 
 	// Get interface details
 	var agentID, interfaceName, interfaceRole string
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-		"SELECT agent_id, interface_name, COALESCE(interface_role, interface_type) FROM wireguard_interfaces WHERE id = $1",
-		interfaceID,
-	).Scan(&agentID, &interfaceName, &interfaceRole)
+	err := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceAgentNameRoleRow(r.Context(), interfaceID).Scan(&agentID, &interfaceName, &interfaceRole)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -606,10 +541,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 		logger.Info("Deleting overlay interface %s - stopping and cleaning up", interfaceName)
 
 		// Get all peers for this interface to clean up their namespaces
-		rows, err := g.dbManager.GetDB().QueryContext(r.Context(),
-			"SELECT id, network_namespace FROM wireguard_peers WHERE interface_id = $1 AND peer_type = 'overlay'",
-			interfaceID,
-		)
+		rows, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).ListOverlayPeerNamespacesRows(r.Context(), interfaceID)
 		if err == nil {
 			defer rows.Close()
 			for rows.Next() {
@@ -761,13 +693,14 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 
 deleteFromDB:
 	// Delete associated peers first
-	_, err = g.dbManager.GetDB().ExecContext(r.Context(), "DELETE FROM wireguard_peers WHERE interface_id = $1", interfaceID)
-	if err != nil {
+	ifIDInt, _ := strconv.Atoi(interfaceID)
+	wgRepo := repository.NewWireGuardSQL(g.dbManager.GetDB())
+	if err = wgRepo.DeletePeersByInterfaceID(r.Context(), ifIDInt); err != nil {
 		logger.Warning("Failed to delete peers for interface %s: %v", interfaceID, err)
 	}
 
 	// Delete from database
-	_, err = g.dbManager.GetDB().ExecContext(r.Context(), "DELETE FROM wireguard_interfaces WHERE id = $1", interfaceID)
+	err = wgRepo.DeleteInterface(r.Context(), ifIDInt)
 	if err != nil {
 		logger.Error("Failed to delete interface from database: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete interface from database", nil)

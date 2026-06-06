@@ -3,13 +3,15 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -354,14 +356,14 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Parse IP for database storage (use first IP from CIDR or single IP)
-	ipAddress := parseIPForStorage(req.IPAddress, isIP, isCIDR)
+	ipAddress := services.ParseIPForStorage(req.IPAddress, isIP, isCIDR)
 	if ipAddress == nil {
 		respondWithError(w, http.StatusBadRequest, "Failed to parse IP address", nil)
 		return
 	}
 
 	// Validate decision type and get username
-	req.DecisionType = normalizeDecisionType(req.DecisionType)
+	req.DecisionType = services.NormalizeDecisionType(req.DecisionType)
 	username := extractUsername(r)
 
 	// Calculate ban duration
@@ -487,12 +489,9 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 	}
 
 	// Recalculate active_bans with expired filter (exclude expired bans)
-	query := `SELECT COUNT(*) FROM crowdsec_decisions
-	          WHERE agent_id = $1
-	          AND is_active = true
-	          AND (expires_at IS NULL OR expires_at > NOW())`
 	var activeBansCount int
-	if err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, agentID).Scan(&activeBansCount); err != nil {
+	if err := repository.NewCrowdSecBroadcastSQL(g.dbManager.GetDB()).
+		CountActiveBansForAgentRow(r.Context(), agentID).Scan(&activeBansCount); err != nil {
 		logger.Error("Failed to count non-expired active bans for agent %s: %v", agentID, err)
 		// Continue with original stats.ActiveBans if query fails
 	} else {

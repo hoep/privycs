@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
@@ -91,54 +92,7 @@ func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Reques
 
 	// Query exit assignments
 	// NOTE: WireGuard exits are stored as wireguard_peers on interfaces with interface_role='overlay_providers'
-	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), `
-		SELECT
-			a.id, a.interface_id, a.interface_vpn_type, a.exit_id, a.exit_vpn_type,
-			a.priority, a.weight, a.enabled, a.notes, a.created_at, a.updated_at,
-			CASE
-				WHEN a.interface_vpn_type = 'wireguard' THEN wi.interface_name
-				WHEN a.interface_vpn_type = 'openvpn' THEN oi.interface_name
-				WHEN a.interface_vpn_type = 'ipsec' THEN ii.interface_name
-			END AS interface_name,
-			CASE
-				WHEN a.interface_vpn_type = 'wireguard' THEN wi.agent_id
-				WHEN a.interface_vpn_type = 'openvpn' THEN oi.agent_id
-				WHEN a.interface_vpn_type = 'ipsec' THEN ii.agent_id
-			END AS agent_id,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.peer_name
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.exit_name
-			END AS exit_name,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wp.provider_country_code, wp.country_code)
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.country_code
-			END AS country_code,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.endpoint
-				WHEN a.exit_vpn_type = 'openvpn' THEN CONCAT(oe.server_hostname, ':', oe.port)
-			END AS endpoint,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.health_status
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.health_status
-			END AS health_status,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.latency_ms
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.latency_ms
-			END AS latency_ms
-		FROM overlay_provider_interface_exits a
-		LEFT JOIN wireguard_interfaces wi ON a.interface_vpn_type = 'wireguard' AND a.interface_id = wi.id
-		LEFT JOIN openvpn_interfaces oi ON a.interface_vpn_type = 'openvpn' AND a.interface_id = oi.id
-		LEFT JOIN ipsec_interfaces ii ON a.interface_vpn_type = 'ipsec' AND a.interface_id = ii.id
-		LEFT JOIN wireguard_peers wp ON a.exit_vpn_type = 'wireguard' AND a.exit_id = wp.id::VARCHAR(36)
-		LEFT JOIN openvpn_overlay_exits oe ON a.exit_vpn_type = 'openvpn' AND a.exit_id = oe.id::VARCHAR(36)
-		WHERE a.interface_id = $1 AND a.interface_vpn_type = $2
-		  AND ($3 = false OR a.enabled = true)
-		  AND ($4 = false OR (
-		      (a.exit_vpn_type = 'wireguard' AND wp.health_status = 'healthy') OR
-		      (a.exit_vpn_type = 'openvpn' AND oe.health_status = 'healthy')
-		  ))
-		ORDER BY a.priority ASC, a.weight DESC
-	`, interfaceID, interfaceVPNType, onlyEnabled, onlyHealthy)
+	rows, err := repository.NewOverlayRoutingSQL(g.dbManager.GetDB()).ListExitAssignmentsRows(r.Context(), interfaceID, interfaceVPNType, onlyEnabled, onlyHealthy)
 
 	if err != nil {
 		logger.Error("Failed to get exit assignments: %v", err)
@@ -237,19 +191,15 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Verify interface exists (both overlay_providers and overlay_clients can have exits assigned)
-	var interfaceExists bool
+	overlayRepo := repository.NewOverlayRoutingSQL(g.dbManager.GetDB())
 	if req.InterfaceVPNType == "wireguard" {
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT EXISTS(SELECT 1 FROM wireguard_interfaces WHERE id = $1 AND interface_role IN ('overlay_providers', 'overlay_clients'))
-		`, req.InterfaceID).Scan(&interfaceExists)
+		interfaceExists, err := overlayRepo.WGOverlayInterfaceExists(r.Context(), req.InterfaceID)
 		if err != nil || !interfaceExists {
 			respondWithError(w, http.StatusNotFound, "WireGuard overlay interface not found", nil)
 			return
 		}
 	} else {
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT EXISTS(SELECT 1 FROM openvpn_interfaces WHERE id = $1 AND interface_role IN ('overlay_providers', 'overlay_clients'))
-		`, req.InterfaceID).Scan(&interfaceExists)
+		interfaceExists, err := overlayRepo.OpenVPNOverlayInterfaceExists(r.Context(), req.InterfaceID)
 		if err != nil || !interfaceExists {
 			respondWithError(w, http.StatusNotFound, "OpenVPN overlay interface not found", nil)
 			return
@@ -258,24 +208,14 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 
 	// Verify exit exists
 	// NOTE: WireGuard exits are wireguard_peers on interfaces with interface_role='overlay_providers'
-	var exitExists bool
 	if req.ExitVPNType == "wireguard" {
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT EXISTS(
-				SELECT 1 FROM wireguard_peers p
-				JOIN wireguard_interfaces i ON p.interface_id = i.id
-				WHERE p.id::VARCHAR(36) = $1
-				  AND i.interface_role = 'overlay_providers'
-			)
-		`, req.ExitID).Scan(&exitExists)
+		exitExists, err := overlayRepo.WGOverlayExitExists(r.Context(), req.ExitID)
 		if err != nil || !exitExists {
 			respondWithError(w, http.StatusNotFound, "WireGuard exit (wireguard_peer on overlay_providers interface) not found", nil)
 			return
 		}
 	} else {
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT EXISTS(SELECT 1 FROM openvpn_overlay_exits WHERE id::VARCHAR(36) = $1)
-		`, req.ExitID).Scan(&exitExists)
+		exitExists, err := overlayRepo.OpenVPNOverlayExitExists(r.Context(), req.ExitID)
 		if err != nil || !exitExists {
 			respondWithError(w, http.StatusNotFound, "OpenVPN exit (openvpn_overlay_exits) not found", nil)
 			return
@@ -291,12 +231,8 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 
 	// Insert assignment
 	var assignmentID int
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-		INSERT INTO overlay_provider_interface_exits
-		(interface_id, interface_vpn_type, exit_id, exit_vpn_type, priority, weight, enabled, notes, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		RETURNING id
-	`, req.InterfaceID, req.InterfaceVPNType, req.ExitID, req.ExitVPNType,
+	err := overlayRepo.InsertExitAssignmentRow(r.Context(),
+		req.InterfaceID, req.InterfaceVPNType, req.ExitID, req.ExitVPNType,
 		req.Priority, req.Weight, enabled, req.Notes, createdBy).Scan(&assignmentID)
 
 	if err != nil {
@@ -338,10 +274,8 @@ func (g *Gateway) HandleUpdateExitAssignment(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Check assignment exists
-	var exists bool
-	err = g.dbManager.GetDB().QueryRowContext(r.Context(), `
-		SELECT EXISTS(SELECT 1 FROM overlay_provider_interface_exits WHERE id = $1)
-	`, id).Scan(&exists)
+	overlayRepo := repository.NewOverlayRoutingSQL(g.dbManager.GetDB())
+	exists, err := overlayRepo.ExitAssignmentExists(r.Context(), id)
 	if err != nil || !exists {
 		respondWithError(w, http.StatusNotFound, "Assignment not found", nil)
 		return
@@ -368,14 +302,8 @@ func (g *Gateway) HandleUpdateExitAssignment(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Execute update
-	_, err = g.dbManager.GetDB().ExecContext(r.Context(), `
-		UPDATE overlay_provider_interface_exits
-		SET priority = COALESCE($1, priority),
-		    weight = COALESCE($2, weight),
-		    enabled = COALESCE($3, enabled),
-		    notes = COALESCE($4, notes)
-		WHERE id = $5
-	`, exitAssignmentNullIfZero(req.Priority), exitAssignmentNullIfZero(req.Weight), req.Enabled, exitAssignmentNullIfEmpty(req.Notes), id)
+	err = overlayRepo.UpdateExitAssignment(r.Context(),
+		exitAssignmentNullIfZero(req.Priority), exitAssignmentNullIfZero(req.Weight), req.Enabled, exitAssignmentNullIfEmpty(req.Notes), id)
 
 	if err != nil {
 		logger.Error("Failed to update exit assignment: %v", err)
@@ -402,16 +330,13 @@ func (g *Gateway) HandleDeleteExitAssignment(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	result, err := g.dbManager.GetDB().ExecContext(r.Context(), `
-		DELETE FROM overlay_provider_interface_exits WHERE id = $1
-	`, id)
+	rowsAffected, err := repository.NewOverlayRoutingSQL(g.dbManager.GetDB()).DeleteExitAssignment(r.Context(), id)
 	if err != nil {
 		logger.Error("Failed to delete exit assignment: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete exit assignment", nil)
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
 		respondWithError(w, http.StatusNotFound, "Assignment not found", nil)
 		return
@@ -442,23 +367,7 @@ func (g *Gateway) HandleGetInterfacesForExit(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), `
-		SELECT
-			a.id, a.interface_id, a.interface_vpn_type, a.priority, a.weight, a.enabled,
-			CASE
-				WHEN a.interface_vpn_type = 'wireguard' THEN wi.interface_name
-				WHEN a.interface_vpn_type = 'openvpn' THEN oi.interface_name
-			END AS interface_name,
-			CASE
-				WHEN a.interface_vpn_type = 'wireguard' THEN wi.agent_id
-				WHEN a.interface_vpn_type = 'openvpn' THEN oi.agent_id
-			END AS agent_id
-		FROM overlay_provider_interface_exits a
-		LEFT JOIN wireguard_interfaces wi ON a.interface_vpn_type = 'wireguard' AND a.interface_id = wi.id
-		LEFT JOIN openvpn_interfaces oi ON a.interface_vpn_type = 'openvpn' AND a.interface_id = oi.id
-		WHERE a.exit_id = $1 AND a.exit_vpn_type = $2
-		ORDER BY a.interface_vpn_type, interface_name
-	`, exitID, exitVPNType)
+	rows, err := repository.NewOverlayRoutingSQL(g.dbManager.GetDB()).ListInterfacesForExitRows(r.Context(), exitID, exitVPNType)
 
 	if err != nil {
 		logger.Error("Failed to get interfaces for exit: %v", err)
@@ -533,22 +442,7 @@ func (g *Gateway) HandleGetAvailableExits(w http.ResponseWriter, r *http.Request
 	// Query WireGuard exits
 	// NOTE: WireGuard exits are wireguard_peers on interfaces with interface_role='overlay_providers'
 	if vpnType == "all" || vpnType == "wireguard" {
-		wgQuery := `
-			SELECT p.id::VARCHAR(36), p.peer_name,
-			       COALESCE(p.provider_country_code, p.country_code) AS country_code,
-			       p.provider_city AS city, p.endpoint,
-			       p.health_status, p.latency_ms::INTEGER, p.interface_id
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			WHERE i.interface_role = 'overlay_providers'
-		`
-		var wgArgs []interface{}
-		if agentID != "" {
-			wgQuery += " AND i.agent_id = $1"
-			wgArgs = append(wgArgs, agentID)
-		}
-		wgQuery += " ORDER BY p.peer_name"
-		rows, err := g.dbManager.GetDB().QueryContext(r.Context(), wgQuery, wgArgs...)
+		rows, err := repository.NewOverlayRoutingSQL(g.dbManager.GetDB()).ListAvailableWGExitsRows(r.Context(), agentID)
 		if err != nil {
 			logger.Error("Failed to query WireGuard exits: %v", err)
 		} else {
@@ -594,19 +488,7 @@ func (g *Gateway) HandleGetAvailableExits(w http.ResponseWriter, r *http.Request
 
 	// Query OpenVPN exits
 	if vpnType == "all" || vpnType == "openvpn" {
-		ovpnQuery := `
-			SELECT e.id::VARCHAR(36), e.exit_name, e.country_code, e.city,
-			       CONCAT(e.server_hostname, ':', e.port) AS endpoint,
-			       e.health_status, e.latency_ms, e.interface_id
-			FROM openvpn_overlay_exits e
-		`
-		var ovpnArgs []interface{}
-		if agentID != "" {
-			ovpnQuery += " JOIN openvpn_overlay_providers p ON e.provider_id = p.id WHERE p.agent_id = $1"
-			ovpnArgs = append(ovpnArgs, agentID)
-		}
-		ovpnQuery += " ORDER BY e.exit_name"
-		rows, err := g.dbManager.GetDB().QueryContext(r.Context(), ovpnQuery, ovpnArgs...)
+		rows, err := repository.NewOverlayRoutingSQL(g.dbManager.GetDB()).ListAvailableOpenVPNExitsRows(r.Context(), agentID)
 		if err == nil {
 			defer rows.Close()
 			for rows.Next() {

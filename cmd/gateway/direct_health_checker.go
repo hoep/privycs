@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"database/sql"
-	"github.com/hoep/privycs/pkg/logger"
 	"os/exec"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // DirectHealthChecker performs REAL connectivity tests through namespaces
@@ -377,23 +379,7 @@ func containsString(s, substr string) bool {
 // getWireGuardExits retrieves all WireGuard overlay exits with namespaces
 // Also fetches last_handshake to determine actual tunnel connection status
 func (dhc *DirectHealthChecker) getWireGuardExits(ctx context.Context) ([]ExitHealth, error) {
-	query := `
-		SELECT
-			wp.id,
-			COALESCE(wp.peer_name, '') as peer_name,
-			COALESCE(wp.network_namespace, '') as namespace,
-			COALESCE(wp.health_status, 'unknown') as health_status,
-			wp.is_connected,
-			wp.last_handshake
-		FROM wireguard_peers wp
-		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wi.interface_role = 'overlay_providers'
-		  AND wp.network_namespace IS NOT NULL
-		  AND wp.network_namespace != ''
-		ORDER BY wp.peer_name
-	`
-
-	rows, err := dhc.db.QueryContext(ctx, query)
+	rows, err := repository.NewHealthCheckSQL(dhc.db).ListWireGuardExitsRows(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -419,20 +405,7 @@ func (dhc *DirectHealthChecker) getWireGuardExits(ctx context.Context) ([]ExitHe
 
 // getOpenVPNExits retrieves all OpenVPN overlay exits with namespaces
 func (dhc *DirectHealthChecker) getOpenVPNExits(ctx context.Context) ([]ExitHealth, error) {
-	query := `
-		SELECT
-			id,
-			COALESCE(exit_name, '') as peer_name,
-			COALESCE(network_namespace, '') as namespace,
-			COALESCE(health_status, 'unknown') as health_status,
-			is_active
-		FROM openvpn_overlay_exits
-		WHERE network_namespace IS NOT NULL
-		  AND network_namespace != ''
-		ORDER BY exit_name
-	`
-
-	rows, err := dhc.db.QueryContext(ctx, query)
+	rows, err := repository.NewHealthCheckSQL(dhc.db).ListOpenVPNExitsRows(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -454,20 +427,7 @@ func (dhc *DirectHealthChecker) getOpenVPNExits(ctx context.Context) ([]ExitHeal
 
 // getIPSecExits retrieves all IPSec overlay exits with namespaces
 func (dhc *DirectHealthChecker) getIPSecExits(ctx context.Context) ([]ExitHealth, error) {
-	query := `
-		SELECT
-			id,
-			COALESCE(exit_name, '') as peer_name,
-			COALESCE(network_namespace, '') as namespace,
-			COALESCE(health_status, 'unknown') as health_status,
-			is_active
-		FROM ipsec_overlay_exits
-		WHERE network_namespace IS NOT NULL
-		  AND network_namespace != ''
-		ORDER BY exit_name
-	`
-
-	rows, err := dhc.db.QueryContext(ctx, query)
+	rows, err := repository.NewHealthCheckSQL(dhc.db).ListIPSecExitsRows(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -489,45 +449,19 @@ func (dhc *DirectHealthChecker) getIPSecExits(ctx context.Context) ([]ExitHealth
 
 // updateExitHealth updates the health status in database
 func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus string, isConnected bool) {
-	var query string
 	var err error
+	repo := repository.NewHealthCheckSQL(dhc.db)
 
 	switch exit.ExitType {
 	case "wireguard":
-		// Note: is_active is an admin toggle, not modified by health checks
-		// Only update is_connected and health_status based on actual connectivity
-		query = `
-			UPDATE wireguard_peers
-			SET health_status = $1,
-			    is_connected = $2,
-			    last_health_check = NOW(),
-			    updated_at = NOW()
-			WHERE id = $3
-		`
-		_, err = dhc.db.ExecContext(context.Background(), query, newStatus, isConnected, exit.ID)
+		// Note: is_active is an admin toggle, not modified by health checks.
+		// Only update is_connected and health_status based on connectivity.
+		err = repo.UpdateWireGuardExitHealth(context.Background(), newStatus, isConnected, exit.ID)
 	case "ipsec":
-		// Note: is_active is an admin toggle, not modified by health checks
-		// Only update health_status based on actual connectivity
-		query = `
-			UPDATE ipsec_overlay_exits
-			SET health_status = $1,
-			    last_health_check = NOW(),
-			    updated_at = NOW()
-			WHERE id = $2
-		`
-		_, err = dhc.db.ExecContext(context.Background(), query, newStatus, exit.ID)
+		err = repo.UpdateIPSecExitHealth(context.Background(), newStatus, exit.ID)
 	default:
 		// OpenVPN and other types
-		// Note: is_active is an admin toggle, not modified by health checks
-		// Only update health_status based on actual connectivity
-		query = `
-			UPDATE openvpn_overlay_exits
-			SET health_status = $1,
-			    last_health_check = NOW(),
-			    updated_at = NOW()
-			WHERE id = $2
-		`
-		_, err = dhc.db.ExecContext(context.Background(), query, newStatus, exit.ID)
+		err = repo.UpdateOpenVPNExitHealth(context.Background(), newStatus, exit.ID)
 	}
 
 	if err != nil {
@@ -539,37 +473,10 @@ func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus stri
 
 // GetHealthStats returns current health statistics for all protocols
 func (dhc *DirectHealthChecker) GetHealthStats() (wgHealthy, wgOffline, ovpnHealthy, ovpnOffline, ipsecHealthy, ipsecOffline int) {
-	// WireGuard stats
-	wgQuery := `
-		SELECT
-			COUNT(*) FILTER (WHERE health_status = 'healthy') as healthy,
-			COUNT(*) FILTER (WHERE health_status = 'offline' OR health_status = 'unhealthy') as offline
-		FROM wireguard_peers wp
-		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wi.interface_role = 'overlay_providers'
-		  AND wp.network_namespace IS NOT NULL
-	`
-	_ = dhc.db.QueryRowContext(context.Background(), wgQuery).Scan(&wgHealthy, &wgOffline)
-
-	// OpenVPN stats
-	ovpnQuery := `
-		SELECT
-			COUNT(*) FILTER (WHERE health_status = 'healthy') as healthy,
-			COUNT(*) FILTER (WHERE health_status = 'offline' OR health_status = 'unhealthy') as offline
-		FROM openvpn_overlay_exits
-		WHERE network_namespace IS NOT NULL
-	`
-	_ = dhc.db.QueryRowContext(context.Background(), ovpnQuery).Scan(&ovpnHealthy, &ovpnOffline)
-
-	// IPSec stats
-	ipsecQuery := `
-		SELECT
-			COUNT(*) FILTER (WHERE health_status = 'healthy') as healthy,
-			COUNT(*) FILTER (WHERE health_status = 'offline' OR health_status = 'unhealthy') as offline
-		FROM ipsec_overlay_exits
-		WHERE network_namespace IS NOT NULL
-	`
-	_ = dhc.db.QueryRowContext(context.Background(), ipsecQuery).Scan(&ipsecHealthy, &ipsecOffline)
+	repo := repository.NewHealthCheckSQL(dhc.db)
+	_ = repo.GetWireGuardHealthStatsRow(context.Background()).Scan(&wgHealthy, &wgOffline)
+	_ = repo.GetOpenVPNHealthStatsRow(context.Background()).Scan(&ovpnHealthy, &ovpnOffline)
+	_ = repo.GetIPSecHealthStatsRow(context.Background()).Scan(&ipsecHealthy, &ipsecOffline)
 
 	return
 }

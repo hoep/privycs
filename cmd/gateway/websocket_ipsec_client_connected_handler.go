@@ -8,8 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
-	"github.com/lib/pq"
 )
 
 // loadIPSecConnectionPushDNS returns the pushed-DNS list (from the parent
@@ -18,18 +19,12 @@ import (
 // list (nil) is fine — the agent silently skips pinning. Errors are logged
 // at debug level and yield nil so a failed lookup never blocks routing setup.
 func (g *Gateway) loadIPSecConnectionPushDNS(ctx context.Context, connectionID int) []string {
-	var dns pq.StringArray
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT COALESCE(ii.push_dns, '{}')
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1
-	`, connectionID).Scan(&dns)
+	dns, err := repository.NewIPSecSQL(g.dbManager.GetDB()).LoadConnectionPushDNS(ctx, connectionID)
 	if err != nil {
 		logger.Debug("loadIPSecConnectionPushDNS: lookup for connection %d failed: %v", connectionID, err)
 		return nil
 	}
-	return []string(dns)
+	return dns
 }
 
 // ============================================================================
@@ -91,15 +86,12 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 	var connectionID, interfaceID int
 	var interfaceRole string
 
+	ipsecRepo := repository.NewIPSecSQL(db)
+
 	// Strategy 1: Match by interface_name + remote_id (most precise)
-	err := db.QueryRowContext(ctx, `
-		SELECT ic.id, ic.interface_id, ii.interface_role
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ii.interface_name = $1 AND ii.agent_id = $2
-		  AND ic.remote_id = $3
-		LIMIT 1
-	`, interfaceLookupName, agent.ID, remoteID).Scan(&connectionID, &interfaceID, &interfaceRole)
+	err := ipsecRepo.FindConnectionByRemoteIDRow(ctx, interfaceLookupName, agent.ID, remoteID).Scan(
+		&connectionID, &interfaceID, &interfaceRole,
+	)
 
 	if err == sql.ErrNoRows && remoteID != "" {
 		// Strategy 2: Match by interface_name + connection_name containing remote_id prefix
@@ -108,14 +100,9 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		if atIdx := strings.Index(remoteID, "@"); atIdx > 0 {
 			remoteUser = remoteID[:atIdx]
 		}
-		err = db.QueryRowContext(ctx, `
-			SELECT ic.id, ic.interface_id, ii.interface_role
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ii.interface_name = $1 AND ii.agent_id = $2
-			  AND LOWER(ic.connection_name) = LOWER($3)
-			LIMIT 1
-		`, interfaceLookupName, agent.ID, remoteUser).Scan(&connectionID, &interfaceID, &interfaceRole)
+		err = ipsecRepo.FindConnectionByConnectionNameRow(ctx, interfaceLookupName, agent.ID, remoteUser).Scan(
+			&connectionID, &interfaceID, &interfaceRole,
+		)
 	}
 
 	if err == sql.ErrNoRows && remoteID != "" {
@@ -126,29 +113,19 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		// But the DB stores the email SAN as remote_id, e.g.:
 		//   "workstation-shielded@privycs.com"
 		// Extract the CN from the DN and match via the certificate table.
-		cn := extractCNFromDN(remoteID)
+		cn := services.ExtractCNFromDN(remoteID)
 		if cn != "" {
-			err = db.QueryRowContext(ctx, `
-				SELECT ic.id, ic.interface_id, ii.interface_role
-				FROM ipsec_connections ic
-				JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-				JOIN ipsec_certificates cert ON ic.remote_cert_id = cert.id
-				WHERE ii.interface_name = $1 AND ii.agent_id = $2
-				  AND cert.common_name = $3
-				LIMIT 1
-			`, interfaceLookupName, agent.ID, cn).Scan(&connectionID, &interfaceID, &interfaceRole)
+			err = ipsecRepo.FindConnectionByCertCNRow(ctx, interfaceLookupName, agent.ID, cn).Scan(
+				&connectionID, &interfaceID, &interfaceRole,
+			)
 		}
 	}
 
 	if err == sql.ErrNoRows {
 		// Strategy 3: Match any connection on this interface (single-client case)
-		err = db.QueryRowContext(ctx, `
-			SELECT ic.id, ic.interface_id, ii.interface_role
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ii.interface_name = $1 AND ii.agent_id = $2
-			LIMIT 1
-		`, interfaceLookupName, agent.ID).Scan(&connectionID, &interfaceID, &interfaceRole)
+		err = ipsecRepo.FindAnyConnectionOnInterfaceRow(ctx, interfaceLookupName, agent.ID).Scan(
+			&connectionID, &interfaceID, &interfaceRole,
+		)
 	}
 
 	if err != nil {
@@ -191,8 +168,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 
 	// Step 2: Read old VIP from DB before updating. If VIP changed (e.g., from rekey
 	// or pool reassignment), we need to clean up old routing rules for the previous VIP.
-	var oldVIP sql.NullString
-	_ = db.QueryRowContext(ctx, `SELECT virtual_ip FROM ipsec_connections WHERE id = $1`, connectionID).Scan(&oldVIP)
+	oldVIP, _ := repository.NewIPSecSQL(db).GetConnectionVirtualIP(ctx, connectionID)
 	vipChanged := oldVIP.Valid && oldVIP.String != "" && oldVIP.String != clientVirtualIP
 	if vipChanged {
 		logger.Info("IPSec connection %d VIP changed: %s -> %s, will clean up old routing", connectionID, oldVIP.String, clientVirtualIP)
@@ -206,12 +182,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 	// SYMMETRIC v4+v6: also match and clear v6, since pruneOrphanBypassRules
 	// reads BOTH columns when building the valid-VIP set — stale v6 left
 	// behind keeps an otherwise-orphan bypass rule alive across pool reuse.
-	staleResult, staleErr := db.ExecContext(ctx, `
-		UPDATE ipsec_connections
-		SET virtual_ip = NULL, virtual_ip_ipv6 = NULL, is_connected = false, updated_at = NOW()
-		WHERE id != $3 AND is_connected = true
-		  AND ((virtual_ip = $1 AND $1 <> '') OR (virtual_ip_ipv6 = $2 AND $2 <> ''))
-	`, clientVirtualIP, clientVirtualIPv6, connectionID)
+	staleResult, staleErr := ipsecRepo.ClearStaleVIPs(ctx, clientVirtualIP, clientVirtualIPv6, connectionID)
 	if staleErr == nil {
 		if staleRows, _ := staleResult.RowsAffected(); staleRows > 0 {
 			logger.Warning("Cleared stale VIPs (v4=%s, v6=%s) from %d other connection(s) (VIP uniqueness enforcement)", clientVirtualIP, clientVirtualIPv6, staleRows)
@@ -235,17 +206,9 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		v6Param = nil
 	}
 	if remoteAddress != "" {
-		_, err = db.ExecContext(ctx, `
-			UPDATE ipsec_connections
-			SET virtual_ip = $1, virtual_ip_ipv6 = $2, remote_address = $3, is_connected = true, connected_since = NOW(), updated_at = NOW()
-			WHERE id = $4
-		`, clientVirtualIP, v6Param, remoteAddress, connectionID)
+		err = ipsecRepo.SetConnectionConnected(ctx, connectionID, clientVirtualIP, v6Param, remoteAddress)
 	} else {
-		_, err = db.ExecContext(ctx, `
-			UPDATE ipsec_connections
-			SET virtual_ip = $1, virtual_ip_ipv6 = $2, is_connected = true, connected_since = NOW(), updated_at = NOW()
-			WHERE id = $3
-		`, clientVirtualIP, v6Param, connectionID)
+		err = ipsecRepo.SetConnectionConnectedNoAddr(ctx, connectionID, clientVirtualIP, v6Param)
 	}
 
 	if err != nil {
@@ -332,15 +295,12 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 	var connectionID int
 	var storedVIP sql.NullString
 
+	ipsecRepo := repository.NewIPSecSQL(db)
+
 	// Strategy 1: Match by interface_name + remote_id (most precise)
-	err := db.QueryRowContext(ctx, `
-		SELECT ic.id, ic.virtual_ip
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ii.interface_name = $1 AND ii.agent_id = $2
-		  AND ic.remote_id = $3
-		LIMIT 1
-	`, interfaceLookupName, agent.ID, remoteID).Scan(&connectionID, &storedVIP)
+	err := ipsecRepo.FindConnectionForDisconnectByRemoteIDRow(ctx, interfaceLookupName, agent.ID, remoteID).Scan(
+		&connectionID, &storedVIP,
+	)
 
 	if err == sql.ErrNoRows && remoteID != "" {
 		// Strategy 2: Match by connection_name containing remote_id prefix
@@ -348,42 +308,27 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 		if atIdx := strings.Index(remoteID, "@"); atIdx > 0 {
 			remoteUser = remoteID[:atIdx]
 		}
-		err = db.QueryRowContext(ctx, `
-			SELECT ic.id, ic.virtual_ip
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ii.interface_name = $1 AND ii.agent_id = $2
-			  AND LOWER(ic.connection_name) = LOWER($3)
-			LIMIT 1
-		`, interfaceLookupName, agent.ID, remoteUser).Scan(&connectionID, &storedVIP)
+		err = ipsecRepo.FindConnectionForDisconnectByConnectionNameRow(ctx, interfaceLookupName, agent.ID, remoteUser).Scan(
+			&connectionID, &storedVIP,
+		)
 	}
 
 	if err == sql.ErrNoRows && remoteID != "" {
 		// Strategy 2b: Match by certificate CN extracted from DN.
 		// See connect handler for full explanation.
-		cn := extractCNFromDN(remoteID)
+		cn := services.ExtractCNFromDN(remoteID)
 		if cn != "" {
-			err = db.QueryRowContext(ctx, `
-				SELECT ic.id, ic.virtual_ip
-				FROM ipsec_connections ic
-				JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-				JOIN ipsec_certificates cert ON ic.remote_cert_id = cert.id
-				WHERE ii.interface_name = $1 AND ii.agent_id = $2
-				  AND cert.common_name = $3
-				LIMIT 1
-			`, interfaceLookupName, agent.ID, cn).Scan(&connectionID, &storedVIP)
+			err = ipsecRepo.FindConnectionForDisconnectByCertCNRow(ctx, interfaceLookupName, agent.ID, cn).Scan(
+				&connectionID, &storedVIP,
+			)
 		}
 	}
 
 	if err == sql.ErrNoRows {
 		// Strategy 3: Match any connection on this interface (single-client case)
-		err = db.QueryRowContext(ctx, `
-			SELECT ic.id, ic.virtual_ip
-			FROM ipsec_connections ic
-			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-			WHERE ii.interface_name = $1 AND ii.agent_id = $2
-			LIMIT 1
-		`, interfaceLookupName, agent.ID).Scan(&connectionID, &storedVIP)
+		err = ipsecRepo.FindAnyConnectionForDisconnectOnInterfaceRow(ctx, interfaceLookupName, agent.ID).Scan(
+			&connectionID, &storedVIP,
+		)
 	}
 
 	if err != nil {
@@ -408,11 +353,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 
 	// Step 2: Update DB - mark as disconnected immediately (UI accuracy),
 	// but KEEP virtual_ip intact so reconnect handler can detect routing-still-intact.
-	_, err = db.ExecContext(ctx, `
-		UPDATE ipsec_connections
-		SET is_connected = false, connected_since = NULL, updated_at = NOW()
-		WHERE id = $1
-	`, connectionID)
+	err = ipsecRepo.MarkConnectionDisconnected(ctx, connectionID)
 
 	if err != nil {
 		logger.Error("Failed to update IPSec connection %d on disconnect: %v", connectionID, err)
@@ -459,11 +400,8 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 			// across pool reuse while v4 rules get pruned — observable
 			// as "v4 internal-bypass breaks after disconnect, v6 still
 			// works against a stale destination".
-			_, dbErr := g.dbManager.GetDB().ExecContext(cleanupCtx, `
-			UPDATE ipsec_connections
-			SET virtual_ip = NULL, virtual_ip_ipv6 = NULL, updated_at = NOW()
-			WHERE id = $1 AND is_connected = false
-		`, capturedConnID)
+			dbErr := repository.NewIPSecSQL(g.dbManager.GetDB()).
+				ClearConnectionVirtualIPs(cleanupCtx, capturedConnID)
 			if dbErr != nil {
 				logger.Error("Failed to clear virtual_ip for connection %d after grace period: %v", capturedConnID, dbErr)
 			}
@@ -504,12 +442,9 @@ func (g *Gateway) processIPSecAutoRouting(ctx context.Context, agentID string, c
 	var ipsecOverlayExitID sql.NullInt64    // IPSec exit
 	var enabled bool
 
-	err := db.QueryRowContext(ctx, `
-		SELECT id, routing_policy, routing_provider_peer_id, openvpn_exit_id, ipsec_overlay_exit_id, enabled
-		FROM peer_routing_rules
-		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec' AND enabled = true
-		LIMIT 1
-	`, connectionID).Scan(&ruleID, &routingPolicy, &routingProviderPeerID, &openvpnExitID, &ipsecOverlayExitID, &enabled)
+	err := repository.NewIPSecSQL(db).GetRoutingRuleForConnectionRow(ctx, connectionID).Scan(
+		&ruleID, &routingPolicy, &routingProviderPeerID, &openvpnExitID, &ipsecOverlayExitID, &enabled,
+	)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -557,11 +492,9 @@ func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID
 	var networkNamespace sql.NullString
 	var overlayVethSubnet sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT peer_name, network_namespace, overlay_veth_subnet::text
-		FROM wireguard_peers
-		WHERE id = $1
-	`, exitPeerID).Scan(&peerName, &networkNamespace, &overlayVethSubnet)
+	err := repository.NewWireGuardSQL(db).GetExitPeerDetailsRow(ctx, exitPeerID).Scan(
+		&peerName, &networkNamespace, &overlayVethSubnet,
+	)
 
 	if err != nil {
 		logger.Error("Failed to query WireGuard exit peer %d: %v", exitPeerID, err)
@@ -639,11 +572,9 @@ func (g *Gateway) setupIPSecRoutingViaIPSecExit(ctx context.Context, agentID str
 	var exitName string
 	var networkNamespace sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT exit_name, network_namespace
-		FROM ipsec_overlay_exits
-		WHERE id = $1
-	`, exitID).Scan(&exitName, &networkNamespace)
+	err := repository.NewIPSecSQL(db).GetIPSecExitDetailsRow(ctx, exitID).Scan(
+		&exitName, &networkNamespace,
+	)
 
 	if err != nil {
 		logger.Error("Failed to query IPSec exit %d: %v", exitID, err)
@@ -701,11 +632,9 @@ func (g *Gateway) setupIPSecRoutingViaOpenVPNExit(ctx context.Context, agentID s
 	var networkNamespace sql.NullString
 	var vethSubnet sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT exit_name, network_namespace, veth_subnet
-		FROM openvpn_overlay_exits
-		WHERE id = $1
-	`, exitID).Scan(&exitName, &networkNamespace, &vethSubnet)
+	err := repository.NewOpenVPNSQL(db).GetOverlayExitDetailsRow(ctx, exitID).Scan(
+		&exitName, &networkNamespace, &vethSubnet,
+	)
 
 	if err != nil {
 		logger.Error("Failed to query OpenVPN exit %d: %v", exitID, err)
@@ -797,12 +726,9 @@ func (g *Gateway) applyDynamicIPSecRouting(ctx context.Context, agentID string, 
 	// Get the IPSec interface's overlay_provider_interface_id (WireGuard provider)
 	var providerInterfaceID int
 	var clientInterfaceID int
-	err := db.QueryRowContext(ctx, `
-		SELECT ic.interface_id, ii.overlay_provider_interface_id
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
-	`, connectionID).Scan(&clientInterfaceID, &providerInterfaceID)
+	err := repository.NewIPSecSQL(db).GetConnectionInterfaceAndProviderRow(ctx, connectionID).Scan(
+		&clientInterfaceID, &providerInterfaceID,
+	)
 
 	if err != nil {
 		logger.Error("Failed to get IPSec overlay provider for dynamic routing (connection=%d): %v", connectionID, err)
@@ -827,20 +753,13 @@ func (g *Gateway) applyDynamicIPSecRouting(ctx context.Context, agentID string, 
 		exitProtocol = "wireguard"
 	}
 
+	ipsecRepo := repository.NewIPSecSQL(db)
 	if exitProtocol == "openvpn" {
-		_, _ = db.ExecContext(ctx, `
-			UPDATE peer_routing_rules
-			SET openvpn_exit_id = $1, routing_provider_peer_id = NULL, exit_protocol = 'openvpn', updated_at = NOW()
-			WHERE id = $2
-		`, exit.ExitPeerID, ruleID)
+		_ = ipsecRepo.SetRoutingRuleOpenVPNExit(ctx, exit.ExitPeerID, ruleID)
 		g.setupIPSecRoutingViaOpenVPNExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, exit.ExitPeerID, connectionName)
 	} else {
 		// Default to WireGuard exit
-		_, _ = db.ExecContext(ctx, `
-			UPDATE peer_routing_rules
-			SET routing_provider_peer_id = $1, openvpn_exit_id = NULL, exit_protocol = 'wireguard', updated_at = NOW()
-			WHERE id = $2
-		`, exit.ExitPeerID, ruleID)
+		_ = ipsecRepo.SetRoutingRuleWireGuardExit(ctx, exit.ExitPeerID, ruleID)
 		g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, exit.ExitPeerID, connectionName)
 	}
 }
@@ -882,40 +801,15 @@ func (g *Gateway) broadcastIPSecClientDisconnected(connectionID int, connectionN
 
 // logIPSecAutoRoutingEvent logs an IPSec auto-routing event to the database
 func (g *Gateway) logIPSecAutoRoutingEvent(ctx context.Context, agentID string, connectionID, exitID int, exitProtocol, routingPolicy string) {
-	_, err := g.dbManager.GetDB().ExecContext(ctx, `
-		INSERT INTO routing_events (
-			agent_id, event_type, peer_id, exit_peer_id,
-			routing_policy, trigger_type, success, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
-	`, agentID,
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).InsertRoutingEvent(
+		ctx, agentID,
 		fmt.Sprintf("ipsec_routing_via_%s", exitProtocol),
-		connectionID,
-		exitID,
-		routingPolicy,
-		"ipsec_client_connected",
-		true,
+		connectionID, exitID, routingPolicy, "ipsec_client_connected", true,
 	)
 
 	if err != nil {
 		logger.Error("Failed to log IPSec auto-routing event: %v", err)
 	}
-}
-
-// extractCNFromDN extracts the Common Name from an X.509 Distinguished Name string.
-// Examples:
-//
-//	"O=Privycs, CN=workstation-shielded"  -> "workstation-shielded"
-//	"CN=my-client"                           -> "my-client"
-//	"C=AT, O=Privycs, CN=server"            -> "server"
-//	"not-a-dn"                               -> ""
-func extractCNFromDN(dn string) string {
-	for _, part := range strings.Split(dn, ",") {
-		part = strings.TrimSpace(part)
-		if strings.HasPrefix(part, "CN=") || strings.HasPrefix(part, "cn=") {
-			return strings.TrimSpace(part[3:])
-		}
-	}
-	return ""
 }
 
 // storeIPSecConnectionEvent stores an event in the ipsec_connection_events audit table
@@ -931,23 +825,23 @@ func (g *Gateway) storeIPSecConnectionEvent(eventType string, connectionID, inte
 		ifaceIDPtr = &interfaceID
 	} else {
 		var lookupID int
-		err := db.QueryRowContext(ctx, `
-			SELECT id FROM ipsec_interfaces WHERE interface_name = $1 AND agent_id = $2 LIMIT 1
-		`, interfaceName, agentID).Scan(&lookupID)
+		err := repository.NewIPSecSQL(db).GetInterfaceIDByNameAndAgentRow(ctx, interfaceName, agentID).Scan(&lookupID)
 		if err == nil {
 			ifaceIDPtr = &lookupID
 		}
 	}
 
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO ipsec_connection_events (
-			connection_id, interface_id, interface_name, agent_id,
-			remote_id, connection_name, event_type,
-			remote_address, virtual_ip, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
-	`, connectionID, ifaceIDPtr, interfaceName, agentID,
-		remoteID, connectionName, eventType,
-		remoteAddress, virtualIP)
+	err := repository.NewIPSecSQL(db).InsertConnectionEvent(ctx, repository.ConnectionEvent{
+		ConnectionID:   connectionID,
+		InterfaceID:    ifaceIDPtr,
+		InterfaceName:  interfaceName,
+		AgentID:        agentID,
+		RemoteID:       remoteID,
+		ConnectionName: connectionName,
+		EventType:      eventType,
+		RemoteAddress:  remoteAddress,
+		VirtualIP:      virtualIP,
+	})
 
 	if err != nil {
 		logger.Warning("Failed to store ipsec_connection_events: %v", err)
@@ -970,12 +864,10 @@ func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string
 	var providerInterfaceID int
 	var clientInterfaceID int
 	var interfacePolicy sql.NullString
-	err := db.QueryRowContext(ctx, `
-		SELECT ic.interface_id, ii.overlay_provider_interface_id, ii.overlay_routing_policy
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
-	`, connectionID).Scan(&clientInterfaceID, &providerInterfaceID, &interfacePolicy)
+	ipsecRepo := repository.NewIPSecSQL(db)
+	err := ipsecRepo.GetConnectionInterfaceProviderAndPolicyRow(ctx, connectionID).Scan(
+		&clientInterfaceID, &providerInterfaceID, &interfacePolicy,
+	)
 
 	if err != nil {
 		logger.Error("Cannot auto-create routing rule for IPSec connection %d: no overlay provider configured: %v", connectionID, err)
@@ -992,12 +884,9 @@ func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string
 	var existingRuleID int
 	var existingPolicy sql.NullString
 	var existingExitPeerID sql.NullInt64
-	_ = db.QueryRowContext(ctx, `
-		SELECT id, routing_policy, routing_provider_peer_id
-		FROM peer_routing_rules
-		WHERE ipsec_connection_id = $1 AND enabled = true
-		LIMIT 1
-	`, connectionID).Scan(&existingRuleID, &existingPolicy, &existingExitPeerID)
+	_ = ipsecRepo.GetExistingRoutingRuleRow(ctx, connectionID).Scan(
+		&existingRuleID, &existingPolicy, &existingExitPeerID,
+	)
 	if existingRuleID > 0 && existingPolicy.Valid && strings.TrimSpace(existingPolicy.String) != "" {
 		logger.Info("autoCreateIPSec: existing rule %d found for connection %d (policy=%s) — keeping it",
 			existingRuleID, connectionID, existingPolicy.String)
@@ -1025,20 +914,7 @@ func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string
 		// connection-level rule wasn't successfully remap-copied (e.g.
 		// because a previous twin instance got deleted with cascade).
 		var srcPolicy sql.NullString
-		_ = db.QueryRowContext(ctx, `
-			SELECT src_prr.routing_policy
-			FROM interface_twins it
-			JOIN ipsec_connections cur_conn ON cur_conn.id = $1
-			JOIN ipsec_connections src_conn
-			  ON src_conn.interface_id = it.source_interface_id
-			 AND src_conn.connection_name = cur_conn.connection_name
-			JOIN peer_routing_rules src_prr
-			  ON src_prr.ipsec_connection_id = src_conn.id
-			WHERE it.clone_interface_id = cur_conn.interface_id
-			  AND it.protocol = 'ipsec'
-			  AND src_prr.enabled = true
-			LIMIT 1
-		`, connectionID).Scan(&srcPolicy)
+		_ = ipsecRepo.GetTwinSourceRoutingPolicyRow(ctx, connectionID).Scan(&srcPolicy)
 		if srcPolicy.Valid && strings.TrimSpace(srcPolicy.String) != "" {
 			policy = RoutingPolicy(srcPolicy.String)
 			logger.Info("autoCreateIPSec: connection %d inherits policy %q from twin source",
@@ -1059,13 +935,7 @@ func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string
 	// short-circuit above is the primary defense; this is the second-line
 	// guard against an INSERT race.
 	var ruleID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
-		VALUES ($1, $2, $3, $4, 'ipsec', true)
-		ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
-		DO NOTHING
-		RETURNING id
-	`, providerInterfaceID, connectionID, exit.ExitPeerID, string(policy)).Scan(&ruleID)
+	err = ipsecRepo.InsertAutoRoutingRuleRow(ctx, providerInterfaceID, connectionID, exit.ExitPeerID, string(policy)).Scan(&ruleID)
 
 	if err == sql.ErrNoRows {
 		logger.Info("autoCreateIPSec: lost INSERT race for connection %d — using existing rule", connectionID)

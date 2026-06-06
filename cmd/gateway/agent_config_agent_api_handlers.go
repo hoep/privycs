@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // getString safely gets a string from a map
@@ -66,22 +68,13 @@ func (g *Gateway) upsertDriftItem(db *sql.DB, agentID, moduleName, detectedAt st
 	expectedJSON, _ := json.Marshal(item.ExpectedValue)
 	actualJSON, _ := json.Marshal(item.ActualValue)
 
+	acRepo := repository.NewAgentConfigDriftSQL(db)
 	var existingID int64
-	err := db.QueryRowContext(context.Background(), `
-		SELECT id FROM agent_config_drift
-		WHERE agent_id = $1 AND module_name = $2 AND drift_type = $3
-		  AND resource_type = $4 AND resource_path = $5 AND resolved_at IS NULL
-		LIMIT 1`,
-		agentID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath,
-	).Scan(&existingID)
+	err := acRepo.GetExistingDriftIDRow(context.Background(), agentID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath).Scan(&existingID)
 
 	if err == sql.ErrNoRows {
 		// New drift — insert.
-		_, insErr := db.ExecContext(context.Background(), `
-			INSERT INTO agent_config_drift
-			(agent_id, module_name, drift_type, resource_type, resource_path,
-			 expected_value, actual_value, detected_at, resolved_at, status)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, 'active')`,
+		insErr := acRepo.InsertDrift(context.Background(),
 			agentID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath,
 			expectedJSON, actualJSON, detectedAt,
 		)
@@ -97,15 +90,7 @@ func (g *Gateway) upsertDriftItem(db *sql.DB, agentID, moduleName, detectedAt st
 
 	// Existing drift — conditional UPDATE. Skips the heap-write entirely
 	// when expected/actual are identical AND status is already 'active'.
-	_, updErr := db.ExecContext(context.Background(), `
-		UPDATE agent_config_drift
-		SET expected_value = $1, actual_value = $2, detected_at = $3, status = 'active'
-		WHERE id = $4
-		  AND (expected_value IS DISTINCT FROM $1::jsonb
-		    OR actual_value   IS DISTINCT FROM $2::jsonb
-		    OR status         <> 'active')`,
-		expectedJSON, actualJSON, detectedAt, existingID,
-	)
+	updErr := acRepo.UpdateDriftIfChanged(context.Background(), expectedJSON, actualJSON, detectedAt, existingID)
 	if updErr != nil {
 		logger.Error("Failed to update drift item: %v", updErr)
 	}
@@ -126,9 +111,9 @@ func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage
 
 	driftItems := parseDriftItems(driftItemsRaw)
 	db := g.dbManager.GetDB()
+	acRepo := repository.NewAgentConfigDriftSQL(db)
 
-	_, err := db.ExecContext(context.Background(), `UPDATE agent_config_drift SET status = 'checking'
-		WHERE agent_id = $1 AND module_name = $2 AND resolved_at IS NULL`, agent.ID, moduleName)
+	err := acRepo.MarkDriftsChecking(context.Background(), agent.ID, moduleName)
 	if err != nil {
 		logger.Warning("Failed to mark drifts for checking: %v", err)
 	}
@@ -137,18 +122,15 @@ func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage
 		g.upsertDriftItem(db, agent.ID, moduleName, detectedAt, item)
 	}
 
-	result, err := db.ExecContext(context.Background(), `UPDATE agent_config_drift SET resolved_at = NOW(),
-		resolution = 'auto_resolved', status = 'resolved'
-		WHERE agent_id = $1 AND module_name = $2 AND status = 'checking'`, agent.ID, moduleName)
+	rowsAffected, err := acRepo.ResolveCheckingDrifts(context.Background(), agent.ID, moduleName)
 	if err != nil {
 		logger.Warning("Failed to resolve drifts: %v", err)
-	} else if rowsAffected, _ := result.RowsAffected(); rowsAffected > 0 {
+	} else if rowsAffected > 0 {
 		logger.Info("Auto-resolved %d drift(s) for agent %s", rowsAffected, agent.ID)
 	}
 
 	if len(driftItems) > 0 {
-		_, _ = db.ExecContext(context.Background(), `UPDATE agent_config_modules SET status = 'drift_detected',
-			last_drift_check = NOW() WHERE agent_id = $1 AND module_name = $2`, agent.ID, moduleName)
+		_ = acRepo.MarkModuleDriftDetected(context.Background(), agent.ID, moduleName)
 		logger.Info("[SUCCESS] Recorded %d firewall drift item(s) for agent %s", len(driftItems), agent.ID)
 	}
 }
@@ -262,12 +244,10 @@ type configAppliedData struct {
 
 // writeConfigAppliedToDB writes config_applied data to database (legacy behavior)
 func (g *Gateway) writeConfigAppliedToDB(data configAppliedData) {
-	db := g.dbManager.GetDB()
+	acRepo := repository.NewAgentConfigDriftSQL(g.dbManager.GetDB())
 	now := time.Now()
 
-	_, err := db.ExecContext(context.Background(), `UPDATE agent_config_modules SET applied_state = $1, status = $2,
-		apply_status_message = $3, last_applied_at = $4, updated_at = $5
-		WHERE agent_id = $6 AND module_name = $7`,
+	err := acRepo.UpdateModuleAppliedState(context.Background(),
 		data.actualStateJSON, data.applyStatus, data.errorMessage, now, now, data.agentID, data.moduleName)
 
 	if err != nil {
@@ -275,11 +255,19 @@ func (g *Gateway) writeConfigAppliedToDB(data configAppliedData) {
 		return
 	}
 
-	_, _ = db.ExecContext(context.Background(), `INSERT INTO agent_apply_actions (agent_id, module_name, module_version,
-		action_type, action_status, changes_applied, execution_time_ms, triggered_by,
-		started_at, completed_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		data.agentID, data.moduleName, "1.0.0", "apply", data.applyStatus,
-		data.changesMadeStr, int(data.applyDurationMS), "config_notification", now, now)
+	// Stamp the audit row with the real (integer) module version. The previous
+	// literal "1.0.0" was a string into an integer column, so this INSERT always
+	// failed (silently). Default to 1 (the column default) if the lookup misses.
+	moduleVersion := 1
+	if v, verr := acRepo.GetModuleVersion(context.Background(), data.agentID, data.moduleName); verr == nil {
+		moduleVersion = v
+	}
+	if err := acRepo.InsertApplyAction(context.Background(),
+		data.agentID, data.moduleName, moduleVersion, "apply", data.applyStatus,
+		data.changesMadeStr, int(data.applyDurationMS), "config_notification", now, now); err != nil {
+		// Best-effort audit row; log the failure instead of silently dropping it.
+		logger.Warning("Failed to record apply action for agent %s module %s: %v", data.agentID, data.moduleName, err)
+	}
 
 	logger.Info("[SUCCESS] Updated actual state for agent %s module %s: status=%s, duration=%dms",
 		data.agentID, data.moduleName, data.applyStatus, int(data.applyDurationMS))

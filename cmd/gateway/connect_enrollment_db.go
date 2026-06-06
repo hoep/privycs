@@ -7,6 +7,9 @@ import (
 	"encoding/hex"
 	"fmt"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // CreateConnectEnrollmentToken creates a new enrollment token for connect clients
@@ -78,9 +81,7 @@ func (g *Gateway) RevokeConnectEnrollmentToken(ctx context.Context, id int) erro
 
 // DeleteConnectEnrollmentToken permanently deletes a token by ID
 func (g *Gateway) DeleteConnectEnrollmentToken(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
-	_, err := db.ExecContext(ctx, `DELETE FROM connect_enrollment_tokens WHERE id = $1`, id)
-	return err
+	return repository.NewConnectSQL(g.dbManager.GetDB()).DeleteEnrollmentToken(ctx, id)
 }
 
 // ValidateAndConsumeConnectToken validates a token and increments use count.
@@ -174,7 +175,7 @@ func (g *Gateway) CreateConnectClientCredential(ctx context.Context, peerID int,
 // ValidateConnectClientJWT validates a connect client JWT and returns the peer ID
 func (g *Gateway) ValidateConnectClientJWT(ctx context.Context, tokenString string) (int, error) {
 	// Parse without validation to extract peer_id
-	peerID, err := extractPeerIDFromJWT(tokenString)
+	peerID, err := services.ExtractPeerIDFromJWT(tokenString)
 	if err != nil {
 		return 0, err
 	}
@@ -193,12 +194,12 @@ func (g *Gateway) ValidateConnectClientJWT(ctx context.Context, tokenString stri
 	}
 
 	// Verify JWT signature
-	if err := verifyConnectJWT(tokenString, jwtSecret); err != nil {
+	if err := services.VerifyConnectJWT(tokenString, jwtSecret); err != nil {
 		return 0, err
 	}
 
 	// Update last_used_at
-	_, _ = db.ExecContext(ctx, `UPDATE connect_client_credentials SET last_used_at = NOW() WHERE peer_id = $1`, peerID)
+	_ = repository.NewConnectSQL(db).TouchClientCredentialLastUsed(ctx, peerID)
 
 	return peerID, nil
 }

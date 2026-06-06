@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
@@ -79,19 +80,8 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	var overlayRoutingPolicy string
 	var clientAssignedIPv6 sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			c.id,
-			i.id,
-			i.interface_role,
-			i.overlay_provider_interface_id,
-			i.overlay_provider_vpn_type,
-			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
-			c.assigned_ip_ipv6::text
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE i.interface_name = $1 AND i.agent_id = $2 AND c.certificate_cn = $3
-	`, interfaceName, agentID, commonName).Scan(
+	ovRepo := repository.NewOpenVPNSQL(db)
+	err := ovRepo.GetClientForAutoRoutingRow(ctx, interfaceName, agentID, commonName).Scan(
 		&clientID, &interfaceID, &interfaceRole,
 		&overlayProviderID, &overlayProviderVPNType, &overlayRoutingPolicy,
 		&clientAssignedIPv6,
@@ -109,16 +99,7 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	logger.Debug("Found OpenVPN client: id=%d, interface_id=%d, role=%s", clientID, interfaceID, interfaceRole)
 
 	// 2. Update client connection status
-	_, err = db.ExecContext(ctx, `
-		UPDATE openvpn_clients
-		SET is_connected = true,
-			real_address = $1,
-			virtual_address = $2,
-			connected_since = NOW(),
-			last_ref = NOW(),
-			updated_at = NOW()
-		WHERE id = $3
-	`, realAddressForDB, virtualAddress, clientID)
+	err = ovRepo.UpdateClientConnectionStatus(ctx, realAddressForDB, virtualAddress, clientID)
 
 	if err != nil {
 		logger.Error("Failed to update OpenVPN client status: %v", err)
@@ -286,13 +267,11 @@ func (g *Gateway) getOpenVPNClientBypassNetworks(ctx context.Context, clientID, 
 	db := g.dbManager.GetDB()
 	networkSet := make(map[string]bool)
 
+	ovRepo := repository.NewOpenVPNSQL(db)
+
 	// 1. Get client-level push_routes (bypass networks from openvpn_clients)
 	var pushRoutes []string
-	err := db.QueryRowContext(ctx, `
-		SELECT COALESCE(push_routes, '{}')
-		FROM openvpn_clients
-		WHERE id = $1
-	`, clientID).Scan(pq.Array(&pushRoutes))
+	err := ovRepo.GetClientPushRoutesRow(ctx, clientID).Scan(pq.Array(&pushRoutes))
 	if err == nil {
 		for _, route := range pushRoutes {
 			route = strings.TrimSpace(route)
@@ -303,12 +282,7 @@ func (g *Gateway) getOpenVPNClientBypassNetworks(ctx context.Context, clientID, 
 	}
 
 	// 2. Get interface-level bypass networks from overlay_bypass_networks table
-	rows, err := db.QueryContext(ctx, `
-		SELECT network::text
-		FROM overlay_bypass_networks
-		WHERE interface_id = $1 AND enabled = true
-		ORDER BY priority ASC
-	`, interfaceID)
+	rows, err := ovRepo.ListInterfaceOverlayBypassNetworksRows(ctx, interfaceID)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -321,12 +295,7 @@ func (g *Gateway) getOpenVPNClientBypassNetworks(ctx context.Context, clientID, 
 
 	// 3. Get client-level bypass networks from peer_bypass_networks table
 	// These are configured via the VPN Exit Routing modal in the UI
-	peerRows, err := db.QueryContext(ctx, `
-		SELECT network
-		FROM peer_bypass_networks
-		WHERE openvpn_client_id = $1 AND enabled = true
-		ORDER BY priority ASC
-	`, clientID)
+	peerRows, err := ovRepo.ListClientPeerBypassNetworksRows(ctx, clientID)
 	if err == nil {
 		defer peerRows.Close()
 		for peerRows.Next() {
@@ -351,16 +320,9 @@ func (g *Gateway) storeOpenVPNClientEvent(eventType, commonName, realAddress, vi
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	db := g.dbManager.GetDB()
-
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO openvpn_client_events (
-			interface_name, agent_id, common_name, event_type,
-			real_address, virtual_address, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, NOW())
-	`, interfaceName, agentID, commonName, eventType, realAddress, virtualAddress)
-
-	return err
+	return repository.NewOpenVPNSQL(g.dbManager.GetDB()).InsertClientEvent(
+		ctx, interfaceName, agentID, commonName, eventType, realAddress, virtualAddress,
+	)
 }
 
 // logOpenVPNRoutingEvent logs routing setup result
@@ -372,22 +334,9 @@ func (g *Gateway) logOpenVPNRoutingEvent(ctx context.Context, agentID string, cl
 		clientIP = clientIP[:100]
 	}
 
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO routing_events (
-			agent_id,
-			event_type,
-			openvpn_client_id,
-			exit_peer_id,
-			exit_protocol,
-			routing_policy,
-			trigger_type,
-			client_ip,
-			success,
-			error_message,
-			created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
-	`, agentID, "openvpn_routing", clientID, exitID, exitProtocol, policy, "openvpn_client_connected", clientIP, success, errorMsg)
-
+	err := repository.NewOpenVPNSQL(db).InsertOpenVPNAutoRoutingEvent(
+		ctx, agentID, "openvpn_routing", clientID, exitID, exitProtocol, policy, "openvpn_client_connected", clientIP, success, errorMsg,
+	)
 	if err != nil {
 		logger.Error("Failed to log OpenVPN routing event: %v", err)
 	}
@@ -408,21 +357,7 @@ func (g *Gateway) processOpenVPNAutoRoutingByCommonName(agentID, commonName, rea
 	var overlayProviderVPNType sql.NullString
 	var overlayRoutingPolicy string
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			c.id,
-			i.id,
-			i.interface_name,
-			i.interface_role,
-			i.overlay_provider_interface_id,
-			i.overlay_provider_vpn_type,
-			COALESCE(i.overlay_routing_policy, 'lowest_latency')
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE i.agent_id = $1 AND c.certificate_cn = $2
-		ORDER BY c.updated_at DESC
-		LIMIT 1
-	`, agentID, commonName).Scan(
+	err := repository.NewOpenVPNSQL(db).GetClientByCNAndAgentRow(ctx, agentID, commonName).Scan(
 		&clientID, &interfaceID, &interfaceName, &interfaceRole,
 		&overlayProviderID, &overlayProviderVPNType, &overlayRoutingPolicy,
 	)
@@ -585,13 +520,8 @@ func (g *Gateway) rerouteUnhealthyClient(
 	}
 
 	// Log the reroute event
-	db := g.dbManager.GetDB()
-	_, _ = db.ExecContext(ctx, `
-		INSERT INTO routing_events (
-			agent_id, peer_id, openvpn_client_id, exit_peer_id, exit_protocol,
-			routing_policy, trigger_type, event_type, success, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, 'unhealthy_exit', 'reroute', true, NOW())
-	`,
+	_ = repository.NewOpenVPNSQL(g.dbManager.GetDB()).InsertCrossProtocolRerouteEvent(
+		ctx,
 		client.AgentID,
 		sql.NullInt64{Int64: int64(client.ClientID), Valid: client.ClientProtocol == ClientProtocolWireGuard},
 		sql.NullInt64{Int64: int64(client.ClientID), Valid: client.ClientProtocol == ClientProtocolOpenVPN},
@@ -622,25 +552,7 @@ func (g *Gateway) TriggerMissingOpenVPNRouting() (int, error) {
 
 	// Find connected OpenVPN clients on overlay_clients interfaces
 	// that don't have routing rules
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			c.id AS client_id,
-			c.certificate_cn AS common_name,
-			c.real_address,
-			c.virtual_address::text,
-			i.interface_name,
-			i.agent_id,
-			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
-			i.overlay_provider_interface_id,
-			i.overlay_provider_vpn_type
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		LEFT JOIN peer_routing_rules r ON r.openvpn_client_id = c.id AND r.enabled = true
-		WHERE i.interface_role = 'overlay_clients'
-		  AND i.overlay_provider_interface_id IS NOT NULL
-		  AND c.is_connected = true
-		  AND r.id IS NULL
-	`)
+	rows, err := repository.NewOpenVPNSQL(db).ListConnectedOverlayClientsWithoutRoutingRows(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("failed to query connected clients without routing: %w", err)
 	}
@@ -757,27 +669,7 @@ func (g *Gateway) RepairEmptyOpenVPNRoutingTables() (int, error) {
 
 	// Find connected OpenVPN clients on overlay_clients interfaces
 	// that HAVE routing rules (unlike TriggerMissingOpenVPNRouting which finds those WITHOUT)
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			c.id AS client_id,
-			c.certificate_cn AS common_name,
-			c.real_address,
-			c.virtual_address::text,
-			i.interface_name,
-			i.agent_id,
-			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
-			i.overlay_provider_interface_id,
-			i.overlay_provider_vpn_type,
-			r.routing_provider_peer_id,
-			r.exit_protocol
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		JOIN peer_routing_rules r ON r.openvpn_client_id = c.id AND r.enabled = true
-		WHERE i.interface_role = 'overlay_clients'
-		  AND i.overlay_provider_interface_id IS NOT NULL
-		  AND c.is_connected = true
-		  AND r.routing_provider_peer_id IS NOT NULL
-	`)
+	rows, err := repository.NewOpenVPNSQL(db).ListConnectedOverlayClientsWithRoutingRows(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("failed to query connected clients with routing: %w", err)
 	}

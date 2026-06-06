@@ -51,8 +51,9 @@ func TestSuricataAutoBanService_ShouldTriggerAutoBan(t *testing.T) {
 				Severity: "critical",
 			},
 			config: &SuricataConfig{
-				AutoBanEnabled:  true,
-				AutoBanCritical: true,
+				AutoBanEnabled:    true,
+				AutoBanCritical:   true,
+				AutoBanCategories: "[]", // empty JSON array -> all categories allowed
 			},
 			expectedBan: true,
 		},
@@ -62,8 +63,9 @@ func TestSuricataAutoBanService_ShouldTriggerAutoBan(t *testing.T) {
 				Severity: "high",
 			},
 			config: &SuricataConfig{
-				AutoBanEnabled: true,
-				AutoBanHigh:    true,
+				AutoBanEnabled:    true,
+				AutoBanHigh:       true,
+				AutoBanCategories: "[]", // empty JSON array -> all categories allowed
 			},
 			expectedBan: true,
 		},
@@ -95,8 +97,9 @@ func TestSuricataAutoBanService_ShouldTriggerAutoBan(t *testing.T) {
 				Severity: "low",
 			},
 			config: &SuricataConfig{
-				AutoBanEnabled: true,
-				AutoBanLow:     true,
+				AutoBanEnabled:    true,
+				AutoBanLow:        true,
+				AutoBanCategories: "[]", // empty JSON array -> all categories allowed
 			},
 			expectedBan: true,
 		},

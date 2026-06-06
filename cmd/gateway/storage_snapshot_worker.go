@@ -9,6 +9,7 @@ import (
 	"github.com/hoep/privycs/internal/dataretention/application/usecases"
 	"github.com/hoep/privycs/internal/dataretention/domain/repositories"
 	"github.com/hoep/privycs/internal/dataretention/infrastructure/persistence"
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // StorageSnapshotWorker periodically records storage snapshots with dynamic interval reconfiguration.
@@ -158,7 +159,6 @@ func (w *StorageSnapshotWorker) monitorConfiguration() {
 // Returns the duration until the next snapshot should occur.
 func (w *StorageSnapshotWorker) checkAndRecordInitialSnapshot() time.Duration {
 	ctx := context.Background()
-	db := w.gateway.dbManager.GetDB()
 
 	// Get the current interval from config
 	config, err := w.snapshotConfigRepo.GetActive(ctx)
@@ -171,8 +171,8 @@ func (w *StorageSnapshotWorker) checkAndRecordInitialSnapshot() time.Duration {
 
 	// Query the most recent snapshot from storage_history
 	var lastSnapshotTime *time.Time
-	query := "SELECT created_at FROM data_retention_storage_history ORDER BY created_at DESC LIMIT 1"
-	err = db.QueryRowContext(ctx, query).Scan(&lastSnapshotTime)
+	err = repository.NewRetentionSQL(w.gateway.dbManager.GetDB()).
+		GetLastStorageSnapshotRow(ctx).Scan(&lastSnapshotTime)
 
 	if err != nil {
 		if err.Error() == "sql: no rows in result set" {

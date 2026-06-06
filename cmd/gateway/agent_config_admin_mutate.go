@@ -155,7 +155,7 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 	db := g.dbManager.GetDB()
 
 	// Resolve drift
-	_, err = db.ExecContext(r.Context(), `
+	result, err := db.ExecContext(r.Context(), `
 		UPDATE agent_config_drift
 		SET resolved_at = NOW(),
 		    resolution = $1,
@@ -171,7 +171,15 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// If accepted_update_desired, merge actual value into desired state
+	// No drift row matched this id+agent -> nothing was resolved; report 404
+	// instead of a misleading success.
+	if rowsAffected, _ := result.RowsAffected(); rowsAffected == 0 {
+		respondWithError(w, http.StatusNotFound, "Drift not found", nil)
+		return
+	}
+
+	// If accepted_update_desired, merge the agent's actual value into the
+	// module's desired state (the admin accepts reality as the new target).
 	if req.Resolution == "accepted_update_desired" {
 		// Get drift details
 		var moduleName string
@@ -182,9 +190,15 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 			WHERE id = $1`, driftID,
 		).Scan(&agentID, &moduleName, &actualValue); err != nil {
 			logger.Error("Failed to query drift details: %v", err)
+		} else if _, err := db.ExecContext(r.Context(), `
+			UPDATE agent_config_modules
+			SET desired_state = $1, updated_at = NOW()
+			WHERE agent_id = $2 AND module_name = $3`,
+			actualValue, agentID, moduleName,
+		); err != nil {
+			logger.Error("Failed to merge actual value into desired state for %s/%s: %v", agentID, moduleName, err)
 		} else {
-			// TODO: Implement merge logic to update desired_state with actual_value
-			logger.Info("Would merge actual value into desired state for %s/%s", agentID, moduleName)
+			logger.Info("Merged actual value into desired state for %s/%s", agentID, moduleName)
 		}
 	}
 

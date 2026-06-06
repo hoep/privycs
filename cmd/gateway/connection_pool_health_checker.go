@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"database/sql"
-	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HealthChecker monitors database connection health
@@ -91,8 +93,7 @@ func (hc *HealthChecker) performHealthCheck() {
 
 	// Test simple query
 	if healthy {
-		var result int
-		err = hc.db.QueryRowContext(ctx, "SELECT 1").Scan(&result)
+		_, err = repository.NewDBHealthSQL(hc.db).SelectOne(ctx)
 		if err != nil {
 			logger.Warning("Health check query failed: %v", err)
 			healthy = false

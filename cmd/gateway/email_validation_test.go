@@ -6,7 +6,6 @@ package main
 // All pure -- no DB, no SMTP, no network.
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -302,83 +301,6 @@ func TestValidateFrontendEmailConfig_EnabledHappy(t *testing.T) {
 
 // ============================================================================
 // isValidEmail -- length boundaries + structural checks
-// ============================================================================
-
-func TestIsValidEmail(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		in   string
-		want bool
-	}{
-		// Happy paths
-		{"a@b.c", true},
-		{"alice@example.com", true},
-		{"x.y+tag@sub.example.co.uk", true},
-		// Length boundaries
-		{"a@b.", false}, // 4 chars < 5
-		{strings.Repeat("a", 250) + "@b.c", false}, // > 254 chars
-		// Structural: @ symbol
-		{"no-at-symbol", false},
-		{"@nolocal.com", false},
-		{"trailing-at@", false},
-		// Local part length
-		{strings.Repeat("a", 65) + "@b.c", false}, // local > 64
-		// Domain length
-		{"a@" + strings.Repeat("b", 251) + ".c", false}, // domain >253
-		// Domain must contain a dot
-		{"a@nodotdomain", false},
-		// Empty local
-		{"@b.c", false},
-		// Empty domain after @
-		{"a@", false},
-	}
-	for _, c := range cases {
-		got := isValidEmail(c.in)
-		if got != c.want {
-			t.Errorf("isValidEmail(%q) = %v, want %v", c.in, got, c.want)
-		}
-	}
-}
-
-// ============================================================================
-// convertEncryptionType + convertSecurityTypeToFrontend (round-trip)
-// ============================================================================
-
-func TestConvertEncryptionType(t *testing.T) {
-	t.Parallel()
-	cases := map[string]string{
-		"tls":      "STARTTLS",
-		"TLS":      "STARTTLS",
-		"starttls": "STARTTLS",
-		"ssl":      "SSL",
-		"SSL":      "SSL",
-		"none":     "NONE",
-		"NONE":     "NONE",
-		"unknown":  "STARTTLS", // default branch
-		"":         "STARTTLS",
-	}
-	for in, want := range cases {
-		got := convertEncryptionType(in)
-		if got != want {
-			t.Errorf("convertEncryptionType(%q) = %q want %q", in, got, want)
-		}
-	}
-}
-
-func TestConvertSecurityTypeToFrontend(t *testing.T) {
-	t.Parallel()
-	// Special case: STARTTLS maps to "TLS" for legacy frontend compatibility.
-	if got := convertSecurityTypeToFrontend("STARTTLS"); got != "TLS" {
-		t.Errorf("STARTTLS should map to TLS, got %q", got)
-	}
-	// Other types are just lowercased pass-through.
-	if got := convertSecurityTypeToFrontend("SSL"); got != "ssl" {
-		t.Errorf("SSL -> %q want ssl", got)
-	}
-	if got := convertSecurityTypeToFrontend("NONE"); got != "none" {
-		t.Errorf("NONE -> %q want none", got)
-	}
-}
 
 // ============================================================================
 // EmailBusinessLogic -- 2 trivially-testable funcs from email_business_logic.go

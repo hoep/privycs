@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -50,12 +51,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 
 		if shouldUpdate {
 			go func(agentID, version string) {
-				_, err := g.dbManager.GetDB().ExecContext(context.Background(),
-					`UPDATE agent_configurations
-					 SET last_seen = NOW(), agent_version = $2
-					 WHERE agent_id = $1`,
-					agentID, version,
-				)
+				err := repository.NewAgentSQL(g.dbManager.GetDB()).UpdateAgentLastSeenAndVersion(context.Background(), agentID, version)
 				if err != nil {
 					logger.Error("Failed to update last_seen for agent %s: %v", agentID, err)
 				}

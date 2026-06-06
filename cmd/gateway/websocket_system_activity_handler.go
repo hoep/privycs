@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -43,18 +44,7 @@ func (g *Gateway) handleSystemActivityEvent(agent *AgentConnection, msg GatewayM
 	ctx := context.Background()
 	db := g.dbManager.GetDB()
 
-	query := `
-		INSERT INTO system_activity_events (
-			event_id, event_type, event_category, event_timestamp,
-			actor_type, actor_id, target_type, target_id, target_name,
-			severity, success, metadata, created_at
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW()
-		)
-		ON CONFLICT (event_id) DO NOTHING
-	`
-
-	_, err = db.ExecContext(ctx, query,
+	err = repository.NewSystemActivitySQL(db).InsertEventIgnoreConflict(ctx,
 		eventID, eventType, eventCategory, eventTimestamp,
 		actorType, actorID, targetType, targetID, targetName,
 		severity, success, metadataJSON,

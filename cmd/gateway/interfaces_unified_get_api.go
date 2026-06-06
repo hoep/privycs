@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -100,25 +102,7 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 		// table field is purely a UI concept (auto/off/main/custom number) —
 		// the agent emits Table=... in the generated conf based on other
 		// fields. Leave it as default "" on the API; the modal handles that.
-		err := db.QueryRowContext(ctx, `
-			SELECT id, interface_name,
-			       COALESCE(interface_role, ''), COALESCE(interface_type, ''),
-			       COALESCE(interface_mode, ''),
-			       agent_id,
-			       overlay_provider_interface_id,
-			       COALESCE(overlay_routing_policy, ''),
-			       COALESCE(status, ''),
-			       listen_port,
-			       COALESCE(address, ''), COALESCE(dns, ''),
-			       mtu, fw_mark,
-			       COALESCE(description, ''),
-			       autostart,
-			       COALESCE(pre_up, ''), COALESCE(post_up, ''),
-			       COALESCE(pre_down, ''), COALESCE(post_down, ''),
-			       COALESCE(obfuscation_enabled, false),
-			       obfuscation_config
-			FROM wireguard_interfaces WHERE id = $1
-		`, id).Scan(
+		err := repository.NewUnifiedInterfaceGetSQL(db).GetWireGuardInterfaceRow(ctx, id).Scan(
 			&iface.ID, &iface.InterfaceName,
 			&role, &ifaceType,
 			&ifaceMode,
@@ -153,10 +137,10 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			// address / dns are stored as comma-separated strings in the DB
 			// and exposed to the frontend as arrays.
 			if address.String != "" {
-				iface.Address = splitAndTrim(address.String)
+				iface.Address = services.SplitAndTrim(address.String)
 			}
 			if dns.String != "" {
-				iface.DNS = splitAndTrim(dns.String)
+				iface.DNS = services.SplitAndTrim(dns.String)
 			}
 			if mtu.Valid {
 				iface.MTU = mtu.Int64
@@ -208,16 +192,7 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			role, ifaceType, srvNet, srvNet6, opvpn, opol, status sql.NullString
 			opid                                                  sql.NullInt64
 		)
-		err := db.QueryRowContext(ctx, `
-			SELECT id, interface_name,
-			       COALESCE(interface_role, ''), COALESCE(interface_type, ''),
-			       agent_id,
-			       COALESCE(server_network, ''), COALESCE(server_network_ipv6, ''),
-			       overlay_provider_interface_id,
-			       COALESCE(overlay_provider_vpn_type, ''), COALESCE(overlay_routing_policy, ''),
-			       COALESCE(status, '')
-			FROM openvpn_interfaces WHERE id = $1
-		`, id).Scan(
+		err := repository.NewUnifiedInterfaceGetSQL(db).GetOpenVPNInterfaceRow(ctx, id).Scan(
 			&iface.ID, &iface.InterfaceName,
 			&role, &ifaceType,
 			&iface.AgentID,
@@ -263,16 +238,7 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 			opid                    sql.NullInt64
 			opvpn, opolicy          sql.NullString
 		)
-		err := db.QueryRowContext(ctx, `
-			SELECT id, interface_name,
-			       COALESCE(interface_role, ''), COALESCE(interface_type, ''),
-			       agent_id,
-			       COALESCE(status, ''),
-			       overlay_provider_interface_id,
-			       COALESCE(overlay_provider_vpn_type, ''),
-			       COALESCE(overlay_routing_policy, '')
-			FROM ipsec_interfaces WHERE id = $1
-		`, id).Scan(
+		err := repository.NewUnifiedInterfaceGetSQL(db).GetIPSecInterfaceRow(ctx, id).Scan(
 			&iface.ID, &iface.InterfaceName,
 			&role, &ifaceType,
 			&iface.AgentID,

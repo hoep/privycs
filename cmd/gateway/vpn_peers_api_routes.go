@@ -2,10 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // RegisterVPNPeersRoutes registers VPN peers API routes
@@ -40,21 +43,6 @@ func (h *NetworkAccessAPIHandler) CreateVPNPeer(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	if req.PeerName == "" {
-		respondWithError(w, http.StatusBadRequest, "peer_name is required", nil)
-		return
-	}
-
-	if req.InterfaceID == 0 {
-		respondWithError(w, http.StatusBadRequest, "interface_id is required", nil)
-		return
-	}
-
-	if req.VPNIP == "" {
-		respondWithError(w, http.StatusBadRequest, "vpn_ip is required", nil)
-		return
-	}
-
 	authenticatedUserID := r.Context().Value("user_id")
 	var createdBy *string
 	if authenticatedUserID != nil {
@@ -62,7 +50,7 @@ func (h *NetworkAccessAPIHandler) CreateVPNPeer(w http.ResponseWriter, r *http.R
 		createdBy = &userIDStr
 	}
 
-	peerReq := &CreateVPNPeerRequest{
+	peerReq := &repository.CreateVPNPeerRequest{
 		PeerName:            req.PeerName,
 		UserID:              req.UserID,
 		InterfaceID:         req.InterfaceID,
@@ -76,8 +64,13 @@ func (h *NetworkAccessAPIHandler) CreateVPNPeer(w http.ResponseWriter, r *http.R
 		CreatedBy:           createdBy,
 	}
 
-	peer, err := h.peersRepo.CreateVPNPeer(r.Context(), peerReq)
+	peer, err := services.NewVPNPeerService(h.peersRepo).CreateVPNPeer(r.Context(), peerReq)
 	if err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+			return
+		}
 		respondWithError(w, http.StatusInternalServerError, "Failed to create VPN peer", err)
 		return
 	}
@@ -117,7 +110,7 @@ func (h *NetworkAccessAPIHandler) UpdateVPNPeer(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	peerReq := &CreateVPNPeerRequest{
+	peerReq := &repository.CreateVPNPeerRequest{
 		PeerName:            req.PeerName,
 		UserID:              req.UserID,
 		InterfaceID:         req.InterfaceID,

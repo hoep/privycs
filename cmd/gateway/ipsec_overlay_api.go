@@ -4,14 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
 
@@ -96,16 +97,8 @@ func (g *Gateway) HandleCreateIPSecOverlayProvider(w http.ResponseWriter, r *htt
 	}
 
 	// Validate required fields
-	if req.AgentID == "" || req.Name == "" {
-		respondWithError(w, http.StatusBadRequest, "agent_id and name are required", nil)
-		return
-	}
-	if req.ProviderType == "" {
-		respondWithError(w, http.StatusBadRequest, "provider_type is required (mullvad, nordvpn, custom)", nil)
-		return
-	}
-	if req.AuthMethod == "" {
-		respondWithError(w, http.StatusBadRequest, "auth_method is required (psk, certificate, eap)", nil)
+	if ve := services.ValidateIPSecOverlayProviderCreate(req.AgentID, req.Name, req.ProviderType, req.AuthMethod); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
@@ -305,12 +298,8 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	}
 
 	// Validate required fields
-	if req.ProviderID <= 0 {
-		respondWithError(w, http.StatusBadRequest, "provider_id is required", nil)
-		return
-	}
-	if req.ExitName == "" || req.ServerHostname == "" {
-		respondWithError(w, http.StatusBadRequest, "exit_name and server_hostname are required", nil)
+	if ve := services.ValidateIPSecOverlayExitCreate(req.ProviderID, req.ExitName, req.ServerHostname); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
@@ -327,9 +316,7 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	}
 
 	// Set default port
-	if req.ServerPort == 0 {
-		req.ServerPort = 500
-	}
+	req.ServerPort = services.DefaultIPSecOverlayExitPort(req.ServerPort)
 
 	// Verify agent is connected
 	agent := g.GetAgentByID(provider.AgentID)
@@ -629,58 +616,20 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 // ============================================================================
 
 func (g *Gateway) getIPSecOverlayProviders(ctx context.Context, agentID, providerType string, limit, offset int) ([]IPSecOverlayProvider, int, error) {
-	db := g.dbManager.GetDB()
-
-	query := `
-		SELECT p.id, p.agent_id, p.name, p.provider_type, p.description, p.auth_method,
-		       p.username_encrypted, p.password_encrypted, p.psk_encrypted,
-		       p.certificate_encrypted, p.private_key_encrypted, p.ca_certificate,
-		       p.ike_proposals, p.esp_proposals, p.enabled, p.created_at, p.updated_at,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_overlay_exits e WHERE e.provider_id = p.id), 0) as exit_count,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_overlay_exits e WHERE e.provider_id = p.id AND e.is_active = true), 0) as active_exit_count
-		FROM ipsec_overlay_providers p
-		WHERE 1=1
-	`
-	args := []interface{}{}
-	argIdx := 1
-
-	if agentID != "" {
-		query += fmt.Sprintf(" AND p.agent_id = $%d", argIdx)
-		args = append(args, agentID)
-		argIdx++
-	}
-	if providerType != "" {
-		query += fmt.Sprintf(" AND p.provider_type = $%d", argIdx)
-		args = append(args, providerType)
-		argIdx++
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
+	filter := repository.IPSecOverlayProviderListFilter{
+		AgentID:      agentID,
+		ProviderType: providerType,
+		Limit:        limit,
+		Offset:       offset,
 	}
 
-	// Get total count
-	countQuery := "SELECT COUNT(*) FROM ipsec_overlay_providers p WHERE 1=1"
-	countArgs := []interface{}{}
-	countIdx := 1
-	if agentID != "" {
-		countQuery += fmt.Sprintf(" AND p.agent_id = $%d", countIdx)
-		countArgs = append(countArgs, agentID)
-		countIdx++
-	}
-	if providerType != "" {
-		countQuery += fmt.Sprintf(" AND p.provider_type = $%d", countIdx)
-		countArgs = append(countArgs, providerType)
-		countIdx++
-	}
-
-	var total int
-	if err := db.QueryRowContext(ctx, countQuery, countArgs...).Scan(&total); err != nil {
+	total, err := repo.CountOverlayProvidersFiltered(ctx, filter)
+	if err != nil {
 		return nil, 0, err
 	}
 
-	// Add pagination
-	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-	query += fmt.Sprintf(" ORDER BY p.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
-	args = append(args, limit, offset)
-
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := repo.ListOverlayProvidersRows(ctx, filter)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -707,21 +656,8 @@ func (g *Gateway) getIPSecOverlayProviders(ctx context.Context, agentID, provide
 }
 
 func (g *Gateway) getIPSecOverlayProviderByID(ctx context.Context, id int) (*IPSecOverlayProvider, error) {
-	db := g.dbManager.GetDB()
-
-	query := `
-		SELECT p.id, p.agent_id, p.name, p.provider_type, p.description, p.auth_method,
-		       p.username_encrypted, p.password_encrypted, p.psk_encrypted,
-		       p.certificate_encrypted, p.private_key_encrypted, p.ca_certificate,
-		       p.ike_proposals, p.esp_proposals, p.enabled, p.created_at, p.updated_at,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_overlay_exits e WHERE e.provider_id = p.id), 0) as exit_count,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_overlay_exits e WHERE e.provider_id = p.id AND e.is_active = true), 0) as active_exit_count
-		FROM ipsec_overlay_providers p
-		WHERE p.id = $1
-	`
-
 	var p IPSecOverlayProvider
-	err := db.QueryRowContext(ctx, query, id).Scan(
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetOverlayProviderByIDRow(ctx, id).Scan(
 		&p.ID, &p.AgentID, &p.Name, &p.ProviderType, &p.Description, &p.AuthMethod,
 		&p.UsernameEncrypted, &p.PasswordEncrypted, &p.PSKEncrypted,
 		&p.CertificateEncrypted, &p.PrivateKeyEncrypted, &p.CACertificate,
@@ -758,19 +694,9 @@ func (g *Gateway) createIPSecOverlayProvider(ctx context.Context, req *CreateIPS
 	certEnc := encField(req.Certificate)
 	keyEnc := encField(req.PrivateKey)
 
-	query := `
-		INSERT INTO ipsec_overlay_providers (
-			agent_id, name, provider_type, description, auth_method,
-			username_encrypted, password_encrypted, psk_encrypted,
-			certificate_encrypted, private_key_encrypted, ca_certificate,
-			ike_proposals, esp_proposals, enabled
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-		RETURNING id, created_at, updated_at
-	`
-
 	var id int
 	var createdAt, updatedAt time.Time
-	err := db.QueryRowContext(ctx, query,
+	err := repository.NewIPSecSQL(db).InsertOverlayProviderRow(ctx,
 		req.AgentID, req.Name, req.ProviderType, req.Description, req.AuthMethod,
 		usernameEnc, passwordEnc, pskEnc, certEnc, keyEnc, req.CACertificate,
 		pq.Array(req.IKEProposals), pq.Array(req.ESPProposals), req.Enabled,
@@ -783,22 +709,7 @@ func (g *Gateway) createIPSecOverlayProvider(ctx context.Context, req *CreateIPS
 }
 
 func (g *Gateway) updateIPSecOverlayProvider(ctx context.Context, id int, req *CreateIPSecOverlayProviderRequest) (*IPSecOverlayProvider, error) {
-	db := g.dbManager.GetDB()
-
-	query := `
-		UPDATE ipsec_overlay_providers SET
-			name = COALESCE($2, name),
-			provider_type = COALESCE($3, provider_type),
-			description = COALESCE($4, description),
-			auth_method = COALESCE($5, auth_method),
-			ike_proposals = COALESCE($6, ike_proposals),
-			esp_proposals = COALESCE($7, esp_proposals),
-			enabled = COALESCE($8, enabled),
-			updated_at = NOW()
-		WHERE id = $1
-	`
-
-	_, err := db.ExecContext(ctx, query, id,
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).UpdateOverlayProvider(ctx, id,
 		req.Name, req.ProviderType, req.Description, req.AuthMethod,
 		pq.Array(req.IKEProposals), pq.Array(req.ESPProposals), req.Enabled,
 	)
@@ -810,17 +721,15 @@ func (g *Gateway) updateIPSecOverlayProvider(ctx context.Context, id int, req *C
 }
 
 func (g *Gateway) deleteIPSecOverlayProvider(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
 	// Delete exits first
-	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_overlay_exits WHERE provider_id = $1", id)
-	if err != nil {
+	if err := repo.DeleteOverlayExitsByProvider(ctx, id); err != nil {
 		logger.Warning("Failed to delete exits for provider %d: %v", id, err)
 	}
 
 	// Delete provider
-	_, err = db.ExecContext(ctx, "DELETE FROM ipsec_overlay_providers WHERE id = $1", id)
-	return err
+	return repo.DeleteOverlayProvider(ctx, id)
 }
 
 // ============================================================================
@@ -828,80 +737,22 @@ func (g *Gateway) deleteIPSecOverlayProvider(ctx context.Context, id int) error 
 // ============================================================================
 
 func (g *Gateway) getIPSecOverlayExits(ctx context.Context, filter *IPSecOverlayExitFilter) ([]IPSecOverlayExit, int, error) {
-	db := g.dbManager.GetDB()
-
-	query := `
-		SELECT e.id, e.provider_id, e.exit_name, e.server_hostname, e.server_port,
-		       e.country_code, e.city, e.remote_id, e.local_ts, e.remote_ts,
-		       e.weight, e.is_active, e.health_status, e.latency_ms,
-		       e.last_health_check, e.last_connected_at,
-		       e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
-		       e.created_at, e.updated_at,
-		       p.name as provider_name, p.agent_id
-		FROM ipsec_overlay_exits e
-		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
-		WHERE 1=1
-	`
-	args := []interface{}{}
-	argIdx := 1
-
-	if filter.ProviderID != nil {
-		query += fmt.Sprintf(" AND e.provider_id = $%d", argIdx)
-		args = append(args, *filter.ProviderID)
-		argIdx++
-	}
-	if filter.CountryCode != nil {
-		query += fmt.Sprintf(" AND e.country_code = $%d", argIdx)
-		args = append(args, *filter.CountryCode)
-		argIdx++
-	}
-	if filter.IsActive != nil {
-		query += fmt.Sprintf(" AND e.is_active = $%d", argIdx)
-		args = append(args, *filter.IsActive)
-		argIdx++
-	}
-	if filter.HealthStatus != nil {
-		query += fmt.Sprintf(" AND e.health_status = $%d", argIdx)
-		args = append(args, *filter.HealthStatus)
-		argIdx++
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
+	repoFilter := repository.IPSecOverlayExitListFilter{
+		ProviderID:   filter.ProviderID,
+		CountryCode:  filter.CountryCode,
+		IsActive:     filter.IsActive,
+		HealthStatus: filter.HealthStatus,
+		Limit:        filter.Limit,
+		Offset:       filter.Offset,
 	}
 
-	// Get total count
-	countQuery := "SELECT COUNT(*) FROM ipsec_overlay_exits e WHERE 1=1"
-	countArgs := []interface{}{}
-	countIdx := 1
-	if filter.ProviderID != nil {
-		countQuery += fmt.Sprintf(" AND e.provider_id = $%d", countIdx)
-		countArgs = append(countArgs, *filter.ProviderID)
-		countIdx++
-	}
-	if filter.CountryCode != nil {
-		countQuery += fmt.Sprintf(" AND e.country_code = $%d", countIdx)
-		countArgs = append(countArgs, *filter.CountryCode)
-		countIdx++
-	}
-	if filter.IsActive != nil {
-		countQuery += fmt.Sprintf(" AND e.is_active = $%d", countIdx)
-		countArgs = append(countArgs, *filter.IsActive)
-		countIdx++
-	}
-	if filter.HealthStatus != nil {
-		countQuery += fmt.Sprintf(" AND e.health_status = $%d", countIdx)
-		countArgs = append(countArgs, *filter.HealthStatus)
-		countIdx++
-	}
-
-	var total int
-	if err := db.QueryRowContext(ctx, countQuery, countArgs...).Scan(&total); err != nil {
+	total, err := repo.CountOverlayExitsFiltered(ctx, repoFilter)
+	if err != nil {
 		return nil, 0, err
 	}
 
-	// Add pagination
-	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-	query += fmt.Sprintf(" ORDER BY e.weight DESC, e.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
-	args = append(args, filter.Limit, filter.Offset)
-
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := repo.ListOverlayExitsRows(ctx, repoFilter)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -930,23 +781,8 @@ func (g *Gateway) getIPSecOverlayExits(ctx context.Context, filter *IPSecOverlay
 }
 
 func (g *Gateway) getIPSecOverlayExitByID(ctx context.Context, id int) (*IPSecOverlayExit, error) {
-	db := g.dbManager.GetDB()
-
-	query := `
-		SELECT e.id, e.provider_id, e.exit_name, e.server_hostname, e.server_port,
-		       e.country_code, e.city, e.remote_id, e.local_ts, e.remote_ts,
-		       e.weight, e.is_active, e.health_status, e.latency_ms,
-		       e.last_health_check, e.last_connected_at,
-		       e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
-		       e.created_at, e.updated_at,
-		       p.name as provider_name, p.agent_id
-		FROM ipsec_overlay_exits e
-		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
-		WHERE e.id = $1
-	`
-
 	var e IPSecOverlayExit
-	err := db.QueryRowContext(ctx, query, id).Scan(
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetOverlayExitByIDRow(ctx, id).Scan(
 		&e.ID, &e.ProviderID, &e.ExitName, &e.ServerHostname, &e.ServerPort,
 		&e.CountryCode, &e.City, &e.RemoteID, pq.Array(&e.LocalTS), pq.Array(&e.RemoteTS),
 		&e.Weight, &e.IsActive, &e.HealthStatus, &e.LatencyMs,
@@ -965,23 +801,11 @@ func (g *Gateway) getIPSecOverlayExitByID(ctx context.Context, id int) (*IPSecOv
 func (g *Gateway) createIPSecOverlayExit(ctx context.Context, req *CreateIPSecOverlayExitRequest, nsName, vethHostIP, vethNsIP string) (*IPSecOverlayExit, error) {
 	db := g.dbManager.GetDB()
 
+	repo := repository.NewIPSecSQL(db)
+
 	// Auto-resolve interface_id from provider's agent -> overlay_providers interface
 	var interfaceID *int
-	_ = db.QueryRowContext(ctx, `
-		SELECT ii.id FROM ipsec_interfaces ii
-		JOIN ipsec_overlay_providers p ON p.agent_id = ii.agent_id
-		WHERE p.id = $1 AND ii.interface_role = 'overlay_providers'
-		LIMIT 1
-	`, req.ProviderID).Scan(&interfaceID)
-
-	query := `
-		INSERT INTO ipsec_overlay_exits (
-			provider_id, interface_id, exit_name, server_hostname, server_port,
-			country_code, city, remote_id, local_ts, remote_ts, weight,
-			network_namespace, veth_host_ip, veth_ns_ip
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-		RETURNING id, created_at, updated_at
-	`
+	_ = repo.FindOverlayInterfaceForProviderRow(ctx, req.ProviderID).Scan(&interfaceID)
 
 	var nsNamePtr, vethHostPtr, vethNsPtr *string
 	if nsName != "" {
@@ -996,7 +820,7 @@ func (g *Gateway) createIPSecOverlayExit(ctx context.Context, req *CreateIPSecOv
 
 	var id int
 	var createdAt, updatedAt time.Time
-	err := db.QueryRowContext(ctx, query,
+	err := repo.InsertOverlayExitRow(ctx,
 		req.ProviderID, interfaceID, req.ExitName, req.ServerHostname, req.ServerPort,
 		req.CountryCode, req.City, req.RemoteID, pq.Array(req.LocalTS), pq.Array(req.RemoteTS), req.Weight,
 		nsNamePtr, vethHostPtr, vethNsPtr,
@@ -1009,37 +833,11 @@ func (g *Gateway) createIPSecOverlayExit(ctx context.Context, req *CreateIPSecOv
 }
 
 func (g *Gateway) deleteIPSecOverlayExit(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
-	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_overlay_exits WHERE id = $1", id)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteOverlayExit(ctx, id)
 }
 
 func (g *Gateway) updateIPSecOverlayExitStatus(ctx context.Context, id int, isActive bool, healthStatus string) error {
-	db := g.dbManager.GetDB()
-
-	query := `
-		UPDATE ipsec_overlay_exits SET
-			is_active = $2,
-			health_status = $3,
-			last_health_check = NOW(),
-			updated_at = NOW()
-		WHERE id = $1
-	`
-
-	if isActive {
-		query = `
-			UPDATE ipsec_overlay_exits SET
-				is_active = $2,
-				health_status = $3,
-				last_connected_at = NOW(),
-				last_health_check = NOW(),
-				updated_at = NOW()
-			WHERE id = $1
-		`
-	}
-
-	_, err := db.ExecContext(ctx, query, id, isActive, healthStatus)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).UpdateOverlayExitStatus(ctx, id, isActive, healthStatus)
 }
 
 // ============================================================================

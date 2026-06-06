@@ -4,19 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // CleanupExpiredSessions removes expired sessions from the database
 func (as *AuthService) CleanupExpiredSessions(ctx context.Context) error {
-	query := `
-		DELETE FROM user_sessions
-		WHERE expires_at < CURRENT_TIMESTAMP
-		   OR refresh_expires_at < CURRENT_TIMESTAMP
-	`
-
-	result, err := as.getDB().ExecContext(ctx, query)
+	result, err := repository.NewAuthSQL(as.getDB()).DeleteExpiredSessions(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to cleanup expired sessions: %w", err)
 	}
@@ -33,14 +29,7 @@ func (as *AuthService) CleanupExpiredSessions(ctx context.Context) error {
 
 // GetUserSessions retrieves active sessions for a user
 func (as *AuthService) GetUserSessions(ctx context.Context, userID string) ([]map[string]interface{}, error) {
-	query := `
-		SELECT id, ip_address, user_agent, created_at, last_activity, expires_at
-		FROM user_sessions
-		WHERE user_id = $1 AND revoked = false AND expires_at > CURRENT_TIMESTAMP
-		ORDER BY last_activity DESC
-	`
-
-	rows, err := as.getDB().QueryContext(ctx, query, userID)
+	rows, err := repository.NewAuthSQL(as.getDB()).ListUserSessionsRows(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user sessions: %w", err)
 	}
@@ -80,13 +69,7 @@ func (as *AuthService) GetUserSessions(ctx context.Context, userID string) ([]ma
 
 // UpdateSessionActivity updates the last_activity timestamp for a session
 func (as *AuthService) UpdateSessionActivity(ctx context.Context, sessionID string) error {
-	query := `
-		UPDATE user_sessions
-		SET last_activity = CURRENT_TIMESTAMP
-		WHERE (id::text = $1 OR session_token = $1) AND expires_at > CURRENT_TIMESTAMP
-	`
-
-	result, err := as.getDB().ExecContext(ctx, query, sessionID)
+	result, err := repository.NewAuthSQL(as.getDB()).TouchSessionActivity(ctx, sessionID)
 	if err != nil {
 		return fmt.Errorf("failed to update session activity: %w", err)
 	}

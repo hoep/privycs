@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"runtime/debug"
 	"sync"
@@ -338,7 +339,7 @@ func (w *AggregationWorker) runHourlyDailyAggregations() {
 
 	logger.Info("[AggregationWorker] Running hourly → daily aggregations...")
 
-	_, err := db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
+	err := repository.NewMetricsSQL(db).RunDailyMetricsAggregation(ctx)
 	if err != nil {
 		logger.Info("[AggregationWorker] ERROR: Daily aggregation failed: %v", err)
 		return

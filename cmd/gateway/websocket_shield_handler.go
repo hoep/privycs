@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -102,8 +103,7 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 	// Lookup exit peer IP from database (endpoint field in wireguard_peers)
 	if exitPeerName != "" {
 		var exitEndpoint string
-		query := `SELECT endpoint FROM wireguard_peers WHERE peer_name = $1 OR public_key = $1 LIMIT 1`
-		err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, exitPeerName).Scan(&exitEndpoint)
+		err := repository.NewShieldConnectionSQL(g.dbManager.GetDB()).GetPeerEndpointByNameOrKeyRow(context.Background(), exitPeerName).Scan(&exitEndpoint)
 		if err == nil && exitEndpoint != "" {
 			// Extract IP from endpoint (format: "IP:port")
 			if colonIdx := strings.LastIndex(exitEndpoint, ":"); colonIdx > 0 {
@@ -145,13 +145,7 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 			// Lookup exit peer by name only
 			var exitPID int
 			var exitIID int
-			query := `
-				SELECT p.id, p.interface_id
-				FROM wireguard_peers p
-				WHERE p.peer_name = $1
-				LIMIT 1
-			`
-			err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, exitPeerName).Scan(&exitPID, &exitIID)
+			err := repository.NewShieldConnectionSQL(g.dbManager.GetDB()).GetPeerIDByNameRow(context.Background(), exitPeerName).Scan(&exitPID, &exitIID)
 			if err == nil {
 				exitPeerID = &exitPID
 				exitInterfaceID = &exitIID
@@ -199,50 +193,8 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 		clientIPNullable = nil
 	}
 
-	// Upsert query (ON CONFLICT UPDATE)
-	query := `
-		INSERT INTO overlay_shield_connections (
-			peer_id, interface_id, agent_id, peer_name, peer_public_key,
-			client_ip, client_country_code, client_country_name,
-			client_city, client_latitude, client_longitude,
-			exit_peer_id, exit_interface_id, exit_agent_id, exit_peer_name,
-			exit_country_code, exit_country_name, exit_city,
-			exit_latitude, exit_longitude,
-			connection_status, latency_ms, bandwidth_up_mbps, bandwidth_down_mbps,
-			packet_loss_percent, routing_policy, routing_via,
-			connected_at, last_handshake, updated_at
-		) VALUES (
-			$1, $2, $3, $4, $5,
-			$6, $7, $8, $9, $10, $11,
-			$12, $13, $14, $15, $16, $17, $18, $19, $20,
-			$21, $22, $23, $24, $25, $26, $27,
-			$28, $29, NOW()
-		)
-		ON CONFLICT ON CONSTRAINT unique_active_connection
-		DO UPDATE SET
-			connection_status = EXCLUDED.connection_status,
-			latency_ms = EXCLUDED.latency_ms,
-			bandwidth_up_mbps = EXCLUDED.bandwidth_up_mbps,
-			bandwidth_down_mbps = EXCLUDED.bandwidth_down_mbps,
-			packet_loss_percent = EXCLUDED.packet_loss_percent,
-			client_country_code = EXCLUDED.client_country_code,
-			client_country_name = EXCLUDED.client_country_name,
-			client_city = EXCLUDED.client_city,
-			client_latitude = EXCLUDED.client_latitude,
-			client_longitude = EXCLUDED.client_longitude,
-			exit_country_code = EXCLUDED.exit_country_code,
-			exit_country_name = EXCLUDED.exit_country_name,
-			exit_city = EXCLUDED.exit_city,
-			exit_latitude = EXCLUDED.exit_latitude,
-			exit_longitude = EXCLUDED.exit_longitude,
-			routing_policy = COALESCE(EXCLUDED.routing_policy, overlay_shield_connections.routing_policy),
-			routing_via = COALESCE(EXCLUDED.routing_via, overlay_shield_connections.routing_via),
-			last_handshake = EXCLUDED.last_handshake,
-			updated_at = NOW()
-	`
-
-	// Execute with all parameters
-	_, err = g.dbManager.GetDB().ExecContext(context.Background(), query,
+	// Execute the overlay_shield_connections upsert with all parameters.
+	err = repository.NewShieldConnectionSQL(g.dbManager.GetDB()).UpsertShieldConnection(context.Background(),
 		peerID, interfaceID, agentID, peerName, peerPublicKey,
 		clientIPNullable, clientCountryCode, clientCountryName,
 		clientCity, nullIfZero(clientLat), nullIfZero(clientLng),
@@ -344,15 +296,7 @@ func (g *Gateway) getRoutingPolicyForPeer(peerID int) string {
 		return ""
 	}
 
-	var routingPolicy string
-	query := `
-		SELECT COALESCE(routing_policy, '') as routing_policy
-		FROM peer_routing_rules
-		WHERE peer_id = $1
-		LIMIT 1
-	`
-
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, peerID).Scan(&routingPolicy)
+	routingPolicy, err := repository.NewShieldConnectionSQL(g.dbManager.GetDB()).GetRoutingPolicyForPeer(context.Background(), peerID)
 	if err != nil {
 		// No routing rule found - this is acceptable, return empty string
 		logger.Debug("No routing policy found for peer_id=%d (may not have routing rule yet)", peerID)
@@ -368,13 +312,7 @@ func (g *Gateway) getRoutingPolicyForPeer(peerID int) string {
 func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID string) (int, int, error) {
 	// First, try to find existing peer by public_key
 	var peerID, interfaceID int
-	query := `
-		SELECT p.id, p.interface_id
-		FROM wireguard_peers p
-		WHERE p.public_key = $1
-		LIMIT 1
-	`
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, publicKey).Scan(&peerID, &interfaceID)
+	err := repository.NewShieldConnectionSQL(g.dbManager.GetDB()).GetPeerIDByPublicKeyRow(context.Background(), publicKey).Scan(&peerID, &interfaceID)
 	if err == nil {
 		// Peer found
 		return peerID, interfaceID, nil
@@ -388,13 +326,7 @@ func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID string) (in
 	}
 
 	// Create the peer
-	insertQuery := `
-		INSERT INTO wireguard_peers (
-			interface_id, peer_name, public_key, peer_type, is_connected, created_at, updated_at
-		) VALUES ($1, $2, $3, 'overlay_client', true, NOW(), NOW())
-		RETURNING id
-	`
-	err = g.dbManager.GetDB().QueryRowContext(context.Background(), insertQuery, interfaceID, peerName, publicKey).Scan(&peerID)
+	err = repository.NewShieldConnectionSQL(g.dbManager.GetDB()).InsertShieldPeerRow(context.Background(), interfaceID, peerName, publicKey).Scan(&peerID)
 	if err != nil {
 		return 0, 0, fmt.Errorf("failed to create peer: %w", err)
 	}
@@ -408,14 +340,8 @@ func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID string) (in
 func (g *Gateway) getOrCreateShieldInterface(agentID, peerName string) (int, error) {
 	// Try to find existing interface named "wgShield1" (or similar shield interface)
 	var interfaceID int
-	query := `
-		SELECT id FROM wireguard_interfaces
-		WHERE interface_name LIKE 'wgShield%'
-		AND agent_id = $1
-		ORDER BY id ASC
-		LIMIT 1
-	`
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, agentID).Scan(&interfaceID)
+	scRepo := repository.NewShieldConnectionSQL(g.dbManager.GetDB())
+	err := scRepo.GetShieldInterfaceIDRow(context.Background(), agentID).Scan(&interfaceID)
 	if err == nil {
 		// Interface found
 		return interfaceID, nil
@@ -427,15 +353,7 @@ func (g *Gateway) getOrCreateShieldInterface(agentID, peerName string) (int, err
 	// obfuscation_enabled defaults to FALSE — a shield interface auto-provisioned
 	// from the agent has no AWG config; operators can enable it explicitly via
 	// the admin UI afterwards.
-	insertQuery := `
-		INSERT INTO wireguard_interfaces (
-			agent_id, interface_name, interface_type, listen_port, address, public_key,
-			status, obfuscation_enabled, obfuscation_config, created_at, updated_at
-		) VALUES ($1, 'wgShield1', 'overlay_clients', 51823, '10.100.113.1/24', '',
-			'active', FALSE, NULL, NOW(), NOW())
-		RETURNING id
-	`
-	err = g.dbManager.GetDB().QueryRowContext(context.Background(), insertQuery, agentID).Scan(&interfaceID)
+	err = scRepo.InsertShieldInterfaceRow(context.Background(), agentID).Scan(&interfaceID)
 	if err != nil {
 		return 0, fmt.Errorf("failed to create interface: %w", err)
 	}

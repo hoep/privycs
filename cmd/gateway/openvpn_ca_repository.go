@@ -304,7 +304,12 @@ func (r *OpenVPNCARepository) scanCA(row *sql.Row) (*OpenVPNCA, error) {
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("CA not found")
+		// Wrap with %w so callers can detect not-found via
+		// errors.Is(err, sql.ErrNoRows) and return 404. Previously this
+		// returned a plain fmt.Errorf("CA not found") string error, which
+		// defeated handlers' direct `== sql.ErrNoRows` checks and made their
+		// 404 branches dead (a missing CA surfaced as 500).
+		return nil, fmt.Errorf("CA not found: %w", sql.ErrNoRows)
 	}
 
 	if err != nil {

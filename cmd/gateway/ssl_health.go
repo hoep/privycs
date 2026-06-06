@@ -3,27 +3,21 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
 
 // GetHealthDashboard returns SSL health dashboard data
 
 func (h *SSLAPIHandler) GetHealthDashboard(w http.ResponseWriter, r *http.Request) {
-	query := `
-		SELECT domain, auto_renewal, renewal_threshold, certificate_id,
-		       is_valid, days_until_expiry, expires_at, issuer, certificate_status,
-		       deployed_services, renewals_last_30_days, last_config_update, last_validated
-		FROM ssl_dashboard
-	`
-
-	rows, err := h.getDB().QueryContext(r.Context(), query)
+	rows, err := repository.NewSSLHealthSQL(h.getDB()).ListSSLDashboardRows(r.Context())
 	if err != nil {
 		logger.Info("Error fetching SSL dashboard: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
@@ -105,15 +99,7 @@ func (h *SSLAPIHandler) GetHealthMetrics(w http.ResponseWriter, r *http.Request)
 		interval = "24 hours"
 	}
 
-	query := `
-		SELECT metric_name, metric_value, metric_unit, metric_status, check_timestamp
-		FROM ssl_health_metrics
-		WHERE configuration_id = (SELECT id FROM ssl_configurations WHERE domain = $1)
-		  AND check_timestamp > CURRENT_TIMESTAMP - INTERVAL '%s'
-		ORDER BY check_timestamp DESC
-	`
-
-	rows, err := h.getDB().QueryContext(r.Context(), fmt.Sprintf(query, interval), domain)
+	rows, err := repository.NewSSLHealthSQL(h.getDB()).ListSSLHealthMetricsRows(r.Context(), domain, interval)
 	if err != nil {
 		logger.Info("Error fetching health metrics: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
@@ -210,11 +196,6 @@ func (h *SSLAPIHandler) storeHealthMetric(domain, metricName string, metricValue
 		return
 	}
 
-	query := `
-		INSERT INTO ssl_health_metrics (
-			configuration_id, metric_name, metric_value, metric_unit, metric_status
-		) VALUES ($1, $2, $3, $4, $5)
-	`
-
-	_, _ = h.getDB().ExecContext(context.Background(), query, configID, metricName, metricValue, metricUnit, metricStatus)
+	_ = repository.NewSSLHealthSQL(h.getDB()).InsertSSLHealthMetric(context.Background(),
+		configID, metricName, metricValue, metricUnit, metricStatus)
 }

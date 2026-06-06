@@ -11,6 +11,8 @@ package main
 import (
 	"testing"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ============================================================================
@@ -101,14 +103,14 @@ func TestDatabaseManager_SetCallbacks_NoOpOnNilWriter(t *testing.T) {
 func TestDatabaseManager_WriteServerMetrics_NilRepoReturnsError(t *testing.T) {
 	t.Parallel()
 	dm := &DatabaseManager{serverMetricsRepository: nil}
-	err := dm.WriteServerMetrics([]*ServerMetric{{}})
+	err := dm.WriteServerMetrics([]*repository.ServerMetric{{}})
 	if err == nil {
 		t.Fatal("nil repo must return error")
 	}
 }
 
 // (The empty-slice short-circuit of WriteServerMetrics would need a
-// non-nil ServerMetricsRepository constructed with a sql.DB getter --
+// non-nil repository.ServerMetricsRepository constructed with a sql.DB getter --
 // covered by the same testutil.NewSQLMock pattern used elsewhere. The
 // nil-repo branch above hits the function regardless.)
 

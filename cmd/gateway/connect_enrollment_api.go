@@ -13,8 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -45,23 +46,13 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 		return
 	}
 
-	if req.Label == "" || req.InterfaceID <= 0 {
-		respondWithError(w, http.StatusBadRequest, "label and interface_id are required", nil)
+	if ve := services.ValidateConnectEnrollmentTokenCreate(req.Label, req.InterfaceID); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
-	if req.PeerType == "" {
-		req.PeerType = "connect_client"
-	}
-	if req.TunnelType == "" {
-		req.TunnelType = "full"
-	}
-	if req.ExpiresInHours <= 0 {
-		req.ExpiresInHours = 24
-	}
-	if req.MaxUses <= 0 {
-		req.MaxUses = 1
-	}
+	req.PeerType, req.TunnelType, req.ExpiresInHours, req.MaxUses =
+		services.DefaultConnectEnrollmentTokenFields(req.PeerType, req.TunnelType, req.ExpiresInHours, req.MaxUses)
 
 	// Get user ID from context
 	var createdBy *string
@@ -171,13 +162,11 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 
 	// 2. Get interface details (agent_id, address, listen_port, server public key)
 	db := g.dbManager.GetDB()
+	enrollRepo := repository.NewConnectEnrollmentSQL(db)
 	var agentID, ifaceName, address, serverPublicKey string
 	var listenPort int
-	err = db.QueryRowContext(ctx, `
-		SELECT agent_id, interface_name, COALESCE(address, ''), COALESCE(listen_port, 51820), COALESCE(public_key, '')
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, token.InterfaceID).Scan(&agentID, &ifaceName, &address, &listenPort, &serverPublicKey)
+	err = enrollRepo.GetInterfaceForEnrollmentRow(ctx, token.InterfaceID).
+		Scan(&agentID, &ifaceName, &address, &listenPort, &serverPublicKey)
 	if err != nil {
 		logger.Error("Connect enrollment: interface %d not found: %v", token.InterfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"interface not found"}`, nil)
@@ -227,20 +216,13 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 6. Determine peer name and allowed IPs
-	peerName := fmt.Sprintf("connect-%s", sanitizeAgentID(req.Hostname))
+	peerName := fmt.Sprintf("connect-%s", services.SanitizeAgentID(req.Hostname))
 	allowedIPs := nextIP // e.g. "10.100.110.5/32"
 
 	// 7. Insert peer into database
 	var peerID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_peers (
-			interface_id, public_key, peer_name, preshared_key_encrypted,
-			allowed_ips, persistent_keepalive, peer_type,
-			private_key_encrypted, encryption_method,
-			created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-		RETURNING id
-	`, token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
+	err = enrollRepo.InsertEnrollmentPeerRow(ctx,
+		token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
 		allowedIPs, 25, token.PeerType,
 		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
 	if err != nil {
@@ -258,13 +240,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 		clientIP = host
 	}
 	if clientIP != "" || token.ServerNetworks != "" {
-		_, _ = db.ExecContext(ctx, `
-			UPDATE wireguard_peers
-			SET connected_ip = COALESCE(NULLIF($1, ''), connected_ip),
-			    last_seen_ip = COALESCE(NULLIF($1, ''), last_seen_ip),
-			    server_networks = COALESCE(NULLIF($2, ''), server_networks)
-			WHERE id = $3
-		`, clientIP, token.ServerNetworks, peerID)
+		_ = enrollRepo.SetPeerEnrollmentContext(ctx, clientIP, token.ServerNetworks, peerID)
 
 		// GeoIP lookup for country flag
 		if clientIP != "" {
@@ -272,7 +248,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 				geo := NewGeoIPLookup()
 				info := geo.Lookup(ip)
 				if info != nil && info.CountryCode != "" {
-					_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET country_code = $1 WHERE id = $2`, info.CountryCode, pid)
+					_ = repository.NewWireGuardSQL(db).SetPeerCountryCode(r.Context(), pid, info.CountryCode)
 					logger.Info("Connect enrollment: peer %d geo: %s (%s)", pid, info.CountryCode, ip)
 				}
 			}(clientIP, peerID)
@@ -285,10 +261,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// calls "wg set" which is runtime-only and doesn't persist.
 	// obfuscation_enabled tells the agent whether to use /etc/amnezia/
 	// amneziawg/ + awg syncconf or /etc/wireguard/ + wg syncconf.
-	var parentObfEnabled bool
-	_ = g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
-		token.InterfaceID).Scan(&parentObfEnabled)
+	parentObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, token.InterfaceID)
 	addPeerArgs := map[string]interface{}{
 		"interface_name":       ifaceName,
 		"public_key":           publicKey,
@@ -321,7 +294,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// 10. Issue JWT for this client
 	connectJWT := ""
 	if jwtSecret != "" {
-		connectJWT, _ = issueConnectJWT(peerID, agentID, jwtSecret)
+		connectJWT, _ = services.IssueConnectJWT(peerID, agentID, jwtSecret)
 	}
 
 	// 11. Determine server endpoint and DNS
@@ -394,13 +367,9 @@ func (g *Gateway) HandleConnectRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get agent_id for this peer
-	db := g.dbManager.GetDB()
 	var agentID string
-	err = db.QueryRowContext(ctx, `
-		SELECT i.agent_id FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON i.id = p.interface_id
-		WHERE p.id = $1
-	`, peerID).Scan(&agentID)
+	err = repository.NewConnectEnrollmentSQL(g.dbManager.GetDB()).
+		GetAgentIDByPeerRow(ctx, peerID).Scan(&agentID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "peer not found", nil)
 		return
@@ -435,20 +404,16 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 		return "", fmt.Errorf("no IPv4 address configured on interface")
 	}
 
-	// Get all used IPs
-	rows, err := db.QueryContext(ctx, `
-		SELECT allowed_ips FROM wireguard_peers
-		WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''
-	`, interfaceID)
-	if err != nil {
-		return "", err
+	// Get all used IPs. The repo distinguishes query-failure (nil slice +
+	// err) from partial-read (non-nil slice + err) so the WOULD-500[P1-5]
+	// marker below can fire only on partial-read.
+	allAllowedIPs, allowedErr := repository.NewWireGuardSQL(db).ListInterfaceAllowedIPs(ctx, interfaceID)
+	if allowedErr != nil && allAllowedIPs == nil {
+		return "", allowedErr
 	}
-	defer rows.Close()
 
 	usedIPs := make(map[string]bool)
-	for rows.Next() {
-		var allowedIPs string
-		_ = rows.Scan(&allowedIPs)
+	for _, allowedIPs := range allAllowedIPs {
 		for _, ip := range strings.Split(allowedIPs, ",") {
 			ip = strings.TrimSpace(ip)
 			if ip != "" && !strings.Contains(ip, ":") {
@@ -461,11 +426,11 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 	// A partial-read error during iteration would cause findNextFreeIPv4
 	// to pick an address that is actually in use by a peer we failed to
 	// enumerate, producing a subtle IP collision during enrollment. The
-	// WOULD-500 marker observes whether rows.Err() ever fires; Phase B
-	// will promote to a hard error return.
-	if err := rows.Err(); err != nil {
+	// WOULD-500 marker observes whether the repo's rows.Err() ever fires;
+	// Phase B will promote to a hard error return.
+	if allowedErr != nil {
 		logger.Warning("WOULD-500[P1-5]: enrollment IP scan rows.Err()=%v after scanning %d used IPs — Phase A observation",
-			err, len(usedIPs))
+			allowedErr, len(usedIPs))
 	}
 
 	nextIP := findNextFreeIPv4(interfaceIP, usedIPs)
@@ -478,12 +443,9 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 
 // resolveServerEndpoint determines the best endpoint for client config
 func (g *Gateway) resolveServerEndpoint(ctx context.Context, agentID string, r *http.Request) string {
-	db := g.dbManager.GetDB()
 	var fqdn, ipv4 string
-	_ = db.QueryRowContext(ctx, `
-		SELECT COALESCE(public_fqdn, ''), COALESCE(public_ipv4, '')
-		FROM agent_configurations WHERE agent_id = $1
-	`, agentID).Scan(&fqdn, &ipv4)
+	_ = repository.NewConnectEnrollmentSQL(g.dbManager.GetDB()).
+		GetAgentPublicEndpointRow(ctx, agentID).Scan(&fqdn, &ipv4)
 
 	if fqdn != "" {
 		return fqdn
@@ -504,12 +466,9 @@ func (g *Gateway) resolveDNS(ctx context.Context, agentID, override string) stri
 	if override != "" {
 		return override
 	}
-	db := g.dbManager.GetDB()
 	var primary, secondary string
-	_ = db.QueryRowContext(ctx, `
-		SELECT COALESCE(dns_ipv4_primary, ''), COALESCE(dns_ipv4_secondary, '')
-		FROM agent_configurations WHERE agent_id = $1
-	`, agentID).Scan(&primary, &secondary)
+	_ = repository.NewConnectEnrollmentSQL(g.dbManager.GetDB()).
+		GetAgentDNSRow(ctx, agentID).Scan(&primary, &secondary)
 
 	if primary != "" && secondary != "" {
 		return primary + ", " + secondary
@@ -520,45 +479,8 @@ func (g *Gateway) resolveDNS(ctx context.Context, agentID, override string) stri
 	return "1.1.1.1, 8.8.8.8"
 }
 
-// issueConnectJWT creates a JWT for a connect client
-func issueConnectJWT(peerID int, agentID, jwtSecret string) (string, error) {
-	now := time.Now()
-	claims := jwt.MapClaims{
-		"peer_id":  peerID,
-		"agent_id": agentID,
-		"iss":      "privycs-gateway",
-		"iat":      now.Unix(),
-		"exp":      now.Add(365 * 24 * time.Hour).Unix(),
-	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString([]byte(jwtSecret))
-}
-
-// extractPeerIDFromJWT extracts peer_id from an unverified JWT
-func extractPeerIDFromJWT(tokenString string) (int, error) {
-	parser := jwt.NewParser(jwt.WithoutClaimsValidation())
-	claims := jwt.MapClaims{}
-	_, _, err := parser.ParseUnverified(tokenString, claims)
-	if err != nil {
-		return 0, fmt.Errorf("failed to parse JWT: %w", err)
-	}
-	peerIDFloat, ok := claims["peer_id"].(float64)
-	if !ok {
-		return 0, fmt.Errorf("JWT missing peer_id claim")
-	}
-	return int(peerIDFloat), nil
-}
-
-// verifyConnectJWT verifies a connect client JWT signature
-func verifyConnectJWT(tokenString, jwtSecret string) error {
-	_, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-		}
-		return []byte(jwtSecret), nil
-	})
-	return err
-}
+// issueConnectJWT / extractPeerIDFromJWT / verifyConnectJWT moved to
+// internal/gateway/services (connect_token_service.go).
 
 // hmacSHA256 computes HMAC-SHA256 (used for TURN credential compatibility)
 func hmacSHA256(message, key string) string {

@@ -3,12 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ConfigFileWatcher monitors privycs.json for changes and triggers reloads
@@ -142,17 +143,9 @@ func (cfw *ConfigFileWatcher) logActivityEvent(eventType, severity, message stri
 
 	hostname, _ := os.Hostname()
 
-	query := `
-		INSERT INTO system_alerts_history (
-			alert_id, alert_type, severity, category, title, message,
-			server_id, hostname, metadata, created_at
-		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP
-		)`
-
 	alertID := fmt.Sprintf("db_resilience_%d", time.Now().UnixNano())
 
-	_, err := db.ExecContext(context.Background(), query,
+	err := repository.NewNotificationDispatcherSQL(db).InsertSystemAlertHistoryFull(context.Background(),
 		alertID,
 		eventType,
 		severity,

@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -87,9 +89,9 @@ func (m *DeadLetterQueueManager) AddFailedCommand(
 		entry.AgentID,
 		entry.UserID,
 		entry.FailureReason,
-		toNullString(entry.ErrorCode),
+		repository.ToNullString(entry.ErrorCode),
 		errorDetailsJSON,
-		toNullString(entry.StackTrace),
+		repository.ToNullString(entry.StackTrace),
 		entry.RetryCount,
 		entry.MaxRetries,
 		entry.NextRetryAt,
@@ -98,7 +100,7 @@ func (m *DeadLetterQueueManager) AddFailedCommand(
 		entry.MaxBackoffMs,
 		entry.BackoffMultiplier,
 		entry.Status,
-		toNullString(entry.Nonce),
+		repository.ToNullString(entry.Nonce),
 		entry.OriginalTimestamp,
 		entry.CreatedAt,
 		entry.UpdatedAt,

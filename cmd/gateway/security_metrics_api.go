@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
@@ -310,7 +311,13 @@ func (g *Gateway) shouldUseAdaptive(ctx context.Context, adaptiveParam string) b
 		return false
 	}
 
-	// Check retention config
+	// Check retention config. Tolerate a nil dbManager / nil *sql.DB (e.g. unit
+	// tests that exercise the parameter logic without a database): default to
+	// raw tables rather than dereferencing a nil receiver.
+	if g.dbManager == nil || g.dbManager.GetDB() == nil {
+		logger.Warning("Database not available, defaulting to raw tables")
+		return false
+	}
 	retentionConfigRepo := persistence.NewPostgresRetentionConfigRepository(g.dbManager.GetDB())
 	config, err := retentionConfigRepo.GetActive(ctx)
 	if err != nil {
@@ -333,7 +340,7 @@ func (g *Gateway) shouldUseAdaptive(ctx context.Context, adaptiveParam string) b
 func (g *Gateway) handleAdaptiveMetricsHistory(req AdaptiveMetricsRequest) {
 	// Create repositories
 	retentionConfigRepo := persistence.NewPostgresRetentionConfigRepository(g.dbManager.GetDB())
-	adaptiveRepo := NewAdaptiveSecurityMetricsRepository(g.dbManager.GetDB(), retentionConfigRepo)
+	adaptiveRepo := repository.NewAdaptiveSecurityMetricsRepository(g.dbManager.GetDB(), retentionConfigRepo)
 
 	// Convert parameters to pointers for repository
 	var agentIDPtr *string

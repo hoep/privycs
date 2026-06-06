@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
@@ -298,15 +299,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 	var port int
 	var protocol string
 
-	err := erw.db.QueryRowContext(context.Background(), `
-		SELECT
-			COALESCE(extra_config, ''),
-			server_hostname,
-			port,
-			protocol
-		FROM openvpn_overlay_exits
-		WHERE exit_name = $1
-	`, exitName).Scan(&configPath, &serverHostname, &port, &protocol)
+	err := repository.NewExitRecoverySQL(erw.db).GetOpenVPNExitConfigRow(context.Background(), exitName).Scan(&configPath, &serverHostname, &port, &protocol)
 
 	if err != nil {
 		logger.Info("[ExitRecoveryWorker] Failed to get OpenVPN config for %s: %v", exitName, err)
@@ -378,18 +371,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 
 // getOfflineWireGuardExits returns WireGuard exits that are offline
 func (erw *ExitRecoveryWorker) getOfflineWireGuardExits(ctx context.Context) ([]ExitHealth, error) {
-	query := `
-		SELECT wp.id, wp.peer_name, wp.network_namespace, wp.health_status, wp.is_connected
-		FROM wireguard_peers wp
-		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wi.interface_role = 'overlay_providers'
-		  AND wp.network_namespace IS NOT NULL
-		  AND wp.health_status IN ('offline', 'unhealthy')
-		ORDER BY wp.updated_at ASC
-		LIMIT 10
-	`
-
-	rows, err := erw.db.QueryContext(ctx, query)
+	rows, err := repository.NewExitRecoverySQL(erw.db).ListOfflineWireGuardExitsRows(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -410,16 +392,7 @@ func (erw *ExitRecoveryWorker) getOfflineWireGuardExits(ctx context.Context) ([]
 
 // getOfflineOpenVPNExits returns OpenVPN exits that are offline
 func (erw *ExitRecoveryWorker) getOfflineOpenVPNExits(ctx context.Context) ([]ExitHealth, error) {
-	query := `
-		SELECT id, exit_name, network_namespace, health_status, is_active
-		FROM openvpn_overlay_exits
-		WHERE network_namespace IS NOT NULL
-		  AND health_status IN ('offline', 'unhealthy')
-		ORDER BY updated_at ASC
-		LIMIT 10
-	`
-
-	rows, err := erw.db.QueryContext(ctx, query)
+	rows, err := repository.NewExitRecoverySQL(erw.db).ListOfflineOpenVPNExitsRows(ctx)
 	if err != nil {
 		return nil, err
 	}

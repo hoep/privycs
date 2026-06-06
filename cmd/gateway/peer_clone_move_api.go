@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
@@ -77,9 +78,7 @@ func (g *Gateway) HandlePeerCloneMovePreview(w http.ResponseWriter, r *http.Requ
 		}
 
 		// Check duplicate public key
-		var existingCount int
-		_ = db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
-			target.ID, src.PublicKey).Scan(&existingCount)
+		existingCount, _ := repository.NewWireGuardSQL(db).CountPeersByPublicKeyOnInterface(r.Context(), target.ID, src.PublicKey)
 		if existingCount > 0 {
 			items = append(items, previewItem{
 				PeerID: peerID, PeerName: src.PeerName, SourceIP: src.AllowedIPs,
@@ -308,9 +307,7 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 	}
 
 	// Check duplicate public key
-	var existingCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
-		target.ID, src.PublicKey).Scan(&existingCount)
+	existingCount, _ := repository.NewWireGuardSQL(db).CountPeersByPublicKeyOnInterface(ctx, target.ID, src.PublicKey)
 	if existingCount > 0 {
 		result.Status = "error"
 		result.Error = fmt.Sprintf("peer with public key %s... already exists on target interface", src.PublicKey[:12])
@@ -334,10 +331,8 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 
 	// AGENT-FIRST: Deploy to agent. obfuscation_enabled lookup matches
 	// the peer_clone_move_service equivalent — see comment there.
-	var targetObfEnabled bool
-	_ = g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
-		target.ID).Scan(&targetObfEnabled)
+	targetObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).
+		IsInterfaceObfuscationEnabled(ctx, target.ID)
 
 	peerAddPayload := map[string]interface{}{
 		"interface_name":       target.InterfaceName,
@@ -378,14 +373,7 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 	}
 
 	var newPeerID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_peers
-			(interface_id, public_key, peer_name, private_key_encrypted, preshared_key_encrypted,
-			 encryption_method, endpoint, allowed_ips, persistent_keepalive,
-			 peer_type, user_id, country_code, wg_interface_ip, peer_networks, server_networks,
-			 network_namespace, overlay_autostart, obfuscation_overrides, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-		RETURNING id`,
+	err = repository.NewWireGuardSQL(db).InsertClonedPeerRow(ctx,
 		target.ID, src.PublicKey, src.PeerName, newPrivKeyEnc, newPSKEnc,
 		src.EncryptionMethod, src.Endpoint, overrideAllowedIPs, src.PersistentKeepalive,
 		src.PeerType, src.UserID, src.CountryCode, overrideWgInterfaceIP, src.PeerNetworks, src.ServerNetworks,
@@ -499,9 +487,7 @@ func (g *Gateway) handleNonWGPreview(ctx context.Context, w http.ResponseWriter,
 				item.SourceIP = src.AssignedIP
 				item.TargetIP = src.AssignedIP
 				item.SourceAgent = src.AgentID
-				var cnt int
-				_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND client_name = $2`,
-					target.ID, src.ClientName).Scan(&cnt)
+				cnt, _ := repository.NewOpenVPNSQL(db).CountClientsByNameOnInterface(ctx, target.ID, src.ClientName)
 				if cnt > 0 {
 					item.Status = "error"
 					item.Error = fmt.Sprintf("client '%s' already exists on target", src.ClientName)
@@ -519,9 +505,7 @@ func (g *Gateway) handleNonWGPreview(ctx context.Context, w http.ResponseWriter,
 				item.SourceIP = src.VirtualIP
 				item.TargetIP = src.VirtualIP
 				item.SourceAgent = src.AgentID
-				var cnt int
-				_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
-					target.ID, src.ConnectionName).Scan(&cnt)
+				cnt, _ := repository.NewIPSecSQL(db).CountConnectionsByNameOnInterface(ctx, target.ID, src.ConnectionName)
 				if cnt > 0 {
 					item.Status = "error"
 					item.Error = fmt.Sprintf("connection '%s' already exists on target", src.ConnectionName)

@@ -2,24 +2,30 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
 
 // WebAccessAPIHandler handles REST API endpoints for web access resources
 type WebAccessAPIHandler struct {
-	repo    *WebAccessRepository
+	repo    *repository.WebAccessRepository
+	service *services.WebAccessService
 	gateway *Gateway
 }
 
 // NewWebAccessAPIHandler creates a new handler
-func NewWebAccessAPIHandler(gateway *Gateway, repo *WebAccessRepository) *WebAccessAPIHandler {
+func NewWebAccessAPIHandler(gateway *Gateway, repo *repository.WebAccessRepository) *WebAccessAPIHandler {
 	return &WebAccessAPIHandler{
 		repo:    repo,
+		service: services.NewWebAccessService(repo),
 		gateway: gateway,
 	}
 }
@@ -31,7 +37,7 @@ func (h *WebAccessAPIHandler) HandleListResources(w http.ResponseWriter, r *http
 	search := r.URL.Query().Get("search")
 	status := r.URL.Query().Get("status")
 
-	resources, err := h.repo.ListResources(r.Context(), search, status)
+	resources, err := h.service.ListResources(r.Context(), search, status)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to list resources: "+err.Error())
 		return
@@ -45,34 +51,23 @@ func (h *WebAccessAPIHandler) HandleListResources(w http.ResponseWriter, r *http
 
 // HandleCreateResource creates a new web access resource
 func (h *WebAccessAPIHandler) HandleCreateResource(w http.ResponseWriter, r *http.Request) {
-	var res WebAccessResource
+	var res repository.WebAccessResource
 	if err := json.NewDecoder(r.Body).Decode(&res); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return
 	}
 
-	if res.Name == "" || res.Subdomain == "" || res.TargetHost == "" || res.DomainID == 0 {
-		h.sendError(w, http.StatusBadRequest, "name, subdomain, target_host, and domain_id are required")
-		return
-	}
-
-	if res.TargetPort == 0 {
-		res.TargetPort = 80
-	}
-	if res.TargetProtocol == "" {
-		res.TargetProtocol = "http"
-	}
-	if res.HealthCheckPath == "" {
-		res.HealthCheckPath = "/"
-	}
-
-	id, err := h.repo.CreateResource(r.Context(), &res)
+	created, err := h.service.CreateResource(r.Context(), &res)
 	if err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			h.sendError(w, http.StatusBadRequest, ve.Error())
+			return
+		}
 		h.sendError(w, http.StatusInternalServerError, "Failed to create resource: "+err.Error())
 		return
 	}
 
-	created, _ := h.repo.GetResource(r.Context(), id)
 	h.sendJSON(w, http.StatusCreated, map[string]interface{}{
 		"success":  true,
 		"resource": created,
@@ -87,7 +82,7 @@ func (h *WebAccessAPIHandler) HandleGetResource(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	res, err := h.repo.GetResource(r.Context(), id)
+	res, err := h.service.GetResource(r.Context(), id)
 	if err != nil {
 		h.sendError(w, http.StatusNotFound, "Resource not found")
 		return
@@ -107,18 +102,18 @@ func (h *WebAccessAPIHandler) HandleUpdateResource(w http.ResponseWriter, r *htt
 		return
 	}
 
-	var res WebAccessResource
+	var res repository.WebAccessResource
 	if err := json.NewDecoder(r.Body).Decode(&res); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return
 	}
 
-	if err := h.repo.UpdateResource(r.Context(), id, &res); err != nil {
+	updated, err := h.service.UpdateResource(r.Context(), id, &res)
+	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to update resource: "+err.Error())
 		return
 	}
 
-	updated, _ := h.repo.GetResource(r.Context(), id)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success":  true,
 		"resource": updated,
@@ -133,7 +128,7 @@ func (h *WebAccessAPIHandler) HandleDeleteResource(w http.ResponseWriter, r *htt
 		return
 	}
 
-	if err := h.repo.DeleteResource(r.Context(), id); err != nil {
+	if err := h.service.DeleteResource(r.Context(), id); err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to delete resource: "+err.Error())
 		return
 	}
@@ -146,7 +141,7 @@ func (h *WebAccessAPIHandler) HandleDeleteResource(w http.ResponseWriter, r *htt
 
 // HandleGetStats returns dashboard statistics
 func (h *WebAccessAPIHandler) HandleGetStats(w http.ResponseWriter, r *http.Request) {
-	stats, err := h.repo.GetStats(r.Context())
+	stats, err := h.service.GetStats(r.Context())
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to get stats: "+err.Error())
 		return
@@ -178,8 +173,7 @@ func (h *WebAccessAPIHandler) HandleTriggerHealthCheck(w http.ResponseWriter, r 
 	}
 	// Record in health history
 	db := h.gateway.connectionPool.GetDB()
-	_, _ = db.ExecContext(r.Context(), `INSERT INTO web_access_health_history (resource_id, status, response_ms, error_message) VALUES ($1, $2, $3, $4)`,
-		id, status, responseMs, errMsg)
+	_ = repository.NewWebAccessHealthSQL(db).InsertHealthHistory(r.Context(), id, status, responseMs, errMsg)
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success":       true,
@@ -192,7 +186,7 @@ func (h *WebAccessAPIHandler) HandleTriggerHealthCheck(w http.ResponseWriter, r 
 
 // HandleListDomains returns all web access domains
 func (h *WebAccessAPIHandler) HandleListDomains(w http.ResponseWriter, r *http.Request) {
-	domains, err := h.repo.ListDomains(r.Context())
+	domains, err := h.service.ListDomains(r.Context())
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to list domains: "+err.Error())
 		return
@@ -206,24 +200,23 @@ func (h *WebAccessAPIHandler) HandleListDomains(w http.ResponseWriter, r *http.R
 
 // HandleCreateDomain creates a new domain
 func (h *WebAccessAPIHandler) HandleCreateDomain(w http.ResponseWriter, r *http.Request) {
-	var d WebAccessDomain
+	var d repository.WebAccessDomain
 	if err := json.NewDecoder(r.Body).Decode(&d); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return
 	}
 
-	if d.BaseDomain == "" {
-		h.sendError(w, http.StatusBadRequest, "base_domain is required")
-		return
-	}
-
-	id, err := h.repo.CreateDomain(r.Context(), &d)
+	created, err := h.service.CreateDomain(r.Context(), &d)
 	if err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			h.sendError(w, http.StatusBadRequest, ve.Error())
+			return
+		}
 		h.sendError(w, http.StatusInternalServerError, "Failed to create domain: "+err.Error())
 		return
 	}
 
-	created, _ := h.repo.GetDomain(r.Context(), id)
 	h.sendJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
 		"domain":  created,
@@ -238,18 +231,18 @@ func (h *WebAccessAPIHandler) HandleUpdateDomain(w http.ResponseWriter, r *http.
 		return
 	}
 
-	var d WebAccessDomain
+	var d repository.WebAccessDomain
 	if err := json.NewDecoder(r.Body).Decode(&d); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return
 	}
 
-	if err := h.repo.UpdateDomain(r.Context(), id, &d); err != nil {
+	updated, err := h.service.UpdateDomain(r.Context(), id, &d)
+	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to update domain: "+err.Error())
 		return
 	}
 
-	updated, _ := h.repo.GetDomain(r.Context(), id)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"domain":  updated,
@@ -391,13 +384,7 @@ func (h *WebAccessAPIHandler) HandleGetHealthHistory(w http.ResponseWriter, r *h
 	}
 
 	db := h.gateway.connectionPool.GetDB()
-	rows, err := db.QueryContext(r.Context(), `
-		SELECT status, response_ms, COALESCE(error_message, ''), checked_at
-		FROM web_access_health_history
-		WHERE resource_id = $1
-		ORDER BY checked_at DESC
-		LIMIT $2
-	`, id, limit)
+	rows, err := repository.NewWebAccessHealthSQL(db).ListHealthHistoryRows(r.Context(), id, limit)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to query health history")
 		return

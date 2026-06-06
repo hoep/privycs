@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/hoep/privycs/cmd/gateway/workers"
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // Error variables for gateway operations
@@ -79,7 +80,7 @@ type Gateway struct {
 	// Data plane access control repositories
 	networkAccessRepo *NetworkAccessRepository
 	userGroupsRepo    *UserGroupsRepository
-	vpnPeersRepo      *VPNPeersRepository
+	vpnPeersRepo      *repository.VPNPeersRepository
 	// Firewall management
 	firewallService   *FirewallService
 	firewallCacheRepo *FirewallRulesCacheRepository
@@ -89,7 +90,7 @@ type Gateway struct {
 	// Enterprise Command & Control (Task 6.1)
 	commandTracker *CommandTracker
 	// Server latency tracking and ranking
-	latencyRepo *SiteGatewayLatencyRepository
+	latencyRepo *repository.SiteGatewayLatencyRepository
 	// Frontend WebSocket connections for real-time updates
 	frontendConnections map[*websocket.Conn]bool
 	frontendConnMutex   sync.RWMutex
@@ -132,7 +133,7 @@ type Gateway struct {
 	// Centralized peer status management (bulletproof health check system)
 	peerStatusManager *PeerStatusManager
 	// Web Access reverse proxy (browser-based access to internal resources)
-	webAccessRepo          *WebAccessRepository
+	webAccessRepo          *repository.WebAccessRepository
 	webAccessHealthChecker *WebAccessHealthChecker
 	// MTU fragmentation warning handler
 	mtuFragHandler *MTUFragmentationHandler

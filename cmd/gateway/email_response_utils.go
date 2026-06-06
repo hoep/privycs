@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // Email response utilities
@@ -127,7 +129,7 @@ func createFrontendConfigFromSMTP(config *SMTPConfiguration) map[string]interfac
 		"port":       config.SMTPPort,
 		"username":   config.Username,
 		"password":   "", // Never send password
-		"encryption": convertSecurityTypeToFrontend(config.SecurityType),
+		"encryption": services.ConvertSecurityTypeToFrontend(config.SecurityType),
 		"fromEmail":  config.FromEmail,
 		"fromName":   config.FromName,
 	}

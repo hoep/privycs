@@ -4,14 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -96,7 +98,7 @@ func (g *Gateway) HandleGetOpenVPNCA(w http.ResponseWriter, r *http.Request) {
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -165,7 +167,7 @@ func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 
 	// Check if CA exists
 	ca, err := repo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -284,14 +286,10 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if req.Name == "" {
-		respondWithError(w, http.StatusBadRequest, "name is required", nil)
-		return
-	}
-
-	// Validate name format (alphanumeric, hyphens, underscores, max 64 chars)
-	if len(req.Name) > 64 {
-		respondWithError(w, http.StatusBadRequest, "name must be 64 characters or less", nil)
+	// Validate name: required + max 64 chars (no charset check -- see
+	// ValidateOpenVPNCAName for the preserved behaviour).
+	if ve := services.ValidateOpenVPNCAName(req.Name); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
 
@@ -299,7 +297,9 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 
 	// Check if CA exists
 	ca, err := repo.GetByIDPublic(r.Context(), id)
-	if err == sql.ErrNoRows {
+	// errors.Is (not ==): the repo wraps sql.ErrNoRows as "CA not found: %w",
+	// so a direct == would miss it and a missing CA would wrongly 500.
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -363,7 +363,7 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
@@ -425,7 +425,7 @@ func (g *Gateway) HandleUpdateOpenVPNCRL(w http.ResponseWriter, r *http.Request)
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -480,7 +480,7 @@ func (g *Gateway) HandleGetOpenVPNCRL(w http.ResponseWriter, r *http.Request) {
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -573,7 +573,7 @@ func (g *Gateway) HandleGenerateDHParams(w http.ResponseWriter, r *http.Request)
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
@@ -626,7 +626,7 @@ func (g *Gateway) HandleGenerateTLSAuth(w http.ResponseWriter, r *http.Request) 
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}

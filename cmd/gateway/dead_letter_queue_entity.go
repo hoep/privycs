@@ -217,8 +217,10 @@ func (d *DeadLetterQueueEntry) CalculateNextRetryTime() time.Time {
 		backoffMs *= d.BackoffMultiplier
 	}
 
-	// Cap at max_backoff_ms
-	if int(backoffMs) > d.MaxBackoffMs {
+	// Cap at max_backoff_ms. Compare in float64 -- for large retry counts the
+	// exponential backoffMs far exceeds math.MaxInt64, so int(backoffMs) would
+	// overflow and silently skip the cap (sending the retry far into the future).
+	if backoffMs > float64(d.MaxBackoffMs) {
 		backoffMs = float64(d.MaxBackoffMs)
 	}
 

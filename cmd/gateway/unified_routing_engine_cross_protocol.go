@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -80,16 +81,12 @@ func (e *UnifiedRoutingEngine) getClientInterfaceInfo(ctx context.Context, clien
 	var err error
 
 	if clientProtocol == ClientProtocolWireGuard {
-		err = db.QueryRowContext(ctx, `
-			SELECT interface_id FROM wireguard_peers WHERE id = $1
-		`, clientID).Scan(&interfaceID)
+		interfaceID, err = repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, clientID)
 		if err == nil {
 			return interfaceID, "wireguard"
 		}
 	} else {
-		err = db.QueryRowContext(ctx, `
-			SELECT interface_id FROM openvpn_clients WHERE id = $1
-		`, clientID).Scan(&interfaceID)
+		interfaceID, err = repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, clientID)
 		if err == nil {
 			return interfaceID, "openvpn"
 		}
@@ -216,19 +213,10 @@ func (e *UnifiedRoutingEngine) getClientCountryForCrossProtocol(ctx context.Cont
 	var storedCountry sql.NullString
 
 	if clientProtocol == ClientProtocolWireGuard {
-		_ = db.QueryRowContext(ctx, `
-			SELECT last_seen_ip::text, client_country_code
-			FROM wireguard_peers
-			WHERE id = $1
-		`, clientID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, _ = repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountryAsText(ctx, clientID)
 	} else {
 		// For OpenVPN, get from overlay_client_peers or extract from real_address
-		_ = db.QueryRowContext(ctx, `
-			SELECT split_part(c.real_address::text, '/', 1), COALESCE(ocp.client_country_code, '')
-			FROM openvpn_clients c
-			LEFT JOIN openvpn_overlay_client_peers ocp ON c.id = ocp.openvpn_client_id
-			WHERE c.id = $1
-		`, clientID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, _ = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountryFromOverlay(ctx, clientID)
 	}
 
 	// Try fresh GeoIP lookup
@@ -253,36 +241,13 @@ func (e *UnifiedRoutingEngine) selectManualExitForClient(
 	var exitType string
 
 	// Query based on client protocol
-	var query string
+	var row *sql.Row
 	if clientProtocol == ClientProtocolWireGuard {
-		query = `
-			SELECT
-				COALESCE(routing_provider_peer_id, openvpn_exit_id) as exit_id,
-				CASE
-					WHEN routing_provider_peer_id IS NOT NULL THEN 'wireguard'
-					WHEN openvpn_exit_id IS NOT NULL THEN 'openvpn'
-					ELSE 'unknown'
-				END as exit_type
-			FROM peer_routing_rules
-			WHERE peer_id = $1 AND enabled = true
-			LIMIT 1
-		`
+		row = repository.NewWireGuardSQL(db).GetManualExitFromRoutingRuleRow(ctx, clientID)
 	} else {
-		query = `
-			SELECT
-				COALESCE(routing_provider_peer_id, openvpn_exit_id) as exit_id,
-				CASE
-					WHEN routing_provider_peer_id IS NOT NULL THEN 'wireguard'
-					WHEN openvpn_exit_id IS NOT NULL THEN 'openvpn'
-					ELSE 'unknown'
-				END as exit_type
-			FROM peer_routing_rules
-			WHERE openvpn_client_id = $1 AND client_protocol = 'openvpn' AND enabled = true
-			LIMIT 1
-		`
+		row = repository.NewOpenVPNSQL(db).GetManualExitFromClientRoutingRuleRow(ctx, clientID)
 	}
-
-	err := db.QueryRowContext(ctx, query, clientID).Scan(&exitID, &exitType)
+	err := row.Scan(&exitID, &exitType)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("no manual exit assigned for %s client %d", clientProtocol, clientID)
 	}
@@ -313,21 +278,14 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 	// Get client's location based on protocol
 	// Note: Both last_seen_ip (WireGuard) and real_address (OpenVPN) are INET type
 	// Explicit TEXT cast ensures consistent string conversion for GeoIP lookup
-	var query string
+	var err error
 	if clientProtocol == ClientProtocolWireGuard {
-		query = `SELECT last_seen_ip::text, client_country_code FROM wireguard_peers WHERE id = $1`
+		lastSeenIP, storedCountry, err = repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountryAsText(ctx, clientID)
 	} else {
 		// For OpenVPN: real_address may include CIDR suffix, use split_part to extract IP
 		// Country code stored directly on openvpn_clients table
-		query = `
-			SELECT split_part(c.real_address::text, '/', 1),
-			       c.client_country_code
-			FROM openvpn_clients c
-			WHERE c.id = $1
-		`
+		lastSeenIP, storedCountry, err = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountryWithStored(ctx, clientID)
 	}
-
-	err := db.QueryRowContext(ctx, query, clientID).Scan(&lastSeenIP, &storedCountry)
 	if err != nil && err != sql.ErrNoRows {
 		return nil, fmt.Errorf("failed to get client info: %w", err)
 	}
@@ -347,13 +305,9 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 			// Persist country code for future fallback
 			if country != "" {
 				if clientProtocol == ClientProtocolWireGuard {
-					_, _ = db.ExecContext(ctx, `
-						UPDATE wireguard_peers SET client_country_code = $2 WHERE id = $1
-					`, clientID, country)
+					_ = repository.NewWireGuardSQL(db).SetPeerClientCountryCode(ctx, clientID, country)
 				} else {
-					_, _ = db.ExecContext(ctx, `
-						UPDATE openvpn_clients SET client_country_code = $2 WHERE id = $1
-					`, clientID, country)
+					_ = repository.NewOpenVPNSQL(db).SetClientCountryCode(ctx, clientID, country)
 				}
 			}
 		} else {
@@ -381,10 +335,7 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 	// geo-matched route - don't overwrite a good route with a fallback
 	if country == "" {
 		var existingExitID sql.NullInt64
-		_ = db.QueryRowContext(ctx, `
-			SELECT routing_provider_peer_id FROM peer_routing_rules
-			WHERE openvpn_client_id = $1 AND routing_policy = 'geo_nearest'
-		`, clientID).Scan(&existingExitID)
+		_ = repository.NewOpenVPNSQL(db).GetClientGeoNearestExitIDRow(ctx, clientID).Scan(&existingExitID)
 		if existingExitID.Valid && existingExitID.Int64 > 0 {
 			// Client already has a geo route, return that exit instead of overwriting with fallback
 			exitDetails, exErr := e.getWireGuardExitDetails(ctx, int(existingExitID.Int64), "preserved existing geo route")
@@ -421,24 +372,13 @@ func (e *UnifiedRoutingEngine) selectRoundRobinExitForClient(
 	var intervalSeconds sql.NullInt64
 
 	// Get round robin config
-	var query string
+	var row *sql.Row
 	if clientProtocol == ClientProtocolWireGuard {
-		query = `
-			SELECT round_robin_region, round_robin_interval_seconds
-			FROM peer_routing_rules
-			WHERE peer_id = $1 AND enabled = true
-			LIMIT 1
-		`
+		row = repository.NewWireGuardSQL(db).GetPeerRoundRobinConfigRow(ctx, clientID)
 	} else {
-		query = `
-			SELECT round_robin_region, round_robin_interval_seconds
-			FROM peer_routing_rules
-			WHERE openvpn_client_id = $1 AND client_protocol = 'openvpn' AND enabled = true
-			LIMIT 1
-		`
+		row = repository.NewOpenVPNSQL(db).GetClientRoundRobinConfigRow(ctx, clientID)
 	}
-
-	err := db.QueryRowContext(ctx, query, clientID).Scan(&region, &intervalSeconds)
+	err := row.Scan(&region, &intervalSeconds)
 	if err == sql.ErrNoRows {
 		region.String = "europe"
 		region.Valid = true
@@ -480,7 +420,7 @@ func (e *UnifiedRoutingEngine) FindClientsOnUnhealthyExits(ctx context.Context) 
 	db := e.getDB()
 
 	// Use the database function we created in the migration
-	rows, err := db.QueryContext(ctx, `SELECT * FROM find_clients_on_unhealthy_exits()`)
+	rows, err := repository.NewOverlayRoutingSQL(db).FindClientsOnUnhealthyExitsFnRows(ctx)
 	if err != nil {
 		// Fallback to inline query if function doesn't exist
 		logger.Debug("find_clients_on_unhealthy_exits function not found, using inline query")
@@ -520,97 +460,7 @@ func (e *UnifiedRoutingEngine) FindClientsOnUnhealthyExits(ctx context.Context) 
 func (e *UnifiedRoutingEngine) findClientsOnUnhealthyExitsInline(ctx context.Context) ([]UnhealthyExitClient, error) {
 	db := e.getDB()
 
-	query := `
-		-- WireGuard clients on unhealthy WireGuard exits
-		SELECT
-			'wireguard'::VARCHAR(20) AS client_protocol,
-			r.peer_id AS client_id,
-			p.peer_name AS client_name,
-			COALESCE(p.allowed_ips, '') AS client_network,
-			i.agent_id,
-			'wireguard'::VARCHAR(20) AS current_exit_protocol,
-			r.routing_provider_peer_id AS current_exit_id,
-			ep.peer_name AS current_exit_name,
-			r.routing_policy,
-			COALESCE(r.protocol_preference, 'any') AS protocol_preference
-		FROM peer_routing_rules r
-		JOIN wireguard_peers p ON r.peer_id = p.id
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		JOIN wireguard_peers ep ON r.routing_provider_peer_id = ep.id
-		WHERE r.enabled = true
-		  AND r.routing_provider_peer_id IS NOT NULL
-		  AND (ep.health_status = 'unhealthy' OR ep.is_connected = false)
-
-		UNION ALL
-
-		-- WireGuard clients on unhealthy OpenVPN exits
-		SELECT
-			'wireguard'::VARCHAR(20) AS client_protocol,
-			r.peer_id AS client_id,
-			p.peer_name AS client_name,
-			COALESCE(p.allowed_ips, '') AS client_network,
-			i.agent_id,
-			'openvpn'::VARCHAR(20) AS current_exit_protocol,
-			r.openvpn_exit_id AS current_exit_id,
-			oe.exit_name AS current_exit_name,
-			r.routing_policy,
-			COALESCE(r.protocol_preference, 'any') AS protocol_preference
-		FROM peer_routing_rules r
-		JOIN wireguard_peers p ON r.peer_id = p.id
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		JOIN openvpn_overlay_exits oe ON r.openvpn_exit_id = oe.id
-		WHERE r.enabled = true
-		  AND r.openvpn_exit_id IS NOT NULL
-		  AND (oe.health_status = 'unhealthy' OR oe.is_active = false)
-
-		UNION ALL
-
-		-- OpenVPN clients on unhealthy WireGuard exits
-		SELECT
-			'openvpn'::VARCHAR(20) AS client_protocol,
-			r.openvpn_client_id AS client_id,
-			c.client_name,
-			COALESCE(host(c.virtual_address), '') AS client_network,
-			oi.agent_id,
-			'wireguard'::VARCHAR(20) AS current_exit_protocol,
-			r.routing_provider_peer_id AS current_exit_id,
-			ep.peer_name AS current_exit_name,
-			r.routing_policy,
-			COALESCE(r.protocol_preference, 'any') AS protocol_preference
-		FROM peer_routing_rules r
-		JOIN openvpn_clients c ON r.openvpn_client_id = c.id
-		JOIN openvpn_interfaces oi ON c.interface_id = oi.id
-		JOIN wireguard_peers ep ON r.routing_provider_peer_id = ep.id
-		WHERE r.enabled = true
-		  AND r.client_protocol = 'openvpn'
-		  AND r.routing_provider_peer_id IS NOT NULL
-		  AND (ep.health_status = 'unhealthy' OR ep.is_connected = false)
-
-		UNION ALL
-
-		-- OpenVPN clients on unhealthy OpenVPN exits
-		SELECT
-			'openvpn'::VARCHAR(20) AS client_protocol,
-			r.openvpn_client_id AS client_id,
-			c.client_name,
-			COALESCE(host(c.virtual_address), '') AS client_network,
-			oi.agent_id,
-			'openvpn'::VARCHAR(20) AS current_exit_protocol,
-			r.openvpn_exit_id AS current_exit_id,
-			oe.exit_name AS current_exit_name,
-			r.routing_policy,
-			COALESCE(r.protocol_preference, 'any') AS protocol_preference
-		FROM peer_routing_rules r
-		JOIN openvpn_clients c ON r.openvpn_client_id = c.id
-		JOIN openvpn_interfaces oi ON c.interface_id = oi.id
-		JOIN openvpn_overlay_exits oe ON r.openvpn_exit_id = oe.id
-		WHERE r.enabled = true
-		  AND r.client_protocol = 'openvpn'
-		  AND r.openvpn_exit_id IS NOT NULL
-		  AND (oe.health_status = 'unhealthy' OR oe.is_active = false)
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewOverlayRoutingSQL(db).FindClientsOnUnhealthyExitsRows(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to find clients on unhealthy exits: %w", err)
 	}
@@ -661,56 +511,24 @@ func (e *UnifiedRoutingEngine) UpdateRoutingRule(
 	}
 
 	// Upsert based on client protocol
-	var query string
-	var args []interface{}
-
 	if clientProtocol == ClientProtocolWireGuard {
-		query = `
-			INSERT INTO peer_routing_rules (
-				peer_id, routing_provider_peer_id, openvpn_exit_id,
-				routing_policy, protocol_preference, client_protocol, enabled, created_at, updated_at
-			) VALUES ($1, $2, $3, $4, $5, 'wireguard', true, NOW(), NOW())
-			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = TRUE
-			DO UPDATE SET
-				routing_provider_peer_id = EXCLUDED.routing_provider_peer_id,
-				openvpn_exit_id = EXCLUDED.openvpn_exit_id,
-				routing_policy = EXCLUDED.routing_policy,
-				protocol_preference = EXCLUDED.protocol_preference,
-				updated_at = NOW()
-		`
-		args = []interface{}{clientID, wgExitID, ovpnExitID, string(policy), string(protocolPref)}
-	} else {
-		// For OpenVPN clients, we need to get the server_interface_id from the overlay provider
-		var serverInterfaceID int
-		err := db.QueryRowContext(ctx, `
-			SELECT oi.overlay_provider_interface_id
-			FROM openvpn_clients oc
-			JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
-			WHERE oc.id = $1 AND oi.overlay_provider_interface_id IS NOT NULL
-		`, clientID).Scan(&serverInterfaceID)
-		if err != nil {
-			return fmt.Errorf("failed to get server_interface_id for OpenVPN client: %w", err)
+		if err := repository.NewWireGuardSQL(db).UpsertPeerCrossProtocolRoutingRule(
+			ctx, clientID, wgExitID, ovpnExitID, string(policy), string(protocolPref),
+		); err != nil {
+			return fmt.Errorf("failed to update routing rule: %w", err)
 		}
-
-		query = `
-			INSERT INTO peer_routing_rules (
-				server_interface_id, openvpn_client_id, routing_provider_peer_id, openvpn_exit_id,
-				routing_policy, protocol_preference, client_protocol, exit_protocol, enabled, created_at, updated_at
-			) VALUES ($1, $2, $3, $4, $5, $6, 'openvpn', $7, true, NOW(), NOW())
-			ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
-			DO UPDATE SET
-				routing_provider_peer_id = EXCLUDED.routing_provider_peer_id,
-				openvpn_exit_id = EXCLUDED.openvpn_exit_id,
-				routing_policy = EXCLUDED.routing_policy,
-				protocol_preference = EXCLUDED.protocol_preference,
-				exit_protocol = EXCLUDED.exit_protocol,
-				updated_at = NOW()
-		`
-		args = []interface{}{serverInterfaceID, clientID, wgExitID, ovpnExitID, string(policy), string(protocolPref), string(exitProtocol)}
+		return nil
 	}
 
-	_, err := db.ExecContext(ctx, query, args...)
+	// For OpenVPN clients, we need to get the server_interface_id from the overlay provider
+	serverInterfaceID, err := repository.NewOpenVPNSQL(db).GetClientProviderInterfaceID(ctx, clientID)
 	if err != nil {
+		return fmt.Errorf("failed to get server_interface_id for OpenVPN client: %w", err)
+	}
+
+	if err := repository.NewOpenVPNSQL(db).UpsertClientCrossProtocolRoutingRule(
+		ctx, serverInterfaceID, clientID, wgExitID, ovpnExitID, string(policy), string(protocolPref), string(exitProtocol),
+	); err != nil {
 		return fmt.Errorf("failed to update routing rule: %w", err)
 	}
 
@@ -730,74 +548,18 @@ func (e *UnifiedRoutingEngine) GetRoutingAssignment(
 		ClientProtocol: clientProtocol,
 	}
 
-	// Build query based on client protocol
-	var query string
+	// Build row source based on client protocol
+	var row *sql.Row
 	if clientProtocol == ClientProtocolWireGuard {
-		query = `
-			SELECT
-				p.peer_name,
-				i.agent_id,
-				r.routing_policy,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN 'wireguard'
-					WHEN r.openvpn_exit_id IS NOT NULL THEN 'openvpn'
-					ELSE NULL
-				END as exit_protocol,
-				COALESCE(r.routing_provider_peer_id, r.openvpn_exit_id) as exit_id,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.peer_name
-					WHEN r.openvpn_exit_id IS NOT NULL THEN oe.exit_name
-					ELSE NULL
-				END as exit_name,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.network_namespace
-					WHEN r.openvpn_exit_id IS NOT NULL THEN oe.network_namespace
-					ELSE NULL
-				END as namespace
-			FROM peer_routing_rules r
-			JOIN wireguard_peers p ON r.peer_id = p.id
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			LEFT JOIN wireguard_peers wp ON r.routing_provider_peer_id = wp.id
-			LEFT JOIN openvpn_overlay_exits oe ON r.openvpn_exit_id = oe.id
-			WHERE r.peer_id = $1 AND r.enabled = true
-			LIMIT 1
-		`
+		row = repository.NewWireGuardSQL(db).GetPeerRoutingAssignmentRow(ctx, clientID)
 	} else {
-		query = `
-			SELECT
-				c.client_name,
-				oi.agent_id,
-				r.routing_policy,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN 'wireguard'
-					WHEN r.openvpn_exit_id IS NOT NULL THEN 'openvpn'
-					ELSE NULL
-				END as exit_protocol,
-				COALESCE(r.routing_provider_peer_id, r.openvpn_exit_id) as exit_id,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.peer_name
-					WHEN r.openvpn_exit_id IS NOT NULL THEN oe.exit_name
-					ELSE NULL
-				END as exit_name,
-				CASE
-					WHEN r.routing_provider_peer_id IS NOT NULL THEN wp.network_namespace
-					WHEN r.openvpn_exit_id IS NOT NULL THEN oe.network_namespace
-					ELSE NULL
-				END as namespace
-			FROM peer_routing_rules r
-			JOIN openvpn_clients c ON r.openvpn_client_id = c.id
-			JOIN openvpn_interfaces oi ON c.interface_id = oi.id
-			LEFT JOIN wireguard_peers wp ON r.routing_provider_peer_id = wp.id
-			LEFT JOIN openvpn_overlay_exits oe ON r.openvpn_exit_id = oe.id
-			WHERE r.openvpn_client_id = $1 AND r.client_protocol = 'openvpn' AND r.enabled = true
-			LIMIT 1
-		`
+		row = repository.NewOpenVPNSQL(db).GetClientRoutingAssignmentRow(ctx, clientID)
 	}
 
 	var exitProtocol, exitName, namespace sql.NullString
 	var exitID sql.NullInt64
 
-	err := db.QueryRowContext(ctx, query, clientID).Scan(
+	err := row.Scan(
 		&assignment.ClientName,
 		&assignment.AgentID,
 		&assignment.RoutingPolicy,
@@ -875,14 +637,10 @@ func (e *UnifiedRoutingEngine) GetCrossProtocolStats(ctx context.Context, agentI
 
 	stats := &CrossProtocolRoutingStats{}
 
+	overlayRepo := repository.NewOverlayRoutingSQL(db)
+
 	// Count clients by protocol
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			COUNT(*) FILTER (WHERE client_protocol = 'wireguard' OR client_protocol IS NULL) as wg_clients,
-			COUNT(*) FILTER (WHERE client_protocol = 'openvpn') as ovpn_clients
-		FROM peer_routing_rules
-		WHERE enabled = true
-	`).Scan(&stats.WireGuardClients, &stats.OpenVPNClients)
+	err := overlayRepo.CountClientsByProtocolRow(ctx).Scan(&stats.WireGuardClients, &stats.OpenVPNClients)
 	if err != nil {
 		return nil, fmt.Errorf("failed to count clients: %w", err)
 	}
@@ -890,15 +648,7 @@ func (e *UnifiedRoutingEngine) GetCrossProtocolStats(ctx context.Context, agentI
 
 	// Count exits by protocol
 	var wgExits, ovpnExits int
-	err = db.QueryRowContext(ctx, `
-		SELECT
-			(SELECT COUNT(*) FROM wireguard_peers p
-			 JOIN wireguard_interfaces i ON p.interface_id = i.id
-			 WHERE i.agent_id = $1 AND i.interface_role = 'overlay_providers' AND p.is_connected = true),
-			(SELECT COUNT(*) FROM openvpn_overlay_exits e
-			 JOIN openvpn_overlay_providers pr ON e.provider_id = pr.id
-			 WHERE pr.agent_id = $1 AND e.is_active = true)
-	`, agentID).Scan(&wgExits, &ovpnExits)
+	err = overlayRepo.CountExitsByProtocolRow(ctx, agentID).Scan(&wgExits, &ovpnExits)
 	if err != nil {
 		return nil, fmt.Errorf("failed to count exits: %w", err)
 	}
@@ -907,15 +657,7 @@ func (e *UnifiedRoutingEngine) GetCrossProtocolStats(ctx context.Context, agentI
 	stats.TotalExits = wgExits + ovpnExits
 
 	// Count active routing combinations
-	err = db.QueryRowContext(ctx, `
-		SELECT
-			COUNT(*) FILTER (WHERE (client_protocol = 'wireguard' OR client_protocol IS NULL) AND routing_provider_peer_id IS NOT NULL) as wg_to_wg,
-			COUNT(*) FILTER (WHERE (client_protocol = 'wireguard' OR client_protocol IS NULL) AND openvpn_exit_id IS NOT NULL) as wg_to_ovpn,
-			COUNT(*) FILTER (WHERE client_protocol = 'openvpn' AND routing_provider_peer_id IS NOT NULL) as ovpn_to_wg,
-			COUNT(*) FILTER (WHERE client_protocol = 'openvpn' AND openvpn_exit_id IS NOT NULL) as ovpn_to_ovpn
-		FROM peer_routing_rules
-		WHERE enabled = true
-	`).Scan(
+	err = overlayRepo.CountActiveRoutingCombinationsRow(ctx).Scan(
 		&stats.ActiveWireGuardToWireGuard,
 		&stats.ActiveWireGuardToOpenVPN,
 		&stats.ActiveOpenVPNToWireGuard,
@@ -926,21 +668,7 @@ func (e *UnifiedRoutingEngine) GetCrossProtocolStats(ctx context.Context, agentI
 	}
 
 	// Count healthy vs unhealthy exits
-	err = db.QueryRowContext(ctx, `
-		SELECT
-			(SELECT COUNT(*) FROM wireguard_peers p
-			 JOIN wireguard_interfaces i ON p.interface_id = i.id
-			 WHERE i.agent_id = $1 AND i.interface_role = 'overlay_providers' AND p.health_status = 'healthy') +
-			(SELECT COUNT(*) FROM openvpn_overlay_exits e
-			 JOIN openvpn_overlay_providers pr ON e.provider_id = pr.id
-			 WHERE pr.agent_id = $1 AND e.health_status = 'healthy') as healthy,
-			(SELECT COUNT(*) FROM wireguard_peers p
-			 JOIN wireguard_interfaces i ON p.interface_id = i.id
-			 WHERE i.agent_id = $1 AND i.interface_role = 'overlay_providers' AND p.health_status = 'unhealthy') +
-			(SELECT COUNT(*) FROM openvpn_overlay_exits e
-			 JOIN openvpn_overlay_providers pr ON e.provider_id = pr.id
-			 WHERE pr.agent_id = $1 AND e.health_status = 'unhealthy') as unhealthy
-	`, agentID).Scan(&stats.HealthyExits, &stats.UnhealthyExits)
+	err = overlayRepo.CountExitHealthCountsRow(ctx, agentID).Scan(&stats.HealthyExits, &stats.UnhealthyExits)
 	if err != nil {
 		logger.Warning("Failed to count exit health: %v", err)
 	}

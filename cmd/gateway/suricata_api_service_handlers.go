@@ -3,10 +3,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -82,7 +84,7 @@ func (g *Gateway) HandleServiceControl(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate action parameter
-	if !isValidServiceAction(action) {
+	if !services.IsValidServiceAction(action) {
 		g.sendErrorResponse(w, requestID, http.StatusBadRequest,
 			"VALIDATION_ERROR", "Invalid action: must be one of [start, stop, restart]", action)
 		return

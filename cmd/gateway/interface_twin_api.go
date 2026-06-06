@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -180,9 +181,8 @@ func (g *Gateway) finalizeTwinLink(jobID string, sourceInterfaceID int, protocol
 		time.Sleep(5 * time.Second)
 		var status string
 		var targetID *int
-		err := db.QueryRowContext(ctx,
-			`SELECT COALESCE(status,''), target_interface_id FROM interface_migration_jobs WHERE id = $1`,
-			jobID).Scan(&status, &targetID)
+		err := repository.NewInterfaceMigrationJobSQL(db).
+			GetStatusAndTargetRow(ctx, jobID).Scan(&status, &targetID)
 		if err != nil {
 			continue
 		}

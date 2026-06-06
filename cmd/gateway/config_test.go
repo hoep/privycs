@@ -311,7 +311,8 @@ func TestApplyEnvOverrides(t *testing.T) {
 				"GATEWAY_PORT": "9090",
 			},
 			validatePort: 9090,
-			validateDB:   "postgres://privycs:privycs_dev_pass@localhost:5432/privycs?sslmode=disable",
+			// Default DSN no longer embeds a hardcoded dev password.
+			validateDB: "postgres://privycs@localhost:5432/privycs?sslmode=disable",
 		},
 		{
 			name: "database_override",

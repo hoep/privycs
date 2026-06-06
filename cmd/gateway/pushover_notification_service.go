@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"io"
 	"net/http"
@@ -85,19 +86,7 @@ func (s *PushoverService) GetPushoverConfig(ctx context.Context, userID string) 
 	var verifiedAt sql.NullTime
 	var notificationsJSON []byte
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			COALESCE(pushover_enabled, false),
-			pushover_user_key_encrypted,
-			pushover_api_token_encrypted,
-			pushover_device,
-			COALESCE(pushover_priority, 0),
-			COALESCE(pushover_sound, 'pushover'),
-			pushover_verified_at,
-			COALESCE(pushover_notifications, '{}'::jsonb)
-		FROM user_settings
-		WHERE user_id = $1
-	`, userID).Scan(
+	err := repository.NewPushoverSQL(db).GetPushoverConfigRow(ctx, userID).Scan(
 		&config.Enabled,
 		&userKeyEnc,
 		&apiTokenEnc,
@@ -185,19 +174,8 @@ func (s *PushoverService) SavePushoverConfig(ctx context.Context, userID string,
 	}
 
 	// Upsert pushover settings
-	query := `
-		INSERT INTO user_settings (user_id, pushover_enabled, pushover_device, pushover_priority, pushover_sound, pushover_notifications)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (user_id) DO UPDATE SET
-			pushover_enabled = EXCLUDED.pushover_enabled,
-			pushover_device = EXCLUDED.pushover_device,
-			pushover_priority = EXCLUDED.pushover_priority,
-			pushover_sound = EXCLUDED.pushover_sound,
-			pushover_notifications = EXCLUDED.pushover_notifications,
-			updated_at = NOW()
-	`
-
-	_, err = db.ExecContext(ctx, query,
+	pushoverRepo := repository.NewPushoverSQL(db)
+	err = pushoverRepo.UpsertPushoverConfig(ctx,
 		userID,
 		config.Enabled,
 		nullIfEmptyStr(config.Device),
@@ -212,19 +190,13 @@ func (s *PushoverService) SavePushoverConfig(ctx context.Context, userID string,
 
 	// Update encrypted keys separately if provided
 	if userKeyEnc != nil {
-		_, err = db.ExecContext(ctx, `
-			UPDATE user_settings SET pushover_user_key_encrypted = $1 WHERE user_id = $2
-		`, *userKeyEnc, userID)
-		if err != nil {
+		if err = pushoverRepo.UpdatePushoverUserKey(ctx, *userKeyEnc, userID); err != nil {
 			return fmt.Errorf("failed to save user key: %w", err)
 		}
 	}
 
 	if apiTokenEnc != nil {
-		_, err = db.ExecContext(ctx, `
-			UPDATE user_settings SET pushover_api_token_encrypted = $1 WHERE user_id = $2
-		`, *apiTokenEnc, userID)
-		if err != nil {
+		if err = pushoverRepo.UpdatePushoverAPIToken(ctx, *apiTokenEnc, userID); err != nil {
 			return fmt.Errorf("failed to save API token: %w", err)
 		}
 	}
@@ -286,10 +258,7 @@ func (s *PushoverService) ValidateCredentials(ctx context.Context, userID, userK
 
 	// Update verified_at if successful
 	if pushoverResp.Status == 1 {
-		db := s.getDB()
-		_, _ = db.ExecContext(ctx, `
-			UPDATE user_settings SET pushover_verified_at = NOW() WHERE user_id = $1
-		`, userID)
+		_ = repository.NewPushoverSQL(s.getDB()).TouchPushoverVerifiedAt(ctx, userID)
 	}
 
 	return &pushoverResp, nil
@@ -306,17 +275,9 @@ func (s *PushoverService) SendNotification(ctx context.Context, userID string, m
 	var priority int
 	var sound string
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			COALESCE(pushover_enabled, false),
-			pushover_user_key_encrypted,
-			pushover_api_token_encrypted,
-			pushover_device,
-			COALESCE(pushover_priority, 0),
-			COALESCE(pushover_sound, 'pushover')
-		FROM user_settings
-		WHERE user_id = $1
-	`, userID).Scan(&enabled, &userKeyEnc, &apiTokenEnc, &device, &priority, &sound)
+	err := repository.NewPushoverSQL(db).GetPushoverSendConfigRow(ctx, userID).Scan(
+		&enabled, &userKeyEnc, &apiTokenEnc, &device, &priority, &sound,
+	)
 
 	if err != nil {
 		return fmt.Errorf("failed to get pushover config: %w", err)
@@ -376,11 +337,7 @@ func (s *PushoverService) sendPushoverMessage(ctx context.Context, userID string
 
 	// Log notification attempt
 	var logID string
-	err := db.QueryRowContext(ctx, `
-		INSERT INTO notification_logs (user_id, notification_type, channel, title, message, priority, status)
-		VALUES ($1, 'push', 'pushover', $2, $3, $4, 'pending')
-		RETURNING id
-	`, userID, msg.Title, msg.Message, msg.Priority).Scan(&logID)
+	err := repository.NewPushoverSQL(db).InsertNotificationLogRow(ctx, userID, msg.Title, msg.Message, msg.Priority).Scan(&logID)
 	if err != nil {
 		logger.Warning("Failed to log notification: %v", err)
 	}
@@ -458,11 +415,9 @@ func (s *PushoverService) updateNotificationLog(db *sql.DB, logID, status, exter
 	if logID == "" {
 		return
 	}
-	_, err := db.ExecContext(context.Background(), `
-		UPDATE notification_logs
-		SET status = $1, external_id = $2, error_message = $3, sent_at = NOW()
-		WHERE id = $4
-	`, status, nullIfEmptyStr(externalID), nullIfEmptyStr(errorMsg), logID)
+	err := repository.NewPushoverSQL(db).UpdateNotificationLog(
+		context.Background(), status, nullIfEmptyStr(externalID), nullIfEmptyStr(errorMsg), logID,
+	)
 	if err != nil {
 		logger.Warning("Failed to update notification log: %v", err)
 	}
@@ -470,13 +425,7 @@ func (s *PushoverService) updateNotificationLog(db *sql.DB, logID, status, exter
 
 // getDecryptedUserKey retrieves and decrypts the user's Pushover user key
 func (s *PushoverService) getDecryptedUserKey(ctx context.Context, userID string) (string, error) {
-	db := s.getDB()
-	var encryptedKey sql.NullString
-
-	err := db.QueryRowContext(ctx, `
-		SELECT pushover_user_key_encrypted FROM user_settings WHERE user_id = $1
-	`, userID).Scan(&encryptedKey)
-
+	encryptedKey, err := repository.NewPushoverSQL(s.getDB()).GetPushoverUserKeyEnc(ctx, userID)
 	if err != nil || !encryptedKey.Valid || encryptedKey.String == "" {
 		return "", fmt.Errorf("user key not found")
 	}
@@ -486,13 +435,7 @@ func (s *PushoverService) getDecryptedUserKey(ctx context.Context, userID string
 
 // getDecryptedAPIToken retrieves and decrypts the user's Pushover API token
 func (s *PushoverService) getDecryptedAPIToken(ctx context.Context, userID string) (string, error) {
-	db := s.getDB()
-	var encryptedToken sql.NullString
-
-	err := db.QueryRowContext(ctx, `
-		SELECT pushover_api_token_encrypted FROM user_settings WHERE user_id = $1
-	`, userID).Scan(&encryptedToken)
-
+	encryptedToken, err := repository.NewPushoverSQL(s.getDB()).GetPushoverAPITokenEnc(ctx, userID)
 	if err != nil || !encryptedToken.Valid || encryptedToken.String == "" {
 		return "", fmt.Errorf("API token not found")
 	}
@@ -510,15 +453,11 @@ func (s *PushoverService) getSystemAPIToken() string {
 // GetDecryptedKeys returns the decrypted user key and API token for display
 // This should only be called when user explicitly requests to view their keys
 func (s *PushoverService) GetDecryptedKeys(ctx context.Context, userID string) (userKey string, apiToken string, err error) {
-	db := s.getDB()
-
 	var userKeyEnc, apiTokenEnc sql.NullString
 
-	err = db.QueryRowContext(ctx, `
-		SELECT pushover_user_key_encrypted, pushover_api_token_encrypted
-		FROM user_settings
-		WHERE user_id = $1
-	`, userID).Scan(&userKeyEnc, &apiTokenEnc)
+	err = repository.NewPushoverSQL(s.getDB()).GetPushoverEncryptedKeysRow(ctx, userID).Scan(
+		&userKeyEnc, &apiTokenEnc,
+	)
 
 	if err != nil {
 		return "", "", fmt.Errorf("failed to get encrypted keys: %w", err)

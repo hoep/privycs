@@ -5,13 +5,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleBulkPeerOperation handles bulk peer operations (add/remove/update multiple peers)
@@ -338,7 +339,7 @@ func (g *Gateway) cleanupOverlayInterface(ctx context.Context, peerName string) 
 		return
 	}
 
-	result, err := db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE interface_name = $1 AND interface_role = 'overlay'`, peerName)
+	result, err := repository.NewWireGuardSQL(db).DeleteOverlayInterfaceByName(ctx, peerName)
 	if err != nil {
 		logger.Info("[BULK] Failed to delete overlay interface %s: %v", peerName, err)
 		return
@@ -452,7 +453,7 @@ func (g *Gateway) executeBulkPeerDeletion(ctx context.Context, db interface{}, i
 
 		if !inConfigFile {
 			// Orphaned peer — delete directly from DB, no agent command needed
-			_, dbErr := sqlDB.ExecContext(ctx, `DELETE FROM wireguard_peers WHERE id = $1`, peerInfo.PeerID)
+			_, dbErr := repository.NewWireGuardSQL(sqlDB).DeletePeer(ctx, peerInfo.PeerID)
 			if dbErr != nil {
 				logger.Info("[BULK] Failed to delete orphaned peer %d from DB: %v", peerInfo.PeerID, dbErr)
 				failureCount++
@@ -524,7 +525,7 @@ func (g *Gateway) deleteOverlayPeerViaAgent(ctx context.Context, db *sql.DB, age
 	if err := agent.SendMessage(message); err != nil {
 		logger.Info("[BULK] Failed to send delete_overlay_namespace command for peer %d: %v", info.PeerID, err)
 		// Rollback: unmark pending_deletion
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, info.PeerID)
+		_ = repository.NewWireGuardSQL(db).UnmarkPeerPendingDeletion(ctx, info.PeerID)
 		return false
 	}
 
@@ -574,7 +575,7 @@ func (g *Gateway) deleteRegularPeerViaAgent(ctx context.Context, db *sql.DB, age
 	if err := agent.SendMessage(message); err != nil {
 		logger.Info("[BULK] Failed to send delete_peer command for peer %d: %v", info.PeerID, err)
 		// Rollback: unmark pending_deletion
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, info.PeerID)
+		_ = repository.NewWireGuardSQL(db).UnmarkPeerPendingDeletion(ctx, info.PeerID)
 		return false
 	}
 

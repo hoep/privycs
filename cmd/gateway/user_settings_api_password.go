@@ -2,9 +2,10 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -53,10 +54,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Get current password hash from database
-	var currentHashedPassword string
-	query := `SELECT password_hash FROM users WHERE id = $1`
-	err := api.getDB().QueryRowContext(r.Context(), query, userID).Scan(&currentHashedPassword)
-
+	currentHashedPassword, err := repository.NewUserSQL(api.getDB()).GetPasswordHash(r.Context(), userID)
 	if err != nil {
 		logger.Error("Failed to retrieve user password for verification: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to verify current password", nil)
@@ -83,14 +81,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Update password in database with hashed password
-	updateQuery := `
-		UPDATE users
-		SET password_hash = $1, password_changed_at = NOW(), updated_at = NOW()
-		WHERE id = $2
-	`
-
-	_, err = api.getDB().ExecContext(r.Context(), updateQuery, string(hashedNewPassword), userID)
-
+	err = repository.NewUserSQL(api.getDB()).UpdatePasswordHash(r.Context(), string(hashedNewPassword), userID)
 	if err != nil {
 		logger.Error("Failed to update user password: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update password", nil)

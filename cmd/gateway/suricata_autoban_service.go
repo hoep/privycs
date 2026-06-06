@@ -5,10 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -56,7 +58,7 @@ type SuricataAutoBanService struct {
 	crowdsecRepo *CrowdSecRepository
 
 	// whitelistRepo handles whitelist lookups
-	whitelistRepo *WhitelistRepository
+	whitelistRepo *repository.WhitelistRepository
 
 	// gateway reference for broadcasting events
 	gateway *Gateway
@@ -86,7 +88,7 @@ var blockedThreatLastEmit sync.Map
 func NewSuricataAutoBanService(
 	getDB func() *sql.DB,
 	crowdsecRepo *CrowdSecRepository,
-	whitelistRepo *WhitelistRepository,
+	whitelistRepo *repository.WhitelistRepository,
 	gateway *Gateway,
 ) *SuricataAutoBanService {
 	return &SuricataAutoBanService{

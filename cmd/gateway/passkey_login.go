@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -33,7 +35,7 @@ func (ps *PasskeyService) BeginLogin(ctx context.Context, userID string) (*proto
 	}
 
 	// Generate session ID
-	sessionID := generatePasskeySession(32)
+	sessionID := services.GeneratePasskeySession(32)
 
 	// Store session data
 	err = ps.storeLoginSession(sessionID, session)

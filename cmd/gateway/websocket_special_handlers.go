@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -118,11 +119,7 @@ func (g *Gateway) handleInterfaceCommandResponse(cmd *InterfaceCommandContext, m
 			newStatus = "active" // restart ends with interface active
 		}
 
-		_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-			UPDATE wireguard_interfaces
-			SET status = $1, updated_at = NOW()
-			WHERE id = $2
-		`, newStatus, cmd.InterfaceID)
+		err := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceStatusTouch(context.Background(), newStatus, cmd.InterfaceID)
 
 		if err != nil {
 			logger.Error("Failed to update interface status after %s: %v", cmd.CommandType, err)
@@ -256,9 +253,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "delete":
 			// TWO-PHASE COMMIT PHASE 2: Agent successfully removed peer from config
 			// NOW complete deletion by removing from database
-			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-				DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true
-			`, cmd.PeerID)
+			err := repository.NewWireGuardSQL(g.dbManager.GetDB()).HardDeletePeerIfPending(context.Background(), cmd.PeerID)
 
 			if err != nil {
 				logger.Error("gateway: PHASE 2 FAILED - Cannot delete peer %d from database after agent success: %v",
@@ -276,9 +271,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "delete_overlay":
 			// TWO-PHASE COMMIT PHASE 2: Agent successfully deleted namespace and cleaned up resources
 			// NOW complete deletion by removing overlay provider peer from database
-			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-				DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true
-			`, cmd.PeerID)
+			err := repository.NewWireGuardSQL(g.dbManager.GetDB()).HardDeletePeerIfPending(context.Background(), cmd.PeerID)
 
 			if err != nil {
 				logger.Error("gateway: PHASE 2 FAILED - Cannot delete overlay provider peer %d from database after agent success: %v",
@@ -311,11 +304,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 
 			newNamespace := fmt.Sprintf("ns-%s", newPeerName)
 
-			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-				UPDATE wireguard_peers
-				SET peer_name = $1, network_namespace = $2, pending_rename = false, is_active = true, updated_at = NOW()
-				WHERE id = $3 AND pending_rename = true
-			`, newPeerName, newNamespace, cmd.PeerID)
+			err := repository.NewWireGuardSQL(g.dbManager.GetDB()).CompleteOverlayPeerRename(context.Background(), newPeerName, newNamespace, cmd.PeerID)
 
 			if err != nil {
 				logger.Error("gateway: PHASE 2 FAILED - Cannot update peer_name for peer %d from '%s' to '%s': %v",
@@ -359,11 +348,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "delete":
 			// TWO-PHASE COMMIT ROLLBACK: Agent failed to remove peer from config
 			// Revert pending_deletion flag to restore peer
-			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-				UPDATE wireguard_peers
-				SET pending_deletion = false, in_config_file = true
-				WHERE id = $1
-			`, cmd.PeerID)
+			err := repository.NewWireGuardSQL(g.dbManager.GetDB()).RevertPeerPendingDeletionInConfig(context.Background(), cmd.PeerID)
 
 			if err != nil {
 				logger.Info("[CRITICAL] gateway: Failed to rollback pending_deletion for peer %d: %v - MANUAL INTERVENTION REQUIRED",
@@ -376,11 +361,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "delete_overlay":
 			// TWO-PHASE COMMIT ROLLBACK: Agent failed to cleanup namespace
 			// Revert pending_deletion flag to restore overlay provider peer
-			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-				UPDATE wireguard_peers
-				SET pending_deletion = false, is_active = true
-				WHERE id = $1
-			`, cmd.PeerID)
+			err := repository.NewWireGuardSQL(g.dbManager.GetDB()).RevertPeerPendingDeletionActive(context.Background(), cmd.PeerID)
 
 			if err != nil {
 				logger.Info("[CRITICAL] gateway: Failed to rollback pending_deletion for overlay provider peer %d: %v - MANUAL INTERVENTION REQUIRED",
@@ -393,11 +374,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "rename_overlay":
 			// TWO-PHASE COMMIT ROLLBACK: Agent failed to rename namespace/config
 			// Revert pending_rename flag
-			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-				UPDATE wireguard_peers
-				SET pending_rename = false, is_active = true
-				WHERE id = $1
-			`, cmd.PeerID)
+			err := repository.NewWireGuardSQL(g.dbManager.GetDB()).RevertPeerPendingRename(context.Background(), cmd.PeerID)
 
 			if err != nil {
 				logger.Info("[CRITICAL] gateway: Failed to rollback pending_rename for overlay provider peer %d: %v - MANUAL INTERVENTION REQUIRED",
@@ -416,11 +393,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "add":
 			// Agent failed to add peer to config file
 			// Revert optimistic in_config_file=true update
-			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
-				UPDATE wireguard_peers
-				SET in_config_file = false
-				WHERE id = $1
-			`, cmd.PeerID)
+			err := repository.NewWireGuardSQL(g.dbManager.GetDB()).RevertPeerInConfigFile(context.Background(), cmd.PeerID)
 
 			if err != nil {
 				logger.Error("gateway: Failed to revert in_config_file for peer %d: %v",

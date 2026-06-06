@@ -13,6 +13,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -667,10 +668,10 @@ func TestGeneratePasskeySessionTest(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sessionID := generatePasskeySession(tt.length)
+			sessionID := services.GeneratePasskeySession(tt.length)
 			assert.NotEmpty(t, sessionID)
 
-			sessionID2 := generatePasskeySession(tt.length)
+			sessionID2 := services.GeneratePasskeySession(tt.length)
 			assert.NotEqual(t, sessionID, sessionID2, "sessions should be unique")
 		})
 	}

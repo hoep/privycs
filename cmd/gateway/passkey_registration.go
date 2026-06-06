@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -38,7 +40,7 @@ func (ps *PasskeyService) BeginRegistration(ctx context.Context, userID string) 
 	}
 
 	// Generate session ID for storing session data
-	sessionID := generatePasskeySession(32)
+	sessionID := services.GeneratePasskeySession(32)
 
 	// Store session data in memory (in production, use Redis or database)
 	err = ps.storeRegistrationSession(sessionID, session)

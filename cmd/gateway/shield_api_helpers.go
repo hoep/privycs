@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -145,16 +146,7 @@ func (g *Gateway) HandleGetShieldStats(w http.ResponseWriter, r *http.Request) {
 	logger.Debug("GET /api/v1/vpn/overlay/shield-stats")
 
 	// Query all active shields
-	query := `
-		SELECT
-			osc.latency_ms,
-			osc.client_country_code
-		FROM overlay_shield_connections osc
-		WHERE osc.connection_status = 'active'
-		  AND osc.updated_at > NOW() - INTERVAL '5 minutes'
-	`
-
-	rows, err := g.dbManager.GetDB().QueryContext(ctx, query)
+	rows, err := repository.NewShieldConnectionSQL(g.dbManager.GetDB()).ListActiveShieldStatsRows(ctx)
 	if err != nil {
 		logger.Error("Failed to query shield stats: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)

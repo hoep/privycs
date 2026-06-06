@@ -2,11 +2,12 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleCreateAPIKey creates a new API key for the authenticated user
@@ -66,9 +67,7 @@ func (g *Gateway) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Verify target user exists
-		db := g.connectionPool.GetDB()
-		var exists bool
-		err := db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE id = $1 AND is_active = true)`, req.UserID).Scan(&exists)
+		exists, err := repository.NewUserSQL(g.connectionPool.GetDB()).ActiveUserExists(r.Context(), req.UserID)
 		if err != nil || !exists {
 			respondWithError(w, http.StatusBadRequest, "Target user not found or inactive", nil)
 			return

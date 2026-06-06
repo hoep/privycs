@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -115,10 +116,8 @@ func (h *GlobalDNSSettingsAPIHandler) HandleUpdateGlobalDNSSettings(w http.Respo
 
 	// Propagate coredns_port and bind_mode to all per-agent dns_configurations
 	// This ensures the global settings override per-agent values
-	if _, err := h.getDB().ExecContext(ctx,
-		`UPDATE dns_configurations SET coredns_port = $1, bind_mode = $2`,
-		settings.CoreDNSPort, settings.BindMode,
-	); err != nil {
+	if err := repository.NewGlobalDNSSettingsSQL(h.getDB()).
+		PropagatePortAndBindMode(ctx, settings.CoreDNSPort, settings.BindMode); err != nil {
 		logger.Error("Failed to propagate global DNS port/bind_mode to per-agent configs: %v", err)
 	} else {
 		logger.Info("Propagated coredns_port=%d, bind_mode=%s to all per-agent DNS configs",

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -134,15 +135,13 @@ func (g *Gateway) HandleUnifiedRoutingSelect(w http.ResponseWriter, r *http.Requ
 	if clientInterfaceID == 0 {
 		// Try to get the interface ID from the peer
 		db := g.dbManager.GetDB()
-		var interfaceID int
-
-		err := db.QueryRowContext(ctx, `SELECT interface_id FROM wireguard_peers WHERE id = $1`, req.ClientPeerID).Scan(&interfaceID)
+		interfaceID, err := repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, req.ClientPeerID)
 		if err == nil {
 			clientInterfaceID = interfaceID
 			clientVPNType = "wireguard"
 		} else {
 			// Try OpenVPN
-			err = db.QueryRowContext(ctx, `SELECT interface_id FROM openvpn_clients WHERE id = $1`, req.ClientPeerID).Scan(&interfaceID)
+			interfaceID, err = repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, req.ClientPeerID)
 			if err == nil {
 				clientInterfaceID = interfaceID
 				clientVPNType = "openvpn"
@@ -324,10 +323,7 @@ func (g *Gateway) HandleSetUnifiedRoutingPolicy(w http.ResponseWriter, r *http.R
 	db := g.dbManager.GetDB()
 
 	// Get server interface ID for this peer
-	var serverInterfaceID int
-	err = db.QueryRowContext(ctx, `
-		SELECT interface_id FROM wireguard_peers WHERE id = $1
-	`, peerID).Scan(&serverInterfaceID)
+	serverInterfaceID, err := repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, peerID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
 		return
@@ -342,29 +338,15 @@ func (g *Gateway) HandleSetUnifiedRoutingPolicy(w http.ResponseWriter, r *http.R
 		}
 
 		// Determine which column to use based on protocol
+		wgRepo := repository.NewWireGuardSQL(db)
 		if req.ExitProtocol == "openvpn" {
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, openvpn_exit_id, enabled)
-				VALUES ($1, $2, 'manual', $3, true)
-				ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-				DO UPDATE SET routing_policy = 'manual', openvpn_exit_id = $3, routing_provider_peer_id = NULL, updated_at = NOW()
-			`, serverInterfaceID, peerID, req.ExitID)
+			err = wgRepo.UpsertManualRoutingRuleOpenVPN(ctx, serverInterfaceID, peerID, req.ExitID)
 		} else {
-			_, err = db.ExecContext(ctx, `
-				INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, routing_provider_peer_id, enabled)
-				VALUES ($1, $2, 'manual', $3, true)
-				ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-				DO UPDATE SET routing_policy = 'manual', routing_provider_peer_id = $3, openvpn_exit_id = NULL, updated_at = NOW()
-			`, serverInterfaceID, peerID, req.ExitID)
+			err = wgRepo.UpsertManualRoutingRuleWG(ctx, serverInterfaceID, peerID, req.ExitID)
 		}
 
 	case "geo_nearest", "lowest_latency":
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, enabled)
-			VALUES ($1, $2, $3, true)
-			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-			DO UPDATE SET routing_policy = $3, updated_at = NOW()
-		`, serverInterfaceID, peerID, req.Policy)
+		err = repository.NewWireGuardSQL(db).UpsertPolicyOnlyRoutingRule(ctx, serverInterfaceID, peerID, req.Policy)
 
 	case "round_robin":
 		region := req.Region
@@ -376,12 +358,7 @@ func (g *Gateway) HandleSetUnifiedRoutingPolicy(w http.ResponseWriter, r *http.R
 			interval = 300 // 5 minutes default
 		}
 
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, round_robin_region, round_robin_interval_seconds, enabled)
-			VALUES ($1, $2, 'round_robin', $3, $4, true)
-			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-			DO UPDATE SET routing_policy = 'round_robin', round_robin_region = $3, round_robin_interval_seconds = $4, round_robin_current_index = 0, updated_at = NOW()
-		`, serverInterfaceID, peerID, region, interval)
+		err = repository.NewWireGuardSQL(db).UpsertRoundRobinFullRoutingRule(ctx, serverInterfaceID, peerID, region, interval)
 
 	default:
 		respondWithError(w, http.StatusBadRequest, "Invalid policy. Must be: manual, geo, lowest_latency, round_robin", nil)
@@ -421,17 +398,9 @@ func (g *Gateway) HandleGetUnifiedRoutingAssignment(w http.ResponseWriter, r *ht
 	var policy, region string
 	var wgExitID, ovpnExitID, intervalSeconds int
 
-	err = db.QueryRowContext(ctx, `
-		SELECT
-			routing_policy,
-			COALESCE(routing_provider_peer_id, 0),
-			COALESCE(openvpn_exit_id, 0),
-			COALESCE(round_robin_region, ''),
-			COALESCE(round_robin_interval_seconds, 0)
-		FROM peer_routing_rules
-		WHERE peer_id = $1 AND enabled = true
-		LIMIT 1
-	`, peerID).Scan(&policy, &wgExitID, &ovpnExitID, &region, &intervalSeconds)
+	err = repository.NewWireGuardSQL(db).GetRoutingAssignmentFullRow(ctx, peerID).Scan(
+		&policy, &wgExitID, &ovpnExitID, &region, &intervalSeconds,
+	)
 
 	if err != nil {
 		// No routing rule - return default
@@ -494,15 +463,9 @@ func (g *Gateway) HandleApplyUnifiedRouting(w http.ResponseWriter, r *http.Reque
 	var policy string
 	var wgExitID, ovpnExitID int
 
-	err = db.QueryRowContext(ctx, `
-		SELECT
-			routing_policy,
-			COALESCE(routing_provider_peer_id, 0),
-			COALESCE(openvpn_exit_id, 0)
-		FROM peer_routing_rules
-		WHERE peer_id = $1 AND enabled = true
-		LIMIT 1
-	`, peerID).Scan(&policy, &wgExitID, &ovpnExitID)
+	err = repository.NewWireGuardSQL(db).GetRoutingRulePolicyAndExitsRow(ctx, peerID).Scan(
+		&policy, &wgExitID, &ovpnExitID,
+	)
 
 	if err != nil {
 		// No manual rule - select dynamically
@@ -578,21 +541,7 @@ func (g *Gateway) getAgentIDForPeer(ctx context.Context, peerID int) (string, er
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	db := g.dbManager.GetDB()
-
-	var agentID string
-	err := db.QueryRowContext(ctx, `
-		SELECT i.agent_id
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1
-	`, peerID).Scan(&agentID)
-
-	if err != nil {
-		return "", err
-	}
-
-	return agentID, nil
+	return repository.NewWireGuardSQL(g.dbManager.GetDB()).GetAgentIDByPeerID(ctx, peerID)
 }
 
 // ============================================================================
@@ -757,30 +706,6 @@ func (g *Gateway) HandleCrossProtocolUpdatePolicy(w http.ResponseWriter, r *http
 	ctx := r.Context()
 	db := g.dbManager.GetDB()
 
-	// Update policy in database
-	var query string
-	if ClientProtocol(protocol) == ClientProtocolWireGuard {
-		query = `
-			UPDATE peer_routing_rules
-			SET routing_policy = $1,
-				protocol_preference = $2,
-				round_robin_region = $3,
-				round_robin_interval_seconds = $4,
-				updated_at = NOW()
-			WHERE peer_id = $5 AND enabled = true
-		`
-	} else {
-		query = `
-			UPDATE peer_routing_rules
-			SET routing_policy = $1,
-				protocol_preference = $2,
-				round_robin_region = $3,
-				round_robin_interval_seconds = $4,
-				updated_at = NOW()
-			WHERE openvpn_client_id = $5 AND enabled = true
-		`
-	}
-
 	protocolPref := "any"
 	if req.ProtocolPreference != "" {
 		protocolPref = req.ProtocolPreference
@@ -795,13 +720,21 @@ func (g *Gateway) HandleCrossProtocolUpdatePolicy(w http.ResponseWriter, r *http
 		interval = req.IntervalSeconds
 	}
 
-	result, err := db.ExecContext(ctx, query, req.Policy, protocolPref, region, interval, clientID)
+	// Update policy in database (cross-protocol: peer_routing_rules
+	// keys on peer_id for WG, openvpn_client_id for OpenVPN). The
+	// SET clause is identical -- only the WHERE-column changes,
+	// hence the two distinct repository methods.
+	var rowsAffected int64
+	if ClientProtocol(protocol) == ClientProtocolWireGuard {
+		rowsAffected, err = repository.NewWireGuardSQL(db).UpdateRoutingPolicyByPeerID(ctx, req.Policy, protocolPref, region, interval, clientID)
+	} else {
+		rowsAffected, err = repository.NewOpenVPNSQL(db).UpdateRoutingPolicyByClientID(ctx, req.Policy, protocolPref, region, interval, clientID)
+	}
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to update policy", err)
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
 		respondWithError(w, http.StatusNotFound, "No routing rule found for client", nil)
 		return
@@ -1035,25 +968,10 @@ func (g *Gateway) getAgentIDForClient(ctx context.Context, clientID int, protoco
 	defer cancel()
 
 	db := g.dbManager.GetDB()
-	var agentID string
-
 	if protocol == ClientProtocolWireGuard {
-		err := db.QueryRowContext(ctx, `
-			SELECT i.agent_id
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			WHERE p.id = $1
-		`, clientID).Scan(&agentID)
-		return agentID, err
+		return repository.NewWireGuardSQL(db).GetAgentIDByPeerID(ctx, clientID)
 	}
-
-	err := db.QueryRowContext(ctx, `
-		SELECT i.agent_id
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE c.id = $1
-	`, clientID).Scan(&agentID)
-	return agentID, err
+	return repository.NewOpenVPNSQL(db).GetAgentIDByClientID(ctx, clientID)
 }
 
 // getClientDetailsForRouting returns the agent ID and client network for a client
@@ -1062,23 +980,8 @@ func (g *Gateway) getClientDetailsForRouting(ctx context.Context, clientID int, 
 	defer cancel()
 
 	db := g.dbManager.GetDB()
-	var agentID, clientNetwork string
-
 	if protocol == ClientProtocolWireGuard {
-		err := db.QueryRowContext(ctx, `
-			SELECT i.agent_id, COALESCE(p.allowed_ips, '')
-			FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON p.interface_id = i.id
-			WHERE p.id = $1
-		`, clientID).Scan(&agentID, &clientNetwork)
-		return agentID, clientNetwork, err
+		return repository.NewWireGuardSQL(db).GetAgentIDAndAllowedIPsByPeerID(ctx, clientID)
 	}
-
-	err := db.QueryRowContext(ctx, `
-		SELECT i.agent_id, COALESCE(host(c.virtual_address), '')
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE c.id = $1
-	`, clientID).Scan(&agentID, &clientNetwork)
-	return agentID, clientNetwork, err
+	return repository.NewOpenVPNSQL(db).GetAgentIDAndVirtualAddressByClientID(ctx, clientID)
 }

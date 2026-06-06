@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/lib/pq"
 )
 
@@ -162,16 +163,16 @@ func (l *AuditLogger) persistEvent(
 		event.Severity,
 		event.UserID,
 		event.Username,
-		toNullString(event.UserIP),
-		toNullString(event.UserAgent),
-		toNullString(event.AgentID),
-		toNullString(event.ResourceType),
-		toNullString(event.ResourceID),
-		toNullString(event.ResourceName),
+		repository.ToNullString(event.UserIP),
+		repository.ToNullString(event.UserAgent),
+		repository.ToNullString(event.AgentID),
+		repository.ToNullString(event.ResourceType),
+		repository.ToNullString(event.ResourceID),
+		repository.ToNullString(event.ResourceName),
 		stateBeforeJSON,
 		stateAfterJSON,
 		event.Success,
-		toNullString(event.ErrorMessage),
+		repository.ToNullString(event.ErrorMessage),
 		toNullInt(event.DurationMs),
 		metadataJSON,
 		pq.Array(event.Tags),
@@ -384,13 +385,6 @@ func toNullInt(val int) sql.NullInt64 {
 		return sql.NullInt64{Valid: false}
 	}
 	return sql.NullInt64{Int64: int64(val), Valid: true}
-}
-
-func toNullString(s string) sql.NullString {
-	if s == "" {
-		return sql.NullString{Valid: false}
-	}
-	return sql.NullString{String: s, Valid: true}
 }
 
 func fromNullString(ns sql.NullString) string {

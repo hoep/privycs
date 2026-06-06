@@ -5,13 +5,15 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os/exec"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -234,7 +236,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 		respondWithError(w, http.StatusInternalServerError, "Failed to get database info", nil)
 		return
 	}
-	overview.DatabaseSizeHuman = formatBytes(overview.DatabaseSizeBytes)
+	overview.DatabaseSizeHuman = services.FormatBytes(overview.DatabaseSizeBytes)
 
 	// Get PostgreSQL version
 	err = db.QueryRowContext(r.Context(), `SELECT version()`).Scan(&overview.PostgresVersion)
@@ -309,9 +311,9 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 		}
 
 		table.FullTableName = fmt.Sprintf("%s.%s", table.SchemaName, table.TableName)
-		table.TotalSizeHuman = formatBytes(table.TotalSizeBytes)
-		table.TableSizeHuman = formatBytes(table.TableSizeBytes)
-		table.IndexSizeHuman = formatBytes(table.IndexSizeBytes)
+		table.TotalSizeHuman = services.FormatBytes(table.TotalSizeBytes)
+		table.TableSizeHuman = services.FormatBytes(table.TableSizeBytes)
+		table.IndexSizeHuman = services.FormatBytes(table.IndexSizeBytes)
 
 		// Calculate dead tuple ratio
 		if table.LiveTuples > 0 {

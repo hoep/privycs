@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -112,11 +113,8 @@ func (h *OverlayNamespaceAPIHandler) HandleActivatePeer(w http.ResponseWriter, r
 
 	// Get peer namespace
 	var namespace string
-	err := h.getDB().QueryRowContext(r.Context(), `
-		SELECT network_namespace
-		FROM wireguard_peers
-		WHERE id = $1 AND interface_id = $2
-	`, req.PeerID, req.InterfaceID).Scan(&namespace)
+	err := repository.NewOverlayNamespaceAPISQL(h.getDB()).
+		GetPeerNamespaceRow(r.Context(), req.PeerID, req.InterfaceID).Scan(&namespace)
 
 	if err != nil {
 		logger.Error("Failed to get peer namespace: %v", err)
@@ -176,11 +174,8 @@ func (h *OverlayNamespaceAPIHandler) HandleDeactivatePeer(w http.ResponseWriter,
 
 	// Get peer interface_id for deactivation
 	var interfaceID int
-	err := h.getDB().QueryRowContext(r.Context(), `
-		SELECT interface_id
-		FROM wireguard_peers
-		WHERE id = $1
-	`, req.PeerID).Scan(&interfaceID)
+	err := repository.NewOverlayNamespaceAPISQL(h.getDB()).
+		GetPeerInterfaceIDRow(r.Context(), req.PeerID).Scan(&interfaceID)
 
 	if err != nil {
 		logger.Error("Failed to get peer interface: %v", err)
@@ -226,20 +221,7 @@ func (h *OverlayNamespaceAPIHandler) HandleDeactivatePeer(w http.ResponseWriter,
 // GET /api/v1/overlay/namespaces
 func (h *OverlayNamespaceAPIHandler) HandleListNamespaces(w http.ResponseWriter, r *http.Request) {
 	// Get all overlay peers with namespaces
-	rows, err := h.getDB().QueryContext(r.Context(), `
-		SELECT
-			p.id,
-			p.network_namespace,
-			p.country_code,
-			p.endpoint,
-			p.interface_id,
-			p.is_active
-		FROM wireguard_peers p
-		WHERE p.peer_type = 'overlay'
-		  AND p.network_namespace IS NOT NULL
-		  AND p.network_namespace != ''
-		ORDER BY p.id
-	`)
+	rows, err := repository.NewOverlayNamespaceAPISQL(h.getDB()).ListOverlayNamespacesRows(r.Context())
 
 	if err != nil {
 		logger.Error("Failed to query peer namespaces: %v", err)
@@ -302,11 +284,8 @@ func (h *OverlayNamespaceAPIHandler) HandleGetNamespaceStatus(w http.ResponseWri
 	// Query database for namespace status
 	var peerID, interfaceID int
 	var peerName, healthStatus string
-	err := h.getDB().QueryRowContext(r.Context(), `
-		SELECT p.id, p.interface_id, p.peer_name, COALESCE(p.health_status, 'offline')
-		FROM wireguard_peers p
-		WHERE p.network_namespace = $1
-	`, namespace).Scan(&peerID, &interfaceID, &peerName, &healthStatus)
+	err := repository.NewOverlayNamespaceAPISQL(h.getDB()).
+		GetNamespaceStatusRow(r.Context(), namespace).Scan(&peerID, &interfaceID, &peerName, &healthStatus)
 
 	if err != nil {
 		logger.Error("Failed to get namespace from database: %v", err)
@@ -363,16 +342,11 @@ func (h *OverlayNamespaceAPIHandler) HandleSyncNamespaces(w http.ResponseWriter,
 
 	logger.Info("Received namespace sync from agent %s with %d namespaces", req.AgentID, len(req.Namespaces))
 
+	nsRepo := repository.NewOverlayNamespaceAPISQL(h.getDB())
+
 	// Update database with agent's namespace state
 	for _, ns := range req.Namespaces {
-		_, err := h.getDB().ExecContext(r.Context(), `
-			UPDATE wireguard_peers
-			SET overlay_autostart = $1,
-			    overlay_config_hash = $2,
-			    overlay_namespace_status = $3,
-			    overlay_last_sync = NOW()
-			WHERE id = $4
-		`, ns.Autostart, ns.ConfigHash, ns.Status, ns.PeerID)
+		err := nsRepo.UpdatePeerNamespaceSync(r.Context(), ns.Autostart, ns.ConfigHash, ns.Status, ns.PeerID)
 
 		if err != nil {
 			logger.Warning("Failed to update peer %d sync data: %v", ns.PeerID, err)
@@ -380,15 +354,7 @@ func (h *OverlayNamespaceAPIHandler) HandleSyncNamespaces(w http.ResponseWriter,
 	}
 
 	// Return list of valid peer names for orphan detection on agent
-	rows, err := h.getDB().QueryContext(r.Context(), `
-		SELECT p.peer_name
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		  AND p.peer_name IS NOT NULL
-		  AND p.peer_name != ''
-	`, req.AgentID)
+	rows, err := nsRepo.ListAgentOverlayPeerNamesRows(r.Context(), req.AgentID)
 
 	if err != nil {
 		logger.Error("Failed to query valid peers: %v", err)
@@ -426,27 +392,7 @@ func (h *OverlayNamespaceAPIHandler) HandleGetAutostartPeers(w http.ResponseWrit
 		return
 	}
 
-	rows, err := h.getDB().QueryContext(r.Context(), `
-		SELECT
-			p.id,
-			p.peer_name,
-			p.interface_id,
-			p.endpoint,
-			p.public_key,
-			p.persistent_keepalive,
-			COALESCE(p.private_key_encrypted, i.private_key_encrypted) as private_key,
-			COALESCE(NULLIF(p.wg_interface_ip, ''), p.allowed_ips) as address,
-			i.dns,
-			i.mtu,
-			p.overlay_config_hash
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		  AND p.overlay_autostart = true
-		  AND p.peer_name IS NOT NULL
-		  AND p.peer_name != ''
-	`, agentID)
+	rows, err := repository.NewOverlayNamespaceAPISQL(h.getDB()).ListAgentAutostartPeerConfigsRows(r.Context(), agentID)
 
 	if err != nil {
 		logger.Error("Failed to query autostart peers: %v", err)

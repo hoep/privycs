@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -45,7 +47,7 @@ func (g *Gateway) syncDomainRoutingToAgent(agentID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 	groups, err := repo.GetEnabledGroupsForAgent(ctx, agentID)
 	if err != nil {
 		logger.Error("Failed to get domain routing groups for sync: %v", err)
@@ -76,8 +78,8 @@ func (g *Gateway) syncDomainRoutingToAgent(agentID string) {
 		// Load learned IPs from DB for instant ip rule creation on agent
 		var learnedIPs []string
 		var learnedJSON sql.NullString
-		_ = g.dbManager.GetDB().QueryRowContext(ctx,
-			`SELECT learned_ips FROM domain_routing_groups WHERE id = $1`, group.ID).Scan(&learnedJSON)
+		_ = repository.NewDomainRoutingSyncSQL(g.dbManager.GetDB()).
+			GetLearnedIPsRow(ctx, group.ID).Scan(&learnedJSON)
 		if learnedJSON.Valid && learnedJSON.String != "" && learnedJSON.String != "[]" {
 			_ = json.Unmarshal([]byte(learnedJSON.String), &learnedIPs)
 		}

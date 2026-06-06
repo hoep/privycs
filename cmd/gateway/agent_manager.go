@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -141,12 +142,7 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 	db := g.dbManager.GetDB()
 
 	// Load all config modules with applied_state for this agent
-	rows, err := db.QueryContext(context.Background(), `
-		SELECT module_name, applied_state
-		FROM agent_config_modules
-		WHERE agent_id = $1 AND applied_state IS NOT NULL`,
-		agent.ID,
-	)
+	rows, err := repository.NewAgentConfigEndpointsSQL(db).ListConfigModulesWithAppliedStateRows(context.Background(), agent.ID)
 	if err != nil {
 		logger.Error("Failed to load config baselines for agent %s: %v", agent.ID, err)
 		return
@@ -265,8 +261,15 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 	}
 	g.agentsMutex.RUnlock()
 
-	// GetConnectedAgents called
-	db := g.dbManager.GetDB()
+	// GetConnectedAgents called. This method doubles as the no-database
+	// fallback for getConfiguredAgentsFromDB, so it must tolerate a nil
+	// dbManager / nil *sql.DB: when there is no DB it returns the in-memory
+	// connected agents without the per-agent DNS/capability enrichment rather
+	// than dereferencing a nil receiver (previously a SIGSEGV).
+	var db *sql.DB
+	if g.dbManager != nil {
+		db = g.dbManager.GetDB()
+	}
 
 	agents := make([]map[string]interface{}, 0, len(agentIDs))
 	for _, agentID := range agentIDs {
@@ -278,12 +281,10 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 		// host has no AmneziaWG kernel module loaded.
 		var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
 		var awgCapable, isContainer sql.NullBool
-		err := db.QueryRowContext(context.Background(), `
-			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary, awg_capable, is_container
-			FROM agent_configurations
-			WHERE agent_id = $1`,
-			agentID,
-		).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer)
+		var err error
+		if db != nil {
+			err = repository.NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), agentID).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer)
+		}
 
 		// Build DNS servers string (comma-separated)
 		dnsServers := ""

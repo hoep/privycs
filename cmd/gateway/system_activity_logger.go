@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // SystemActivityEvent represents a system activity event
@@ -76,15 +78,8 @@ func (g *Gateway) LogSystemEvent(event *SystemActivityEvent) error {
 	}
 
 	// Insert into database with proper NULL handling
-	_, err = g.dbManager.GetDB().ExecContext(context.Background(), `
-		INSERT INTO system_activity_events (
-			event_id, event_type, event_category, event_timestamp,
-			actor_type, actor_id, actor_username, actor_ip_address,
-			target_type, target_id, target_name,
-			severity, success, error_message, metadata,
-			session_id, request_id, user_agent
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-	`, event.EventID, event.EventType, event.EventCategory, event.EventTimestamp,
+	err = repository.NewSystemActivitySQL(g.dbManager.GetDB()).InsertEvent(context.Background(),
+		event.EventID, event.EventType, event.EventCategory, event.EventTimestamp,
 		nullString(event.ActorType), nullString(event.ActorID), nullString(event.ActorUsername), ipAddress,
 		nullString(event.TargetType), nullString(event.TargetID), nullString(event.TargetName),
 		event.Severity, event.Success, nullString(event.ErrorMessage), metadataJSON,

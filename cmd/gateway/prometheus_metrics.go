@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/version"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -169,14 +170,8 @@ func (h *PrometheusMetricsHandler) writeExitHealthMetrics(b *strings.Builder) {
 	}
 
 	// WireGuard exits
-	rows, err := db.QueryContext(context.Background(), `
-		SELECT p.peer_name, COALESCE(p.provider_country_code, p.country_code, ''),
-		       p.health_status, COALESCE(p.latency_ms, 0), p.is_connected
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.interface_role = 'overlay_providers'
-		ORDER BY p.peer_name
-	`)
+	promRepo := repository.NewPrometheusMetricsSQL(db)
+	rows, err := promRepo.ListWGExitHealthRows(context.Background())
 	if err == nil {
 		defer rows.Close()
 
@@ -205,11 +200,7 @@ func (h *PrometheusMetricsHandler) writeExitHealthMetrics(b *strings.Builder) {
 	}
 
 	// OpenVPN exits
-	ovpnRows, err := db.QueryContext(context.Background(), `
-		SELECT exit_name, COALESCE(country_code, ''), health_status, COALESCE(latency_ms, 0), is_active
-		FROM openvpn_overlay_exits
-		ORDER BY exit_name
-	`)
+	ovpnRows, err := promRepo.ListOpenVPNExitHealthRows(context.Background())
 	if err == nil {
 		defer ovpnRows.Close()
 		for ovpnRows.Next() {
@@ -246,17 +237,9 @@ func (h *PrometheusMetricsHandler) writeSystemMetrics(b *strings.Builder) {
 	var memoryTotalBytes, memoryUsedBytes, networkRxBytes, networkTxBytes int64
 	var agentID string
 
-	err := db.QueryRowContext(context.Background(), `
-		SELECT agent_id,
-		       COALESCE(cpu_usage_percent, 0), COALESCE(memory_used_percent, 0),
-		       COALESCE(memory_total_bytes, 0), COALESCE(memory_used_bytes, 0),
-		       COALESCE(system_root_disk_usage_gb, 0), COALESCE(system_root_disk_total_gb, 0),
-		       COALESCE(system_load_avg_1m, 0),
-		       COALESCE(network_total_rx_bytes, 0), COALESCE(network_total_tx_bytes, 0)
-		FROM system_metrics_timeseries
-		ORDER BY time DESC LIMIT 1
-	`).Scan(&agentID, &cpuUsage, &memoryUsedPercent, &memoryTotalBytes, &memoryUsedBytes,
-		&diskUsageGB, &diskTotalGB, &loadAvg1m, &networkRxBytes, &networkTxBytes)
+	err := repository.NewPrometheusMetricsSQL(db).GetLatestSystemMetricsRow(context.Background()).
+		Scan(&agentID, &cpuUsage, &memoryUsedPercent, &memoryTotalBytes, &memoryUsedBytes,
+			&diskUsageGB, &diskTotalGB, &loadAvg1m, &networkRxBytes, &networkTxBytes)
 
 	if err != nil {
 		return

@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // handleIPSecMetrics processes ipsec_metrics messages from agent.
@@ -62,23 +64,7 @@ func (g *Gateway) handleIPSecMetrics(agent *AgentConnection, msg GatewayMessage)
 			}
 
 			// Write to timeseries table for aggregation pipeline
-			_, err := db.ExecContext(ctx, `
-				INSERT INTO ipsec_traffic_timeseries (
-					time, agent_id, interface_name, connection_name,
-					bytes_in, bytes_out, remote_id, virtual_ip,
-					remote_address, is_connected,
-					latency_ms, packet_loss_percent
-				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-				ON CONFLICT (time, agent_id, interface_name, connection_name) DO UPDATE SET
-					bytes_in = EXCLUDED.bytes_in,
-					bytes_out = EXCLUDED.bytes_out,
-					remote_id = EXCLUDED.remote_id,
-					virtual_ip = EXCLUDED.virtual_ip,
-					remote_address = EXCLUDED.remote_address,
-					is_connected = EXCLUDED.is_connected,
-					latency_ms = EXCLUDED.latency_ms,
-					packet_loss_percent = EXCLUDED.packet_loss_percent
-			`,
+			err := repository.NewIPSecMetricsSQL(db).UpsertIPSecTrafficTimeseries(ctx,
 				now,
 				agent.ID,
 				interfaceName,
@@ -100,15 +86,7 @@ func (g *Gateway) handleIPSecMetrics(agent *AgentConnection, msg GatewayMessage)
 			insertedCount++
 
 			// Also update ipsec_connections bytes_in/bytes_out for the live dashboard
-			_, err = db.ExecContext(ctx, `
-				UPDATE ipsec_connections SET
-					bytes_in = $1,
-					bytes_out = $2,
-					updated_at = NOW()
-				WHERE interface_id IN (
-					SELECT id FROM ipsec_interfaces WHERE interface_name = $3
-				) AND remote_id = $4
-			`,
+			err = repository.NewIPSecMetricsSQL(db).UpdateIPSecConnectionBytes(ctx,
 				bytesIn,
 				bytesOut,
 				interfaceName,
@@ -152,21 +130,7 @@ func (g *Gateway) handleIPSecMetrics(agent *AgentConnection, msg GatewayMessage)
 			avgPacketLoss = agg.packetLossSum / float64(agg.packetLossCount)
 		}
 
-		_, err := db.ExecContext(ctx, `
-			INSERT INTO ipsec_interface_metrics_timeseries (
-				time, agent_id, interface_name,
-				connected_clients, total_clients,
-				total_bytes_in, total_bytes_out,
-				avg_latency_ms, avg_packet_loss_percent
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-			ON CONFLICT (time, agent_id, interface_name) DO UPDATE SET
-				connected_clients = EXCLUDED.connected_clients,
-				total_clients = EXCLUDED.total_clients,
-				total_bytes_in = EXCLUDED.total_bytes_in,
-				total_bytes_out = EXCLUDED.total_bytes_out,
-				avg_latency_ms = EXCLUDED.avg_latency_ms,
-				avg_packet_loss_percent = EXCLUDED.avg_packet_loss_percent
-		`,
+		err := repository.NewIPSecMetricsSQL(db).UpsertIPSecInterfaceMetricsTimeseries(ctx,
 			now,
 			agent.ID,
 			ifName,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -135,10 +136,7 @@ func (g *Gateway) storeDiscoveredNetwork(agentID string, networkCIDR string, net
 	defer cancel()
 
 	// Check if network already exists (by CIDR)
-	var existingID string
-	checkQuery := `SELECT id FROM networks WHERE network_cidr = $1 LIMIT 1`
-	err := db.QueryRowContext(ctx, checkQuery, networkCIDR).Scan(&existingID)
-
+	existingID, err := repository.NewNetworksSQL(db).FindIDByCIDR(ctx, networkCIDR)
 	if err == nil {
 		// Network already exists - skip insert
 		logger.Debug("Network %s already exists with ID %s", networkCIDR, existingID)
@@ -152,22 +150,10 @@ func (g *Gateway) storeDiscoveredNetwork(agentID string, networkCIDR string, net
 
 	// Network doesn't exist - insert new record
 	// Note: created_by and updated_by are UUID columns - set to NULL for agent-discovered networks
-	insertQuery := `
-		INSERT INTO networks (
-			network_name,
-			network_cidr,
-			network_type,
-			description,
-			is_active,
-			discovered_by_agent
-		) VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id
-	`
-
 	description := fmt.Sprintf("Auto-discovered from agent %s", agentID)
 
 	var newID string
-	err = db.QueryRowContext(ctx, insertQuery,
+	err = repository.NewNetworksSQL(db).InsertDiscoveredNetworkRow(ctx,
 		networkName,
 		networkCIDR,
 		networkType,
@@ -291,8 +277,8 @@ func (g *Gateway) removeStaleAgentRoutes(agentID string, currentCIDRs map[string
 	defer cancel()
 
 	// Get all routes for this agent from DB
-	query := `SELECT destination_cidr FROM routing_agent_routes WHERE agent_id = $1`
-	rows, err := db.QueryContext(ctx, query, agentID)
+	routeRepo := repository.NewRouteDiscoverySQL(db)
+	rows, err := routeRepo.ListAgentRouteCIDRsRows(ctx, agentID)
 	if err != nil {
 		logger.Error("Failed to query agent routes for cleanup: %v", err)
 		return 0
@@ -316,10 +302,9 @@ func (g *Gateway) removeStaleAgentRoutes(agentID string, currentCIDRs map[string
 	}
 
 	// Delete stale routes
-	deleteQuery := `DELETE FROM routing_agent_routes WHERE agent_id = $1 AND destination_cidr = $2`
 	removedCount := 0
 	for _, cidr := range staleCIDRs {
-		_, err := db.ExecContext(ctx, deleteQuery, agentID, cidr)
+		err := routeRepo.DeleteAgentRoute(ctx, agentID, cidr)
 		if err != nil {
 			logger.Warning("Failed to delete stale route %s: %v", cidr, err)
 			continue
@@ -342,34 +327,13 @@ func (g *Gateway) storeAgentRoute(agentID string, destinationCIDR string, gatewa
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	// Upsert route: update if exists (by agent_id + destination_cidr), insert if new
-	query := `
-		INSERT INTO routing_agent_routes (
-			agent_id,
-			destination_cidr,
-			gateway,
-			interface_name,
-			metric,
-			routing_table_id,
-			is_manageable,
-			last_seen,
-			discovered_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
-		ON CONFLICT (agent_id, destination_cidr, routing_table_id)
-		DO UPDATE SET
-			gateway = EXCLUDED.gateway,
-			interface_name = EXCLUDED.interface_name,
-			metric = EXCLUDED.metric,
-			last_seen = NOW()
-	`
-
 	// Determine if route is manageable (not default route, not localhost, has gateway)
 	isManageable := destinationCIDR != "0.0.0.0/0" &&
 		destinationCIDR != "default" &&
 		destinationCIDR != "127.0.0.0/8" &&
 		gateway != ""
 
-	_, err := db.ExecContext(ctx, query,
+	return repository.NewRouteDiscoverySQL(db).UpsertAgentRoute(ctx,
 		agentID,
 		destinationCIDR,
 		gateway,
@@ -378,8 +342,6 @@ func (g *Gateway) storeAgentRoute(agentID string, destinationCIDR string, gatewa
 		routingTableID,
 		isManageable,
 	)
-
-	return err
 }
 
 // sendRawRouteDiscoveryAck sends acknowledgment for raw route discovery
@@ -412,23 +374,12 @@ func (g *Gateway) storeRouteDiscoveryEvent(agentID string, routeCount int, netwo
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	query := `
-		INSERT INTO routing_sync_log (
-			agent_id,
-			sync_timestamp,
-			success,
-			routes_applied,
-			routes_removed,
-			error_message
-		) VALUES ($1, $2, $3, $4, $5, $6)
-	`
-
 	errorMsg := ""
 	if errors > 0 {
 		errorMsg = fmt.Sprintf("Route discovery: %d errors during network extraction", errors)
 	}
 
-	_, err := db.ExecContext(ctx, query,
+	err := repository.NewRouteDiscoverySQL(db).InsertRoutingSyncLog(ctx,
 		agentID,
 		time.Now(),
 		errors == 0,

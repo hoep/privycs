@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // NotificationEventType defines the type of notification event
@@ -230,19 +232,7 @@ func (d *NotificationDispatcher) getUsersToNotify(event NotificationEvent) ([]Us
 	}
 
 	// Get all admin users for system-wide notifications
-	rows, err := db.QueryContext(ctx, `
-		SELECT u.id, u.email,
-			   COALESCE(us.pushover_enabled, false) as pushover_enabled,
-			   COALESCE(us.pushover_notifications, '{}'::jsonb) as pushover_notifications,
-			   COALESCE(us.email_notifications, '{}'::jsonb) as email_notifications,
-			   COALESCE(us.telegram_enabled, false) as telegram_enabled,
-			   COALESCE(us.telegram_notifications, '{}'::jsonb) as telegram_notifications,
-			   COALESCE(us.webhook_enabled, false) as webhook_enabled,
-			   COALESCE(us.webhook_notifications, '{}'::jsonb) as webhook_notifications
-		FROM users u
-		LEFT JOIN user_settings us ON u.id = us.user_id
-		WHERE u.role IN ('admin', 'superadmin')
-	`)
+	rows, err := repository.NewNotificationDispatcherSQL(db).ListAdminNotificationPrefsRows(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query users: %w", err)
 	}
@@ -315,15 +305,9 @@ func (d *NotificationDispatcher) getUserPrefs(ctx context.Context, db *sql.DB, u
 	var user UserNotificationPrefs
 	var pushoverNotifs, emailNotifs []byte
 
-	err := db.QueryRowContext(ctx, `
-		SELECT u.id, u.email,
-			   COALESCE(us.pushover_enabled, false) as pushover_enabled,
-			   COALESCE(us.pushover_notifications, '{}'::jsonb) as pushover_notifications,
-			   COALESCE(us.email_notifications, '{}'::jsonb) as email_notifications
-		FROM users u
-		LEFT JOIN user_settings us ON u.id = us.user_id
-		WHERE u.id = $1
-	`, userID).Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushoverNotifs, &emailNotifs)
+	err := repository.NewNotificationDispatcherSQL(db).
+		GetUserNotificationPrefsRow(ctx, userID).
+		Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushoverNotifs, &emailNotifs)
 
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -475,11 +459,8 @@ func (d *NotificationDispatcher) sendEmailNotification(user UserNotificationPref
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	db := d.getDB()
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO email_queue (recipient_email, recipient_name, subject, body_html, priority, status, created_at)
-		VALUES ($1, $2, $3, $4, $5, 'pending', NOW())
-	`, user.Email, "", subject, body, d.getEmailPriority(event.Severity))
+	err := repository.NewNotificationDispatcherSQL(d.getDB()).QueueEmail(ctx,
+		user.Email, "", subject, body, d.getEmailPriority(event.Severity))
 
 	if err != nil {
 		logger.Error("Failed to queue email for user %s: %v", user.UserID, err)
@@ -522,11 +503,8 @@ func (d *NotificationDispatcher) logNotificationEvent(event NotificationEvent) {
 
 	metadata, _ := json.Marshal(event.Metadata)
 
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO system_alerts_history
-		(alert_type, severity, category, title, message, metadata, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`, event.Type, event.Severity, event.Category, event.Title, event.Message, metadata, event.Timestamp)
+	err := repository.NewNotificationDispatcherSQL(db).InsertSystemAlertHistory(ctx,
+		event.Type, event.Severity, event.Category, event.Title, event.Message, metadata, event.Timestamp)
 
 	if err != nil {
 		logger.Warning("Failed to log notification event: %v", err)

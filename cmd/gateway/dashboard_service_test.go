@@ -138,13 +138,14 @@ func TestGetServerList(t *testing.T) {
 				rows := sqlmock.NewRows([]string{
 					"agent_id", "agent_hostname", "agent_public_ip", "status",
 					"last_seen", "public_ipv4", "public_ipv6", "public_fqdn",
+					"location",
 				}).
 					AddRow("agent-privycs-prod", "privycs-prod-01.example.com", "1.2.3.4", "active",
-						time.Now(), "1.2.3.4", "2001:db8::1", "server1.fqdn.com").
+						time.Now(), "1.2.3.4", "2001:db8::1", "server1.fqdn.com", "").
 					AddRow("agent-privycs-staging", "privycs-staging-01.example.com", "5.6.7.8", "active",
-						time.Now(), "5.6.7.8", nil, nil)
+						time.Now(), "5.6.7.8", nil, nil, "")
 
-				mock.ExpectQuery("SELECT agent_id, agent_hostname").WillReturnRows(rows)
+				mock.ExpectQuery("SELECT agent_id, COALESCE").WillReturnRows(rows)
 			},
 			setupAgents: func(g *Gateway) {
 				g.agents["agent-privycs-prod"] = &AgentConnection{
@@ -161,7 +162,7 @@ func TestGetServerList(t *testing.T) {
 		{
 			name: "database query error, fallback to connected agents",
 			setupDB: func(mock sqlmock.Sqlmock) {
-				mock.ExpectQuery("SELECT agent_id, agent_hostname").
+				mock.ExpectQuery("SELECT agent_id, COALESCE").
 					WillReturnError(sql.ErrConnDone)
 			},
 			setupAgents: func(g *Gateway) {
@@ -181,8 +182,9 @@ func TestGetServerList(t *testing.T) {
 				rows := sqlmock.NewRows([]string{
 					"agent_id", "agent_hostname", "agent_public_ip", "status",
 					"last_seen", "public_ipv4", "public_ipv6", "public_fqdn",
+					"location",
 				})
-				mock.ExpectQuery("SELECT agent_id, agent_hostname").WillReturnRows(rows)
+				mock.ExpectQuery("SELECT agent_id, COALESCE").WillReturnRows(rows)
 			},
 			setupAgents: func(g *Gateway) {},
 			expectCount: 0,
@@ -237,11 +239,13 @@ func TestGetConfiguredAgentsFromDB(t *testing.T) {
 				rows := sqlmock.NewRows([]string{
 					"agent_id", "agent_hostname", "agent_public_ip", "status",
 					"last_seen", "public_ipv4", "public_ipv6", "public_fqdn",
+					"location",
 				}).AddRow(
 					"agent1", "server1.example.com", "1.2.3.4", "active",
 					time.Now(), "1.2.3.4", "2001:db8::1", "server1.fqdn.com",
+					"",
 				)
-				mock.ExpectQuery("SELECT agent_id, agent_hostname").WillReturnRows(rows)
+				mock.ExpectQuery("SELECT agent_id, COALESCE").WillReturnRows(rows)
 			},
 			expectCount: 1,
 			expectFields: map[string]interface{}{
@@ -261,11 +265,13 @@ func TestGetConfiguredAgentsFromDB(t *testing.T) {
 				rows := sqlmock.NewRows([]string{
 					"agent_id", "agent_hostname", "agent_public_ip", "status",
 					"last_seen", "public_ipv4", "public_ipv6", "public_fqdn",
+					"location",
 				}).AddRow(
 					"agent2", "server2.example.com", nil, "active",
 					time.Now(), nil, nil, nil,
+					"",
 				)
-				mock.ExpectQuery("SELECT agent_id, agent_hostname").WillReturnRows(rows)
+				mock.ExpectQuery("SELECT agent_id, COALESCE").WillReturnRows(rows)
 			},
 			expectCount: 1,
 			expectFields: map[string]interface{}{
@@ -286,7 +292,7 @@ func TestGetConfiguredAgentsFromDB(t *testing.T) {
 		{
 			name: "database query failure",
 			setupDB: func(mock sqlmock.Sqlmock) {
-				mock.ExpectQuery("SELECT agent_id, agent_hostname").
+				mock.ExpectQuery("SELECT agent_id, COALESCE").
 					WillReturnError(sql.ErrConnDone)
 			},
 			setupAgents: func(g *Gateway) {
@@ -723,13 +729,16 @@ func TestIsProductionAgent(t *testing.T) {
 			expect: false,
 		},
 		{
-			name: "agent without production pattern",
+			// isProductionAgent now uses a test-pattern blacklist: any agent that
+			// is not matched by a known test id/location pattern is treated as
+			// production. "agent1"/"server1" carry no test marker -> production.
+			name: "agent without test pattern is production",
 			agent: map[string]interface{}{
 				"id":       "agent1",
 				"status":   "active",
 				"location": "server1",
 			},
-			expect: false,
+			expect: true,
 		},
 	}
 

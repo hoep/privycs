@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -103,15 +104,8 @@ func (g *Gateway) storeRoutingSyncStatus(agentID string, success bool, appliedCo
 		return
 	}
 
-	db := g.connectionPool.GetDB()
-
-	query := `
-		INSERT INTO routing_sync_log (
-			agent_id, sync_timestamp, success, routes_applied, routes_removed, error_message
-		) VALUES ($1, $2, $3, $4, $5, $6)
-	`
-
-	_, err := db.ExecContext(context.Background(), query, agentID, time.Now(), success, appliedCount, removedCount, errorMsg)
+	err := repository.NewRouteDiscoverySQL(g.connectionPool.GetDB()).InsertRoutingSyncLog(context.Background(),
+		agentID, time.Now(), success, appliedCount, removedCount, errorMsg)
 	if err != nil {
 		logger.Error("Failed to store routing sync status for agent %s: %v", agentID, err)
 		return
@@ -153,16 +147,10 @@ func (g *Gateway) broadcastRoutingResyncToGroup(groupID string) error {
 		return fmt.Errorf("database not available")
 	}
 
-	db := g.connectionPool.GetDB()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	query := `
-		SELECT agent_id FROM agent_group_members
-		WHERE agent_group_id = $1
-	`
-
-	rows, err := db.QueryContext(ctx, query, groupID)
+	rows, err := repository.NewRouteDiscoverySQL(g.connectionPool.GetDB()).ListAgentsInGroupRows(ctx, groupID)
 	if err != nil {
 		logger.Error("Failed to query agents in group %s: %v", groupID, err)
 		return err
@@ -220,23 +208,11 @@ func (g *Gateway) performRoutingSyncHealthCheck() {
 		return
 	}
 
-	db := g.connectionPool.GetDB()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
 	// Find agents that haven't synced routes in 30 minutes
-	query := `
-		SELECT DISTINCT agent_id
-		FROM (
-			SELECT agent_id,
-				   MAX(sync_timestamp) as last_sync
-			FROM routing_sync_log
-			GROUP BY agent_id
-			HAVING MAX(sync_timestamp) < NOW() - INTERVAL '30 minutes'
-		) stale_agents
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewRouteDiscoverySQL(g.connectionPool.GetDB()).ListStaleRoutingSyncAgentsRows(ctx)
 	if err != nil {
 		logger.Warning("Failed to query stale routing sync agents: %v", err)
 		return

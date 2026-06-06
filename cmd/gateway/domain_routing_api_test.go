@@ -23,7 +23,7 @@ import (
 
 func TestHandleListDomainRoutingGroups_MissingAgentID_400(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{}
+	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"agentId": ""})
 	w := httptest.NewRecorder()
@@ -35,7 +35,7 @@ func TestHandleListDomainRoutingGroups_MissingAgentID_400(t *testing.T) {
 
 func TestHandleRemoveDomainRoutingRule_BadID_400(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{}
+	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	req := httptest.NewRequest(http.MethodDelete, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": "abc"})
 	w := httptest.NewRecorder()
@@ -47,7 +47,7 @@ func TestHandleRemoveDomainRoutingRule_BadID_400(t *testing.T) {
 
 func TestHandleForceSyncDomainRouting_BadID_400(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{}
+	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": "abc"})
 	w := httptest.NewRecorder()
@@ -59,7 +59,7 @@ func TestHandleForceSyncDomainRouting_BadID_400(t *testing.T) {
 
 func TestHandleCreateDomainRoutingGroup_MissingAgentID_400(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{}
+	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(`{}`))
 	req = mux.SetURLVars(req, map[string]string{"agentId": ""})
 	w := httptest.NewRecorder()
@@ -71,7 +71,7 @@ func TestHandleCreateDomainRoutingGroup_MissingAgentID_400(t *testing.T) {
 
 func TestHandleCreateDomainRoutingGroup_BadJSON_400(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{}
+	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString("not-json"))
 	req = mux.SetURLVars(req, map[string]string{"agentId": "a-1"})
 	w := httptest.NewRecorder()
@@ -83,7 +83,7 @@ func TestHandleCreateDomainRoutingGroup_BadJSON_400(t *testing.T) {
 
 func TestHandleCreateDomainRoutingGroup_MissingGroupName_400(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{}
+	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	req := httptest.NewRequest(http.MethodPost, "/x",
 		bytes.NewBufferString(`{"exit_protocol":"wireguard","exit_id":1}`))
 	req = mux.SetURLVars(req, map[string]string{"agentId": "a-1"})
@@ -99,7 +99,7 @@ func TestHandleCreateDomainRoutingGroup_MissingGroupName_400(t *testing.T) {
 
 func TestHandleCreateDomainRoutingGroup_MissingExitProtocol_400(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{}
+	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	req := httptest.NewRequest(http.MethodPost, "/x",
 		bytes.NewBufferString(`{"group_name":"streaming"}`))
 	req = mux.SetURLVars(req, map[string]string{"agentId": "a-1"})
@@ -117,7 +117,7 @@ func TestHandleCreateDomainRoutingGroup_MissingExitProtocol_400(t *testing.T) {
 // land bad values in the DB and crash the agent at sync.
 func TestHandleCreateDomainRoutingGroup_BadExitProtocol_400(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{}
+	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	req := httptest.NewRequest(http.MethodPost, "/x",
 		bytes.NewBufferString(`{"group_name":"streaming","exit_protocol":"shadowsocks"}`))
 	req = mux.SetURLVars(req, map[string]string{"agentId": "a-1"})
@@ -137,7 +137,7 @@ func TestHandleCreateDomainRoutingGroup_BadExitProtocol_400(t *testing.T) {
 // protocols to route nowhere.
 func TestHandleCreateDomainRoutingGroup_VPNRequiresExitID_400(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{}
+	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	for _, proto := range []string{"wireguard", "openvpn", "ipsec"} {
 		body := `{"group_name":"streaming","exit_protocol":"` + proto + `","exit_id":0}`
 		req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(body))

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
@@ -62,17 +63,7 @@ func (g *Gateway) getConfiguredAgentsFromDB(ctx context.Context) []map[string]in
 		return g.GetConnectedAgents()
 	}
 
-	query := `
-		SELECT agent_id, COALESCE(agent_hostname, '') as agent_hostname,
-		       agent_public_ip, COALESCE(status, 'active') as status,
-		       last_seen, public_ipv4, public_ipv6, public_fqdn,
-		       COALESCE(location, '') as location
-		FROM agent_configurations
-		WHERE status = 'active'
-		ORDER BY agent_id
-	`
-
-	rows, err := g.dbManager.GetDB().QueryContext(ctx, query)
+	rows, err := repository.NewDashboardSQL(g.dbManager.GetDB()).ListActiveAgentConfigsRows(ctx)
 	if err != nil {
 		logger.Error("Failed to query configured agents: %v", err)
 		return g.GetConnectedAgents()
@@ -171,22 +162,13 @@ func (g *Gateway) getAgentHealthStatus(ctx context.Context, agentID string) map[
 		return nil
 	}
 
-	query := `
-		SELECT healthy_services, total_services, health_percentage,
-		       deployment_state, unhealthy_services, time
-		FROM agent_health_status
-		WHERE agent_id = $1
-		ORDER BY time DESC
-		LIMIT 1
-	`
-
 	var healthyServices, totalServices int
 	var healthPercentage float64
 	var deploymentState string
 	var unhealthyServices pq.StringArray
 	var timestamp interface{}
 
-	err := g.dbManager.GetDB().QueryRowContext(ctx, query, agentID).Scan(
+	err := repository.NewDashboardSQL(g.dbManager.GetDB()).GetLatestAgentHealthRow(ctx, agentID).Scan(
 		&healthyServices,
 		&totalServices,
 		&healthPercentage,
@@ -224,45 +206,7 @@ func (g *Gateway) GetNetworkInterfaces(ctx context.Context) []map[string]interfa
 	}
 
 	// Query interfaces with peers
-	query := `
-		SELECT
-			wi.id,
-			wi.agent_id,
-			wi.interface_name,
-			wi.interface_type,
-			wi.listen_port,
-			wi.public_key,
-			wi.address,
-			wi.dns,
-			wi.mtu,
-			wi.status,
-			wi.created_at,
-			wi.updated_at,
-			COALESCE(
-				json_agg(
-					json_build_object(
-						'id', wp.id,
-						'peer_name', wp.peer_name,
-						'public_key', wp.public_key,
-						'allowed_ips', wp.allowed_ips,
-						'endpoint', wp.endpoint,
-						'persistent_keepalive', wp.persistent_keepalive,
-						'preshared_key_encrypted', wp.preshared_key_encrypted,
-						'is_connected', wp.is_connected,
-						'last_handshake_time', wp.last_handshake_time,
-						'transfer_rx', wp.transfer_rx,
-						'transfer_tx', wp.transfer_tx
-					) ORDER BY wp.id
-				) FILTER (WHERE wp.id IS NOT NULL),
-				'[]'::json
-			) as peers
-		FROM wireguard_interfaces wi
-		LEFT JOIN wireguard_peers wp ON wi.id = wp.interface_id
-		GROUP BY wi.id
-		ORDER BY wi.id
-	`
-
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := repository.NewDashboardSQL(db).ListInterfacesWithPeersRows(ctx)
 	if err != nil {
 		logger.Info("Failed to query interfaces: %v", err)
 		return []map[string]interface{}{}

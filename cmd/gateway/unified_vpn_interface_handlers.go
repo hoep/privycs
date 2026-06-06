@@ -4,13 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -429,30 +431,32 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 	switch protocol {
 	case "wireguard":
 		// Delete peers first (foreign key constraint)
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM wireguard_peers WHERE interface_id = $1", id)
+		dbErr = repository.NewWireGuardSQL(db).DeletePeersByInterfaceID(ctx, id)
 		if dbErr != nil {
 			logger.Warning("HandleDeleteUnifiedInterface delete peers: %v", dbErr)
 		}
 		// Delete interface
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM wireguard_interfaces WHERE id = $1", id)
+		dbErr = repository.NewWireGuardSQL(db).DeleteInterface(ctx, id)
 
 	case "openvpn":
 		// Delete clients first (foreign key constraint)
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM openvpn_clients WHERE interface_id = $1", id)
+		ovRepo := repository.NewOpenVPNSQL(db)
+		dbErr = ovRepo.DeleteClientsByInterfaceID(ctx, id)
 		if dbErr != nil {
 			logger.Warning("HandleDeleteUnifiedInterface delete clients: %v", dbErr)
 		}
 		// Delete interface
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM openvpn_interfaces WHERE id = $1", id)
+		dbErr = ovRepo.DeleteInterface(ctx, id)
 
 	case "ipsec":
 		// Delete connections first (foreign key constraint)
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE interface_id = $1", id)
+		ipsecRepo := repository.NewIPSecSQL(db)
+		dbErr = ipsecRepo.DeleteConnectionsByInterfaceID(ctx, id)
 		if dbErr != nil {
 			logger.Warning("HandleDeleteUnifiedInterface delete connections: %v", dbErr)
 		}
 		// Delete interface
-		_, dbErr = db.ExecContext(ctx, "DELETE FROM ipsec_interfaces WHERE id = $1", id)
+		dbErr = ipsecRepo.DeleteInterface(ctx, id)
 	}
 
 	if dbErr != nil {
@@ -553,7 +557,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 			configData["pool_addrs"] = *ipsecIface.VirtualIPPool
 			if ipsecIface.VirtualIPPoolIPv6 != nil && *ipsecIface.VirtualIPPoolIPv6 != "" {
 				configData["pool_addrs_ipv6"] = *ipsecIface.VirtualIPPoolIPv6
-			} else if ipv6Pool := generateIPv6PoolFromIPv4(*ipsecIface.VirtualIPPool); ipv6Pool != "" {
+			} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*ipsecIface.VirtualIPPool); ipv6Pool != "" {
 				configData["pool_addrs_ipv6"] = ipv6Pool
 			}
 		}

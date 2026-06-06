@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +12,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
 
@@ -95,26 +97,13 @@ func (g *Gateway) HandleCreateIPSecCA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate required fields
-	if req.AgentID == "" || req.Name == "" {
-		respondWithError(w, http.StatusBadRequest, "agent_id and name are required", nil)
+	// Validate required fields + apply key-param defaults (extracted to services;
+	// messages and defaults unchanged).
+	if ve := services.ValidateIPSecCACreate(req.AgentID, req.Name, req.CommonName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
-	if req.CommonName == "" {
-		respondWithError(w, http.StatusBadRequest, "common_name is required", nil)
-		return
-	}
-
-	// Set defaults
-	if req.KeyType == "" {
-		req.KeyType = "rsa"
-	}
-	if req.KeySize == 0 {
-		req.KeySize = 4096
-	}
-	if req.ValidityDays == 0 {
-		req.ValidityDays = 3650 // 10 years
-	}
+	req.KeyType, req.KeySize, req.ValidityDays = services.DefaultIPSecCAKeyParams(req.KeyType, req.KeySize, req.ValidityDays)
 
 	// Verify agent exists
 	agent := g.GetAgentByID(req.AgentID)
@@ -253,13 +242,11 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 	req.CAID = caID
 
 	// Validate required fields
-	if req.CommonName == "" {
-		respondWithError(w, http.StatusBadRequest, "common_name is required", nil)
+	if ve := services.ValidateIPSecCertIssue(req.CommonName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
-	if req.CertificateType == "" {
-		req.CertificateType = "client" // Default to client cert
-	}
+	req.CertificateType = services.DefaultIPSecCertType(req.CertificateType)
 
 	// Verify CA exists
 	ca, err := g.getIPSecCAByID(r.Context(), caID)
@@ -274,15 +261,11 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 	}
 
 	// Set defaults
-	if req.ValidityDays == 0 {
-		req.ValidityDays = 365 // 1 year
-	}
+	req.ValidityDays = services.DefaultIPSecCertValidityDays(req.ValidityDays)
 
 	// Inherit CRL Distribution Points from CA if not explicitly set on request.
 	// This ensures end-entity certs include a CDP so Windows IKEv2 can verify revocation.
-	if len(req.CRLDistributionPoints) == 0 && len(ca.CRLDistributionPoints) > 0 {
-		req.CRLDistributionPoints = ca.CRLDistributionPoints
-	}
+	req.CRLDistributionPoints = services.InheritCRLDistributionPoints(req.CRLDistributionPoints, ca.CRLDistributionPoints)
 
 	// Verify CA has real certificate and key data
 	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
@@ -438,14 +421,10 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 	// with whatever SANs existed before — no worse than the status quo.
 	if strings.EqualFold(req.CertificateType, "client") && len(req.SubjectAltNames) == 0 {
 		var remoteID, localID sql.NullString
-		_ = g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT c.remote_id, i.local_id
-			FROM ipsec_connections c
-			JOIN ipsec_interfaces i ON c.interface_id = i.id
-			WHERE c.remote_cert_id = $1 LIMIT 1`, id,
-		).Scan(&remoteID, &localID)
+		_ = repository.NewIPSecSQL(g.dbManager.GetDB()).
+			GetCertSANSourceRow(r.Context(), id).Scan(&remoteID, &localID)
 		if remoteID.Valid && localID.Valid {
-			sans := buildIPSecClientCertSANs(req.CommonName, localID.String, remoteID.String)
+			sans := services.BuildIPSecClientCertSANs(req.CommonName, localID.String, remoteID.String)
 			if len(sans) > 0 {
 				req.SubjectAltNames = sans
 				logger.Info("Regen cert %d: backfilled SANs from connection (cn=%s, local_id=%s, remote_id=%s) -> %v",
@@ -667,46 +646,15 @@ type IPSecCertificateResponse struct {
 // ============================================================================
 
 func (g *Gateway) getIPSecCAs(ctx context.Context, agentID string, limit, offset int) ([]IPSecCertificateAuthority, int, error) {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
+	filter := repository.IPSecCAListFilter{AgentID: agentID, Limit: limit, Offset: offset}
 
-	query := `
-		SELECT ca.id, ca.agent_id, ca.name, ca.common_name, ca.organization, ca.organizational_unit,
-		       ca.country, ca.state, ca.locality, ca.key_type, ca.key_size, ca.validity_days,
-		       ca.ca_certificate, ca.ca_key_encrypted, COALESCE(ca.ca_serial, 1),
-		       ca.crl_distribution_points,
-		       ca.issued_at, ca.expires_at, ca.created_at, ca.updated_at,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_certificates c WHERE c.ca_id = ca.id), 0) as certificate_count
-		FROM ipsec_certificate_authorities ca
-		WHERE 1=1
-	`
-	args := []interface{}{}
-	argIdx := 1
-
-	if agentID != "" {
-		query += fmt.Sprintf(" AND ca.agent_id = $%d", argIdx)
-		args = append(args, agentID)
-		argIdx++
-	}
-
-	// Get total count
-	countQuery := "SELECT COUNT(*) FROM ipsec_certificate_authorities ca WHERE 1=1"
-	countArgs := []interface{}{}
-	if agentID != "" {
-		countQuery += " AND ca.agent_id = $1"
-		countArgs = append(countArgs, agentID)
-	}
-
-	var total int
-	if err := db.QueryRowContext(ctx, countQuery, countArgs...).Scan(&total); err != nil {
+	total, err := repo.CountCertificateAuthoritiesFiltered(ctx, filter)
+	if err != nil {
 		return nil, 0, err
 	}
 
-	// Add pagination
-	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-	query += fmt.Sprintf(" ORDER BY ca.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
-	args = append(args, limit, offset)
-
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := repo.ListCertificateAuthoritiesRows(ctx, filter)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -743,26 +691,13 @@ func (g *Gateway) getIPSecCAs(ctx context.Context, agentID string, limit, offset
 }
 
 func (g *Gateway) getIPSecCAByID(ctx context.Context, id int) (*IPSecCertificateAuthority, error) {
-	db := g.dbManager.GetDB()
-
-	query := `
-		SELECT ca.id, ca.agent_id, ca.name, ca.common_name, ca.organization, ca.organizational_unit,
-		       ca.country, ca.state, ca.locality, ca.key_type, ca.key_size, ca.validity_days,
-		       ca.ca_certificate, ca.ca_key_encrypted, COALESCE(ca.ca_serial, 1),
-		       ca.crl_distribution_points,
-		       ca.issued_at, ca.expires_at, ca.created_at, ca.updated_at,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_certificates c WHERE c.ca_id = ca.id), 0) as certificate_count
-		FROM ipsec_certificate_authorities ca
-		WHERE ca.id = $1
-	`
-
 	var ca IPSecCertificateAuthority
 	// issued_at / expires_at are nullable, and older cloned CA rows can
 	// have them NULL — scan via sql.NullTime so the load never crashes
 	// on "converting NULL to time.Time" (which surfaced as a 400
 	// "failed to load CA" on twin-clone config downloads).
 	var issuedAt, expiresAt sql.NullTime
-	err := db.QueryRowContext(ctx, query, id).Scan(
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetCertificateAuthorityByIDRow(ctx, id).Scan(
 		&ca.ID, &ca.AgentID, &ca.Name, &ca.CommonName, &ca.Organization, &ca.OrganizationalUnit,
 		&ca.Country, &ca.State, &ca.Locality, &ca.KeyType, &ca.KeySize, &ca.ValidityDays,
 		&ca.CACertificate, &ca.CAKeyEncrypted, &ca.CASerial,
@@ -796,19 +731,9 @@ func (g *Gateway) createIPSecCA(ctx context.Context, req *CreateIPSecCARequest) 
 		caKeyEncrypted = enc
 	}
 
-	query := `
-		INSERT INTO ipsec_certificate_authorities (
-			agent_id, name, common_name, organization, organizational_unit,
-			country, state, locality, key_type, key_size, validity_days,
-			ca_certificate, ca_key_encrypted, crl_distribution_points,
-			issued_at, expires_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-		RETURNING id, created_at, updated_at
-	`
-
 	var id int
 	var createdAt, updatedAt time.Time
-	err := db.QueryRowContext(ctx, query,
+	err := repository.NewIPSecSQL(db).InsertCertificateAuthorityRow(ctx,
 		req.AgentID, req.Name, req.CommonName, req.Organization, req.OrganizationalUnit,
 		req.Country, req.State, req.Locality, req.KeyType, req.KeySize, req.ValidityDays,
 		req.CACertificate, caKeyEncrypted, pq.Array(req.CRLDistributionPoints),
@@ -822,17 +747,16 @@ func (g *Gateway) createIPSecCA(ctx context.Context, req *CreateIPSecCARequest) 
 }
 
 func (g *Gateway) deleteIPSecCA(ctx context.Context, id int) error {
-	db := g.dbManager.GetDB()
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
-	// Delete certificates first
-	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_certificates WHERE ca_id = $1", id)
-	if err != nil {
+	// Delete certificates first. The original handler logs a warning if this
+	// fails but still proceeds with the CA delete; preserved verbatim.
+	if err := repo.DeleteCertificatesByCAID(ctx, id); err != nil {
 		logger.Warning("Failed to delete certificates for CA %d: %v", id, err)
 	}
 
 	// Delete CA
-	_, err = db.ExecContext(ctx, "DELETE FROM ipsec_certificate_authorities WHERE id = $1", id)
-	return err
+	return repo.DeleteCertificateAuthority(ctx, id)
 }
 
 // ============================================================================
@@ -840,46 +764,20 @@ func (g *Gateway) deleteIPSecCA(ctx context.Context, id int) error {
 // ============================================================================
 
 func (g *Gateway) getIPSecCertificates(ctx context.Context, caID int, certType string, limit, offset int) ([]IPSecCertificate, int, error) {
-	db := g.dbManager.GetDB()
-
-	query := `
-		SELECT c.id, c.ca_id, c.common_name, c.certificate_type, c.serial_number,
-		       c.certificate_pem, c.private_key_encrypted,
-		       c.issued_at, c.expires_at, c.revoked_at, c.revocation_reason,
-		       c.created_at,
-		       ca.name as ca_name
-		FROM ipsec_certificates c
-		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
-		WHERE c.ca_id = $1
-	`
-	args := []interface{}{caID}
-	argIdx := 2
-
-	if certType != "" {
-		query += fmt.Sprintf(" AND c.certificate_type = $%d", argIdx)
-		args = append(args, certType)
-		argIdx++
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
+	filter := repository.IPSecCertificateListFilter{
+		CAID:            caID,
+		CertificateType: certType,
+		Limit:           limit,
+		Offset:          offset,
 	}
 
-	// Get total count
-	countQuery := "SELECT COUNT(*) FROM ipsec_certificates WHERE ca_id = $1"
-	countArgs := []interface{}{caID}
-	if certType != "" {
-		countQuery += " AND certificate_type = $2"
-		countArgs = append(countArgs, certType)
-	}
-
-	var total int
-	if err := db.QueryRowContext(ctx, countQuery, countArgs...).Scan(&total); err != nil {
+	total, err := repo.CountCertificatesFiltered(ctx, filter)
+	if err != nil {
 		return nil, 0, err
 	}
 
-	// Add pagination
-	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-	query += fmt.Sprintf(" ORDER BY c.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
-	args = append(args, limit, offset)
-
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := repo.ListCertificatesRows(ctx, filter)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -908,21 +806,8 @@ func (g *Gateway) getIPSecCertificates(ctx context.Context, caID int, certType s
 }
 
 func (g *Gateway) getIPSecCertificateByID(ctx context.Context, id int) (*IPSecCertificate, error) {
-	db := g.dbManager.GetDB()
-
-	query := `
-		SELECT c.id, c.ca_id, c.common_name, c.certificate_type, c.serial_number,
-		       c.certificate_pem, c.private_key_encrypted,
-		       c.issued_at, c.expires_at, c.revoked_at, c.revocation_reason,
-		       c.created_at,
-		       ca.name as ca_name
-		FROM ipsec_certificates c
-		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
-		WHERE c.id = $1
-	`
-
 	var c IPSecCertificate
-	err := db.QueryRowContext(ctx, query, id).Scan(
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetCertificateByIDRow(ctx, id).Scan(
 		&c.ID, &c.CAID, &c.CommonName, &c.CertificateType, &c.SerialNumber,
 		&c.Certificate, &c.PrivateKeyEncrypted,
 		&c.IssuedAt, &c.ExpiresAt, &c.RevokedAt, &c.RevocationReason,
@@ -959,18 +844,9 @@ func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCe
 		storedKey = enc
 	}
 
-	query := `
-		INSERT INTO ipsec_certificates (
-			ca_id, common_name, certificate_type, serial_number,
-			certificate_pem, private_key_encrypted,
-			issued_at, expires_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		RETURNING id, created_at
-	`
-
 	var id int
 	var createdAt time.Time
-	err := db.QueryRowContext(ctx, query,
+	err := repository.NewIPSecSQL(db).InsertCertificateRow(ctx,
 		req.CAID, req.CommonName, req.CertificateType, serialNumber,
 		certPEM, storedKey,
 		issuedAt, expiresAt,
@@ -993,61 +869,25 @@ func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCe
 // will keep serving the revoked PKCS#12 because the explicit cert reference
 // on the connection/interface wins over the "latest non-revoked" fallback.
 func (g *Gateway) repointIPSecCertReferences(ctx context.Context, oldID, newID int) error {
-	db := g.dbManager.GetDB()
-
-	updates := []struct {
-		table  string
-		column string
-	}{
-		{"ipsec_connections", "remote_cert_id"},
-		{"ipsec_interfaces", "local_cert_id"},
-		{"ipsec_interfaces", "remote_cert_id"},
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
+	if err := repo.RepointCertRefOnConnectionRemote(ctx, newID, oldID); err != nil {
+		return fmt.Errorf("repoint ipsec_connections.remote_cert_id: %w", err)
 	}
-	for _, u := range updates {
-		// #nosec G201 -- table/column identifiers are hardcoded literals, not user input
-		query := fmt.Sprintf("UPDATE %s SET %s = $1 WHERE %s = $2", u.table, u.column, u.column)
-		if _, err := db.ExecContext(ctx, query, newID, oldID); err != nil {
-			return fmt.Errorf("repoint %s.%s: %w", u.table, u.column, err)
-		}
+	if err := repo.RepointCertRefOnInterfaceLocal(ctx, newID, oldID); err != nil {
+		return fmt.Errorf("repoint ipsec_interfaces.local_cert_id: %w", err)
+	}
+	if err := repo.RepointCertRefOnInterfaceRemote(ctx, newID, oldID); err != nil {
+		return fmt.Errorf("repoint ipsec_interfaces.remote_cert_id: %w", err)
 	}
 	return nil
 }
 
 func (g *Gateway) revokeIPSecCertificate(ctx context.Context, id int, reason string) error {
-	db := g.dbManager.GetDB()
-
-	// NOTE: ipsec_certificates does not have an updated_at column. Older code
-	// referenced it here and failed silently for callers that discarded errors.
-	// Also set revoked=true (not just revoked_at) so queries that filter on
-	// "revoked = false" (e.g. ipsec_mobile_profiles_api.go) correctly skip
-	// revoked certs.
-	_, err := db.ExecContext(ctx,
-		"UPDATE ipsec_certificates SET revoked = true, revoked_at = NOW(), revocation_reason = $2 WHERE id = $1",
-		id, reason,
-	)
-	return err
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).RevokeCertificate(ctx, id, reason)
 }
 
 func (g *Gateway) getIPSecRevokedCertificates(ctx context.Context, caID int) ([]string, error) {
-	db := g.dbManager.GetDB()
-
-	query := "SELECT serial_number FROM ipsec_certificates WHERE ca_id = $1 AND revoked_at IS NOT NULL"
-	rows, err := db.QueryContext(ctx, query, caID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	serials := []string{}
-	for rows.Next() {
-		var serial string
-		if err := rows.Scan(&serial); err != nil {
-			continue
-		}
-		serials = append(serials, serial)
-	}
-
-	return serials, nil
+	return repository.NewIPSecSQL(g.dbManager.GetDB()).ListRevokedSerials(ctx, caID)
 }
 
 // ============================================================================
@@ -1110,7 +950,7 @@ func (g *Gateway) deployIPSecCAToAgent(agentID string, caID int, name, certPEM s
 		RequestID: uuid.New().String(),
 		Data: map[string]interface{}{
 			"type": "x509ca",
-			"name": sanitizeCertName(name),
+			"name": services.SanitizeCertName(name),
 			"data": certPEM,
 		},
 	}
@@ -1130,7 +970,7 @@ func (g *Gateway) deployIPSecCertToAgent(agentID string, certID int, name, certP
 		return fmt.Errorf("agent %s not connected", agentID)
 	}
 
-	safeName := sanitizeCertName(name)
+	safeName := services.SanitizeCertName(name)
 
 	// Deploy certificate
 	certMsg := GatewayMessage{
@@ -1172,43 +1012,11 @@ func (g *Gateway) deployIPSecCertToAgent(agentID string, certID int, name, certP
 
 // getAndIncrementCASerial atomically reads and increments the CA serial counter.
 func (g *Gateway) getAndIncrementCASerial(ctx context.Context, caID int) (int64, error) {
-	db := g.dbManager.GetDB()
-
-	var serial int64
-	err := db.QueryRowContext(ctx,
-		`UPDATE ipsec_certificate_authorities
-		 SET ca_serial = ca_serial + 1, updated_at = NOW()
-		 WHERE id = $1
-		 RETURNING ca_serial`,
-		caID,
-	).Scan(&serial)
+	serial, err := repository.NewIPSecSQL(g.dbManager.GetDB()).IncrementAndReturnCASerial(ctx, caID)
 	if err != nil {
 		return 0, fmt.Errorf("failed to increment CA serial: %w", err)
 	}
-
 	return serial, nil
-}
-
-// sanitizeCertName produces a safe filename component from a certificate name.
-func sanitizeCertName(name string) string {
-	safe := make([]byte, 0, len(name))
-	for _, c := range []byte(name) {
-		switch {
-		case c >= 'a' && c <= 'z',
-			c >= 'A' && c <= 'Z',
-			c >= '0' && c <= '9',
-			c == '-', c == '_', c == '.':
-			safe = append(safe, c)
-		case c == ' ':
-			safe = append(safe, '_')
-		default:
-			safe = append(safe, '_')
-		}
-	}
-	if len(safe) == 0 {
-		return "cert"
-	}
-	return string(safe)
 }
 
 // ============================================================================

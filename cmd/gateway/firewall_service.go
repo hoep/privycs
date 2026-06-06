@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/pkg/security"
 )
@@ -39,7 +41,7 @@ func (s *FirewallService) SyncUserRules(ctx context.Context, userID string, inte
 	}
 
 	// Create user chain name
-	chainName := fmt.Sprintf("PRIVYCS_USER_%s", sanitizeChainName(userID))
+	chainName := fmt.Sprintf("PRIVYCS_USER_%s", services.SanitizeChainName(userID))
 
 	// Create temporary chain for atomic swap
 	tempChainName := fmt.Sprintf("%s_TMP", chainName)
@@ -73,9 +75,9 @@ func (s *FirewallService) SyncUserRules(ctx context.Context, userID string, inte
 }
 
 // ApplyRulesAtomic applies rules atomically using iptables-restore
-func (s *FirewallService) ApplyRulesAtomic(ctx context.Context, userID string, rules []FirewallRule) error {
+func (s *FirewallService) ApplyRulesAtomic(ctx context.Context, userID string, rules []services.FirewallRule) error {
 	// Generate iptables-restore format
-	restoreInput := s.ruleGenerator.GenerateIPTablesRestoreFormat(userID, rules)
+	restoreInput := services.GenerateIPTablesRestoreFormat(userID, rules)
 
 	// Execute iptables-restore with --noflush to preserve existing rules
 	cmd := exec.CommandContext(ctx, "iptables-restore", "--noflush")
@@ -91,7 +93,7 @@ func (s *FirewallService) ApplyRulesAtomic(ctx context.Context, userID string, r
 
 // ClearUserChain removes all rules from a user's chain and deletes the chain
 func (s *FirewallService) ClearUserChain(ctx context.Context, userID string) error {
-	chainName := fmt.Sprintf("PRIVYCS_USER_%s", sanitizeChainName(userID))
+	chainName := fmt.Sprintf("PRIVYCS_USER_%s", services.SanitizeChainName(userID))
 
 	// Remove jump rule from FORWARD chain
 	if err := s.removeJumpRule(chainName); err != nil {
@@ -120,7 +122,7 @@ func (s *FirewallService) ClearUserChain(ctx context.Context, userID string) err
 
 // CreateUserChain creates a new chain for a user
 func (s *FirewallService) CreateUserChain(userID string) error {
-	chainName := fmt.Sprintf("PRIVYCS_USER_%s", sanitizeChainName(userID))
+	chainName := fmt.Sprintf("PRIVYCS_USER_%s", services.SanitizeChainName(userID))
 
 	// Create chain
 	if err := s.createChain(chainName); err != nil {
@@ -251,7 +253,7 @@ func (s *FirewallService) removeJumpRule(chainName string) error {
 	return nil
 }
 
-func (s *FirewallService) addRulesToChain(chainName string, rules []FirewallRule) error {
+func (s *FirewallService) addRulesToChain(chainName string, rules []services.FirewallRule) error {
 	for _, rule := range rules {
 		// Convert rule to iptables command
 		args := s.ruleToIPTablesArgs(chainName, rule)
@@ -303,7 +305,7 @@ func (s *FirewallService) renameChain(oldName, newName string) error {
 	return nil
 }
 
-func (s *FirewallService) ruleToIPTablesArgs(chainName string, rule FirewallRule) []string {
+func (s *FirewallService) ruleToIPTablesArgs(chainName string, rule services.FirewallRule) []string {
 	args := []string{"-A", chainName}
 
 	// Add source IP
@@ -337,7 +339,7 @@ func (s *FirewallService) ruleToIPTablesArgs(chainName string, rule FirewallRule
 	return args
 }
 
-func (s *FirewallService) cacheRules(ctx context.Context, userID string, rules []FirewallRule) error {
+func (s *FirewallService) cacheRules(ctx context.Context, userID string, rules []services.FirewallRule) error {
 	// Clear existing cached rules for user
 	if err := s.firewallCacheRepo.ClearUserRules(ctx, userID); err != nil {
 		return fmt.Errorf("failed to clear existing cached rules: %w", err)

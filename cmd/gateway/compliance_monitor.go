@@ -4,8 +4,10 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ComplianceMonitor continuously monitors agent compliance at regular intervals.
@@ -135,13 +137,9 @@ func (m *ComplianceMonitor) auditAgent(agentID string) error {
 func (m *ComplianceMonitor) recordComplianceViolation(agentID string, err error) {
 	logger.Info("[COMPLIANCE] Recording violation for agent %s: %v", agentID, err)
 
-	query := `
-		INSERT INTO compliance_violations (agent_id, violation_type, description, timestamp)
-		VALUES ($1, $2, $3, NOW())
-	`
-
 	// Execute query with error handling
-	if _, dbErr := m.gateway.dbManager.GetDB().ExecContext(context.Background(), query, agentID, "code_compliance", err.Error()); dbErr != nil {
+	if dbErr := repository.NewComplianceMonitorSQL(m.gateway.dbManager.GetDB()).
+		RecordViolation(context.Background(), agentID, "code_compliance", err.Error()); dbErr != nil {
 		logger.Info("[COMPLIANCE] ERROR: Failed to record violation: %v", dbErr)
 		// Log the failure but don't return error to avoid blocking the audit process
 	} else {

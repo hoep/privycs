@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/services"
 )
 
 // Email business logic layer
@@ -203,7 +205,7 @@ func (ebl *EmailBusinessLogic) SaveFrontendEmailConfig(ctx context.Context, conf
 	}
 
 	// Convert encryption type
-	securityType := convertEncryptionType(config.Encryption)
+	securityType := services.ConvertEncryptionType(config.Encryption)
 
 	// Get existing configurations
 	configs, err := ebl.emailService.GetSMTPConfigurations(ctx)
@@ -298,7 +300,7 @@ func (ebl *EmailBusinessLogic) TestFrontendEmailConfig(config *FrontendEmailTest
 		SMTPPort:     config.Port,
 		Username:     config.Username,
 		Password:     config.Password,
-		SecurityType: convertEncryptionType(config.Encryption),
+		SecurityType: services.ConvertEncryptionType(config.Encryption),
 		FromEmail:    config.FromEmail,
 		FromName:     config.FromName,
 		Enabled:      true,

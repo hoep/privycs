@@ -5,12 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // SendInterfaceControlCommand sends an interface control command with request tracking
@@ -69,12 +70,8 @@ func (g *Gateway) logInterfaceControlEvent(ctx context.Context, interfaceID int,
 
 	commandJSON, _ := json.Marshal(commandSent)
 
-	_, err := g.dbManager.GetDB().ExecContext(ctx, `
-		INSERT INTO interface_control_events (
-			event_id, interface_id, interface_name, agent_id, event_type,
-			user_email, success, error_message, command_sent
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-	`, eventID, interfaceID, interfaceName, agentID, eventType, userEmail, success, errorMsg, commandJSON)
+	err := repository.NewInterfaceControlSQL(g.dbManager.GetDB()).InsertInterfaceControlEvent(ctx,
+		eventID, interfaceID, interfaceName, agentID, eventType, userEmail, success, errorMsg, commandJSON)
 
 	if err != nil {
 		logger.Error("Failed to log interface control event: %v", err)
@@ -100,11 +97,9 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	var agentID, interfaceName string
 	var interfaceRole sql.NullString
 	var dbInterfaceID int
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-		SELECT id, agent_id, interface_name, interface_role
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole)
+	err := repository.NewInterfaceControlSQL(g.dbManager.GetDB()).
+		GetInterfaceControlDetailsRow(r.Context(), interfaceID).
+		Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -166,14 +161,9 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 // handleStartOverlayProviders activates all peers for an overlay_providers interface
 func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Request, interfaceID int, interfaceName, agentID, userEmail string) {
 	ctx := r.Context()
-	db := g.dbManager.GetDB()
 
 	// Get all peers for this interface
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, peer_name FROM wireguard_peers
-		WHERE interface_id = $1
-		ORDER BY peer_name
-	`, interfaceID)
+	rows, err := repository.NewInterfaceControlSQL(g.dbManager.GetDB()).ListInterfacePeersRows(ctx, interfaceID)
 	if err != nil {
 		logger.Error("Failed to get peers for overlay interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
@@ -263,7 +253,7 @@ func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Req
 	} else if failed > 0 {
 		newStatus = "degraded"
 	}
-	_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = $1 WHERE id = $2`, newStatus, interfaceID)
+	_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceStatus(ctx, interfaceID, newStatus)
 
 	// Log event
 	g.logInterfaceControlEvent(ctx, interfaceID, interfaceName, agentID, "start_overlay", userEmail, failed == 0,
@@ -303,11 +293,9 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	var agentID, interfaceName string
 	var interfaceRole sql.NullString
 	var dbInterfaceID int
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-		SELECT id, agent_id, interface_name, interface_role
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole)
+	err := repository.NewInterfaceControlSQL(g.dbManager.GetDB()).
+		GetInterfaceControlDetailsRow(r.Context(), interfaceID).
+		Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -369,14 +357,9 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 // handleStopOverlayProviders deactivates all peers for an overlay_providers interface
 func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Request, interfaceID int, interfaceName, agentID, userEmail string) {
 	ctx := r.Context()
-	db := g.dbManager.GetDB()
 
 	// Get all peers with active namespaces for this interface
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, peer_name FROM wireguard_peers
-		WHERE interface_id = $1 AND network_namespace IS NOT NULL
-		ORDER BY peer_name
-	`, interfaceID)
+	rows, err := repository.NewInterfaceControlSQL(g.dbManager.GetDB()).ListInterfacePeersWithNamespaceRows(ctx, interfaceID)
 	if err != nil {
 		logger.Error("Failed to get peers for overlay interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
@@ -400,7 +383,7 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 	if len(peers) == 0 {
 		logger.Info("No active peers to deactivate for overlay interface %s", interfaceName)
 		// Update interface status to inactive
-		_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'inactive' WHERE id = $1`, interfaceID)
+		_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceStatus(ctx, interfaceID, "inactive")
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": true,
@@ -462,7 +445,7 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Update interface status
-	_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'inactive' WHERE id = $1`, interfaceID)
+	_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceStatus(ctx, interfaceID, "inactive")
 
 	// Log event
 	g.logInterfaceControlEvent(ctx, interfaceID, interfaceName, agentID, "stop_overlay", userEmail, failed == 0,
@@ -502,12 +485,9 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	var interfaceRole sql.NullString
 	var dbInterfaceID int
 	var obfuscationEnabled bool
-	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-		SELECT id, agent_id, interface_name, interface_role,
-		       COALESCE(obfuscation_enabled, false)
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole, &obfuscationEnabled)
+	err := repository.NewInterfaceControlSQL(g.dbManager.GetDB()).
+		GetInterfaceControlDetailsWithObfuscationRow(r.Context(), interfaceID).
+		Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole, &obfuscationEnabled)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -571,14 +551,9 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 // handleRestartOverlayProviders restarts all peers for an overlay_providers interface
 func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.Request, interfaceID int, interfaceName, agentID, userEmail string) {
 	ctx := r.Context()
-	db := g.dbManager.GetDB()
 
 	// Get all peers for this interface (restart all, not just active ones)
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, peer_name, network_namespace FROM wireguard_peers
-		WHERE interface_id = $1
-		ORDER BY peer_name
-	`, interfaceID)
+	rows, err := repository.NewInterfaceControlSQL(g.dbManager.GetDB()).ListInterfacePeersAndNamespaceRows(ctx, interfaceID)
 	if err != nil {
 		logger.Error("Failed to get peers for overlay interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
@@ -678,7 +653,7 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 	} else if failed > 0 {
 		newStatus = "degraded"
 	}
-	_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = $1 WHERE id = $2`, newStatus, interfaceID)
+	_ = repository.NewWireGuardSQL(g.dbManager.GetDB()).SetInterfaceStatus(ctx, interfaceID, newStatus)
 
 	// Log event
 	g.logInterfaceControlEvent(ctx, interfaceID, interfaceName, agentID, "restart_overlay", userEmail, failed == 0,

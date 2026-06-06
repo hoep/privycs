@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -52,17 +53,12 @@ func (g *Gateway) processDisconnect(agentID, interfaceName, peerPublicKey, lastE
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	db := g.dbManager.GetDB()
+	disconnectRepo := repository.NewPeerDisconnectSQL(g.dbManager.GetDB())
 
 	// 1. Get peer details from database
 	var peerID int
 	var peerName string
-	err := db.QueryRowContext(ctx, `
-		SELECT p.id, p.peer_name
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.interface_name = $1 AND i.agent_id = $2 AND p.public_key = $3
-	`, interfaceName, agentID, peerPublicKey).Scan(&peerID, &peerName)
+	err := disconnectRepo.GetPeerByInterfaceAndKeyRow(ctx, interfaceName, agentID, peerPublicKey).Scan(&peerID, &peerName)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -79,12 +75,7 @@ func (g *Gateway) processDisconnect(agentID, interfaceName, peerPublicKey, lastE
 	globalOverlayAppliedState.invalidate(fmt.Sprintf("wg:%d", peerID))
 
 	// 2. Clear latency and update timestamp in database
-	_, err = db.ExecContext(ctx, `
-		UPDATE wireguard_peers
-		SET latency_ms = NULL,
-		    updated_at = NOW()
-		WHERE id = $1
-	`, peerID)
+	err = disconnectRepo.ClearPeerLatency(ctx, peerID)
 
 	if err != nil {
 		logger.Error("Failed to update peer disconnect state: %v", err)
@@ -102,16 +93,8 @@ func (g *Gateway) processDisconnect(agentID, interfaceName, peerPublicKey, lastE
 
 // logDisconnectEvent logs peer disconnection to database for activity tracking
 func (g *Gateway) logDisconnectEvent(ctx context.Context, agentID string, peerID int, clientIP string) {
-	_, err := g.dbManager.GetDB().ExecContext(ctx, `
-		INSERT INTO routing_events (
-			agent_id,
-			peer_id,
-			trigger_type,
-			client_ip,
-			success,
-			created_at
-		) VALUES ($1, $2, $3, $4, $5, NOW())
-	`, agentID, peerID, "peer_disconnected", clientIP, true)
+	err := repository.NewPeerDisconnectSQL(g.dbManager.GetDB()).InsertRoutingEvent(ctx,
+		agentID, peerID, "peer_disconnected", clientIP, true)
 
 	if err != nil {
 		logger.Error("Failed to log disconnect event: %v", err)

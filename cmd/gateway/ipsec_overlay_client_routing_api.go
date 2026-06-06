@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
 )
@@ -93,13 +94,9 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 	var interfaceName, agentID string
 	var interfaceRole string
 	var ifacePushDNS pq.StringArray
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.interface_name, ii.agent_id, ii.interface_role,
-		       COALESCE(ii.push_dns, '{}')
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1
-	`, connectionID).Scan(&virtualIP, &virtualIPv6, &interfaceName, &agentID, &interfaceRole, &ifacePushDNS)
+	err = repository.NewIPSecSQL(g.dbManager.GetDB()).GetConnectionForRoutingApplyRow(ctx, connectionID).Scan(
+		&virtualIP, &virtualIPv6, &interfaceName, &agentID, &interfaceRole, &ifacePushDNS,
+	)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Connection not found", nil)
@@ -126,11 +123,9 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 	var exitNamespace sql.NullString
 	var exitName string
 	var exitActive bool
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT exit_name, network_namespace, is_active
-		FROM ipsec_overlay_exits
-		WHERE id = $1
-	`, req.ExitID).Scan(&exitName, &exitNamespace, &exitActive)
+	err = repository.NewIPSecSQL(g.dbManager.GetDB()).GetOverlayExitDetailsRow(ctx, req.ExitID).Scan(
+		&exitName, &exitNamespace, &exitActive,
+	)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
@@ -148,10 +143,7 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 	}
 
 	// Step 3: Remove existing routing rule for this connection (if any)
-	_, _ = g.dbManager.GetDB().ExecContext(ctx, `
-		DELETE FROM peer_routing_rules
-		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec'
-	`, connectionID)
+	_, _ = repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteIPSecRoutingRulesByConnection(ctx, connectionID)
 
 	// Step 4: Insert routing rule
 	routingPolicy := req.RoutingPolicy
@@ -159,32 +151,13 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 		routingPolicy = "manual"
 	}
 
+	ipsecRepo := repository.NewIPSecSQL(g.dbManager.GetDB())
 	var ruleID int
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		INSERT INTO peer_routing_rules (
-			server_interface_id, ipsec_connection_id, ipsec_overlay_exit_id,
-			client_protocol, routing_policy, enabled, created_at, updated_at
-		)
-		SELECT ii.overlay_provider_interface_id, $1, $2,
-			'ipsec', $3, true, NOW(), NOW()
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1
-		RETURNING id
-	`, connectionID, req.ExitID, routingPolicy).Scan(&ruleID)
+	err = ipsecRepo.InsertIPSecRoutingRuleViaInterfaceRow(ctx, connectionID, req.ExitID, routingPolicy).Scan(&ruleID)
 
 	if err != nil {
 		// Fallback: insert with a default server_interface_id
-		err = g.dbManager.GetDB().QueryRowContext(ctx, `
-			INSERT INTO peer_routing_rules (
-				server_interface_id, ipsec_connection_id, ipsec_overlay_exit_id,
-				client_protocol, routing_policy, enabled, created_at, updated_at
-			)
-			SELECT wi.id, $1, $2, 'ipsec', $3, true, NOW(), NOW()
-			FROM wireguard_interfaces wi
-			LIMIT 1
-			RETURNING id
-		`, connectionID, req.ExitID, routingPolicy).Scan(&ruleID)
+		err = ipsecRepo.InsertIPSecRoutingRuleFallbackRow(ctx, connectionID, req.ExitID, routingPolicy).Scan(&ruleID)
 
 		if err != nil {
 			logger.Error("Failed to insert routing rule: %v", err)
@@ -270,12 +243,9 @@ func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *h
 	// agent can tear down v4 AND v6 source rules / VIP-MASQ symmetrically.
 	var virtualIP, virtualIPv6 sql.NullString
 	var agentID string
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.agent_id
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1
-	`, connectionID).Scan(&virtualIP, &virtualIPv6, &agentID)
+	err = repository.NewIPSecSQL(g.dbManager.GetDB()).GetConnectionVIPsAndAgentRow(ctx, connectionID).Scan(
+		&virtualIP, &virtualIPv6, &agentID,
+	)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Connection not found", nil)
@@ -288,17 +258,12 @@ func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *h
 	}
 
 	// Delete routing rule from DB
-	result, err := g.dbManager.GetDB().ExecContext(ctx, `
-		DELETE FROM peer_routing_rules
-		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec'
-	`, connectionID)
+	rowsDeleted, err := repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteIPSecRoutingRulesByConnection(ctx, connectionID)
 	if err != nil {
 		logger.Error("Failed to delete routing rule: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete routing rule", nil)
 		return
 	}
-
-	rowsDeleted, _ := result.RowsAffected()
 
 	// Send remove command to agent. Pass both v4 and v6 VIPs so the agent
 	// removes the matching pair of source rules / VIP-MASQ entries; without
@@ -358,10 +323,9 @@ func (g *Gateway) HandleGetIPSecConnectionRouting(w http.ResponseWriter, r *http
 	var exitID sql.NullInt64
 	var namespace, vethHost, vethNs sql.NullString
 
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT exit_protocol, exit_id, exit_name, routing_policy, namespace, veth_host, veth_ns
-		FROM get_client_routing_assignment($1, 'ipsec')
-	`, connectionID).Scan(&exitProtocol, &exitID, &exitName, &routingPolicy, &namespace, &vethHost, &vethNs)
+	err = repository.NewIPSecSQL(g.dbManager.GetDB()).GetClientRoutingAssignmentFnRow(ctx, connectionID).Scan(
+		&exitProtocol, &exitID, &exitName, &routingPolicy, &namespace, &vethHost, &vethNs,
+	)
 
 	if err == sql.ErrNoRows || !exitID.Valid {
 		g.respondJSON(w, map[string]interface{}{
@@ -409,12 +373,8 @@ func (g *Gateway) HandleListIPSecBypassNetworks(w http.ResponseWriter, r *http.R
 	if networkType == "" {
 		networkType = "bypass"
 	}
-	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), `
-		SELECT id, connection_id, network, COALESCE(description, ''), enabled, priority, created_at
-		FROM ipsec_bypass_networks
-		WHERE connection_id = $1 AND COALESCE(network_type, 'bypass') = $2
-		ORDER BY priority ASC, created_at ASC
-	`, connectionID, networkType)
+	rows, err := repository.NewIPSecSQL(g.dbManager.GetDB()).
+		ListBypassNetworkEntriesRows(r.Context(), connectionID, networkType)
 	if err != nil {
 		logger.Error("Failed to list bypass networks: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
@@ -476,11 +436,7 @@ func (g *Gateway) HandleAddIPSecBypassNetwork(w http.ResponseWriter, r *http.Req
 		networkType = "bypass"
 	}
 	var entryID int
-	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		INSERT INTO ipsec_bypass_networks (connection_id, network, description, priority, network_type)
-		VALUES ($1, $2, $3, $4, $5)
-		RETURNING id
-	`, connectionID, req.Network, req.Description, priority, networkType).Scan(&entryID)
+	err = repository.NewIPSecSQL(g.dbManager.GetDB()).InsertBypassNetworkWithPriorityRow(ctx, connectionID, req.Network, req.Description, priority, networkType).Scan(&entryID)
 
 	if err != nil {
 		logger.Error("Failed to add bypass network: %v", err)
@@ -520,17 +476,12 @@ func (g *Gateway) HandleDeleteIPSecBypassNetwork(w http.ResponseWriter, r *http.
 
 	ctx := r.Context()
 
-	result, err := g.dbManager.GetDB().ExecContext(ctx, `
-		DELETE FROM ipsec_bypass_networks
-		WHERE id = $1 AND connection_id = $2
-	`, networkID, connectionID)
+	rowsDeleted, err := repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteBypassNetworkByIDAndConnection(ctx, networkID, connectionID)
 	if err != nil {
 		logger.Error("Failed to delete bypass network: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
-
-	rowsDeleted, _ := result.RowsAffected()
 	if rowsDeleted == 0 {
 		respondWithError(w, http.StatusNotFound, "Bypass network not found", nil)
 		return
@@ -587,12 +538,7 @@ func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connection
 
 // getIPSecNetworksByType returns enabled networks of a specific type for a connection.
 func (g *Gateway) getIPSecNetworksByType(ctx context.Context, connectionID int, networkType string) ([]string, error) {
-	rows, err := g.dbManager.GetDB().QueryContext(ctx, `
-		SELECT network
-		FROM ipsec_bypass_networks
-		WHERE connection_id = $1 AND enabled = true AND COALESCE(network_type, 'bypass') = $2
-		ORDER BY priority ASC
-	`, connectionID, networkType)
+	rows, err := repository.NewIPSecSQL(g.dbManager.GetDB()).ListEnabledBypassNetworksByTypeRows(ctx, connectionID, networkType)
 	if err != nil {
 		return nil, err
 	}
@@ -613,12 +559,9 @@ func (g *Gateway) syncIPSecBypassNetworksToAgent(ctx context.Context, connection
 	var virtualIP, virtualIPv6 sql.NullString
 	var agentID string
 	var interfaceID int
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.agent_id, ic.interface_id
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1
-	`, connectionID).Scan(&virtualIP, &virtualIPv6, &agentID, &interfaceID)
+	err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetConnectionVIPsAgentAndInterfaceRow(ctx, connectionID).Scan(
+		&virtualIP, &virtualIPv6, &agentID, &interfaceID,
+	)
 
 	if err != nil {
 		logger.Warning("Failed to get connection info for bypass sync: %v", err)

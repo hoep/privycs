@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
@@ -167,9 +168,7 @@ func (g *Gateway) processOnePeer(
 	}
 
 	// 2. Check if public key already exists on target interface
-	var existingCount int
-	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
-		target.ID, src.PublicKey).Scan(&existingCount)
+	existingCount, _ := repository.NewWireGuardSQL(db).CountPeersByPublicKeyOnInterface(ctx, target.ID, src.PublicKey)
 	if existingCount > 0 {
 		result.Status = "error"
 		result.Error = fmt.Sprintf("peer with public key %s... already exists on target interface", src.PublicKey[:12])
@@ -221,10 +220,7 @@ func (g *Gateway) processOnePeer(
 	// right conf-file directory + userspace tool when splicing the
 	// [Peer] block. Without this, an AWG target gets its peers written
 	// to /etc/wireguard/ and the live awg interface stays unaware.
-	var targetObfEnabled bool
-	_ = g.dbManager.GetDB().QueryRowContext(ctx,
-		`SELECT COALESCE(obfuscation_enabled, false) FROM wireguard_interfaces WHERE id = $1`,
-		target.ID).Scan(&targetObfEnabled)
+	targetObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceObfuscationEnabled(ctx, target.ID)
 
 	peerAddPayload := map[string]interface{}{
 		"interface_name":       target.InterfaceName,
@@ -285,14 +281,7 @@ func (g *Gateway) processOnePeer(
 	}
 
 	var newPeerID int
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_peers
-			(interface_id, public_key, peer_name, private_key_encrypted, preshared_key_encrypted,
-			 encryption_method, endpoint, allowed_ips, persistent_keepalive,
-			 peer_type, user_id, country_code, wg_interface_ip, peer_networks, server_networks,
-			 network_namespace, overlay_autostart, obfuscation_overrides, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-		RETURNING id`,
+	err = repository.NewWireGuardSQL(db).InsertWireGuardClonePeerRow(ctx,
 		target.ID, src.PublicKey, src.PeerName, newPrivKeyEnc, newPSKEnc,
 		src.EncryptionMethod, src.Endpoint, newAllowedIPs, src.PersistentKeepalive,
 		src.PeerType, src.UserID, src.CountryCode, newWgInterfaceIP, src.PeerNetworks, src.ServerNetworks,
@@ -325,28 +314,25 @@ func (g *Gateway) processOnePeer(
 func (g *Gateway) loadTargetInterface(ctx context.Context, db *sql.DB, interfaceID int) (*targetInterfaceInfo, error) {
 	t := &targetInterfaceInfo{}
 	// Try WireGuard first
-	err := db.QueryRowContext(ctx, `
-		SELECT id, interface_name, agent_id, COALESCE(address, ''), COALESCE(interface_role, 'server')
-		FROM wireguard_interfaces WHERE id = $1`, interfaceID,
-	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
+	err := repository.NewWireGuardSQL(db).GetInterfaceForCloneTargetRow(ctx, interfaceID).Scan(
+		&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole,
+	)
 	if err == nil {
 		t.Protocol = "wireguard"
 		return t, nil
 	}
 	// Try OpenVPN
-	err = db.QueryRowContext(ctx, `
-		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
-		FROM openvpn_interfaces WHERE id = $1`, interfaceID,
-	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
+	err = repository.NewOpenVPNSQL(db).GetInterfaceForCloneTargetRow(ctx, interfaceID).Scan(
+		&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole,
+	)
 	if err == nil {
 		t.Protocol = "openvpn"
 		return t, nil
 	}
 	// Try IPSec
-	err = db.QueryRowContext(ctx, `
-		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
-		FROM ipsec_interfaces WHERE id = $1`, interfaceID,
-	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
+	err = repository.NewIPSecSQL(db).GetInterfaceForCloneTargetRow(ctx, interfaceID).Scan(
+		&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole,
+	)
 	if err == nil {
 		t.Protocol = "ipsec"
 		return t, nil
@@ -357,21 +343,8 @@ func (g *Gateway) loadTargetInterface(ctx context.Context, db *sql.DB, interface
 // loadSourcePeer loads complete peer data from database
 func (g *Gateway) loadSourcePeer(ctx context.Context, db *sql.DB, peerID int) (*peerSourceData, error) {
 	src := &peerSourceData{}
-	err := db.QueryRowContext(ctx, `
-		SELECT p.id, COALESCE(p.peer_name, ''), p.public_key,
-			COALESCE(p.private_key_encrypted, ''), COALESCE(p.preshared_key_encrypted, ''),
-			COALESCE(p.encryption_method, ''), COALESCE(p.endpoint, ''),
-			COALESCE(p.allowed_ips, ''), COALESCE(p.persistent_keepalive, 0),
-			COALESCE(p.peer_type, ''), p.user_id, COALESCE(p.country_code, ''),
-			COALESCE(p.wg_interface_ip, ''), COALESCE(p.peer_networks, ''),
-			COALESCE(p.server_networks, ''), COALESCE(p.network_namespace, ''),
-			COALESCE(p.overlay_autostart, false),
-			p.interface_id, i.interface_name, i.agent_id,
-			p.obfuscation_overrides
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1`, peerID,
-	).Scan(&src.ID, &src.PeerName, &src.PublicKey,
+	err := repository.NewWireGuardSQL(db).GetSourcePeerForCloneRow(ctx, peerID).Scan(
+		&src.ID, &src.PeerName, &src.PublicKey,
 		&src.PrivateKeyEncrypted, &src.PresharedKeyEnc,
 		&src.EncryptionMethod, &src.Endpoint,
 		&src.AllowedIPs, &src.PersistentKeepalive,
@@ -379,7 +352,8 @@ func (g *Gateway) loadSourcePeer(ctx context.Context, db *sql.DB, peerID int) (*
 		&src.WgInterfaceIP, &src.PeerNetworks, &src.ServerNetworks,
 		&src.NetworkNamespace, &src.OverlayAutostart,
 		&src.InterfaceID, &src.InterfaceName, &src.AgentID,
-		&src.ObfuscationOverrides)
+		&src.ObfuscationOverrides,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -391,9 +365,7 @@ func (g *Gateway) collectUsedIPs(ctx context.Context, db *sql.DB, interfaceID in
 	usedIPs := make(map[string]bool)
 	usedIPv6s := make(map[string]bool)
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT allowed_ips FROM wireguard_peers
-		WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''`, interfaceID)
+	rows, err := repository.NewWireGuardSQL(db).ListPeerAllowedIPsByInterfaceRows(ctx, interfaceID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -529,42 +501,25 @@ func remapPeerIPs(srcAllowedIPs, srcWgInterfaceIP, targetV4Prefix, targetV6Prefi
 
 // copyPeerRelatedData copies bypass networks, routing rules, and connect credentials
 func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID, newPeerID, srcInterfaceID, targetInterfaceID int, isCrossAgent bool) {
+	wgRepo := repository.NewWireGuardSQL(db)
+
 	// Copy peer bypass networks
-	result, err := db.ExecContext(ctx, `
-		INSERT INTO peer_bypass_networks (peer_id, network, description, enabled, priority, created_at, updated_at)
-		SELECT $1, network, description, enabled, priority, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-		FROM peer_bypass_networks WHERE peer_id = $2
-		ON CONFLICT (peer_id, network) DO NOTHING`,
-		newPeerID, srcPeerID)
-	if err == nil {
-		if affected, _ := result.RowsAffected(); affected > 0 {
-			logger.Info("[PeerCloneMove] Copied %d bypass networks for peer %d → %d", affected, srcPeerID, newPeerID)
-		}
+	if affected, err := wgRepo.CopyPeerBypassNetworksToClone(ctx, newPeerID, srcPeerID); err == nil && affected > 0 {
+		logger.Info("[PeerCloneMove] Copied %d bypass networks for peer %d → %d", affected, srcPeerID, newPeerID)
 	}
 
 	// Copy routing rules (if source peer has one)
 	var routingPolicy, roundRobinRegion, clientProtocol, exitProtocol, protocolPreference string
 	var roundRobinInterval int
-	err = db.QueryRowContext(ctx, `
-		SELECT COALESCE(routing_policy, 'geo_nearest'), COALESCE(round_robin_region, ''),
-			COALESCE(round_robin_interval_seconds, 300),
-			COALESCE(client_protocol, 'wireguard'), COALESCE(exit_protocol, 'wireguard'),
-			COALESCE(protocol_preference, 'any')
-		FROM peer_routing_rules WHERE peer_id = $1 AND enabled = true LIMIT 1`,
-		srcPeerID,
-	).Scan(&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference)
+	err := wgRepo.GetSourcePeerRoutingRuleRow(ctx, srcPeerID).Scan(
+		&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference,
+	)
 	if err == nil {
 		// For cross-agent: routing_provider_peer_id = NULL (auto-select on connect)
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO peer_routing_rules
-				(server_interface_id, peer_id, routing_policy, round_robin_region,
-				 round_robin_interval_seconds, client_protocol, exit_protocol, protocol_preference,
-				 enabled, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-			DO UPDATE SET routing_policy = $3, updated_at = CURRENT_TIMESTAMP`,
+		err = wgRepo.UpsertCopyOfPeerRoutingRule(ctx,
 			targetInterfaceID, newPeerID, routingPolicy, roundRobinRegion,
-			roundRobinInterval, clientProtocol, exitProtocol, protocolPreference)
+			roundRobinInterval, clientProtocol, exitProtocol, protocolPreference,
+		)
 		if err != nil {
 			logger.Info("[PeerCloneMove] WARNING: Failed to copy routing rule for peer %d: %v", srcPeerID, err)
 		} else {
@@ -573,17 +528,11 @@ func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID
 	}
 
 	// Copy connect client credentials (generate new JWT secret)
-	var hasCredentials bool
-	_ = db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM connect_client_credentials WHERE peer_id = $1)`, srcPeerID).Scan(&hasCredentials)
+	hasCredentials, _ := wgRepo.ExistsConnectClientCredentialsByPeer(ctx, srcPeerID)
 	if hasCredentials {
 		newSecret := make([]byte, 32)
 		rand.Read(newSecret)
-		_, err := db.ExecContext(ctx, `
-			INSERT INTO connect_client_credentials (peer_id, jwt_secret, hostname, os, arch, enrolled_via, created_at, updated_at)
-			SELECT $1, $3, hostname, os, arch, enrolled_via, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-			FROM connect_client_credentials WHERE peer_id = $2
-			ON CONFLICT (peer_id) DO NOTHING`,
-			newPeerID, srcPeerID, hex.EncodeToString(newSecret))
+		err := wgRepo.CopyConnectClientCredentials(ctx, newPeerID, srcPeerID, hex.EncodeToString(newSecret))
 		if err != nil {
 			logger.Info("[PeerCloneMove] WARNING: Failed to copy connect credentials for peer %d: %v", srcPeerID, err)
 		} else {
@@ -594,22 +543,27 @@ func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID
 
 // removePeerFromSource removes a peer from the source interface (for move operations)
 func (g *Gateway) removePeerFromSource(ctx context.Context, db *sql.DB, peerID int, src *peerSourceData) {
-	// 1. Remove from agent
+	// 1. Remove from agent. obfuscation_enabled selects the AWG conf
+	// dir + tool on the agent (issue #10) — without it an obfuscated
+	// source interface keeps the moved peer in its running config.
+	obfEnabled, _ := repository.NewWireGuardSQL(db).IsInterfaceObfuscationEnabled(ctx, src.InterfaceID)
 	_, err := g.SendCommandAndWait(src.AgentID, "remove_wireguard_peer", map[string]interface{}{
-		"interface":  src.InterfaceName,
-		"public_key": src.PublicKey,
+		"interface":           src.InterfaceName,
+		"public_key":          src.PublicKey,
+		"obfuscation_enabled": obfEnabled,
 	}, 15*time.Second)
 	if err != nil {
 		logger.Info("[PeerCloneMove] WARNING: Failed to remove peer %d from agent %s: %v (DB will still be cleaned up)", peerID, src.AgentID, err)
 	}
 
 	// 2. Remove related data from DB
-	_, _ = db.ExecContext(ctx, `DELETE FROM peer_bypass_networks WHERE peer_id = $1`, peerID)
-	_, _ = db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE peer_id = $1`, peerID)
-	_, _ = db.ExecContext(ctx, `DELETE FROM connect_client_credentials WHERE peer_id = $1`, peerID)
+	wgRepo := repository.NewWireGuardSQL(db)
+	_ = wgRepo.DeletePeerBypassNetworks(ctx, peerID)
+	_ = wgRepo.DeletePeerRoutingRules(ctx, peerID)
+	_ = wgRepo.DeleteConnectClientCredentials(ctx, peerID)
 
 	// 3. Remove peer record
-	_, err = db.ExecContext(ctx, `DELETE FROM wireguard_peers WHERE id = $1`, peerID)
+	_, err = wgRepo.DeletePeer(ctx, peerID)
 	if err != nil {
 		logger.Info("[PeerCloneMove] WARNING: Failed to delete source peer %d from DB: %v", peerID, err)
 	} else {

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // ============================================================================
@@ -155,8 +157,7 @@ func resolveWGPeerInterface(ctx context.Context, db *sql.DB, peerID int) int {
 	if db == nil || peerID == 0 {
 		return 0
 	}
-	var ifID int
-	_ = db.QueryRowContext(ctx, `SELECT interface_id FROM wireguard_peers WHERE id = $1`, peerID).Scan(&ifID)
+	ifID, _ := repository.NewWireGuardSQL(db).GetPeerInterfaceID(ctx, peerID)
 	return ifID
 }
 
@@ -164,8 +165,7 @@ func resolveOVPNClientInterface(ctx context.Context, db *sql.DB, clientID int) i
 	if db == nil || clientID == 0 {
 		return 0
 	}
-	var ifID int
-	_ = db.QueryRowContext(ctx, `SELECT interface_id FROM openvpn_clients WHERE id = $1`, clientID).Scan(&ifID)
+	ifID, _ := repository.NewOpenVPNSQL(db).GetClientInterfaceID(ctx, clientID)
 	return ifID
 }
 
@@ -173,8 +173,7 @@ func resolveIPSecConnInterface(ctx context.Context, db *sql.DB, connID int) int 
 	if db == nil || connID == 0 {
 		return 0
 	}
-	var ifID int
-	_ = db.QueryRowContext(ctx, `SELECT interface_id FROM ipsec_connections WHERE id = $1`, connID).Scan(&ifID)
+	ifID, _ := repository.NewIPSecSQL(db).GetConnectionInterfaceID(ctx, connID)
 	return ifID
 }
 

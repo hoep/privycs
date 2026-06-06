@@ -5,13 +5,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
 
@@ -38,13 +39,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 		DNSCredentials json.RawMessage `db:"dns_credentials"`
 	}
 
-	query := `
-		SELECT email, dns_provider, dns_credentials
-		FROM ssl_configurations
-		WHERE domain = $1 AND is_active = true
-	`
-
-	err := h.getDB().QueryRowContext(r.Context(), query, domain).Scan(
+	err := repository.NewSSLConfigSQL(h.getDB()).GetSSLDNSConfigByDomainRow(r.Context(), domain).Scan(
 		&config.Email, &config.DNSProvider, &config.DNSCredentials,
 	)
 

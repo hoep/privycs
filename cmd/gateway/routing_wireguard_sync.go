@@ -3,9 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -38,7 +39,7 @@ func syncRouteAssignmentToWireGuard(ctx context.Context, gateway *Gateway, assig
 	}
 
 	// Initialize integration components
-	integrationRepo := NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
+	integrationRepo := repository.NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
 	integrationManager := usecases.NewRoutingIntegrationManager(integrationRepo)
 
 	// Convert domain RouteAssignment to usecases.RouteAssignment
@@ -78,7 +79,7 @@ func removeRouteAssignmentFromWireGuard(ctx context.Context, gateway *Gateway, a
 	}
 
 	// Initialize integration components
-	integrationRepo := NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
+	integrationRepo := repository.NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
 	integrationManager := usecases.NewRoutingIntegrationManager(integrationRepo)
 
 	// Convert domain RouteAssignment to usecases.RouteAssignment
@@ -106,7 +107,7 @@ func removeRouteAssignmentFromWireGuard(ctx context.Context, gateway *Gateway, a
 // This is called when an agent connects to ensure WireGuard peers have all assigned routes.
 func syncAllRoutesForAgent(ctx context.Context, gateway *Gateway, agentID string) error {
 	// Initialize integration components
-	integrationRepo := NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
+	integrationRepo := repository.NewRoutingIntegrationRepository(gateway.dbManager.GetDB())
 	integrationManager := usecases.NewRoutingIntegrationManager(integrationRepo)
 
 	// Perform full sync for agent
@@ -135,14 +136,8 @@ func getTargetAgentsForAssignment(ctx context.Context, gateway *Gateway, assignm
 			return nil, fmt.Errorf("agent_group_id is required for target_type 'agent_group'")
 		}
 
-		query := `
-			SELECT agent_id
-			FROM agent_group_members
-			WHERE agent_group_id = $1 AND is_active = true
-			ORDER BY joined_at ASC
-		`
-
-		rows, err := gateway.dbManager.GetDB().QueryContext(ctx, query, *assignment.AgentGroupID)
+		rows, err := repository.NewRouteDiscoverySQL(gateway.dbManager.GetDB()).
+			ListActiveAgentsInGroupRows(ctx, *assignment.AgentGroupID)
 		if err != nil {
 			return nil, fmt.Errorf("failed to query agent group members: %w", err)
 		}

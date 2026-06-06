@@ -5,18 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 )
-
-// Placeholder pattern for peer name validation (shared with interfaces_peers_api.go)
-var peerNamePlaceholderPattern = regexp.MustCompile(`(?i)(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])`)
 
 // ============================================================================
 // WIREGUARD PEER CREATION API WITH AUTO KEY GENERATION
@@ -90,13 +87,10 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Validate peer name for placeholder patterns and invalid characters
-	if strings.ContainsAny(req.PeerName, "<>\"'\\;&|`$(){}[]") {
-		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"peer_name contains invalid characters"}`, nil)
-		return
-	}
-	if peerNamePlaceholderPattern.MatchString(req.PeerName) {
-		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"peer_name appears to be a placeholder - please provide a meaningful name"}`, nil)
+	// Peer-name char/placeholder validation extracted to services; the plain
+	// message is JSON-wrapped here exactly as before.
+	if ve := services.ValidatePeerNameChars(req.PeerName); ve != nil {
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"`+ve.Msg+`"}`, nil)
 		return
 	}
 
@@ -120,11 +114,9 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	db := g.dbManager.GetDB()
 	var agentID, interfaceName string
 	var interfaceObfuscationEnabled bool
-	err = db.QueryRowContext(ctx, `
-		SELECT agent_id, interface_name, COALESCE(obfuscation_enabled, false)
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&agentID, &interfaceName, &interfaceObfuscationEnabled)
+	err = repository.NewWireGuardSQL(db).
+		GetInterfaceAgentNameObfuscationRow(ctx, interfaceID).
+		Scan(&agentID, &interfaceName, &interfaceObfuscationEnabled)
 
 	if err != nil {
 		logger.Error("Failed to get interface: %v", err)
@@ -199,16 +191,8 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 		obfOverridesArg = nil
 	}
 
-	err = db.QueryRowContext(ctx, `
-		INSERT INTO wireguard_peers (
-			interface_id, public_key, peer_name, preshared_key_encrypted,
-			allowed_ips, persistent_keepalive, peer_type,
-			private_key_encrypted, encryption_method,
-			obfuscation_overrides,
-			created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, NOW(), NOW())
-		RETURNING id
-	`, interfaceID, publicKey, req.PeerName, presharedKeyEncrypted,
+	err = repository.NewWireGuardSQL(db).InsertPeerWithObfuscationRow(ctx,
+		interfaceID, publicKey, req.PeerName, presharedKeyEncrypted,
 		allowedIPsStr, req.PersistentKeepalive, req.PeerType,
 		privateKeyEncrypted, "aes-256-gcm",
 		obfOverridesArg).Scan(&peerID)

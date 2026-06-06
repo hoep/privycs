@@ -3,9 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
+	"errors"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -109,78 +113,31 @@ func (g *Gateway) handleGetSiteGatewayLatencyHistory(w http.ResponseWriter, r *h
 		return
 	}
 
-	// Get time_range parameter for adaptive table selection
-	timeRange := r.URL.Query().Get("time_range")
-	if timeRange == "" {
-		timeRange = "1d" // Default to 1 day
-	}
-
-	// Calculate time range and select appropriate table
-	endTime := time.Now()
-	var startTime time.Time
-	var tableName string
-	var timeColumn string
-
-	switch timeRange {
-	case "1h":
-		startTime = endTime.Add(-1 * time.Hour)
-		tableName = "site_gateway_latency" // Raw data for 1 hour
-		timeColumn = "timestamp"
-	case "6h":
-		startTime = endTime.Add(-6 * time.Hour)
-		tableName = "site_gateway_latency_5min" // 5-minute aggregates for 6 hours
-		timeColumn = "time"
-	case "1d":
-		startTime = endTime.Add(-24 * time.Hour)
-		tableName = "site_gateway_latency_5min" // 5-minute aggregates for 1 day
-		timeColumn = "time"
-	case "1w":
-		startTime = endTime.Add(-7 * 24 * time.Hour)
-		tableName = "site_gateway_latency_hourly" // Hourly aggregates for 1 week
-		timeColumn = "time"
-	case "1m":
-		startTime = endTime.Add(-30 * 24 * time.Hour)
-		tableName = "site_gateway_latency_daily" // Daily aggregates for 1 month
-		timeColumn = "time"
-	case "1y":
-		startTime = endTime.Add(-365 * 24 * time.Hour)
-		tableName = "site_gateway_latency_daily" // Daily aggregates for 1 year
-		timeColumn = "time"
-	default:
-		respondWithError(w, http.StatusBadRequest, "Invalid time_range (use: 1h, 6h, 1d, 1w, 1m, 1y)", nil)
+	// Resolve the adaptive query window (time_range -> table/window, with optional
+	// explicit from/to override). Pure logic lives in the service layer.
+	window, err := services.NewSiteGatewayLatencyService().ResolveHistoryWindow(
+		r.URL.Query().Get("time_range"),
+		r.URL.Query().Get("from"),
+		r.URL.Query().Get("to"),
+		time.Now(),
+	)
+	if err != nil {
+		var ve *services.ValidationError
+		if errors.As(err, &ve) {
+			respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+			return
+		}
+		respondWithError(w, http.StatusInternalServerError, "Failed to resolve time range", nil)
 		return
-	}
-
-	// Allow override with explicit from/to parameters
-	fromStr := r.URL.Query().Get("from")
-	toStr := r.URL.Query().Get("to")
-	if fromStr != "" && toStr != "" {
-		var err error
-		startTime, err = time.Parse(time.RFC3339, fromStr)
-		if err != nil {
-			respondWithError(w, http.StatusBadRequest, "Invalid 'from' timestamp format (use RFC3339)", nil)
-			return
-		}
-
-		endTime, err = time.Parse(time.RFC3339, toStr)
-		if err != nil {
-			respondWithError(w, http.StatusBadRequest, "Invalid 'to' timestamp format (use RFC3339)", nil)
-			return
-		}
-
-		if endTime.Before(startTime) {
-			respondWithError(w, http.StatusBadRequest, "'to' timestamp must be after 'from' timestamp", nil)
-			return
-		}
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
 	// Query appropriate table based on selection
-	history, err := g.getLatencyHistoryFromTable(agentID, gatewayID, startTime, endTime, tableName, timeColumn)
+	history, err := g.getLatencyHistoryFromTable(agentID, gatewayID, window.Start, window.End, window.Table, window.TimeColumn)
 	if err != nil {
-		logger.Error("Failed to get latency history from %s for %s/%s: %v", tableName, agentID, gatewayID, err)
+		logger.Error("Failed to get latency history from %s for %s/%s: %v", window.Table, agentID, gatewayID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve latency history", nil)
 		return
 	}
@@ -390,7 +347,7 @@ func (g *Gateway) getLatencyHistoryFromTable(
 	agentID, gatewayID string,
 	startTime, endTime time.Time,
 	tableName, timeColumn string,
-) (*SiteGatewayLatencyHistory, error) {
+) (*repository.SiteGatewayLatencyHistory, error) {
 	db := g.dbManager.GetDB()
 
 	// Build query based on table (raw vs aggregated)
@@ -437,13 +394,13 @@ func (g *Gateway) getLatencyHistoryFromTable(
 	}
 	defer rows.Close()
 
-	response := &SiteGatewayLatencyHistory{
+	response := &repository.SiteGatewayLatencyHistory{
 		AgentID:    agentID,
 		GatewayID:  gatewayID,
 		StartTime:  startTime,
 		EndTime:    endTime,
 		TableUsed:  tableName,
-		DataPoints: []LatencyHistoryPoint{},
+		DataPoints: []repository.LatencyHistoryPoint{},
 		MinLatency: 999999,
 		MaxLatency: 0,
 	}
@@ -452,7 +409,7 @@ func (g *Gateway) getLatencyHistoryFromTable(
 	var count int
 
 	for rows.Next() {
-		var point LatencyHistoryPoint
+		var point repository.LatencyHistoryPoint
 		var hostname string
 		var jitter *float64
 

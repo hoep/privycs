@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -191,18 +192,9 @@ func (e *UnifiedRoutingEngine) selectManualExit(ctx context.Context, clientPeerI
 	var exitID int
 	var exitType string // 'wireguard' or 'openvpn'
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			COALESCE(routing_provider_peer_id, openvpn_exit_id) as exit_id,
-			CASE
-				WHEN routing_provider_peer_id IS NOT NULL THEN 'wireguard'
-				WHEN openvpn_exit_id IS NOT NULL THEN 'openvpn'
-				ELSE 'unknown'
-			END as exit_type
-		FROM peer_routing_rules
-		WHERE peer_id = $1 AND enabled = true
-		LIMIT 1
-	`, clientPeerID).Scan(&exitID, &exitType)
+	err := repository.NewWireGuardSQL(db).GetManualExitFromRoutingRuleRow(ctx, clientPeerID).Scan(
+		&exitID, &exitType,
+	)
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("no manual exit assigned for peer %d", clientPeerID)
@@ -228,13 +220,7 @@ func (e *UnifiedRoutingEngine) selectGeoExit(
 	db := e.getDB()
 
 	// Get client's location
-	var lastSeenIP sql.NullString
-	var storedCountry sql.NullString
-	err := db.QueryRowContext(ctx, `
-		SELECT last_seen_ip, client_country_code
-		FROM wireguard_peers
-		WHERE id = $1
-	`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+	lastSeenIP, storedCountry, err := repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountry(ctx, clientPeerID)
 
 	if err != nil && err != sql.ErrNoRows {
 		return nil, fmt.Errorf("failed to get client info: %w", err)
@@ -335,12 +321,7 @@ func (e *UnifiedRoutingEngine) selectRoundRobinExit(
 	var region sql.NullString
 	var intervalSeconds sql.NullInt64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT round_robin_region, round_robin_interval_seconds
-		FROM peer_routing_rules
-		WHERE peer_id = $1 AND enabled = true
-		LIMIT 1
-	`, clientPeerID).Scan(&region, &intervalSeconds)
+	err := repository.NewWireGuardSQL(db).GetPeerRoundRobinConfigRow(ctx, clientPeerID).Scan(&region, &intervalSeconds)
 
 	if err == sql.ErrNoRows {
 		region.String = "europe" // Default region
@@ -392,21 +373,7 @@ func (e *UnifiedRoutingEngine) getWireGuardExitDetails(ctx context.Context, peer
 	var healthStatus sql.NullString
 	var mtu sql.NullInt64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			p.is_connected,
-			p.health_status,
-			p.interface_id,
-			COALESCE(i.mtu, 1420)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1
-	`, peerID).Scan(
+	err := repository.NewWireGuardSQL(db).GetWGExitFullDetailsRow(ctx, peerID).Scan(
 		&exit.ExitID, &exit.ExitName, &country, &city,
 		&latencyMs, &isConnected, &healthStatus, &exit.ProviderID,
 		&mtu,
@@ -439,24 +406,7 @@ func (e *UnifiedRoutingEngine) getOpenVPNExitDetails(ctx context.Context, exitID
 	var healthStatus sql.NullString
 	var namespace, vethHost, vethNs, vethSubnet, tunnelIP sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			id,
-			exit_name,
-			country_code,
-			city,
-			latency_ms,
-			is_active,
-			health_status,
-			provider_id,
-			namespace,
-			veth_host,
-			veth_namespace,
-			veth_subnet,
-			tunnel_ip
-		FROM openvpn_overlay_exits
-		WHERE id = $1
-	`, exitID).Scan(
+	err := repository.NewOpenVPNSQL(db).GetOverlayExitFullDetailsRow(ctx, exitID).Scan(
 		&exit.ExitID, &exit.ExitName, &country, &city,
 		&latencyMs, &exit.IsActive, &healthStatus, &exit.ProviderID,
 		&namespace, &vethHost, &vethNs, &vethSubnet, &tunnelIP,
@@ -490,27 +440,7 @@ func (e *UnifiedRoutingEngine) getOpenVPNExitDetails(ctx context.Context, exitID
 func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			p.health_status,
-			p.interface_id,
-			COALESCE(i.mtu, 1420)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND p.latency_ms IS NOT NULL
-		  AND p.latency_ms > 0
-		  AND COALESCE(p.dns_only, false) = false
-		ORDER BY p.latency_ms ASC
-	`, agentID)
+	rows, err := repository.NewWireGuardSQL(db).HealthyOverlayProviderPeerRows(ctx, agentID)
 
 	if err != nil {
 		return nil, err
@@ -561,24 +491,7 @@ func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, age
 func (e *UnifiedRoutingEngine) getAllWireGuardExitsForUI(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			p.health_status,
-			p.interface_id,
-			COALESCE(i.mtu, 1420),
-			COALESCE(p.is_connected, false),
-			COALESCE(p.dns_only, false)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		ORDER BY p.peer_name ASC
-	`, agentID)
+	rows, err := repository.NewWireGuardSQL(db).AllOverlayProviderPeersForUIRows(ctx, agentID)
 
 	if err != nil {
 		return nil, err
@@ -620,29 +533,7 @@ func (e *UnifiedRoutingEngine) getAllWireGuardExitsForUI(ctx context.Context, ag
 func (e *UnifiedRoutingEngine) getHealthyOpenVPNExits(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			e.id,
-			e.exit_name,
-			e.country_code,
-			e.city,
-			e.latency_ms,
-			e.health_status,
-			e.provider_id,
-			e.namespace,
-			e.veth_host,
-			e.veth_namespace,
-			e.veth_subnet,
-			e.tunnel_ip
-		FROM openvpn_overlay_exits e
-		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		  AND e.is_active = true
-		  AND e.is_enabled = true
-		  AND e.health_status IN ('healthy', 'degraded')
-		  AND COALESCE(e.dns_only, false) = false
-		ORDER BY e.latency_ms ASC NULLS LAST
-	`, agentID)
+	rows, err := repository.NewOpenVPNSQL(db).HealthyOverlayExitsRows(ctx, agentID)
 
 	if err != nil {
 		return nil, err
@@ -691,27 +582,7 @@ func (e *UnifiedRoutingEngine) getHealthyOpenVPNExits(ctx context.Context, agent
 func (e *UnifiedRoutingEngine) getAllOpenVPNExitsForUI(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			e.id,
-			e.exit_name,
-			e.country_code,
-			e.city,
-			e.latency_ms,
-			e.health_status,
-			e.provider_id,
-			e.namespace,
-			e.veth_host,
-			e.veth_namespace,
-			e.veth_subnet,
-			e.tunnel_ip,
-			COALESCE(e.is_active, false),
-			COALESCE(e.dns_only, false)
-		FROM openvpn_overlay_exits e
-		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		ORDER BY e.exit_name ASC
-	`, agentID)
+	rows, err := repository.NewOpenVPNSQL(db).AllOverlayExitsForUIRows(ctx, agentID)
 
 	if err != nil {
 		return nil, err
@@ -792,26 +663,7 @@ func (e *UnifiedRoutingEngine) findWireGuardExitByCountry(ctx context.Context, a
 	var healthStatus sql.NullString
 	var mtu sql.NullInt64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			p.health_status,
-			p.interface_id,
-			COALESCE(i.mtu, 1420)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		  AND COALESCE(p.provider_country_code, p.country_code) = $2
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		ORDER BY p.latency_ms ASC NULLS LAST
-		LIMIT 1
-	`, agentID, countryCode).Scan(
+	err := repository.NewWireGuardSQL(db).HealthyOverlayProviderPeerByCountryRow(ctx, agentID, countryCode).Scan(
 		&exit.ExitID, &exit.ExitName, &country, &city,
 		&latencyMs, &healthStatus, &exit.ProviderID, &mtu,
 	)
@@ -844,30 +696,7 @@ func (e *UnifiedRoutingEngine) findOpenVPNExitByCountry(ctx context.Context, age
 	var healthStatus sql.NullString
 	var namespace, vethHost, vethNs, vethSubnet, tunnelIP sql.NullString
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			e.id,
-			e.exit_name,
-			e.country_code,
-			e.city,
-			e.latency_ms,
-			e.health_status,
-			e.provider_id,
-			e.namespace,
-			e.veth_host,
-			e.veth_namespace,
-			e.veth_subnet,
-			e.tunnel_ip
-		FROM openvpn_overlay_exits e
-		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		  AND e.country_code = $2
-		  AND e.is_active = true
-		  AND e.is_enabled = true
-		  AND e.health_status = 'healthy'
-		ORDER BY e.latency_ms ASC NULLS LAST
-		LIMIT 1
-	`, agentID, countryCode).Scan(
+	err := repository.NewOpenVPNSQL(db).HealthyOverlayExitByCountryRow(ctx, agentID, countryCode).Scan(
 		&exit.ExitID, &exit.ExitName, &country, &city,
 		&latencyMs, &healthStatus, &exit.ProviderID,
 		&namespace, &vethHost, &vethNs, &vethSubnet, &tunnelIP,
@@ -929,136 +758,7 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 	db := e.getDB()
 
 	// Combined query: explicit pool exits UNION implicit WireGuard provider exits
-	query := `
-		-- Part 1: Explicit exits from overlay_provider_interface_exits table
-		SELECT
-			a.exit_id,
-			a.exit_vpn_type,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.peer_name
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.exit_name
-			END AS exit_name,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wp.provider_country_code, wp.country_code)
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.country_code
-			END AS country_code,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.provider_city
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.city
-			END AS city,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.latency_ms
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.latency_ms::FLOAT
-			END AS latency_ms,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.health_status
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.health_status
-			END AS health_status,
-			COALESCE(a.priority, 100) as priority,
-			COALESCE(a.weight, 100) as weight,
-			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.network_namespace
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.network_namespace
-			END AS namespace,
-			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_host
-				WHEN a.exit_vpn_type = 'wireguard' THEN NULL
-			END AS veth_host,
-			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_namespace
-				WHEN a.exit_vpn_type = 'wireguard' THEN NULL
-			END AS veth_namespace,
-			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_subnet
-				WHEN a.exit_vpn_type = 'wireguard' THEN wp.overlay_veth_subnet::TEXT
-			END AS veth_subnet,
-			CASE
-				WHEN a.exit_vpn_type = 'openvpn' THEN oe.tunnel_ip
-				WHEN a.exit_vpn_type = 'wireguard' THEN NULL
-			END AS tunnel_ip,
-			CASE
-				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wi.mtu, 1420)
-				ELSE 1400
-			END AS overlay_mtu
-		FROM overlay_provider_interface_exits a
-		LEFT JOIN wireguard_peers wp ON a.exit_vpn_type = 'wireguard' AND a.exit_id = wp.id::VARCHAR(36)
-		LEFT JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		LEFT JOIN openvpn_overlay_exits oe ON a.exit_vpn_type = 'openvpn' AND a.exit_id = oe.id::VARCHAR(36)
-		WHERE a.interface_id = $1
-		  AND a.interface_vpn_type = $2
-		  AND a.enabled = true
-		  AND (
-		    (a.exit_vpn_type = 'wireguard' AND wp.is_connected = true AND wp.health_status IN ('healthy', 'unknown') AND COALESCE(wp.dns_only, false) = false)
-		    OR
-		    (a.exit_vpn_type = 'openvpn' AND oe.is_active = true AND oe.health_status IN ('healthy', 'degraded') AND COALESCE(oe.dns_only, false) = false)
-		  )
-
-		UNION ALL
-
-		-- Part 2: Implicit WireGuard exits from overlay_provider_interface_id (for WireGuard client interfaces)
-		SELECT
-			wp.id::VARCHAR(36) AS exit_id,
-			'wireguard'::VARCHAR(20) AS exit_vpn_type,
-			wp.peer_name AS exit_name,
-			COALESCE(wp.provider_country_code, wp.country_code) AS country_code,
-			wp.provider_city AS city,
-			wp.latency_ms,
-			wp.health_status,
-			50 AS priority,  -- Higher priority (lower number) for native WireGuard exits
-			100 AS weight,
-			wp.network_namespace AS namespace,
-			NULL AS veth_host,
-			NULL AS veth_namespace,
-			wp.overlay_veth_subnet::TEXT AS veth_subnet,
-			NULL AS tunnel_ip,
-			COALESCE(provider_if.mtu, 1420) AS overlay_mtu
-		FROM wireguard_interfaces client_if
-		JOIN wireguard_peers wp ON wp.interface_id = client_if.overlay_provider_interface_id
-		JOIN wireguard_interfaces provider_if ON wp.interface_id = provider_if.id
-		WHERE client_if.id = $1
-		  AND $2 = 'wireguard'
-		  AND client_if.overlay_provider_interface_id IS NOT NULL
-		  AND wp.is_connected = true
-		  AND wp.health_status IN ('healthy', 'unknown')
-		  AND wp.latency_ms IS NOT NULL
-		  AND wp.latency_ms > 0
-		  AND COALESCE(wp.dns_only, false) = false
-
-		UNION ALL
-
-		-- Part 3: Implicit WireGuard exits from overlay_provider_interface_id (for OpenVPN client interfaces)
-		SELECT
-			wp.id::VARCHAR(36) AS exit_id,
-			'wireguard'::VARCHAR(20) AS exit_vpn_type,
-			wp.peer_name AS exit_name,
-			COALESCE(wp.provider_country_code, wp.country_code) AS country_code,
-			wp.provider_city AS city,
-			wp.latency_ms,
-			wp.health_status,
-			50 AS priority,  -- Higher priority for native WireGuard exits
-			100 AS weight,
-			wp.network_namespace AS namespace,
-			NULL AS veth_host,
-			NULL AS veth_namespace,
-			wp.overlay_veth_subnet::TEXT AS veth_subnet,
-			NULL AS tunnel_ip,
-			COALESCE(provider_if.mtu, 1420) AS overlay_mtu
-		FROM openvpn_interfaces client_if
-		JOIN wireguard_peers wp ON wp.interface_id = client_if.overlay_provider_interface_id
-		JOIN wireguard_interfaces provider_if ON wp.interface_id = provider_if.id
-		WHERE client_if.id = $1
-		  AND $2 = 'openvpn'
-		  AND client_if.overlay_provider_interface_id IS NOT NULL
-		  AND wp.is_connected = true
-		  AND wp.health_status IN ('healthy', 'unknown')
-		  AND wp.latency_ms IS NOT NULL
-		  AND wp.latency_ms > 0
-		  AND COALESCE(wp.dns_only, false) = false
-
-		ORDER BY priority ASC, latency_ms ASC NULLS LAST
-	`
-
-	rows, err := db.QueryContext(ctx, query, clientInterfaceID, clientVPNType)
+	rows, err := repository.NewOverlayRoutingSQL(db).UnifiedInterfacePoolExitsRows(ctx, clientInterfaceID, clientVPNType)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query interface exit pool: %w", err)
 	}
@@ -1218,22 +918,10 @@ func (e *UnifiedRoutingEngine) selectExitFromUnifiedPool(
 func (e *UnifiedRoutingEngine) getClientCountryCode(ctx context.Context, clientPeerID int) string {
 	db := e.getDB()
 
-	var lastSeenIP sql.NullString
-	var storedCountry sql.NullString
-
-	err := db.QueryRowContext(ctx, `
-		SELECT last_seen_ip, client_country_code
-		FROM wireguard_peers
-		WHERE id = $1
-	`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
-
+	lastSeenIP, storedCountry, err := repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountry(ctx, clientPeerID)
 	if err != nil {
 		// Try OpenVPN clients
-		err = db.QueryRowContext(ctx, `
-			SELECT split_part(real_address, '/', 1), ''
-			FROM openvpn_clients
-			WHERE id = $1
-		`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+		lastSeenIP, storedCountry, _ = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountry(ctx, clientPeerID)
 	}
 
 	// Try fresh GeoIP lookup
@@ -1277,27 +965,7 @@ func (e *UnifiedRoutingEngine) getExitsInRegion(
 func (e *UnifiedRoutingEngine) getWireGuardExitsInRegion(ctx context.Context, agentID, regionCode string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			COALESCE(p.provider_country_code, p.country_code),
-			p.provider_city,
-			p.latency_ms,
-			p.health_status,
-			p.interface_id,
-			COALESCE(i.mtu, 1420)
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
-		WHERE i.agent_id = $1
-		  AND i.interface_role = 'overlay_providers'
-		  AND r.region_code = $2
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND COALESCE(p.dns_only, false) = false
-		ORDER BY p.latency_ms ASC NULLS LAST
-	`, agentID, regionCode)
+	rows, err := repository.NewWireGuardSQL(db).HealthyOverlayProviderPeersInRegionRows(ctx, agentID, regionCode)
 
 	if err != nil {
 		return nil, err
@@ -1337,31 +1005,7 @@ func (e *UnifiedRoutingEngine) getWireGuardExitsInRegion(ctx context.Context, ag
 func (e *UnifiedRoutingEngine) getOpenVPNExitsInRegion(ctx context.Context, agentID, regionCode string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			e.id,
-			e.exit_name,
-			e.country_code,
-			e.city,
-			e.latency_ms,
-			e.health_status,
-			e.provider_id,
-			e.namespace,
-			e.veth_host,
-			e.veth_namespace,
-			e.veth_subnet,
-			e.tunnel_ip
-		FROM openvpn_overlay_exits e
-		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
-		JOIN overlay_exit_regions r ON e.country_code = ANY(r.country_codes)
-		WHERE p.agent_id = $1
-		  AND r.region_code = $2
-		  AND e.is_active = true
-		  AND e.is_enabled = true
-		  AND e.health_status IN ('healthy', 'degraded')
-		  AND COALESCE(e.dns_only, false) = false
-		ORDER BY e.latency_ms ASC NULLS LAST
-	`, agentID, regionCode)
+	rows, err := repository.NewOpenVPNSQL(db).HealthyOverlayExitsInRegionRows(ctx, agentID, regionCode)
 
 	if err != nil {
 		return nil, err
@@ -1452,19 +1096,7 @@ func (e *UnifiedRoutingEngine) GetExitsByProtocol(
 func (e *UnifiedRoutingEngine) getHealthyIPSecExits(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	query := `
-		SELECT e.id, e.exit_name, e.provider_id, e.country_code, e.city,
-		       e.latency_ms, e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
-		       e.is_active, e.health_status
-		FROM ipsec_overlay_exits e
-		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		  AND e.is_active = true
-		  AND e.health_status IN ('healthy', 'degraded')
-		ORDER BY COALESCE(e.latency_ms, 999999)
-	`
-
-	rows, err := db.QueryContext(ctx, query, agentID)
+	rows, err := repository.NewIPSecSQL(db).HealthyOverlayExitsRows(ctx, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query IPSec exits: %w", err)
 	}
@@ -1514,17 +1146,7 @@ func (e *UnifiedRoutingEngine) getHealthyIPSecExits(ctx context.Context, agentID
 func (e *UnifiedRoutingEngine) getAllIPSecExitsForUI(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
-	query := `
-		SELECT e.id, e.exit_name, e.provider_id, e.country_code, e.city,
-		       e.latency_ms, e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
-		       COALESCE(e.is_active, false), e.health_status
-		FROM ipsec_overlay_exits e
-		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		ORDER BY e.exit_name ASC
-	`
-
-	rows, err := db.QueryContext(ctx, query, agentID)
+	rows, err := repository.NewIPSecSQL(db).AllOverlayExitsForUIRows(ctx, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query IPSec exits: %w", err)
 	}

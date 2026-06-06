@@ -261,23 +261,13 @@ func TestHandleReportCrowdSecAlert_Success(t *testing.T) {
 		},
 	}
 
-	// Mock database insert with RETURNING id, created_at
+	// CreateAlert first classifies the scenario against the taxonomy mapping
+	// table; return no row so classification is skipped (null taxonomy fields).
+	mock.ExpectQuery("crowdsec_taxonomy_mapping").WillReturnError(sql.ErrNoRows)
+	// Then it inserts the alert (now 23 columns incl. taxonomy) RETURNING id,
+	// created_at. Assert the insert happens + returns an id rather than pinning
+	// every column arg (the column list grows as taxonomy fields are added).
 	mock.ExpectQuery("INSERT INTO crowdsec_alerts").
-		WithArgs(
-			agentID,
-			sqlmock.AnyArg(), // alert_id (uuid)
-			"crowdsecurity/ssh-bf",
-			sqlmock.AnyArg(), // message
-			sqlmock.AnyArg(), // ip_address
-			6,                // events_count
-			sqlmock.AnyArg(), // capacity
-			sqlmock.AnyArg(), // leakspeed
-			false,            // simulated
-			sqlmock.AnyArg(), // starts_at
-			sqlmock.AnyArg(), // stops_at
-			sqlmock.AnyArg(), // metadata JSON
-			sqlmock.AnyArg(), // decisions JSON
-		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(int64(123), time.Now()))
 
 	body, err := json.Marshal(alertData)
@@ -332,23 +322,10 @@ func TestHandleReportCrowdSecAlert_MinimalData(t *testing.T) {
 		"events_count": 1,
 	}
 
-	// Mock database insert with RETURNING id, created_at
+	// CreateAlert classifies the scenario first; no taxonomy row -> skipped.
+	mock.ExpectQuery("crowdsec_taxonomy_mapping").WillReturnError(sql.ErrNoRows)
+	// Then the 23-column insert RETURNING id, created_at.
 	mock.ExpectQuery("INSERT INTO crowdsec_alerts").
-		WithArgs(
-			agentID,
-			sqlmock.AnyArg(), // alert_id (nil)
-			"test-scenario",
-			"Test alert",
-			sqlmock.AnyArg(), // ip_address (nil)
-			1,
-			sqlmock.AnyArg(), // capacity (nil)
-			sqlmock.AnyArg(), // leakspeed (nil)
-			false,
-			sqlmock.AnyArg(), // starts_at (nil)
-			sqlmock.AnyArg(), // stops_at (nil)
-			sqlmock.AnyArg(), // metadata (nil)
-			sqlmock.AnyArg(), // decisions (nil)
-		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(int64(124), time.Now()))
 
 	body, err := json.Marshal(alertData)

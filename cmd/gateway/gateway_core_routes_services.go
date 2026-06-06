@@ -2,6 +2,8 @@ package main
 
 import (
 	"database/sql"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
@@ -120,7 +122,7 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		}
 
 		// Web Access (browser-based reverse proxy) API endpoints
-		webAccessRepo := NewWebAccessRepository(g.connectionPool.GetDB())
+		webAccessRepo := repository.NewWebAccessRepository(g.connectionPool.GetDB())
 		g.webAccessRepo = webAccessRepo
 		// Register with the CSRF middleware so it can skip validation on
 		// proxy traffic - third-party apps (n8n, Grafana, Symcon ...)
