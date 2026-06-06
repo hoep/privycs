@@ -50,6 +50,20 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleListAgents))))).Methods("GET", "OPTIONS")
 
+	// Decommission an agent (graceful retire: stop managing, mark decommissioned)
+	router.HandleFunc("/api/v1/admin/agents/{agent_id}/decommission",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleDecommissionAgent))))).Methods("POST", "OPTIONS")
+
+	// Delete an agent permanently (409 while it still owns VPN interfaces)
+	router.HandleFunc("/api/v1/admin/agents/{agent_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleDeleteAgent))))).Methods("DELETE", "OPTIONS")
+
 	// Get full configuration for specific agent
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/config",
 		authMiddleware.CORSMiddleware(

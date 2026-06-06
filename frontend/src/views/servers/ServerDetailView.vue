@@ -44,6 +44,22 @@
               ]"></div>
               <span class="text-sm font-medium capitalize">{{ serverData.status || 'Unknown' }}</span>
             </div>
+            <button
+              @click="showDecommissionConfirm = true"
+              :disabled="actionLoading"
+              class="px-3 py-1.5 text-sm font-medium rounded-lg border border-border text-text-secondary hover:bg-surface-secondary transition-colors disabled:opacity-50"
+              title="Stop managing this agent and mark it decommissioned"
+            >
+              Decommission
+            </button>
+            <button
+              @click="showDeleteConfirm = true"
+              :disabled="actionLoading"
+              class="px-3 py-1.5 text-sm font-medium rounded-lg bg-error-600 text-white hover:bg-error-700 transition-colors disabled:opacity-50"
+              title="Permanently delete this agent (blocked while it still owns interfaces)"
+            >
+              Delete
+            </button>
           </div>
         </div>
 
@@ -104,12 +120,36 @@
     <div class="max-w-7xl mx-auto px-6 py-8">
       <router-view :server-id="serverId" :server-data="serverData" />
     </div>
+
+    <!-- Decommission confirmation -->
+    <ConfirmationModal
+      :isOpen="showDecommissionConfirm"
+      title="Decommission Agent"
+      :message="`Stop managing '${serverData.agent_hostname || serverId}' and mark it decommissioned. The agent and its configuration are kept, so this can be undone. Remove its interfaces and delete it separately for a full teardown.`"
+      confirmText="Decommission"
+      cancelText="Cancel"
+      variant="danger"
+      @confirm="confirmDecommission"
+      @cancel="showDecommissionConfirm = false"
+    />
+
+    <!-- Delete confirmation -->
+    <ConfirmationModal
+      :isOpen="showDeleteConfirm"
+      title="Delete Agent"
+      :message="`Permanently delete '${serverData.agent_hostname || serverId}' and all its config, credentials, and security data. This cannot be undone. The delete is blocked while the agent still owns VPN interfaces.`"
+      confirmText="Delete permanently"
+      cancelText="Cancel"
+      variant="danger"
+      @confirm="confirmDelete"
+      @cancel="showDeleteConfirm = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ServerIcon,
   ChevronRightIcon,
@@ -120,9 +160,55 @@ import {
   ArrowUpCircleIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
+import { useToast } from '@/composables/useToast'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 
 const route = useRoute()
+const router = useRouter()
+const { addToast } = useToast()
 const serverId = computed(() => route.params.serverId as string)
+
+// Agent lifecycle (decommission / delete) -- destructive admin actions.
+const showDecommissionConfirm = ref(false)
+const showDeleteConfirm = ref(false)
+const actionLoading = ref(false)
+
+const confirmDecommission = async () => {
+  showDecommissionConfirm.value = false
+  actionLoading.value = true
+  try {
+    const resp = await apiRequest(`/api/v1/admin/agents/${serverId.value}/decommission`, { method: 'POST' })
+    const remaining = resp?.remaining_interfaces
+    const total = remaining ? (remaining.wireguard + remaining.openvpn + remaining.ipsec) : 0
+    addToast(
+      total > 0
+        ? `Agent decommissioned. It still owns ${total} interface(s) -- remove them before deleting.`
+        : 'Agent decommissioned successfully.',
+      'success'
+    )
+    await loadServerData()
+  } catch (err: any) {
+    addToast(`Failed to decommission agent: ${err?.message || err}`, 'error')
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+const confirmDelete = async () => {
+  showDeleteConfirm.value = false
+  actionLoading.value = true
+  try {
+    await apiRequest(`/api/v1/admin/agents/${serverId.value}`, { method: 'DELETE' })
+    addToast('Agent deleted successfully.', 'success')
+    router.push('/sites')
+  } catch (err: any) {
+    // 409: agent still owns interfaces -> surface the guard message.
+    const msg = err?.message || String(err)
+    addToast(`Failed to delete agent: ${msg}`, 'error')
+  } finally {
+    actionLoading.value = false
+  }
+}
 
 const tabs = [
   {
