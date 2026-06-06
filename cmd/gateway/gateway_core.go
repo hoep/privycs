@@ -281,6 +281,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	// User self-service config download API (JWT or API Key authentication)
 	g.registerMyConfigsRoutes(router, authMiddleware)
 
+	// TV device-code enrollment ("Link a TV") -- RFC 8628 device grant
+	g.registerTVDeviceRoutes(router, authMiddleware)
+
 	// NAT Traversal STUN/TURN relay API
 	g.registerNATTraversalRoutes(router, authMiddleware)
 

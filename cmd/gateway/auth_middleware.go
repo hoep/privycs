@@ -83,6 +83,21 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 				return
 			}
 
+			// 'tv' device tokens (issued by TV device-code enrollment) are
+			// scoped strictly read-only to the connect config-pull endpoints.
+			// Reject them on any other route or non-GET method -- a TV never
+			// manages, creates, or deletes anything.
+			for _, s := range scopes {
+				if s == "tv" {
+					if r.Method != http.MethodGet ||
+						!strings.HasPrefix(r.URL.Path, "/api/v1/connect/my-configs") {
+						am.sendForbidden(w, "This device token is read-only and limited to config retrieval")
+						return
+					}
+					break
+				}
+			}
+
 			// Build JWTClaims-compatible object for downstream handlers
 			claims := &JWTClaims{
 				UserID:        userID,

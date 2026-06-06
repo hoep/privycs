@@ -153,13 +153,15 @@ func csrfIsWebAccessHost(r *http.Request) bool {
 // csrfExemptPrefixes lists URL path prefixes exempt from CSRF validation.
 // These are either public endpoints (login, enrollment) or non-browser endpoints.
 var csrfExemptPrefixes = []string{
-	"/api/v1/auth/",      // Login, register, OAuth — no CSRF cookie yet
-	"/api/v1/enrollment", // Agent enrollment — not browser-based
-	"/api/v1/connect/",   // Connect client enrollment — not browser-based
-	"/ws",                // WebSocket connections
-	"/health",            // Health check
-	"/downloads/",        // Binary downloads
-	"/install.sh",        // Install script
+	"/api/v1/auth/",           // Login, register, OAuth — no CSRF cookie yet
+	"/api/v1/enrollment",      // Agent enrollment — not browser-based
+	"/api/v1/connect/",        // Connect client enrollment — not browser-based
+	"/api/v1/tv/device/start", // TV device-code enrollment start — native TV client, no browser
+	"/api/v1/tv/device/poll",  // TV device-code enrollment poll — native TV client, no browser
+	"/ws",                     // WebSocket connections
+	"/health",                 // Health check
+	"/downloads/",             // Binary downloads
+	"/install.sh",             // Install script
 }
 
 // CSRFMiddleware validates CSRF tokens on state-changing requests.
