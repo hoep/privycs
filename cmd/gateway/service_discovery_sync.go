@@ -200,7 +200,11 @@ func (g *Gateway) triggerHealthChecksForAgent(agentID string) {
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
-		logger.Error("Failed to send health check request to agent %s: %v", agentID, err)
+		if isClosedConnErr(err) {
+			logger.Debug("Skipped health check request to reconnecting agent %s: %v", agentID, err)
+		} else {
+			logger.Error("Failed to send health check request to agent %s: %v", agentID, err)
+		}
 		return
 	}
 
@@ -237,7 +241,11 @@ func (g *Gateway) triggerHealthCheckForService(svc *Service) {
 		}
 
 		if err := agent.SendMessage(msg); err != nil {
-			logger.Error("Failed to send health check to agent %s: %v", agent.ID, err)
+			if isClosedConnErr(err) {
+				logger.Debug("Skipped health check to reconnecting agent %s: %v", agent.ID, err)
+			} else {
+				logger.Error("Failed to send health check to agent %s: %v", agent.ID, err)
+			}
 		}
 	}
 }
