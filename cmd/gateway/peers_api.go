@@ -289,10 +289,15 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// If only dns_only was sent (no other fields changed), skip the main update query
-	isDNSOnlyUpdate := updateData.DNSOnly != nil &&
-		updateData.PeerName == "" && updateData.PeerType == "" &&
-		updateData.Endpoint == "" && len(updateData.AllowedIPs) == 0 &&
-		updateData.ExpiresAt == nil && !updateData.ClearExpiry
+	isDNSOnlyUpdate := services.IsDNSOnlyUpdate(services.PeerUpdateChangeSet{
+		DNSOnlySet:    updateData.DNSOnly != nil,
+		PeerName:      updateData.PeerName,
+		PeerType:      updateData.PeerType,
+		Endpoint:      updateData.Endpoint,
+		AllowedIPsLen: len(updateData.AllowedIPs),
+		ExpiresAtSet:  updateData.ExpiresAt != nil,
+		ClearExpiry:   updateData.ClearExpiry,
+	})
 	if isDNSOnlyUpdate {
 		err := repository.NewWireGuardSQL(db).SetPeerDNSOnly(r.Context(), peerID, *updateData.DNSOnly)
 		if err != nil {

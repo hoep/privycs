@@ -109,3 +109,28 @@ func derefStr(p *string) string {
 }
 
 func strPtr(s string) *string { return &s }
+
+func TestIsDNSOnlyUpdate(t *testing.T) {
+	base := PeerUpdateChangeSet{DNSOnlySet: true} // only dns_only -> true
+	cases := []struct {
+		name string
+		c    PeerUpdateChangeSet
+		want bool
+	}{
+		{"only dns_only -> true", base, true},
+		{"dns_only not set -> false", PeerUpdateChangeSet{}, false},
+		{"dns_only + peer_name -> false", PeerUpdateChangeSet{DNSOnlySet: true, PeerName: "x"}, false},
+		{"dns_only + peer_type -> false", PeerUpdateChangeSet{DNSOnlySet: true, PeerType: "laptop"}, false},
+		{"dns_only + endpoint -> false", PeerUpdateChangeSet{DNSOnlySet: true, Endpoint: "1.2.3.4:51820"}, false},
+		{"dns_only + allowed_ips -> false", PeerUpdateChangeSet{DNSOnlySet: true, AllowedIPsLen: 1}, false},
+		{"dns_only + expires_at -> false", PeerUpdateChangeSet{DNSOnlySet: true, ExpiresAtSet: true}, false},
+		{"dns_only + clear_expiry -> false", PeerUpdateChangeSet{DNSOnlySet: true, ClearExpiry: true}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := IsDNSOnlyUpdate(c.c); got != c.want {
+				t.Errorf("IsDNSOnlyUpdate(%+v) = %v, want %v", c.c, got, c.want)
+			}
+		})
+	}
+}

@@ -7,6 +7,31 @@ package services
 // ordering quirks (IPv4 prepended, IPv6 inserted directly after a freshly
 // prepended IPv4).
 
+// PeerUpdateChangeSet captures which mutable peer fields a partial update carries.
+// It is the typed input for IsDNSOnlyUpdate -- replacing a 7-condition inline
+// predicate so the dns_only-only fast-path detection is testable in isolation.
+type PeerUpdateChangeSet struct {
+	DNSOnlySet    bool // dns_only present in the request body
+	PeerName      string
+	PeerType      string
+	Endpoint      string
+	AllowedIPsLen int
+	ExpiresAtSet  bool // expires_at present in the request body
+	ClearExpiry   bool
+}
+
+// IsDNSOnlyUpdate reports whether a peer update changed ONLY dns_only (no other
+// mutable field set), so the handler can take the lightweight SetPeerDNSOnly
+// fast-path instead of the full metadata UPDATE. Byte-identical to the original
+// inline predicate: dns_only present AND name/type/endpoint empty AND no
+// allowed_ips AND no expires_at AND not clear-expiry.
+func IsDNSOnlyUpdate(c PeerUpdateChangeSet) bool {
+	return c.DNSOnlySet &&
+		c.PeerName == "" && c.PeerType == "" &&
+		c.Endpoint == "" && c.AllowedIPsLen == 0 &&
+		!c.ExpiresAtSet && !c.ClearExpiry
+}
+
 // ShouldBlockVPNExitRename reports whether a peer update must be rejected because
 // it attempts to rename a vpn_exit peer. vpn_exit peers require a full
 // namespace/config-file rename via the agent (PUT /api/v1/peers/{id}/rename), so
