@@ -1,5 +1,7 @@
 package services
 
+import "strings"
+
 // Field-level resolution helpers extracted from cmd/gateway's HandleUpdatePeer.
 // All pure: primitives in, primitives out. The DB load, the dns_only fast-path,
 // the metadata UPDATE, and the agent re-deploy stay in the handler. Behaviour is
@@ -30,6 +32,17 @@ func IsDNSOnlyUpdate(c PeerUpdateChangeSet) bool {
 		c.PeerName == "" && c.PeerType == "" &&
 		c.Endpoint == "" && c.AllowedIPsLen == 0 &&
 		!c.ExpiresAtSet && !c.ClearExpiry
+}
+
+// IsObfuscationOverrideClear reports whether a raw obfuscation_overrides payload
+// means "clear the override" (drop the column to SQL NULL so the peer re-inherits
+// the interface defaults) rather than "persist this override". A payload is a
+// clear when, after trimming surrounding whitespace, it is the JSON null literal,
+// the empty string, or the empty object. Byte-identical to the original inline
+// classification in HandleUpdatePeer; pins the three accepted "empty" spellings.
+func IsObfuscationOverrideClear(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	return trimmed == "null" || trimmed == "" || trimmed == "{}"
 }
 
 // ShouldBlockVPNExitRename reports whether a peer update must be rejected because

@@ -392,8 +392,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	// corrupting the .conf.
 	if updateData.ObfuscationOverrides != nil {
 		raw := []byte(*updateData.ObfuscationOverrides)
-		trimmed := strings.TrimSpace(string(raw))
-		isClear := trimmed == "null" || trimmed == "" || trimmed == "{}"
+		isClear := services.IsObfuscationOverrideClear(string(raw))
 		if isClear {
 			err := repository.NewWireGuardSQL(db).ClearPeerObfuscationOverrides(r.Context(), peerID)
 			if err != nil {

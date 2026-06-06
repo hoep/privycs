@@ -134,3 +134,27 @@ func TestIsDNSOnlyUpdate(t *testing.T) {
 		})
 	}
 }
+
+func TestIsObfuscationOverrideClear(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want bool
+	}{
+		{"json null -> clear", "null", true},
+		{"empty string -> clear", "", true},
+		{"empty object -> clear", "{}", true},
+		{"whitespace-wrapped null -> clear", "  null\n", true},
+		{"whitespace-wrapped empty object -> clear", " {} ", true},
+		{"real override object -> keep", `{"jc":12}`, false},
+		{"non-empty object with spaces -> keep", `  {"jc": 4, "jmin": 32}  `, false},
+		{"json null-ish literal nullx -> keep", "nullx", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := IsObfuscationOverrideClear(c.raw); got != c.want {
+				t.Errorf("IsObfuscationOverrideClear(%q) = %v, want %v", c.raw, got, c.want)
+			}
+		})
+	}
+}
