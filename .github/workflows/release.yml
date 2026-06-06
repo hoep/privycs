@@ -7,7 +7,15 @@ name: Create Release
 on:
   push:
     tags:
-      - 'v*' # Löst den Workflow bei Tags aus, die mit 'v' beginnen
+      # The dotted human tag (e.g. v0.9.1.5) is the SINGLE release trigger.
+      - 'v*'
+      # Never trigger on the +build-metadata variant (e.g. v0.9.1+5). That tag
+      # is a SemVer-compatible form this workflow derives internally for
+      # GoReleaser; the published GitHub Release is tagged with it. Pushing it
+      # (manually or by accident) would otherwise start a SECOND release run
+      # that collides with the already-published release and fails. Excluding
+      # it here makes the release flow trigger exactly once, on the dotted tag.
+      - '!v*+*'
 
 permissions:
   contents: write # Required for GoReleaser to create GitHub releases
