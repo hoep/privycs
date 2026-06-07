@@ -303,6 +303,8 @@
   .badge {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full;
     @apply text-xs font-medium;
+    /* Console: mono pill badges */
+    font-family: 'Fira Code', ui-monospace, monospace;
   }
 
   .badge-primary {
@@ -368,6 +370,8 @@
     @apply transition-all duration-300 ease-in-out;
     background-color: var(--ui-sidebar);
     border-right: 1px solid var(--ui-border);
+    /* Console: 2px teal top-accent */
+    border-top: 2px solid rgb(var(--color-primary-500));
   }
 
   /* Mobile sidebar positioning */
@@ -405,8 +409,35 @@
   }
 
   .sidebar-item.active {
-    background-color: var(--ui-sidebar-active);
-    @apply text-primary-500 border-l-4 border-primary-500;
+    /* Console: teal text + soft teal tint + glowing left rail (::before) */
+    background-color: rgba(0, 205, 171, 0.1);
+    @apply text-primary-500;
+    position: relative;
+  }
+
+  .sidebar-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 70%;
+    background: rgb(var(--color-primary-500));
+    border-radius: 0 2px 2px 0;
+    box-shadow: 0 0 8px rgba(0, 205, 171, 0.6);
+  }
+
+  /* Console: mono uppercase nav group headers (// OVERVIEW, // VPN, ...) */
+  .sidebar-group-header {
+    @apply px-3 pt-4 pb-1 text-xs font-medium uppercase select-none;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    letter-spacing: 0.12em;
+    color: var(--color-text-tertiary, rgb(113 132 138));
+  }
+
+  .sidebar-group-header .slash {
+    @apply text-primary-500;
   }
 
   /* Page heading styles */
