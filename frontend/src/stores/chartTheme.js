@@ -17,14 +17,32 @@ import { registerDynamicTheme } from '@/utils/echarts-theme'
 // Available chart themes with semantic color mappings
 // Each theme defines which of its 6 colors maps to semantic roles
 export const CHART_THEMES = {
-  // Original Privycs brand colors (default theme)
+  // Privycs (default) -- teal command-console accent scheme matching the
+  // marketing site CI. Teal-forward (no blue): primary drives the global
+  // --color-primary-* scale via applyPaletteToCssVars.
   privycs: {
     id: 'privycs',
     name: 'Privycs',
-    description: 'Original Privycs brand colors',
+    description: 'Teal command-console brand colors',
+    colors: ['#00cdab', '#16e0be', '#00a389', '#ffc107', '#ee423d', '#0f766e'],
+    semantic: {
+      primary: 0,    // #00cdab - Teal (--teal, main brand)
+      secondary: 1,  // #16e0be - Bright teal (--teal-2)
+      success: 2,    // #00a389 - Teal-green for success
+      error: 4,      // #ee423d - Red for errors
+      warning: 3,    // #ffc107 - Amber for warnings
+      info: 5        // #0f766e - Deep teal (--teal-deep) for info
+    }
+  },
+  // "Techy" -- the previous default (teal + blue accent mix). Renamed so the
+  // Privycs name now carries the all-teal command-console scheme.
+  techy: {
+    id: 'techy',
+    name: 'Techy',
+    description: 'Teal + blue accent mix (formerly Privycs)',
     colors: ['#00cdab', '#1f8efa', '#00a389', '#ffc107', '#ee423d', '#7bd9a5'],
     semantic: {
-      primary: 0,    // #00cdab - Teal (main Privycs brand)
+      primary: 0,    // #00cdab - Teal
       secondary: 1,  // #1f8efa - Blue (secondary accent)
       success: 2,    // #00a389 - Darker teal for success
       error: 4,      // #ee423d - Red for errors
