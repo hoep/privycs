@@ -91,8 +91,6 @@
           </div>
         </div>
       </div>
-      <div class="float-badge"><span class="dot"></span>kill switch · armed</div>
-      <div class="float-tag"><span class="teal">▍</span> on-demand · Public Wi-Fi</div>
     </div>
   </div></div>
 

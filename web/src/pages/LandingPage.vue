@@ -96,8 +96,6 @@
           </div>
         </div>
       </div>
-      <div class="float-badge"><span class="dot"></span>tunnel health · 99.98%</div>
-      <div class="float-tag"><span class="teal">▍</span> wg-keepalive · <span class="teal">25s</span></div>
     </div>
   </div>
   </div>
