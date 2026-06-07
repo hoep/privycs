@@ -4,7 +4,22 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.1.10 (2026-06-07) -- Current Release
+## v0.9.1.11 (2026-06-07) -- Current Release
+
+### Changed: centralized VPN protocol brand colors into theme tokens
+
+The management UI carried the four VPN protocol brand colors (WireGuard,
+OpenVPN, IPSec, AmneziaWG) hardcoded and duplicated across ~210 places --
+arbitrary Tailwind classes, inline SVG fills and inline styles -- each with its
+own light/dark pair. They are now defined once as `--color-proto-*` CSS
+variables (theme-aware light/dark), exposed as a `proto-*` Tailwind color family,
+with a small helper for chart/canvas consumers. Brand identity is unchanged; the
+colors now adapt to the active theme and changing one is a single edit. No
+functional changes.
+
+---
+
+## v0.9.1.10 (2026-06-07)
 
 ### Added: redesigned marketing site (landing, app, blog, docs)
 
