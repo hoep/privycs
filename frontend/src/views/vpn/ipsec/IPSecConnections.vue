@@ -49,8 +49,8 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 rounded-lg">
-                  <LockClosedIcon class="h-7 w-7 text-proto-ipsec-600 dark:text-proto-ipsec-400" />
+                <div class="p-2.5 bg-proto-ipsec-100-900/30 rounded-lg">
+                  <LockClosedIcon class="h-7 w-7 text-proto-ipsec-600-400" />
                 </div>
               </div>
             </div>
@@ -127,7 +127,7 @@
               @click="viewMode = 'table'"
               :class="[
                 viewMode === 'table'
-                  ? 'bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 text-proto-ipsec-700 dark:text-proto-ipsec-400'
+                  ? 'bg-proto-ipsec-100-900/30 text-proto-ipsec-700-400'
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
@@ -141,7 +141,7 @@
               @click="viewMode = 'cards'"
               :class="[
                 viewMode === 'cards'
-                  ? 'bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 text-proto-ipsec-700 dark:text-proto-ipsec-400'
+                  ? 'bg-proto-ipsec-100-900/30 text-proto-ipsec-700-400'
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
@@ -305,7 +305,7 @@
                   <div class="flex items-center justify-end space-x-2">
                     <router-link
                       :to="`/vpn/ipsec/connections/${conn.id}`"
-                      class="text-proto-ipsec-600 hover:text-proto-ipsec-900 dark:text-proto-ipsec-400 dark:hover:text-proto-ipsec-300"
+                      class="text-proto-ipsec-600 hover:text-proto-ipsec-900-400 dark:hover:text-proto-ipsec-300"
                       title="View Details"
                     >
                       <EyeIcon class="h-5 w-5" />
@@ -356,8 +356,8 @@
           <div class="p-6">
             <div class="flex items-start justify-between mb-4">
               <div class="flex items-center">
-                <div class="w-10 h-10 bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 rounded-lg flex items-center justify-center">
-                  <LockClosedIcon class="w-6 h-6 text-proto-ipsec-600 dark:text-proto-ipsec-400" />
+                <div class="w-10 h-10 bg-proto-ipsec-100-900/30 rounded-lg flex items-center justify-center">
+                  <LockClosedIcon class="w-6 h-6 text-proto-ipsec-600-400" />
                 </div>
                 <div class="ml-3">
                   <h3 class="text-lg font-semibold text-text">{{ conn.name }}</h3>
@@ -402,7 +402,7 @@
             <div class="mt-6 flex items-center justify-end border-t border-border pt-4 space-x-2">
               <router-link
                 :to="`/vpn/ipsec/connections/${conn.id}`"
-                class="inline-flex items-center rounded-md bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 px-2.5 py-1.5 text-xs font-medium text-proto-ipsec-700 dark:text-proto-ipsec-400 hover:bg-proto-ipsec-200"
+                class="inline-flex items-center rounded-md bg-proto-ipsec-100-900/30 px-2.5 py-1.5 text-xs font-medium text-proto-ipsec-700-400 hover:bg-proto-ipsec-200"
               >
                 <EyeIcon class="h-4 w-4 mr-1" />
                 Details

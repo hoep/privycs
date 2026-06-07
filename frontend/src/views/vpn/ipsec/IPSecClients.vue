@@ -944,8 +944,8 @@
                     class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
                   >
                     <div class="flex items-center space-x-3">
-                      <div class="w-10 h-10 rounded-lg bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 flex items-center justify-center">
-                        <svg class="w-6 h-6 text-proto-ipsec-600 dark:text-proto-ipsec-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      <div class="w-10 h-10 rounded-lg bg-proto-ipsec-100-900/30 flex items-center justify-center">
+                        <svg class="w-6 h-6 text-proto-ipsec-600-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                       </div>
                       <div class="text-left">
                         <p class="text-sm font-medium text-text">PKCS#12 Certificate</p>

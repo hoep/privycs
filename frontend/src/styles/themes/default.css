@@ -15,6 +15,15 @@
   --color-primary-900: 0 61 51;
   --color-primary-950: 0 41 34;
 
+  /* VPN protocol brand colors (single source of truth; light variants).
+     Dark variants live in the .dark block below, so referencing
+     var(--color-proto-*) needs no dark: utility. Consumed as the `proto-*`
+     Tailwind color family and via config/protocolColors.js (canvas/charts). */
+  --color-proto-wireguard: 136 23 26;   /* #88171a */
+  --color-proto-openvpn: 234 126 32;    /* #ea7e20 */
+  --color-proto-ipsec: 37 99 235;       /* #2563eb */
+  --color-proto-amneziawg: 99 102 241;  /* #6366f1 */
+
   /* Secondary Color: #1f8efa */
   --color-secondary-50: 236 247 255;
   --color-secondary-100: 217 239 255;
@@ -202,6 +211,12 @@
 
   --color-border: 75 85 99; /* gray-600 - matches --ui-border */
   --color-border-secondary: 55 65 81; /* gray-700 - matches --ui-border-light */
+
+  /* VPN protocol brand colors -- lighter/brighter variants for dark mode */
+  --color-proto-wireguard: 255 107 107; /* #ff6b6b */
+  --color-proto-openvpn: 255 169 77;    /* #ffa94d */
+  --color-proto-ipsec: 96 165 250;      /* #60a5fa */
+  --color-proto-amneziawg: 129 140 248; /* #818cf8 */
 }
 
 /* =================================================================

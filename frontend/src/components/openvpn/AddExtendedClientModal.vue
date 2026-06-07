@@ -26,8 +26,8 @@
           >
             <DialogPanel class="modal relative transform px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6 max-h-[90vh] overflow-y-auto">
               <div>
-                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EA7E20]/10">
-                  <svg class="h-6 w-6" viewBox="0 0 24 24" fill="#EA7E20">
+                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-proto-openvpn/10">
+                  <svg class="h-6 w-6 fill-proto-openvpn" viewBox="0 0 24 24" >
                     <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                   </svg>
                 </div>
@@ -46,16 +46,16 @@
               <form @submit.prevent="saveClient" class="mt-5 sm:mt-6">
                 <div class="space-y-4">
                   <!-- Template-First Mode: Select Template First -->
-                  <div v-if="isTemplateFirstMode && templates.length > 0" class="p-4 rounded-lg bg-[#EA7E20]/10 border border-[#EA7E20]/30">
-                    <label class="block text-sm font-medium text-[#EA7E20]">
+                  <div v-if="isTemplateFirstMode && templates.length > 0" class="p-4 rounded-lg bg-proto-openvpn/10 border border-proto-openvpn/30">
+                    <label class="block text-sm font-medium text-proto-openvpn">
                       Select Template <span class="text-error-500">*</span>
                     </label>
-                    <p class="text-xs text-[#EA7E20]/80 mb-3">Choose a template to auto-fill configuration</p>
+                    <p class="text-xs text-proto-openvpn/80 mb-3">Choose a template to auto-fill configuration</p>
                     <Menu as="div" class="relative">
-                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-2 ring-inset ring-[#EA7E20] focus:outline-none focus:ring-2 focus:ring-[#EA7E20] sm:text-sm">
+                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-2 ring-inset ring-proto-openvpn focus:outline-none focus:ring-2 focus:ring-proto-openvpn sm:text-sm">
                         <span class="block truncate">{{ selectedTemplate ? selectedTemplate.template_name : 'Select a template to start' }}</span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronDownIcon class="h-5 w-5 text-[#EA7E20]" />
+                          <ChevronDownIcon class="h-5 w-5 text-proto-openvpn" />
                         </span>
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
@@ -64,7 +64,7 @@
                             <button
                               type="button"
                               @click="applyTemplateAndExitFirstMode(template)"
-                              :class="[active ? 'bg-[#EA7E20] text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
+                              :class="[active ? 'bg-proto-openvpn text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
                             >
                               <span class="block truncate font-medium">{{ template.template_name }}</span>
                               <span class="block truncate text-xs" :class="active ? 'text-proto-openvpn-200' : 'text-text-secondary'">
@@ -81,7 +81,7 @@
                   <div v-else-if="isTemplateFirstMode && templates.length === 0" class="p-4 rounded-lg bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 text-center">
                     <p class="text-sm text-warning-700 dark:text-warning-300">No templates available</p>
                     <p class="text-xs text-warning-600 dark:text-warning-400 mt-1">Create a template first or continue with manual configuration</p>
-                    <button type="button" @click="isTemplateFirstMode = false" class="mt-2 text-xs text-[#EA7E20] hover:text-[#EA7E20]/80">
+                    <button type="button" @click="isTemplateFirstMode = false" class="mt-2 text-xs text-proto-openvpn hover:text-proto-openvpn/80">
                       Continue without template
                     </button>
                   </div>

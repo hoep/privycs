@@ -202,7 +202,7 @@
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="selectedProtocol = 'openvpn'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <svg class="mr-3 h-5 w-5" viewBox="0 0 24 24" fill="#EA7E20">
+                      <svg class="mr-3 h-5 w-5 fill-proto-openvpn" viewBox="0 0 24 24" >
                         <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                       </svg>
                       OpenVPN
@@ -323,7 +323,7 @@
               <tbody class="bg-surface divide-y divide-border">
                 <tr v-for="ca in paginatedCAs" :key="`${ca.protocol}-${ca.id}`" class="hover:bg-surface-hover transition-colors">
                   <td class="w-12 px-3 py-4 whitespace-nowrap text-center">
-                    <svg v-if="ca.protocol === 'openvpn'" class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#EA7E20">
+                    <svg v-if="ca.protocol === 'openvpn'" class="h-5 w-5 mx-auto fill-proto-openvpn" viewBox="0 0 24 24" >
                       <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                     </svg>
                     <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-info-500" />
@@ -497,7 +497,7 @@
               <tbody class="bg-surface divide-y divide-border">
                 <tr v-for="cert in paginatedCertificates" :key="`${cert.protocol}-${cert.id}`" class="hover:bg-surface-hover transition-colors">
                   <td class="w-12 px-3 py-4 whitespace-nowrap text-center">
-                    <svg v-if="cert.protocol === 'openvpn'" class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#EA7E20">
+                    <svg v-if="cert.protocol === 'openvpn'" class="h-5 w-5 mx-auto fill-proto-openvpn" viewBox="0 0 24 24" >
                       <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                     </svg>
                     <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-info-500" />
@@ -654,14 +654,14 @@
                         @click="caForm.protocol = 'openvpn'"
                         :class="[
                           caForm.protocol === 'openvpn'
-                            ? 'border-proto-openvpn-500 bg-proto-openvpn-50 dark:bg-proto-openvpn-900/20'
+                            ? 'border-proto-openvpn-500 bg-proto-openvpn-50-900/20'
                             : 'border-border hover:border-proto-openvpn-300 dark:hover:border-proto-openvpn-700',
                           'relative flex items-center justify-center p-4 rounded-lg border-2 transition-colors'
                         ]"
                       >
                         <div class="text-center">
-                          <div class="w-10 h-10 mx-auto mb-2 bg-proto-openvpn-100 dark:bg-proto-openvpn-900/30 rounded-lg flex items-center justify-center">
-                            <KeyIcon class="h-6 w-6 text-proto-openvpn-600 dark:text-proto-openvpn-400" />
+                          <div class="w-10 h-10 mx-auto mb-2 bg-proto-openvpn-100-900/30 rounded-lg flex items-center justify-center">
+                            <KeyIcon class="h-6 w-6 text-proto-openvpn-600-400" />
                           </div>
                           <span class="text-sm font-medium text-text">OpenVPN</span>
                         </div>
@@ -965,9 +965,9 @@
                   <div class="flex items-center space-x-3">
                     <div :class="[
                       'w-10 h-10 rounded-lg flex items-center justify-center',
-                      detailCA?.protocol === 'openvpn' ? 'bg-proto-openvpn-100 dark:bg-proto-openvpn-900/30' : 'bg-info-100 dark:bg-info-900/30'
+                      detailCA?.protocol === 'openvpn' ? 'bg-proto-openvpn-100-900/30' : 'bg-info-100 dark:bg-info-900/30'
                     ]">
-                      <svg v-if="detailCA?.protocol === 'openvpn'" class="w-6 h-6" viewBox="0 0 24 24" fill="#EA7E20">
+                      <svg v-if="detailCA?.protocol === 'openvpn'" class="w-6 h-6 fill-proto-openvpn" viewBox="0 0 24 24" >
                         <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                       </svg>
                       <StrongSwanIcon v-else class="w-6 h-6 text-info-600 dark:text-info-400" />

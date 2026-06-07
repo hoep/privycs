@@ -175,8 +175,8 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeExits }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 rounded-lg">
-                    <ArrowsRightLeftIcon class="h-7 w-7 text-proto-ipsec-600 dark:text-proto-ipsec-400" />
+                  <div class="p-2.5 bg-proto-ipsec-100-900/30 rounded-lg">
+                    <ArrowsRightLeftIcon class="h-7 w-7 text-proto-ipsec-600-400" />
                   </div>
                 </div>
               </div>
@@ -1855,8 +1855,8 @@ const getTemplateIcon = (tmpl) => {
 const protocolLogoColor = (protocol) => {
   switch (protocol) {
     case 'wireguard': return 'text-primary-600 dark:text-primary-400'
-    case 'openvpn': return 'text-proto-openvpn-600 dark:text-proto-openvpn-400'
-    case 'ipsec': return 'text-proto-ipsec-600 dark:text-proto-ipsec-400'
+    case 'openvpn': return 'text-proto-openvpn-600-400'
+    case 'ipsec': return 'text-proto-ipsec-600-400'
     default: return 'text-text-tertiary'
   }
 }
@@ -1864,8 +1864,8 @@ const protocolLogoColor = (protocol) => {
 const protocolBadgeClass = (protocol) => {
   switch (protocol) {
     case 'wireguard': return 'bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 ring-primary-200 dark:ring-primary-800'
-    case 'openvpn': return 'bg-proto-openvpn-50 dark:bg-proto-openvpn-900/20 text-proto-openvpn-700 dark:text-proto-openvpn-300 ring-proto-openvpn-200 dark:ring-proto-openvpn-800'
-    case 'ipsec': return 'bg-proto-ipsec-50 dark:bg-proto-ipsec-900/20 text-proto-ipsec-700 dark:text-proto-ipsec-300 ring-proto-ipsec-200 dark:ring-proto-ipsec-800'
+    case 'openvpn': return 'bg-proto-openvpn-50-900/20 text-proto-openvpn-700-300 ring-proto-openvpn-200-800'
+    case 'ipsec': return 'bg-proto-ipsec-50-900/20 text-proto-ipsec-700-300 ring-proto-ipsec-200-800'
     case 'default': return 'bg-surface-secondary dark:bg-surface-tertiary text-text-secondary ring-border'
     default: return 'bg-surface-secondary dark:bg-surface-tertiary text-text-secondary ring-border'
   }

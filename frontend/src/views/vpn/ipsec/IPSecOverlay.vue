@@ -37,7 +37,7 @@
             @click="activeTab = 'providers'"
             :class="[
               activeTab === 'providers'
-                ? 'border-proto-openvpn-500 text-proto-openvpn-600 dark:text-proto-openvpn-400'
+                ? 'border-proto-openvpn-500 text-proto-openvpn-600-400'
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border',
               'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm'
             ]"
@@ -48,7 +48,7 @@
             @click="activeTab = 'exits'"
             :class="[
               activeTab === 'exits'
-                ? 'border-proto-openvpn-500 text-proto-openvpn-600 dark:text-proto-openvpn-400'
+                ? 'border-proto-openvpn-500 text-proto-openvpn-600-400'
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border',
               'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm'
             ]"
@@ -59,7 +59,7 @@
             @click="activeTab = 'clients'"
             :class="[
               activeTab === 'clients'
-                ? 'border-proto-openvpn-500 text-proto-openvpn-600 dark:text-proto-openvpn-400'
+                ? 'border-proto-openvpn-500 text-proto-openvpn-600-400'
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border',
               'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm'
             ]"
@@ -81,8 +81,8 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ providers.length }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-proto-openvpn-100 dark:bg-proto-openvpn-900/30 rounded-lg">
-                    <BuildingOfficeIcon class="h-7 w-7 text-proto-openvpn-600 dark:text-proto-openvpn-400" />
+                  <div class="p-2.5 bg-proto-openvpn-100-900/30 rounded-lg">
+                    <BuildingOfficeIcon class="h-7 w-7 text-proto-openvpn-600-400" />
                   </div>
                 </div>
               </div>
@@ -117,8 +117,8 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exits.length }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 rounded-lg">
-                    <GlobeAltIcon class="h-7 w-7 text-proto-ipsec-600 dark:text-proto-ipsec-400" />
+                  <div class="p-2.5 bg-proto-ipsec-100-900/30 rounded-lg">
+                    <GlobeAltIcon class="h-7 w-7 text-proto-ipsec-600-400" />
                   </div>
                 </div>
               </div>
@@ -160,8 +160,8 @@
             <div v-for="provider in providers" :key="provider.id" class="p-6 hover:bg-surface-secondary transition-colors">
               <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-4">
-                  <div class="w-12 h-12 bg-proto-openvpn-100 dark:bg-proto-openvpn-900/30 rounded-lg flex items-center justify-center">
-                    <StrongSwanIcon class="w-6 h-6 text-proto-openvpn-600 dark:text-proto-openvpn-400" />
+                  <div class="w-12 h-12 bg-proto-openvpn-100-900/30 rounded-lg flex items-center justify-center">
+                    <StrongSwanIcon class="w-6 h-6 text-proto-openvpn-600-400" />
                   </div>
                   <div>
                     <h4 class="text-lg font-semibold text-text">{{ provider.name }}</h4>
@@ -386,8 +386,8 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ clientConnections.length }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 rounded-lg">
-                    <DevicePhoneMobileIcon class="h-7 w-7 text-proto-ipsec-600 dark:text-proto-ipsec-400" />
+                  <div class="p-2.5 bg-proto-ipsec-100-900/30 rounded-lg">
+                    <DevicePhoneMobileIcon class="h-7 w-7 text-proto-ipsec-600-400" />
                   </div>
                 </div>
               </div>
@@ -513,7 +513,7 @@
                       v-if="!conn.routing_assigned"
                       @click="assignRouting(conn)"
                       :disabled="!conn.selectedExitId"
-                      class="inline-flex items-center rounded-md bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 px-2.5 py-1.5 text-xs font-medium text-proto-ipsec-700 dark:text-proto-ipsec-400 hover:bg-proto-ipsec-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="inline-flex items-center rounded-md bg-proto-ipsec-100-900/30 px-2.5 py-1.5 text-xs font-medium text-proto-ipsec-700-400 hover:bg-proto-ipsec-200 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ArrowsRightLeftIcon class="h-4 w-4 mr-1" />
                       Route
@@ -584,7 +584,7 @@
                   <p class="text-xs font-medium text-text-secondary uppercase">Bypass Networks (Split Tunneling)</p>
                   <button
                     @click="showBypassInput(conn)"
-                    class="text-xs text-proto-ipsec-600 dark:text-proto-ipsec-400 hover:underline"
+                    class="text-xs text-proto-ipsec-600-400 hover:underline"
                   >
                     + Add Network
                   </button>
@@ -683,7 +683,7 @@
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-proto-openvpn-100 dark:bg-proto-openvpn-900/30">
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-proto-openvpn-100-900/30">
                     <BuildingOfficeIcon class="h-6 w-6 text-proto-openvpn-600" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
@@ -835,7 +835,7 @@
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30">
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-proto-ipsec-100-900/30">
                     <DevicePhoneMobileIcon class="h-6 w-6 text-proto-ipsec-600" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">

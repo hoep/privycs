@@ -168,7 +168,7 @@
                       <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
                       <span class="inline-flex items-center px-2 py-1 rounded-md bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 font-medium">3. TURN Relay</span>
                       <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
-                      <span class="inline-flex items-center px-2 py-1 rounded-md bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 text-proto-ipsec-700 dark:text-proto-ipsec-300 font-medium">4. TCP Tunnel</span>
+                      <span class="inline-flex items-center px-2 py-1 rounded-md bg-proto-ipsec-100-900/30 text-proto-ipsec-700-300 font-medium">4. TCP Tunnel</span>
                     </div>
                   </div>
                 </div>

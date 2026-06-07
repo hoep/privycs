@@ -21,7 +21,7 @@
   <!-- WireGuard official logo (dragon mark) -->
   <svg
     v-if="protocol === 'wireguard'"
-    :class="[sizeClass, color ? '' : 'fill-[#88171A] dark:fill-[#c43b3f]']"
+    :class="[sizeClass, color ? '' : 'fill-proto-wireguard dark:fill-[#c43b3f]']"
     viewBox="0 0 24 24"
     :fill="color || undefined"
     xmlns="http://www.w3.org/2000/svg"

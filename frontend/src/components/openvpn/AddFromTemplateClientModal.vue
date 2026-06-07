@@ -28,8 +28,8 @@
               <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-[#EA7E20]/10 flex items-center justify-center">
-                      <svg class="h-6 w-6" viewBox="0 0 24 24" fill="#EA7E20">
+                    <div class="w-10 h-10 rounded-full bg-proto-openvpn/10 flex items-center justify-center">
+                      <svg class="h-6 w-6 fill-proto-openvpn" viewBox="0 0 24 24" >
                         <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                       </svg>
                     </div>
@@ -71,12 +71,12 @@
                     v-for="template in templates"
                     :key="template.id"
                     @click="selectTemplate(template)"
-                    class="w-full p-4 rounded-lg border-2 border-border hover:border-[#EA7E20] hover:bg-[#EA7E20]/5 transition-all text-left group"
+                    class="w-full p-4 rounded-lg border-2 border-border hover:border-proto-openvpn hover:bg-proto-openvpn/5 transition-all text-left group"
                   >
                     <div class="flex items-start justify-between">
                       <div class="flex-1">
                         <div class="flex items-center gap-2">
-                          <span class="font-medium text-text group-hover:text-[#EA7E20]">{{ template.template_name }}</span>
+                          <span class="font-medium text-text group-hover:text-proto-openvpn">{{ template.template_name }}</span>
                           <span class="px-2 py-0.5 text-xs rounded-full" :class="template.tunnel_type === 'full' ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400' : 'bg-info-100 text-info-700 dark:bg-info-900/30 dark:text-info-400'">
                             {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
                           </span>
@@ -87,7 +87,7 @@
                           <span v-if="template.client_type">Type: {{ template.client_type }}</span>
                         </div>
                       </div>
-                      <ChevronRightIcon class="h-5 w-5 text-text-tertiary group-hover:text-[#EA7E20]" />
+                      <ChevronRightIcon class="h-5 w-5 text-text-tertiary group-hover:text-proto-openvpn" />
                     </div>
                   </button>
                 </div>
@@ -95,12 +95,12 @@
 
               <!-- Step 2: Client Creation Form -->
               <form v-else @submit.prevent="createClient" class="p-6 space-y-4">
-                <div class="flex items-center gap-2 mb-4 p-3 rounded-lg bg-[#EA7E20]/10 border border-[#EA7E20]/30">
-                  <DocumentDuplicateIcon class="h-5 w-5 text-[#EA7E20]" />
-                  <span class="text-sm text-[#EA7E20]">
+                <div class="flex items-center gap-2 mb-4 p-3 rounded-lg bg-proto-openvpn/10 border border-proto-openvpn/30">
+                  <DocumentDuplicateIcon class="h-5 w-5 text-proto-openvpn" />
+                  <span class="text-sm text-proto-openvpn">
                     Using template: <strong>{{ selectedTemplate.template_name }}</strong>
                   </span>
-                  <button type="button" @click="selectedTemplate = null" class="ml-auto text-xs text-[#EA7E20] hover:text-[#EA7E20]/80">
+                  <button type="button" @click="selectedTemplate = null" class="ml-auto text-xs text-proto-openvpn hover:text-proto-openvpn/80">
                     Change
                   </button>
                 </div>

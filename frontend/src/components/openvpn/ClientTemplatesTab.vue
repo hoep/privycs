@@ -550,9 +550,9 @@ const formatClientType = (type) => {
 const getClientTypeBadgeClass = (type) => {
   const classes = {
     'standard': 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary ring-border',
-    'site-to-site': 'bg-proto-ipsec-100 text-proto-ipsec-800 dark:bg-proto-ipsec-900/30 dark:text-proto-ipsec-400 ring-proto-ipsec-600/20',
+    'site-to-site': 'bg-proto-ipsec-100 text-proto-ipsec-800-900/30-400 ring-proto-ipsec-600/20',
     'mobile': 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400 ring-info-600/20',
-    'server': 'bg-proto-openvpn-100 text-proto-openvpn-800 dark:bg-proto-openvpn-900/30 dark:text-proto-openvpn-400 ring-proto-openvpn-600/20',
+    'server': 'bg-proto-openvpn-100 text-proto-openvpn-800-900/30-400 ring-proto-openvpn-600/20',
     'router': 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400 ring-error-600/20'
   }
   return classes[type] || classes['standard']

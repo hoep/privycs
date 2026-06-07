@@ -8,6 +8,13 @@ export default {
   theme: {
     extend: {
       colors: {
+        // VPN protocol brand colors (single source: --color-proto-* in
+        // default.css; light/dark variants flip automatically). Use as
+        // bg-proto-ipsec/10, text-proto-openvpn, ring-proto-wireguard, etc.
+        'proto-wireguard': 'rgba(var(--color-proto-wireguard) / <alpha-value>)',
+        'proto-openvpn': 'rgba(var(--color-proto-openvpn) / <alpha-value>)',
+        'proto-ipsec': 'rgba(var(--color-proto-ipsec) / <alpha-value>)',
+        'proto-amneziawg': 'rgba(var(--color-proto-amneziawg) / <alpha-value>)',
         // Dynamic theme colors using CSS custom properties
         primary: {
           50: 'rgba(var(--color-primary-50) / <alpha-value>)',
