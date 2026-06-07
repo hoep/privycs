@@ -26,6 +26,21 @@
     >
       <!-- Top Header -->
       <header class="app-header">
+        <!-- Console: mono status strip -->
+        <div v-if="!hideSidebar" class="console-strip">
+          <span class="cs-seg">
+            <span class="cs-dot" :class="securityAlertsCount > 0 ? 'warn' : 'ok'"></span>
+            server <span class="cs-sep">·</span> {{ systemStatus }}
+          </span>
+          <span class="cs-seg">
+            <span>{{ agentsOnline }}/{{ agentsTotal }} agents online</span>
+            <template v-if="gatewayLatency !== null">
+              <span class="cs-sep">·</span><span>gateway {{ gatewayLatency }}ms</span>
+            </template>
+            <span class="cs-sep">·</span>
+            <span class="cs-dot live"></span> live
+          </span>
+        </div>
         <div class="flex items-center justify-between h-16 px-4 lg:px-6">
           <!-- Left side - Mobile menu toggle and breadcrumbs -->
           <div class="flex items-center gap-4">
@@ -47,7 +62,7 @@
             <!-- Theme Toggle -->
             <button
               @click="toggleTheme"
-              class="p-2 rounded-md hover:bg-surface-secondary transition-colors"
+              class="ibtn p-2 rounded-md hover:bg-surface-secondary transition-colors"
               aria-label="Toggle theme"
             >
               <SunIcon v-if="isDark" class="h-5 w-5 text-text-secondary" />
@@ -58,7 +73,7 @@
             <router-link
               v-if="!hideSidebar"
               to="/alerts"
-              class="p-2 rounded-md hover:bg-surface-secondary transition-colors relative"
+              class="ibtn p-2 rounded-md hover:bg-surface-secondary transition-colors relative"
               aria-label="Security Alerts"
             >
               <BellIcon class="h-5 w-5 text-text-secondary" />
@@ -124,6 +139,30 @@ const authStore = useAuthStore()
 
 // Security alerts count
 const securityAlertsCount = ref(0)
+
+// Console status strip: live agent counts + gateway round-trip latency
+const agentsOnline = ref(0)
+const agentsTotal = ref(0)
+const gatewayLatency = ref<number | null>(null)
+let statusTimer: ReturnType<typeof setInterval> | null = null
+const systemStatus = computed(() =>
+  securityAlertsCount.value > 0
+    ? `${securityAlertsCount.value} active alert${securityAlertsCount.value === 1 ? '' : 's'}`
+    : 'all systems nominal'
+)
+const loadGatewayStatus = async () => {
+  if (!authStore.isAuthenticated) return
+  try {
+    const t0 = performance.now()
+    const servers = await apiRequest('/api/servers')
+    gatewayLatency.value = Math.max(1, Math.round(performance.now() - t0))
+    const list = Array.isArray(servers) ? servers : (servers?.servers || [])
+    agentsTotal.value = list.length
+    agentsOnline.value = list.filter((s: any) => s && (s.connected === true || s.status === 'online')).length
+  } catch (e) {
+    gatewayLatency.value = null
+  }
+}
 
 // Load security alerts count from API (last 1h across all agents)
 const loadSecurityAlertsCount = async () => {
@@ -221,9 +260,11 @@ onMounted(() => {
     }
   }
 
-  // Load security alerts count (admin only)
+  // Load security alerts count + console status strip (admin only)
   if (!hideSidebar.value) {
     loadSecurityAlertsCount()
+    loadGatewayStatus()
+    statusTimer = setInterval(loadGatewayStatus, 30000)
   }
 
   // Subscribe to WebSocket alert count updates
@@ -239,6 +280,10 @@ onMounted(() => {
     window.removeEventListener('keydown', handleEscape)
     if (unsubscribeAlertCount) {
       unsubscribeAlertCount()
+    }
+    if (statusTimer) {
+      clearInterval(statusTimer)
+      statusTimer = null
     }
   })
 })

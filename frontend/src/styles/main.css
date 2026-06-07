@@ -440,6 +440,60 @@
     @apply text-primary-500;
   }
 
+  /* Console: mono header status strip */
+  .console-strip {
+    @apply hidden md:flex items-center justify-between gap-3 px-4 lg:px-6 h-7 overflow-hidden;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    color: var(--color-text-tertiary, rgb(113 132 138));
+    background-color: var(--ui-sidebar);
+    border-bottom: 1px solid var(--ui-border);
+  }
+
+  .console-strip .cs-seg {
+    @apply inline-flex items-center gap-1.5 min-w-0;
+  }
+
+  .console-strip .cs-sep {
+    opacity: 0.5;
+  }
+
+  .console-strip .cs-dot {
+    @apply inline-block flex-shrink-0;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--color-text-tertiary, rgb(113 132 138));
+  }
+
+  .console-strip .cs-dot.ok {
+    background: rgb(var(--color-primary-500));
+  }
+
+  .console-strip .cs-dot.warn {
+    background: rgb(var(--color-warning-500));
+  }
+
+  .console-strip .cs-dot.live {
+    background: rgb(var(--color-primary-500));
+    animation: cs-pulse 2.4s infinite;
+  }
+
+  /* Console: header icon buttons */
+  .ibtn {
+    @apply inline-flex items-center justify-center rounded-lg transition-colors;
+    color: var(--color-text-secondary);
+    border: 1px solid transparent;
+  }
+
+  .ibtn:hover {
+    color: rgb(var(--color-primary-500));
+    border-color: var(--ui-border);
+    background-color: var(--ui-card-hover);
+  }
+
   /* Page heading styles */
   .page-heading {
     @apply pb-5 border-b border-border;
@@ -616,4 +670,11 @@
   .no-print {
     display: none !important;
   }
+}
+
+/* Console: live indicator pulse (outside @layer so the keyframes are global) */
+@keyframes cs-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(0, 205, 171, 0.5); }
+  70% { box-shadow: 0 0 0 6px rgba(0, 205, 171, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 205, 171, 0); }
 }
