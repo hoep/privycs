@@ -180,9 +180,9 @@
 
 <!-- blog -->
 <section class="blog" id="blog"><div class="wrap">
-  <div class="sec-head reveal"><div class="l"><span class="kicker"><span class="br">[</span> <span class="num">05</span> <span class="sl">//</span> FROM THE BLOG <span class="br">]</span></span><h2 class="sec-h2">Deep dives from the Privycs engineering blog.</h2><p class="sec-sub">100+ articles on protocols, routing, threat detection, clients and self-hosting.</p></div><div class="r">latest writing<br><span class="v">/blog</span></div></div>
+  <div class="sec-head reveal"><div class="l"><span class="kicker"><span class="br">[</span> <span class="num">05</span> <span class="sl">//</span> FROM THE BLOG <span class="br">]</span></span><h2 class="sec-h2">Deep dives from the Privycs engineering blog.</h2><p class="sec-sub">In-depth articles on protocols, routing, threat detection, clients and self-hosting.</p></div><div class="r">latest writing<br><span class="v">/blog</span></div></div>
   <div class="blog-grid reveal" id="blogGrid"></div>
-  <div class="blog-all"><a class="btn btn-ghost btn-lg" href="/blog">Read all 100+ articles →</a></div>
+  <div class="blog-all"><a class="btn btn-ghost btn-lg" href="/blog">Read all articles →</a></div>
 </div></section>
 
 <!-- deploy CTA -->

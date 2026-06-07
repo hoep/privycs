@@ -60,6 +60,7 @@ function toggleTheme(){ light.value = !light.value; try { localStorage.setItem(T
 function fmtDate(d){ try { return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) } catch(e){ return d } }
 onMounted(() => {
   try { if (localStorage.getItem(THEME_KEY) === 'light') light.value = true } catch(e){}
+  document.querySelectorAll('.pcx .reveal').forEach(el=>el.classList.add('in'))
   const grid=document.getElementById('grid'); const filters=document.getElementById('filters'); const countEl=document.getElementById('postCount')
   if(!grid) return
   const posts = Array.isArray(blogPosts) ? blogPosts.slice() : []
