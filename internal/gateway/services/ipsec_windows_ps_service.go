@@ -52,6 +52,54 @@ Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
 # ---------------------------------------------------------------------------
+# Step 0: Ensure we run in the target USER's context, not SYSTEM.
+# ---------------------------------------------------------------------------
+# When the privileged helper runs this script it runs as SYSTEM. A per-user
+# Add-VpnConnection (required -- AllUserConnection breaks machine-cert auth,
+# error 13806) would then land in SYSTEM's profile, invisible to the real user.
+# Fix: when running as SYSTEM with a known target user, re-launch this SAME
+# script as that interactive user (elevated) via a one-shot scheduled task, so
+# every step -- including the per-user VPN connection -- happens in the user's
+# profile. The target user must be a local admin (same requirement as the
+# manual double-click path, which self-elevates via RunAs). The re-launched run
+# is NOT SYSTEM, so it skips this block (no recursion). Manual runs are not
+# SYSTEM either, so they fall straight through unchanged.
+$isSystem = [System.Security.Principal.WindowsIdentity]::GetCurrent().IsSystem
+$targetUser = $env:PRIVYCS_TARGET_USER
+if (-not $targetUser -and $isSystem) {
+    try { $targetUser = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).UserName } catch {}
+}
+if ($isSystem -and $targetUser) {
+    Write-Host "Running as SYSTEM -- re-launching setup as user '$targetUser'..." -ForegroundColor Yellow
+    $relaunch = Join-Path $env:ProgramData ('privycs-vpn-setup-' + [guid]::NewGuid().ToString('N') + '.ps1')
+    Copy-Item -Path $PSCommandPath -Destination $relaunch -Force
+    $taskName = 'PrivycsVpnSetup_' + ($VPNName -replace '[^A-Za-z0-9_]', '_')
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File "' + $relaunch + '"')
+    $principal = New-ScheduledTaskPrincipal -UserId $targetUser -LogonType Interactive -RunLevel Highest
+    $rc = -1
+    try {
+        Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Force -ErrorAction Stop | Out-Null
+        Start-ScheduledTask -TaskName $taskName
+        Start-Sleep -Seconds 1
+        $deadline = (Get-Date).AddSeconds(120)
+        while (((Get-ScheduledTask -TaskName $taskName).State -eq 'Running') -and ((Get-Date) -lt $deadline)) {
+            Start-Sleep -Milliseconds 500
+        }
+        $rc = (Get-ScheduledTaskInfo -TaskName $taskName).LastTaskResult
+        Write-Host "User-context setup finished (exit code $rc)" -ForegroundColor $(if ($rc -eq 0) { 'Green' } else { 'Yellow' })
+    } catch {
+        Write-Host "Could not run setup as user '$targetUser': $_" -ForegroundColor Red
+        Write-Host "Falling back to SYSTEM-context setup (VPN may not be visible to the user)." -ForegroundColor Yellow
+    } finally {
+        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+        Remove-Item $relaunch -Force -ErrorAction SilentlyContinue
+    }
+    if ($rc -eq 0) { exit 0 }
+    # Relaunch failed -- fall through to a best-effort SYSTEM-context install.
+    Write-Host ""
+}
+
+# ---------------------------------------------------------------------------
 # Step 1: Import CA Certificate into Trusted Root Store
 # ---------------------------------------------------------------------------
 Write-Host "[1/4] Importing CA certificate..." -ForegroundColor Yellow

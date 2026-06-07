@@ -42,3 +42,35 @@ func TestGenerateWindowsPowerShellProfile_BypassSplitTunnel(t *testing.T) {
 		t.Errorf("IPv6 2000::/3 route expected (no IPv6 excludes)")
 	}
 }
+
+// The SYSTEM-context re-launch wrapper (a2) must be present: when the helper
+// runs the script as SYSTEM it re-runs itself as the interactive target user so
+// the per-user VPN connection lands in the user's profile, not SYSTEM's.
+func TestGenerateWindowsPowerShellProfile_RelaunchAsUserWrapper(t *testing.T) {
+	out, err := GenerateWindowsPowerShellProfile(MobileProfileParams{
+		ConnectionName: "Corp VPN", RemoteAddress: "vpn.example.com",
+		CACertBase64: "Q0E=", PKCS12Base64: "UDEy", PKCS12Password: "pw",
+	})
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	s := string(out)
+	for _, want := range []string{
+		"$env:PRIVYCS_TARGET_USER",   // target user passed by the client helper
+		"IsSystem",                   // SYSTEM-context detection
+		"New-ScheduledTaskPrincipal", // re-launch as the target user
+		"-LogonType Interactive",     // in the user's session
+		"$PSCommandPath",             // re-runs THIS script
+		"exit 0",                     // short-circuit after a successful user run
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("relaunch wrapper missing %q", want)
+		}
+	}
+	// The body must still be present (cert import + per-user connection).
+	for _, want := range []string{"LocalMachine", "Add-VpnConnection"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("script body missing %q after wrapper insertion", want)
+		}
+	}
+}
