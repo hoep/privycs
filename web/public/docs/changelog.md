@@ -4,7 +4,55 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.1.5 (2026-06-06) -- Current Release
+## v0.9.1.10 (2026-06-07) -- Current Release
+
+### Added: redesigned marketing site (landing, app, blog, docs)
+
+The public website was rebuilt around a dark "command-console" visual
+identity with an animated network-mesh hero, a live telemetry/agent
+console (server page) and an animated device mockup (app page), plus a
+light/dark toggle. The blog and documentation sections were restyled to
+match and gained real navigation (category-filtered blog index, the full
+documentation map with prev/next). Diagrams in the docs and blog now
+render natively in the Privycs CI via a tiny dependency-free renderer
+instead of the heavy Mermaid library, which bloated the bundle and
+errored on named diagram placeholders. Scrollbars across the site were
+made unobtrusive.
+
+### Added: "Privycs" / "Techy" theme rename; app fully themed dark/light
+
+The new teal command-console look is now the default **Privycs** theme --
+both the UI surface theme and the accent/chart palette. The previous
+default was renamed to **Techy**. The management app is fully tokenized
+and renders correctly in dark and light.
+
+### Added: TV / set-top device enrollment (RFC 8628 device-code flow)
+
+Devices without a usable browser (TVs, set-top boxes) can enroll by
+showing a short user code on screen and confirming it at a `/link` page
+in the app, using a scoped enrollment token.
+
+### Added: agent decommission and delete
+
+Agents can be decommissioned (retained for records, no longer managed by
+the gateway) and deleted -- deletion is refused while the agent still
+owns interfaces -- both from the server detail view.
+
+### Fixed: noisy agent reconnect-race write errors
+
+Benign "use of closed network connection" errors during the brief window
+when an agent reconnects are now suppressed/downgraded, and the
+underlying write race was closed.
+
+### Fixed: Windows IPSec setup ran in the wrong user context
+
+The Windows IPSec provisioning script now runs in the target user's
+context, so the VPN connection lands in the user's profile instead of
+the system account.
+
+---
+
+## v0.9.1.5 (2026-06-06)
 
 ### Changed: gateway service-layer refactoring (no functional changes)
 
