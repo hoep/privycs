@@ -19,13 +19,49 @@ import { apiRequest } from '@/config/api'
 
 export const UI_THEMES = {
   // ============================================================================
-  // Dark Mode Themes - Using Tailwind CSS Standard Gray Palette
+  // Dark Mode Themes
   // ============================================================================
-  'tailwind-dark': {
-    id: 'tailwind-dark',
+  // Privycs (default) -- the teal "command-console" CI shared with the
+  // marketing site (.pcx). Deep teal-tinted near-black surfaces; the teal
+  // accent comes from the primary-* scale in default.css (already #00cdab).
+  'privycs-dark': {
+    id: 'privycs-dark',
     name: 'Privycs Dark',
     mode: 'dark',
-    description: 'Default dark theme with balanced gray tones',
+    description: 'Default dark theme -- teal command-console CI',
+    colors: {
+      sidebar: '#0A1014',       // --ink-2
+      sidebarHover: '#121C24',  // --surface-2
+      sidebarActive: '#17242E', // --surface-3
+      content: '#070B0E',       // --ink (deepest page background)
+      header: '#0E161C',        // --surface
+      card: '#0E161C',          // --surface
+      cardHover: '#121C24',     // --surface-2
+      statCard: '#121C24',      // --surface-2
+      subcard: '#0A1014',       // --ink-2
+      modal: '#0E161C',         // --surface
+      modalOverlay: 'rgba(0, 0, 0, 0.78)',
+      input: '#121C24',         // --surface-2
+      inputFocus: '#17242E',    // --surface-3
+      border: '#1d2a31',        // teal-tinted subtle border (~ --line)
+      borderLight: '#16212a',
+      dropdown: '#0E161C',
+      tooltip: '#17242E',       // --surface-3
+      skeleton: '#17242E',
+      // Text colors -- web design --fg / --fg-2 / --fg-3
+      textPrimary: '#EAF1F3',
+      textSecondary: '#9DB2BD',
+      textTertiary: '#71848A',
+      textInverse: '#070B0E'
+    }
+  },
+  // "Techy" -- the previous default (balanced Tailwind gray). Renamed so the
+  // Privycs name now carries the teal command-console CI.
+  'tailwind-dark': {
+    id: 'tailwind-dark',
+    name: 'Techy Dark',
+    mode: 'dark',
+    description: 'Balanced gray tones (formerly the default)',
     colors: {
       sidebar: '#1f2937',      // gray-800
       sidebarHover: '#374151', // gray-700
@@ -366,11 +402,45 @@ export const UI_THEMES = {
   // ============================================================================
   // Light Mode Themes - Using Tailwind CSS Standard Gray Palette
   // ============================================================================
-  'tailwind-light': {
-    id: 'tailwind-light',
+  // Privycs (default light) -- clean white/teal-tint, matching the marketing
+  // site's .pcx.light. Teal accent again comes from the primary-* scale.
+  'privycs-light': {
+    id: 'privycs-light',
     name: 'Privycs Light',
     mode: 'light',
-    description: 'Default light theme with clean white tones',
+    description: 'Default light theme -- clean white/teal CI',
+    colors: {
+      sidebar: '#f2f7f6',       // --surface-2
+      sidebarHover: '#e7eeed',  // --surface-3
+      sidebarActive: '#dbe7e4',
+      content: '#f2f7f6',       // --surface-2 (page background)
+      header: '#ffffff',
+      card: '#ffffff',
+      cardHover: '#f2f7f6',
+      statCard: '#f2f7f6',
+      subcard: '#e7eeed',       // --surface-3
+      modal: '#ffffff',
+      modalOverlay: 'rgba(8, 25, 28, 0.45)',
+      input: '#ffffff',
+      inputFocus: '#f2f7f6',
+      border: '#d7e3e0',        // teal-tinted light border (~ --line light)
+      borderLight: '#e7eeed',
+      dropdown: '#ffffff',
+      tooltip: '#ffffff',
+      skeleton: '#e7eeed',
+      // Text colors -- web design light --fg / --fg-2 / --fg-3
+      textPrimary: '#08191C',
+      textSecondary: '#44585E',
+      textTertiary: '#5C7280',
+      textInverse: '#ffffff'
+    }
+  },
+  // "Techy" -- the previous light default (clean Tailwind white/gray).
+  'tailwind-light': {
+    id: 'tailwind-light',
+    name: 'Techy Light',
+    mode: 'light',
+    description: 'Clean white/gray tones (formerly the default)',
     colors: {
       sidebar: '#f3f4f6',      // gray-100
       sidebarHover: '#e5e7eb', // gray-200
@@ -820,8 +890,8 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
   const savedMode = localStorage.getItem(ACTIVE_MODE_KEY)
 
   // Separate theme IDs for dark and light mode
-  const darkThemeId = ref(savedDarkTheme && UI_THEMES[savedDarkTheme] ? savedDarkTheme : 'tailwind-dark')
-  const lightThemeId = ref(savedLightTheme && UI_THEMES[savedLightTheme] ? savedLightTheme : 'tailwind-light')
+  const darkThemeId = ref(savedDarkTheme && UI_THEMES[savedDarkTheme] ? savedDarkTheme : 'privycs-dark')
+  const lightThemeId = ref(savedLightTheme && UI_THEMES[savedLightTheme] ? savedLightTheme : 'privycs-light')
 
   // Current active mode (dark/light/system)
   const activeMode = ref(savedMode || 'dark')
@@ -870,14 +940,14 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
   const fontMonoValue = computed(() => getFontValue('mono', fontMonoId.value))
 
   // Active theme object
-  const activeTheme = computed(() => UI_THEMES[activeThemeId.value] || UI_THEMES['tailwind-dark'])
+  const activeTheme = computed(() => UI_THEMES[activeThemeId.value] || UI_THEMES['privycs-dark'])
 
   // Current mode (light/dark) - effective mode after system preference resolution
   const currentMode = computed(() => effectiveMode.value)
 
   // Effective colors (theme colors with custom overrides applied)
   const effectiveColors = computed(() => {
-    const baseColors = activeTheme.value?.colors || UI_THEMES['tailwind-dark'].colors
+    const baseColors = activeTheme.value?.colors || UI_THEMES['privycs-dark'].colors
     return { ...baseColors, ...customColors.value }
   })
 
