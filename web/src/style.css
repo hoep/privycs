@@ -480,3 +480,11 @@
 .dark .mermaid-rendered text.actor {
   fill: #ffffff !important;
 }
+
+/* Subtle, unobtrusive scrollbars (dark/teal CI) — thin, transparent track,
+   muted neutral thumb that reads on both dark and light, teal on hover. */
+* { scrollbar-width: thin; scrollbar-color: rgba(120,140,150,.32) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(120,140,150,.28); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0,205,171,.5); background-clip: content-box; }
