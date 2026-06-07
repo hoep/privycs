@@ -148,7 +148,9 @@ import {
 // State
 const activities = ref([])
 const isLoading = ref(false)
-const selectedRange = ref('1h')
+// Default to 24h: the 1h window is usually sparse on idle systems, which made
+// the card look empty. 24h shows recent real activity; user can narrow to 1h.
+const selectedRange = ref('24h')
 
 const timeRanges = [
   { label: '1h', value: '1h' },
