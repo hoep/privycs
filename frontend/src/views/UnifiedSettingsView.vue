@@ -1,19 +1,12 @@
 <template>
   <div :class="isEmbedded ? '' : 'min-h-screen bg-background'">
     <!-- Header - only show if not embedded -->
-    <div v-if="!isEmbedded" class="border-b border-border bg-surface">
-      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div class="py-6">
-          <div class="md:flex md:items-center md:justify-between">
-            <div class="min-w-0 flex-1">
-              <h1 class="text-2xl font-bold leading-7 text-text sm:truncate sm:text-3xl">
-                Settings
-              </h1>
-              <p class="mt-1 text-sm text-text-secondary">
-                Configure SSL, system configuration (including database and network) and notifications
-              </p>
-            </div>
-          </div>
+    <div v-if="!isEmbedded" class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 pb-2">
+      <div class="phead">
+        <div>
+          <span class="k">[ SYSTEM · SETTINGS ]</span>
+          <h1>Settings</h1>
+          <p class="sub">Configure SSL, system configuration (including database and network) and notifications</p>
         </div>
       </div>
     </div>
