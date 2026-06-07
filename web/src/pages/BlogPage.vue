@@ -58,57 +58,41 @@ const MOON = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-
 const THEME_KEY = 'privycs-theme-srv'
 function toggleTheme(){ light.value = !light.value; try { localStorage.setItem(THEME_KEY, light.value ? 'light':'dark') } catch(e){} }
 function fmtDate(d){ try { return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) } catch(e){ return d } }
-
 onMounted(() => {
   try { if (localStorage.getItem(THEME_KEY) === 'light') light.value = true } catch(e){}
-
-  const grid = document.getElementById('grid')
-  const filters = document.getElementById('filters')
-  const countEl = document.getElementById('postCount')
-  if (!grid) return
-
+  const grid=document.getElementById('grid'); const filters=document.getElementById('filters'); const countEl=document.getElementById('postCount')
+  if(!grid) return
   const posts = Array.isArray(blogPosts) ? blogPosts.slice() : []
-  if (countEl) countEl.textContent = String(posts.length)
-
-  const cats = {}
-  posts.forEach(p => { if (p.category) cats[p.category] = (cats[p.category] || 0) + 1 })
-  const catList = ['All', ...Object.keys(cats).sort()]
-  let active = 'All'
-
+  if(countEl) countEl.textContent = String(posts.length)
+  const cats={}; posts.forEach(p=>{ if(p.category) cats[p.category]=(cats[p.category]||0)+1 })
+  const catList=['All', ...Object.keys(cats).sort()]; let active='All'
   function renderCards(){
-    grid.innerHTML = ''
-    const shown = posts.filter(p => active === 'All' || p.category === active)
-    if (!shown.length){
-      const e = document.createElement('div'); e.className = 'empty'
-      e.textContent = 'No articles in this category yet.'; grid.appendChild(e); return
-    }
-    shown.forEach(p => {
-      const a = document.createElement('a')
-      a.className = 'card reveal in'; a.href = '/blog/' + p.slug
-      const meta = document.createElement('div'); meta.className = 'meta'
-      const cat = document.createElement('span'); cat.className = 'cat'; cat.textContent = p.category || ''; meta.appendChild(cat)
-      if (p.readTime){ const rt = document.createElement('span'); rt.textContent = p.readTime; meta.appendChild(rt) }
-      const dt = document.createElement('span'); dt.className = 'date'; dt.textContent = fmtDate(p.date); meta.appendChild(dt)
+    grid.innerHTML=''
+    const shown=posts.filter(p=>active==='All'||p.category===active)
+    if(!shown.length){ const e=document.createElement('div'); e.className='empty'; e.textContent='No articles in this category yet.'; grid.appendChild(e); return }
+    shown.forEach(p=>{
+      const a=document.createElement('a'); a.className='card reveal in'; a.href='/blog/'+p.slug
+      const meta=document.createElement('div'); meta.className='meta'
+      const cat=document.createElement('span'); cat.className='cat'; cat.textContent=p.category||''; meta.appendChild(cat)
+      if(p.readTime){ const rt=document.createElement('span'); rt.textContent=p.readTime; meta.appendChild(rt) }
+      const dt=document.createElement('span'); dt.className='date'; dt.textContent=fmtDate(p.date); meta.appendChild(dt)
       a.appendChild(meta)
-      const h = document.createElement('h3'); h.textContent = p.title || ''; a.appendChild(h)
-      const ex = document.createElement('p'); ex.textContent = p.excerpt || ''; a.appendChild(ex)
-      const more = document.createElement('span'); more.className = 'more'; more.textContent = 'Read article →'; a.appendChild(more)
+      const h=document.createElement('h3'); h.textContent=p.title||''; a.appendChild(h)
+      const ex=document.createElement('p'); ex.textContent=p.excerpt||''; a.appendChild(ex)
+      const more=document.createElement('span'); more.className='more'; more.textContent='Read article \u2192'; a.appendChild(more)
       grid.appendChild(a)
     })
   }
-
   function renderFilters(){
-    if (!filters) return
-    filters.innerHTML = ''
-    catList.forEach(c => {
-      const b = document.createElement('button')
-      b.className = 'chip' + (c === active ? ' on' : ''); b.type = 'button'; b.textContent = c
-      if (c !== 'All' && cats[c]){ const ct = document.createElement('span'); ct.className = 'ct'; ct.textContent = cats[c]; b.appendChild(ct) }
-      b.addEventListener('click', () => { active = c; renderFilters(); renderCards() })
+    if(!filters) return
+    filters.innerHTML=''
+    catList.forEach(c=>{
+      const b=document.createElement('button'); b.type='button'; b.className='chip'+(c===active?' on':''); b.textContent=c
+      if(c!=='All'&&cats[c]){ const ct=document.createElement('span'); ct.className='ct'; ct.textContent=cats[c]; b.appendChild(ct) }
+      b.addEventListener('click',()=>{ active=c; renderFilters(); renderCards() })
       filters.appendChild(b)
     })
   }
-
   renderFilters(); renderCards()
 });
 </script>
