@@ -78,8 +78,10 @@ onMounted(() => {
 
 <template>
   <div class="min-h-screen bg-background text-text">
-    <!-- Top Header (only on docs pages) -->
-    <header v-if="isDocsPage" class="fixed top-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-sm border-b border-border h-14">
+    <!-- Old docs top header — disabled: the redesigned DocsView (.pcx) now
+         ships its own sticky nav + sidebar, so this Tailwind header would
+         double up on /docs. Kept gated for reference. -->
+    <header v-if="false" class="fixed top-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-sm border-b border-border h-14">
       <div class="flex items-center justify-between h-full px-4 lg:px-6">
         <div class="flex items-center gap-3">
           <button
@@ -163,7 +165,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <div :class="isDocsPage ? 'pt-14' : ''">
+    <div>
       <router-view
         :mobile-menu-open="mobileMenuOpen"
         :is-dark="isDark"

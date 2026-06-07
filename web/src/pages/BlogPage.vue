@@ -51,16 +51,65 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
+import { blogPosts } from '../docs-blog.js'
 const light = ref(false)
 const SUN = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='4'/><path d='M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.3 11.3l1.4 1.4M2 12h2m16 0h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4'/></svg>"
 const MOON = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z'/></svg>"
 const THEME_KEY = 'privycs-theme-srv'
 function toggleTheme(){ light.value = !light.value; try { localStorage.setItem(THEME_KEY, light.value ? 'light':'dark') } catch(e){} }
+function fmtDate(d){ try { return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) } catch(e){ return d } }
+
 onMounted(() => {
   try { if (localStorage.getItem(THEME_KEY) === 'light') light.value = true } catch(e){}
-  ;(function(){
 
-  })();
+  const grid = document.getElementById('grid')
+  const filters = document.getElementById('filters')
+  const countEl = document.getElementById('postCount')
+  if (!grid) return
+
+  const posts = Array.isArray(blogPosts) ? blogPosts.slice() : []
+  if (countEl) countEl.textContent = String(posts.length)
+
+  const cats = {}
+  posts.forEach(p => { if (p.category) cats[p.category] = (cats[p.category] || 0) + 1 })
+  const catList = ['All', ...Object.keys(cats).sort()]
+  let active = 'All'
+
+  function renderCards(){
+    grid.innerHTML = ''
+    const shown = posts.filter(p => active === 'All' || p.category === active)
+    if (!shown.length){
+      const e = document.createElement('div'); e.className = 'empty'
+      e.textContent = 'No articles in this category yet.'; grid.appendChild(e); return
+    }
+    shown.forEach(p => {
+      const a = document.createElement('a')
+      a.className = 'card reveal in'; a.href = '/blog/' + p.slug
+      const meta = document.createElement('div'); meta.className = 'meta'
+      const cat = document.createElement('span'); cat.className = 'cat'; cat.textContent = p.category || ''; meta.appendChild(cat)
+      if (p.readTime){ const rt = document.createElement('span'); rt.textContent = p.readTime; meta.appendChild(rt) }
+      const dt = document.createElement('span'); dt.className = 'date'; dt.textContent = fmtDate(p.date); meta.appendChild(dt)
+      a.appendChild(meta)
+      const h = document.createElement('h3'); h.textContent = p.title || ''; a.appendChild(h)
+      const ex = document.createElement('p'); ex.textContent = p.excerpt || ''; a.appendChild(ex)
+      const more = document.createElement('span'); more.className = 'more'; more.textContent = 'Read article →'; a.appendChild(more)
+      grid.appendChild(a)
+    })
+  }
+
+  function renderFilters(){
+    if (!filters) return
+    filters.innerHTML = ''
+    catList.forEach(c => {
+      const b = document.createElement('button')
+      b.className = 'chip' + (c === active ? ' on' : ''); b.type = 'button'; b.textContent = c
+      if (c !== 'All' && cats[c]){ const ct = document.createElement('span'); ct.className = 'ct'; ct.textContent = cats[c]; b.appendChild(ct) }
+      b.addEventListener('click', () => { active = c; renderFilters(); renderCards() })
+      filters.appendChild(b)
+    })
+  }
+
+  renderFilters(); renderCards()
 });
 </script>
 
