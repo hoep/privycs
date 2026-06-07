@@ -1,64 +1,42 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
-    <!-- Modern Clean Header -->
-    <div class="bg-surface border-b border-border">
-      <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                <ServerIcon class="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 class="text-2xl font-semibold text-text">
-                  Site Management
-                </h1>
-                <p class="text-sm text-text-secondary">
-                  Manage your VPN sites and their configurations
-                </p>
-              </div>
-            </div>
-          </div>
-          <div class="flex items-center space-x-3">
-            <!-- Bulk Binary Update -->
-            <button
-              v-if="hasOutdatedAgents"
-              @click="triggerBulkUpdate"
-              class="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors"
-            >
-              <ArrowPathIcon class="w-3.5 h-3.5" />
-              <span>Update All Agents</span>
-            </button>
-            <!-- Mass Delete Indicator -->
-            <MassDeleteIndicator />
-            <div class="flex items-center space-x-2 text-sm text-text-tertiary">
-              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
-              <span>Live</span>
-            </div>
-          </div>
+  <div class="min-h-screen">
+    <!-- Page header (Console .phead) -->
+    <div class="max-w-7xl mx-auto px-6 pt-8 pb-2">
+      <div class="phead">
+        <div>
+          <span class="k">[ SITE MANAGEMENT ]</span>
+          <h1>Site Management</h1>
+          <p class="sub">Manage your VPN sites and their configurations</p>
         </div>
-
-        <!-- Tabs -->
-        <div class="mt-6">
-          <nav class="flex space-x-8">
-            <button
-              v-for="tab in siteTabs"
-              :key="tab.id"
-              @click="activeTab = tab.id"
-              :class="[
-                activeTab === tab.id
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
-                  : 'text-text-tertiary hover:text-text-secondary',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === tab.id && 'bg-primary-50 dark:bg-primary-900/20'
-              ]"
-            >
-              <component :is="tab.icon" class="h-4 w-4" />
-              <span>{{ tab.name }}</span>
-            </button>
-          </nav>
+        <div class="phact" style="align-items:center">
+          <!-- Bulk Binary Update -->
+          <button
+            v-if="hasOutdatedAgents"
+            @click="triggerBulkUpdate"
+            class="btn btn-primary text-sm"
+          >
+            <ArrowPathIcon class="w-3.5 h-3.5" />
+            <span>Update All Agents</span>
+          </button>
+          <!-- Mass Delete Indicator -->
+          <MassDeleteIndicator />
+          <span class="pill on"><span class="pdot"></span>Live</span>
         </div>
       </div>
+
+      <!-- Tabs (Console .tabs) -->
+      <nav class="tabs">
+        <button
+          v-for="tab in siteTabs"
+          :key="tab.id"
+          @click="activeTab = tab.id"
+          class="tab"
+          :class="{ active: activeTab === tab.id }"
+        >
+          <component :is="tab.icon" class="h-4 w-4" />
+          <span>{{ tab.name }}</span>
+        </button>
+      </nav>
     </div>
 
     <div class="max-w-7xl mx-auto px-6 py-8">
