@@ -1,30 +1,19 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
-    <!-- Header -->
-    <div class="bg-surface border-b border-border">
-      <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                <UserGroupIcon class="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 class="text-2xl font-semibold text-text">
-                  Users
-                </h1>
-                <p class="text-sm text-text-secondary">
-                  Manage user accounts, roles and permissions
-                </p>
-              </div>
-            </div>
-          </div>
-          <div class="flex items-center space-x-3">
+  <div class="min-h-screen">
+    <!-- Page header (Console .phead) -->
+    <div class="max-w-7xl mx-auto px-6 pt-8 pb-2">
+      <div class="phead">
+        <div>
+          <span class="k">[ ACCESS · USERS ]</span>
+          <h1>Users</h1>
+          <p class="sub">Manage user accounts, roles and permissions</p>
+        </div>
+        <div class="phact" style="align-items:center">
             <button
               v-if="activeTab === 'users'"
               @click="showAddUserModal = true"
               type="button"
-              class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
+              class="btn btn-primary text-sm"
             >
               <PlusIcon class="h-5 w-5 mr-2" />
               Add user
@@ -33,7 +22,7 @@
               v-if="activeTab === 'groups'"
               @click="showAddGroupModal = true"
               type="button"
-              class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
+              class="btn btn-primary text-sm"
             >
               <PlusIcon class="h-5 w-5 mr-2" />
               Create Group
@@ -41,64 +30,37 @@
           </div>
         </div>
 
-        <!-- Tabs -->
-        <div class="mt-6">
-          <nav class="flex space-x-8">
+        <!-- Tabs (Console .tabs) -->
+      <nav class="tabs">
             <button
               @click="activeTab = 'users'"
-              :class="[
-                activeTab === 'users'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'users' && 'bg-primary-50 dark:bg-primary-900/20'
-              ]"
+              class="tab" :class="{ active: activeTab === 'users' }"
             >
               <UsersIcon class="h-4 w-4" />
               <span>Users</span>
             </button>
             <button
               @click="activeTab = 'ldap'"
-              :class="[
-                activeTab === 'ldap'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'ldap' && 'bg-primary-50 dark:bg-primary-900/20'
-              ]"
+              class="tab" :class="{ active: activeTab === 'ldap' }"
             >
               <Square3Stack3DIcon class="h-4 w-4" />
               <span>AD/LDAP</span>
             </button>
             <button
               @click="activeTab = 'groups'"
-              :class="[
-                activeTab === 'groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'groups' && 'bg-primary-50 dark:bg-primary-900/20'
-              ]"
+              class="tab" :class="{ active: activeTab === 'groups' }"
             >
               <UserGroupIcon class="h-4 w-4" />
               <span>User Groups</span>
             </button>
             <button
               @click="activeTab = 'devices'; fetchDevices()"
-              :class="[
-                activeTab === 'devices'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'devices' && 'bg-primary-50 dark:bg-primary-900/20'
-              ]"
+              class="tab" :class="{ active: activeTab === 'devices' }"
             >
               <DevicePhoneMobileIcon class="h-4 w-4" />
               <span>Devices</span>
             </button>
-          </nav>
-        </div>
-      </div>
+      </nav>
     </div>
 
     <!-- Content -->
