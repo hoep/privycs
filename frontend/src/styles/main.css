@@ -4,6 +4,9 @@
 /* Import default theme first */
 @import './themes/default.css';
 
+/* Console admin-kit component recipes (.phead, .qa, .stat, .tabs, .tbl, ...) */
+@import './console-kit.css';
+
 /* Import Tailwind directives */
 @tailwind base;
 @tailwind components;
