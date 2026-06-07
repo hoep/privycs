@@ -173,10 +173,10 @@ onMounted(() => {
     </div>
 
     <!-- Site-wide footer — Legal Notice / Privacy Policy + GitHub,
-         reachable from every page. The redesigned landing (/) and app (/app)
-         pages ship their own footer, so the global one is gated off there to
-         avoid a duplicate. -->
-    <SiteFooter v-if="!isLandingPage && !$route.path.startsWith('/app')" />
+         reachable from every page. The redesigned landing (/), app (/app) and
+         blog (/blog) pages ship their own footer, so the global one is gated
+         off there to avoid a duplicate. /docs keeps it (no own footer). -->
+    <SiteFooter v-if="!isLandingPage && !$route.path.startsWith('/app') && !$route.path.startsWith('/blog')" />
 
     <!-- Cookie Consent Banner -->
     <Transition
