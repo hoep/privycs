@@ -4,7 +4,37 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.2.1 (2026-06-08) -- Current Release
+## v0.9.3.1 (2026-06-08) -- Current Release
+
+### Added: IPv6 dual-stack VPN tunneling
+
+VPN clients can now tunnel IPv6 alongside IPv4. The change is additive -- v4-only
+interfaces and older clients keep receiving byte-identical v4 configs; IPv6 only
+appears once an interface is configured with a v6 prefix/pool.
+
+- **WireGuard / AmneziaWG** (the missing piece): the peer allocator now also
+  allocates a v6 host address from the interface's IPv6 prefix and the client
+  config carries a dual-stack `peer_address` plus `::/0` in `allowed_ips`. The
+  server interface brings up its v6 address (wg-quick), enables v6 forwarding and
+  NAT66. The endpoint-route IP falls back to IPv6 for v6-only/AAAA endpoints.
+- **IPSec (strongSwan)**: the gateway feeds a v6 virtual-IP pool (from the
+  configured pool or auto-derived) and the tunnel offers v6 traffic selectors
+  (`::/0`) and assigns a v6 virtual IP; v6 bypass CIDRs are honored.
+- **OpenVPN**: dual-stack server + per-client v6 address, `route-ipv6 ::/0` and
+  `redirect-gateway ipv6` for full-tunnel.
+
+To enable, configure an interface with a v6 prefix/pool and publish an AAAA
+record on the endpoint hostname. No schema migration required.
+
+### Changed: admin Console reskin polish
+
+The admin login page now carries the brand panel's teal gradient across the form
+side instead of a flat dark-blue block, and protocol brand logos render in their
+fixed official colors in both light and dark.
+
+---
+
+## v0.9.2.1 (2026-06-08)
 
 ### Changed: admin console reskin
 
