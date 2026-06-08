@@ -35,7 +35,7 @@ func BuildWireGuardClientConfig(userID, userEmail, generatedAt string, config Wi
 	sb.WriteString(fmt.Sprintf("# Allocated IP: %s\n", config.Address))
 	sb.WriteString(fmt.Sprintf("# Generated: %s\n", generatedAt))
 	sb.WriteString(fmt.Sprintf("PrivateKey = %s\n", config.PrivateKeyPlaceholder))
-	sb.WriteString(fmt.Sprintf("Address = %s/32\n", config.Address))
+	sb.WriteString(fmt.Sprintf("Address = %s\n", renderWGAddressMasks(config.Address)))
 	sb.WriteString(fmt.Sprintf("DNS = %s\n\n", config.DNS))
 
 	sb.WriteString("[Peer]\n")
@@ -54,4 +54,29 @@ func BuildWireGuardClientConfig(userID, userEmail, generatedAt string, config Wi
 	}
 
 	return sb.String()
+}
+
+// renderWGAddressMasks renders a WireGuard [Interface] Address value, adding the
+// correct host mask per comma-separated entry: /32 for IPv4, /128 for IPv6, and
+// leaving entries that already carry a mask untouched. A single bare IPv4 input
+// yields "<ip>/32" exactly as before, so existing v4-only behavior (and the
+// pinned tests) are unchanged; dual-stack inputs render both families correctly.
+func renderWGAddressMasks(addr string) string {
+	parts := strings.Split(addr, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		switch {
+		case strings.Contains(p, "/"):
+			out = append(out, p)
+		case strings.Contains(p, ":"):
+			out = append(out, p+"/128")
+		default:
+			out = append(out, p+"/32")
+		}
+	}
+	return strings.Join(out, ", ")
 }
