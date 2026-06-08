@@ -206,8 +206,8 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 /* RIGHT form -- carry the brand-pane's teal across, fading to the server-app
    content bg (var(--ui-content)) so it reads as one continuous surface instead
    of a flat dark-blue block. */
-.pcx-auth .form-pane{position:relative;display:flex;align-items:center;justify-content:center;padding:40px;background:radial-gradient(115% 85% at 10% 0%,rgba(0,205,171,.08),transparent 56%),radial-gradient(95% 75% at 98% 100%,rgba(15,118,110,.10),transparent 60%),var(--ui-content)}
-.pcx-auth:not(.dark) .form-pane{background:radial-gradient(115% 85% at 10% 0%,rgba(0,205,171,.06),transparent 56%),var(--ui-content)}
+.pcx-auth .form-pane{position:relative;display:flex;align-items:center;justify-content:center;padding:40px;background:radial-gradient(120% 90% at 6% 18%,rgba(0,205,171,.13),transparent 55%),radial-gradient(95% 85% at 0% 100%,rgba(15,118,110,.16),transparent 60%),linear-gradient(150deg,#0A1117,#070B0E 75%)}
+.pcx-auth:not(.dark) .form-pane{background:radial-gradient(120% 90% at 6% 18%,rgba(0,205,171,.12),transparent 55%),linear-gradient(150deg,#f2f8f7,#e8efed)}
 .pcx-auth .card{width:100%;max-width:400px;background:transparent;border:0;box-shadow:none;border-radius:0;padding:0;transform:none}
 .pcx-auth .lead-k{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);display:flex;align-items:center;gap:8px;margin-bottom:14px}
 .pcx-auth .lead-k .ln{flex:1;height:1px;background:var(--line)}
