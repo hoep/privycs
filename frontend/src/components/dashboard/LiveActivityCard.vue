@@ -239,9 +239,7 @@ const loadActivity = async () => {
         // FILTER 1: Remove Suricata alert events (suricata_alert, suricata_alert_banned)
         // and threat-blocked events — those live in the Security Events
         // card (Active Blocklist) so each event has exactly one home.
-        if (event.event_type === 'suricata_alert' ||
-            event.event_type === 'suricata_alert_banned' ||
-            event.event_type === 'suricata_threat_blocked') {
+        if (event.event_type === 'suricata_threat_blocked') {
           return false
         }
 
@@ -361,9 +359,7 @@ const handleSystemActivityUpdate = (data) => {
   // Threat-blocked events live exclusively in the Security Events card
   // (Active Blocklist). Without this WebSocket-side filter, real-time
   // emits would bypass the DB-load filter and leak into Live Activity.
-  if (data.event_type === 'suricata_threat_blocked' ||
-      data.event_type === 'suricata_alert' ||
-      data.event_type === 'suricata_alert_banned') {
+  if (data.event_type === 'suricata_threat_blocked') {
     return
   }
 
@@ -517,7 +513,7 @@ const handleSuricataActivityUpdate = (data) => {
   // FILTER: Only show ban/unban events, NOT alerts
   // Skip alert events (suricata_alert, suricata_alert_banned)
   const eventType = data.event_type
-  if (eventType === 'suricata_alert' || eventType === 'suricata_alert_banned') {
+  if (eventType === 'suricata_threat_blocked') {
     return
   }
 
@@ -660,7 +656,7 @@ const getActivityIcon = (type, eventType) => {
 
 const getActivityColor = (eventType, severity) => {
   // Suricata alert events - color by severity
-  if (eventType === 'suricata_alert' || eventType === 'suricata_alert_banned') {
+  if (eventType === 'suricata_threat_blocked') {
     if (severity === 'critical') return 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
     if (severity === 'high') return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
     if (severity === 'medium') return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'

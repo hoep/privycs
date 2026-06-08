@@ -122,7 +122,7 @@ func buildActivityQuery(timeFilter string) string {
 			COALESCE(severity, 'info') as severity,
 			COALESCE(metadata->>'signature', '') as signature
 		FROM system_activity_events WHERE event_timestamp >= ` + timeFilter + `
-			AND event_type NOT IN ('suricata_threat_blocked', 'suricata_alert', 'suricata_alert_banned', 'suricata_auto_ban')
+			AND event_type != 'suricata_threat_blocked'
 		ORDER BY event_timestamp DESC LIMIT $1`
 }
 
