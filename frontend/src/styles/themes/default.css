@@ -102,18 +102,18 @@
   --color-info-900: 30 58 138;
   --color-info-950: 23 37 84;
 
-  /* Protocol brand: WireGuard (emerald palette, #059669 @ 600) */
-  --color-proto-wireguard-50: 236 253 245;
-  --color-proto-wireguard-100: 209 250 229;
-  --color-proto-wireguard-200: 167 243 208;
-  --color-proto-wireguard-300: 110 231 183;
-  --color-proto-wireguard-400: 52 211 153;
-  --color-proto-wireguard-500: 16 185 129;
-  --color-proto-wireguard-600: 5 150 105;
-  --color-proto-wireguard-700: 4 120 87;
-  --color-proto-wireguard-800: 6 95 70;
-  --color-proto-wireguard-900: 6 78 59;
-  --color-proto-wireguard-950: 2 44 34;
+  /* Protocol brand: WireGuard (red palette, brand #88171a) */
+  --color-proto-wireguard-50: 253 242 242;
+  --color-proto-wireguard-100: 254 226 226;
+  --color-proto-wireguard-200: 254 202 202;
+  --color-proto-wireguard-300: 252 165 165;
+  --color-proto-wireguard-400: 220 110 110;
+  --color-proto-wireguard-500: 180 50 54;
+  --color-proto-wireguard-600: 136 23 26;
+  --color-proto-wireguard-700: 110 18 21;
+  --color-proto-wireguard-800: 85 14 16;
+  --color-proto-wireguard-900: 67 11 13;
+  --color-proto-wireguard-950: 45 7 9;
 
   /* Protocol brand: OpenVPN (orange palette, #EA580C @ 600) */
   --color-proto-openvpn-50: 255 247 237;
@@ -128,18 +128,18 @@
   --color-proto-openvpn-900: 124 45 18;
   --color-proto-openvpn-950: 67 20 7;
 
-  /* Protocol brand: IPSec (violet palette, #7C3AED @ 600) */
-  --color-proto-ipsec-50: 245 243 255;
-  --color-proto-ipsec-100: 237 233 254;
-  --color-proto-ipsec-200: 221 214 254;
-  --color-proto-ipsec-300: 196 181 253;
-  --color-proto-ipsec-400: 167 139 250;
-  --color-proto-ipsec-500: 139 92 246;
-  --color-proto-ipsec-600: 124 58 237;
-  --color-proto-ipsec-700: 109 40 217;
-  --color-proto-ipsec-800: 91 33 182;
-  --color-proto-ipsec-900: 76 29 149;
-  --color-proto-ipsec-950: 46 16 101;
+  /* Protocol brand: IPSec / strongSwan (blue palette, brand #2563eb) */
+  --color-proto-ipsec-50: 239 246 255;
+  --color-proto-ipsec-100: 219 234 254;
+  --color-proto-ipsec-200: 191 219 254;
+  --color-proto-ipsec-300: 147 197 253;
+  --color-proto-ipsec-400: 96 165 250;
+  --color-proto-ipsec-500: 59 130 246;
+  --color-proto-ipsec-600: 37 99 235;
+  --color-proto-ipsec-700: 29 78 216;
+  --color-proto-ipsec-800: 30 64 175;
+  --color-proto-ipsec-900: 30 58 138;
+  --color-proto-ipsec-950: 23 37 84;
 
   /* Protocol brand: Generic / fallback (slate palette, #475569 @ 600) */
   --color-proto-generic-50: 248 250 252;
