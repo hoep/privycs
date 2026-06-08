@@ -209,6 +209,12 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .pcx-auth .form-pane{position:relative;display:flex;align-items:center;justify-content:center;padding:40px;background:radial-gradient(120% 90% at 6% 18%,rgba(0,205,171,.13),transparent 55%),radial-gradient(95% 85% at 0% 100%,rgba(15,118,110,.16),transparent 60%),linear-gradient(150deg,#0A1117,#070B0E 75%)}
 .pcx-auth:not(.dark) .form-pane{background:radial-gradient(120% 90% at 6% 18%,rgba(0,205,171,.12),transparent 55%),linear-gradient(150deg,#f2f8f7,#e8efed)}
 .pcx-auth .card{width:100%;max-width:400px;background:transparent;border:0;box-shadow:none;border-radius:0;padding:0;transform:none}
+/* MFAChallenge ships its own bg-surface+shadow card; inside the auth form pane,
+   strip the standalone surface/shadow so the second-factor dialog blends with the
+   teal form pane instead of reading as a separate dark-blue card. The
+   bg-surface.shadow-xl combo targets only the outer container -- the OTP inputs
+   (bg-surface without shadow-xl) keep their own surface. */
+.pcx-auth .card .bg-surface.shadow-xl{background:transparent;box-shadow:none;max-width:none}
 .pcx-auth .lead-k{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);display:flex;align-items:center;gap:8px;margin-bottom:14px}
 .pcx-auth .lead-k .ln{flex:1;height:1px;background:var(--line)}
 .pcx-auth .card h1{font-size:26px;font-weight:700;letter-spacing:-.01em;margin:0 0 6px;color:var(--fg)}
