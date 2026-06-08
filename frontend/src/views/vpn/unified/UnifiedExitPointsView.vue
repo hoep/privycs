@@ -321,7 +321,7 @@
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.protocol = 'ipsec'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <StrongSwanIcon :class="[active ? 'text-info-600 dark:text-info-400' : 'text-info-500', 'mr-3 size-5']" />
+                      <StrongSwanIcon :class="[active ? 'text-info-600 dark:text-info-400' : 'text-proto-ipsec', 'mr-3 size-5']" />
                       IPSec
                     </button>
                   </MenuItem>

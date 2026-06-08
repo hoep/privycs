@@ -261,3 +261,238 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .fill-proto-openvpn{fill:rgb(var(--color-proto-openvpn))}
 .fill-proto-ipsec{fill:rgb(var(--color-proto-ipsec))}
 .fill-proto-amneziawg{fill:rgb(var(--color-proto-amneziawg))}
+
+/* ===========================================================================
+   Explicit protocol colour utilities. Tailwind does NOT generate the proto-*
+   color utilities in this project (the flat + nested same-name keys clash), so
+   text-/bg-/border-/ring-/fill-proto-* were all no-ops -> colourless protocol
+   marks/badges app-wide. Define them here against the brand tokens.
+   =========================================================================== */
+.text-proto-wireguard{color:rgb(var(--color-proto-wireguard))}
+.bg-proto-wireguard{background-color:rgb(var(--color-proto-wireguard))}
+.border-proto-wireguard{border-color:rgb(var(--color-proto-wireguard))}
+.ring-proto-wireguard{--tw-ring-color:rgb(var(--color-proto-wireguard))}
+.bg-proto-wireguard\/5{background-color:rgb(var(--color-proto-wireguard) / .05)}
+.ring-proto-wireguard\/5{--tw-ring-color:rgb(var(--color-proto-wireguard) / .05)}
+.border-proto-wireguard\/5{border-color:rgb(var(--color-proto-wireguard) / .05)}
+.bg-proto-wireguard\/10{background-color:rgb(var(--color-proto-wireguard) / .1)}
+.ring-proto-wireguard\/10{--tw-ring-color:rgb(var(--color-proto-wireguard) / .1)}
+.border-proto-wireguard\/10{border-color:rgb(var(--color-proto-wireguard) / .1)}
+.bg-proto-wireguard\/20{background-color:rgb(var(--color-proto-wireguard) / .2)}
+.ring-proto-wireguard\/20{--tw-ring-color:rgb(var(--color-proto-wireguard) / .2)}
+.border-proto-wireguard\/20{border-color:rgb(var(--color-proto-wireguard) / .2)}
+.text-proto-wireguard-50{color:rgb(var(--color-proto-wireguard-50))}
+.bg-proto-wireguard-50{background-color:rgb(var(--color-proto-wireguard-50))}
+.border-proto-wireguard-50{border-color:rgb(var(--color-proto-wireguard-50))}
+.ring-proto-wireguard-50{--tw-ring-color:rgb(var(--color-proto-wireguard-50))}
+.text-proto-wireguard-100{color:rgb(var(--color-proto-wireguard-100))}
+.bg-proto-wireguard-100{background-color:rgb(var(--color-proto-wireguard-100))}
+.border-proto-wireguard-100{border-color:rgb(var(--color-proto-wireguard-100))}
+.ring-proto-wireguard-100{--tw-ring-color:rgb(var(--color-proto-wireguard-100))}
+.text-proto-wireguard-200{color:rgb(var(--color-proto-wireguard-200))}
+.bg-proto-wireguard-200{background-color:rgb(var(--color-proto-wireguard-200))}
+.border-proto-wireguard-200{border-color:rgb(var(--color-proto-wireguard-200))}
+.ring-proto-wireguard-200{--tw-ring-color:rgb(var(--color-proto-wireguard-200))}
+.text-proto-wireguard-300{color:rgb(var(--color-proto-wireguard-300))}
+.bg-proto-wireguard-300{background-color:rgb(var(--color-proto-wireguard-300))}
+.border-proto-wireguard-300{border-color:rgb(var(--color-proto-wireguard-300))}
+.ring-proto-wireguard-300{--tw-ring-color:rgb(var(--color-proto-wireguard-300))}
+.text-proto-wireguard-400{color:rgb(var(--color-proto-wireguard-400))}
+.bg-proto-wireguard-400{background-color:rgb(var(--color-proto-wireguard-400))}
+.border-proto-wireguard-400{border-color:rgb(var(--color-proto-wireguard-400))}
+.ring-proto-wireguard-400{--tw-ring-color:rgb(var(--color-proto-wireguard-400))}
+.text-proto-wireguard-500{color:rgb(var(--color-proto-wireguard-500))}
+.bg-proto-wireguard-500{background-color:rgb(var(--color-proto-wireguard-500))}
+.border-proto-wireguard-500{border-color:rgb(var(--color-proto-wireguard-500))}
+.ring-proto-wireguard-500{--tw-ring-color:rgb(var(--color-proto-wireguard-500))}
+.text-proto-wireguard-600{color:rgb(var(--color-proto-wireguard-600))}
+.bg-proto-wireguard-600{background-color:rgb(var(--color-proto-wireguard-600))}
+.border-proto-wireguard-600{border-color:rgb(var(--color-proto-wireguard-600))}
+.ring-proto-wireguard-600{--tw-ring-color:rgb(var(--color-proto-wireguard-600))}
+.text-proto-wireguard-700{color:rgb(var(--color-proto-wireguard-700))}
+.bg-proto-wireguard-700{background-color:rgb(var(--color-proto-wireguard-700))}
+.border-proto-wireguard-700{border-color:rgb(var(--color-proto-wireguard-700))}
+.ring-proto-wireguard-700{--tw-ring-color:rgb(var(--color-proto-wireguard-700))}
+.text-proto-wireguard-800{color:rgb(var(--color-proto-wireguard-800))}
+.bg-proto-wireguard-800{background-color:rgb(var(--color-proto-wireguard-800))}
+.border-proto-wireguard-800{border-color:rgb(var(--color-proto-wireguard-800))}
+.ring-proto-wireguard-800{--tw-ring-color:rgb(var(--color-proto-wireguard-800))}
+.text-proto-wireguard-900{color:rgb(var(--color-proto-wireguard-900))}
+.bg-proto-wireguard-900{background-color:rgb(var(--color-proto-wireguard-900))}
+.border-proto-wireguard-900{border-color:rgb(var(--color-proto-wireguard-900))}
+.ring-proto-wireguard-900{--tw-ring-color:rgb(var(--color-proto-wireguard-900))}
+.text-proto-wireguard-950{color:rgb(var(--color-proto-wireguard-950))}
+.bg-proto-wireguard-950{background-color:rgb(var(--color-proto-wireguard-950))}
+.border-proto-wireguard-950{border-color:rgb(var(--color-proto-wireguard-950))}
+.ring-proto-wireguard-950{--tw-ring-color:rgb(var(--color-proto-wireguard-950))}
+.text-proto-openvpn{color:rgb(var(--color-proto-openvpn))}
+.bg-proto-openvpn{background-color:rgb(var(--color-proto-openvpn))}
+.border-proto-openvpn{border-color:rgb(var(--color-proto-openvpn))}
+.ring-proto-openvpn{--tw-ring-color:rgb(var(--color-proto-openvpn))}
+.bg-proto-openvpn\/5{background-color:rgb(var(--color-proto-openvpn) / .05)}
+.ring-proto-openvpn\/5{--tw-ring-color:rgb(var(--color-proto-openvpn) / .05)}
+.border-proto-openvpn\/5{border-color:rgb(var(--color-proto-openvpn) / .05)}
+.bg-proto-openvpn\/10{background-color:rgb(var(--color-proto-openvpn) / .1)}
+.ring-proto-openvpn\/10{--tw-ring-color:rgb(var(--color-proto-openvpn) / .1)}
+.border-proto-openvpn\/10{border-color:rgb(var(--color-proto-openvpn) / .1)}
+.bg-proto-openvpn\/20{background-color:rgb(var(--color-proto-openvpn) / .2)}
+.ring-proto-openvpn\/20{--tw-ring-color:rgb(var(--color-proto-openvpn) / .2)}
+.border-proto-openvpn\/20{border-color:rgb(var(--color-proto-openvpn) / .2)}
+.text-proto-openvpn-50{color:rgb(var(--color-proto-openvpn-50))}
+.bg-proto-openvpn-50{background-color:rgb(var(--color-proto-openvpn-50))}
+.border-proto-openvpn-50{border-color:rgb(var(--color-proto-openvpn-50))}
+.ring-proto-openvpn-50{--tw-ring-color:rgb(var(--color-proto-openvpn-50))}
+.text-proto-openvpn-100{color:rgb(var(--color-proto-openvpn-100))}
+.bg-proto-openvpn-100{background-color:rgb(var(--color-proto-openvpn-100))}
+.border-proto-openvpn-100{border-color:rgb(var(--color-proto-openvpn-100))}
+.ring-proto-openvpn-100{--tw-ring-color:rgb(var(--color-proto-openvpn-100))}
+.text-proto-openvpn-200{color:rgb(var(--color-proto-openvpn-200))}
+.bg-proto-openvpn-200{background-color:rgb(var(--color-proto-openvpn-200))}
+.border-proto-openvpn-200{border-color:rgb(var(--color-proto-openvpn-200))}
+.ring-proto-openvpn-200{--tw-ring-color:rgb(var(--color-proto-openvpn-200))}
+.text-proto-openvpn-300{color:rgb(var(--color-proto-openvpn-300))}
+.bg-proto-openvpn-300{background-color:rgb(var(--color-proto-openvpn-300))}
+.border-proto-openvpn-300{border-color:rgb(var(--color-proto-openvpn-300))}
+.ring-proto-openvpn-300{--tw-ring-color:rgb(var(--color-proto-openvpn-300))}
+.text-proto-openvpn-400{color:rgb(var(--color-proto-openvpn-400))}
+.bg-proto-openvpn-400{background-color:rgb(var(--color-proto-openvpn-400))}
+.border-proto-openvpn-400{border-color:rgb(var(--color-proto-openvpn-400))}
+.ring-proto-openvpn-400{--tw-ring-color:rgb(var(--color-proto-openvpn-400))}
+.text-proto-openvpn-500{color:rgb(var(--color-proto-openvpn-500))}
+.bg-proto-openvpn-500{background-color:rgb(var(--color-proto-openvpn-500))}
+.border-proto-openvpn-500{border-color:rgb(var(--color-proto-openvpn-500))}
+.ring-proto-openvpn-500{--tw-ring-color:rgb(var(--color-proto-openvpn-500))}
+.text-proto-openvpn-600{color:rgb(var(--color-proto-openvpn-600))}
+.bg-proto-openvpn-600{background-color:rgb(var(--color-proto-openvpn-600))}
+.border-proto-openvpn-600{border-color:rgb(var(--color-proto-openvpn-600))}
+.ring-proto-openvpn-600{--tw-ring-color:rgb(var(--color-proto-openvpn-600))}
+.text-proto-openvpn-700{color:rgb(var(--color-proto-openvpn-700))}
+.bg-proto-openvpn-700{background-color:rgb(var(--color-proto-openvpn-700))}
+.border-proto-openvpn-700{border-color:rgb(var(--color-proto-openvpn-700))}
+.ring-proto-openvpn-700{--tw-ring-color:rgb(var(--color-proto-openvpn-700))}
+.text-proto-openvpn-800{color:rgb(var(--color-proto-openvpn-800))}
+.bg-proto-openvpn-800{background-color:rgb(var(--color-proto-openvpn-800))}
+.border-proto-openvpn-800{border-color:rgb(var(--color-proto-openvpn-800))}
+.ring-proto-openvpn-800{--tw-ring-color:rgb(var(--color-proto-openvpn-800))}
+.text-proto-openvpn-900{color:rgb(var(--color-proto-openvpn-900))}
+.bg-proto-openvpn-900{background-color:rgb(var(--color-proto-openvpn-900))}
+.border-proto-openvpn-900{border-color:rgb(var(--color-proto-openvpn-900))}
+.ring-proto-openvpn-900{--tw-ring-color:rgb(var(--color-proto-openvpn-900))}
+.text-proto-openvpn-950{color:rgb(var(--color-proto-openvpn-950))}
+.bg-proto-openvpn-950{background-color:rgb(var(--color-proto-openvpn-950))}
+.border-proto-openvpn-950{border-color:rgb(var(--color-proto-openvpn-950))}
+.ring-proto-openvpn-950{--tw-ring-color:rgb(var(--color-proto-openvpn-950))}
+.text-proto-ipsec{color:rgb(var(--color-proto-ipsec))}
+.bg-proto-ipsec{background-color:rgb(var(--color-proto-ipsec))}
+.border-proto-ipsec{border-color:rgb(var(--color-proto-ipsec))}
+.ring-proto-ipsec{--tw-ring-color:rgb(var(--color-proto-ipsec))}
+.bg-proto-ipsec\/5{background-color:rgb(var(--color-proto-ipsec) / .05)}
+.ring-proto-ipsec\/5{--tw-ring-color:rgb(var(--color-proto-ipsec) / .05)}
+.border-proto-ipsec\/5{border-color:rgb(var(--color-proto-ipsec) / .05)}
+.bg-proto-ipsec\/10{background-color:rgb(var(--color-proto-ipsec) / .1)}
+.ring-proto-ipsec\/10{--tw-ring-color:rgb(var(--color-proto-ipsec) / .1)}
+.border-proto-ipsec\/10{border-color:rgb(var(--color-proto-ipsec) / .1)}
+.bg-proto-ipsec\/20{background-color:rgb(var(--color-proto-ipsec) / .2)}
+.ring-proto-ipsec\/20{--tw-ring-color:rgb(var(--color-proto-ipsec) / .2)}
+.border-proto-ipsec\/20{border-color:rgb(var(--color-proto-ipsec) / .2)}
+.text-proto-ipsec-50{color:rgb(var(--color-proto-ipsec-50))}
+.bg-proto-ipsec-50{background-color:rgb(var(--color-proto-ipsec-50))}
+.border-proto-ipsec-50{border-color:rgb(var(--color-proto-ipsec-50))}
+.ring-proto-ipsec-50{--tw-ring-color:rgb(var(--color-proto-ipsec-50))}
+.text-proto-ipsec-100{color:rgb(var(--color-proto-ipsec-100))}
+.bg-proto-ipsec-100{background-color:rgb(var(--color-proto-ipsec-100))}
+.border-proto-ipsec-100{border-color:rgb(var(--color-proto-ipsec-100))}
+.ring-proto-ipsec-100{--tw-ring-color:rgb(var(--color-proto-ipsec-100))}
+.text-proto-ipsec-200{color:rgb(var(--color-proto-ipsec-200))}
+.bg-proto-ipsec-200{background-color:rgb(var(--color-proto-ipsec-200))}
+.border-proto-ipsec-200{border-color:rgb(var(--color-proto-ipsec-200))}
+.ring-proto-ipsec-200{--tw-ring-color:rgb(var(--color-proto-ipsec-200))}
+.text-proto-ipsec-300{color:rgb(var(--color-proto-ipsec-300))}
+.bg-proto-ipsec-300{background-color:rgb(var(--color-proto-ipsec-300))}
+.border-proto-ipsec-300{border-color:rgb(var(--color-proto-ipsec-300))}
+.ring-proto-ipsec-300{--tw-ring-color:rgb(var(--color-proto-ipsec-300))}
+.text-proto-ipsec-400{color:rgb(var(--color-proto-ipsec-400))}
+.bg-proto-ipsec-400{background-color:rgb(var(--color-proto-ipsec-400))}
+.border-proto-ipsec-400{border-color:rgb(var(--color-proto-ipsec-400))}
+.ring-proto-ipsec-400{--tw-ring-color:rgb(var(--color-proto-ipsec-400))}
+.text-proto-ipsec-500{color:rgb(var(--color-proto-ipsec-500))}
+.bg-proto-ipsec-500{background-color:rgb(var(--color-proto-ipsec-500))}
+.border-proto-ipsec-500{border-color:rgb(var(--color-proto-ipsec-500))}
+.ring-proto-ipsec-500{--tw-ring-color:rgb(var(--color-proto-ipsec-500))}
+.text-proto-ipsec-600{color:rgb(var(--color-proto-ipsec-600))}
+.bg-proto-ipsec-600{background-color:rgb(var(--color-proto-ipsec-600))}
+.border-proto-ipsec-600{border-color:rgb(var(--color-proto-ipsec-600))}
+.ring-proto-ipsec-600{--tw-ring-color:rgb(var(--color-proto-ipsec-600))}
+.text-proto-ipsec-700{color:rgb(var(--color-proto-ipsec-700))}
+.bg-proto-ipsec-700{background-color:rgb(var(--color-proto-ipsec-700))}
+.border-proto-ipsec-700{border-color:rgb(var(--color-proto-ipsec-700))}
+.ring-proto-ipsec-700{--tw-ring-color:rgb(var(--color-proto-ipsec-700))}
+.text-proto-ipsec-800{color:rgb(var(--color-proto-ipsec-800))}
+.bg-proto-ipsec-800{background-color:rgb(var(--color-proto-ipsec-800))}
+.border-proto-ipsec-800{border-color:rgb(var(--color-proto-ipsec-800))}
+.ring-proto-ipsec-800{--tw-ring-color:rgb(var(--color-proto-ipsec-800))}
+.text-proto-ipsec-900{color:rgb(var(--color-proto-ipsec-900))}
+.bg-proto-ipsec-900{background-color:rgb(var(--color-proto-ipsec-900))}
+.border-proto-ipsec-900{border-color:rgb(var(--color-proto-ipsec-900))}
+.ring-proto-ipsec-900{--tw-ring-color:rgb(var(--color-proto-ipsec-900))}
+.text-proto-ipsec-950{color:rgb(var(--color-proto-ipsec-950))}
+.bg-proto-ipsec-950{background-color:rgb(var(--color-proto-ipsec-950))}
+.border-proto-ipsec-950{border-color:rgb(var(--color-proto-ipsec-950))}
+.ring-proto-ipsec-950{--tw-ring-color:rgb(var(--color-proto-ipsec-950))}
+.text-proto-amneziawg{color:rgb(var(--color-proto-amneziawg))}
+.bg-proto-amneziawg{background-color:rgb(var(--color-proto-amneziawg))}
+.border-proto-amneziawg{border-color:rgb(var(--color-proto-amneziawg))}
+.ring-proto-amneziawg{--tw-ring-color:rgb(var(--color-proto-amneziawg))}
+.bg-proto-amneziawg\/5{background-color:rgb(var(--color-proto-amneziawg) / .05)}
+.ring-proto-amneziawg\/5{--tw-ring-color:rgb(var(--color-proto-amneziawg) / .05)}
+.border-proto-amneziawg\/5{border-color:rgb(var(--color-proto-amneziawg) / .05)}
+.bg-proto-amneziawg\/10{background-color:rgb(var(--color-proto-amneziawg) / .1)}
+.ring-proto-amneziawg\/10{--tw-ring-color:rgb(var(--color-proto-amneziawg) / .1)}
+.border-proto-amneziawg\/10{border-color:rgb(var(--color-proto-amneziawg) / .1)}
+.bg-proto-amneziawg\/20{background-color:rgb(var(--color-proto-amneziawg) / .2)}
+.ring-proto-amneziawg\/20{--tw-ring-color:rgb(var(--color-proto-amneziawg) / .2)}
+.border-proto-amneziawg\/20{border-color:rgb(var(--color-proto-amneziawg) / .2)}
+.text-proto-amneziawg-50{color:rgb(var(--color-proto-amneziawg-50))}
+.bg-proto-amneziawg-50{background-color:rgb(var(--color-proto-amneziawg-50))}
+.border-proto-amneziawg-50{border-color:rgb(var(--color-proto-amneziawg-50))}
+.ring-proto-amneziawg-50{--tw-ring-color:rgb(var(--color-proto-amneziawg-50))}
+.text-proto-amneziawg-100{color:rgb(var(--color-proto-amneziawg-100))}
+.bg-proto-amneziawg-100{background-color:rgb(var(--color-proto-amneziawg-100))}
+.border-proto-amneziawg-100{border-color:rgb(var(--color-proto-amneziawg-100))}
+.ring-proto-amneziawg-100{--tw-ring-color:rgb(var(--color-proto-amneziawg-100))}
+.text-proto-amneziawg-200{color:rgb(var(--color-proto-amneziawg-200))}
+.bg-proto-amneziawg-200{background-color:rgb(var(--color-proto-amneziawg-200))}
+.border-proto-amneziawg-200{border-color:rgb(var(--color-proto-amneziawg-200))}
+.ring-proto-amneziawg-200{--tw-ring-color:rgb(var(--color-proto-amneziawg-200))}
+.text-proto-amneziawg-300{color:rgb(var(--color-proto-amneziawg-300))}
+.bg-proto-amneziawg-300{background-color:rgb(var(--color-proto-amneziawg-300))}
+.border-proto-amneziawg-300{border-color:rgb(var(--color-proto-amneziawg-300))}
+.ring-proto-amneziawg-300{--tw-ring-color:rgb(var(--color-proto-amneziawg-300))}
+.text-proto-amneziawg-400{color:rgb(var(--color-proto-amneziawg-400))}
+.bg-proto-amneziawg-400{background-color:rgb(var(--color-proto-amneziawg-400))}
+.border-proto-amneziawg-400{border-color:rgb(var(--color-proto-amneziawg-400))}
+.ring-proto-amneziawg-400{--tw-ring-color:rgb(var(--color-proto-amneziawg-400))}
+.text-proto-amneziawg-500{color:rgb(var(--color-proto-amneziawg-500))}
+.bg-proto-amneziawg-500{background-color:rgb(var(--color-proto-amneziawg-500))}
+.border-proto-amneziawg-500{border-color:rgb(var(--color-proto-amneziawg-500))}
+.ring-proto-amneziawg-500{--tw-ring-color:rgb(var(--color-proto-amneziawg-500))}
+.text-proto-amneziawg-600{color:rgb(var(--color-proto-amneziawg-600))}
+.bg-proto-amneziawg-600{background-color:rgb(var(--color-proto-amneziawg-600))}
+.border-proto-amneziawg-600{border-color:rgb(var(--color-proto-amneziawg-600))}
+.ring-proto-amneziawg-600{--tw-ring-color:rgb(var(--color-proto-amneziawg-600))}
+.text-proto-amneziawg-700{color:rgb(var(--color-proto-amneziawg-700))}
+.bg-proto-amneziawg-700{background-color:rgb(var(--color-proto-amneziawg-700))}
+.border-proto-amneziawg-700{border-color:rgb(var(--color-proto-amneziawg-700))}
+.ring-proto-amneziawg-700{--tw-ring-color:rgb(var(--color-proto-amneziawg-700))}
+.text-proto-amneziawg-800{color:rgb(var(--color-proto-amneziawg-800))}
+.bg-proto-amneziawg-800{background-color:rgb(var(--color-proto-amneziawg-800))}
+.border-proto-amneziawg-800{border-color:rgb(var(--color-proto-amneziawg-800))}
+.ring-proto-amneziawg-800{--tw-ring-color:rgb(var(--color-proto-amneziawg-800))}
+.text-proto-amneziawg-900{color:rgb(var(--color-proto-amneziawg-900))}
+.bg-proto-amneziawg-900{background-color:rgb(var(--color-proto-amneziawg-900))}
+.border-proto-amneziawg-900{border-color:rgb(var(--color-proto-amneziawg-900))}
+.ring-proto-amneziawg-900{--tw-ring-color:rgb(var(--color-proto-amneziawg-900))}
+.text-proto-amneziawg-950{color:rgb(var(--color-proto-amneziawg-950))}
+.bg-proto-amneziawg-950{background-color:rgb(var(--color-proto-amneziawg-950))}
+.border-proto-amneziawg-950{border-color:rgb(var(--color-proto-amneziawg-950))}
+.ring-proto-amneziawg-950{--tw-ring-color:rgb(var(--color-proto-amneziawg-950))}
