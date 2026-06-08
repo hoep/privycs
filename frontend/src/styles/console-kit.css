@@ -252,3 +252,12 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .pcx-auth .mq-item svg,.pcx-auth .mq-item img{width:22px;height:22px;flex:none}
 .pcx-auth .mq-item small{color:var(--fg-4);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
 @media(prefers-reduced-motion:reduce){.pcx-auth .marquee-track{animation:none}}
+
+/* Explicit fill utilities for protocol marks -- Tailwind does NOT generate
+   fill-<color> utilities in this project, so the inline protocol SVGs that use
+   class="fill-proto-*" had no fill (rendered black). Define them here so every
+   WireGuard/OpenVPN/IPSec/AmneziaWG inline mark gets its fixed brand colour. */
+.fill-proto-wireguard{fill:rgb(var(--color-proto-wireguard))}
+.fill-proto-openvpn{fill:rgb(var(--color-proto-openvpn))}
+.fill-proto-ipsec{fill:rgb(var(--color-proto-ipsec))}
+.fill-proto-amneziawg{fill:rgb(var(--color-proto-amneziawg))}
