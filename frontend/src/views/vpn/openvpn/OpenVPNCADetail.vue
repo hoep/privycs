@@ -16,7 +16,8 @@
                 <LockClosedIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-text">
+                <span class="ekg">// CA  CANAME  LOADING</span>
+              <h1 class="text-2xl font-semibold text-text">
                   {{ ca ? ca.name : 'Loading...' }}
                 </h1>
                 <p class="text-sm text-text-secondary">

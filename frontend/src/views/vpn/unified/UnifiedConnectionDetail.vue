@@ -195,6 +195,7 @@ watch([protocol, connectionId], () => {
               <component :is="protocolIcon" class="h-7 w-7 text-white" />
             </div>
             <div>
+              <span class="ekg">// CONNECTIONCONNECTIONNAME</span>
               <h1 class="text-2xl font-semibold text-text">
                 {{ connection.connection_name }}
               </h1>

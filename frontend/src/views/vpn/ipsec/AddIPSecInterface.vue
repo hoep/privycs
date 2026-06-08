@@ -15,6 +15,7 @@
               <StrongSwanIcon class="w-6 h-6 text-white" />
             </div>
             <div>
+              <span class="ekg">// CREATE IPSEC INTERFACE</span>
               <h1 class="text-2xl font-semibold text-text">Create IPSec Interface</h1>
               <p class="text-sm text-text-secondary">Configure a new IKEv2/IPSec connection</p>
             </div>

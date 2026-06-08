@@ -215,6 +215,7 @@ watch([protocol, interfaceId], () => {
               <component :is="protocolIcon" class="h-7 w-7 text-white" />
             </div>
             <div>
+              <span class="ekg">// INTERFACEDATAINTERFACENAME</span>
               <h1 class="text-2xl font-semibold text-text">
                 {{ interfaceData.interface_name }}
               </h1>

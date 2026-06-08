@@ -9,6 +9,7 @@
               <LinkIcon class="w-6 h-6 text-white" />
             </div>
             <div>
+              <span class="ekg">// SITETOSITE LINKS</span>
               <h1 class="text-2xl font-semibold text-text">Site-to-Site Links</h1>
               <p class="text-sm text-text-secondary">Quick WireGuard tunnels between agents</p>
             </div>

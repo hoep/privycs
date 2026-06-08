@@ -8,7 +8,8 @@
             <SparklesIcon class="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 class="text-2xl font-semibold text-text">
+            <span class="ekg">// MULTIHOP SETUP WIZARD</span>
+              <h1 class="text-2xl font-semibold text-text">
               Multi-Hop Setup Wizard
             </h1>
             <p class="text-sm text-text-secondary">

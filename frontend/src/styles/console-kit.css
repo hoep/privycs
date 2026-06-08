@@ -164,3 +164,6 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .kv dt{color:var(--fg-3)}.kv dd{margin:0;color:var(--fg);font-family:var(--mono);font-size:12.5px}
 
 @media(max-width:1100px){.qa-grid,.stats{grid-template-columns:1fr 1fr}.grid2,.grid2.even{grid-template-columns:1fr}.form-row{grid-template-columns:1fr}}
+
+/* Standalone mono eyebrow kicker for headers not wrapped in .phead */
+.ekg{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px}

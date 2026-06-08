@@ -9,6 +9,7 @@
               <GlobeAltIcon class="w-6 h-6 text-white" />
             </div>
             <div>
+              <span class="ekg">// CONNECTIVITY</span>
               <h1 class="text-2xl font-semibold text-text">Connectivity</h1>
               <p class="text-sm text-text-secondary">Manage networks, routing templates, and agent assignments</p>
             </div>

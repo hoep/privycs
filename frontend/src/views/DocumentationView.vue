@@ -5,7 +5,8 @@
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div>
-            <h1 class="text-2xl font-bold text-text">
+            <span class="ekg">// CURRENTMODE  HELP  HELP  DOCUMENTATION</span>
+              <h1 class="text-2xl font-bold text-text">
               {{ currentMode === 'help' ? 'Help' : 'Documentation' }}
             </h1>
             <p class="mt-1 text-sm text-text-secondary">

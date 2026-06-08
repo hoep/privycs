@@ -25,6 +25,7 @@
               <ServerIcon class="w-8 h-8 text-white" />
             </div>
             <div>
+              <span class="ekg">// SERVERDATAAGENTHOSTNAME  SERVERID</span>
               <h1 class="text-2xl font-bold text-text">
                 {{ serverData.agent_hostname || serverId }}
               </h1>
