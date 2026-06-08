@@ -167,3 +167,78 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 
 /* Standalone mono eyebrow kicker for headers not wrapped in .phead */
 .ekg{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
+
+/* ===========================================================================
+   Auth (login/register/forgot) -- Console split-pane, scoped under .pcx-auth.
+   Reuses the kit vars above (--teal, --fg, --surface-2, --line, --mono, --sans),
+   so it flips with .dark + the active UI theme.
+   =========================================================================== */
+.pcx-auth{min-height:100vh;background:var(--ui-content);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+.pcx-auth .wrap{display:grid;grid-template-columns:1.05fr .95fr;min-height:100vh}
+@media(max-width:900px){.pcx-auth .wrap{grid-template-columns:1fr}.pcx-auth .brand-pane{display:none}}
+/* HUD corners */
+.pcx-auth .hud{position:fixed;inset:0;z-index:40;pointer-events:none}
+.pcx-auth .hud i{position:absolute;width:22px;height:22px;border:1.5px solid var(--line-teal)}
+.pcx-auth .hud .a{top:16px;left:16px;border-right:0;border-bottom:0}
+.pcx-auth .hud .b{top:16px;right:16px;border-left:0;border-bottom:0}
+.pcx-auth .hud .c{bottom:16px;left:16px;border-right:0;border-top:0}
+.pcx-auth .hud .d{bottom:16px;right:16px;border-left:0;border-top:0}
+/* LEFT brand panel */
+.pcx-auth .brand-pane{position:relative;overflow:hidden;border-right:1px solid var(--line);background:radial-gradient(120% 90% at 75% 20%,rgba(0,205,171,.14),transparent 55%),radial-gradient(90% 80% at 10% 95%,rgba(15,118,110,.18),transparent 60%),linear-gradient(155deg,#0A1117,#070B0E 70%)}
+.pcx-auth:not(.dark) .brand-pane{background:radial-gradient(120% 90% at 75% 20%,rgba(0,205,171,.12),transparent 55%),linear-gradient(155deg,#f2f8f7,#e8efed)}
+.dark .pcx-auth .brand-pane{background:radial-gradient(120% 90% at 75% 20%,rgba(0,205,171,.14),transparent 55%),radial-gradient(90% 80% at 10% 95%,rgba(15,118,110,.18),transparent 60%),linear-gradient(155deg,#0A1117,#070B0E 70%)}
+.pcx-auth .mesh{position:absolute;inset:0;z-index:1;width:100%;height:100%;opacity:.6;pointer-events:none}
+.pcx-auth .bg-dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:30px 30px;-webkit-mask:radial-gradient(ellipse 90% 80% at 60% 35%,#000 30%,transparent 80%);mask:radial-gradient(ellipse 90% 80% at 60% 35%,#000 30%,transparent 80%)}
+.pcx-auth .brand-inner{position:relative;z-index:3;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:56px}
+.pcx-auth .brand-top{display:flex;align-items:center;gap:14px}
+.pcx-auth .brand-top img{width:46px;height:46px;border-radius:11px;box-shadow:0 0 0 1px var(--line-teal),0 10px 26px -10px rgba(0,205,171,.6)}
+.pcx-auth .brand-top b{font-size:28px;font-weight:700}
+.pcx-auth .brand-mid h2{font-size:34px;line-height:1.12;letter-spacing:-.02em;font-weight:700;margin:0 0 16px;max-width:13ch}
+.pcx-auth .brand-mid h2 .em{color:var(--teal)}
+.pcx-auth .kick{font-family:var(--mono);font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--teal);margin-bottom:18px}
+.pcx-auth .kick .br{color:var(--fg-4)}
+.pcx-auth .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.pcx-auth .chip{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;color:var(--fg-2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;background:rgba(127,127,127,.04)}
+.pcx-auth .chip .dot{width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal)}
+.pcx-auth .brand-tag{font-family:var(--sans);font-size:18px;font-weight:700}
+.pcx-auth .brand-tag .d{color:var(--teal)}
+.pcx-auth .brand-foot{font-family:var(--mono);font-size:11.5px;color:var(--fg-4);display:flex;justify-content:space-between;margin-top:14px}
+/* RIGHT form */
+.pcx-auth .form-pane{position:relative;display:flex;align-items:center;justify-content:center;padding:40px}
+.pcx-auth .card{width:100%;max-width:400px}
+.pcx-auth .lead-k{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.pcx-auth .lead-k .ln{flex:1;height:1px;background:var(--line)}
+.pcx-auth .card h1{font-size:26px;font-weight:700;letter-spacing:-.01em;margin:0 0 6px;color:var(--fg)}
+.pcx-auth .card .sub{font-size:14px;color:var(--fg-2);margin:0 0 26px}
+.pcx-auth .field{margin-bottom:16px}
+.pcx-auth .field label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
+.pcx-auth .inp{position:relative}
+.pcx-auth .inp input{width:100%;font-family:var(--sans);font-size:15px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:13px 14px 13px 42px;transition:border-color .2s,box-shadow .2s;outline:none}
+.pcx-auth .inp input::placeholder{color:var(--fg-4)}
+.pcx-auth .inp input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.pcx-auth .inp > svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--fg-3);pointer-events:none}
+.pcx-auth .inp .eye{position:absolute;left:auto;right:12px;top:50%;transform:translateY(-50%);width:auto;height:auto;cursor:pointer;color:var(--fg-3);background:transparent;border:0;padding:4px;display:inline-flex}
+.pcx-auth .inp .eye svg{width:18px;height:18px}
+.pcx-auth .row{display:flex;align-items:center;justify-content:space-between;margin:4px 0 22px;gap:12px}
+.pcx-auth .remember{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--fg-2)}
+.pcx-auth .remember input{accent-color:var(--teal);width:15px;height:15px}
+.pcx-auth .link{font-size:13px;color:var(--teal);text-decoration:none;font-weight:500}
+.pcx-auth .link:hover{text-decoration:underline}
+.pcx-auth .btn{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-family:var(--sans);font-weight:600;font-size:15px;border:0;cursor:pointer;border-radius:12px;padding:14px;transition:.2s}
+.pcx-auth .btn-primary{background:var(--teal);color:#04231d;box-shadow:0 12px 28px -10px rgba(0,205,171,.7)}
+.pcx-auth .btn-primary:hover{background:var(--teal-2);transform:translateY(-1px)}
+.pcx-auth .btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.pcx-auth .divider{display:flex;align-items:center;gap:14px;margin:22px 0;color:var(--fg-4);font-family:var(--mono);font-size:11px;letter-spacing:.1em}
+.pcx-auth .divider .ln{flex:1;height:1px;background:var(--line)}
+.pcx-auth .alts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pcx-auth .alt{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-family:var(--sans);font-size:13.5px;font-weight:500;color:var(--fg);background:transparent;border:1px solid var(--line-2);border-radius:11px;padding:12px;cursor:pointer;transition:.2s}
+.pcx-auth .alt:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
+.pcx-auth .alt:disabled{opacity:.6;cursor:not-allowed}
+.pcx-auth .alt svg,.pcx-auth .alt img{width:17px;height:17px}
+.pcx-auth .mfa{margin-top:22px;display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11.5px;color:var(--fg-3);border:1px dashed var(--line-2);border-radius:10px;padding:10px 12px}
+.pcx-auth .mfa svg{width:15px;height:15px;color:var(--teal);flex:none}
+.pcx-auth .theme-tgl{position:fixed;top:20px;right:20px;z-index:50;width:40px;height:40px;border-radius:11px;border:1px solid var(--line-2);background:var(--ui-card);color:var(--fg-2);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.pcx-auth .theme-tgl:hover{border-color:var(--line-teal);color:var(--teal)}
+.pcx-auth .theme-tgl svg{width:18px;height:18px}
+.pcx-auth .auth-err{font-size:13px;color:var(--danger-fg);background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3);border-radius:10px;padding:11px 13px;margin-bottom:16px}
+.pcx-auth .signup{text-align:center;font-size:13.5px;color:var(--fg-2);margin-top:22px}
