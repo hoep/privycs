@@ -187,7 +187,7 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .pcx-auth .brand-pane{position:relative;overflow:hidden;border-right:1px solid var(--line);background:radial-gradient(120% 90% at 75% 20%,rgba(0,205,171,.14),transparent 55%),radial-gradient(90% 80% at 10% 95%,rgba(15,118,110,.18),transparent 60%),linear-gradient(155deg,#0A1117,#070B0E 70%)}
 .pcx-auth:not(.dark) .brand-pane{background:radial-gradient(120% 90% at 75% 20%,rgba(0,205,171,.12),transparent 55%),linear-gradient(155deg,#f2f8f7,#e8efed)}
 .dark .pcx-auth .brand-pane{background:radial-gradient(120% 90% at 75% 20%,rgba(0,205,171,.14),transparent 55%),radial-gradient(90% 80% at 10% 95%,rgba(15,118,110,.18),transparent 60%),linear-gradient(155deg,#0A1117,#070B0E 70%)}
-.pcx-auth .mesh{position:absolute;inset:0;z-index:1;width:100%;height:100%;opacity:.6;pointer-events:none}
+.pcx-auth .mesh{position:absolute;inset:0;z-index:1;width:100%;height:100%;opacity:.9;pointer-events:none}
 .pcx-auth .bg-dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:30px 30px;-webkit-mask:radial-gradient(ellipse 90% 80% at 60% 35%,#000 30%,transparent 80%);mask:radial-gradient(ellipse 90% 80% at 60% 35%,#000 30%,transparent 80%)}
 .pcx-auth .brand-inner{position:relative;z-index:3;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:56px}
 .pcx-auth .brand-top{display:flex;align-items:center;gap:14px}
@@ -204,8 +204,8 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .pcx-auth .brand-tag .d{color:var(--teal)}
 .pcx-auth .brand-foot{font-family:var(--mono);font-size:11.5px;color:var(--fg-4);display:flex;justify-content:space-between;margin-top:14px}
 /* RIGHT form */
-.pcx-auth .form-pane{position:relative;display:flex;align-items:center;justify-content:center;padding:40px}
-.pcx-auth .card{width:100%;max-width:400px}
+.pcx-auth .form-pane{position:relative;display:flex;align-items:center;justify-content:center;padding:40px;background:var(--ui-content)}
+.pcx-auth .card{width:100%;max-width:400px;background:transparent;border:0;box-shadow:none;border-radius:0;padding:0;transform:none}
 .pcx-auth .lead-k{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);display:flex;align-items:center;gap:8px;margin-bottom:14px}
 .pcx-auth .lead-k .ln{flex:1;height:1px;background:var(--line)}
 .pcx-auth .card h1{font-size:26px;font-weight:700;letter-spacing:-.01em;margin:0 0 6px;color:var(--fg)}
@@ -242,3 +242,13 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .pcx-auth .theme-tgl svg{width:18px;height:18px}
 .pcx-auth .auth-err{font-size:13px;color:var(--danger-fg);background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3);border-radius:10px;padding:11px 13px;margin-bottom:16px}
 .pcx-auth .signup{text-align:center;font-size:13.5px;color:var(--fg-2);margin-top:22px}
+
+/* Auth brand-panel protocol marquee (logos, like the marketing site) */
+.pcx-auth .marquee{overflow:hidden;margin-top:26px;-webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.pcx-auth .marquee-track{display:flex;gap:40px;width:max-content;animation:pcxScroll 30s linear infinite}
+.pcx-auth .marquee:hover .marquee-track{animation-play-state:paused}
+@keyframes pcxScroll{to{transform:translateX(-50%)}}
+.pcx-auth .mq-item{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:14px;color:var(--fg-2);white-space:nowrap}
+.pcx-auth .mq-item svg,.pcx-auth .mq-item img{width:22px;height:22px;flex:none}
+.pcx-auth .mq-item small{color:var(--fg-4);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+@media(prefers-reduced-motion:reduce){.pcx-auth .marquee-track{animation:none}}
