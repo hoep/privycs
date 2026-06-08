@@ -3,21 +3,11 @@
     <!-- Header -->
     <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-proto-ipsec-600 rounded-lg flex items-center justify-center">
-                <LockClosedIcon class="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 class="text-2xl font-semibold text-text">
-                  IPSec Connections
-                </h1>
-                <p class="text-sm text-text-secondary">
-                  Active Child Security Associations (ESP tunnels)
-                </p>
-              </div>
-            </div>
+        <div class="phead">
+          <div>
+            <span class="k">[ IPSEC CONNECTIONS ]</span>
+            <h1>IPSec Connections</h1>
+            <p class="sub">Active Child Security Associations (ESP tunnels)</p>
           </div>
           <div class="flex items-center space-x-3">
             <div class="flex items-center space-x-2 text-sm text-text-secondary">
