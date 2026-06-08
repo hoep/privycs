@@ -4,7 +4,31 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.1.11 (2026-06-07) -- Current Release
+## v0.9.2.1 (2026-06-08) -- Current Release
+
+### Changed: admin console reskin
+
+The gateway admin frontend was restyled to the dark "Console" design that
+matches the marketing site -- navy-tinted surfaces, teal accent, hairline
+borders, Inter/Fira Code. A new "Privycs" UI-theme preset drives the look
+through the existing `--ui-*` variables (the gray "Techy" preset stays
+selectable), the sidebar gained mono section groups and a glowing teal active
+rail, and the header now carries a live status strip (agent counts + gateway
+latency + alerts). A ported component recipe library (page headers, stat cards,
+tabs, tables, pills, forms, danger zones) was applied across the views, and VPN
+protocol marks now use the official brand colors. Reskin only -- routing,
+stores, component APIs and data flow are unchanged.
+
+### Fixed: Live Activity feed
+
+The dashboard Live Activity card defaulted to a 1-hour window that looked empty
+on idle systems (now 24h), and a burst of Suricata events could saturate the
+activity query and crowd out real interface/peer activity -- those events
+(which belong to the Security card) are now excluded from the general feed.
+
+---
+
+## v0.9.1.11 (2026-06-07)
 
 ### Changed: centralized VPN protocol brand colors into theme tokens
 
