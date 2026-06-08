@@ -212,6 +212,12 @@
   --color-border: 75 85 99; /* gray-600 - matches --ui-border */
   --color-border-secondary: 55 65 81; /* gray-700 - matches --ui-border-light */
 
+  /* VPN protocol brand marks -- brighter SAME-HUE variants so the logos stay
+     legible on the dark navy background (not a hue change, a contrast lift). */
+  --color-proto-wireguard: 240 90 90;   /* lighter WireGuard red */
+  --color-proto-openvpn: 255 169 77;    /* lighter OpenVPN orange */
+  --color-proto-ipsec: 96 165 250;      /* lighter strongSwan blue */
+  --color-proto-amneziawg: 129 140 248; /* lighter AmneziaWG indigo */
 }
 
 /* =================================================================
