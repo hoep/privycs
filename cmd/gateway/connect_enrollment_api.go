@@ -438,6 +438,33 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 		return "", fmt.Errorf("no free IP addresses available in subnet")
 	}
 
+	// IPv6 dual-stack (additive): if the interface carries an IPv6 prefix in its
+	// address field, allocate a matching v6 host and return it comma-appended.
+	// v4-only interfaces are unaffected -- no v6 is appended, so existing clients
+	// keep receiving a pure-v4 peer_address.
+	var interfaceIPv6 string
+	for _, addr := range addresses {
+		addr = strings.TrimSpace(addr)
+		if addr != "" && strings.Contains(addr, ":") {
+			interfaceIPv6 = addr
+			break
+		}
+	}
+	if interfaceIPv6 != "" {
+		usedIPv6 := make(map[string]bool)
+		for _, allowedIPs := range allAllowedIPs {
+			for _, ip := range strings.Split(allowedIPs, ",") {
+				ip = strings.TrimSpace(ip)
+				if ip != "" && strings.Contains(ip, ":") {
+					usedIPv6[strings.Split(ip, "/")[0]] = true
+				}
+			}
+		}
+		if nextV6 := findNextFreeIPv6(interfaceIPv6, usedIPv6); nextV6 != "" {
+			nextIP = nextIP + ", " + nextV6
+		}
+	}
+
 	return nextIP, nil
 }
 
