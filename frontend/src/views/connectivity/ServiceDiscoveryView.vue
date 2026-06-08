@@ -17,7 +17,7 @@
 
         <!-- Tabs -->
         <div class="mt-6">
-          <nav class="flex space-x-8">
+          <nav class="tabs">
             <router-link
               to="/connectivity/networks"
               :class="[

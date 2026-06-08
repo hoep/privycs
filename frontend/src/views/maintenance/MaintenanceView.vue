@@ -14,18 +14,12 @@
 
         <!-- Tabs -->
         <div class="mt-6">
-          <nav class="flex space-x-8">
+          <nav class="tabs">
             <button
               v-for="tab in maintenanceTabs"
               :key="tab.id"
               @click="activeTab = tab.id"
-              :class="[
-                activeTab === tab.id
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
-                  : 'text-text-tertiary hover:text-text-secondary',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === tab.id && 'bg-primary-50 dark:bg-primary-900/20'
-              ]"
+              class="tab" :class="{ active: activeTab === tab.id }"
             >
               <component :is="tab.icon" class="h-4 w-4" />
               <span>{{ tab.name }}</span>

@@ -19,7 +19,7 @@
     <!-- Mode Tabs -->
     <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6">
-        <nav class="flex space-x-8">
+        <nav class="tabs">
           <button
             @click="switchMode('help')"
             :class="[
