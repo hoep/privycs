@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
+  <div class="min-h-screen">
     <!-- Connectivity Header with Tabs -->
-    <div class="bg-surface border-b border-border">
+    <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-3">
@@ -9,6 +9,7 @@
               <GlobeAltIcon class="w-6 h-6 text-white" />
             </div>
             <div>
+              <span class="ekg">// CONNECTIVITY</span>
               <h1 class="text-2xl font-semibold text-text">Connectivity</h1>
               <p class="text-sm text-text-secondary">Manage networks, routing templates, and agent assignments</p>
             </div>
@@ -17,7 +18,7 @@
 
         <!-- Tabs -->
         <div class="mt-6">
-          <nav class="flex space-x-8">
+          <nav class="tabs">
             <router-link
               to="/connectivity/networks"
               :class="[

@@ -1,19 +1,13 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
+  <div class="min-h-screen">
     <!-- Modern Clean Header -->
-    <div class="bg-surface border-b border-border">
+    <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                <ClipboardDocumentListIcon class="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 class="text-2xl font-semibold text-text">Audit Log</h1>
-                <p class="text-sm text-text-secondary">Authentication events, user actions, and security incidents</p>
-              </div>
-            </div>
+        <div class="phead">
+          <div>
+            <span class="k">[ AUDIT LOG ]</span>
+            <h1>Audit Log</h1>
+            <p class="sub">Authentication events, user actions, and security incidents</p>
           </div>
           <div class="flex items-center space-x-2">
             <button @click="exportCSV" class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-tertiary transition-colors">

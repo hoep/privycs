@@ -1,25 +1,14 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
-    <!-- Modern Clean Header -->
-    <div class="bg-surface border-b border-border">
-      <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-error-600 rounded-lg flex items-center justify-center">
-                <ShieldCheckIcon class="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 class="text-2xl font-semibold text-text">
-                  Security Center
-                </h1>
-                <p class="text-sm text-text-secondary">
-                  Monitor threats, alerts, and security events across all agents
-                </p>
-              </div>
-            </div>
-          </div>
-          <div class="flex items-center space-x-2">
+  <div class="min-h-screen">
+    <!-- Page header (Console .phead) -->
+    <div class="max-w-7xl mx-auto px-6 pt-8 pb-2">
+      <div class="phead">
+        <div>
+          <span class="k">[ SECURITY CENTER ]</span>
+          <h1>Security Center</h1>
+          <p class="sub">Monitor threats, alerts, and security events across all agents</p>
+        </div>
+        <div class="phact" style="align-items:center">
             <!-- Agent Filter (global, applies to all tabs) -->
             <Menu as="div" class="relative inline-block">
               <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-xs font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
@@ -48,35 +37,26 @@
                 </MenuItems>
               </transition>
             </Menu>
-            <button @click="refreshAll" :disabled="isRefreshing"
-              class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-hover transition-colors">
-              <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin']" />
+            <button @click="refreshAll" :disabled="isRefreshing" class="btn btn-outline text-sm">
+              <ArrowPathIcon :class="['h-3.5 w-3.5', isRefreshing && 'animate-spin']" />
               Refresh
             </button>
-          </div>
-        </div>
-
-        <!-- Tabs -->
-        <div class="mt-6">
-          <nav class="flex space-x-8">
-            <button
-              v-for="tab in securityTabs"
-              :key="tab.id"
-              @click="activeTab = tab.id"
-              :class="[
-                activeTab === tab.id
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === tab.id && 'bg-primary-50 dark:bg-primary-900/20'
-              ]"
-            >
-              <component :is="tab.icon" class="h-4 w-4" />
-              <span>{{ tab.name }}</span>
-            </button>
-          </nav>
         </div>
       </div>
+
+      <!-- Tabs (Console .tabs) -->
+      <nav class="tabs">
+        <button
+          v-for="tab in securityTabs"
+          :key="tab.id"
+          @click="activeTab = tab.id"
+          class="tab"
+          :class="{ active: activeTab === tab.id }"
+        >
+          <component :is="tab.icon" class="h-4 w-4" />
+          <span>{{ tab.name }}</span>
+        </button>
+      </nav>
     </div>
 
     <div class="max-w-7xl mx-auto px-6 py-8">

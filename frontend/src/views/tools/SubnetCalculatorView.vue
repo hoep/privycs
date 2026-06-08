@@ -5,7 +5,8 @@
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div class="flex items-center justify-between">
           <div>
-            <h1 class="text-2xl font-bold text-text">Subnet Calculator</h1>
+            <span class="ekg">// SUBNET CALCULATOR</span>
+              <h1 class="text-2xl font-bold text-text">Subnet Calculator</h1>
             <p class="mt-1 text-sm text-text-secondary">
               Calculate WireGuard AllowedIPs or OpenVPN routes by excluding specific networks from allowed ranges
             </p>

@@ -1,19 +1,13 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
+  <div class="min-h-screen">
     <!-- Header Section -->
-    <div class="bg-surface border-b border-border">
+    <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                <ComputerDesktopIcon class="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 class="text-2xl font-semibold text-text">Web Access</h1>
-                <p class="text-sm text-text-secondary">Browser-based access to internal resources without VPN client</p>
-              </div>
-            </div>
+        <div class="phead">
+          <div>
+            <span class="k">[ WEB ACCESS ]</span>
+            <h1>Web Access</h1>
+            <p class="sub">Browser-based access to internal resources without VPN client</p>
           </div>
           <button
             @click="openAddDialog"

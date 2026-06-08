@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
+  <div class="min-h-screen">
     <!-- Breadcrumb Navigation -->
-    <div class="bg-surface border-b border-border">
+    <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-4">
         <nav class="flex items-center space-x-2 text-sm">
           <router-link
@@ -17,7 +17,7 @@
     </div>
 
     <!-- Server Header -->
-    <div class="bg-surface border-b border-border">
+    <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -25,6 +25,7 @@
               <ServerIcon class="w-8 h-8 text-white" />
             </div>
             <div>
+              <span class="ekg">// SERVERDATAAGENTHOSTNAME  SERVERID</span>
               <h1 class="text-2xl font-bold text-text">
                 {{ serverData.agent_hostname || serverId }}
               </h1>
@@ -95,9 +96,9 @@
     </div>
 
     <!-- Tab Navigation -->
-    <div class="bg-surface border-b border-border">
+    <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6">
-        <nav class="flex space-x-8">
+        <nav class="tabs">
           <router-link
             v-for="tab in tabs"
             :key="tab.id"

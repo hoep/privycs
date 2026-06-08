@@ -4,6 +4,9 @@
 /* Import default theme first */
 @import './themes/default.css';
 
+/* Console admin-kit component recipes (.phead, .qa, .stat, .tabs, .tbl, ...) */
+@import './console-kit.css';
+
 /* Import Tailwind directives */
 @tailwind base;
 @tailwind components;
@@ -303,6 +306,8 @@
   .badge {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full;
     @apply text-xs font-medium;
+    /* Console: mono pill badges */
+    font-family: 'Fira Code', ui-monospace, monospace;
   }
 
   .badge-primary {
@@ -368,6 +373,8 @@
     @apply transition-all duration-300 ease-in-out;
     background-color: var(--ui-sidebar);
     border-right: 1px solid var(--ui-border);
+    /* Console: 2px teal top-accent */
+    border-top: 2px solid rgb(var(--color-primary-500));
   }
 
   /* Mobile sidebar positioning */
@@ -405,8 +412,89 @@
   }
 
   .sidebar-item.active {
-    background-color: var(--ui-sidebar-active);
-    @apply text-primary-500 border-l-4 border-primary-500;
+    /* Console: teal text + soft teal tint + glowing left rail (::before) */
+    background-color: rgba(0, 205, 171, 0.1);
+    @apply text-primary-500;
+    position: relative;
+  }
+
+  .sidebar-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 70%;
+    background: rgb(var(--color-primary-500));
+    border-radius: 0 2px 2px 0;
+    box-shadow: 0 0 8px rgba(0, 205, 171, 0.6);
+  }
+
+  /* Console: mono uppercase nav group headers (// OVERVIEW, // VPN, ...) */
+  .sidebar-group-header {
+    @apply px-3 pt-4 pb-1 text-xs font-medium uppercase select-none;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    letter-spacing: 0.12em;
+    color: var(--color-text-tertiary, rgb(113 132 138));
+  }
+
+  .sidebar-group-header .slash {
+    @apply text-primary-500;
+  }
+
+  /* Console: mono header status strip */
+  .console-strip {
+    @apply hidden md:flex items-center justify-between gap-3 px-4 lg:px-6 h-7 overflow-hidden;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    color: var(--color-text-tertiary, rgb(113 132 138));
+    background-color: var(--ui-sidebar);
+    border-bottom: 1px solid var(--ui-border);
+  }
+
+  .console-strip .cs-seg {
+    @apply inline-flex items-center gap-1.5 min-w-0;
+  }
+
+  .console-strip .cs-sep {
+    opacity: 0.5;
+  }
+
+  .console-strip .cs-dot {
+    @apply inline-block flex-shrink-0;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--color-text-tertiary, rgb(113 132 138));
+  }
+
+  .console-strip .cs-dot.ok {
+    background: rgb(var(--color-primary-500));
+  }
+
+  .console-strip .cs-dot.warn {
+    background: rgb(var(--color-warning-500));
+  }
+
+  .console-strip .cs-dot.live {
+    background: rgb(var(--color-primary-500));
+    animation: cs-pulse 2.4s infinite;
+  }
+
+  /* Console: header icon buttons */
+  .ibtn {
+    @apply inline-flex items-center justify-center rounded-lg transition-colors;
+    color: var(--color-text-secondary);
+    border: 1px solid transparent;
+  }
+
+  .ibtn:hover {
+    color: rgb(var(--color-primary-500));
+    border-color: var(--ui-border);
+    background-color: var(--ui-card-hover);
   }
 
   /* Page heading styles */
@@ -585,4 +673,11 @@
   .no-print {
     display: none !important;
   }
+}
+
+/* Console: live indicator pulse (outside @layer so the keyframes are global) */
+@keyframes cs-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(0, 205, 171, 0.5); }
+  70% { box-shadow: 0 0 0 6px rgba(0, 205, 171, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 205, 171, 0); }
 }

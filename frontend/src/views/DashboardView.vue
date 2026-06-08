@@ -1,52 +1,45 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
-    <!-- Modern Clean Header -->
-    <div class="bg-surface border-b border-border">
-      <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.031 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
-                </svg>
-              </div>
-              <div>
-                <h1 class="text-2xl font-semibold text-text">
-                  Enterprise VPN Dashboard
-                </h1>
-                <p class="text-sm text-text-secondary">
-                  Real-time monitoring and management
-                </p>
-              </div>
-            </div>
+  <div class="min-h-screen">
+    <!-- Page header (Console .phead) -->
+    <div>
+      <div class="max-w-7xl mx-auto px-6 pt-8 pb-2">
+        <div class="phead">
+          <div>
+            <span class="k">[ SERVER OVERVIEW ]</span>
+            <h1>Enterprise VPN Dashboard</h1>
+            <p class="sub">Real-time monitoring and management</p>
           </div>
-          <div class="flex items-center space-x-3">
+          <div class="phact" style="align-items:center">
             <!-- Mass Delete Indicator -->
             <MassDeleteIndicator />
             <!-- Security badge -->
-            <div v-if="securityBadgeCount > 0" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 cursor-pointer hover:bg-error-100 dark:hover:bg-error-900/30 transition-colors" @click="router.push('/security/audit')" title="Active security events">
-              <ShieldCheckIcon class="h-4 w-4 text-error-500" />
-              <span class="text-xs font-semibold text-error-700 dark:text-error-300 tabular-nums">{{ formatSecurityCount(securityBadgeCount) }}</span>
+            <div
+              v-if="securityBadgeCount > 0"
+              class="pill err cursor-pointer"
+              @click="router.push('/security/audit')"
+              title="Active security events"
+            >
+              <ShieldCheckIcon class="h-3.5 w-3.5" />
+              <span class="tabular-nums">{{ formatSecurityCount(securityBadgeCount) }}</span>
             </div>
-            <div class="flex items-center space-x-2 text-sm text-text-secondary">
-              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
-              <span>Live</span>
-            </div>
+            <!-- Live indicator -->
+            <span class="pill on"><span class="pdot"></span>Live</span>
+            <!-- Refresh -->
             <button
               @click="refreshAllData"
               :disabled="isRefreshing"
-              class="p-2 text-text-secondary hover:text-text rounded-lg hover:bg-surface-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn btn-outline text-sm disabled:opacity-50 disabled:cursor-not-allowed"
               :title="isRefreshing ? 'Refreshing...' : 'Refresh all data'"
             >
               <svg
-                :class="['w-5 h-5', isRefreshing ? 'animate-spin' : '']"
+                :class="['w-4 h-4', isRefreshing ? 'animate-spin' : '']"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
               >
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
               </svg>
+              <span>Refresh</span>
             </button>
           </div>
         </div>

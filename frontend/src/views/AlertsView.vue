@@ -1,23 +1,13 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
+  <div class="min-h-screen">
     <!-- Header -->
-    <div class="bg-surface border-b border-border">
+    <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-warning-600 rounded-lg flex items-center justify-center">
-                <BellIcon class="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 class="text-2xl font-semibold text-text">
-                  Security Alerts
-                </h1>
-                <p class="text-sm text-text-secondary">
-                  Real-time security alerts across all agents
-                </p>
-              </div>
-            </div>
+        <div class="phead">
+          <div>
+            <span class="k">[ SECURITY ALERTS ]</span>
+            <h1>Security Alerts</h1>
+            <p class="sub">Real-time security alerts across all agents</p>
           </div>
           <div class="flex items-center space-x-2">
             <!-- Severity Filter -->

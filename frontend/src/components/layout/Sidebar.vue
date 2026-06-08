@@ -34,10 +34,19 @@
 
     <!-- Navigation Items (scrollable, takes remaining space) -->
     <nav class="flex-1 min-h-0 px-2 py-4 space-y-1 overflow-y-auto sidebar-scrollbar">
-      <template v-for="item in navigationItems" :key="item.name">
+      <template v-for="item in navigationItems" :key="(item.type === 'group' ? 'grp-' : '') + item.name">
+        <!-- Console: mono uppercase nav group header -->
+        <div
+          v-if="item.type === 'group'"
+          v-show="!collapsed"
+          class="sidebar-group-header"
+        >
+          <span class="slash">//</span> {{ item.name }}
+        </div>
+
         <!-- External link item -->
         <a
-          v-if="item.external && !item.children"
+          v-else-if="item.external && !item.children"
           :href="item.href"
           target="_blank"
           rel="noopener noreferrer"
@@ -765,6 +774,7 @@ const loadConnectClientCount = async () => {
 }
 
 const navigationItems = computed(() => [
+  { type: 'group', name: 'OVERVIEW' },
   {
     name: 'Dashboard',
     to: '/dashboard',
@@ -776,6 +786,7 @@ const navigationItems = computed(() => [
     icon: ServerIcon,
     badge: serverCount.value > 0 ? serverCount.value.toString() : null,
   },
+  { type: 'group', name: 'VPN' },
   {
     name: 'VPN',
     to: '/vpn',
@@ -855,6 +866,7 @@ const navigationItems = computed(() => [
       },
     ],
   },
+  { type: 'group', name: 'ACCESS' },
   {
     name: 'Users',
     to: '/users',
@@ -879,6 +891,7 @@ const navigationItems = computed(() => [
     icon: ComputerDesktopIcon,
     badge: webAccessCount.value > 0 ? webAccessCount.value.toString() : null,
   },
+  { type: 'group', name: 'SECURITY' },
   {
     name: 'Security',
     to: '/security',
@@ -897,6 +910,7 @@ const navigationItems = computed(() => [
     to: '/audit-log',
     icon: ClipboardDocumentListIcon,
   },
+  { type: 'group', name: 'SYSTEM' },
   {
     name: 'Analytics',
     to: '/analytics',

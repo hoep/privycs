@@ -30,21 +30,21 @@ export const UI_THEMES = {
     mode: 'dark',
     description: 'Default dark theme -- teal command-console CI',
     colors: {
-      sidebar: '#0A1014',       // --ink-2
+      sidebar: '#0A1117',       // Console spec
       sidebarHover: '#121C24',  // --surface-2
       sidebarActive: '#17242E', // --surface-3
       content: '#070B0E',       // --ink (deepest page background)
-      header: '#0E161C',        // --surface
+      header: '#0A1014',        // Console spec
       card: '#0E161C',          // --surface
-      cardHover: '#121C24',     // --surface-2
+      cardHover: '#17242E',     // Console spec (raised)
       statCard: '#121C24',      // --surface-2
-      subcard: '#0A1014',       // --ink-2
+      subcard: '#0B141A',       // Console spec
       modal: '#0E161C',         // --surface
       modalOverlay: 'rgba(0, 0, 0, 0.78)',
       input: '#121C24',         // --surface-2
       inputFocus: '#17242E',    // --surface-3
-      border: '#1d2a31',        // teal-tinted subtle border (~ --line)
-      borderLight: '#16212a',
+      border: 'rgba(255,255,255,.08)', // Console hairline
+      borderLight: 'rgba(255,255,255,.05)',
       dropdown: '#0E161C',
       tooltip: '#17242E',       // --surface-3
       skeleton: '#17242E',
@@ -413,7 +413,7 @@ export const UI_THEMES = {
       sidebar: '#f2f7f6',       // --surface-2
       sidebarHover: '#e7eeed',  // --surface-3
       sidebarActive: '#dbe7e4',
-      content: '#f2f7f6',       // --surface-2 (page background)
+      content: '#EDF3F2',       // Console light page
       header: '#ffffff',
       card: '#ffffff',
       cardHover: '#f2f7f6',
@@ -423,8 +423,8 @@ export const UI_THEMES = {
       modalOverlay: 'rgba(8, 25, 28, 0.45)',
       input: '#ffffff',
       inputFocus: '#f2f7f6',
-      border: '#d7e3e0',        // teal-tinted light border (~ --line light)
-      borderLight: '#e7eeed',
+      border: 'rgba(12,38,36,.10)', // Console light hairline
+      borderLight: 'rgba(12,38,36,.06)',
       dropdown: '#ffffff',
       tooltip: '#ffffff',
       skeleton: '#e7eeed',
