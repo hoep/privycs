@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
+  <div class="min-h-screen">
     <!-- Header -->
     <div class="border-b border-border bg-surface">
       <div class="max-w-7xl mx-auto px-6 py-6">

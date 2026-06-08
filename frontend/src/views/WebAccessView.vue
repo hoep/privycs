@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-surface-secondary">
+  <div class="min-h-screen">
     <!-- Header Section -->
-    <div class="bg-surface border-b border-border">
+    <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
