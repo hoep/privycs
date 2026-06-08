@@ -203,8 +203,11 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .pcx-auth .brand-tag{font-family:var(--sans);font-size:18px;font-weight:700}
 .pcx-auth .brand-tag .d{color:var(--teal)}
 .pcx-auth .brand-foot{font-family:var(--mono);font-size:11.5px;color:var(--fg-4);display:flex;justify-content:space-between;margin-top:14px}
-/* RIGHT form */
-.pcx-auth .form-pane{position:relative;display:flex;align-items:center;justify-content:center;padding:40px;background:var(--ui-content)}
+/* RIGHT form -- carry the brand-pane's teal across, fading to the server-app
+   content bg (var(--ui-content)) so it reads as one continuous surface instead
+   of a flat dark-blue block. */
+.pcx-auth .form-pane{position:relative;display:flex;align-items:center;justify-content:center;padding:40px;background:radial-gradient(115% 85% at 10% 0%,rgba(0,205,171,.08),transparent 56%),radial-gradient(95% 75% at 98% 100%,rgba(15,118,110,.10),transparent 60%),var(--ui-content)}
+.pcx-auth:not(.dark) .form-pane{background:radial-gradient(115% 85% at 10% 0%,rgba(0,205,171,.06),transparent 56%),var(--ui-content)}
 .pcx-auth .card{width:100%;max-width:400px;background:transparent;border:0;box-shadow:none;border-radius:0;padding:0;transform:none}
 .pcx-auth .lead-k{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);display:flex;align-items:center;gap:8px;margin-bottom:14px}
 .pcx-auth .lead-k .ln{flex:1;height:1px;background:var(--line)}
