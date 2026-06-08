@@ -21,7 +21,7 @@
   <!-- WireGuard official logo (dragon mark) -->
   <svg
     v-if="protocol === 'wireguard'"
-    :class="[sizeClass, color ? '' : 'fill-proto-wireguard dark:fill-[#c43b3f]']"
+    :class="[sizeClass, color ? '' : 'fill-proto-wireguard']"
     viewBox="0 0 24 24"
     :fill="color || undefined"
     xmlns="http://www.w3.org/2000/svg"
@@ -40,12 +40,19 @@
     <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
   </svg>
 
-  <!-- IPSec: shield with lock -->
-  <svg v-else-if="protocol === 'ipsec'" :class="sizeClass" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M12 2L3 7v6c0 5.25 3.75 10.15 9 11.25C17.25 23.15 21 18.25 21 13V7l-9-5z" :stroke="color || 'currentColor'" stroke-width="1.5" fill="none" />
-    <rect x="9" y="11" width="6" height="5" rx="1" :stroke="color || 'currentColor'" stroke-width="1.5" fill="none" />
-    <path d="M10 11V9a2 2 0 014 0v2" :stroke="color || 'currentColor'" stroke-width="1.5" stroke-linecap="round" fill="none" />
+  <!-- IPSec / strongSwan: shield with lock (fixed brand blue) -->
+  <svg v-else-if="protocol === 'ipsec' || protocol === 'ikev2' || protocol === 'strongswan'" :class="sizeClass" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M12 2L3 7v6c0 5.25 3.75 10.15 9 11.25C17.25 23.15 21 18.25 21 13V7l-9-5z" :stroke="color || '#2563eb'" stroke-width="1.5" fill="none" />
+    <rect x="9" y="11" width="6" height="5" rx="1" :stroke="color || '#2563eb'" stroke-width="1.5" fill="none" />
+    <path d="M10 11V9a2 2 0 014 0v2" :stroke="color || '#2563eb'" stroke-width="1.5" stroke-linecap="round" fill="none" />
   </svg>
+
+  <!-- AmneziaWG official mark (fixed indigo), via mask-image asset -->
+  <span
+    v-else-if="protocol === 'amneziawg' || protocol === 'awg'"
+    :class="sizeClass"
+    :style="{ display: 'inline-block', backgroundColor: color || '#6366F1', WebkitMaskImage: 'url(/img/amneziawg.svg)', maskImage: 'url(/img/amneziawg.svg)', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center', WebkitMaskSize: 'contain', maskSize: 'contain' }"
+  ></span>
 
   <!-- Default / unknown: globe outline -->
   <svg v-else :class="sizeClass" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
