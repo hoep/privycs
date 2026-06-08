@@ -153,7 +153,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	addPeerArgs := map[string]interface{}{
 		"interface_name":       ifaceName,
 		"public_key":           publicKey,
-		"wg_interface_ip":      strings.Split(allowedIPs, "/")[0],
+		"wg_interface_ip":      bareTunnelIPs(allowedIPs),
 		"allowed_ips":          []string{allowedIPs},
 		"preshared_key":        presharedKey,
 		"persistent_keepalive": 25,
@@ -197,7 +197,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	wgConfig := &ConnectWireGuardConfig{
 		Interface: ConnectInterfaceConfig{
 			PrivateKey:  privateKey,
-			Address:     strings.Split(nextIP, "/")[0] + "/32",
+			Address:     nextIP, // dual-stack-safe: nextIP already carries /32 (v4) and /128 (v6) per part
 			DNS:         dns,
 			Obfuscation: awgLines,
 		},

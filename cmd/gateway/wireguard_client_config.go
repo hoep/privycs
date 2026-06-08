@@ -339,7 +339,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 
 	// Resolve endpoint to IP for PostUp host route protection.
 	// This prevents a routing loop when split-tunnel AllowedIPs cover the endpoint.
-	config.EndpointRouteIP = resolveHostnameToIPv4(serverEndpoint)
+	config.EndpointRouteIP = resolveHostnameToIP(serverEndpoint)
 
 	// Decrypt private key using agent encryption key (if available)
 	if privateKeyEncrypted != nil && *privateKeyEncrypted != "" {
@@ -511,23 +511,24 @@ func determineEndpoint(fqdn, ipv4, ipv6, preference *string) string {
 	return ""
 }
 
-// resolveHostnameToIPv4 resolves a hostname (without port) to an IPv4 address string.
-// Returns the IP string if already an IP, resolves DNS otherwise.
-// Returns empty string if resolution fails. Used for PostUp endpoint route protection.
-func resolveHostnameToIPv4(host string) string {
+// resolveHostnameToIP resolves a hostname (optionally with port) to an IP
+// address string, preferring IPv4 and falling back to IPv6. The v6 fallback
+// lets a v6-only (or AAAA-only) endpoint still yield a usable endpoint-route IP
+// for client-side bypass; for the common dual-stack case the v4 is returned, so
+// existing behavior is unchanged. Returns "" if resolution fails. Used for
+// PostUp endpoint route protection.
+func resolveHostnameToIP(host string) string {
 	if host == "" {
 		return ""
 	}
-	// Strip port if accidentally included
-	if idx := strings.LastIndex(host, ":"); idx != -1 {
-		host = host[:idx]
+	// Strip a port if present. SplitHostPort handles [v6]:port and host:port and
+	// fails (leaving host untouched) for bare hostnames or bare v6 literals.
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
 	}
-	// Already an IP?
+	// Already an IP literal (v4 or v6)?
 	if ip := net.ParseIP(host); ip != nil {
-		if ip.To4() != nil {
-			return ip.String()
-		}
-		return ""
+		return ip.String()
 	}
 	// Resolve hostname with 2-second timeout to avoid blocking the API request
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -537,12 +538,21 @@ func resolveHostnameToIPv4(host string) string {
 	if err != nil || len(ips) == 0 {
 		return ""
 	}
+	// Prefer IPv4; remember the first IPv6 as a fallback.
+	var v6 string
 	for _, ip := range ips {
-		if parsed := net.ParseIP(ip); parsed != nil && parsed.To4() != nil {
+		parsed := net.ParseIP(ip)
+		if parsed == nil {
+			continue
+		}
+		if parsed.To4() != nil {
 			return ip
 		}
+		if v6 == "" {
+			v6 = ip
+		}
 	}
-	return ""
+	return v6
 }
 
 // buildNATTraversalInfo creates NAT traversal connection info for client configs

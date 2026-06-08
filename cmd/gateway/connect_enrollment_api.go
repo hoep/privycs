@@ -265,7 +265,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	addPeerArgs := map[string]interface{}{
 		"interface_name":       ifaceName,
 		"public_key":           publicKey,
-		"wg_interface_ip":      strings.Split(allowedIPs, "/")[0],
+		"wg_interface_ip":      bareTunnelIPs(allowedIPs),
 		"allowed_ips":          []string{allowedIPs},
 		"preshared_key":        presharedKey,
 		"persistent_keepalive": 25,
@@ -323,7 +323,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 		Config: ConnectWireGuardConfig{
 			Interface: ConnectInterfaceConfig{
 				PrivateKey:  privateKey,
-				Address:     strings.Split(nextIP, "/")[0] + "/32",
+				Address:     nextIP, // dual-stack-safe: nextIP already carries /32 (v4) and /128 (v6) per part
 				DNS:         dns,
 				Obfuscation: awgLines,
 			},
@@ -438,7 +438,51 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 		return "", fmt.Errorf("no free IP addresses available in subnet")
 	}
 
+	// IPv6 dual-stack (additive): if the interface carries an IPv6 prefix in its
+	// address field, allocate a matching v6 host and return it comma-appended.
+	// v4-only interfaces are unaffected -- no v6 is appended, so existing clients
+	// keep receiving a pure-v4 peer_address.
+	var interfaceIPv6 string
+	for _, addr := range addresses {
+		addr = strings.TrimSpace(addr)
+		if addr != "" && strings.Contains(addr, ":") {
+			interfaceIPv6 = addr
+			break
+		}
+	}
+	if interfaceIPv6 != "" {
+		usedIPv6 := make(map[string]bool)
+		for _, allowedIPs := range allAllowedIPs {
+			for _, ip := range strings.Split(allowedIPs, ",") {
+				ip = strings.TrimSpace(ip)
+				if ip != "" && strings.Contains(ip, ":") {
+					usedIPv6[strings.Split(ip, "/")[0]] = true
+				}
+			}
+		}
+		if nextV6 := findNextFreeIPv6(interfaceIPv6, usedIPv6); nextV6 != "" {
+			nextIP = nextIP + ", " + nextV6
+		}
+	}
+
 	return nextIP, nil
+}
+
+// bareTunnelIPs strips the CIDR mask from each comma-separated address while
+// preserving dual-stack ordering, e.g. "10.0.0.5/32, fd00::5/128" -> "10.0.0.5,
+// fd00::5". For a v4-only input it returns exactly the previous single-IP value,
+// so existing behavior is unchanged.
+func bareTunnelIPs(addrList string) string {
+	parts := strings.Split(addrList, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		out = append(out, strings.Split(p, "/")[0])
+	}
+	return strings.Join(out, ", ")
 }
 
 // resolveServerEndpoint determines the best endpoint for client config
