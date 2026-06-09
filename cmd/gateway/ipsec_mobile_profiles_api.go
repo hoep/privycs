@@ -60,6 +60,15 @@ type connectionProfileData struct {
 	CAKeyType string
 	OrgName   string
 
+	// PublicCertDomain: when non-empty the interface presents a publicly-trusted
+	// (ACME/Let's Encrypt) server cert, so client profiles must NOT embed the
+	// self-signed Privycs CA as the SERVER trust anchor — Apple would pin the
+	// private root and reject the public cert, and strongSwan would hit an
+	// issuer mismatch. Clients instead validate the public server cert via their
+	// OS system trust store (which has the LE root). The client p12 identity
+	// keeps the Privycs CA chain (CACertPEM) unchanged.
+	PublicCertDomain string
+
 	// Networks
 	PushRoutes     []string // from ipsec_interfaces (server networks default)
 	PeerNetworks   []string // from ipsec_connections (networks behind peer)
@@ -86,6 +95,18 @@ func (d *connectionProfileData) effectiveServerNetworks() []string {
 		return d.ServerNetworks
 	}
 	return d.PushRoutes
+}
+
+// serverTrustCAPEM returns the CA PEM to embed as the SERVER trust anchor in a
+// generated client profile. For a public-cert interface it returns "" so no CA
+// is pinned (clients validate the LE server cert via their OS system trust
+// store); legacy self-signed interfaces return the Privycs CA. The client p12
+// identity always uses CACertPEM directly and is unaffected.
+func (d *connectionProfileData) serverTrustCAPEM() string {
+	if d.PublicCertDomain != "" {
+		return ""
+	}
+	return d.CACertPEM
 }
 
 // loadConnectionProfileData loads all data needed for profile generation from the DB.
@@ -214,6 +235,12 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	if ca.Organization != nil {
 		data.OrgName = *ca.Organization
 	}
+
+	// Public ACME server cert? Then the client profiles must not pin the
+	// self-signed Privycs CA as the server trust anchor (see serverTrustCAPEM).
+	_ = g.dbManager.GetDB().QueryRowContext(ctx,
+		"SELECT COALESCE(public_cert_domain,'') FROM ipsec_interfaces WHERE interface_name = $1",
+		data.InterfaceName).Scan(&data.PublicCertDomain)
 
 	// Load DNS servers from agent_configurations
 	data.DNSServers = g.loadAgentDNSServers(ctx, data.InterfaceName)
@@ -375,7 +402,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 		p12Password,
 		bypassNetworks,
 		data.OrgName,
-		data.CACertPEM,
+		data.serverTrustCAPEM(),
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
@@ -458,7 +485,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		p12Password,
 		bypassNetworks,
 		data.OrgName,
-		data.CACertPEM,
+		data.serverTrustCAPEM(),
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
@@ -592,7 +619,7 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 		p12Password,
 		bypassNetworks,
 		data.OrgName,
-		data.CACertPEM,
+		data.serverTrustCAPEM(),
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
@@ -712,7 +739,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		p12Password,
 		winExcludeList,
 		data.OrgName,
-		data.CACertPEM,
+		data.serverTrustCAPEM(),
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
