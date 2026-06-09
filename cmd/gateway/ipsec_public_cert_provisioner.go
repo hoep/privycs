@@ -1,0 +1,285 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/hoep/privycs/internal/gateway/services"
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// IPSec public (ACME / Let's Encrypt) server-certificate provisioner.
+//
+// An IPSec interface with public_cert_domain set presents a publicly-trusted
+// RSA server cert (so Apple's native IKEv2 client trusts it — see migration
+// 006). This file automates the lifecycle of that cert: issue it via the
+// configured Cloudflare DNS-01 challenge (reusing the API token already stored
+// in ssl_configurations), renew it before expiry, and (re)deploy cert+key+chain
+// to the agent's swanctl directories — all without operator intervention.
+//
+// Privilege model: the gateway runs as the privycs user, which has passwordless
+// sudo, so certbot (root) and the root-owned /etc/letsencrypt tree are reached
+// via `sudo`, exactly like the existing HTTPS-cert pipeline in
+// ssl_certificate_handlers.go.
+
+const (
+	// ipsecPublicCertLineageSuffix names the dedicated certbot lineage per IKE
+	// hostname so the IKE RSA cert never collides with the HTTPS (ECDSA) cert
+	// for the same domain.
+	ipsecPublicCertLineageSuffix = "-ike-rsa"
+	// DNS-01 propagation wait — Cloudflare is usually fast, 25s is comfortable.
+	ipsecPublicCertPropagationSecs = "25"
+	ipsecPublicCertRSAKeySize      = "3072"
+)
+
+// startIPSecPublicCertRenewalWorker runs an initial reconcile shortly after
+// startup and then daily. certbot --keep-until-expiring makes issuance a no-op
+// until ~30 days before expiry, so the daily pass is cheap; the deploy keeps
+// every agent in sync after a renewal without a manual redeploy.
+func (g *Gateway) startIPSecPublicCertRenewalWorker(stop <-chan struct{}) {
+	go func() {
+		select {
+		case <-time.After(3 * time.Minute):
+		case <-stop:
+			return
+		}
+		g.reconcileIPSecPublicCerts(context.Background())
+
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				g.reconcileIPSecPublicCerts(context.Background())
+			case <-stop:
+				return
+			}
+		}
+	}()
+	logger.Info("IPSec public-cert renewal worker started (initial pass in 3m, then daily)")
+}
+
+// reconcileIPSecPublicCerts applies the uniform public-cert scheme to EVERY
+// IPSec interface whose agent has a real public FQDN, then ensures each one's
+// LE cert is issued and deployed.
+//
+// Uniform scheme: public_cert_domain == local_id == "<lowercase-iface>.<agent
+// public_fqdn>" — a dedicated, exact-SAN-match hostname per interface. Setting
+// public_cert_domain and local_id TOGETHER here is what keeps the cert SAN,
+// remote.addr and remote.id from ever diverging (including across twin clones,
+// which inherit the rule automatically the moment they exist). Multiple
+// interfaces per agent get distinct subdomains and never collide on the apex.
+// The assignment takes effect on the interface's next (re)start; for the
+// already-aligned fleet this is a no-op.
+func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+	rows, err := db.QueryContext(ctx,
+		`SELECT i.id, i.agent_id, i.interface_name,
+		        COALESCE(i.public_cert_domain, ''), COALESCE(a.public_fqdn, '')
+		   FROM ipsec_interfaces i
+		   LEFT JOIN agent_configurations a ON i.agent_id = a.agent_id`)
+	if err != nil {
+		logger.Warning("IPSec public-cert reconcile: query failed: %v", err)
+		return
+	}
+	type job struct {
+		id             int
+		agentID, iface string
+		current, fqdn  string
+	}
+	var jobs []job
+	for rows.Next() {
+		var j job
+		if scanErr := rows.Scan(&j.id, &j.agentID, &j.iface, &j.current, &j.fqdn); scanErr == nil {
+			jobs = append(jobs, j)
+		}
+	}
+	_ = rows.Close()
+
+	for _, j := range jobs {
+		fqdn := strings.ToLower(strings.TrimSpace(j.fqdn))
+		// Only interfaces whose agent has a real DNS hostname can present a
+		// publicly-trusted cert; IP / empty endpoints keep the self-signed cert.
+		if fqdn == "" || net.ParseIP(fqdn) != nil {
+			continue
+		}
+		desired := strings.ToLower(strings.TrimSpace(j.iface)) + "." + fqdn
+
+		if j.current != desired {
+			if _, uerr := db.ExecContext(ctx,
+				"UPDATE ipsec_interfaces SET public_cert_domain = $1, local_id = $1 WHERE id = $2",
+				desired, j.id); uerr != nil {
+				logger.Warning("IPSec public-cert: assigning %q to interface %d failed: %v", desired, j.id, uerr)
+				continue
+			}
+			logger.Info("IPSec public-cert: assigned uniform hostname %q to %s (id %d) — applies on next interface (re)start", desired, j.iface, j.id)
+		}
+
+		if err := g.ensureIPSecPublicCert(ctx, j.agentID, desired); err != nil {
+			logger.Warning("IPSec public-cert ensure failed for %s on %s: %v", desired, j.agentID, err)
+			continue
+		}
+		logger.Info("IPSec public-cert ensured for %s on %s", desired, j.agentID)
+	}
+}
+
+// ensureIPSecPublicCert issues/renews the public RSA server cert for the IKE
+// hostname and (re)deploys cert+key+chain to the agent. Idempotent.
+func (g *Gateway) ensureIPSecPublicCert(ctx context.Context, agentID, domain string) error {
+	domain = strings.ToLower(strings.TrimSpace(domain))
+	if domain == "" {
+		return nil
+	}
+	if g.GetAgentByID(agentID) == nil {
+		// Agent offline — the next daily pass (or its reconnect) retries.
+		return fmt.Errorf("agent %s not connected", agentID)
+	}
+
+	lineage := domain + ipsecPublicCertLineageSuffix
+	liveDir := "/etc/letsencrypt/live/" + lineage
+
+	if err := g.runIKECertbot(ctx, domain, lineage); err != nil {
+		return fmt.Errorf("certbot: %w", err)
+	}
+
+	cert, cerr := sudoReadFile(liveDir + "/cert.pem")
+	key, kerr := sudoReadFile(liveDir + "/privkey.pem")
+	chain, chErr := sudoReadFile(liveDir + "/chain.pem")
+	if cerr != nil || kerr != nil || chErr != nil {
+		return fmt.Errorf("read LE files (cert=%v key=%v chain=%v)", cerr, kerr, chErr)
+	}
+
+	return g.deployIKEPublicCertToAgent(agentID, domain, cert, key, chain)
+}
+
+// runIKECertbot issues or renews the RSA cert for an IKE hostname through the
+// configured Cloudflare DNS-01 challenge. --keep-until-expiring keeps it a
+// no-op until renewal is actually due.
+func (g *Gateway) runIKECertbot(ctx context.Context, domain, lineage string) error {
+	token, err := g.loadCloudflareTokenForIKE()
+	if err != nil {
+		return err
+	}
+	ini, err := os.CreateTemp("", "cf-ike-*.ini")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(ini.Name()) }()
+	_ = ini.Chmod(0o600)
+	if _, werr := ini.WriteString("dns_cloudflare_api_token = " + token + "\n"); werr != nil {
+		_ = ini.Close()
+		return werr
+	}
+	_ = ini.Close()
+
+	args := []string{"certbot", "certonly",
+		"--authenticator", "dns-cloudflare",
+		"--dns-cloudflare-credentials", ini.Name(),
+		"--dns-cloudflare-propagation-seconds", ipsecPublicCertPropagationSecs,
+		"--key-type", "rsa", "--rsa-key-size", ipsecPublicCertRSAKeySize,
+		"--cert-name", lineage, "-d", domain,
+		"--non-interactive", "--agree-tos", "--keep-until-expiring", "--no-eff-email"}
+	// #nosec G204 -- domain/lineage are lowercased FQDNs from public_cert_domain,
+	// not free-form user input; the credentials file is a 0600 temp file.
+	out, err := exec.CommandContext(ctx, "sudo", args...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// loadCloudflareTokenForIKE returns the Cloudflare API token managed via the
+// SSL settings UI (ssl_configurations.dns_credentials JSONB), preferring the
+// longest valid token across configured domains.
+func (g *Gateway) loadCloudflareTokenForIKE() (string, error) {
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return "", fmt.Errorf("no database")
+	}
+	var credJSON []byte
+	err := db.QueryRow(
+		`SELECT dns_credentials FROM ssl_configurations
+		 WHERE dns_provider = 'cloudflare' AND dns_credentials IS NOT NULL
+		   AND length(dns_credentials::jsonb->>'apiToken') >= 30
+		 ORDER BY length(dns_credentials::jsonb->>'apiToken') DESC
+		 LIMIT 1`).Scan(&credJSON)
+	if err != nil {
+		return "", fmt.Errorf("no Cloudflare DNS token in ssl_configurations: %w", err)
+	}
+	var creds map[string]string
+	if jerr := json.Unmarshal(credJSON, &creds); jerr != nil {
+		return "", jerr
+	}
+	if t := strings.TrimSpace(creds["apiToken"]); t != "" {
+		return t, nil
+	}
+	return "", fmt.Errorf("cloudflare apiToken empty")
+}
+
+// deployIKEPublicCertToAgent writes the LE cert, chain and key into the agent's
+// swanctl x509 / x509ca / private directories via the existing
+// ipsec_load_cert / ipsec_load_key commands (raw PEM, no DB round-trip). The
+// filenames match ipsecPublicCertFileNames so buildIPSecStartPayload references
+// them correctly.
+func (g *Gateway) deployIKEPublicCertToAgent(agentID, domain, certPEM, keyPEM, chainPEM string) error {
+	agent := g.GetAgentByID(agentID)
+	if agent == nil {
+		return fmt.Errorf("agent %s not connected", agentID)
+	}
+	base := domain + "-ike"
+	loadCert := func(typ, name, data string) error {
+		return agent.SendMessage(GatewayMessage{
+			Type:      "ipsec_load_cert",
+			AgentID:   agentID,
+			Timestamp: time.Now(),
+			RequestID: uuid.New().String(),
+			Data: map[string]interface{}{
+				"type": typ,
+				"name": services.SanitizeCertName(name),
+				"data": data,
+			},
+		})
+	}
+	if err := loadCert("x509", base, certPEM); err != nil {
+		return fmt.Errorf("deploy cert: %w", err)
+	}
+	if err := loadCert("x509ca", base+"-chain", chainPEM); err != nil {
+		return fmt.Errorf("deploy chain: %w", err)
+	}
+	if err := agent.SendMessage(GatewayMessage{
+		Type:      "ipsec_load_key",
+		AgentID:   agentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"type": "rsa",
+			"name": services.SanitizeCertName(base),
+			"data": keyPEM,
+		},
+	}); err != nil {
+		return fmt.Errorf("deploy key: %w", err)
+	}
+	return nil
+}
+
+// sudoReadFile reads a root-owned file (the gateway runs as privycs with
+// passwordless sudo, mirroring the HTTPS-cert pipeline).
+func sudoReadFile(path string) (string, error) {
+	// #nosec G204 -- path is an internal /etc/letsencrypt/live/<lineage>/... value
+	out, err := exec.Command("sudo", "cat", path).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return string(out), nil
+}

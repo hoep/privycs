@@ -60,6 +60,16 @@ type connectionProfileData struct {
 	CAKeyType string
 	OrgName   string
 
+	// PublicCertDomain: when non-empty the interface presents a publicly-trusted
+	// (ACME/Let's Encrypt) server cert. Apple's IKEv2 client validates it via the
+	// system trust store (so its profile pins NO server CA), but strongSwan-based
+	// clients (Android .sswan, Linux, Windows) do NOT fall back to the OS store
+	// when no CA is shipped — they need the LE chain embedded to validate the
+	// server cert. PublicCertChainPEM carries that chain. The client p12 identity
+	// keeps the self-signed Privycs CA chain (CACertPEM) in all cases.
+	PublicCertDomain   string
+	PublicCertChainPEM string
+
 	// Networks
 	PushRoutes     []string // from ipsec_interfaces (server networks default)
 	PeerNetworks   []string // from ipsec_connections (networks behind peer)
@@ -86,6 +96,28 @@ func (d *connectionProfileData) effectiveServerNetworks() []string {
 		return d.ServerNetworks
 	}
 	return d.PushRoutes
+}
+
+// serverTrustCAPEM returns the CA PEM to embed as the SERVER trust anchor in a
+// generated client profile.
+//
+//   - self-signed interface: the Privycs CA, for every platform (unchanged).
+//   - public-cert interface, apple=true (iOS/macOS .mobileconfig): "" — Apple
+//     validates the LE server cert via the system trust store and would reject
+//     a pinned private CA.
+//   - public-cert interface, apple=false (strongSwan: Android .sswan, Linux,
+//     Windows): the LE chain — these clients do NOT fall back to the OS trust
+//     store and need the chain embedded to validate the public server cert.
+//
+// The client p12 identity always uses CACertPEM directly and is unaffected.
+func (d *connectionProfileData) serverTrustCAPEM(apple bool) string {
+	if d.PublicCertDomain == "" {
+		return d.CACertPEM
+	}
+	if apple {
+		return ""
+	}
+	return d.PublicCertChainPEM
 }
 
 // loadConnectionProfileData loads all data needed for profile generation from the DB.
@@ -213,6 +245,32 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 
 	if ca.Organization != nil {
 		data.OrgName = *ca.Organization
+	}
+
+	// Public ACME server cert? Then the client profiles must not pin the
+	// self-signed Privycs CA as the server trust anchor (see serverTrustCAPEM).
+	_ = g.dbManager.GetDB().QueryRowContext(ctx,
+		"SELECT COALESCE(public_cert_domain,'') FROM ipsec_interfaces WHERE interface_name = $1",
+		data.InterfaceName).Scan(&data.PublicCertDomain)
+
+	// A public-cert interface presents its OWN dedicated hostname
+	// (public_cert_domain == local_id == cert SAN). The client must connect to,
+	// and validate the server cert against, that exact name — not the agent's
+	// shared public_fqdn — or iOS/macOS reject the server address as not present
+	// in the certificate SAN.
+	if data.PublicCertDomain != "" {
+		data.RemoteAddress = data.PublicCertDomain
+		// strongSwan-based profiles (.sswan/Linux/Windows) embed the LE chain to
+		// validate the public server cert (read from the gateway's letsencrypt
+		// tree via sudo, like the provisioner). iOS/macOS ignore it (system
+		// store). A missing chain is logged but non-fatal — only Android/Linux/
+		// Windows trust would be affected.
+		lineage := strings.ToLower(data.PublicCertDomain) + ipsecPublicCertLineageSuffix
+		if chain, rerr := sudoReadFile("/etc/letsencrypt/live/" + lineage + "/chain.pem"); rerr == nil {
+			data.PublicCertChainPEM = chain
+		} else {
+			logger.Warning("Public-cert interface %s: LE chain unreadable (%v) — non-Apple profiles may not validate", data.InterfaceName, rerr)
+		}
 	}
 
 	// Load DNS servers from agent_configurations
@@ -375,7 +433,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 		p12Password,
 		bypassNetworks,
 		data.OrgName,
-		data.CACertPEM,
+		data.serverTrustCAPEM(true), // iOS/macOS: no pinned CA, system trust store
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
@@ -458,7 +516,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		p12Password,
 		bypassNetworks,
 		data.OrgName,
-		data.CACertPEM,
+		data.serverTrustCAPEM(false),
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
@@ -592,7 +650,7 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 		p12Password,
 		bypassNetworks,
 		data.OrgName,
-		data.CACertPEM,
+		data.serverTrustCAPEM(false),
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
@@ -685,20 +743,17 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		return
 	}
 
-	// Windows IKEv2 has no equivalent of the "tunnel everything, server
-	// skips overlay-routing for X" semantics that mobile-profile bypass
-	// networks rely on (server-side iptables MARK/skip). For Windows the
-	// client either tunnels a destination or doesn't — there's no third
-	// option. So for the Windows generator we merge BOTH excluded AND
-	// bypass entries into a single client-side exclude list. This matches
-	// what operators usually intend when they tag a LAN/RFC1918 subnet
-	// as "bypass" in the UI: don't tunnel it from this client. Mobile
-	// generators keep using only `excluded` because they have access to
-	// the alternate (server-side-only) semantics, which Windows cannot
-	// express.
-	excludedNetworks, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
-	bypassOnlyNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
-	winExcludeList := mergeUniqueCIDRs(excludedNetworks, bypassOnlyNetworks)
+	// Cross-protocol bypass/excluded model (matches WireGuard): ONLY excluded
+	// networks belong in the client profile — the client routes those out its
+	// own local network (client-side egress). BYPASS networks are handled
+	// server-side by the agent (source-based ip-rules keyed on the client VIP,
+	// routing table 50), so the client tunnels them and they exit via the
+	// SERVER. This path used to merge bypass into the Windows client exclude
+	// list, which (a) flipped bypass traffic to client-side egress — the wrong
+	// semantics — and (b) was unnecessary, since the agent applies bypass
+	// routing for every client platform regardless of the profile. Windows now
+	// behaves like the mobile/Linux generators: only excluded in the profile.
+	winExcludeList, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
 
 	// Build profile parameters - use FQDN (data.RemoteAddress) not resolved IP
 	params := buildMobileProfileParams(
@@ -712,7 +767,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		p12Password,
 		winExcludeList,
 		data.OrgName,
-		data.CACertPEM,
+		data.serverTrustCAPEM(false),
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
