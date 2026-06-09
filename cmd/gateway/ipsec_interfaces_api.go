@@ -651,23 +651,7 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 		"create_config":  true,
 		"auth_method":    existing.AuthMethod,
 	}
-	if existing.LocalID != nil {
-		startData["local_id"] = *existing.LocalID
-	}
-	if existing.RemoteID != nil {
-		startData["remote_id"] = *existing.RemoteID
-	}
-	if len(localCerts) > 0 {
-		startData["local_certs"] = localCerts
-	}
-	if len(caCerts) > 0 {
-		startData["ca_certs"] = caCerts
-		// Constrain peer-config matching to clients signed by this CA.
-		// Without this, multiple roadwarrior interfaces with remote_addrs=%any
-		// compete and strongSwan picks one alphabetically, which can surface
-		// the wrong server cert to Windows IKEv2 (error 13801).
-		startData["remote_ca_certs"] = caCerts
-	}
+	g.applyIPSecServerCertData(ctx, startData, existing, existing.ID, localCerts, caCerts)
 	if existing.VirtualIPPool != nil {
 		startData["pool_name"] = existing.InterfaceName + "-pool"
 		startData["pool_addrs"] = *existing.VirtualIPPool
@@ -937,19 +921,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		"create_config":  true,
 		"auth_method":    existing.AuthMethod,
 	}
-	if existing.LocalID != nil {
-		restartData["local_id"] = *existing.LocalID
-	}
-	if existing.RemoteID != nil {
-		restartData["remote_id"] = *existing.RemoteID
-	}
-	if len(localCerts) > 0 {
-		restartData["local_certs"] = localCerts
-	}
-	if len(caCerts) > 0 {
-		restartData["ca_certs"] = caCerts
-		restartData["remote_ca_certs"] = caCerts
-	}
+	g.applyIPSecServerCertData(r.Context(), restartData, existing, existing.ID, localCerts, caCerts)
 	if existing.VirtualIPPool != nil {
 		restartData["pool_name"] = existing.InterfaceName + "-pool"
 		restartData["pool_addrs"] = *existing.VirtualIPPool
@@ -1618,6 +1590,65 @@ func convertIPSecInterfaceToResponse(iface IPSecInterface) IPSecInterfaceRespons
 
 // resolveIPSecCertPaths looks up certificate and CA names from the DB
 // and returns the file paths (e.g., ["my-cert.pem"]) for swanctl config.
+// ipsecPublicCertFileNames returns the swanctl x509 / x509ca filenames the
+// public (ACME / Let's Encrypt) server cert and its chain are deployed under for
+// an apex hostname. Single source of truth shared by the provisioner (which
+// deploys the files to the agent) and the start-payload builder (which
+// references them in local.certs / local.cacerts) so the two never drift.
+func ipsecPublicCertFileNames(apex string) (certFile, chainFile string) {
+	base := services.SanitizeCertName(apex + "-ike")
+	return base + ".pem", base + "-chain.pem"
+}
+
+// applyIPSecServerCertData fills the IKE server-identity + certificate fields of
+// an interface start/restart payload.
+//
+// When the interface has public_cert_domain set it emits a publicly-trusted
+// (ACME/LE) RSA server cert with SPLIT auth so Apple's native IKEv2 client
+// (which validates the server cert against the system trust store and cannot
+// pin a private root) trusts the server: local.certs = the LE cert,
+// local.cacerts = the LE chain (the server sends it), remote.cacerts stays the
+// self-signed Privycs CLIENT CA (client-cert auth unchanged), send_cert =
+// always, and local_id = the apex (the literal cert SAN, also the client's
+// remote.id). Otherwise it preserves the legacy self-signed behaviour
+// byte-for-byte.
+func (g *Gateway) applyIPSecServerCertData(ctx context.Context, data map[string]interface{}, existing *IPSecInterface, interfaceID int, localCerts, caCerts []string) {
+	var publicCertDomain sql.NullString
+	_ = g.dbManager.GetDB().QueryRowContext(ctx,
+		"SELECT public_cert_domain FROM ipsec_interfaces WHERE id = $1", interfaceID).Scan(&publicCertDomain)
+
+	if existing.RemoteID != nil {
+		data["remote_id"] = *existing.RemoteID
+	}
+
+	if publicCertDomain.Valid && strings.TrimSpace(publicCertDomain.String) != "" {
+		apex := strings.TrimSpace(publicCertDomain.String)
+		certFile, chainFile := ipsecPublicCertFileNames(apex)
+		data["local_certs"] = []string{certFile}
+		data["ca_certs"] = []string{chainFile} // LE chain in local block (server sends it)
+		if len(caCerts) > 0 {
+			data["remote_ca_certs"] = caCerts // Privycs client CA stays for client-cert auth
+		}
+		data["local_id"] = apex // literal cert SAN; also the client's remote.id
+		data["send_cert"] = "always"
+		return
+	}
+
+	if existing.LocalID != nil {
+		data["local_id"] = *existing.LocalID
+	}
+	if len(localCerts) > 0 {
+		data["local_certs"] = localCerts
+	}
+	if len(caCerts) > 0 {
+		data["ca_certs"] = caCerts
+		// Constrain peer-config matching to clients signed by this CA (avoids
+		// roadwarrior %any interfaces surfacing the wrong server cert to
+		// Windows IKEv2, error 13801).
+		data["remote_ca_certs"] = caCerts
+	}
+}
+
 func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterface) (localCerts, caCerts []string) {
 	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
@@ -2085,23 +2116,7 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 		"create_config":  true,
 		"auth_method":    existing.AuthMethod,
 	}
-	if existing.LocalID != nil {
-		startData["local_id"] = *existing.LocalID
-	}
-	if existing.RemoteID != nil {
-		startData["remote_id"] = *existing.RemoteID
-	}
-	if len(localCerts) > 0 {
-		startData["local_certs"] = localCerts
-	}
-	if len(caCerts) > 0 {
-		startData["ca_certs"] = caCerts
-		// Constrain peer-config matching to clients signed by this CA.
-		// Without this, multiple roadwarrior interfaces with remote_addrs=%any
-		// compete and strongSwan picks one alphabetically, which can surface
-		// the wrong server cert to Windows IKEv2 (error 13801).
-		startData["remote_ca_certs"] = caCerts
-	}
+	g.applyIPSecServerCertData(ctx, startData, existing, existing.ID, localCerts, caCerts)
 	if existing.VirtualIPPool != nil {
 		startData["pool_name"] = existing.InterfaceName + "-pool"
 		startData["pool_addrs"] = *existing.VirtualIPPool

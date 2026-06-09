@@ -84,7 +84,8 @@ type IPSecCommandRequest struct {
 	CACerts       []string `json:"ca_certs"`        // CA certs in local block (cacerts =)
 	RemoteCACerts []string `json:"remote_ca_certs"` // CA certs in remote block — restricts
 	// peer-config matching to clients signed by these CAs. See buildSwanctlConfigFromRequest.
-	PSK string `json:"psk"` // Pre-shared key (encrypted)
+	SendCert string `json:"send_cert"` // server send_cert mode; "always" for public-cert (ACME) iOS trust
+	PSK      string `json:"psk"`       // Pre-shared key (encrypted)
 
 	// Traffic selectors
 	LocalTS  []string `json:"local_ts"`
@@ -478,6 +479,7 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 				LocalCerts:    getStringSliceArg(args, "local_certs", nil),
 				CACerts:       getStringSliceArg(args, "ca_certs", nil),
 				RemoteCACerts: getStringSliceArg(args, "remote_ca_certs", nil),
+				SendCert:      getStringArg(args, "send_cert", ""),
 				LocalTS:       getStringSliceArg(args, "local_ts", nil),
 				RemoteTS:      getStringSliceArg(args, "remote_ts", nil),
 				Mode:          getStringArg(args, "mode", "tunnel"),
@@ -1392,6 +1394,11 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		RekeyTime:     req.IKELifetime,
 		DPDDelay:      req.DPDDelay,
 		DPDTimeout:    req.DPDTimeout,
+		// send_cert: the gateway sets this to "always" for public-cert (ACME/LE)
+		// interfaces because Apple's native IKEv2 client does not always send a
+		// certreq and would otherwise never receive the server cert. Empty (the
+		// default) preserves strongSwan's "ifasked" behaviour byte-for-byte.
+		SendCert: req.SendCert,
 		Local: &SwanctlAuth{
 			Auth:    req.AuthMethod,
 			ID:      req.LocalID,
