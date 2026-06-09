@@ -4,7 +4,42 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.3 (2026-06-09) -- Current Release
+## v0.9.3.4 (2026-06-09) -- Current Release
+
+### Added: publicly-trusted IKEv2 server certificates (iOS/macOS Personal VPN)
+
+IPSec/IKEv2 interfaces now present a publicly-trusted (Let's Encrypt, RSA) server
+certificate, so Apple's native IKEv2 client -- which validates the server cert
+against the system trust store and cannot pin a private root -- connects without
+a "certificate untrusted" failure. Client-certificate authentication is
+unchanged (still the self-signed Privycs client CA); only the server identity
+becomes public.
+
+- Each interface gets a dedicated hostname (`<interface>.<agent-fqdn>`) used as
+  the server cert SAN, the IKE identity (remote.id) and the client's server
+  address -- all exact-match. Multiple interfaces per agent get distinct
+  subdomains with no identity collision.
+- A gateway provisioner issues and renews the RSA certs automatically via the
+  configured ACME DNS-01 challenge and redeploys them to the agents (daily,
+  idempotent). Twin clones inherit the scheme automatically.
+- swanctl uses split auth: the public chain for the server, the self-signed
+  Privycs CA for client validation, and `send_cert = always` (Apple does not
+  send a certreq).
+- Client profiles are public-cert-aware: iOS/macOS rely on the system trust
+  store (no embedded CA), while strongSwan profiles (`.sswan` / Linux / Windows)
+  embed the public chain.
+
+### Fixed: bypass vs excluded networks in IPSec client profiles
+
+The Windows profile generator merged bypass networks into the client-side
+exclude list, routing bypass traffic out the client's local network instead of
+the server. Now -- matching WireGuard across all four client stacks -- only
+EXCLUDED networks go into the client profile (client-side egress), while BYPASS
+networks are handled exclusively by agent-side routing (server-side egress).
+
+---
+
+## v0.9.3.3 (2026-06-09)
 
 ### Fixed: IPSec digital-twin clone presented the source domain as its IKE identity
 
