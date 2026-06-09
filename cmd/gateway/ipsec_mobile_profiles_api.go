@@ -242,6 +242,15 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		"SELECT COALESCE(public_cert_domain,'') FROM ipsec_interfaces WHERE interface_name = $1",
 		data.InterfaceName).Scan(&data.PublicCertDomain)
 
+	// A public-cert interface presents its OWN dedicated hostname
+	// (public_cert_domain == local_id == cert SAN). The client must connect to,
+	// and validate the server cert against, that exact name — not the agent's
+	// shared public_fqdn — or iOS/macOS reject the server address as not present
+	// in the certificate SAN.
+	if data.PublicCertDomain != "" {
+		data.RemoteAddress = data.PublicCertDomain
+	}
+
 	// Load DNS servers from agent_configurations
 	data.DNSServers = g.loadAgentDNSServers(ctx, data.InterfaceName)
 
