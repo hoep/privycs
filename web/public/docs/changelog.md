@@ -4,7 +4,39 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.1 (2026-06-08) -- Current Release
+## v0.9.3.3 (2026-06-09) -- Current Release
+
+### Fixed: IPSec digital-twin clone presented the source domain as its IKE identity
+
+When an IPSec interface was cloned as a digital twin onto a second endpoint, the
+clone re-used the source endpoint's domain in its IKE identity (`local_id`)
+instead of its own. The generated client profiles (`.sswan` / `.mobileconfig`)
+therefore carried a `remote.id` whose domain did not match the clone endpoint's
+server certificate, and iOS/macOS IKEv2 rejected the tunnel at authentication
+(the remote address was already re-pointed correctly; only the identity was not).
+
+- The twin identity derivation now re-homes the `local_id` onto the clone's own
+  `public_fqdn` (`<iface>.<clone-domain>`), so `remote.id` and `remote.addr`
+  share a domain and the freshly issued server certificate's SAN covers both.
+- IP-address endpoints and twins without a known `public_fqdn` fall back to the
+  previous interface-name-prefix behaviour.
+- A twin re-sync never overwrites the corrected identity (the autosync engine
+  deliberately does not propagate `local_id`).
+
+Note: existing clients of a re-pointed twin interface must re-download their
+profile once -- the corrected server identity is baked into the config.
+
+---
+
+## v0.9.3.2 (2026-06-08)
+
+### Fixed
+- Login MFA second-factor dialog now blends with the form pane instead of
+  rendering as a standalone dark card.
+
+---
+
+## v0.9.3.1 (2026-06-08)
 
 ### Added: IPv6 dual-stack VPN tunneling
 
