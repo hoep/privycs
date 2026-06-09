@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
 	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -37,39 +38,59 @@ func deriveTwinCAName(sourceCAName, sourceIfaceName, cloneIfaceName string) stri
 	return cloneIfaceName + "-" + sourceCAName
 }
 
-// deriveTwinLocalID returns a per-twin IKE identity derived from the
-// source local_id by substituting the source interface-name prefix with
-// the clone interface-name. Falls back to prepending the clone name if
-// no prefix match is possible.
+// deriveTwinLocalID returns a per-twin IKE identity for the clone interface.
 //
-// Examples:
+// The identity is re-homed onto the CLONE endpoint's OWN domain (its
+// public_fqdn) so it (a) stays distinct from the source's IKE identity and
+// (b) shares a domain with the client profile's RemoteAddress (= the clone's
+// public_fqdn) and the freshly-issued server cert's SAN. Keeping the SOURCE
+// domain — a "zerotrust" clone left referencing the source on a "notrust"
+// endpoint — yields a cross-domain remote.id that iOS/macOS NEVPNManager
+// rejects at IKE_AUTH (remoteIdentifier domain != server-address domain),
+// even when the cert coincidentally still lists the stale SAN.
 //
-//	sourceLocalID="ipsShield1.vpn1.example.com",
-//	sourceIfaceName="ipsShield1", cloneIfaceName="ipsShield2"
-//	  -> "ipsShield2.vpn1.example.com"
+// Preferred derivation (clonePublicFQDN known and a DNS name):
 //
-//	sourceLocalID="vpn.privycs.com", sourceIfaceName="ipsShield1",
-//	cloneIfaceName="ipsShield2"
-//	  -> "ipsShield2.vpn.privycs.com"  (no prefix to substitute -> prepend)
+//	sourceLocalID="ipsShield1.vpn1.example.com", cloneIfaceName="ipsShield2",
+//	clonePublicFQDN="vpn2.example.com"  -> "ipsShield2.vpn2.example.com"
 //
-// Why this matters: Windows IKEv2 indexes IKE_SA state by the server's
-// IKE identity. A verbatim-cloned twin reusing the source's local_id
-// causes silent SA-state collision on Windows clients that have both
-// profiles installed -- the OS routes the second tunnel's late
-// IKE/DPD packets back to the first tunnel's cached endpoint, the
-// new tunnel goes dead inside 90 seconds. Distinct local_ids cleanly
-// separate the two SAs.
-func deriveTwinLocalID(sourceLocalID, sourceIfaceName, cloneIfaceName string) string {
+// Fallback (no public_fqdn, or an IP endpoint where "<iface>.<ip>" would be
+// malformed): substitute the source interface-name prefix only, keeping the
+// source domain (the legacy behaviour):
+//
+//	sourceLocalID="ipsShield1.vpn1.example.com", sourceIfaceName="ipsShield1",
+//	cloneIfaceName="ipsShield2"  -> "ipsShield2.vpn1.example.com"
+//
+// Why a distinct identity matters at all: Windows IKEv2 indexes IKE_SA state
+// by the server's IKE identity. A verbatim-cloned twin reusing the source's
+// local_id causes silent SA-state collision on Windows clients that have both
+// profiles installed -- the OS routes the second tunnel's late IKE/DPD
+// packets back to the first tunnel's cached endpoint, the new tunnel goes
+// dead inside 90 seconds. Distinct local_ids cleanly separate the two SAs.
+func deriveTwinLocalID(sourceLocalID, sourceIfaceName, cloneIfaceName, clonePublicFQDN string) string {
 	sourceLocalID = strings.TrimSpace(sourceLocalID)
 	sourceIfaceName = strings.TrimSpace(sourceIfaceName)
 	cloneIfaceName = strings.TrimSpace(cloneIfaceName)
+	clonePublicFQDN = strings.TrimSpace(clonePublicFQDN)
 	if sourceLocalID == "" || cloneIfaceName == "" {
 		return sourceLocalID
 	}
+	// Preferred: re-home onto the clone endpoint's own DNS domain so the IKE
+	// identity matches the clone's public_fqdn (and the cert SAN the twin
+	// server presents), not the source domain. Skipped for IP endpoints —
+	// an "ipsShield2.<ip>" identity would be malformed.
+	if clonePublicFQDN != "" && net.ParseIP(clonePublicFQDN) == nil {
+		if clonePublicFQDN == cloneIfaceName || strings.HasPrefix(clonePublicFQDN, cloneIfaceName+".") {
+			// public_fqdn already carries the iface prefix — use as-is.
+			return clonePublicFQDN
+		}
+		return cloneIfaceName + "." + clonePublicFQDN
+	}
+	// Fallback: no usable public_fqdn. Substitute the source interface-name
+	// prefix only, keeping the source domain (legacy behaviour).
 	if sourceIfaceName == "" || sourceIfaceName == cloneIfaceName {
 		return sourceLocalID
 	}
-	// Prefix-with-dot substitution: "ipsShield1.<rest>" -> "ipsShield2.<rest>"
 	prefix := sourceIfaceName + "."
 	if strings.HasPrefix(sourceLocalID, prefix) {
 		return cloneIfaceName + "." + sourceLocalID[len(prefix):]
@@ -262,8 +283,15 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 	_ = repository.NewIPSecSQL(db).GetInterfaceNameAndLocalIDRow(ctx, targetInterfaceID).Scan(
 		&cloneIfaceName, &cloneLocalIDStored,
 	)
+	// Resolve the target agent's public_fqdn up-front: it is both the
+	// hostname the client profile's RemoteAddress carries AND the domain
+	// the twin's IKE identity must re-home onto, so remote.id and
+	// remote.addr share a domain and the freshly-issued cert SAN covers both.
+	var publicFQDN sql.NullString
+	_ = repository.NewIPSecSQL(db).GetAgentPublicFQDNRow(ctx, targetAgentID).Scan(&publicFQDN)
+
 	twinLocalID := deriveTwinLocalID(
-		nullStr(srcLocalID), nullStr(srcIfaceName), nullStr(cloneIfaceName))
+		nullStr(srcLocalID), nullStr(srcIfaceName), nullStr(cloneIfaceName), nullStr(publicFQDN))
 
 	newCAID, caCert, _, caName, err := g.ensureIPSecCAForAgent(ctx, db, int(srcCAID.Int64), targetAgentID, nullStr(cloneIfaceName))
 	if err != nil {
@@ -285,10 +313,8 @@ func (g *Gateway) cloneIPSecPKIForInterface(ctx context.Context, db *sql.DB, src
 	//     local_id), so strongSwan's identity-match check passes too.
 	newServerCertID := 0
 	if srcLocalCertID.Valid && srcLocalCertID.Int64 != 0 && nullStr(cloneIfaceName) != "" {
-		// Resolve target agent's public_fqdn so the new cert validates
-		// against the same hostname the profile's RemoteAddress carries.
-		var publicFQDN sql.NullString
-		_ = repository.NewIPSecSQL(db).GetAgentPublicFQDNRow(ctx, targetAgentID).Scan(&publicFQDN)
+		// publicFQDN resolved above (shared with the local_id re-home so the
+		// cert SAN and the IKE identity stay on the same domain).
 		id, cn, cerr := g.issueServerCertForTwin(
 			ctx, db, newCAID, nullStr(cloneIfaceName), twinLocalID, nullStr(publicFQDN))
 		if cerr != nil {
