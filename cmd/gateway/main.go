@@ -147,6 +147,12 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 	rotationWorker := workers.NewProviderRotationWorker(gateway.dbManager.GetDB())
 	go rotationWorker.Start()
 
+	// IPSec public (ACME / Let's Encrypt) server-cert provisioner: issues and
+	// renews the publicly-trusted RSA IKE server certs (Cloudflare DNS-01, token
+	// from ssl_configurations) and redeploys cert+key+chain to the agents so
+	// iOS/macOS keep trusting the server. Daily, idempotent.
+	gateway.startIPSecPublicCertRenewalWorker(gateway.shutdownCh)
+
 	healthWorker := workers.NewOverlayHealthWorker(gateway.dbManager.GetDB())
 	go healthWorker.Start()
 
