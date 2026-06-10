@@ -4,7 +4,25 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.11 (2026-06-10) -- Current Release
+## v0.9.3.12 (2026-06-10) -- Current Release
+
+### Fixed: shielded-client bypass networks self-heal after a routing-interface reconnect
+
+Per-client bypass networks reachable through a routing interface (a site-to-site
+WireGuard link) could silently stop working. The shared bypass routing table is
+built from a snapshot of the host's routes; a routing interface that reconnected
+AFTER the table was built added its LAN routes only to the main table, and nothing
+re-synced them into the bypass table unless an unrelated bypass-config change
+happened to rebuild it. The per-client bypass rules then pointed at the bypass
+table with no matching route, so the internal LANs became unreachable. The agent
+now reconciles the bypass routing table in its periodic self-heal loop (alongside
+the namespace return-route refresh), so the table re-converges within a few minutes
+of any interface restart -- regardless of which interface restarted -- instead of
+depending on a config change to fire.
+
+---
+
+## v0.9.3.11 (2026-06-10)
 
 ### Added: Full reverse-proxy configuration for Web Access resources
 

@@ -130,6 +130,17 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		case <-time.After(3 * time.Minute):
 		}
 		agent.overlayStartup.RefreshAllNamespaceReturnRoutes()
+		// Same rationale for the shared bypass routing table 50: a wgRouter* (or
+		// any) interface that comes up AFTER table 50 was first built adds its
+		// LAN routes only to the main table; nothing re-synced them into table 50
+		// unless a bypass-update command happened to fire, leaving per-client
+		// Bypass rules (-> lookup 50) pointing at a table with no matching route
+		// (internal LANs unreachable). Reconciling here -- not on each
+		// interface-restart path -- keeps table 50 converged regardless of which
+		// interface restarted. ensureBypassRoutingTable is idempotent (add-only).
+		if err := agent.ensureBypassRoutingTable(); err != nil {
+			logger.Warning("[Bypass] periodic table-50 reconcile failed: %v", err)
+		}
 
 		ticker := time.NewTicker(5 * time.Minute)
 		defer ticker.Stop()
@@ -139,6 +150,9 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 				return
 			case <-ticker.C:
 				agent.overlayStartup.RefreshAllNamespaceReturnRoutes()
+				if err := agent.ensureBypassRoutingTable(); err != nil {
+					logger.Warning("[Bypass] periodic table-50 reconcile failed: %v", err)
+				}
 			}
 		}
 	}()
