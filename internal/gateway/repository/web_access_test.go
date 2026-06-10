@@ -258,12 +258,7 @@ func TestWebAccessRepo_DeleteDomain_Happy(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	// RefreshCache fires after successful delete -- it queries; we need to expect that query too
 	mock.ExpectQuery(`FROM web_access_resources res.*JOIN web_access_domains`).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "name", "subdomain", "domain_id", "target_host", "target_port",
-			"target_protocol", "target_path", "description", "is_active", "require_mfa",
-			"allowed_user_ids", "allowed_group_ids", "health_status", "health_check_path", "health_check_interval_seconds",
-			"custom_headers", "preserve_host", "created_at", "updated_at", "base_domain",
-		}))
+		WillReturnRows(sqlmock.NewRows(webResourceCols))
 	if err := r.DeleteDomain(context.Background(), 7); err != nil {
 		t.Fatal(err)
 	}

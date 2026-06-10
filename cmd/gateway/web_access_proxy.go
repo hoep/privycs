@@ -1,12 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -16,17 +23,31 @@ import (
 // timeNow is a variable for testing override
 var timeNow = time.Now
 
+// rateLimitWindow is the sliding window for rate_limit_rpm (requests per minute).
+const rateLimitWindow = time.Minute
+
+// webAccessRateBucket tracks request timestamps for one (resource+principal) key.
+type webAccessRateBucket struct {
+	timestamps []time.Time
+}
+
 // WebAccessProxyHandler handles reverse proxy requests for web access resources
 type WebAccessProxyHandler struct {
 	repo    *repository.WebAccessRepository
 	gateway *Gateway
+
+	// rateMu guards rateBuckets, the in-memory per-principal sliding-window
+	// rate-limit state keyed by "<resourceID>:<userID|clientIP>".
+	rateMu      sync.Mutex
+	rateBuckets map[string]*webAccessRateBucket
 }
 
 // NewWebAccessProxyHandler creates a new proxy handler
 func NewWebAccessProxyHandler(gateway *Gateway, repo *repository.WebAccessRepository) *WebAccessProxyHandler {
 	return &WebAccessProxyHandler{
-		repo:    repo,
-		gateway: gateway,
+		repo:        repo,
+		gateway:     gateway,
+		rateBuckets: make(map[string]*webAccessRateBucket),
 	}
 }
 
@@ -45,6 +66,12 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 		respondWithError(w, http.StatusNotFound, "Not Found", nil)
 		return
 	}
+
+	// ====================================================================
+	// SECURITY BOUNDARY -- DO NOT WEAKEN, REORDER, OR MOVE.
+	// cookie auth-token -> ValidateAuthToken -> MFA -> ACL -> else login.
+	// ALL proxy behaviour below this block runs only after auth passes.
+	// ====================================================================
 
 	// Authenticate via cookie
 	token := ""
@@ -82,55 +109,229 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Build target URL
-	targetURL := &url.URL{
-		Scheme: resource.TargetProtocol,
-		Host:   fmt.Sprintf("%s:%d", resource.TargetHost, resource.TargetPort),
+	// ====================================================================
+	// END SECURITY BOUNDARY -- auth has passed. New proxy behaviour follows.
+	// ====================================================================
+
+	clientIP := clientIPFromRequest(r)
+
+	// block_common_exploits: reject obvious attack patterns in path/query.
+	if resource.BlockCommonExploits && requestMatchesCommonExploit(r) {
+		respondWithError(w, http.StatusForbidden, "Forbidden", nil)
+		return
 	}
 
-	// If target_path is configured and this is the root request, redirect once to the full path.
-	// This avoids prepending the path to every sub-request (CSS, JS, API calls) which breaks SPAs.
-	if resource.TargetPath != "" && (r.URL.Path == "/" || r.URL.Path == "") {
-		targetFullURL := fmt.Sprintf("%s://%s:%d%s", resource.TargetProtocol, resource.TargetHost, resource.TargetPort, resource.TargetPath)
-		// Proxy internally to the full path (not a browser redirect -- keeps the subdomain URL clean)
-		parsedTarget, _ := url.Parse(targetFullURL)
-		r.URL.Path = parsedTarget.Path
-		r.URL.RawQuery = parsedTarget.RawQuery
+	// websocket_enabled=false: reject Upgrade requests outright.
+	if !resource.WebsocketEnabled && isWebSocketUpgrade(r) {
+		respondWithError(w, http.StatusBadRequest, "WebSocket connections are not permitted for this resource", nil)
+		return
 	}
+
+	// rate_limit_rpm: per (resource + principal) sliding window.
+	if resource.RateLimitRPM > 0 {
+		principal := claims.UserID
+		if principal == "" {
+			principal = clientIP
+		}
+		if !h.allowRequest(resource.ID, principal, resource.RateLimitRPM) {
+			respondWithError(w, http.StatusTooManyRequests, "Rate limit exceeded", nil)
+			return
+		}
+	}
+
+	// Resolve the active backend for this request: a matching custom_locations
+	// prefix overrides the main target (its own host/port/protocol/path).
+	backendHost := resource.TargetHost
+	backendPort := resource.TargetPort
+	backendProto := resource.TargetProtocol
+	pathPrefix := resource.TargetPath
+	if loc := matchCustomLocation(resource, r.URL.Path); loc != nil {
+		backendHost = loc.TargetHost
+		backendPort = loc.TargetPort
+		backendProto = loc.TargetProtocol
+		pathPrefix = loc.TargetPath
+		if backendProto == "" {
+			backendProto = resource.TargetProtocol
+		}
+	}
+
+	// path_mode resolution. Legacy resources may have an empty path_mode; treat
+	// empty as 'redirect' (the compatible default) so behaviour is deterministic.
+	pathMode := resource.PathMode
+	if pathMode == "" {
+		pathMode = "redirect"
+	}
+
+	// path_mode 'redirect': on the ROOT request only, 302 the browser to the
+	// target_path. Other paths pass through unchanged. A target_path of "" or
+	// "/" is a no-op here -- redirecting root->root is an infinite loop
+	// (ERR_TOO_MANY_REDIRECTS), so for root apps 'redirect' behaves like 'none'.
+	if pathMode == "redirect" && pathPrefix != "" && pathPrefix != "/" && (r.URL.Path == "/" || r.URL.Path == "") {
+		http.Redirect(w, r, pathPrefix, http.StatusFound)
+		return
+	}
+
+	// Build target URL.
+	targetURL := &url.URL{
+		Scheme: backendProto,
+		Host:   fmt.Sprintf("%s:%d", backendHost, backendPort),
+	}
+
+	// host_mode resolution. Legacy preserve_host=true maps to 'incoming' when
+	// host_mode is empty.
+	hostMode := resource.HostMode
+	if hostMode == "" {
+		if resource.PreserveHost {
+			hostMode = "incoming"
+		} else {
+			hostMode = "target"
+		}
+	}
+
+	// forwarded_proto: auto -> https (we always terminate TLS in front).
+	fwdProto := "https"
+	switch resource.ForwardedProto {
+	case "http", "https":
+		fwdProto = resource.ForwardedProto
+	}
+
+	// Effective path prefix to mount under path_mode 'rewrite'. 'none' and
+	// 'redirect' do not prepend.
+	mountPrefix := ""
+	if pathMode == "rewrite" {
+		mountPrefix = normalizePrefix(pathPrefix)
+	}
+
+	proxyScheme := "https"
+	proxyHost := host // the public subdomain host (port already stripped)
 
 	// Create reverse proxy
 	proxy := httputil.NewSingleHostReverseProxy(targetURL)
 
-	// Custom director for forwarding headers
+	// Custom director for forwarding headers + path mounting.
 	originalDirector := proxy.Director
 	proxy.Director = func(req *http.Request) {
 		originalDirector(req)
 
-		// Set forwarding headers
-		req.Header.Set("X-Forwarded-For", r.RemoteAddr)
+		// path_mode 'rewrite': prepend the target_path prefix to EVERY request.
+		if mountPrefix != "" {
+			req.URL.Path = joinPath(mountPrefix, req.URL.Path)
+		}
+
+		// Forwarding headers. X-Forwarded-For / X-Real-IP carry the bare client
+		// IP (no :port).
+		req.Header.Set("X-Forwarded-For", clientIP)
+		req.Header.Set("X-Real-IP", clientIP)
 		req.Header.Set("X-Forwarded-Host", r.Host)
-		req.Header.Set("X-Forwarded-Proto", "https")
-		req.Header.Set("X-Real-IP", r.RemoteAddr)
+		req.Header.Set("X-Forwarded-Proto", fwdProto)
+		if port := forwardedPort(r); port != "" {
+			req.Header.Set("X-Forwarded-Port", port)
+		}
+		req.Header.Set("X-Forwarded-Prefix", pathPrefix)
 		req.Header.Set("X-Privycs-User", claims.Email)
 		req.Header.Set("X-Privycs-UserID", claims.UserID)
 
-		// Apply custom headers
+		// Apply custom (request) headers.
 		for key, value := range resource.CustomHeaders {
 			req.Header.Set(key, value)
 		}
 
-		// Preserve original host if configured
-		if resource.PreserveHost {
+		// host_mode selection.
+		switch hostMode {
+		case "incoming":
 			req.Host = r.Host
+		case "custom":
+			if resource.CustomHost != "" {
+				req.Host = resource.CustomHost
+			}
+		case "target":
+			// leave req.Host as the backend host (set by the single-host director)
+		}
+
+		// basic_auth: inject Authorization to the BACKEND from stored creds.
+		if resource.BasicAuthUser != "" {
+			if pw, derr := h.decryptBasicAuthPassword(resource); derr == nil {
+				cred := base64.StdEncoding.EncodeToString([]byte(resource.BasicAuthUser + ":" + pw))
+				req.Header.Set("Authorization", "Basic "+cred)
+			} else {
+				logger.Info("[WebAccess] basic-auth decrypt failed for %s: %v", host, derr)
+			}
 		}
 	}
 
-	// WebSocket upgrade support
-	if isWebSocketUpgrade(r) {
-		proxy.ModifyResponse = nil // Let WebSocket through unmodified
+	// Custom transport honouring TLS + timeout knobs.
+	proxy.Transport = buildProxyTransport(resource)
+
+	// stream_responses: disable response buffering.
+	if resource.StreamResponses {
+		proxy.FlushInterval = -1
 	}
 
-	// Custom error handler for branded error page when target is unreachable
+	// ModifyResponse honours the response-side knobs. Skipped entirely for a 101
+	// Switching Protocols (WebSocket) response so the upgrade passes through.
+	proxy.ModifyResponse = func(resp *http.Response) error {
+		if resp.StatusCode == http.StatusSwitchingProtocols {
+			return nil
+		}
+
+		// response_headers: set/override.
+		for k, v := range resource.ResponseHeaders {
+			resp.Header.Set(k, v)
+		}
+
+		// HSTS.
+		if resource.HSTSEnabled {
+			maxAge := resource.HSTSMaxAge
+			if maxAge <= 0 {
+				maxAge = 31536000
+			}
+			hsts := fmt.Sprintf("max-age=%d", maxAge)
+			if resource.HSTSSubdomains {
+				hsts += "; includeSubDomains"
+			}
+			resp.Header.Set("Strict-Transport-Security", hsts)
+		}
+
+		// rewrite_redirects: rewrite the Location header from the backend
+		// host/scheme to the proxy host/https and strip the mounted prefix.
+		if resource.RewriteRedirects {
+			if loc := resp.Header.Get("Location"); loc != "" {
+				resp.Header.Set("Location", rewriteLocation(loc, backendHost, backendPort, backendProto, proxyScheme, proxyHost, mountPrefix))
+			}
+		}
+
+		// rewrite_cookies: rewrite each Set-Cookie (Domain -> proxy host, strip
+		// prefix from Path, force Secure).
+		if resource.RewriteCookies {
+			if cookies := resp.Header.Values("Set-Cookie"); len(cookies) > 0 {
+				rewritten := make([]string, 0, len(cookies))
+				for _, c := range cookies {
+					rewritten = append(rewritten, rewriteSetCookie(c, proxyHost, mountPrefix))
+				}
+				resp.Header.Del("Set-Cookie")
+				for _, c := range rewritten {
+					resp.Header.Add("Set-Cookie", c)
+				}
+			}
+		}
+
+		// rewrite_body: replace absolute backend-URL occurrences with the proxy
+		// host in html/css/js bodies. Gated (default off).
+		if resource.RewriteBody && isRewritableContentType(resp.Header.Get("Content-Type")) {
+			if err := rewriteResponseBody(resp, backendHost, backendPort, backendProto, proxyScheme, proxyHost); err != nil {
+				logger.Info("[WebAccess] body rewrite failed for %s: %v", host, err)
+			}
+		}
+
+		// cache_assets: long cache for static assets.
+		if resource.CacheAssets && isStaticAsset(r.URL.Path) {
+			resp.Header.Set("Cache-Control", "public, max-age=86400")
+		}
+
+		return nil
+	}
+
+	// Custom error handler for branded error page when target is unreachable.
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
 		logger.Info("[WebAccess] Proxy error for %s -> %s: %v", host, targetURL.String(), err)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -146,6 +347,318 @@ h1{color:#ef4444;margin-bottom:.5rem}p{color:#6b7280}</style></head>
 	}
 
 	proxy.ServeHTTP(w, r)
+}
+
+// --- request-side helpers ---
+
+// clientIPFromRequest returns the bare client IP (no :port) from RemoteAddr.
+func clientIPFromRequest(r *http.Request) string {
+	if ip, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return ip
+	}
+	return r.RemoteAddr
+}
+
+// forwardedPort returns the client-facing port (X-Forwarded-Port value).
+// Falls back to "443" since the proxy always terminates TLS.
+func forwardedPort(r *http.Request) string {
+	if _, port, err := net.SplitHostPort(r.Host); err == nil && port != "" {
+		return port
+	}
+	return "443"
+}
+
+// matchCustomLocation returns the custom location whose path_prefix matches the
+// request path (longest prefix wins), or nil.
+func matchCustomLocation(resource *repository.WebAccessResource, path string) *repository.CustomLocation {
+	var best *repository.CustomLocation
+	bestLen := -1
+	for i := range resource.CustomLocations {
+		loc := &resource.CustomLocations[i]
+		if loc.PathPrefix == "" {
+			continue
+		}
+		if pathHasPrefix(path, loc.PathPrefix) && len(loc.PathPrefix) > bestLen {
+			best = loc
+			bestLen = len(loc.PathPrefix)
+		}
+	}
+	return best
+}
+
+// pathHasPrefix reports whether path is under prefix on a path-segment boundary.
+func pathHasPrefix(path, prefix string) bool {
+	if !strings.HasPrefix(path, prefix) {
+		return false
+	}
+	if len(path) == len(prefix) {
+		return true
+	}
+	// Boundary: next char is '/' or prefix already ends with '/'.
+	return strings.HasSuffix(prefix, "/") || path[len(prefix)] == '/'
+}
+
+// commonExploitPatterns are substrings/markers that, when present in the raw
+// path or query, indicate a common web attack. Lowercased before matching.
+var commonExploitPatterns = []string{
+	"../", "..\\", "%2e%2e", "<script", "%3cscript",
+	"union select", "union+select", "/etc/passwd", "' or '1'='1",
+	"' or 1=1", "onerror=", "javascript:", "concat(", "information_schema",
+	"base64_decode", "exec(", "/bin/sh", "cmd.exe", "${jndi:", "/.git/",
+}
+
+// requestMatchesCommonExploit reports whether the raw path/query matches a
+// common attack pattern.
+func requestMatchesCommonExploit(r *http.Request) bool {
+	raw := strings.ToLower(r.URL.EscapedPath() + "?" + r.URL.RawQuery)
+	// Also fold a decoded copy so percent-encoded payloads are caught.
+	if dec, err := url.QueryUnescape(r.URL.RawQuery); err == nil {
+		raw += " " + strings.ToLower(r.URL.Path+" "+dec)
+	} else {
+		raw += " " + strings.ToLower(r.URL.Path)
+	}
+	for _, p := range commonExploitPatterns {
+		if strings.Contains(raw, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// allowRequest implements a per-key sliding-window rate limiter. It returns true
+// if the request is within rpm for the trailing minute, false otherwise.
+func (h *WebAccessProxyHandler) allowRequest(resourceID int, principal string, rpm int) bool {
+	key := fmt.Sprintf("%d:%s", resourceID, principal)
+	now := timeNow()
+	cutoff := now.Add(-rateLimitWindow)
+
+	h.rateMu.Lock()
+	defer h.rateMu.Unlock()
+
+	b := h.rateBuckets[key]
+	if b == nil {
+		b = &webAccessRateBucket{}
+		h.rateBuckets[key] = b
+	}
+	// Drop timestamps outside the window.
+	kept := b.timestamps[:0]
+	for _, ts := range b.timestamps {
+		if ts.After(cutoff) {
+			kept = append(kept, ts)
+		}
+	}
+	b.timestamps = kept
+
+	if len(b.timestamps) >= rpm {
+		return false
+	}
+	b.timestamps = append(b.timestamps, now)
+	return true
+}
+
+// decryptBasicAuthPassword decrypts the stored basic-auth ciphertext using the
+// project's master-key field crypto (AgentKeyManager.decryptKey).
+func (h *WebAccessProxyHandler) decryptBasicAuthPassword(resource *repository.WebAccessResource) (string, error) {
+	if resource.BasicAuthPasswordEncrypted == "" {
+		return "", nil
+	}
+	if h.gateway == nil || h.gateway.agentKeyManager == nil {
+		return "", fmt.Errorf("field encryption unavailable")
+	}
+	return h.gateway.agentKeyManager.decryptKey(resource.BasicAuthPasswordEncrypted)
+}
+
+// --- path helpers ---
+
+// normalizePrefix ensures a non-root prefix has a leading slash and no trailing
+// slash; a root or empty prefix collapses to "".
+func normalizePrefix(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" || p == "/" {
+		return ""
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return strings.TrimRight(p, "/")
+}
+
+// joinPath prepends prefix to path with exactly one slash between them.
+func joinPath(prefix, path string) string {
+	if prefix == "" {
+		return path
+	}
+	if path == "" || path == "/" {
+		return prefix + "/"
+	}
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return prefix + path
+}
+
+// stripPrefix removes a mounted path prefix from the front of path (used on the
+// response side). Returns path unchanged when prefix is empty or absent.
+func stripPrefix(path, prefix string) string {
+	if prefix == "" || !strings.HasPrefix(path, prefix) {
+		return path
+	}
+	rest := path[len(prefix):]
+	if rest == "" {
+		return "/"
+	}
+	if !strings.HasPrefix(rest, "/") {
+		return path // not a segment boundary -- leave as-is
+	}
+	return rest
+}
+
+// --- response-side helpers ---
+
+// rewriteLocation rewrites a redirect Location: backend host/scheme -> proxy
+// host/scheme, stripping the mounted path prefix. Relative locations only get
+// their prefix stripped.
+func rewriteLocation(loc, backendHost string, backendPort int, backendProto, proxyScheme, proxyHost, mountPrefix string) string {
+	u, err := url.Parse(loc)
+	if err != nil {
+		return loc
+	}
+	if u.IsAbs() {
+		backendHostPort := fmt.Sprintf("%s:%d", backendHost, backendPort)
+		if u.Host == backendHostPort || u.Hostname() == backendHost {
+			u.Scheme = proxyScheme
+			u.Host = proxyHost
+			u.Path = stripPrefix(u.Path, mountPrefix)
+		}
+		return u.String()
+	}
+	// Relative redirect: strip the prefix from the path.
+	u.Path = stripPrefix(u.Path, mountPrefix)
+	return u.String()
+}
+
+// rewriteSetCookie rewrites a single Set-Cookie header value: replaces/drops the
+// Domain to the proxy host, strips the mounted prefix from Path, and forces
+// Secure.
+func rewriteSetCookie(setCookie, proxyHost, mountPrefix string) string {
+	parts := strings.Split(setCookie, ";")
+	out := make([]string, 0, len(parts)+1)
+	hasSecure := false
+	for _, part := range parts {
+		trimmed := strings.TrimSpace(part)
+		lower := strings.ToLower(trimmed)
+		switch {
+		case strings.HasPrefix(lower, "domain="):
+			out = append(out, " Domain="+proxyHost)
+		case strings.HasPrefix(lower, "path="):
+			p := strings.TrimSpace(trimmed[len("path="):])
+			out = append(out, " Path="+stripPrefix(p, mountPrefix))
+		case lower == "secure":
+			hasSecure = true
+			out = append(out, " Secure")
+		default:
+			out = append(out, part)
+		}
+	}
+	if !hasSecure {
+		out = append(out, " Secure")
+	}
+	return strings.Join(out, ";")
+}
+
+// isRewritableContentType reports whether body rewriting applies to ct
+// (html/css/js only).
+func isRewritableContentType(ct string) bool {
+	ct = strings.ToLower(ct)
+	return strings.Contains(ct, "text/html") ||
+		strings.Contains(ct, "text/css") ||
+		strings.Contains(ct, "javascript")
+}
+
+// rewriteResponseBody reads the full body, replaces absolute backend-URL
+// occurrences with the proxy host, and resets Body + Content-Length.
+func rewriteResponseBody(resp *http.Response, backendHost string, backendPort int, backendProto, proxyScheme, proxyHost string) error {
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return err
+	}
+	_ = resp.Body.Close()
+
+	replacements := []struct{ from, to string }{
+		{fmt.Sprintf("%s://%s:%d", backendProto, backendHost, backendPort), fmt.Sprintf("%s://%s", proxyScheme, proxyHost)},
+		{fmt.Sprintf("%s://%s", backendProto, backendHost), fmt.Sprintf("%s://%s", proxyScheme, proxyHost)},
+	}
+	for _, rep := range replacements {
+		body = bytes.ReplaceAll(body, []byte(rep.from), []byte(rep.to))
+	}
+
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+	resp.ContentLength = int64(len(body))
+	resp.Header.Set("Content-Length", fmt.Sprintf("%d", len(body)))
+	return nil
+}
+
+// staticAssetExts are extensions treated as cacheable static assets.
+var staticAssetExts = []string{
+	".css", ".js", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico",
+	".woff", ".woff2", ".ttf", ".eot", ".webp", ".mp4", ".webm", ".map",
+}
+
+// isStaticAsset reports whether path points at a cacheable static asset.
+func isStaticAsset(path string) bool {
+	lower := strings.ToLower(path)
+	if i := strings.IndexByte(lower, '?'); i != -1 {
+		lower = lower[:i]
+	}
+	for _, ext := range staticAssetExts {
+		if strings.HasSuffix(lower, ext) {
+			return true
+		}
+	}
+	return false
+}
+
+// buildProxyTransport constructs an *http.Transport honouring the resource's TLS
+// and timeout knobs. A zero timeout falls back to a sane default.
+func buildProxyTransport(resource *repository.WebAccessResource) *http.Transport {
+	tlsConfig := &tls.Config{
+		MinVersion: tls.VersionTLS12,
+		// #nosec G402 -- InsecureSkipVerify is an explicit per-resource operator
+		// opt-in for private/self-signed HTTPS backends (default false). When a
+		// target_ca_cert is supplied verification stays on against that CA.
+		InsecureSkipVerify: resource.InsecureSkipVerify,
+	}
+	if resource.TLSServername != "" {
+		tlsConfig.ServerName = resource.TLSServername
+	}
+	if resource.TargetCACert != "" {
+		pool := x509.NewCertPool()
+		if pool.AppendCertsFromPEM([]byte(resource.TargetCACert)) {
+			tlsConfig.RootCAs = pool
+		}
+	}
+
+	connectTimeout := durationOrDefault(resource.ConnectTimeoutSeconds, 10*time.Second)
+	readTimeout := durationOrDefault(resource.ReadTimeoutSeconds, 60*time.Second)
+	idleTimeout := durationOrDefault(resource.IdleTimeoutSeconds, 90*time.Second)
+
+	dialer := &net.Dialer{Timeout: connectTimeout}
+	return &http.Transport{
+		DialContext:           dialer.DialContext,
+		TLSClientConfig:       tlsConfig,
+		ResponseHeaderTimeout: readTimeout,
+		IdleConnTimeout:       idleTimeout,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          100,
+	}
+}
+
+// durationOrDefault converts seconds to a Duration, falling back to def for <=0.
+func durationOrDefault(seconds int, def time.Duration) time.Duration {
+	if seconds <= 0 {
+		return def
+	}
+	return time.Duration(seconds) * time.Second
 }
 
 // isUserAllowed checks if the authenticated user is allowed to access the resource

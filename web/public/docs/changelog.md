@@ -4,7 +4,40 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.7 (2026-06-10) -- Current Release
+## v0.9.3.11 (2026-06-10) -- Current Release
+
+### Added: Full reverse-proxy configuration for Web Access resources
+
+Web Access resources gained a complete per-resource reverse-proxy configuration
+(comparable to Nginx Proxy Manager), exposed through a new tabbed editor.
+
+- **Path handling** (`path_mode`): `redirect` (default — redirect once to the
+  target path, then proxy transparently; the compatible choice for apps that mix
+  a sub-path UI with root-level API/assets), `rewrite` (mount a sub-path at the
+  subdomain root for apps that live entirely under one path), or `none`.
+- **Response rewriting**: Set-Cookie domain/path and Location redirects are
+  rewritten to the proxy host, so sessions stick and redirects stay on the
+  subdomain; optional HTML/CSS/JS body URL rewriting.
+- **TLS to target**: per-resource skip-verify, custom CA and SNI for internal
+  https backends with private or self-signed certificates.
+- **WebSocket, response streaming, timeouts**, custom request/response headers,
+  host mode, corrected forwarded headers (real client IP plus
+  X-Forwarded-Prefix/Port/Proto), per-resource rate limiting, common-exploit
+  blocking, basic-auth injection (stored encrypted), HSTS, static-asset caching,
+  and path-based custom locations.
+- Health checks now honour the per-resource TLS options, so an https backend with
+  a self-signed certificate no longer reports unhealthy while the proxy works.
+
+### Fixed: sub-path apps and redirect loops behind Web Access
+
+Apps served under a sub-path (or behind their own redirects) previously broke
+because only the root request was adjusted. The new path modes mount or redirect
+correctly, and a `redirect` path mode with an empty or `/` target path is now a
+no-op instead of an infinite redirect loop.
+
+---
+
+## v0.9.3.7 (2026-06-10)
 
 ### Added: Gap-Analyzer compares all VPN protocols
 

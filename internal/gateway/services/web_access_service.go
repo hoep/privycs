@@ -76,6 +76,10 @@ func (s *WebAccessService) CreateResource(ctx context.Context, res *repository.W
 		res.HealthCheckPath = "/"
 	}
 
+	if err := applyProxyOptionDefaultsAndValidate(res); err != nil {
+		return nil, err
+	}
+
 	id, err := s.resources.CreateResource(ctx, res)
 	if err != nil {
 		return nil, err
@@ -88,12 +92,62 @@ func (s *WebAccessService) CreateResource(ctx context.Context, res *repository.W
 // UpdateResource updates the resource and returns the stored row. As before, a
 // read-back error after a successful update is ignored.
 func (s *WebAccessService) UpdateResource(ctx context.Context, id int, res *repository.WebAccessResource) (*repository.WebAccessResource, error) {
+	if err := applyProxyOptionDefaultsAndValidate(res); err != nil {
+		return nil, err
+	}
 	if err := s.resources.UpdateResource(ctx, id, res); err != nil {
 		return nil, err
 	}
 
 	updated, _ := s.resources.GetResource(ctx, id)
 	return updated, nil
+}
+
+// applyProxyOptionDefaultsAndValidate fills empty enum/timeout fields with their
+// DB defaults and rejects out-of-range values with a *ValidationError (mapped to
+// HTTP 400 by the handler). It is shared by Create and Update so both paths
+// enforce the same contract.
+func applyProxyOptionDefaultsAndValidate(res *repository.WebAccessResource) error {
+	// Defaults for empty enum strings (mirrors the column defaults).
+	if res.PathMode == "" {
+		// redirect is the compatible default (redirect once to target_path, then
+		// transparent passthrough with real paths preserved). rewrite (sub-path
+		// mount) must be chosen explicitly — it only fits apps fully under a path.
+		res.PathMode = "redirect"
+	}
+	if res.HostMode == "" {
+		res.HostMode = "incoming"
+	}
+	if res.ForwardedProto == "" {
+		res.ForwardedProto = "auto"
+	}
+
+	switch res.PathMode {
+	case "rewrite", "redirect", "none":
+	default:
+		return &ValidationError{Msg: "path_mode must be one of: rewrite, redirect, none"}
+	}
+	switch res.HostMode {
+	case "incoming", "target", "custom":
+	default:
+		return &ValidationError{Msg: "host_mode must be one of: incoming, target, custom"}
+	}
+	switch res.ForwardedProto {
+	case "auto", "http", "https":
+	default:
+		return &ValidationError{Msg: "forwarded_proto must be one of: auto, http, https"}
+	}
+
+	if res.ConnectTimeoutSeconds < 0 || res.ReadTimeoutSeconds < 0 || res.IdleTimeoutSeconds < 0 {
+		return &ValidationError{Msg: "timeout values must be >= 0"}
+	}
+	if res.RateLimitRPM < 0 {
+		return &ValidationError{Msg: "rate_limit_rpm must be >= 0"}
+	}
+	if res.HSTSMaxAge < 0 {
+		return &ValidationError{Msg: "hsts_max_age must be >= 0"}
+	}
+	return nil
 }
 
 // DeleteResource removes a resource by id.

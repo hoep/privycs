@@ -276,237 +276,18 @@
       </div>
     </div>
 
-    <!-- Add/Edit Resource Dialog -->
-    <TransitionRoot :show="showResourceDialog" as="template">
-      <Dialog as="div" class="relative z-50" @close="showResourceDialog = false">
-        <TransitionChild
-          enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100"
-          leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0"
-        >
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
-        </TransitionChild>
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4">
-            <TransitionChild
-              enter="ease-out duration-300" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
-              leave="ease-in duration-200" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
-            >
-              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all border border-border">
-                <!-- Header (ServiceDetailModal pattern) -->
-                <div class="px-6 py-4 border-b border-border">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <DialogTitle class="text-lg font-semibold text-text">{{ editingResource ? 'Edit Resource' : 'Add Resource' }}</DialogTitle>
-                      <p v-if="editingResource && selectedDomain" class="mt-1 text-sm text-text-secondary font-mono">{{ resourceForm.subdomain }}.{{ selectedDomain.base_domain }}</p>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                      <template v-if="editingResource">
-                        <span class="relative flex-shrink-0 w-2.5 h-2.5">
-                          <span v-if="editingResource.health_status === 'healthy'" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-success-400 opacity-75" style="animation-duration: 3s"></span>
-                          <span :class="getHealthDotClass(editingResource.health_status)" class="relative inline-flex w-2.5 h-2.5 rounded-full"></span>
-                        </span>
-                        <span class="text-sm text-text-secondary capitalize">{{ editingResource.health_status || 'unknown' }}</span>
-                      </template>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Form Body -->
-                <div class="px-6 py-4 space-y-4 max-h-[65vh] overflow-y-auto">
-                  <!-- Name & Subdomain -->
-                  <div class="grid grid-cols-2 gap-4">
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-1">Name *</label>
-                      <input v-model="resourceForm.name" type="text" placeholder="Grafana Dashboard" class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm" />
-                    </div>
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-1">Subdomain *</label>
-                      <input v-model="resourceForm.subdomain" type="text" placeholder="grafana" class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm" />
-                    </div>
-                  </div>
-
-                  <!-- Domain Selector -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">Domain *</label>
-                    <Listbox v-model="resourceForm.domain_id">
-                      <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                          <span>{{ selectedDomain?.base_domain || 'Select domain' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5 text-text-secondary" /></span>
-                        </ListboxButton>
-                        <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                          <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-border">
-                            <ListboxOption v-for="d in domains" :key="d.id" :value="d.id" v-slot="{ active, selected }" as="template">
-                              <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
-                                {{ d.base_domain }}
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 right-0 flex items-center pr-4"><CheckIcon class="h-5 w-5" /></span>
-                              </li>
-                            </ListboxOption>
-                          </ListboxOptions>
-                        </transition>
-                      </div>
-                    </Listbox>
-                    <div v-if="resourceForm.subdomain && selectedDomain" class="mt-1 text-xs text-primary-600 dark:text-primary-400 font-mono">https://{{ resourceForm.subdomain }}.{{ selectedDomain.base_domain }}</div>
-                  </div>
-
-                  <!-- Target: Protocol, Host, Port -->
-                  <div class="grid grid-cols-4 gap-3">
-                    <div>
-                      <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
-                      <Listbox v-model="resourceForm.target_protocol">
-                        <div class="relative">
-                          <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                            <span class="uppercase">{{ resourceForm.target_protocol }}</span>
-                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-4 w-4 text-text-secondary" /></span>
-                          </ListboxButton>
-                          <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                            <ListboxOptions class="absolute z-[9999] mt-1 w-full overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-border">
-                              <ListboxOption v-for="p in ['http','https']" :key="p" :value="p" v-slot="{ active, selected }" as="template">
-                                <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">{{ p.toUpperCase() }}
-                                  <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 right-0 flex items-center pr-4"><CheckIcon class="h-4 w-4" /></span>
-                                </li>
-                              </ListboxOption>
-                            </ListboxOptions>
-                          </transition>
-                        </div>
-                      </Listbox>
-                    </div>
-                    <div class="col-span-2">
-                      <label class="block text-xs font-medium text-text-secondary mb-1">Target Host *</label>
-                      <input v-model="resourceForm.target_host" type="text" placeholder="10.100.10.50" class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm font-mono" />
-                    </div>
-                    <div>
-                      <label class="block text-xs font-medium text-text-secondary mb-1">Port *</label>
-                      <div class="relative">
-                        <input v-model.number="resourceForm.target_port" type="text" inputmode="numeric" placeholder="3000" class="w-full rounded-md border-0 py-1.5 px-3 pr-7 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm font-mono" />
-                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border rounded-r-md overflow-hidden">
-                          <button type="button" @click="resourceForm.target_port = Math.min(65535, (resourceForm.target_port || 0) + 1)" class="flex-1 px-1 hover:bg-surface-tertiary transition-colors"><ChevronUpIcon class="h-3 w-3 text-text-secondary" /></button>
-                          <button type="button" @click="resourceForm.target_port = Math.max(1, (resourceForm.target_port || 0) - 1)" class="flex-1 px-1 hover:bg-surface-tertiary transition-colors border-t border-border"><ChevronDownIcon class="h-3 w-3 text-text-secondary" /></button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Target Path -->
-                  <div>
-                    <label class="block text-xs font-medium text-text-secondary mb-1">Target Path (optional)</label>
-                    <input v-model="resourceForm.target_path" type="text" placeholder="/d/abc123/dashboard?orgId=1&theme=light" class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-xs font-mono" />
-                  </div>
-
-                  <!-- Description -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">Description</label>
-                    <input v-model="resourceForm.description" type="text" placeholder="Internal monitoring dashboard" class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm" />
-                  </div>
-
-                  <!-- Health Check Section -->
-                  <div class="border-t border-border pt-4">
-                    <p class="text-sm font-medium text-text mb-3">Health Check</p>
-                    <div class="grid grid-cols-2 gap-4">
-                      <div>
-                        <label class="block text-xs font-medium text-text-secondary mb-1">Health Check Path</label>
-                        <input v-model="resourceForm.health_check_path" type="text" placeholder="/healthz" class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm" />
-                      </div>
-                      <div>
-                        <label class="block text-xs font-medium text-text-secondary mb-1">Interval</label>
-                        <Listbox v-model="resourceForm.health_check_interval_seconds">
-                          <div class="relative">
-                            <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                              <span>{{ healthIntervalLabel }}</span>
-                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-4 w-4 text-text-secondary" /></span>
-                            </ListboxButton>
-                            <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                              <ListboxOptions class="absolute z-[9999] mt-1 w-full overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-border">
-                                <ListboxOption v-for="opt in intervalOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }" as="template">
-                                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
-                                    {{ opt.label }}
-                                    <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 right-0 flex items-center pr-4"><CheckIcon class="h-4 w-4" /></span>
-                                  </li>
-                                </ListboxOption>
-                              </ListboxOptions>
-                            </transition>
-                          </div>
-                        </Listbox>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Toggles -->
-                  <div class="border-t border-border pt-4 space-y-3">
-                    <SwitchGroup as="div" class="flex items-center justify-between">
-                      <SwitchLabel class="text-sm text-text">Active</SwitchLabel>
-                      <Switch v-model="resourceForm.is_active" :class="resourceForm.is_active ? 'bg-primary-600' : 'bg-surface-tertiary'" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
-                        <span :class="resourceForm.is_active ? 'translate-x-4' : 'translate-x-0'" class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out" />
-                      </Switch>
-                    </SwitchGroup>
-                    <SwitchGroup as="div" class="flex items-center justify-between">
-                      <SwitchLabel class="text-sm text-text">Require MFA</SwitchLabel>
-                      <Switch v-model="resourceForm.require_mfa" :class="resourceForm.require_mfa ? 'bg-primary-600' : 'bg-surface-tertiary'" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
-                        <span :class="resourceForm.require_mfa ? 'translate-x-4' : 'translate-x-0'" class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out" />
-                      </Switch>
-                    </SwitchGroup>
-                    <SwitchGroup as="div" class="flex items-center justify-between">
-                      <SwitchLabel class="text-sm text-text">Preserve Host Header</SwitchLabel>
-                      <Switch v-model="resourceForm.preserve_host" :class="resourceForm.preserve_host ? 'bg-primary-600' : 'bg-surface-tertiary'" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
-                        <span :class="resourceForm.preserve_host ? 'translate-x-4' : 'translate-x-0'" class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out" />
-                      </Switch>
-                    </SwitchGroup>
-                  </div>
-
-                  <!-- Health History Table (only when editing) -->
-                  <div v-if="editingResource && healthHistory.length > 0" class="border-t border-border pt-4">
-                    <p class="text-xs font-medium text-text-secondary uppercase mb-2">Health Check History (last 24h)</p>
-                    <div class="overflow-x-auto">
-                      <table class="w-full text-sm">
-                        <thead>
-                          <tr class="border-b border-border">
-                            <th class="py-2 text-left text-xs font-medium text-text-secondary">Time</th>
-                            <th class="py-2 text-left text-xs font-medium text-text-secondary">Status</th>
-                            <th class="py-2 text-left text-xs font-medium text-text-secondary">Response</th>
-                            <th class="py-2 text-left text-xs font-medium text-text-secondary">Error</th>
-                          </tr>
-                        </thead>
-                        <tbody class="divide-y divide-border">
-                          <tr v-for="(entry, idx) in healthHistory.slice(0, 15)" :key="idx">
-                            <td class="py-2 text-xs text-text-secondary">{{ formatDateTime(entry.checked_at) }}</td>
-                            <td class="py-2">
-                              <span :class="entry.status === 'healthy' ? 'text-success-600' : 'text-error-600'" class="text-xs font-medium capitalize">{{ entry.status }}</span>
-                            </td>
-                            <td class="py-2 text-xs text-text-secondary">{{ entry.response_ms }}ms</td>
-                            <td class="py-2 text-xs text-text-tertiary truncate max-w-[200px]">{{ entry.error || '--' }}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Footer (ServiceDetailModal pattern) -->
-                <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-                  <div class="flex items-center space-x-3">
-                    <button v-if="editingResource" @click="handleHealthCheckInDialog" :disabled="dialogHealthChecking"
-                      class="px-3 py-1.5 text-sm font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors disabled:opacity-50">
-                      {{ dialogHealthChecking ? 'Checking...' : 'Check Now' }}
-                    </button>
-                    <button v-if="editingResource" @click="confirmDeleteFromDialog"
-                      class="px-3 py-1.5 text-sm font-medium text-error-600 bg-error-50 dark:bg-error-900/20 rounded-lg hover:bg-error-100 dark:hover:bg-error-900/30 transition-colors">
-                      Delete
-                    </button>
-                  </div>
-                  <div class="flex items-center space-x-3">
-                    <button @click="showResourceDialog = false" class="px-4 py-2 text-sm font-medium text-text-secondary bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors">Cancel</button>
-                    <button @click="handleSaveResource" :disabled="!isResourceFormValid || saving"
-                      class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-                      {{ saving ? 'Saving...' : (editingResource ? 'Save Changes' : 'Create') }}
-                    </button>
-                  </div>
-                </div>
-              </DialogPanel>
-            </TransitionChild>
-          </div>
-        </div>
-      </Dialog>
-    </TransitionRoot>
+    <!-- Add/Edit Resource Dialog (tabbed NPM-style editor) -->
+    <WebAccessResourceDialog
+      :show="showResourceDialog"
+      :resource="editingResource"
+      :domains="domains"
+      :saving="saving"
+      :health-checking="dialogHealthChecking"
+      @close="showResourceDialog = false"
+      @save="handleSaveFromDialog"
+      @delete="confirmDeleteFromDialog"
+      @health-check="handleHealthCheckInDialog"
+    />
 
     <!-- Delete Confirmation -->
     <TransitionRoot :show="showDeleteConfirm" as="template">
@@ -551,8 +332,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Listbox, ListboxButton, ListboxOption, ListboxOptions, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
-import { CheckIcon } from '@heroicons/vue/20/solid'
+import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import {
   ComputerDesktopIcon,
   PlusIcon,
@@ -567,7 +347,6 @@ import {
   PencilIcon,
   ArrowTopRightOnSquareIcon,
   TrashIcon,
-  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import {
   getResources, createResource, updateResource, deleteResource, getStats,
@@ -576,6 +355,7 @@ import {
 import type { WebAccessResource, WebAccessDomain, WebAccessStats } from '@/services/webAccessApi'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import WebAccessResourceDialog from '@/components/web-access/WebAccessResourceDialog.vue'
 
 // State
 const resources = ref<WebAccessResource[]>([])
@@ -598,54 +378,7 @@ const healthHistory = ref<any[]>([])
 const editingResource = ref<WebAccessResource | null>(null)
 const resourceToDelete = ref<WebAccessResource | null>(null)
 
-const intervalOptions = [
-  { value: 15, label: 'Every 15s' },
-  { value: 30, label: 'Every 30s' },
-  { value: 60, label: 'Every 1m' },
-  { value: 300, label: 'Every 5m' },
-]
-
-const defaultForm = {
-  name: '',
-  subdomain: '',
-  domain_id: 0,
-  target_host: '',
-  target_port: 80,
-  target_protocol: 'http',
-  target_path: '',
-  description: '',
-  health_check_path: '/',
-  health_check_interval_seconds: 30,
-  is_active: true,
-  require_mfa: false,
-  preserve_host: false,
-  allowed_user_ids: [] as string[],
-  allowed_group_ids: [] as number[],
-  custom_headers: {} as Record<string, string>
-}
-
-const resourceForm = ref({ ...defaultForm })
-
 // Computed
-const selectedDomain = computed(() => domains.value.find(d => d.id === resourceForm.value.domain_id))
-
-const isResourceFormValid = computed(() =>
-  resourceForm.value.name &&
-  resourceForm.value.subdomain &&
-  resourceForm.value.domain_id > 0 &&
-  resourceForm.value.target_host
-)
-
-const healthIntervalLabel = computed(() => {
-  const opt = intervalOptions.find(o => o.value === resourceForm.value.health_check_interval_seconds)
-  return opt?.label || 'Every 30s'
-})
-
-const targetPreview = computed(() => {
-  const f = resourceForm.value
-  const base = `${f.target_protocol}://${f.target_host}:${f.target_port}`
-  return f.target_path ? base + f.target_path : base + '/'
-})
 
 const filteredResources = computed(() => {
   let result = [...resources.value]
@@ -706,49 +439,27 @@ const loadData = async () => {
 const openAddDialog = () => {
   editingResource.value = null
   healthHistory.value = []
-  resourceForm.value = { ...defaultForm }
-  if (domains.value.length > 0) {
-    resourceForm.value.domain_id = domains.value[0].id
-  }
   showResourceDialog.value = true
 }
 
 const openEditDialog = async (resource: WebAccessResource) => {
   editingResource.value = resource
-  // Load health history
   try {
     healthHistory.value = await fetchHealthHistory(resource.id, 20)
   } catch {
     healthHistory.value = []
   }
-  resourceForm.value = {
-    name: resource.name,
-    subdomain: resource.subdomain,
-    domain_id: resource.domain_id,
-    target_host: resource.target_host,
-    target_port: resource.target_port,
-    target_protocol: resource.target_protocol,
-    target_path: resource.target_path || '',
-    description: resource.description,
-    health_check_path: resource.health_check_path,
-    health_check_interval_seconds: resource.health_check_interval_seconds || 30,
-    is_active: resource.is_active,
-    require_mfa: resource.require_mfa,
-    preserve_host: resource.preserve_host,
-    allowed_user_ids: resource.allowed_user_ids || [],
-    allowed_group_ids: resource.allowed_group_ids || [],
-    custom_headers: resource.custom_headers || {}
-  }
   showResourceDialog.value = true
 }
 
-const handleSaveResource = async () => {
+// Receives the built payload from WebAccessResourceDialog
+const handleSaveFromDialog = async (payload: Record<string, unknown>) => {
   saving.value = true
   try {
     if (editingResource.value) {
-      await updateResource(editingResource.value.id, resourceForm.value)
+      await updateResource(editingResource.value.id, payload as any)
     } else {
-      await createResource(resourceForm.value)
+      await createResource(payload as any)
     }
     showResourceDialog.value = false
     await loadData()

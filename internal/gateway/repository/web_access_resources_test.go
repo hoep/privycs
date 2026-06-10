@@ -22,13 +22,24 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 )
 
-// 21-column resource SELECT used by ListResources / GetResource / RefreshCache
+// resource SELECT column list (in Scan order) used by ListResources /
+// GetResource / RefreshCache. Mirrors repository.webResourceSelectColumns:
+// 20 base columns + 25 advanced proxy-option columns + base_domain.
 var webResourceCols = []string{
 	"id", "name", "subdomain", "domain_id", "target_host", "target_port",
 	"target_protocol", "target_path", "description", "is_active", "require_mfa",
 	"allowed_user_ids", "allowed_group_ids", "health_status", "health_check_path",
 	"health_check_interval_seconds",
 	"custom_headers", "preserve_host", "created_at", "updated_at",
+	// advanced proxy options (migration 045)
+	"path_mode", "custom_locations",
+	"host_mode", "custom_host", "forwarded_proto",
+	"rewrite_redirects", "rewrite_cookies", "rewrite_body", "response_headers",
+	"insecure_skip_verify", "target_ca_cert", "tls_servername",
+	"websocket_enabled", "stream_responses",
+	"connect_timeout_seconds", "read_timeout_seconds", "idle_timeout_seconds",
+	"block_common_exploits", "rate_limit_rpm", "basic_auth_user", "basic_auth_password_encrypted",
+	"hsts_enabled", "hsts_max_age", "hsts_subdomains", "cache_assets",
 	"base_domain",
 }
 
@@ -39,6 +50,15 @@ func webResourceRow(id int, name string) *sqlmock.Rows {
 		"http", "/", "desc", true, false,
 		"{user-1,user-2}", "{10,20}", "healthy", "/healthz", 30,
 		[]byte(`{"X-Custom": "value"}`), true, now, now,
+		// advanced proxy options
+		"rewrite", []byte(`[]`),
+		"incoming", "", "auto",
+		true, true, false, []byte(`{}`),
+		false, "", "",
+		true, false,
+		10, 60, 90,
+		false, 0, "", "",
+		false, 31536000, false, false,
 		"example.com",
 	)
 }
@@ -137,6 +157,14 @@ func TestWebAccessRepo_ListResources_EmptyCustomHeadersInitialised(t *testing.T)
 			"http", "/", "", true, false,
 			"{}", "{}", "unknown", "", 30,
 			[]byte{}, false, now, now,
+			"rewrite", []byte(`[]`),
+			"incoming", "", "auto",
+			true, true, false, []byte(`{}`),
+			false, "", "",
+			true, false,
+			10, 60, 90,
+			false, 0, "", "",
+			false, 31536000, false, false,
 			"example.com",
 		))
 	got, err := r.ListResources(context.Background(), "", "")
@@ -209,7 +237,15 @@ func TestWebAccessRepo_CreateResource_Happy(t *testing.T) {
 		WithArgs("myapp", "sub", 1, "10.0.0.1", 8080, "http",
 			"/", "desc", true, false,
 			sqlmock.AnyArg(), sqlmock.AnyArg(),
-			"/healthz", 30, sqlmock.AnyArg(), true).
+			"/healthz", 30, sqlmock.AnyArg(), true,
+			// 25 advanced proxy-option args (values not asserted here)
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(42))
 	expectRefreshCacheEmpty(mock)
 	res := &WebAccessResource{
@@ -256,7 +292,16 @@ func TestWebAccessRepo_UpdateResource_Happy(t *testing.T) {
 		WithArgs("newname", "newsub", 1, "10.0.0.2", 9000, "https",
 			"/v2", "newdesc", false, true,
 			sqlmock.AnyArg(), sqlmock.AnyArg(),
-			"/h", 60, sqlmock.AnyArg(), false, 7).
+			"/h", 60, sqlmock.AnyArg(), false,
+			// 25 advanced proxy-option args (values not asserted here)
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+			7).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	expectRefreshCacheEmpty(mock)
 	res := &WebAccessResource{

@@ -325,3 +325,75 @@ func TestWebAccessService_ListDomains_Delegates(t *testing.T) {
 		t.Errorf("ListDomains should propagate the store error")
 	}
 }
+
+// ============================================================================
+// Advanced proxy-option validation + defaulting (migration 045)
+// ============================================================================
+
+func TestWebAccessService_CreateResource_ProxyOptionDefaults(t *testing.T) {
+	store := &fakeWebAccessStore{createID: 1, getByID: map[int]*repository.WebAccessResource{}}
+	svc := NewWebAccessService(store)
+	if _, err := svc.CreateResource(context.Background(), validResource()); err != nil {
+		t.Fatal(err)
+	}
+	// Empty enum strings must be defaulted before persistence.
+	if store.created.PathMode != "redirect" {
+		t.Errorf("PathMode default = %q, want redirect", store.created.PathMode)
+	}
+	if store.created.HostMode != "incoming" {
+		t.Errorf("HostMode default = %q, want incoming", store.created.HostMode)
+	}
+	if store.created.ForwardedProto != "auto" {
+		t.Errorf("ForwardedProto default = %q, want auto", store.created.ForwardedProto)
+	}
+}
+
+func TestWebAccessService_CreateResource_RejectsBadEnums(t *testing.T) {
+	cases := map[string]func(*repository.WebAccessResource){
+		"bad path_mode":       func(r *repository.WebAccessResource) { r.PathMode = "bogus" },
+		"bad host_mode":       func(r *repository.WebAccessResource) { r.HostMode = "bogus" },
+		"bad forwarded_proto": func(r *repository.WebAccessResource) { r.ForwardedProto = "ftp" },
+		"negative connect":    func(r *repository.WebAccessResource) { r.ConnectTimeoutSeconds = -1 },
+		"negative read":       func(r *repository.WebAccessResource) { r.ReadTimeoutSeconds = -5 },
+		"negative idle":       func(r *repository.WebAccessResource) { r.IdleTimeoutSeconds = -1 },
+		"negative rate_limit": func(r *repository.WebAccessResource) { r.RateLimitRPM = -10 },
+		"negative hsts":       func(r *repository.WebAccessResource) { r.HSTSMaxAge = -1 },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			svc := NewWebAccessService(&fakeWebAccessStore{})
+			res := validResource()
+			mutate(res)
+			_, err := svc.CreateResource(context.Background(), res)
+			var ve *ValidationError
+			if err == nil || !errors.As(err, &ve) {
+				t.Fatalf("expected ValidationError, got %v", err)
+			}
+		})
+	}
+}
+
+func TestWebAccessService_CreateResource_AcceptsValidEnums(t *testing.T) {
+	store := &fakeWebAccessStore{createID: 1, getByID: map[int]*repository.WebAccessResource{}}
+	svc := NewWebAccessService(store)
+	res := validResource()
+	res.PathMode = "none"
+	res.HostMode = "target"
+	res.ForwardedProto = "https"
+	res.RateLimitRPM = 100
+	res.ConnectTimeoutSeconds = 5
+	if _, err := svc.CreateResource(context.Background(), res); err != nil {
+		t.Fatalf("valid enums rejected: %v", err)
+	}
+}
+
+func TestWebAccessService_UpdateResource_RejectsBadEnums(t *testing.T) {
+	svc := NewWebAccessService(&fakeWebAccessStore{})
+	res := validResource()
+	res.PathMode = "nope"
+	_, err := svc.UpdateResource(context.Background(), 1, res)
+	var ve *ValidationError
+	if err == nil || !errors.As(err, &ve) {
+		t.Fatalf("expected ValidationError on update, got %v", err)
+	}
+}

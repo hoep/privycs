@@ -57,6 +57,14 @@ func (h *WebAccessAPIHandler) HandleCreateResource(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Encrypt the plaintext basic-auth password (if supplied) into the at-rest
+	// ciphertext field, then drop the plaintext so it never reaches the DB or a
+	// response body.
+	if err := h.encryptBasicAuthPassword(&res); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to secure credentials: "+err.Error())
+		return
+	}
+
 	created, err := h.service.CreateResource(r.Context(), &res)
 	if err != nil {
 		var ve *services.ValidationError
@@ -105,6 +113,13 @@ func (h *WebAccessAPIHandler) HandleUpdateResource(w http.ResponseWriter, r *htt
 	var res repository.WebAccessResource
 	if err := json.NewDecoder(r.Body).Decode(&res); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
+		return
+	}
+
+	// Encrypt a freshly-supplied plaintext password; an empty plaintext leaves
+	// BasicAuthPasswordEncrypted empty, which the repo treats as "keep stored".
+	if err := h.encryptBasicAuthPassword(&res); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to secure credentials: "+err.Error())
 		return
 	}
 
@@ -542,6 +557,30 @@ func (h *WebAccessAPIHandler) HandleRemoveDNS(w http.ResponseWriter, r *http.Req
 }
 
 // --- Helpers ---
+
+// encryptBasicAuthPassword encrypts a plaintext basic-auth password (arriving on
+// res.BasicAuthPassword from the form) into res.BasicAuthPasswordEncrypted using
+// the project's existing master-key field encryption
+// (AgentKeyManager.EncryptKey -- AES-256-GCM, the same helper used for
+// ldap_sync bind passwords and IPSec PPK secrets). The plaintext is always
+// cleared afterwards so it is never persisted or echoed back. An empty plaintext
+// leaves the ciphertext field empty (repo then preserves the stored value).
+func (h *WebAccessAPIHandler) encryptBasicAuthPassword(res *repository.WebAccessResource) error {
+	plaintext := res.BasicAuthPassword
+	res.BasicAuthPassword = "" // never persist or serialise the plaintext
+	if plaintext == "" {
+		return nil
+	}
+	if h.gateway == nil || h.gateway.agentKeyManager == nil {
+		return errors.New("field encryption unavailable")
+	}
+	enc, err := h.gateway.agentKeyManager.EncryptKey(plaintext)
+	if err != nil {
+		return err
+	}
+	res.BasicAuthPasswordEncrypted = enc
+	return nil
+}
 
 func (h *WebAccessAPIHandler) sendJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")

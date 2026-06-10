@@ -25,6 +25,17 @@ type WebAccessDomain struct {
 	UpdatedAt        time.Time  `json:"updated_at"`
 }
 
+// CustomLocation is one path-prefix-based sub-route of a resource. A request
+// whose path starts with PathPrefix is proxied to this location's own backend
+// (host/port/protocol/path) instead of the resource's main target.
+type CustomLocation struct {
+	PathPrefix     string `json:"path_prefix"`
+	TargetHost     string `json:"target_host"`
+	TargetPort     int    `json:"target_port"`
+	TargetProtocol string `json:"target_protocol"`
+	TargetPath     string `json:"target_path"`
+}
+
 // WebAccessResource represents a proxied internal resource
 type WebAccessResource struct {
 	ID                         int               `json:"id"`
@@ -47,6 +58,52 @@ type WebAccessResource struct {
 	PreserveHost               bool              `json:"preserve_host"`
 	CreatedAt                  time.Time         `json:"created_at"`
 	UpdatedAt                  time.Time         `json:"updated_at"`
+
+	// --- Advanced reverse-proxy options (migration 045) ---
+	// Routing / path
+	PathMode        string           `json:"path_mode"`        // rewrite | redirect | none
+	CustomLocations []CustomLocation `json:"custom_locations"` // path-prefix sub-routes
+	// Host & request headers
+	HostMode       string `json:"host_mode"`       // incoming | target | custom
+	CustomHost     string `json:"custom_host"`     // used when host_mode == custom
+	ForwardedProto string `json:"forwarded_proto"` // auto | http | https
+	// Response rewriting
+	RewriteRedirects bool              `json:"rewrite_redirects"`
+	RewriteCookies   bool              `json:"rewrite_cookies"`
+	RewriteBody      bool              `json:"rewrite_body"`
+	ResponseHeaders  map[string]string `json:"response_headers"`
+	// TLS to target
+	InsecureSkipVerify bool   `json:"insecure_skip_verify"`
+	TargetCACert       string `json:"target_ca_cert"`
+	TLSServername      string `json:"tls_servername"`
+	// WebSocket & streaming
+	WebsocketEnabled bool `json:"websocket_enabled"`
+	StreamResponses  bool `json:"stream_responses"`
+	// Timeouts (seconds; 0 = library default)
+	ConnectTimeoutSeconds int `json:"connect_timeout_seconds"`
+	ReadTimeoutSeconds    int `json:"read_timeout_seconds"`
+	IdleTimeoutSeconds    int `json:"idle_timeout_seconds"`
+	// Security
+	BlockCommonExploits bool   `json:"block_common_exploits"`
+	RateLimitRPM        int    `json:"rate_limit_rpm"` // 0 = unlimited
+	BasicAuthUser       string `json:"basic_auth_user"`
+	// BasicAuthPasswordEncrypted is the AES-256-GCM ciphertext stored at rest.
+	// It is NEVER exposed in JSON (json:"-"); plaintext is accepted on the API
+	// request struct via BasicAuthPassword and encrypted before it reaches here.
+	BasicAuthPasswordEncrypted string `json:"-"`
+	HSTSEnabled                bool   `json:"hsts_enabled"`
+	HSTSMaxAge                 int    `json:"hsts_max_age"`
+	HSTSSubdomains             bool   `json:"hsts_subdomains"`
+	// Caching
+	CacheAssets bool `json:"cache_assets"`
+
+	// BasicAuthPassword is write-only plaintext coming from the API form. It is
+	// never read from the DB and never serialised back out (json receives it on
+	// decode of a create/update request; the API layer encrypts it into
+	// BasicAuthPasswordEncrypted then clears it). Empty on update => leave the
+	// stored password untouched.
+	BasicAuthPassword string `json:"basic_auth_password,omitempty"`
+
 	// Joined field
 	BaseDomain string `json:"base_domain,omitempty"`
 }
@@ -77,17 +134,34 @@ func NewWebAccessRepository(db *sql.DB) *WebAccessRepository {
 	return repo
 }
 
+// webResourceSelectColumns is the canonical SELECT column list (in Scan order)
+// shared by RefreshCache, ListResources and GetResource. The trailing
+// dom.base_domain join column is appended by each caller's FROM/JOIN clause and
+// scanned by scanResourceRow as the final column.
+const webResourceSelectColumns = `res.id, res.name, res.subdomain, res.domain_id, res.target_host, res.target_port,
+	       res.target_protocol, COALESCE(res.target_path, '') as target_path, res.description, res.is_active, res.require_mfa,
+	       res.allowed_user_ids, res.allowed_group_ids, res.health_status, res.health_check_path, COALESCE(res.health_check_interval_seconds, 30),
+	       res.custom_headers, res.preserve_host, res.created_at, res.updated_at,
+	       COALESCE(res.path_mode, 'rewrite'), COALESCE(res.custom_locations, '[]'::jsonb),
+	       COALESCE(res.host_mode, 'incoming'), COALESCE(res.custom_host, ''), COALESCE(res.forwarded_proto, 'auto'),
+	       COALESCE(res.rewrite_redirects, true), COALESCE(res.rewrite_cookies, true), COALESCE(res.rewrite_body, false),
+	       COALESCE(res.response_headers, '{}'::jsonb),
+	       COALESCE(res.insecure_skip_verify, false), COALESCE(res.target_ca_cert, ''), COALESCE(res.tls_servername, ''),
+	       COALESCE(res.websocket_enabled, true), COALESCE(res.stream_responses, false),
+	       COALESCE(res.connect_timeout_seconds, 10), COALESCE(res.read_timeout_seconds, 60), COALESCE(res.idle_timeout_seconds, 90),
+	       COALESCE(res.block_common_exploits, false), COALESCE(res.rate_limit_rpm, 0),
+	       COALESCE(res.basic_auth_user, ''), COALESCE(res.basic_auth_password_encrypted, ''),
+	       COALESCE(res.hsts_enabled, false), COALESCE(res.hsts_max_age, 31536000), COALESCE(res.hsts_subdomains, false),
+	       COALESCE(res.cache_assets, false),
+	       dom.base_domain`
+
 // RefreshCache reloads all active resources into the in-memory cache
 func (r *WebAccessRepository) RefreshCache() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT res.id, res.name, res.subdomain, res.domain_id, res.target_host, res.target_port,
-		       res.target_protocol, COALESCE(res.target_path, '') as target_path, res.description, res.is_active, res.require_mfa,
-		       res.allowed_user_ids, res.allowed_group_ids, res.health_status, res.health_check_path, COALESCE(res.health_check_interval_seconds, 30),
-		       res.custom_headers, res.preserve_host, res.created_at, res.updated_at,
-		       dom.base_domain
+		SELECT `+webResourceSelectColumns+`
 		FROM web_access_resources res
 		JOIN web_access_domains dom ON res.domain_id = dom.id
 		WHERE res.is_active = true AND dom.is_active = true
@@ -101,33 +175,9 @@ func (r *WebAccessRepository) RefreshCache() {
 	newCache := make(map[string]*WebAccessResource)
 	for rows.Next() {
 		res := &WebAccessResource{}
-		var customHeadersJSON []byte
-		var allowedUserIDs pq.StringArray
-		var allowedGroupIDs pq.Int64Array
-
-		err := rows.Scan(
-			&res.ID, &res.Name, &res.Subdomain, &res.DomainID, &res.TargetHost, &res.TargetPort,
-			&res.TargetProtocol, &res.TargetPath, &res.Description, &res.IsActive, &res.RequireMFA,
-			&allowedUserIDs, &allowedGroupIDs, &res.HealthStatus, &res.HealthCheckPath, &res.HealthCheckIntervalSeconds,
-			&customHeadersJSON, &res.PreserveHost, &res.CreatedAt, &res.UpdatedAt,
-			&res.BaseDomain,
-		)
-		if err != nil {
+		if err := scanResourceRow(rows, res); err != nil {
 			logger.Info("[WebAccess] Failed to scan resource: %v", err)
 			continue
-		}
-
-		res.AllowedUserIDs = []string(allowedUserIDs)
-		res.AllowedGroupIDs = make([]int, len(allowedGroupIDs))
-		for i, v := range allowedGroupIDs {
-			res.AllowedGroupIDs[i] = int(v)
-		}
-
-		if len(customHeadersJSON) > 0 {
-			_ = json.Unmarshal(customHeadersJSON, &res.CustomHeaders)
-		}
-		if res.CustomHeaders == nil {
-			res.CustomHeaders = make(map[string]string)
 		}
 
 		key := res.Subdomain + "." + res.BaseDomain
@@ -304,11 +354,7 @@ func (r *WebAccessRepository) DeleteDomain(ctx context.Context, id int) error {
 // ListResources returns resources with optional filtering
 func (r *WebAccessRepository) ListResources(ctx context.Context, search, status string) ([]WebAccessResource, error) {
 	query := `
-		SELECT res.id, res.name, res.subdomain, res.domain_id, res.target_host, res.target_port,
-		       res.target_protocol, COALESCE(res.target_path, '') as target_path, res.description, res.is_active, res.require_mfa,
-		       res.allowed_user_ids, res.allowed_group_ids, res.health_status, res.health_check_path, COALESCE(res.health_check_interval_seconds, 30),
-		       res.custom_headers, res.preserve_host, res.created_at, res.updated_at,
-		       dom.base_domain
+		SELECT ` + webResourceSelectColumns + `
 		FROM web_access_resources res
 		JOIN web_access_domains dom ON res.domain_id = dom.id
 		WHERE 1=1
@@ -347,11 +393,7 @@ func (r *WebAccessRepository) ListResources(ctx context.Context, search, status 
 // GetResource returns a single resource by ID
 func (r *WebAccessRepository) GetResource(ctx context.Context, id int) (*WebAccessResource, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT res.id, res.name, res.subdomain, res.domain_id, res.target_host, res.target_port,
-		       res.target_protocol, COALESCE(res.target_path, '') as target_path, res.description, res.is_active, res.require_mfa,
-		       res.allowed_user_ids, res.allowed_group_ids, res.health_status, res.health_check_path, COALESCE(res.health_check_interval_seconds, 30),
-		       res.custom_headers, res.preserve_host, res.created_at, res.updated_at,
-		       dom.base_domain
+		SELECT `+webResourceSelectColumns+`
 		FROM web_access_resources res
 		JOIN web_access_domains dom ON res.domain_id = dom.id
 		WHERE res.id = $1
@@ -380,19 +422,48 @@ func (r *WebAccessRepository) CreateResource(ctx context.Context, res *WebAccess
 	if res.AllowedGroupIDs == nil {
 		res.AllowedGroupIDs = []int{}
 	}
+	if res.CustomLocations == nil {
+		res.CustomLocations = []CustomLocation{}
+	}
+	if res.ResponseHeaders == nil {
+		res.ResponseHeaders = map[string]string{}
+	}
+	customLocationsJSON, _ := json.Marshal(res.CustomLocations)
+	responseHeadersJSON, _ := json.Marshal(res.ResponseHeaders)
 
 	var id int
 	err := r.db.QueryRowContext(ctx, `
 		INSERT INTO web_access_resources
 		(name, subdomain, domain_id, target_host, target_port, target_protocol,
 		 target_path, description, is_active, require_mfa, allowed_user_ids, allowed_group_ids,
-		 health_check_path, health_check_interval_seconds, custom_headers, preserve_host)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		 health_check_path, health_check_interval_seconds, custom_headers, preserve_host,
+		 path_mode, custom_locations, host_mode, custom_host, forwarded_proto,
+		 rewrite_redirects, rewrite_cookies, rewrite_body, response_headers,
+		 insecure_skip_verify, target_ca_cert, tls_servername,
+		 websocket_enabled, stream_responses,
+		 connect_timeout_seconds, read_timeout_seconds, idle_timeout_seconds,
+		 block_common_exploits, rate_limit_rpm, basic_auth_user, basic_auth_password_encrypted,
+		 hsts_enabled, hsts_max_age, hsts_subdomains, cache_assets)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+		        $17, $18, $19, $20, $21,
+		        $22, $23, $24, $25,
+		        $26, $27, $28,
+		        $29, $30,
+		        $31, $32, $33,
+		        $34, $35, $36, $37,
+		        $38, $39, $40, $41)
 		RETURNING id
 	`, res.Name, res.Subdomain, res.DomainID, res.TargetHost, res.TargetPort, res.TargetProtocol,
 		res.TargetPath, res.Description, res.IsActive, res.RequireMFA,
 		pq.Array(res.AllowedUserIDs), pq.Array(res.AllowedGroupIDs),
 		res.HealthCheckPath, res.HealthCheckIntervalSeconds, customHeadersJSON, res.PreserveHost,
+		res.PathMode, customLocationsJSON, res.HostMode, res.CustomHost, res.ForwardedProto,
+		res.RewriteRedirects, res.RewriteCookies, res.RewriteBody, responseHeadersJSON,
+		res.InsecureSkipVerify, res.TargetCACert, res.TLSServername,
+		res.WebsocketEnabled, res.StreamResponses,
+		res.ConnectTimeoutSeconds, res.ReadTimeoutSeconds, res.IdleTimeoutSeconds,
+		res.BlockCommonExploits, res.RateLimitRPM, res.BasicAuthUser, res.BasicAuthPasswordEncrypted,
+		res.HSTSEnabled, res.HSTSMaxAge, res.HSTSSubdomains, res.CacheAssets,
 	).Scan(&id)
 
 	if err == nil {
@@ -401,7 +472,13 @@ func (r *WebAccessRepository) CreateResource(ctx context.Context, res *WebAccess
 	return id, err
 }
 
-// UpdateResource updates an existing resource
+// UpdateResource updates an existing resource.
+//
+// basic_auth_password_encrypted is preserved when the incoming
+// BasicAuthPasswordEncrypted is empty: a CASE expression in SQL keeps the
+// stored ciphertext untouched so an update that does not re-supply the password
+// (the common case -- the plaintext is never read back to the form) does not
+// wipe it.
 func (r *WebAccessRepository) UpdateResource(ctx context.Context, id int, res *WebAccessResource) error {
 	customHeadersJSON, _ := json.Marshal(res.CustomHeaders)
 	if res.AllowedUserIDs == nil {
@@ -410,18 +487,42 @@ func (r *WebAccessRepository) UpdateResource(ctx context.Context, id int, res *W
 	if res.AllowedGroupIDs == nil {
 		res.AllowedGroupIDs = []int{}
 	}
+	if res.CustomLocations == nil {
+		res.CustomLocations = []CustomLocation{}
+	}
+	if res.ResponseHeaders == nil {
+		res.ResponseHeaders = map[string]string{}
+	}
+	customLocationsJSON, _ := json.Marshal(res.CustomLocations)
+	responseHeadersJSON, _ := json.Marshal(res.ResponseHeaders)
 
 	result, err := r.db.ExecContext(ctx, `
 		UPDATE web_access_resources
 		SET name = $1, subdomain = $2, domain_id = $3, target_host = $4, target_port = $5,
 		    target_protocol = $6, target_path = $7, description = $8, is_active = $9, require_mfa = $10,
 		    allowed_user_ids = $11, allowed_group_ids = $12, health_check_path = $13,
-		    health_check_interval_seconds = $14, custom_headers = $15, preserve_host = $16, updated_at = NOW()
-		WHERE id = $17
+		    health_check_interval_seconds = $14, custom_headers = $15, preserve_host = $16,
+		    path_mode = $17, custom_locations = $18, host_mode = $19, custom_host = $20, forwarded_proto = $21,
+		    rewrite_redirects = $22, rewrite_cookies = $23, rewrite_body = $24, response_headers = $25,
+		    insecure_skip_verify = $26, target_ca_cert = $27, tls_servername = $28,
+		    websocket_enabled = $29, stream_responses = $30,
+		    connect_timeout_seconds = $31, read_timeout_seconds = $32, idle_timeout_seconds = $33,
+		    block_common_exploits = $34, rate_limit_rpm = $35, basic_auth_user = $36,
+		    basic_auth_password_encrypted = CASE WHEN $37 = '' THEN basic_auth_password_encrypted ELSE $37 END,
+		    hsts_enabled = $38, hsts_max_age = $39, hsts_subdomains = $40, cache_assets = $41,
+		    updated_at = NOW()
+		WHERE id = $42
 	`, res.Name, res.Subdomain, res.DomainID, res.TargetHost, res.TargetPort,
 		res.TargetProtocol, res.TargetPath, res.Description, res.IsActive, res.RequireMFA,
 		pq.Array(res.AllowedUserIDs), pq.Array(res.AllowedGroupIDs),
-		res.HealthCheckPath, res.HealthCheckIntervalSeconds, customHeadersJSON, res.PreserveHost, id)
+		res.HealthCheckPath, res.HealthCheckIntervalSeconds, customHeadersJSON, res.PreserveHost,
+		res.PathMode, customLocationsJSON, res.HostMode, res.CustomHost, res.ForwardedProto,
+		res.RewriteRedirects, res.RewriteCookies, res.RewriteBody, responseHeadersJSON,
+		res.InsecureSkipVerify, res.TargetCACert, res.TLSServername,
+		res.WebsocketEnabled, res.StreamResponses,
+		res.ConnectTimeoutSeconds, res.ReadTimeoutSeconds, res.IdleTimeoutSeconds,
+		res.BlockCommonExploits, res.RateLimitRPM, res.BasicAuthUser, res.BasicAuthPasswordEncrypted,
+		res.HSTSEnabled, res.HSTSMaxAge, res.HSTSSubdomains, res.CacheAssets, id)
 	if err != nil {
 		return err
 	}
@@ -466,34 +567,72 @@ func (r *WebAccessRepository) scanResources(rows *sql.Rows) ([]WebAccessResource
 	var resources []WebAccessResource
 	for rows.Next() {
 		res := WebAccessResource{}
-		var customHeadersJSON []byte
-		var allowedUserIDs pq.StringArray
-		var allowedGroupIDs pq.Int64Array
-
-		err := rows.Scan(
-			&res.ID, &res.Name, &res.Subdomain, &res.DomainID, &res.TargetHost, &res.TargetPort,
-			&res.TargetProtocol, &res.TargetPath, &res.Description, &res.IsActive, &res.RequireMFA,
-			&allowedUserIDs, &allowedGroupIDs, &res.HealthStatus, &res.HealthCheckPath, &res.HealthCheckIntervalSeconds,
-			&customHeadersJSON, &res.PreserveHost, &res.CreatedAt, &res.UpdatedAt,
-			&res.BaseDomain,
-		)
-		if err != nil {
+		if err := scanResourceRow(rows, &res); err != nil {
 			return nil, err
-		}
-
-		res.AllowedUserIDs = []string(allowedUserIDs)
-		res.AllowedGroupIDs = make([]int, len(allowedGroupIDs))
-		for i, v := range allowedGroupIDs {
-			res.AllowedGroupIDs[i] = int(v)
-		}
-
-		if len(customHeadersJSON) > 0 {
-			_ = json.Unmarshal(customHeadersJSON, &res.CustomHeaders)
-		}
-		if res.CustomHeaders == nil {
-			res.CustomHeaders = make(map[string]string)
 		}
 		resources = append(resources, res)
 	}
 	return resources, nil
+}
+
+// scanResourceRow scans a single resource row in webResourceSelectColumns order
+// (including the trailing base_domain join column) into res, unmarshalling the
+// pq arrays and the three jsonb columns. Used by every read path so the column
+// order lives in exactly one place.
+func scanResourceRow(rows *sql.Rows, res *WebAccessResource) error {
+	var customHeadersJSON []byte
+	var customLocationsJSON []byte
+	var responseHeadersJSON []byte
+	var allowedUserIDs pq.StringArray
+	var allowedGroupIDs pq.Int64Array
+
+	err := rows.Scan(
+		&res.ID, &res.Name, &res.Subdomain, &res.DomainID, &res.TargetHost, &res.TargetPort,
+		&res.TargetProtocol, &res.TargetPath, &res.Description, &res.IsActive, &res.RequireMFA,
+		&allowedUserIDs, &allowedGroupIDs, &res.HealthStatus, &res.HealthCheckPath, &res.HealthCheckIntervalSeconds,
+		&customHeadersJSON, &res.PreserveHost, &res.CreatedAt, &res.UpdatedAt,
+		&res.PathMode, &customLocationsJSON,
+		&res.HostMode, &res.CustomHost, &res.ForwardedProto,
+		&res.RewriteRedirects, &res.RewriteCookies, &res.RewriteBody,
+		&responseHeadersJSON,
+		&res.InsecureSkipVerify, &res.TargetCACert, &res.TLSServername,
+		&res.WebsocketEnabled, &res.StreamResponses,
+		&res.ConnectTimeoutSeconds, &res.ReadTimeoutSeconds, &res.IdleTimeoutSeconds,
+		&res.BlockCommonExploits, &res.RateLimitRPM,
+		&res.BasicAuthUser, &res.BasicAuthPasswordEncrypted,
+		&res.HSTSEnabled, &res.HSTSMaxAge, &res.HSTSSubdomains,
+		&res.CacheAssets,
+		&res.BaseDomain,
+	)
+	if err != nil {
+		return err
+	}
+
+	res.AllowedUserIDs = []string(allowedUserIDs)
+	res.AllowedGroupIDs = make([]int, len(allowedGroupIDs))
+	for i, v := range allowedGroupIDs {
+		res.AllowedGroupIDs[i] = int(v)
+	}
+
+	if len(customHeadersJSON) > 0 {
+		_ = json.Unmarshal(customHeadersJSON, &res.CustomHeaders)
+	}
+	if res.CustomHeaders == nil {
+		res.CustomHeaders = make(map[string]string)
+	}
+
+	if len(customLocationsJSON) > 0 {
+		_ = json.Unmarshal(customLocationsJSON, &res.CustomLocations)
+	}
+	if res.CustomLocations == nil {
+		res.CustomLocations = []CustomLocation{}
+	}
+
+	if len(responseHeadersJSON) > 0 {
+		_ = json.Unmarshal(responseHeadersJSON, &res.ResponseHeaders)
+	}
+	if res.ResponseHeaders == nil {
+		res.ResponseHeaders = make(map[string]string)
+	}
+	return nil
 }

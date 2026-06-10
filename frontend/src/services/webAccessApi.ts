@@ -17,6 +17,14 @@ export interface WebAccessDomain {
   updated_at: string
 }
 
+export interface CustomLocation {
+  path_prefix: string
+  target_protocol: string
+  target_host: string
+  target_port: number
+  target_path: string
+}
+
 export interface WebAccessResource {
   id: number
   name: string
@@ -25,6 +33,7 @@ export interface WebAccessResource {
   target_host: string
   target_port: number
   target_protocol: string
+  target_path?: string
   description: string
   is_active: boolean
   require_mfa: boolean
@@ -32,11 +41,53 @@ export interface WebAccessResource {
   allowed_group_ids: number[]
   health_status: string
   health_check_path: string
+  health_check_interval_seconds?: number
   custom_headers: Record<string, string>
   preserve_host: boolean
   created_at: string
   updated_at: string
   base_domain?: string
+
+  // Routing
+  path_mode?: 'rewrite' | 'redirect' | 'none'
+  custom_locations?: CustomLocation[]
+
+  // Host & Headers
+  host_mode?: 'incoming' | 'target' | 'custom'
+  custom_host?: string
+  forwarded_proto?: 'auto' | 'http' | 'https'
+  response_headers?: Record<string, string>
+
+  // Response rewriting
+  rewrite_redirects?: boolean
+  rewrite_cookies?: boolean
+  rewrite_body?: boolean
+
+  // TLS (target side)
+  insecure_skip_verify?: boolean
+  target_ca_cert?: string
+  tls_servername?: string
+
+  // WebSocket & streaming
+  websocket_enabled?: boolean
+  stream_responses?: boolean
+
+  // Timeouts (seconds)
+  connect_timeout_seconds?: number
+  read_timeout_seconds?: number
+  idle_timeout_seconds?: number
+
+  // Security & access
+  block_common_exploits?: boolean
+  rate_limit_rpm?: number
+  basic_auth_user?: string
+  // basic_auth_password is write-only — never returned by the API
+  hsts_enabled?: boolean
+  hsts_max_age?: number
+  hsts_subdomains?: boolean
+
+  // Caching
+  cache_assets?: boolean
 }
 
 export interface WebAccessStats {

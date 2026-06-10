@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
 	"fmt"
 	"net/http"
@@ -109,12 +111,31 @@ func checkResourceHealthDetailed(res *repository.WebAccessResource) (status stri
 
 	client := &http.Client{
 		Timeout: 5 * time.Second,
+		// Don't follow redirects: a 3xx means the upstream is up and answering,
+		// which is healthy. Following can hit redirect loops (controllers that
+		// bounce / -> /login) or unreachable internal hostnames.
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 3 {
-				return fmt.Errorf("too many redirects")
-			}
-			return nil
+			return http.ErrUseLastResponse
 		},
+	}
+
+	// For https targets honour the same per-resource TLS options the proxy uses
+	// (self-signed internal certs / custom CA / SNI) -- otherwise a reachable
+	// https backend such as a UniFi controller reports unhealthy on a
+	// certificate error that the proxy itself skips.
+	if res.TargetProtocol == "https" {
+		// #nosec G402 -- mirrors the per-resource proxy transport; operator opt-in.
+		tlsCfg := &tls.Config{InsecureSkipVerify: res.InsecureSkipVerify}
+		if res.TLSServername != "" {
+			tlsCfg.ServerName = res.TLSServername
+		}
+		if res.TargetCACert != "" {
+			pool := x509.NewCertPool()
+			if pool.AppendCertsFromPEM([]byte(res.TargetCACert)) {
+				tlsCfg.RootCAs = pool
+			}
+		}
+		client.Transport = &http.Transport{TLSClientConfig: tlsCfg}
 	}
 
 	start := time.Now()
