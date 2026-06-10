@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.4 (2026-06-09) -- Current Release
+## v0.9.3.6 (2026-06-09) -- Current Release
+
+### Fixed: IKEv2 public-cert server now transmits the complete trust chain
+
+The publicly-trusted IKEv2 server certificate was sent as the leaf only, without
+its intermediate chain. Apple's native client and the Android client could not
+build a path from the leaf to a trusted root, so the handshake failed immediately
+after the server authenticated (the client dropped the SA). The server now sends
+the full chain.
+
+- The certificate provisioner appends the self-signed Let's Encrypt root
+  (ISRG Root X1, read from the host trust store) to the agent's swanctl CA store.
+  strongSwan only emits the intermediate chain once it can build a path to a
+  loaded self-signed anchor; with the root present it transmits leaf plus
+  intermediates and clients validate the full path. The deployed server
+  certificate stays leaf-only (no chain self-inclusion that would shadow the
+  intermediate's CA role).
+- Linux and Windows client profiles embed the Let's Encrypt root as the server
+  trust anchor.
+- Android (`.sswan`) profiles embed the server trust anchor and now use a
+  deterministic profile UUID. The Android client keys its installed client
+  certificate by the profile UUID, so a stable UUID lets a re-downloaded profile
+  reuse the existing KeyChain install instead of forcing a re-import each time.
+- iOS and macOS continue to validate via the system trust store (no embedded CA).
+- The client P12 bundle additionally carries the full public chain, for
+  strongSwan-based clients that import every P12 CA certificate into their trust
+  store.
+- Transmitting the intermediate chain in IKE_AUTH requires strongSwan 6.x on the
+  agent host. Agents still on strongSwan 5.9.x send only the leaf certificate, so
+  clients that cannot obtain the intermediates themselves need a host upgrade.
+
+### Changed: consistent settings page header
+
+The Settings and User Settings pages used a bordered header bar that differed
+from every other page. Both now use the standard borderless page header, so the
+header style is consistent across the application.
+
+---
+
+## v0.9.3.4 (2026-06-09)
 
 ### Added: publicly-trusted IKEv2 server certificates (iOS/macOS Personal VPN)
 

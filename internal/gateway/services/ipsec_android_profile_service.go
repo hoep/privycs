@@ -9,8 +9,21 @@ import (
 
 // strongSwan Android app (.sswan) profile generation, extracted from cmd/gateway's
 // ipsec_mobile_profiles.go. Marshals connection params + embedded PKCS#12 to JSON.
-// The per-download UUID is random (uuid.New), so output is intentionally NOT
-// deterministic. The strongSwan deploy stays in cmd/gateway.
+// The strongSwan deploy stays in cmd/gateway.
+//
+// The profile UUID is DETERMINISTIC (UUID v5 from a fixed namespace + the stable
+// connection identity), mirroring the iOS .mobileconfig. The Privycs Android
+// client keys the installed-PKCS#12-KeyChain-alias by this UUID
+// (IpSecTunnel.kt: KEY_ALIAS_PREFIX + uuid). A random per-download UUID forced
+// the user to re-install the client cert into the Android KeyChain on EVERY
+// re-download (connect() throws IllegalStateException without an installed
+// alias, before any IKE is sent). A stable UUID lets the install survive a
+// re-download.
+
+// privycsSswanNamespace is the fixed UUID namespace for deriving deterministic
+// .sswan profile UUIDs. Stable forever — changing it would orphan every
+// previously-installed KeyChain alias.
+var privycsSswanNamespace = uuid.MustParse("b6c1f2a4-7d3e-5c89-9f10-2a4b6c8d0e12")
 
 // SSWANProfile represents the strongSwan Android app profile format.
 type SSWANProfile struct {
@@ -45,6 +58,14 @@ type SSWANProfile struct {
 type SSWANRemote struct {
 	Addr string `json:"addr"`
 	ID   string `json:"id,omitempty"`
+	// Cert is the base64-DER server trust anchor (the standard strongSwan
+	// .sswan "remote.cert" field). For self-signed interfaces this is the
+	// Privycs CA; for public-cert (Let's Encrypt) interfaces it is the
+	// self-signed ISRG Root X1. Without it the strongSwan Android client has
+	// no trust anchor for the LE server cert (the embedded P12 only carries
+	// the Privycs CLIENT CA), so the public-cert handshake fails. Emitted
+	// only when a CA is available.
+	Cert string `json:"cert,omitempty"`
 }
 
 // SSWANLocal contains the local (client) configuration.
@@ -66,13 +87,17 @@ type SSWANLocal struct {
 // The profile is a JSON file containing connection parameters and an embedded
 // PKCS#12 bundle as base64.
 func GenerateAndroidSSWANProfile(params MobileProfileParams) ([]byte, error) {
+	// Deterministic UUID from the stable connection identity (remote host +
+	// client identity), so re-downloads keep the same UUID and the Android
+	// KeyChain cert install survives. See privycsSswanNamespace.
 	profile := SSWANProfile{
-		UUID: uuid.New().String(),
+		UUID: uuid.NewSHA1(privycsSswanNamespace, []byte(params.RemoteAddress+"|"+params.LocalID)).String(),
 		Name: params.ProfileDisplayName,
 		Type: "ikev2-cert",
 		Remote: SSWANRemote{
 			Addr: params.RemoteAddress,
 			ID:   params.RemoteID,
+			Cert: params.CACertBase64,
 		},
 		Local: SSWANLocal{
 			ID:       params.LocalID,

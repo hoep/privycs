@@ -260,16 +260,30 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	// in the certificate SAN.
 	if data.PublicCertDomain != "" {
 		data.RemoteAddress = data.PublicCertDomain
-		// strongSwan-based profiles (.sswan/Linux/Windows) embed the LE chain to
-		// validate the public server cert (read from the gateway's letsencrypt
-		// tree via sudo, like the provisioner). iOS/macOS ignore it (system
-		// store). A missing chain is logged but non-fatal — only Android/Linux/
-		// Windows trust would be affected.
-		lineage := strings.ToLower(data.PublicCertDomain) + ipsecPublicCertLineageSuffix
-		if chain, rerr := sudoReadFile("/etc/letsencrypt/live/" + lineage + "/chain.pem"); rerr == nil {
-			data.PublicCertChainPEM = chain
+		// strongSwan-based profiles (.sswan/Linux/Windows) don't use the OS trust
+		// store; they need a self-signed trust ANCHOR embedded to validate the
+		// public LE server cert. Ship ISRG Root X1 (the LE root) — NOT the
+		// intermediate: strongSwan rejects a non-self-signed cert as an anchor.
+		// iOS/macOS ignore this (system store). A missing root is logged but
+		// non-fatal.
+		if root, rerr := loadISRGRootX1(); rerr == nil {
+			data.PublicCertChainPEM = root
+			// Bundle the public intermediate chain (+ root) into the client P12
+			// CA bag. strongSwan-based clients (Android) load EVERY CA cert from
+			// the P12 into their trust store. With no AIA fetch and a server
+			// (strongSwan 5.9.x) that transmits only the leaf, this is the only
+			// way the client can build leaf -> intermediates -> root and validate
+			// the public server. iOS/macOS ignore the extra certs (system store);
+			// the client cert still chains to the Privycs CA (also present).
+			lineage := strings.ToLower(data.PublicCertDomain) + ipsecPublicCertLineageSuffix
+			if chain, cerr := sudoReadFile("/etc/letsencrypt/live/" + lineage + "/chain.pem"); cerr == nil {
+				data.CACertPEM = strings.TrimRight(data.CACertPEM, "\n") + "\n" +
+					strings.TrimRight(chain, "\n") + "\n" + root
+			} else {
+				logger.Warning("Public-cert interface %s: LE chain unreadable (%v) — Android P12 will lack intermediates", data.InterfaceName, cerr)
+			}
 		} else {
-			logger.Warning("Public-cert interface %s: LE chain unreadable (%v) — non-Apple profiles may not validate", data.InterfaceName, rerr)
+			logger.Warning("Public-cert interface %s: ISRG root unreadable (%v) — non-Apple profiles may not validate", data.InterfaceName, rerr)
 		}
 	}
 

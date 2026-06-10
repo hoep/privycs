@@ -411,14 +411,33 @@ func generatePKCS12BundleWithOptions(caCertPEM, clientCertPEM, clientKeyPEM stri
 		return nil, fmt.Errorf("failed to parse client private key: %w", err)
 	}
 
-	// CA chain is optional (see includeCA reasoning above).
+	// CA chain is optional (see includeCA reasoning above). caCertPEM may be a
+	// BUNDLE (client CA + public intermediate chain + root); include EVERY cert
+	// so strongSwan-based clients (Android) — which load all P12 CA certs into
+	// their trust store — can build leaf -> intermediates -> root for a public
+	// server cert without AIA fetch and even when the server (strongSwan 5.9.x)
+	// transmits only the leaf.
 	var chain []*x509.Certificate
 	if includeCA {
-		caCert, err := parsePEMCertificate(caCertPEM)
-		if err != nil {
-			return nil, fmt.Errorf("failed to parse CA certificate: %w", err)
+		rest := []byte(caCertPEM)
+		for {
+			var block *pem.Block
+			block, rest = pem.Decode(rest)
+			if block == nil {
+				break
+			}
+			if block.Type != "CERTIFICATE" {
+				continue
+			}
+			c, perr := x509.ParseCertificate(block.Bytes)
+			if perr != nil {
+				return nil, fmt.Errorf("failed to parse CA certificate: %w", perr)
+			}
+			chain = append(chain, c)
 		}
-		chain = []*x509.Certificate{caCert}
+		if len(chain) == 0 {
+			return nil, fmt.Errorf("failed to parse CA certificate: no certificate found in PEM")
+		}
 	}
 
 	var encoder *gopkcs12.Encoder

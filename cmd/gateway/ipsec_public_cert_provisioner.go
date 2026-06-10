@@ -160,7 +160,38 @@ func (g *Gateway) ensureIPSecPublicCert(ctx context.Context, agentID, domain str
 		return fmt.Errorf("read LE files (cert=%v key=%v chain=%v)", cerr, kerr, chErr)
 	}
 
+	// LE's chain.pem ends at the last intermediate; strongSwan only SENDS the
+	// intermediate chain in IKE_AUTH if it can build a path to a loaded
+	// self-signed anchor. Append ISRG Root X1 so the agent's x509ca/ store holds
+	// the complete path (leaf -> intermediates -> self-signed root). Without it
+	// strongSwan sends only the leaf and iOS/Android reject the server cert.
+	if root, rerr := loadISRGRootX1(); rerr == nil {
+		chain = strings.TrimRight(chain, "\n") + "\n" + root
+	} else {
+		logger.Warning("IKE public cert %s: %v — strongSwan may send only the leaf", domain, rerr)
+	}
+
 	return g.deployIKEPublicCertToAgent(agentID, domain, cert, key, chain)
+}
+
+// loadISRGRootX1 returns the self-signed Let's Encrypt root (ISRG Root X1) from
+// the gateway host's system trust store. strongSwan needs this self-signed
+// anchor (a) loaded in the agent's x509ca/ store to build and SEND the
+// intermediate chain for the LE server cert, and (b) embedded as the trust
+// anchor in strongSwan client profiles (.sswan/Linux/Windows). LE's chain.pem
+// deliberately omits the self-signed root because clients normally have it.
+func loadISRGRootX1() (string, error) {
+	for _, p := range []string{
+		"/etc/ssl/certs/ISRG_Root_X1.pem",
+		"/usr/share/ca-certificates/mozilla/ISRG_Root_X1.crt",
+		"/etc/pki/tls/certs/ISRG_Root_X1.pem",
+	} {
+		// #nosec G304 -- fixed system trust-store paths, not user input.
+		if b, err := os.ReadFile(p); err == nil && len(b) > 0 {
+			return string(b), nil
+		}
+	}
+	return "", fmt.Errorf("ISRG Root X1 not found in system trust store")
 }
 
 // runIKECertbot issues or renews the RSA cert for an IKE hostname through the

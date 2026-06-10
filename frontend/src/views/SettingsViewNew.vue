@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen">
-    <!-- Header -->
-    <div class="border-b border-border bg-surface">
+    <!-- Modern Clean Header -->
+    <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="phead">
           <div>

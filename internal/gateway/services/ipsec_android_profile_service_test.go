@@ -31,19 +31,34 @@ func TestGenerateAndroidSSWANProfile(t *testing.T) {
 	}
 }
 
-// The per-download UUID is random -> two calls differ in uuid but agree on the
-// rest (pin the documented non-determinism boundary).
-func TestGenerateAndroidSSWANProfile_RandomUUID(t *testing.T) {
+// The UUID is DETERMINISTIC (UUID v5 from remote addr + client identity): two
+// calls with the same connection identity yield the SAME uuid (so re-downloads
+// keep the Android KeyChain cert install), while a different connection identity
+// yields a DIFFERENT uuid (so distinct profiles don't collide).
+func TestGenerateAndroidSSWANProfile_DeterministicUUID(t *testing.T) {
 	p := MobileProfileParams{ProfileDisplayName: "X", RemoteAddress: "h", RemoteID: "h", LocalID: "c", PKCS12Base64: "UA=="}
 	a, _ := GenerateAndroidSSWANProfile(p)
 	b, _ := GenerateAndroidSSWANProfile(p)
 	var ma, mb map[string]interface{}
 	_ = json.Unmarshal(a, &ma)
 	_ = json.Unmarshal(b, &mb)
-	if ma["uuid"] == mb["uuid"] {
-		t.Error("uuid should differ between calls (random)")
+	if ma["uuid"] != mb["uuid"] {
+		t.Error("uuid must be stable across re-downloads of the same connection")
+	}
+	if ma["uuid"] == "" || ma["uuid"] == nil {
+		t.Error("uuid must be set")
 	}
 	if ma["name"] != mb["name"] || ma["remote"] == nil {
 		t.Error("non-uuid fields should be stable")
+	}
+
+	// A different connection identity must produce a different UUID.
+	p2 := p
+	p2.LocalID = "different-client"
+	c, _ := GenerateAndroidSSWANProfile(p2)
+	var mc map[string]interface{}
+	_ = json.Unmarshal(c, &mc)
+	if mc["uuid"] == ma["uuid"] {
+		t.Error("distinct connection identities must yield distinct uuids")
 	}
 }
