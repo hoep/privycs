@@ -1335,6 +1335,7 @@ func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, c
 			virtual_ip_ipv6    = s.virtual_ip_ipv6,
 			request_virtual_ip = s.request_virtual_ip,
 			peer_networks      = s.peer_networks,
+			server_networks    = s.server_networks,
 			updated_at         = now()
 		FROM ipsec_connections AS s
 		WHERE c.id = $1 AND s.id = $2 AND (
@@ -1354,13 +1355,64 @@ func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, c
 			c.virtual_ip         IS DISTINCT FROM s.virtual_ip         OR
 			c.virtual_ip_ipv6    IS DISTINCT FROM s.virtual_ip_ipv6    OR
 			c.request_virtual_ip IS DISTINCT FROM s.request_virtual_ip OR
-			c.peer_networks      IS DISTINCT FROM s.peer_networks
+			c.peer_networks      IS DISTINCT FROM s.peer_networks      OR
+			c.server_networks    IS DISTINCT FROM s.server_networks
 		)`, cloneConnID, srcConnID)
 	if err != nil {
 		return false, err
 	}
 	n, _ := res.RowsAffected()
 	return n > 0, nil
+}
+
+// SyncBypassNetworksToClone mirrors the source connection's ipsec_bypass_networks
+// rows (both bypass- and excluded-type) onto the clone connection. It first checks
+// whether the two sets actually differ — so the periodic twin backstop does not
+// report a spurious change every cycle — and only when they differ clears the
+// clone's rows and copies the source's verbatim (column-to-column, network_type
+// preserved) in a single transaction. Returns true when a change was applied.
+// Mirrors the WireGuard peer_bypass_networks reconciliation in executePeerSync;
+// without it, per-client bypass/excluded edits on a twinned IPSec interface never
+// reach the clone.
+func (r *IPSecSQL) SyncBypassNetworksToClone(ctx context.Context, srcConnID, cloneConnID int) (bool, error) {
+	var differs bool
+	if err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS(
+			(SELECT network, network_type, enabled, priority, description
+			   FROM ipsec_bypass_networks WHERE connection_id = $1
+			 EXCEPT
+			 SELECT network, network_type, enabled, priority, description
+			   FROM ipsec_bypass_networks WHERE connection_id = $2)
+			UNION ALL
+			(SELECT network, network_type, enabled, priority, description
+			   FROM ipsec_bypass_networks WHERE connection_id = $2
+			 EXCEPT
+			 SELECT network, network_type, enabled, priority, description
+			   FROM ipsec_bypass_networks WHERE connection_id = $1)
+		)`, srcConnID, cloneConnID).Scan(&differs); err != nil {
+		return false, err
+	}
+	if !differs {
+		return false, nil
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1`, cloneConnID); err != nil {
+		return false, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO ipsec_bypass_networks (connection_id, network, description, enabled, priority, network_type, created_at)
+		SELECT $1, network, description, enabled, priority, network_type, now()
+		FROM ipsec_bypass_networks WHERE connection_id = $2`, cloneConnID, srcConnID); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // SyncInterfaceFieldsToClone migrated from

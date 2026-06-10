@@ -4,7 +4,40 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.6 (2026-06-09) -- Current Release
+## v0.9.3.7 (2026-06-10) -- Current Release
+
+### Added: Gap-Analyzer compares all VPN protocols
+
+The twin Gap-Analyzer (Connections > Gap Analyzer) only listed WireGuard /
+AmneziaWG interfaces in the parent and clone selectors — OpenVPN and IPSec
+interfaces were missing, so those twins could not be compared. It now supports
+all three protocols. Each protocol pairs its source and clone clients by its own
+rename-stable identity (WireGuard by public key, OpenVPN by certificate serial,
+IPSec by IKE remote identity) and compares the protocol-appropriate fields
+(virtual IPs, routed/peer/server networks, and bypass/excluded networks). The
+one-click manual sync stays WireGuard-only; for OpenVPN and IPSec the analyzer
+shows the differences and notes that twin auto-sync keeps the clone aligned.
+
+### Fixed: IPSec twin client sync now propagates all client settings
+
+When an IPSec interface is twinned, per-client edits on the source did not fully
+reach the clone: the server-networks field and the per-client bypass/excluded
+networks were never synced. Both are now mirrored to the clone, matching the
+WireGuard behaviour. The bypass/excluded set is diff-checked, so the periodic
+twin backstop only writes when the sets actually differ.
+
+### Added: IPSec Android public-cert profiles carry the full public chain
+
+For publicly-trusted (Let's Encrypt) IPSec interfaces, the Android profile
+(`.sswan`) now embeds the full public certificate chain (intermediates plus the
+self-signed root) in a dedicated field. A strongSwan-based client can import the
+intermediates into its own trusted-certificate store, which is the path to
+validating the public server certificate when the client cannot obtain the
+intermediates from the server handshake or a certificate-authority fetch.
+
+---
+
+## v0.9.3.6 (2026-06-09)
 
 ### Fixed: IKEv2 public-cert server now transmits the complete trust chain
 

@@ -153,7 +153,13 @@ func (g *Gateway) ensureIPSecPublicCert(ctx context.Context, agentID, domain str
 		return fmt.Errorf("certbot: %w", err)
 	}
 
-	cert, cerr := sudoReadFile(liveDir + "/cert.pem")
+	// Deploy the FULLCHAIN (leaf + intermediates) as the server cert, not the
+	// leaf alone: strongSwan only reliably transmits the intermediate chain in
+	// IKE_AUTH when it lives in the local cert file. The x509ca trust-store path
+	// builds and sends the chain too, but only until the next charon restart —
+	// after a restart the daemon emits just the leaf, breaking clients that
+	// can't fetch intermediates via AIA (notably the Android strongSwan client).
+	cert, cerr := sudoReadFile(liveDir + "/fullchain.pem")
 	key, kerr := sudoReadFile(liveDir + "/privkey.pem")
 	chain, chErr := sudoReadFile(liveDir + "/chain.pem")
 	if cerr != nil || kerr != nil || chErr != nil {

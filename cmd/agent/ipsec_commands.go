@@ -1309,6 +1309,19 @@ func parseIPSecRequest(args map[string]interface{}) (*IPSecCommandRequest, error
 	return &req, nil
 }
 
+// publicCertSendCertReq returns "no" for public-cert (ACME/LE) interfaces so the
+// server does not advertise its trusted CAs in a certreq. The gateway flags a
+// public-cert interface by setting send_cert to "always"; for those, suppressing
+// the certreq stops clients (notably the Android strongSwan client) from
+// validating the public server certificate against the private client CA. Empty
+// for self-signed interfaces preserves strongSwan's default behaviour.
+func publicCertSendCertReq(sendCert string) string {
+	if sendCert == "always" {
+		return "no"
+	}
+	return ""
+}
+
 // buildSwanctlConfigFromRequest builds a SwanctlConfig from the request
 func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 	// Set defaults
@@ -1399,6 +1412,13 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		// certreq and would otherwise never receive the server cert. Empty (the
 		// default) preserves strongSwan's "ifasked" behaviour byte-for-byte.
 		SendCert: req.SendCert,
+		// send_certreq: suppress the server's certreq on public-cert interfaces.
+		// Advertising the trusted CAs (which include the private client CA) makes
+		// some clients (Android strongSwan) validate the PUBLIC server cert
+		// against the wrong anchor and reject it. With no certreq, clients
+		// validate against the embedded/system root instead. Self-signed
+		// interfaces keep the default (empty) so behaviour is byte-identical.
+		SendCertReq: publicCertSendCertReq(req.SendCert),
 		Local: &SwanctlAuth{
 			Auth:    req.AuthMethod,
 			ID:      req.LocalID,

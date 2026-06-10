@@ -21,6 +21,16 @@ type MobileProfileParams struct {
 	// CA certificate (DER bytes, base64-encoded for trust root)
 	CACertBase64 string
 
+	// CertChainPEM, for public-cert (Let's Encrypt) interfaces, carries the full
+	// PUBLIC intermediate chain + root as a PEM bundle (intermediate(s) + ISRG
+	// Root X1). The Android .sswan emits it as remote.cert_chain so the Privycs
+	// Android client can import the intermediates into strongSwan's own trust
+	// store — Android's KeyChain strips unrelated CAs from the P12, and
+	// strongSwan 6.0.x does not transmit the intermediate chain in IKE_AUTH, so
+	// the client otherwise cannot build leaf -> intermediates -> root. Empty for
+	// self-signed interfaces.
+	CertChainPEM string
+
 	// Certificate key type for Apple profile (RSA, ECDSA256, ECDSA384, ECDSA521)
 	CertKeyType string
 

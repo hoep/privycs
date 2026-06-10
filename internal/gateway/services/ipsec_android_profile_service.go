@@ -66,6 +66,14 @@ type SSWANRemote struct {
 	// the Privycs CLIENT CA), so the public-cert handshake fails. Emitted
 	// only when a CA is available.
 	Cert string `json:"cert,omitempty"`
+	// CertChain, for public-cert (LE) interfaces, is the full PEM chain
+	// (intermediate(s) + ISRG Root X1). The Privycs Android client imports each
+	// cert into strongSwan's own trusted-certificate store (NOT the Android
+	// KeyChain, which strips unrelated CAs from the P12) so it can build
+	// leaf -> intermediate(s) -> root: strongSwan 6.0.x does not transmit the
+	// intermediate chain in IKE_AUTH and the client has no AIA fetch. Empty for
+	// self-signed interfaces (the P12 already carries the matching CA).
+	CertChain string `json:"cert_chain,omitempty"`
 }
 
 // SSWANLocal contains the local (client) configuration.
@@ -95,9 +103,10 @@ func GenerateAndroidSSWANProfile(params MobileProfileParams) ([]byte, error) {
 		Name: params.ProfileDisplayName,
 		Type: "ikev2-cert",
 		Remote: SSWANRemote{
-			Addr: params.RemoteAddress,
-			ID:   params.RemoteID,
-			Cert: params.CACertBase64,
+			Addr:      params.RemoteAddress,
+			ID:        params.RemoteID,
+			Cert:      params.CACertBase64,
+			CertChain: params.CertChainPEM,
 		},
 		Local: SSWANLocal{
 			ID:       params.LocalID,

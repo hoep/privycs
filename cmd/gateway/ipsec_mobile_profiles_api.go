@@ -69,6 +69,13 @@ type connectionProfileData struct {
 	// keeps the self-signed Privycs CA chain (CACertPEM) in all cases.
 	PublicCertDomain   string
 	PublicCertChainPEM string
+	// PublicCertFullChainPEM is the full PUBLIC intermediate chain + root
+	// (intermediate(s) + ISRG Root X1) as a PEM bundle, emitted into the Android
+	// .sswan as remote.cert_chain. The Privycs Android client imports these into
+	// strongSwan's own trusted-cert store (bypassing Android's KeyChain, which
+	// strips them from the P12) so it can validate the LE server cert without an
+	// AIA fetch and without the server transmitting the chain.
+	PublicCertFullChainPEM string
 
 	// Networks
 	PushRoutes     []string // from ipsec_interfaces (server networks default)
@@ -279,6 +286,9 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 			if chain, cerr := sudoReadFile("/etc/letsencrypt/live/" + lineage + "/chain.pem"); cerr == nil {
 				data.CACertPEM = strings.TrimRight(data.CACertPEM, "\n") + "\n" +
 					strings.TrimRight(chain, "\n") + "\n" + root
+				// Full public chain (intermediates + root) for the Android .sswan
+				// remote.cert_chain — the client imports it into strongSwan's store.
+				data.PublicCertFullChainPEM = strings.TrimRight(chain, "\n") + "\n" + root
 			} else {
 				logger.Warning("Public-cert interface %s: LE chain unreadable (%v) — Android P12 will lack intermediates", data.InterfaceName, cerr)
 			}
@@ -537,6 +547,9 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		data.DNSServers,
 	)
 	params.InterfaceRole = data.InterfaceRole
+	// Public intermediate chain for the Android client to import into
+	// strongSwan's trust store (remote.cert_chain). Empty for self-signed.
+	params.CertChainPEM = data.PublicCertFullChainPEM
 	// RFC 8784 PPK material — emitted into the .sswan only when both
 	// id and secret made it through DB load + decryption. The Android
 	// client carries the PPK into libcharon via a strongSwan vendor

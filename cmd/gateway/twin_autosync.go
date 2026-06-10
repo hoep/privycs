@@ -399,12 +399,21 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 // — only on an actual divergence, keeping a steady-state reconcile from
 // triggering a needless re-deploy.
 func (g *Gateway) syncIPSecConnectionFields(ctx context.Context, db *sql.DB, srcConnID, cloneConnID int) bool {
-	changed, err := repository.NewIPSecSQL(db).SyncConnectionFieldsToClone(ctx, srcConnID, cloneConnID)
+	repo := repository.NewIPSecSQL(db)
+	fieldsChanged, err := repo.SyncConnectionFieldsToClone(ctx, srcConnID, cloneConnID)
 	if err != nil {
 		logger.Warning("[TwinAutosync] IPSec connection field sync %d->%d failed: %v", srcConnID, cloneConnID, err)
 		return false
 	}
-	return changed
+	// Also mirror per-client bypass/excluded networks (ipsec_bypass_networks),
+	// which the field-only sync above does not touch — without this, bypass/
+	// excluded edits on a twinned IPSec client never reach the clone.
+	bypassChanged, err := repo.SyncBypassNetworksToClone(ctx, srcConnID, cloneConnID)
+	if err != nil {
+		logger.Warning("[TwinAutosync] IPSec bypass/excluded sync %d->%d failed: %v", srcConnID, cloneConnID, err)
+		return fieldsChanged
+	}
+	return fieldsChanged || bypassChanged
 }
 
 // syncIPSecInterfaceFields copies the source IPSec interface's syncable

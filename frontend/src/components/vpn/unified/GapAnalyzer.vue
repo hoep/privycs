@@ -73,6 +73,19 @@
       </ul>
     </div>
 
+    <!-- Non-WireGuard twins: manual sync is WireGuard-only. IPSec/OpenVPN
+         twins are kept aligned by the backend twin autosync. -->
+    <div v-if="comparedOnce && !isLoading && !isWireguardPair && verdict.gaps > 0"
+      class="card p-4 flex items-start gap-3 bg-primary-50 ring-1 ring-inset ring-primary-600/20 dark:bg-primary-900/20 dark:ring-primary-500/20">
+      <ArrowPathIcon class="h-5 w-5 flex-shrink-0 text-primary-700 dark:text-primary-300 mt-0.5" />
+      <p class="text-sm text-text">
+        Manual per-peer sync is available for WireGuard only. These
+        {{ selectedProtocol === 'ipsec' ? 'IPSec' : 'OpenVPN' }} interfaces are
+        kept in sync automatically by twin autosync when linked — enable
+        Autosync below (or link them as a digital twin) to align the gaps.
+      </p>
+    </div>
+
     <!-- Interface Picker (Headless Listbox x2) -->
     <div class="card p-6">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -375,9 +388,19 @@ import {
   CheckIcon, CheckCircleIcon, ChevronUpDownIcon, ChevronDownIcon, ChevronUpIcon,
   ExclamationTriangleIcon, DocumentMagnifyingGlassIcon, ArrowPathIcon, ScaleIcon,
 } from '@heroicons/vue/24/outline'
-import { getInterfaces, getInterface } from '@/services/interfacesApi'
+import { getInterface } from '@/services/interfacesApi'
 import { apiRequest } from '@/config/api'
+import { listInterfaces } from '@/services/unifiedVpnApi'
 import { listPeerBypassNetworks, listPeerExcludedNetworks } from '@/services/overlayClientRoutingApi'
+import { listIPSecBypassNetworks } from '@/services/ipsecApi'
+import {
+  buildRows as buildRowsLogic,
+  matchEntities,
+  getProtocolSpec,
+  normalizeProtocol,
+  firstV4,
+  firstV6,
+} from './gapAnalyzer.logic'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const allInterfaces = ref([])
@@ -488,9 +511,16 @@ const sortBy = (col) => {
 
 const interfaceOptions = computed(() => allInterfaces.value.map(i => ({
   id: i.id,
+  protocol: normalizeProtocol(i.protocol),
   label: `${i.interface_name || i.name} — ${i.agent_id || i.agent_hostname || 'agent ?'} ${i.obfuscation_enabled ? '(AWG)' : i.protocol ? '(' + i.protocol + ')' : ''}`,
 })))
-const cloneInterfaceOptions = computed(() => interfaceOptions.value.filter(i => i.id !== selectedParentId.value))
+// A twin pair is always same-protocol: once a parent is chosen, only
+// same-protocol interfaces are offered as the clone.
+const cloneInterfaceOptions = computed(() => {
+  const parentProto = interfaceOptions.value.find(i => i.id === selectedParentId.value)?.protocol
+  return interfaceOptions.value.filter(i =>
+    i.id !== selectedParentId.value && (!parentProto || i.protocol === parentProto))
+})
 const parentLabel = computed(() => interfaceOptions.value.find(i => i.id === selectedParentId.value)?.label || '')
 const cloneLabel = computed(() => interfaceOptions.value.find(i => i.id === selectedCloneId.value)?.label || '')
 const canCompare = computed(() => !!selectedParentId.value && !!selectedCloneId.value && selectedParentId.value !== selectedCloneId.value)
@@ -518,8 +548,11 @@ const sortedRows = computed(() => {
 
 onMounted(async () => {
   try {
-    const result = await getInterfaces()
-    allInterfaces.value = Array.isArray(result) ? result : (result?.interfaces || result?.data || [])
+    // Unified list: all three protocols, each carrying a `protocol` field.
+    const result = await listInterfaces({ page_size: 100 })
+    allInterfaces.value = Array.isArray(result)
+      ? result
+      : (result?.interfaces || result?.data?.interfaces || result?.data || [])
   } catch (err) {
     errorMessage.value = `Failed to load interfaces: ${err.message || err}`
   }
@@ -532,109 +565,121 @@ onMounted(async () => {
   }
 })
 
-// ---------- IP / subnet helpers (pure) ----------
-const asList = (v) => {
-  if (v === null || v === undefined || v === '') return []
-  if (Array.isArray(v)) return v.map(x => String(x).trim()).filter(Boolean)
-  return String(v).split(',').map(x => x.trim()).filter(Boolean)
-}
-const stripMask = (ip) => String(ip || '').split('/')[0].trim()
-const firstV4 = (v) => { for (const t of asList(v)) { const h = stripMask(t); if (h.includes('.') && !h.includes(':')) return h } return '' }
-const firstV6 = (v) => { for (const t of asList(v)) { const h = stripMask(t); if (h.includes(':')) return h } return '' }
-const v4Octet = (ip) => ip ? ip.split('.')[3] || '' : ''
-const v4Prefix = (ip) => { const p = String(ip || '').split('.'); return p.length === 4 ? `${p[0]}.${p[1]}.${p[2]}.` : '' }
-const v6Prefix = (ip) => { const i = String(ip || '').indexOf('::'); if (i >= 0) return ip.slice(0, i + 2); const j = String(ip || '').lastIndexOf(':'); return j >= 0 ? ip.slice(0, j + 1) : '' }
-const v6Suffix = (ip) => { const i = String(ip || '').indexOf('::'); return i >= 0 ? ip.slice(i + 2) : (ip || '') }
-const ifaceV4 = (addr) => firstV4(addr)
-const ifaceV6 = (addr) => firstV6(addr)
-const isHostCidr = (cidr) => /\/(32|128)\s*$/.test(String(cidr).trim())
-const setEqual = (a, b) => {
-  const sa = [...new Set(asList(a).map(s => s.toLowerCase()))].sort()
-  const sb = [...new Set(asList(b).map(s => s.toLowerCase()))].sort()
-  return sa.length === sb.length && sa.every((x, i) => x === sb[i])
-}
-const fmt = (v) => { const l = asList(v); return l.length ? l.join('\n') : '—' }
 // Per-entry highlight: on a gap row, only the individual entries that are
 // absent from the other side are coloured. Entries present on both sides
-// (matches) keep the primary text font.
+// (matches) keep the primary text font. (Pure comparison/buildRows logic
+// lives in ./gapAnalyzer.logic.js so it is unit-testable.)
 const itemClass = (row, item, otherItems) => {
   if (!row.gap) return ''
   const has = (otherItems || []).some(o => String(o).toLowerCase() === String(item).toLowerCase())
   return has ? '' : 'text-warning-700 dark:text-warning-400 font-semibold'
 }
-const netStrings = (resp) => {
-  const arr = Array.isArray(resp) ? resp : (resp?.data || resp?.networks || resp?.bypass_networks || resp?.excluded_networks || [])
-  return (Array.isArray(arr) ? arr : []).map(x =>
-    typeof x === 'string' ? x : (x?.network || x?.cidr || x?.destination || x?.network_cidr || '')
-  ).map(s => String(s).trim()).filter(Boolean)
+
+// Protocol of the currently selected parent interface (from the unified
+// list). Drives endpoint dispatch and which sync controls are shown.
+// AmneziaWG normalises to 'wireguard'.
+const selectedProtocol = computed(() =>
+  normalizeProtocol(allInterfaces.value.find(i => i.id === selectedParentId.value)?.protocol)
+)
+const isWireguardPair = computed(() => selectedProtocol.value === 'wireguard')
+
+// ---------------------------------------------------------------------------
+// Per-protocol entity fetch + interface-address resolution. Each branch
+// returns { parentEnts, cloneEnts, parentAddr, cloneAddr } in a normalised
+// shape the pure logic in gapAnalyzer.logic.js consumes.
+// ---------------------------------------------------------------------------
+const arrOf = (resp, ...keys) => {
+  if (Array.isArray(resp)) return resp
+  for (const k of keys) {
+    const v = resp?.[k] ?? resp?.data?.[k]
+    if (Array.isArray(v)) return v
+  }
+  return resp?.data || []
 }
 
-const vipRow = (peer, label, pVip, cVip, isV6) => {
-  const prefix = isV6 ? v6Prefix : v4Prefix
-  const host = isV6 ? v6Suffix : v4Octet
-  const pIf = isV6 ? ifaceV6(parentIfaceAddr.value) : ifaceV4(parentIfaceAddr.value)
-  const cIf = isV6 ? ifaceV6(cloneIfaceAddr.value) : ifaceV4(cloneIfaceAddr.value)
-  if (!pVip && !cVip) return null
-  let gap = false, note = ''
-  if (!pVip || !cVip) {
-    gap = true; note = `VIP missing on ${!pVip ? 'parent' : 'clone'} side`
-  } else if (host(pVip) !== host(cVip)) {
-    gap = true; note = `host ${isV6 ? 'suffix' : 'octet'} differs (parent ${host(pVip) || '?'} / clone ${host(cVip) || '?'})`
-  } else {
-    const pIn = pIf ? prefix(pVip) === prefix(pIf) : true
-    const cIn = cIf ? prefix(cVip) === prefix(cIf) : true
-    if (!pIn || !cIn) {
-      gap = true
-      note = `VIP outside its interface subnet (${[!pIn ? 'parent' : null, !cIn ? 'clone' : null].filter(Boolean).join(' & ')})`
-    } else if (prefix(pVip) !== prefix(cVip)) {
-      note = 'subnet-shifted (twin OK)'
-    } else {
-      note = 'match'
-    }
+const fetchEntitiesWireguard = async () => {
+  const [pIface, cIface, allPeers] = await Promise.all([
+    getInterface(selectedParentId.value),
+    getInterface(selectedCloneId.value),
+    apiRequest('/api/v1/peers', { method: 'GET' }),
+  ])
+  const pMeta = pIface?.interface || pIface?.data || pIface || {}
+  const cMeta = cIface?.interface || cIface?.data || cIface || {}
+  const peersArr = arrOf(allPeers, 'peers')
+  return {
+    parentEnts: peersArr.filter(p => Number(p.interface_id) === Number(selectedParentId.value)),
+    cloneEnts: peersArr.filter(p => Number(p.interface_id) === Number(selectedCloneId.value)),
+    parentAddr: pMeta.address || [],
+    cloneAddr: cMeta.address || [],
   }
-  return { peer, field: label, parent: pVip || '—', clone: cVip || '—', parentItems: pVip ? [pVip] : [], cloneItems: cVip ? [cVip] : [], gap, note }
 }
 
-const buildRows = (pPeer, cPeer, bypassMap, excludedMap) => {
-  const label = pPeer?.peer_name || cPeer?.peer_name
-    || (pPeer?.public_key || cPeer?.public_key || '').slice(0, 16) || '(unnamed)'
-
-  if (!pPeer || !cPeer) {
-    return [{
-      peer: label, field: 'peer presence',
-      parent: pPeer ? 'present' : '—', clone: cPeer ? 'present' : '—',
-      parentItems: pPeer ? ['present'] : [], cloneItems: cPeer ? ['present'] : [],
-      gap: true, note: !pPeer ? 'only in clone' : 'only in parent',
-    }]
+const fetchEntitiesIPSec = async () => {
+  const [pResp, cResp] = await Promise.all([
+    apiRequest('/api/v1/ipsec/connections', { method: 'GET', params: { interface_id: selectedParentId.value, limit: 1000 } }),
+    apiRequest('/api/v1/ipsec/connections', { method: 'GET', params: { interface_id: selectedCloneId.value, limit: 1000 } }),
+  ])
+  const parentEnts = arrOf(pResp, 'connections')
+  const cloneEnts = arrOf(cResp, 'connections')
+  return {
+    parentEnts, cloneEnts,
+    parentAddr: ifaceAddrFromUnified(selectedParentId.value, parentEnts, 'virtual_ip'),
+    cloneAddr: ifaceAddrFromUnified(selectedCloneId.value, cloneEnts, 'virtual_ip'),
   }
+}
 
-  const rows = []
-  const r4 = vipRow(label, 'VIP (IPv4)', firstV4(pPeer.wg_interface_ip || pPeer.allowed_ips), firstV4(cPeer.wg_interface_ip || cPeer.allowed_ips), false)
-  if (r4) rows.push(r4)
-  const r6 = vipRow(label, 'VIP (IPv6)', firstV6(pPeer.allowed_ips || pPeer.wg_interface_ip), firstV6(cPeer.allowed_ips || cPeer.wg_interface_ip), true)
-  if (r6) rows.push(r6)
-
-  // Routed networks = allowed_ips WITHOUT host entries (/32, /128). The
-  // peer's own VIP host is subnet-shifted by design between twins (the
-  // two interfaces MUST differ or they'd collide), so it must not count
-  // as a gap — only true routed prefixes (/24, /64, …) must match.
-  const pRouted = asList(pPeer.allowed_ips).filter(x => !isHostCidr(x))
-  const cRouted = asList(cPeer.allowed_ips).filter(x => !isHostCidr(x))
-  const rEq = setEqual(pRouted, cRouted)
-  rows.push({ peer: label, field: 'AllowedIPs (routed nets)', parent: fmt(pRouted), clone: fmt(cRouted), parentItems: pRouted, cloneItems: cRouted, gap: !rEq, note: rEq ? 'match' : 'routed nets differ' })
-
-  const defs = [
-    ['Bypass Networks', netStrings(bypassMap[pPeer.id]), netStrings(bypassMap[cPeer.id])],
-    ['Excluded Networks', netStrings(excludedMap[pPeer.id]), netStrings(excludedMap[cPeer.id])],
-    ['Networks behind peers', asList(pPeer.peer_networks), asList(cPeer.peer_networks)],
-    ['Networks behind server', asList(pPeer.server_networks), asList(cPeer.server_networks)],
-    ['client_allowed_ips', asList(pPeer.client_allowed_ips), asList(cPeer.client_allowed_ips)],
-  ]
-  for (const [field, p, c] of defs) {
-    const eq = setEqual(p, c)
-    rows.push({ peer: label, field, parent: fmt(p), clone: fmt(c), parentItems: p, cloneItems: c, gap: !eq, note: eq ? 'match' : 'definition differs' })
+const fetchEntitiesOpenVPN = async () => {
+  const [pResp, cResp] = await Promise.all([
+    apiRequest(`/api/v1/openvpn/interfaces/${selectedParentId.value}/clients`, { method: 'GET' }),
+    apiRequest(`/api/v1/openvpn/interfaces/${selectedCloneId.value}/clients`, { method: 'GET' }),
+  ])
+  const parentEnts = arrOf(pResp, 'clients')
+  const cloneEnts = arrOf(cResp, 'clients')
+  return {
+    parentEnts, cloneEnts,
+    parentAddr: ifaceAddrFromUnified(selectedParentId.value, parentEnts, 'assigned_ip'),
+    cloneAddr: ifaceAddrFromUnified(selectedCloneId.value, cloneEnts, 'assigned_ip'),
   }
-  return rows
+}
+
+// ifaceAddrFromUnified resolves the interface subnet used for the VIP
+// "inside its own subnet" check. Prefers the unified list's network_address
+// (single source covering all protocols); falls back to deriving the
+// prefix from the first entity's VIP so a missing network_address still
+// yields a sensible subnet-shift verdict.
+const ifaceAddrFromUnified = (ifaceId, ents, vipField) => {
+  const iface = allInterfaces.value.find(i => i.id === ifaceId)
+  const addr = iface?.network_address || iface?.server_network || iface?.address
+  if (addr) return Array.isArray(addr) ? addr : [addr]
+  const sample = ents.find(e => e?.[vipField])
+  const out = []
+  if (sample) {
+    const v4 = firstV4(sample[vipField]); if (v4) out.push(v4)
+    const v6 = firstV6(sample[vipField]); if (v6) out.push(v6)
+  }
+  return out
+}
+
+// Per-protocol bypass/excluded fetch. WG + OpenVPN share the protocol-
+// agnostic overlay routing endpoint (client type auto-detected server-side);
+// IPSec uses its dedicated connection bypass endpoint. WireGuard remains
+// byte-for-byte the original two-call pattern.
+const fetchBypassExcluded = async (protocol, ids) => {
+  const bypassMap = {}, excludedMap = {}
+  const idList = [...ids]
+  if (protocol === 'ipsec') {
+    await Promise.all(idList.flatMap(id => [
+      listIPSecBypassNetworks(id, 'bypass').then(r => { bypassMap[id] = r }).catch(() => { bypassMap[id] = [] }),
+      listIPSecBypassNetworks(id, 'excluded').then(r => { excludedMap[id] = r }).catch(() => { excludedMap[id] = [] }),
+    ]))
+    return { bypassMap, excludedMap }
+  }
+  // wireguard + openvpn
+  await Promise.all(idList.flatMap(id => [
+    listPeerBypassNetworks(id, 'bypass').then(r => { bypassMap[id] = r }).catch(() => { bypassMap[id] = [] }),
+    listPeerExcludedNetworks(id).then(r => { excludedMap[id] = r }).catch(() => { excludedMap[id] = [] }),
+  ]))
+  return { bypassMap, excludedMap }
 }
 
 const runCompare = async () => {
@@ -644,53 +689,41 @@ const runCompare = async () => {
   allRows.value = []
   peerActions.value = []
   try {
-    const [pIface, cIface, allPeers] = await Promise.all([
-      getInterface(selectedParentId.value),
-      getInterface(selectedCloneId.value),
-      apiRequest('/api/v1/peers', { method: 'GET' }),
-    ])
-    const pMeta = pIface?.interface || pIface?.data || pIface || {}
-    const cMeta = cIface?.interface || cIface?.data || cIface || {}
-    parentIfaceAddr.value = pMeta.address || []
-    cloneIfaceAddr.value = cMeta.address || []
+    const protocol = selectedProtocol.value
+    const spec = getProtocolSpec(protocol)
 
-    const peersArr = Array.isArray(allPeers) ? allPeers : (allPeers?.data || allPeers?.peers || [])
-    const parentPeers = peersArr.filter(p => Number(p.interface_id) === Number(selectedParentId.value))
-    const clonePeers = peersArr.filter(p => Number(p.interface_id) === Number(selectedCloneId.value))
+    // 1. Fetch parent/clone entities + interface addresses from the
+    //    protocol-appropriate endpoint.
+    let fetched
+    if (protocol === 'ipsec') fetched = await fetchEntitiesIPSec()
+    else if (protocol === 'openvpn') fetched = await fetchEntitiesOpenVPN()
+    else fetched = await fetchEntitiesWireguard()
 
-    const pairs = []
-    const usedClone = new Set()
-    for (const pp of parentPeers) {
-      let idx = pp.peer_name ? clonePeers.findIndex(c => (c.peer_name || '') === pp.peer_name) : -1
-      if (idx === -1 && pp.public_key) idx = clonePeers.findIndex(c => c.public_key === pp.public_key)
-      const cp = idx !== -1 ? clonePeers[idx] : null
-      if (idx !== -1) usedClone.add(idx)
-      pairs.push([pp, cp])
-    }
-    clonePeers.forEach((cp, i) => { if (!usedClone.has(i)) pairs.push([null, cp]) })
+    parentIfaceAddr.value = fetched.parentAddr
+    cloneIfaceAddr.value = fetched.cloneAddr
 
-    structural.value = {
-      peerPairs: pairs.filter(([p, c]) => p && c).length,
-      onlyParent: pairs.filter(([p, c]) => p && !c).length,
-      onlyClone: pairs.filter(([p, c]) => !p && c).length,
-    }
+    // 2. Pair parent<->clone by the protocol's identity key (WG public_key,
+    //    OpenVPN certificate_serial, IPSec remote_id; name fallback).
+    const { pairs, structural: struct } = matchEntities(spec, fetched.parentEnts, fetched.cloneEnts)
+    structural.value = struct
 
+    // 3. Fetch bypass/excluded networks for every involved entity id.
     const ids = new Set()
-    pairs.forEach(([pp, cp]) => { if (pp) ids.add(pp.id); if (cp) ids.add(cp.id) })
-    const bypassMap = {}, excludedMap = {}
-    await Promise.all([...ids].flatMap(id => [
-      listPeerBypassNetworks(id, 'bypass').then(r => { bypassMap[id] = r }).catch(() => { bypassMap[id] = [] }),
-      listPeerExcludedNetworks(id).then(r => { excludedMap[id] = r }).catch(() => { excludedMap[id] = [] }),
-    ]))
+    pairs.forEach(([pp, cp]) => { if (pp) ids.add(spec.idOf(pp)); if (cp) ids.add(spec.idOf(cp)) })
+    const { bypassMap, excludedMap } = await fetchBypassExcluded(protocol, ids)
 
+    const ctx = { parentIfaceAddr: parentIfaceAddr.value, cloneIfaceAddr: cloneIfaceAddr.value }
     const collected = []
     const actions = []
     for (const [pp, cp] of pairs) {
-      const rows = buildRows(pp, cp, bypassMap, excludedMap)
+      const rows = buildRowsLogic(spec, ctx, pp, cp, bypassMap, excludedMap)
       collected.push(...rows)
-      // Only matched pairs (both sides present) are syncable — the
-      // endpoint updates an EXISTING target peer in place.
-      const label = rows[0]?.peer || pp?.peer_name || cp?.peer_name || `peer ${pp?.id || cp?.id}`
+      // Manual sync actions are WireGuard-only (the /api/v1/peers/sync and
+      // clone-move endpoints are WG-specific). IPSec/OpenVPN twins are kept
+      // aligned by the backend twin autosync, so we emit no sync actions
+      // for them and the template shows an inline note instead.
+      if (!isWireguardPair.value) continue
+      const label = rows[0]?.peer || spec.label(pp || cp)
       if (pp && cp) {
         // Matched pair → in-place sync (/api/v1/peers/sync).
         const gapRows = rows.filter(r => r.gap)
@@ -727,7 +760,7 @@ const runCompare = async () => {
 const linkAsTwin = async () => {
   if (!canCompare.value) return
   const src = allInterfaces.value.find(i => i.id === selectedParentId.value)
-  const protocol = (src && src.protocol) || 'wireguard'
+  const protocol = normalizeProtocol(src && src.protocol)
   marryBusy.value = true
   errorMessage.value = ''
   try {
@@ -759,9 +792,10 @@ const existingTwin = ref(null) // { linked, autosync, source_interface_id, twin_
 const twinBusy = ref(false)
 
 const pairProtocol = () =>
-  allInterfaces.value.find(i => i.id === selectedCloneId.value)?.protocol ||
-  allInterfaces.value.find(i => i.id === selectedParentId.value)?.protocol ||
-  'wireguard'
+  normalizeProtocol(
+    allInterfaces.value.find(i => i.id === selectedCloneId.value)?.protocol ||
+    allInterfaces.value.find(i => i.id === selectedParentId.value)?.protocol
+  )
 
 const isLinkedPair = computed(() =>
   !!existingTwin.value &&
@@ -822,6 +856,14 @@ const executeUnlinkExisting = async () => {
     twinBusy.value = false
   }
 }
+
+// When the parent changes, drop a clone selection whose protocol no longer
+// matches (a twin pair must be same-protocol).
+watch(selectedParentId, () => {
+  if (!selectedCloneId.value) return
+  const stillValid = cloneInterfaceOptions.value.some(i => i.id === selectedCloneId.value)
+  if (!stillValid) selectedCloneId.value = null
+})
 
 watch([selectedCloneId, selectedParentId], refreshTwinStatus)
 onMounted(refreshTwinStatus)
