@@ -81,36 +81,6 @@ export async function getAvailableAgents(): Promise<AvailableAgent[]> {
   return response.agents || []
 }
 
-export interface AgentNetwork {
-  cidr: string
-  name: string
-  iface: string
-}
-
-const TRANSIT_POOL_PREFIX = '10.255.'
-
-function isDefaultRoute(cidr: string): boolean {
-  return cidr === '0.0.0.0/0' || cidr === '::/0'
-}
-
-function isTransitPool(cidr: string): boolean {
-  // Filter anything inside 10.255.0.0/16
-  return cidr.startsWith(TRANSIT_POOL_PREFIX)
-}
-
-export async function getAgentNetworks(agentId: string): Promise<AgentNetwork[]> {
-  const response = await apiRequest(`/api/v1/routing/agents/${agentId}/routes`)
-  const data: Array<{ destination_cidr: string; destination_name: string; interface_name: string }> =
-    response.data || []
-  return data
-    .filter(r => !isDefaultRoute(r.destination_cidr) && !isTransitPool(r.destination_cidr))
-    .map(r => ({
-      cidr: r.destination_cidr,
-      name: r.destination_name || '',
-      iface: r.interface_name || ''
-    }))
-}
-
 export async function suggestSubnet(): Promise<string> {
   const response = await apiRequest(`${BASE}/suggest-subnet`)
   return response.subnet || '10.100.50.0/24'

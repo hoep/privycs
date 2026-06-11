@@ -4,7 +4,18 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.19 (2026-06-11) -- Current Release
+## v0.9.3.20 (2026-06-11) -- Current Release
+
+### Changed: site-to-site network picker now uses the shared NetworkSelector
+
+The site-to-site create wizard and edit modal now use the same NetworkSelector
+component as the peer dialogs, sourced from the curated network catalog
+(`/api/v1/networks`), instead of the route-discovery-based picker that surfaced
+individual client routes.
+
+---
+
+## v0.9.3.19 (2026-06-11)
 
 ### Fixed: site-to-site tunnels now actually connect (peer written into the config)
 

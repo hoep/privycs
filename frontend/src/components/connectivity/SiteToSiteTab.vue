@@ -156,9 +156,11 @@
                   <input v-model="editForm.site_a.subnet" type="text" placeholder="10.100.50.0/24"
                     class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
                 </div>
-                <AgentNetworkPicker
-                  :agent-id="editTarget?.site_a_agent_id || ''"
-                  v-model="editForm.site_a.selected_networks"
+                <NetworkSelector
+                  v-model:serverNetworks="editForm.site_a.lan_networks_str"
+                  v-model:peerNetworks="editSiteADummy"
+                  serverLabel="Networks behind this site"
+                  serverHelpText="LAN networks reachable through this site that remote agents should route here."
                 />
               </div>
 
@@ -172,9 +174,11 @@
                   <input v-model="editForm.site_b.subnet" type="text" placeholder="10.100.51.0/24"
                     class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
                 </div>
-                <AgentNetworkPicker
-                  :agent-id="editTarget?.site_b_agent_id || ''"
-                  v-model="editForm.site_b.selected_networks"
+                <NetworkSelector
+                  v-model:serverNetworks="editForm.site_b.lan_networks_str"
+                  v-model:peerNetworks="editSiteBDummy"
+                  serverLabel="Networks behind this site"
+                  serverHelpText="LAN networks reachable through this site that remote agents should route here."
                 />
               </div>
             </div>
@@ -247,7 +251,7 @@ import {
   ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import SiteToSiteLinkWizard from '@/components/connectivity/SiteToSiteLinkWizard.vue'
-import AgentNetworkPicker from '@/components/connectivity/AgentNetworkPicker.vue'
+import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import { listLinks, deleteLink, updateLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -308,18 +312,27 @@ const editTarget = ref<SiteToSiteLink | null>(null)
 const editSaving = ref(false)
 const editError = ref('')
 
+// Throwaway dummy refs — NetworkSelector requires a peerNetworks binding but
+// the peer-half is unused in the S2S edit context.
+const editSiteADummy = ref('')
+const editSiteBDummy = ref('')
+
+// Parse a comma-separated CIDR string into a clean string array.
+const parseCIDRList = (raw: string): string[] =>
+  (raw || '').split(',').map(s => s.trim()).filter(s => s.length > 0)
+
 interface EditForm {
   link_name: string
-  site_a: { subnet: string; selected_networks: string[] }
-  site_b: { subnet: string; selected_networks: string[] }
+  site_a: { subnet: string; lan_networks_str: string }
+  site_b: { subnet: string; lan_networks_str: string }
   persistent_keepalive: number | null
   mtu: number | null
 }
 
 const editForm = ref<EditForm>({
   link_name: '',
-  site_a: { subnet: '', selected_networks: [] },
-  site_b: { subnet: '', selected_networks: [] },
+  site_a: { subnet: '', lan_networks_str: '' },
+  site_b: { subnet: '', lan_networks_str: '' },
   persistent_keepalive: null,
   mtu: null
 })
@@ -333,19 +346,19 @@ const editFormValid = computed(() =>
 const openEdit = (link: SiteToSiteLink) => {
   editTarget.value = link
   editError.value = ''
-  // Pre-populate selected_networks from the link's current subnet + lan_networks.
-  // subnet is the primary network, lan_networks are the additional ones.
-  const preA: string[] = Array.isArray(link.site_a_lan_networks) ? [...link.site_a_lan_networks] : []
-  const preB: string[] = Array.isArray(link.site_b_lan_networks) ? [...link.site_b_lan_networks] : []
+  editSiteADummy.value = ''
+  editSiteBDummy.value = ''
+  const lanA = Array.isArray(link.site_a_lan_networks) ? link.site_a_lan_networks.join(', ') : ''
+  const lanB = Array.isArray(link.site_b_lan_networks) ? link.site_b_lan_networks.join(', ') : ''
   editForm.value = {
     link_name: link.link_name,
     site_a: {
       subnet: link.site_a_subnet,
-      selected_networks: preA
+      lan_networks_str: lanA
     },
     site_b: {
       subnet: link.site_b_subnet,
-      selected_networks: preB
+      lan_networks_str: lanB
     },
     persistent_keepalive: link.persistent_keepalive ?? null,
     mtu: link.mtu ?? null
@@ -369,11 +382,11 @@ const saveEdit = async () => {
       link_name: editForm.value.link_name.trim(),
       site_a: {
         subnet: editForm.value.site_a.subnet.trim(),
-        lan_networks: editForm.value.site_a.selected_networks
+        lan_networks: parseCIDRList(editForm.value.site_a.lan_networks_str)
       },
       site_b: {
         subnet: editForm.value.site_b.subnet.trim(),
-        lan_networks: editForm.value.site_b.selected_networks
+        lan_networks: parseCIDRList(editForm.value.site_b.lan_networks_str)
       },
       ...(editForm.value.persistent_keepalive !== null && { persistent_keepalive: editForm.value.persistent_keepalive }),
       ...(editForm.value.mtu !== null && { mtu: editForm.value.mtu })
