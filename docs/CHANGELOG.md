@@ -4,7 +4,21 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.23 (2026-06-11) -- Current Release
+## v0.9.3.24 (2026-06-11) -- Current Release
+
+### Added: per-protocol manual kernel-module install commands on the VPN-software page
+
+The WireGuard and AmneziaWG cards on `/sites/{agent}/config/vpn-software` now show a
+collapsible "manual install commands" block (with a copy button) when the kernel
+module is missing but installable -- i.e. not loaded AND the host is not a container.
+The block lists the exact shell commands (AmneziaWG: the Amnezia PPA + DKMS build,
+selecting `proxmox-headers` for `-pve` kernels else `linux-headers`; WireGuard:
+`modprobe` / package install). It stays hidden inside LXC containers, where the
+module is provided by the host and cannot be installed in the container.
+
+---
+
+## v0.9.3.23 (2026-06-11)
 
 ### Fixed: site-to-site / routing traffic was dropped by the access-control firewall
 

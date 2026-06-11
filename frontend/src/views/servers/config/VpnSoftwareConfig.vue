@@ -101,6 +101,43 @@
               </div>
               <p class="text-xs text-text-tertiary">WireGuard uses per-interface services (wg-quick@interface)</p>
             </template>
+
+            <!-- Manual kernel-module install commands: shown only when module is missing and installable -->
+            <div
+              v-if="!softwareStatus?.wireguard?.kernel_module && !softwareStatus?.is_container"
+              class="mt-4 pt-4 border-t border-border"
+            >
+              <button
+                type="button"
+                @click="showWgCmds = !showWgCmds"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-proto-wireguard hover:opacity-80 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-proto-wireguard rounded"
+                :aria-expanded="showWgCmds"
+                aria-controls="wg-manual-cmds"
+              >
+                <ChevronDownIcon
+                  :class="['h-3.5 w-3.5 transition-transform duration-200', showWgCmds ? 'rotate-180' : '']"
+                />
+                {{ showWgCmds ? 'Hide manual install commands' : 'Show manual install commands' }}
+              </button>
+
+              <div v-if="showWgCmds" id="wg-manual-cmds" class="mt-3">
+                <p class="text-xs text-text-secondary mb-2">
+                  Run on the host as root, then reload this page.
+                </p>
+                <div class="relative">
+                  <pre class="bg-surface rounded-lg border border-border overflow-x-auto text-xs font-mono whitespace-pre p-3 pr-12 text-text leading-relaxed">{{ kernelInstallCmds.wireguard }}</pre>
+                  <button
+                    type="button"
+                    @click="copyCommands('wireguard')"
+                    class="absolute top-2 right-2 p-1.5 rounded bg-surface border border-border text-text-secondary hover:text-proto-wireguard hover:border-proto-wireguard transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-proto-wireguard"
+                    aria-label="Copy WireGuard install commands"
+                    title="Copy to clipboard"
+                  >
+                    <ClipboardDocumentIcon class="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -175,6 +212,43 @@
               </div>
               <p class="text-xs text-text-tertiary">AmneziaWG uses per-interface services (awg-quick@interface)</p>
             </template>
+
+            <!-- Manual kernel-module install commands: shown only when module is missing and installable -->
+            <div
+              v-if="!softwareStatus?.amneziawg?.kernel_module && !softwareStatus?.is_container"
+              class="mt-4 pt-4 border-t border-border"
+            >
+              <button
+                type="button"
+                @click="showAwgCmds = !showAwgCmds"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-proto-amneziawg hover:opacity-80 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-proto-amneziawg rounded"
+                :aria-expanded="showAwgCmds"
+                aria-controls="awg-manual-cmds"
+              >
+                <ChevronDownIcon
+                  :class="['h-3.5 w-3.5 transition-transform duration-200', showAwgCmds ? 'rotate-180' : '']"
+                />
+                {{ showAwgCmds ? 'Hide manual install commands' : 'Show manual install commands' }}
+              </button>
+
+              <div v-if="showAwgCmds" id="awg-manual-cmds" class="mt-3">
+                <p class="text-xs text-text-secondary mb-2">
+                  Run on the host as root, then reload this page.
+                </p>
+                <div class="relative">
+                  <pre class="bg-surface rounded-lg border border-border overflow-x-auto text-xs font-mono whitespace-pre p-3 pr-12 text-text leading-relaxed">{{ kernelInstallCmds.amneziawg }}</pre>
+                  <button
+                    type="button"
+                    @click="copyCommands('amneziawg')"
+                    class="absolute top-2 right-2 p-1.5 rounded bg-surface border border-border text-text-secondary hover:text-proto-amneziawg hover:border-proto-amneziawg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-proto-amneziawg"
+                    aria-label="Copy AmneziaWG install commands"
+                    title="Copy to clipboard"
+                  >
+                    <ClipboardDocumentIcon class="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -385,7 +459,9 @@ import {
   ArrowPathIcon,
   ArrowDownTrayIcon,
   XMarkIcon,
-  ExclamationCircleIcon
+  ExclamationCircleIcon,
+  ChevronDownIcon,
+  ClipboardDocumentIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
@@ -439,6 +515,56 @@ const props = defineProps({
 })
 
 const { showToast } = useToast()
+
+// ── Manual kernel-module install commands ──────────────────────────────────
+const kernelInstallCmds = {
+  wireguard: `# WireGuard is in-kernel on modern kernels; otherwise install the package:
+sudo modprobe wireguard 2>/dev/null || {
+  sudo apt-get update
+  sudo apt-get install -y wireguard wireguard-tools
+  sudo modprobe wireguard
+}`,
+  amneziawg: `# 1) Build prerequisites + kernel headers (proxmox-headers for -pve kernels, else linux-headers)
+sudo apt-get update
+sudo apt-get install -y build-essential dkms dwarves gnupg2 ca-certificates curl
+[[ "$(uname -r)" == *-pve ]] && sudo apt-get install -y "proxmox-headers-$(uname -r)" || sudo apt-get install -y "linux-headers-$(uname -r)"
+# 2) Amnezia PPA (signed keyring, key id 57290828)
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x57290828" | sudo gpg --dearmor --yes -o /etc/apt/keyrings/amnezia.gpg
+echo "deb [signed-by=/etc/apt/keyrings/amnezia.gpg] https://ppa.launchpadcontent.net/amnezia/ppa/ubuntu jammy main" | sudo tee /etc/apt/sources.list.d/amnezia.list
+sudo apt-get update
+# 3) Install AmneziaWG (DKMS builds the module against your kernel)
+sudo apt-get install -y amneziawg-dkms amneziawg-tools
+echo amneziawg | sudo tee /etc/modules-load.d/amneziawg.conf
+sudo modprobe amneziawg`
+}
+
+// Toggle visibility for each card's manual-install section
+const showWgCmds = ref(false)
+const showAwgCmds = ref(false)
+
+// Clipboard helper — supports HTTP (no isSecureContext) via execCommand fallback
+const copyCommands = async (protocol) => {
+  const text = kernelInstallCmds[protocol]
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text)
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      textarea.style.position = 'fixed'
+      textarea.style.left = '-9999px'
+      document.body.appendChild(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      document.body.removeChild(textarea)
+    }
+    showToast('Copied to clipboard', 'success')
+  } catch {
+    showToast('Failed to copy to clipboard', 'error')
+  }
+}
+// ── end manual kernel-module install commands ──────────────────────────────
 
 const loading = ref(false)
 const error = ref('')
