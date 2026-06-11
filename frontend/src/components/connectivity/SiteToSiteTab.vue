@@ -159,6 +159,7 @@
                 <NetworkSelector
                   v-model:serverNetworks="editForm.site_a.lan_networks_str"
                   v-model:peerNetworks="editSiteADummy"
+                  :hidePeerSection="true"
                   serverLabel="Networks behind this site"
                   serverHelpText="LAN networks reachable through this site that remote agents should route here."
                 />
@@ -177,6 +178,7 @@
                 <NetworkSelector
                   v-model:serverNetworks="editForm.site_b.lan_networks_str"
                   v-model:peerNetworks="editSiteBDummy"
+                  :hidePeerSection="true"
                   serverLabel="Networks behind this site"
                   serverHelpText="LAN networks reachable through this site that remote agents should route here."
                 />

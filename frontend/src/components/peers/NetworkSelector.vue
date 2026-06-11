@@ -73,8 +73,10 @@
       <p class="mt-1 text-xs text-text-tertiary">{{ serverHelpText }}</p>
     </div>
 
-    <!-- Peer Networks Selector -->
-    <div>
+    <!-- Peer Networks Selector (hidden for site-to-site: each side's networks are
+         already captured by the OTHER side's server list, so a separate peer list
+         would be redundant) -->
+    <div v-if="!hidePeerSection">
       <label class="block text-sm font-medium text-text mb-2" :title="peerHelpText">
         {{ peerLabel }} <span v-if="required" class="text-error-500">*</span>
       </label>
@@ -179,6 +181,13 @@ const props = defineProps({
     default: 'Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client\'s tunnel.'
   },
   required: {
+    type: Boolean,
+    default: false
+  },
+  // When true, only the server-networks list is rendered (used by site-to-site,
+  // where the peer half is redundant). Defaults to false so the peer dialogs are
+  // unchanged.
+  hidePeerSection: {
     type: Boolean,
     default: false
   }

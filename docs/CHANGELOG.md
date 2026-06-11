@@ -4,7 +4,19 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.20 (2026-06-11) -- Current Release
+## v0.9.3.21 (2026-06-11) -- Current Release
+
+### Changed: site-to-site network picker shows a single list per site
+
+The NetworkSelector's redundant "Networks Behind Peer" half is now hidden in the
+site-to-site wizard and edit modal (new `hidePeerSection` prop, default off so the
+peer dialogs are unchanged). Each side shows one "Networks behind this site" list;
+the routing already derives each peer's AllowedIPs from the opposite site's list,
+so no routing change was required.
+
+---
+
+## v0.9.3.20 (2026-06-11)
 
 ### Changed: site-to-site network picker now uses the shared NetworkSelector
 
