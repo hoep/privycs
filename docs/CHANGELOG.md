@@ -4,7 +4,30 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.14 (2026-06-11) -- Current Release
+## v0.9.3.15 (2026-06-11) -- Current Release
+
+### Fixed: shielded clients created from a template had no connectivity
+
+A shielded VPN client created from a peer template (with no manually assigned
+exit) relies on connect-time auto-routing to pick an exit. That path stored the
+already-resolved provider interface as the routing rule's server interface
+instead of the client's own (shield) interface. On the next connect the reader
+dereferenced it a second time and got NULL, so geo/region/latency exit selection
+found no exit and no overlay route was built -- the client connected but had no
+internet. The rule now stores the client interface, matching the
+manual-assignment path that all other peers already used.
+
+### Fixed: a new agent could end up with no Suricata ruleset
+
+Some distributions ship Suricata without `suricata-update` (the ruleset
+downloader). The agent previously skipped rule updates silently when it was
+missing, leaving the sensor with zero rules ("ruleset cannot be downloaded").
+The agent now installs `suricata-update` on demand (distro package first, then
+pip with a PEP 668 fallback) before fetching rules.
+
+---
+
+## v0.9.3.14 (2026-06-11)
 
 ### Fixed: shielded WireGuard clients routed through an OpenVPN exit had no connectivity
 

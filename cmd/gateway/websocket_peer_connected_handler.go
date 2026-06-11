@@ -332,12 +332,19 @@ func (g *Gateway) autoCreateWireGuardRoutingRule(ctx context.Context, agentID st
 		exitProtocol = "wireguard"
 	}
 
+	// server_interface_id MUST be the shield/parent interface (interfaceID), NOT the
+	// already-resolved provider interface (providerIfaceID). The reader
+	// GetRoutingPolicyAndProviderRow joins server_interface_id -> wireguard_interfaces
+	// and takes that row's overlay_provider_interface_id, i.e. it dereferences once
+	// itself. Storing the provider here caused a double-dereference (provider's own
+	// overlay_provider_interface_id is NULL -> 0) so geo/region/latency exit selection
+	// found no exit and connectivity silently broke.
 	if exitProtocol == "openvpn" {
 		// OpenVPN exit: store in openvpn_exit_id, leave routing_provider_peer_id NULL
-		err = wgRepo.UpsertWGRoutingRuleOpenVPNExit(ctx, providerIfaceID, peerID, exit.ExitPeerID, string(policy))
+		err = wgRepo.UpsertWGRoutingRuleOpenVPNExit(ctx, interfaceID, peerID, exit.ExitPeerID, string(policy))
 	} else {
 		// WireGuard exit: store in routing_provider_peer_id
-		err = wgRepo.UpsertWGRoutingRuleWGExit(ctx, providerIfaceID, peerID, exit.ExitPeerID, string(policy))
+		err = wgRepo.UpsertWGRoutingRuleWGExit(ctx, interfaceID, peerID, exit.ExitPeerID, string(policy))
 	}
 
 	if err != nil {

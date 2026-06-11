@@ -386,6 +386,15 @@ func (w *WebSocketAgent) configureSuricata(interfaceName, homeNet, mode string) 
 
 // updateSuricataRules updates Suricata rules
 func (w *WebSocketAgent) updateSuricataRules() error {
+	// Some distro Suricata packages omit suricata-update (the ruleset
+	// downloader), which leaves the agent with 0 rules and surfaces as
+	// "ruleset cannot be downloaded". If it's missing, install it first
+	// instead of silently skipping the rule update.
+	if err := execCommand("which", "suricata-update").Run(); err != nil {
+		w.sendProgress("rules", 68, "Installing suricata-update", "in_progress")
+		w.installSuricataUpdate()
+	}
+
 	// Check if suricata-update exists
 	cmd := execCommand("which", "suricata-update")
 	if err := cmd.Run(); err == nil {
@@ -433,6 +442,36 @@ func (w *WebSocketAgent) updateSuricataRules() error {
 	logger.Info("Suricata configuration test passed")
 
 	return nil
+}
+
+// installSuricataUpdate best-effort installs the suricata-update ruleset
+// downloader, which not every distro bundles with the base suricata package.
+// Tries the apt package first, then pip (with a PEP 668 fallback for
+// externally-managed Python on newer Debian/Ubuntu). Non-fatal: the caller
+// re-checks `which suricata-update` and skips rule updates if this failed.
+func (w *WebSocketAgent) installSuricataUpdate() {
+	_ = execCommand("apt-get", "update").Run()                                    // #nosec G204
+	if execCommand("apt-get", "install", "-y", "suricata-update").Run() == nil && // #nosec G204
+		execCommand("which", "suricata-update").Run() == nil {
+		logger.Info("Installed suricata-update via apt")
+		return
+	}
+
+	// pip fallback: ensure pip3, then install. Newer Debian/Ubuntu mark the
+	// environment externally-managed (PEP 668), so retry with
+	// --break-system-packages if the plain install is rejected.
+	_ = execCommand("apt-get", "install", "-y", "python3-pip").Run()                  // #nosec G204
+	if execCommand("pip3", "install", "--upgrade", "suricata-update").Run() == nil && // #nosec G204
+		execCommand("which", "suricata-update").Run() == nil {
+		logger.Info("Installed suricata-update via pip3")
+		return
+	}
+	out, err := execCommand("pip3", "install", "--upgrade", "--break-system-packages", "suricata-update").CombinedOutput() // #nosec G204
+	if err != nil {
+		logger.Warning("suricata-update auto-install failed (apt + pip): %v, output: %s", err, string(out))
+		return
+	}
+	logger.Info("Installed suricata-update via pip3 (--break-system-packages)")
 }
 
 // configureSuricataService configures systemd service
