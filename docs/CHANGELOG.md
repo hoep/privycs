@@ -4,7 +4,18 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.26 (2026-06-11) -- Current Release
+## v0.9.3.27 (2026-06-11) -- Current Release
+
+### Changed: site-to-site keepalive/MTU use range sliders (not dropdowns)
+
+Replaced the keepalive/MTU preset dropdowns from v0.9.3.26 in the edit-link modal
+with range sliders plus a `NumberInput` for exact entry -- matching the peer-template
+pattern. Keepalive 0-120s on the slider (any value via the input); MTU 1280-1500 on
+the slider (any value via the input). The wider dialogs (`max-w-4xl`) stay.
+
+---
+
+## v0.9.3.26 (2026-06-11)
 
 ### Changed: wider site-to-site dialogs; keepalive/MTU as Headless-UI listboxes
 

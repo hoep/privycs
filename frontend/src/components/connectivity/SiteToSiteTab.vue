@@ -268,30 +268,26 @@
             <!-- Advanced Options -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-medium text-text-secondary mb-1">Persistent Keepalive</label>
-                <AppListbox
-                  v-model="editForm.persistent_keepalive"
-                  :options="[
-                    { value: 0, label: 'Off (0s)' },
-                    { value: 15, label: '15 seconds' },
-                    { value: 25, label: '25 seconds (default)' },
-                    { value: 60, label: '60 seconds' },
-                  ]"
-                  placeholder="25 seconds (default)"
-                />
+                <label class="block text-xs font-medium text-text-secondary mb-1">Persistent Keepalive (seconds)</label>
+                <div class="flex items-center gap-3">
+                  <input
+                    v-model.number="editForm.persistent_keepalive"
+                    type="range" min="0" max="120" step="5"
+                    class="flex-1 h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                  />
+                  <NumberInput v-model="editForm.persistent_keepalive" :min="0" :max="65535" size="sm" input-class="w-20" />
+                </div>
               </div>
               <div>
                 <label class="block text-xs font-medium text-text-secondary mb-1">MTU</label>
-                <AppListbox
-                  v-model="editForm.mtu"
-                  :options="[
-                    { value: 1420, label: '1420 (WireGuard default)' },
-                    { value: 1380, label: '1380' },
-                    { value: 1280, label: '1280 (IPv6-safe)' },
-                    { value: 1500, label: '1500' },
-                  ]"
-                  placeholder="1420 (WireGuard default)"
-                />
+                <div class="flex items-center gap-3">
+                  <input
+                    v-model.number="editForm.mtu"
+                    type="range" min="1280" max="1500" step="2"
+                    class="flex-1 h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                  />
+                  <NumberInput v-model="editForm.mtu" :min="576" :max="9000" size="sm" input-class="w-20" />
+                </div>
               </div>
             </div>
 
@@ -352,7 +348,7 @@ import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import { listLinks, deleteLink, updateLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
-import AppListbox from '@/components/ui/AppListbox.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { useToast } from '@/composables/useToast'
 
 const emit = defineEmits(['count-updated'])
