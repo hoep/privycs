@@ -87,30 +87,32 @@ func (h *SiteToSiteWizardHandler) allocateTransitSubnet(ctx context.Context) (st
 	return "", fmt.Errorf("transit pool %s exhausted", s2sTransitPool)
 }
 
-// validateSubnetsDisjoint rejects two CIDRs that overlap. Two prefixes overlap
-// iff one contains the other's network address (equivalently, the shorter
-// prefix contains the longer one's base). This catches exact equality,
-// containment (e.g. 10.0.0.0/16 vs 10.0.1.0/24) and partial intersection.
-func validateSubnetsDisjoint(aCIDR, bCIDR string) error {
-	aPrefix, err := netip.ParsePrefix(strings.TrimSpace(aCIDR))
+// validateTunnelAddresses checks that the two site tunnel addresses (host CIDRs
+// like "10.100.50.254/24") sit in the SAME virtual tunnel network, with the same
+// prefix length and distinct host IPs. Returns the shared tunnel network (the
+// masked prefix, e.g. "10.100.50.0/24") on success.
+func validateTunnelAddresses(aCIDR, bCIDR string) (string, error) {
+	aPfx, err := netip.ParsePrefix(strings.TrimSpace(aCIDR))
 	if err != nil {
-		return fmt.Errorf("invalid site A subnet %q: %v", aCIDR, err)
+		return "", fmt.Errorf("invalid site A tunnel address %q: %v", aCIDR, err)
 	}
-	bPrefix, err := netip.ParsePrefix(strings.TrimSpace(bCIDR))
+	bPfx, err := netip.ParsePrefix(strings.TrimSpace(bCIDR))
 	if err != nil {
-		return fmt.Errorf("invalid site B subnet %q: %v", bCIDR, err)
+		return "", fmt.Errorf("invalid site B tunnel address %q: %v", bCIDR, err)
 	}
-	aPrefix = aPrefix.Masked()
-	bPrefix = bPrefix.Masked()
-	// Address families must match for a meaningful overlap comparison; mixed
-	// families (v4 vs v6) are inherently disjoint.
-	if aPrefix.Addr().Is4() != bPrefix.Addr().Is4() {
-		return nil
+	if aPfx.Addr().Is4() != bPfx.Addr().Is4() {
+		return "", fmt.Errorf("tunnel addresses must be the same IP family")
 	}
-	if aPrefix.Contains(bPrefix.Addr()) || bPrefix.Contains(aPrefix.Addr()) {
-		return fmt.Errorf("site A subnet %s and site B subnet %s overlap; they must be disjoint", aPrefix.String(), bPrefix.String())
+	if aPfx.Bits() != bPfx.Bits() {
+		return "", fmt.Errorf("tunnel prefix lengths differ (/%d vs /%d); both sides must share one network", aPfx.Bits(), bPfx.Bits())
 	}
-	return nil
+	if aPfx.Masked() != bPfx.Masked() {
+		return "", fmt.Errorf("tunnel addresses %s and %s are not in the same network", aCIDR, bCIDR)
+	}
+	if aPfx.Addr() == bPfx.Addr() {
+		return "", fmt.Errorf("both sides have the same tunnel IP %s; they must differ", aPfx.Addr())
+	}
+	return aPfx.Masked().String(), nil
 }
 
 // RegisterSiteToSiteRoutes registers all site-to-site wizard routes
@@ -140,15 +142,22 @@ func (h *SiteToSiteWizardHandler) sendError(w http.ResponseWriter, status int, m
 
 type quickLinkRequest struct {
 	SiteA struct {
-		AgentID     string   `json:"agent_id"`
-		Subnet      string   `json:"subnet"`
+		AgentID string `json:"agent_id"`
+		// Subnet holds this side's TUNNEL ADDRESS as a CIDR, e.g. "10.100.50.254/24".
+		// The host part is this gateway's tunnel IP; the prefix defines the shared
+		// virtual tunnel network (both sides must be in the same network).
+		Subnet      string   `json:"tunnel_address"`
 		LANNetworks []string `json:"lan_networks"`
 	} `json:"site_a"`
 	SiteB struct {
 		AgentID     string   `json:"agent_id"`
-		Subnet      string   `json:"subnet"`
+		Subnet      string   `json:"tunnel_address"`
 		LANNetworks []string `json:"lan_networks"`
 	} `json:"site_b"`
+	// ServerSide is "a" (default) or "b": the server LISTENS (ListenPort, no peer
+	// Endpoint); the other side is the CLIENT (sets the server's Endpoint + a
+	// PersistentKeepalive and initiates the handshake).
+	ServerSide          string `json:"server_side"`
 	LinkName            string `json:"link_name"`
 	PersistentKeepalive int    `json:"persistent_keepalive"`
 	MTU                 int    `json:"mtu"`
@@ -171,12 +180,15 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 		return
 	}
 	if req.SiteA.Subnet == "" || req.SiteB.Subnet == "" {
-		h.sendError(w, http.StatusBadRequest, "Both subnets are required")
+		h.sendError(w, http.StatusBadRequest, "Both tunnel addresses are required (e.g. 10.100.50.254/24)")
 		return
 	}
-	if err := validateSubnetsDisjoint(req.SiteA.Subnet, req.SiteB.Subnet); err != nil {
+	if _, err := validateTunnelAddresses(req.SiteA.Subnet, req.SiteB.Subnet); err != nil {
 		h.sendError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if req.ServerSide != "a" && req.ServerSide != "b" {
+		req.ServerSide = "a"
 	}
 	if req.LinkName == "" {
 		req.LinkName = "s2s-link"
@@ -209,7 +221,7 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 
 	linkID, err := repository.NewSiteToSiteSQL(db).InsertLink(ctx, req.LinkName,
 		req.SiteA.AgentID, req.SiteA.Subnet, strings.Join(req.SiteA.LANNetworks, ","),
-		req.SiteB.AgentID, req.SiteB.Subnet, strings.Join(req.SiteB.LANNetworks, ","))
+		req.SiteB.AgentID, req.SiteB.Subnet, strings.Join(req.SiteB.LANNetworks, ","), req.ServerSide)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to create link record: "+err.Error())
 		return
@@ -260,28 +272,23 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		return
 	}
 
-	// Step 3b: Allocate a dedicated transit /30 for this link. A routing
-	// interface must use a transit tunnel IP as its Address, NOT the LAN
-	// subnet, otherwise the interface claims the LAN and traffic never enters
-	// the tunnel. A = base+1, B = base+2.
-	transit, err := h.allocateTransitSubnet(ctx)
-	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to allocate transit subnet: %v", err))
+	// Step 3b: Parse the user-defined tunnel addresses. Each side's Address is its
+	// gateway IP within the SHARED virtual tunnel network (e.g. 10.100.50.254/24),
+	// not a LAN subnet. Both sides live in the same network (validated earlier).
+	addrA, errA := netip.ParsePrefix(strings.TrimSpace(req.SiteA.Subnet))
+	addrB, errB := netip.ParsePrefix(strings.TrimSpace(req.SiteB.Subnet))
+	if errA != nil || errB != nil {
+		updateStatus("error", fmt.Sprintf("Invalid tunnel address (A=%q B=%q)", req.SiteA.Subnet, req.SiteB.Subnet))
 		return
 	}
-	transitPrefix, err := netip.ParsePrefix(transit)
-	if err != nil {
-		updateStatus("error", fmt.Sprintf("Invalid transit subnet %q: %v", transit, err))
-		return
-	}
-	transitBase := transitPrefix.Masked().Addr() // e.g. 10.255.0.0
-	transitA := transitBase.Next()               // base+1 -> 10.255.0.1
-	transitB := transitA.Next()                  // base+2 -> 10.255.0.2
-	transitAIP := transitA.String() + "/32"
-	transitBIP := transitB.String() + "/32"
+	tunnelNet := addrA.Masked().String()     // the shared virtual network, e.g. 10.100.50.0/24
+	peerAIP := addrA.Addr().String() + "/32" // A's tunnel IP as a host route
+	peerBIP := addrB.Addr().String() + "/32" // B's tunnel IP as a host route
+	aIsServer := req.ServerSide == "a"       // the server listens; the client dials it
 
-	// Step 4: Deploy Site A's interface + peer (Site B as peer). The per-side
-	// deploy logic is shared with handleUpdateLink via deployLinkSide.
+	// Step 4: Deploy Site A's interface + peer (Site B as peer). Address is A's
+	// full tunnel CIDR so both interfaces are visibly in the same network. The
+	// per-side deploy logic is shared with handleUpdateLink via deployLinkSide.
 	ifaceIDA, err := h.deployLinkSide(ctx, linkSideParams{
 		localAgent:      agentA,
 		localAgentID:    req.SiteA.AgentID,
@@ -289,15 +296,15 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		listenPort:      portA,
 		localPrivKey:    privKeyA,
 		localPubKey:     pubKeyA,
-		localTransitIP:  transitAIP,
+		localTransitIP:  req.SiteA.Subnet,
 		mtu:             req.MTU,
 		linkName:        req.LinkName,
 		peerPubKey:      pubKeyB,
 		peerEndpoint:    fmt.Sprintf("%s:%d", endpointB, portB),
-		peerTransitIP:   transitBIP,
-		peerSubnet:      req.SiteB.Subnet,
+		peerTransitIP:   peerBIP,
 		peerLANNetworks: req.SiteB.LANNetworks,
 		keepalive:       req.PersistentKeepalive,
+		isServer:        aIsServer,
 	})
 	if err != nil {
 		updateStatus("error", fmt.Sprintf("Failed to deploy Site A: %v", err))
@@ -312,24 +319,24 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		listenPort:      portB,
 		localPrivKey:    privKeyB,
 		localPubKey:     pubKeyB,
-		localTransitIP:  transitBIP,
+		localTransitIP:  req.SiteB.Subnet,
 		mtu:             req.MTU,
 		linkName:        req.LinkName,
 		peerPubKey:      pubKeyA,
 		peerEndpoint:    fmt.Sprintf("%s:%d", endpointA, portA),
-		peerTransitIP:   transitAIP,
-		peerSubnet:      req.SiteA.Subnet,
+		peerTransitIP:   peerAIP,
 		peerLANNetworks: req.SiteA.LANNetworks,
 		keepalive:       req.PersistentKeepalive,
+		isServer:        !aIsServer,
 	})
 	if err != nil {
 		updateStatus("error", fmt.Sprintf("Failed to deploy Site B: %v", err))
 		return
 	}
 
-	// Update link with interface IDs and transit
+	// Update link with interface IDs and the shared tunnel network.
 	_ = s2s.UpdateLinkInterfaceIDs(ctx, ifaceIDA, ifaceIDB, linkID)
-	_ = s2s.UpdateLinkTransit(ctx, transit, linkID)
+	_ = s2s.UpdateLinkTransit(ctx, tunnelNet, linkID)
 
 	// Step 6: Finalize status from an actual handshake observation (not a blind
 	// sleep). Both peers were added successfully above.
@@ -355,11 +362,11 @@ type linkSideParams struct {
 	linkName       string
 
 	peerPubKey      string
-	peerEndpoint    string
-	peerTransitIP   string // remote side's transit /32 (prepended to AllowedIPs)
-	peerSubnet      string
+	peerEndpoint    string // the remote (server) endpoint; only written to the .conf when this side is the client
+	peerTransitIP   string // remote side's tunnel /32 (prepended to AllowedIPs)
 	peerLANNetworks []string
 	keepalive       int
+	isServer        bool // this side LISTENS (no peer Endpoint/keepalive in its .conf); else it dials the server
 }
 
 // deployLinkSide deploys one side of a site-to-site link: it pushes the routing
@@ -368,9 +375,10 @@ type linkSideParams struct {
 // Both deployInterface and addPeerOnAgent are idempotent, so this is safe to
 // re-run on edit. Returns the local interface DB id.
 func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSideParams) (int, error) {
-	// Build AllowedIPs: PREPEND the peer's transit /32 so the tunnel link IP is
-	// routed, then the peer's LAN subnet (+ any extra LAN networks).
-	allowedIPs := p.peerTransitIP + "," + p.peerSubnet
+	// AllowedIPs for the single remote peer: its tunnel /32 (so the tunnel link IP
+	// is routed) plus the networks behind it. The shared tunnel network itself is
+	// covered by this interface's own Address prefix.
+	allowedIPs := p.peerTransitIP
 	if len(p.peerLANNetworks) > 0 {
 		allowedIPs += "," + strings.Join(p.peerLANNetworks, ",")
 	}
@@ -392,12 +400,20 @@ func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSide
 
 	// Persist the remote peer INSIDE the interface config (survives the agent's
 	// config-file sync; a wg-set-only peer is dropped on sync and never connects).
-	keepalive := p.keepalive
-	if keepalive <= 0 {
-		keepalive = 25
+	// Server/client asymmetry: the SERVER side waits, so its peer (the client) gets
+	// no Endpoint/keepalive in the .conf; the CLIENT side dials the server.
+	var peerConfig string
+	if p.isServer {
+		peerConfig = fmt.Sprintf("[Peer]\nPublicKey = %s\nAllowedIPs = %s\n",
+			p.peerPubKey, allowedIPs)
+	} else {
+		keepalive := p.keepalive
+		if keepalive <= 0 {
+			keepalive = 25
+		}
+		peerConfig = fmt.Sprintf("[Peer]\nPublicKey = %s\nEndpoint = %s\nAllowedIPs = %s\nPersistentKeepalive = %d\n",
+			p.peerPubKey, p.peerEndpoint, allowedIPs, keepalive)
 	}
-	peerConfig := fmt.Sprintf("[Peer]\nPublicKey = %s\nEndpoint = %s\nAllowedIPs = %s\nPersistentKeepalive = %d\n",
-		p.peerPubKey, p.peerEndpoint, allowedIPs, keepalive)
 
 	ifaceID, err := h.deployInterface(ctx, p.localAgent, config, peerConfig)
 	if err != nil {
@@ -610,7 +626,11 @@ func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *Ag
 		RequestID: fmt.Sprintf("deploy-iface-%s-%d", req.InterfaceName, time.Now().UnixNano()),
 	}
 
-	response, err := h.gateway.sendCommandWithTimeout(agent, msg, 30*time.Second)
+	// 90s (not 30s): a routing-interface deploy on a slow/new agent can apply the
+	// config and complete the handshake but take >30s to return its response,
+	// which falsely failed the link even though the tunnel was up. The deploy runs
+	// in a background goroutine, so a longer timeout does not block the UI.
+	response, err := h.gateway.sendCommandWithTimeout(agent, msg, 90*time.Second)
 	if err != nil {
 		return 0, fmt.Errorf("deploy command failed: %w", err)
 	}
@@ -669,7 +689,7 @@ func (h *SiteToSiteWizardHandler) addPeerOnAgent(agent *AgentConnection, ifaceNa
 		RequestID: fmt.Sprintf("add-peer-%s-%d", ifaceName, time.Now().UnixNano()),
 	}
 
-	response, err := h.gateway.sendCommandWithTimeout(agent, msg, 15*time.Second)
+	response, err := h.gateway.sendCommandWithTimeout(agent, msg, 30*time.Second)
 	if err != nil {
 		return fmt.Errorf("add peer command failed: %w", err)
 	}
@@ -713,26 +733,39 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 	}
 	defer rows.Close()
 
+	splitCSV := func(s string) []string {
+		out := []string{}
+		for _, p := range strings.Split(s, ",") {
+			if t := strings.TrimSpace(p); t != "" {
+				out = append(out, t)
+			}
+		}
+		return out
+	}
+
 	var links []map[string]interface{}
 	for rows.Next() {
-		var id, linkName, aAgent, aSubnet, aLAN, bAgent, bSubnet, bLAN, status, errMsg, createdAt, aHost, bHost string
+		var id, linkName, aAgent, aSubnet, aLAN, bAgent, bSubnet, bLAN, status, errMsg, createdAt, aHost, bHost, serverSide string
 		var transitSubnet sql.NullString
-		if err := rows.Scan(&id, &linkName, &aAgent, &aSubnet, &aLAN, &bAgent, &bSubnet, &bLAN, &status, &errMsg, &createdAt, &aHost, &bHost, &transitSubnet); err != nil {
+		if err := rows.Scan(&id, &linkName, &aAgent, &aSubnet, &aLAN, &bAgent, &bSubnet, &bLAN, &status, &errMsg, &createdAt, &aHost, &bHost, &transitSubnet, &serverSide); err != nil {
 			continue
 		}
 		links = append(links, map[string]interface{}{
-			"id":              id,
-			"link_name":       linkName,
-			"site_a_agent_id": aAgent,
-			"site_a_hostname": aHost,
-			"site_a_subnet":   aSubnet,
-			"site_b_agent_id": bAgent,
-			"site_b_hostname": bHost,
-			"site_b_subnet":   bSubnet,
-			"transit_subnet":  transitSubnet.String,
-			"status":          status,
-			"error_message":   errMsg,
-			"created_at":      createdAt,
+			"id":                  id,
+			"link_name":           linkName,
+			"site_a_agent_id":     aAgent,
+			"site_a_hostname":     aHost,
+			"site_a_subnet":       aSubnet,
+			"site_a_lan_networks": splitCSV(aLAN),
+			"site_b_agent_id":     bAgent,
+			"site_b_hostname":     bHost,
+			"site_b_subnet":       bSubnet,
+			"site_b_lan_networks": splitCSV(bLAN),
+			"transit_subnet":      transitSubnet.String,
+			"server_side":         serverSide,
+			"status":              status,
+			"error_message":       errMsg,
+			"created_at":          createdAt,
 		})
 	}
 	if links == nil {
@@ -801,12 +834,15 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 	}
 
 	if req.SiteA.Subnet == "" || req.SiteB.Subnet == "" {
-		h.sendError(w, http.StatusBadRequest, "Both subnets are required")
+		h.sendError(w, http.StatusBadRequest, "Both tunnel addresses are required (e.g. 10.100.50.254/24)")
 		return
 	}
-	if err := validateSubnetsDisjoint(req.SiteA.Subnet, req.SiteB.Subnet); err != nil {
+	if _, err := validateTunnelAddresses(req.SiteA.Subnet, req.SiteB.Subnet); err != nil {
 		h.sendError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if req.ServerSide != "a" && req.ServerSide != "b" {
+		req.ServerSide = "a"
 	}
 	if req.PersistentKeepalive <= 0 {
 		req.PersistentKeepalive = 25
@@ -839,22 +875,9 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 	// Re-use the ORIGINAL interface name (no rename on edit).
 	ifaceName := sanitizeInterfaceName(origLinkName)
 
-	// Derive the existing transit /32s from the stored transit /30 (A=base+1,
-	// B=base+2). Do NOT reallocate.
-	if transitSubnet == "" {
-		h.sendError(w, http.StatusBadRequest, "Link has no stored transit subnet; cannot edit (re-create the link)")
-		return
-	}
-	transitPrefix, err := netip.ParsePrefix(transitSubnet)
-	if err != nil {
-		h.sendError(w, http.StatusInternalServerError, fmt.Sprintf("Invalid stored transit subnet %q: %v", transitSubnet, err))
-		return
-	}
-	transitBase := transitPrefix.Masked().Addr()
-	transitA := transitBase.Next()
-	transitB := transitA.Next()
-	transitAIP := transitA.String() + "/32"
-	transitBIP := transitB.String() + "/32"
+	// Tunnel addresses + server/client role come from the request now
+	// (redeployLink parses them); the stored transit network is informational.
+	_ = transitSubnet
 
 	// Both agents must be connected.
 	h.gateway.agentsMutex.RLock()
@@ -876,12 +899,12 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 
 	// Re-deploy asynchronously (peers only -- existing keys/ports preserved) and
 	// return the updated link immediately.
-	go h.redeployLink(linkID, ifaceName, aAgent, bAgent, agentA, agentB, transitAIP, transitBIP, int(aIfaceID.Int64), int(bIfaceID.Int64), req)
+	go h.redeployLink(linkID, ifaceName, aAgent, bAgent, agentA, agentB, int(aIfaceID.Int64), int(bIfaceID.Int64), req)
 
 	// Persist the edited values immediately so a follow-up GET reflects them.
 	if err := s2s.UpdateLinkFields(ctx, linkID, req.LinkName,
 		req.SiteA.Subnet, strings.Join(req.SiteA.LANNetworks, ","),
-		req.SiteB.Subnet, strings.Join(req.SiteB.LANNetworks, ",")); err != nil {
+		req.SiteB.Subnet, strings.Join(req.SiteB.LANNetworks, ","), req.ServerSide); err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to persist link fields: "+err.Error())
 		return
 	}
@@ -930,7 +953,7 @@ func (h *SiteToSiteWizardHandler) loadInterfaceDeployInfo(ctx context.Context, i
 // changed) via deployLinkSide, reusing the EXISTING interface keys + ports so the
 // peer is PERSISTED in the .conf (a wg-set-only peer is dropped by the agent's
 // config-file sync and never connects). The transit /32s are unchanged.
-func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAgentID string, agentA, agentB *AgentConnection, transitAIP, transitBIP string, ifaceIDA, ifaceIDB int, req quickLinkRequest) {
+func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAgentID string, agentA, agentB *AgentConnection, ifaceIDA, ifaceIDB int, req quickLinkRequest) {
 	ctx := context.Background()
 	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
 	updateStatus := func(status, errMsg string) { _ = s2s.UpdateLinkStatus(ctx, status, errMsg, linkID) }
@@ -961,11 +984,22 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAge
 		return
 	}
 
+	// Tunnel addresses come from the (edited) request; derive each side's /32 + role.
+	addrA, errA := netip.ParsePrefix(strings.TrimSpace(req.SiteA.Subnet))
+	addrB, errB := netip.ParsePrefix(strings.TrimSpace(req.SiteB.Subnet))
+	if errA != nil || errB != nil {
+		updateStatus("error", fmt.Sprintf("Invalid tunnel address (A=%q B=%q)", req.SiteA.Subnet, req.SiteB.Subnet))
+		return
+	}
+	peerAIP := addrA.Addr().String() + "/32"
+	peerBIP := addrB.Addr().String() + "/32"
+	aIsServer := req.ServerSide == "a"
+
 	if _, err := h.deployLinkSide(ctx, linkSideParams{
 		localAgent: agentA, localAgentID: aAgentID, ifaceName: ifaceName, listenPort: portA,
-		localPrivKey: privKeyA, localPubKey: pubKeyA, localTransitIP: transitAIP, mtu: req.MTU, linkName: req.LinkName,
-		peerPubKey: pubKeyB, peerEndpoint: fmt.Sprintf("%s:%d", endpointB, portB), peerTransitIP: transitBIP,
-		peerSubnet: req.SiteB.Subnet, peerLANNetworks: req.SiteB.LANNetworks, keepalive: req.PersistentKeepalive,
+		localPrivKey: privKeyA, localPubKey: pubKeyA, localTransitIP: req.SiteA.Subnet, mtu: req.MTU, linkName: req.LinkName,
+		peerPubKey: pubKeyB, peerEndpoint: fmt.Sprintf("%s:%d", endpointB, portB), peerTransitIP: peerBIP,
+		peerLANNetworks: req.SiteB.LANNetworks, keepalive: req.PersistentKeepalive, isServer: aIsServer,
 	}); err != nil {
 		updateStatus("error", fmt.Sprintf("Failed to re-deploy Site A: %v", err))
 		return
@@ -973,9 +1007,9 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAge
 
 	if _, err := h.deployLinkSide(ctx, linkSideParams{
 		localAgent: agentB, localAgentID: bAgentID, ifaceName: ifaceName, listenPort: portB,
-		localPrivKey: privKeyB, localPubKey: pubKeyB, localTransitIP: transitBIP, mtu: req.MTU, linkName: req.LinkName,
-		peerPubKey: pubKeyA, peerEndpoint: fmt.Sprintf("%s:%d", endpointA, portA), peerTransitIP: transitAIP,
-		peerSubnet: req.SiteA.Subnet, peerLANNetworks: req.SiteA.LANNetworks, keepalive: req.PersistentKeepalive,
+		localPrivKey: privKeyB, localPubKey: pubKeyB, localTransitIP: req.SiteB.Subnet, mtu: req.MTU, linkName: req.LinkName,
+		peerPubKey: pubKeyA, peerEndpoint: fmt.Sprintf("%s:%d", endpointA, portA), peerTransitIP: peerAIP,
+		peerLANNetworks: req.SiteA.LANNetworks, keepalive: req.PersistentKeepalive, isServer: !aIsServer,
 	}); err != nil {
 		updateStatus("error", fmt.Sprintf("Failed to re-deploy Site B: %v", err))
 		return

@@ -4,7 +4,22 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.21 (2026-06-11) -- Current Release
+## v0.9.3.22 (2026-06-11) -- Current Release
+
+### Changed: site-to-site is now a proper server/client model with a user-defined tunnel network
+
+Site-to-site links now match the standard WireGuard site-to-site model. You define
+one shared virtual tunnel network and each side's gateway IP within it (e.g. Site A
+= 10.100.50.254/24, Site B = 10.100.50.253/24, both in 10.100.50.0/24), and pick
+which side is the server (listens) vs the client (dials it with a keepalive). Each
+interface's Address is its gateway IP in the shared network; each peer's AllowedIPs
+is the remote gateway /32 plus that side's LANs. The wizard and edit modal gain a
+"Tunnel Address (CIDR)" field per site and a server/client selector. Verified
+end-to-end: create and edit both reach a handshake with traffic flowing.
+
+---
+
+## v0.9.3.21 (2026-06-11)
 
 ### Changed: site-to-site network picker shows a single list per site
 

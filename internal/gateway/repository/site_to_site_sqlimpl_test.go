@@ -17,11 +17,11 @@ func TestSiteToSiteSQL_InsertLink(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	mock.ExpectQuery(`INSERT INTO site_to_site_links`).
-		WithArgs("link1", "agentA", "10.0.1.0/24", "", "agentB", "10.0.2.0/24", "").
+		WithArgs("link1", "agentA", "10.0.1.0/24", "", "agentB", "10.0.2.0/24", "", "a").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("42"))
 
 	id, err := NewSiteToSiteSQL(db).InsertLink(context.Background(),
-		"link1", "agentA", "10.0.1.0/24", "", "agentB", "10.0.2.0/24", "")
+		"link1", "agentA", "10.0.1.0/24", "", "agentB", "10.0.2.0/24", "", "a")
 	if err != nil {
 		t.Fatalf("InsertLink: %v", err)
 	}

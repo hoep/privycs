@@ -5,7 +5,7 @@ const BASE = '/api/v1/site-to-site'
 
 export interface SiteConfig {
   agent_id: string
-  subnet: string
+  tunnel_address: string   // CIDR — the gateway's IP within the shared tunnel network, e.g. "10.100.50.254/24"
   lan_networks: string[]
 }
 
@@ -14,12 +14,13 @@ export interface SiteToSiteLink {
   link_name: string
   site_a_agent_id: string
   site_a_hostname: string
-  site_a_subnet: string
+  site_a_subnet: string          // backend stores the tunnel_address here
   site_a_lan_networks?: string[]
   site_b_agent_id: string
   site_b_hostname: string
-  site_b_subnet: string
+  site_b_subnet: string          // backend stores the tunnel_address here
   site_b_lan_networks?: string[]
+  server_side?: 'a' | 'b'       // which side listens; absent on legacy rows defaults to "a"
   status: string
   error_message: string
   transit_subnet?: string
@@ -38,6 +39,7 @@ export interface AvailableAgent {
 export async function createQuickLink(data: {
   site_a: SiteConfig
   site_b: SiteConfig
+  server_side: 'a' | 'b'
   link_name: string
   persistent_keepalive?: number
   mtu?: number
@@ -60,8 +62,9 @@ export async function getLink(id: string): Promise<SiteToSiteLink> {
 }
 
 export async function updateLink(id: string, data: {
-  site_a: { subnet: string; lan_networks: string[] }
-  site_b: { subnet: string; lan_networks: string[] }
+  site_a: { tunnel_address: string; lan_networks: string[] }
+  site_b: { tunnel_address: string; lan_networks: string[] }
+  server_side: 'a' | 'b'
   link_name: string
   persistent_keepalive?: number
   mtu?: number

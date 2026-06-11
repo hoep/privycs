@@ -17,12 +17,12 @@ func NewSiteToSiteSQL(db *sql.DB) *SiteToSiteSQL {
 
 // InsertLink migrated from handleCreateQuickLink. SQL preserved verbatim
 // (status literal 'deploying', RETURNING id).
-func (r *SiteToSiteSQL) InsertLink(ctx context.Context, name, aAgent, aSubnet, aLAN, bAgent, bSubnet, bLAN string) (string, error) {
+func (r *SiteToSiteSQL) InsertLink(ctx context.Context, name, aAgent, aSubnet, aLAN, bAgent, bSubnet, bLAN, serverSide string) (string, error) {
 	var linkID string
 	err := r.db.QueryRowContext(ctx,
-		`INSERT INTO site_to_site_links (link_name, site_a_agent_id, site_a_subnet, site_a_lan_networks, site_b_agent_id, site_b_subnet, site_b_lan_networks, status)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, 'deploying') RETURNING id`,
-		name, aAgent, aSubnet, aLAN, bAgent, bSubnet, bLAN).Scan(&linkID)
+		`INSERT INTO site_to_site_links (link_name, site_a_agent_id, site_a_subnet, site_a_lan_networks, site_b_agent_id, site_b_subnet, site_b_lan_networks, server_side, status)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'deploying') RETURNING id`,
+		name, aAgent, aSubnet, aLAN, bAgent, bSubnet, bLAN, serverSide).Scan(&linkID)
 	return linkID, err
 }
 
@@ -55,13 +55,13 @@ func (r *SiteToSiteSQL) UpdateLinkTransit(ctx context.Context, transitSubnet, li
 // UpdateLinkFields persists edited link values (name, both subnets, both LAN
 // network CSV lists). The transit_subnet is intentionally NOT touched here:
 // an edit re-uses the existing transit /30 rather than reallocating.
-func (r *SiteToSiteSQL) UpdateLinkFields(ctx context.Context, linkID, name, aSubnet, aLAN, bSubnet, bLAN string) error {
+func (r *SiteToSiteSQL) UpdateLinkFields(ctx context.Context, linkID, name, aSubnet, aLAN, bSubnet, bLAN, serverSide string) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE site_to_site_links
 		    SET link_name = $1, site_a_subnet = $2, site_a_lan_networks = $3,
-		        site_b_subnet = $4, site_b_lan_networks = $5, updated_at = NOW()
-		  WHERE id = $6`,
-		name, aSubnet, aLAN, bSubnet, bLAN, linkID)
+		        site_b_subnet = $4, site_b_lan_networks = $5, server_side = $6, updated_at = NOW()
+		  WHERE id = $7`,
+		name, aSubnet, aLAN, bSubnet, bLAN, serverSide, linkID)
 	return err
 }
 
@@ -119,7 +119,8 @@ func (r *SiteToSiteSQL) ListLinksRows(ctx context.Context) (*sql.Rows, error) {
 		        l.status, l.error_message, l.created_at,
 		        COALESCE(a1.agent_hostname, l.site_a_agent_id) as site_a_hostname,
 		        COALESCE(a2.agent_hostname, l.site_b_agent_id) as site_b_hostname,
-		        COALESCE(l.transit_subnet, '') as transit_subnet
+		        COALESCE(l.transit_subnet, '') as transit_subnet,
+		        COALESCE(l.server_side, 'a') as server_side
 		 FROM site_to_site_links l
 		 LEFT JOIN agent_configurations a1 ON a1.agent_id = l.site_a_agent_id
 		 LEFT JOIN agent_configurations a2 ON a2.agent_id = l.site_b_agent_id

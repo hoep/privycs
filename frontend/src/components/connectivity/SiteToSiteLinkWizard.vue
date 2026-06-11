@@ -116,14 +116,72 @@
               class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 focus:border-primary-500" />
           </div>
 
+          <!-- Server/Client Selector -->
+          <div>
+            <label class="block text-sm font-medium text-text mb-2">Tunnel Role</label>
+            <p class="text-xs text-text-secondary mb-3">
+              The server side listens on a WireGuard port; the client side dials out.
+              Choose the site that has a stable public IP or reachable endpoint as the server.
+            </p>
+            <div class="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                @click="form.server_side = 'a'"
+                :class="[
+                  'flex flex-col items-center p-4 rounded-lg border-2 transition-colors text-left',
+                  form.server_side === 'a'
+                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                    : 'border-border bg-surface hover:bg-surface-tertiary'
+                ]"
+              >
+                <div class="flex items-center space-x-2 mb-2">
+                  <ArrowDownTrayIcon :class="['h-5 w-5', form.server_side === 'a' ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary']" />
+                  <span :class="['text-sm font-semibold', form.server_side === 'a' ? 'text-primary-700 dark:text-primary-300' : 'text-text']">
+                    Site A — Server
+                  </span>
+                </div>
+                <p class="text-xs text-text-secondary">{{ selectedAgentA?.hostname || 'Site A' }} listens</p>
+                <p class="text-xs text-text-tertiary">{{ selectedAgentA?.public_ip || '' }}</p>
+              </button>
+
+              <button
+                type="button"
+                @click="form.server_side = 'b'"
+                :class="[
+                  'flex flex-col items-center p-4 rounded-lg border-2 transition-colors text-left',
+                  form.server_side === 'b'
+                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                    : 'border-border bg-surface hover:bg-surface-tertiary'
+                ]"
+              >
+                <div class="flex items-center space-x-2 mb-2">
+                  <ArrowDownTrayIcon :class="['h-5 w-5', form.server_side === 'b' ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary']" />
+                  <span :class="['text-sm font-semibold', form.server_side === 'b' ? 'text-primary-700 dark:text-primary-300' : 'text-text']">
+                    Site B — Server
+                  </span>
+                </div>
+                <p class="text-xs text-text-secondary">{{ selectedAgentB?.hostname || 'Site B' }} listens</p>
+                <p class="text-xs text-text-tertiary">{{ selectedAgentB?.public_ip || '' }}</p>
+              </button>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Site A Networks -->
             <div class="p-4 bg-surface-secondary rounded-lg space-y-3">
-              <h4 class="text-sm font-semibold text-text">{{ selectedAgentA?.hostname || 'Site A' }}</h4>
+              <div class="flex items-center space-x-2">
+                <h4 class="text-sm font-semibold text-text">{{ selectedAgentA?.hostname || 'Site A' }}</h4>
+                <span v-if="form.server_side === 'a'" class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">Server</span>
+                <span v-else class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-tertiary text-text-secondary">Client</span>
+              </div>
               <div>
-                <label class="block text-xs font-medium text-text-secondary mb-1">VPN Subnet</label>
-                <input v-model="form.site_a.subnet" type="text" placeholder="10.100.50.0/24"
+                <label class="block text-xs font-medium text-text-secondary mb-1">Tunnel Address (CIDR)</label>
+                <input v-model="form.site_a.tunnel_address" type="text" placeholder="10.100.50.254/24"
                   class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+                <p class="mt-1 text-xs text-text-tertiary">
+                  This gateway's IP within the shared tunnel network (e.g. 10.100.50.254/24).
+                  Both sites must use the same /prefix.
+                </p>
               </div>
               <NetworkSelector
                 v-model:serverNetworks="form.site_a.lan_networks_str"
@@ -136,11 +194,19 @@
 
             <!-- Site B Networks -->
             <div class="p-4 bg-surface-secondary rounded-lg space-y-3">
-              <h4 class="text-sm font-semibold text-text">{{ selectedAgentB?.hostname || 'Site B' }}</h4>
+              <div class="flex items-center space-x-2">
+                <h4 class="text-sm font-semibold text-text">{{ selectedAgentB?.hostname || 'Site B' }}</h4>
+                <span v-if="form.server_side === 'b'" class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">Server</span>
+                <span v-else class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-tertiary text-text-secondary">Client</span>
+              </div>
               <div>
-                <label class="block text-xs font-medium text-text-secondary mb-1">VPN Subnet</label>
-                <input v-model="form.site_b.subnet" type="text" placeholder="10.100.51.0/24"
+                <label class="block text-xs font-medium text-text-secondary mb-1">Tunnel Address (CIDR)</label>
+                <input v-model="form.site_b.tunnel_address" type="text" placeholder="10.100.50.253/24"
                   class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+                <p class="mt-1 text-xs text-text-tertiary">
+                  This gateway's IP within the shared tunnel network (e.g. 10.100.50.253/24).
+                  Must be in the same network as Site A's address.
+                </p>
               </div>
               <NetworkSelector
                 v-model:serverNetworks="form.site_b.lan_networks_str"
@@ -150,6 +216,11 @@
                 serverHelpText="LAN networks reachable through this site that remote agents should route here."
               />
             </div>
+          </div>
+
+          <!-- Tunnel address validation error -->
+          <div v-if="tunnelAddressError" class="p-3 bg-error-50 dark:bg-error-900/10 border border-error-200 dark:border-error-800 rounded-lg text-sm text-error-700 dark:text-error-300">
+            {{ tunnelAddressError }}
           </div>
 
           <div class="flex justify-between">
@@ -172,35 +243,46 @@
 
           <!-- Visual Link Diagram -->
           <div class="flex items-center justify-center space-x-4 py-4">
+            <!-- Site A card -->
             <div class="text-center p-4 bg-surface-secondary rounded-lg min-w-[140px]">
               <ServerIcon class="h-8 w-8 text-primary-600 dark:text-primary-400 mx-auto mb-2" />
               <p class="text-sm font-semibold text-text">{{ selectedAgentA?.hostname }}</p>
-              <p class="text-xs text-text-secondary font-mono">{{ form.site_a.subnet }}</p>
+              <p class="text-xs text-text-secondary font-mono">{{ form.site_a.tunnel_address }}</p>
               <p class="text-xs text-text-tertiary font-mono">{{ selectedAgentA?.public_ip }}</p>
+              <span v-if="form.server_side === 'a'" class="mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">Server</span>
+              <span v-else class="mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-tertiary text-text-secondary">Client</span>
             </div>
             <div class="flex flex-col items-center">
               <ArrowsRightLeftIcon class="h-8 w-8 text-success-500" />
               <span class="text-xs text-text-tertiary mt-1">WireGuard</span>
             </div>
+            <!-- Site B card -->
             <div class="text-center p-4 bg-surface-secondary rounded-lg min-w-[140px]">
               <ServerIcon class="h-8 w-8 text-primary-600 dark:text-primary-400 mx-auto mb-2" />
               <p class="text-sm font-semibold text-text">{{ selectedAgentB?.hostname }}</p>
-              <p class="text-xs text-text-secondary font-mono">{{ form.site_b.subnet }}</p>
+              <p class="text-xs text-text-secondary font-mono">{{ form.site_b.tunnel_address }}</p>
               <p class="text-xs text-text-tertiary font-mono">{{ selectedAgentB?.public_ip }}</p>
+              <span v-if="form.server_side === 'b'" class="mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">Server</span>
+              <span v-else class="mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-tertiary text-text-secondary">Client</span>
             </div>
+          </div>
+
+          <!-- Tunnel network note -->
+          <div class="p-3 bg-surface-secondary rounded-lg text-xs text-text-secondary text-center">
+            Shared tunnel network: <span class="font-mono text-text">{{ derivedTunnelNetwork }}</span>
           </div>
 
           <!-- Routing Summary -->
           <div class="grid grid-cols-2 gap-4 text-xs">
             <div class="p-3 bg-surface-secondary rounded-lg">
               <p class="font-medium text-text-secondary mb-1">{{ selectedAgentA?.hostname }} routes to:</p>
-              <p class="font-mono text-text">{{ form.site_b.subnet }}</p>
               <p v-for="n in parseCIDRList(form.site_b.lan_networks_str)" :key="n" class="font-mono text-text">{{ n }}</p>
+              <p v-if="!parseCIDRList(form.site_b.lan_networks_str).length" class="text-text-tertiary italic">No LAN networks specified</p>
             </div>
             <div class="p-3 bg-surface-secondary rounded-lg">
               <p class="font-medium text-text-secondary mb-1">{{ selectedAgentB?.hostname }} routes to:</p>
-              <p class="font-mono text-text">{{ form.site_a.subnet }}</p>
               <p v-for="n in parseCIDRList(form.site_a.lan_networks_str)" :key="n" class="font-mono text-text">{{ n }}</p>
+              <p v-if="!parseCIDRList(form.site_a.lan_networks_str).length" class="text-text-tertiary italic">No LAN networks specified</p>
             </div>
           </div>
 
@@ -274,7 +356,8 @@ import {
   ArrowsRightLeftIcon,
   CheckCircleIcon,
   ArrowPathIcon,
-  XCircleIcon
+  XCircleIcon,
+  ArrowDownTrayIcon
 } from '@heroicons/vue/24/outline'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import {
@@ -300,10 +383,61 @@ const siteBDummy = ref('')
 const parseCIDRList = (raw: string): string[] =>
   (raw || '').split(',').map(s => s.trim()).filter(s => s.length > 0)
 
+// Parse a CIDR string such as "10.100.50.254/24" into its network address
+// ("10.100.50.0") and prefix length (24).  Returns null when unparseable.
+interface ParsedCIDR {
+  networkAddr: string
+  prefix: number
+  hostIp: string
+}
+
+const parseCIDR = (cidr: string): ParsedCIDR | null => {
+  const match = cidr.trim().match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/)
+  if (!match) return null
+  const parts = match[1].split('.').map(Number)
+  const prefix = parseInt(match[2], 10)
+  if (parts.some(p => p > 255) || prefix > 32) return null
+
+  const ipInt = (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]
+  const mask = prefix === 0 ? 0 : (~0 << (32 - prefix)) >>> 0
+  const networkInt = (ipInt & mask) >>> 0
+  const networkAddr = [
+    (networkInt >>> 24) & 0xff,
+    (networkInt >>> 16) & 0xff,
+    (networkInt >>> 8) & 0xff,
+    networkInt & 0xff
+  ].join('.')
+  return { networkAddr, prefix, hostIp: match[1] }
+}
+
 const form = ref({
   link_name: '',
-  site_a: { agent_id: '', subnet: '', lan_networks_str: '' },
-  site_b: { agent_id: '', subnet: '', lan_networks_str: '' }
+  server_side: 'a' as 'a' | 'b',
+  site_a: { agent_id: '', tunnel_address: '', lan_networks_str: '' },
+  site_b: { agent_id: '', tunnel_address: '', lan_networks_str: '' }
+})
+
+// Validate that both tunnel addresses parse as CIDRs, share the same network,
+// and have different host IPs.
+const tunnelAddressError = computed((): string => {
+  const a = form.value.site_a.tunnel_address.trim()
+  const b = form.value.site_b.tunnel_address.trim()
+  if (!a || !b) return ''
+  const pa = parseCIDR(a)
+  const pb = parseCIDR(b)
+  if (!pa) return 'Site A tunnel address is not a valid CIDR (e.g. 10.100.50.254/24).'
+  if (!pb) return 'Site B tunnel address is not a valid CIDR (e.g. 10.100.50.253/24).'
+  if (pa.prefix !== pb.prefix) return `Prefix lengths differ (/${pa.prefix} vs /${pb.prefix}). Both sides must use the same tunnel network.`
+  if (pa.networkAddr !== pb.networkAddr) return `Network addresses differ (${pa.networkAddr}/${pa.prefix} vs ${pb.networkAddr}/${pb.prefix}). Both tunnel addresses must be in the same network.`
+  if (pa.hostIp === pb.hostIp) return 'Both sites have the same host IP. Each gateway needs a distinct IP within the tunnel network.'
+  return ''
+})
+
+// The shared tunnel network derived from Site A's address (used in the summary).
+const derivedTunnelNetwork = computed((): string => {
+  const pa = parseCIDR(form.value.site_a.tunnel_address.trim())
+  if (!pa) return '—'
+  return `${pa.networkAddr}/${pa.prefix}`
 })
 
 // Deploy state
@@ -336,15 +470,19 @@ const canProceedStep1 = computed(() =>
 )
 
 const canProceedStep2 = computed(() =>
-  form.value.site_a.subnet && form.value.site_b.subnet && form.value.site_a.subnet !== form.value.site_b.subnet && form.value.link_name
+  form.value.link_name.trim() !== '' &&
+  form.value.site_a.tunnel_address.trim() !== '' &&
+  form.value.site_b.tunnel_address.trim() !== '' &&
+  tunnelAddressError.value === ''
 )
 
 const resetState = () => {
   step.value = 1
   form.value = {
     link_name: '',
-    site_a: { agent_id: '', subnet: '', lan_networks_str: '' },
-    site_b: { agent_id: '', subnet: '', lan_networks_str: '' }
+    server_side: 'a',
+    site_a: { agent_id: '', tunnel_address: '', lan_networks_str: '' },
+    site_b: { agent_id: '', tunnel_address: '', lan_networks_str: '' }
   }
   siteADummy.value = ''
   siteBDummy.value = ''
@@ -383,15 +521,16 @@ const deploy = async () => {
     const response = await createQuickLink({
       site_a: {
         agent_id: form.value.site_a.agent_id,
-        subnet: form.value.site_a.subnet,
+        tunnel_address: form.value.site_a.tunnel_address.trim(),
         lan_networks: parseCIDRList(form.value.site_a.lan_networks_str)
       },
       site_b: {
         agent_id: form.value.site_b.agent_id,
-        subnet: form.value.site_b.subnet,
+        tunnel_address: form.value.site_b.tunnel_address.trim(),
         lan_networks: parseCIDRList(form.value.site_b.lan_networks_str)
       },
-      link_name: form.value.link_name
+      server_side: form.value.server_side,
+      link_name: form.value.link_name.trim()
     })
 
     const linkId = response.link_id
@@ -447,18 +586,22 @@ const deploy = async () => {
 
 const loadData = async () => {
   try {
-    const [agentsList, subnet1] = await Promise.all([
+    const [agentsList, suggestedSubnet] = await Promise.all([
       getAvailableAgents(),
       suggestSubnet()
     ])
     agents.value = agentsList
-    form.value.site_a.subnet = subnet1
 
-    // Get second subnet suggestion
-    const parts = subnet1.split('.')
-    if (parts.length === 4) {
-      const thirdOctet = parseInt(parts[2]) + 1
-      form.value.site_b.subnet = `${parts[0]}.${parts[1]}.${thirdOctet}.0/24`
+    // Derive two host IPs within the suggested network for pre-fill convenience.
+    // e.g. suggested "10.100.50.0/24" -> site_a gets 10.100.50.254/24, site_b gets 10.100.50.253/24
+    const slashIdx = suggestedSubnet.indexOf('/')
+    const ipPart = slashIdx >= 0 ? suggestedSubnet.slice(0, slashIdx) : suggestedSubnet
+    const prefix = slashIdx >= 0 ? suggestedSubnet.slice(slashIdx + 1) : '24'
+    const octets = ipPart.split('.')
+    if (octets.length === 4) {
+      const base = octets.slice(0, 3).join('.')
+      form.value.site_a.tunnel_address = `${base}.254/${prefix}`
+      form.value.site_b.tunnel_address = `${base}.253/${prefix}`
     }
   } catch (err) {
     console.error('Failed to load wizard data:', err)
