@@ -4,7 +4,21 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.24 (2026-06-11) -- Current Release
+## v0.9.3.25 (2026-06-11) -- Current Release
+
+### Added: actionable "Install kernel module" button on the VPN-software cards
+
+The WireGuard and AmneziaWG cards now show an "Install kernel module" button (above
+the manual commands) when the module is missing but installable -- not loaded and
+the host is not a container. It triggers the agent's existing install (AmneziaWG: a
+DKMS build) via `/vpn-software/install`, regardless of whether userspace tools are
+already reported as "installed". Previously the install action was only offered when
+nothing was installed at all, so a tools-present-but-module-missing host had no
+in-UI way to install just the kernel module.
+
+---
+
+## v0.9.3.24 (2026-06-11)
 
 ### Added: per-protocol manual kernel-module install commands on the VPN-software page
 

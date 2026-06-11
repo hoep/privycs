@@ -107,6 +107,19 @@
               v-if="!softwareStatus?.wireguard?.kernel_module && !softwareStatus?.is_container"
               class="mt-4 pt-4 border-t border-border"
             >
+              <p class="text-xs text-text-secondary mb-3">
+                The kernel module is not loaded. Install it on this host:
+              </p>
+              <button
+                type="button"
+                @click="installSoftware('wireguard')"
+                :disabled="installing.wireguard"
+                class="w-full inline-flex items-center justify-center px-4 py-2 mb-3 rounded-lg bg-proto-wireguard text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
+              >
+                <ArrowDownTrayIcon v-if="!installing.wireguard" class="h-5 w-5 mr-2" />
+                <ArrowPathIcon v-else class="h-5 w-5 mr-2 animate-spin" />
+                {{ installing.wireguard ? 'Installing…' : 'Install kernel module' }}
+              </button>
               <button
                 type="button"
                 @click="showWgCmds = !showWgCmds"
@@ -218,6 +231,19 @@
               v-if="!softwareStatus?.amneziawg?.kernel_module && !softwareStatus?.is_container"
               class="mt-4 pt-4 border-t border-border"
             >
+              <p class="text-xs text-text-secondary mb-3">
+                The kernel module is not loaded. Install it on this host (DKMS build):
+              </p>
+              <button
+                type="button"
+                @click="installSoftware('amneziawg')"
+                :disabled="installing.amneziawg"
+                class="w-full inline-flex items-center justify-center px-4 py-2 mb-3 rounded-lg bg-proto-amneziawg text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
+              >
+                <ArrowDownTrayIcon v-if="!installing.amneziawg" class="h-5 w-5 mr-2" />
+                <ArrowPathIcon v-else class="h-5 w-5 mr-2 animate-spin" />
+                {{ installing.amneziawg ? 'Installing…' : 'Install kernel module' }}
+              </button>
               <button
                 type="button"
                 @click="showAwgCmds = !showAwgCmds"
