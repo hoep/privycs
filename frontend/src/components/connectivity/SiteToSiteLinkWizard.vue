@@ -125,14 +125,9 @@
                 <input v-model="form.site_a.subnet" type="text" placeholder="10.100.50.0/24"
                   class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
               </div>
-              <NetworkSelector
-                v-model:serverNetworks="form.site_a.lan_networks_str"
-                v-model:peerNetworks="siteADummy"
-                serverLabel="Routable Networks"
-                peerLabel=""
-                serverHelpText="Networks behind this site that the remote site should be able to reach"
-                peerHelpText=""
-                class="[&>div:last-child]:hidden"
+              <AgentNetworkPicker
+                :agent-id="form.site_a.agent_id"
+                v-model="form.site_a.selected_networks"
               />
             </div>
 
@@ -144,14 +139,9 @@
                 <input v-model="form.site_b.subnet" type="text" placeholder="10.100.51.0/24"
                   class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
               </div>
-              <NetworkSelector
-                v-model:serverNetworks="form.site_b.lan_networks_str"
-                v-model:peerNetworks="siteBDummy"
-                serverLabel="Routable Networks"
-                peerLabel=""
-                serverHelpText="Networks behind this site that the remote site should be able to reach"
-                peerHelpText=""
-                class="[&>div:last-child]:hidden"
+              <AgentNetworkPicker
+                :agent-id="form.site_b.agent_id"
+                v-model="form.site_b.selected_networks"
               />
             </div>
           </div>
@@ -199,12 +189,12 @@
             <div class="p-3 bg-surface-secondary rounded-lg">
               <p class="font-medium text-text-secondary mb-1">{{ selectedAgentA?.hostname }} routes to:</p>
               <p class="font-mono text-text">{{ form.site_b.subnet }}</p>
-              <p v-for="n in parseCIDRList(form.site_b.lan_networks_str)" :key="n" class="font-mono text-text">{{ n }}</p>
+              <p v-for="n in form.site_b.selected_networks" :key="n" class="font-mono text-text">{{ n }}</p>
             </div>
             <div class="p-3 bg-surface-secondary rounded-lg">
               <p class="font-medium text-text-secondary mb-1">{{ selectedAgentB?.hostname }} routes to:</p>
               <p class="font-mono text-text">{{ form.site_a.subnet }}</p>
-              <p v-for="n in parseCIDRList(form.site_a.lan_networks_str)" :key="n" class="font-mono text-text">{{ n }}</p>
+              <p v-for="n in form.site_a.selected_networks" :key="n" class="font-mono text-text">{{ n }}</p>
             </div>
           </div>
 
@@ -280,7 +270,7 @@ import {
   ArrowPathIcon,
   XCircleIcon
 } from '@heroicons/vue/24/outline'
-import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import AgentNetworkPicker from '@/components/connectivity/AgentNetworkPicker.vue'
 import {
   createQuickLink, getAvailableAgents, suggestSubnet, getLink,
   type AvailableAgent
@@ -297,13 +287,9 @@ const agents = ref<AvailableAgent[]>([])
 
 const form = ref({
   link_name: '',
-  site_a: { agent_id: '', subnet: '', lan_networks: [] as string[], lan_networks_str: '' },
-  site_b: { agent_id: '', subnet: '', lan_networks: [] as string[], lan_networks_str: '' }
+  site_a: { agent_id: '', subnet: '', selected_networks: [] as string[] },
+  site_b: { agent_id: '', subnet: '', selected_networks: [] as string[] }
 })
-
-// Dummy refs for the hidden peer-networks side of NetworkSelector
-const siteADummy = ref('')
-const siteBDummy = ref('')
 
 // Deploy state
 const deployStatus = ref('')
@@ -333,7 +319,6 @@ const availableAgentsForB = computed(() =>
 const canProceedStep1 = computed(() =>
   form.value.site_a.agent_id && form.value.site_b.agent_id && form.value.site_a.agent_id !== form.value.site_b.agent_id
 )
-const parseCIDRList = (str: string) => str ? str.split(',').map(s => s.trim()).filter(s => s) : []
 
 const canProceedStep2 = computed(() =>
   form.value.site_a.subnet && form.value.site_b.subnet && form.value.site_a.subnet !== form.value.site_b.subnet && form.value.link_name
@@ -341,9 +326,11 @@ const canProceedStep2 = computed(() =>
 
 const resetState = () => {
   step.value = 1
-  form.value = { link_name: '', site_a: { agent_id: '', subnet: '', lan_networks: [], lan_networks_str: '' }, site_b: { agent_id: '', subnet: '', lan_networks: [], lan_networks_str: '' } }
-  siteADummy.value = ''
-  siteBDummy.value = ''
+  form.value = {
+    link_name: '',
+    site_a: { agent_id: '', subnet: '', selected_networks: [] },
+    site_b: { agent_id: '', subnet: '', selected_networks: [] }
+  }
   deployStatus.value = ''
   deployProgress.value = 0
   deployLabel.value = 'Preparing...'
@@ -370,19 +357,29 @@ const simulateProgress = (stepIdx: number, pct: number, label: string) => {
   deployLabel.value = label
 }
 
+// Map selected_networks -> subnet (first) + lan_networks (rest)
+// The first checked network becomes subnet when the user left it blank; otherwise
+// subnet is the explicit VPN subnet input and selected_networks are all lan_networks.
+const buildSiteNetworks = (subnet: string, selected: string[]) => ({
+  subnet,
+  lan_networks: selected
+})
+
 const deploy = async () => {
   step.value = 4
   deployStatus.value = 'deploying'
-
-  // Convert NetworkSelector CIDR strings to arrays
-  const parseLANs = (str: string) => str ? str.split(',').map(s => s.trim()).filter(s => s) : []
-
   simulateProgress(0, 5, 'Generating keys on Site A...')
 
   try {
     const response = await createQuickLink({
-      site_a: { agent_id: form.value.site_a.agent_id, subnet: form.value.site_a.subnet, lan_networks: parseLANs(form.value.site_a.lan_networks_str) },
-      site_b: { agent_id: form.value.site_b.agent_id, subnet: form.value.site_b.subnet, lan_networks: parseLANs(form.value.site_b.lan_networks_str) },
+      site_a: {
+        agent_id: form.value.site_a.agent_id,
+        ...buildSiteNetworks(form.value.site_a.subnet, form.value.site_a.selected_networks)
+      },
+      site_b: {
+        agent_id: form.value.site_b.agent_id,
+        ...buildSiteNetworks(form.value.site_b.subnet, form.value.site_b.selected_networks)
+      },
       link_name: form.value.link_name
     })
 

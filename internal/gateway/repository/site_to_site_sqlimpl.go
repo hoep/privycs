@@ -28,8 +28,10 @@ func (r *SiteToSiteSQL) InsertLink(ctx context.Context, name, aAgent, aSubnet, a
 
 // UpdateLinkStatus migrated from deployQuickLink's updateStatus closure.
 func (r *SiteToSiteSQL) UpdateLinkStatus(ctx context.Context, status, errMsg, linkID string) error {
+	// WHERE status <> 'deleted' so an in-flight async (re)deploy goroutine cannot
+	// resurrect a link that was deleted mid-deploy (status-update race).
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE site_to_site_links SET status = $1, error_message = $2, updated_at = NOW() WHERE id = $3",
+		"UPDATE site_to_site_links SET status = $1, error_message = $2, updated_at = NOW() WHERE id = $3 AND status <> 'deleted'",
 		status, errMsg, linkID)
 	return err
 }

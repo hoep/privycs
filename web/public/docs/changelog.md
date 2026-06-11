@@ -4,7 +4,21 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.17 (2026-06-11) -- Current Release
+## v0.9.3.18 (2026-06-11) -- Current Release
+
+### Added: site-to-site network picker (select discovered networks); fixed a delete race
+
+- The site-to-site create wizard and edit modal now let you SELECT each site's
+  networks from the agent's actually-discovered routes (route discovery) instead
+  of typing CIDRs by hand. Default routes and the transit pool are filtered out,
+  and a custom-CIDR fallback remains for networks the agent has not discovered.
+- Fixed a status-update race: deleting a link while an asynchronous (re)deploy was
+  still in flight could resurrect the deleted link row. Status updates now skip
+  links already marked deleted.
+
+---
+
+## v0.9.3.17 (2026-06-11)
 
 ### Added: site-to-site links are now functional, editable, with a live sidebar badge
 

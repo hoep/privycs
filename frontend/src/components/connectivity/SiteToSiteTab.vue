@@ -156,13 +156,10 @@
                   <input v-model="editForm.site_a.subnet" type="text" placeholder="10.100.50.0/24"
                     class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
                 </div>
-                <div>
-                  <label class="block text-xs font-medium text-text-secondary mb-1">Routable LAN Networks</label>
-                  <p class="text-xs text-text-tertiary mb-1">Comma-separated CIDRs (e.g. 192.168.1.0/24, 10.0.0.0/8)</p>
-                  <textarea v-model="editForm.site_a.lan_networks_str" rows="3"
-                    placeholder="192.168.1.0/24"
-                    class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 resize-none font-mono"></textarea>
-                </div>
+                <AgentNetworkPicker
+                  :agent-id="editTarget?.site_a_agent_id || ''"
+                  v-model="editForm.site_a.selected_networks"
+                />
               </div>
 
               <!-- Site B -->
@@ -175,13 +172,10 @@
                   <input v-model="editForm.site_b.subnet" type="text" placeholder="10.100.51.0/24"
                     class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
                 </div>
-                <div>
-                  <label class="block text-xs font-medium text-text-secondary mb-1">Routable LAN Networks</label>
-                  <p class="text-xs text-text-tertiary mb-1">Comma-separated CIDRs (e.g. 192.168.2.0/24)</p>
-                  <textarea v-model="editForm.site_b.lan_networks_str" rows="3"
-                    placeholder="192.168.2.0/24"
-                    class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 resize-none font-mono"></textarea>
-                </div>
+                <AgentNetworkPicker
+                  :agent-id="editTarget?.site_b_agent_id || ''"
+                  v-model="editForm.site_b.selected_networks"
+                />
               </div>
             </div>
 
@@ -253,6 +247,7 @@ import {
   ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import SiteToSiteLinkWizard from '@/components/connectivity/SiteToSiteLinkWizard.vue'
+import AgentNetworkPicker from '@/components/connectivity/AgentNetworkPicker.vue'
 import { listLinks, deleteLink, updateLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -315,22 +310,19 @@ const editError = ref('')
 
 interface EditForm {
   link_name: string
-  site_a: { subnet: string; lan_networks_str: string }
-  site_b: { subnet: string; lan_networks_str: string }
+  site_a: { subnet: string; selected_networks: string[] }
+  site_b: { subnet: string; selected_networks: string[] }
   persistent_keepalive: number | null
   mtu: number | null
 }
 
 const editForm = ref<EditForm>({
   link_name: '',
-  site_a: { subnet: '', lan_networks_str: '' },
-  site_b: { subnet: '', lan_networks_str: '' },
+  site_a: { subnet: '', selected_networks: [] },
+  site_b: { subnet: '', selected_networks: [] },
   persistent_keepalive: null,
   mtu: null
 })
-
-const parseCIDRList = (str: string): string[] =>
-  str ? str.split(',').map(s => s.trim()).filter(s => s) : []
 
 const editFormValid = computed(() =>
   editForm.value.link_name.trim() !== '' &&
@@ -341,18 +333,19 @@ const editFormValid = computed(() =>
 const openEdit = (link: SiteToSiteLink) => {
   editTarget.value = link
   editError.value = ''
-  // Populate form — lan_networks is an optional array on the list payload
-  const lanA = link.site_a_lan_networks
-  const lanB = link.site_b_lan_networks
+  // Pre-populate selected_networks from the link's current subnet + lan_networks.
+  // subnet is the primary network, lan_networks are the additional ones.
+  const preA: string[] = Array.isArray(link.site_a_lan_networks) ? [...link.site_a_lan_networks] : []
+  const preB: string[] = Array.isArray(link.site_b_lan_networks) ? [...link.site_b_lan_networks] : []
   editForm.value = {
     link_name: link.link_name,
     site_a: {
       subnet: link.site_a_subnet,
-      lan_networks_str: Array.isArray(lanA) ? lanA.join(', ') : ''
+      selected_networks: preA
     },
     site_b: {
       subnet: link.site_b_subnet,
-      lan_networks_str: Array.isArray(lanB) ? lanB.join(', ') : ''
+      selected_networks: preB
     },
     persistent_keepalive: link.persistent_keepalive ?? null,
     mtu: link.mtu ?? null
@@ -376,11 +369,11 @@ const saveEdit = async () => {
       link_name: editForm.value.link_name.trim(),
       site_a: {
         subnet: editForm.value.site_a.subnet.trim(),
-        lan_networks: parseCIDRList(editForm.value.site_a.lan_networks_str)
+        lan_networks: editForm.value.site_a.selected_networks
       },
       site_b: {
         subnet: editForm.value.site_b.subnet.trim(),
-        lan_networks: parseCIDRList(editForm.value.site_b.lan_networks_str)
+        lan_networks: editForm.value.site_b.selected_networks
       },
       ...(editForm.value.persistent_keepalive !== null && { persistent_keepalive: editForm.value.persistent_keepalive }),
       ...(editForm.value.mtu !== null && { mtu: editForm.value.mtu })
