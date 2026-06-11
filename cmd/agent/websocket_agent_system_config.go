@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/pkg/security"
 )
@@ -418,7 +419,7 @@ func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 		return fmt.Errorf("failed to create temp file: %w", err)
 	}
 	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
+	defer func() { _ = os.Remove(tmpPath) }()
 
 	if _, err := tmpFile.Write(content.Bytes()); err != nil {
 		if err := tmpFile.Close(); err != nil {

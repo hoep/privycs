@@ -190,7 +190,7 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
 		}
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	// Write CA cert and key to temp files
 	caCertPath := filepath.Join(tmpDir, "ca.crt")
@@ -740,7 +740,7 @@ func (w *WebSocketAgent) revokeOpenVPNClientCommand(args map[string]interface{})
 			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
 		}
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	// Write files
 	caCertPath := filepath.Join(tmpDir, "ca.crt")
@@ -1054,7 +1054,7 @@ func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *C
 		}
 	}
 	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
+	defer func() { _ = os.Remove(tmpPath) }()
 
 	if _, err := tmpFile.WriteString(crlPEM); err != nil {
 		_ = tmpFile.Close()

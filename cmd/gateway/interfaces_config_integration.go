@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"

@@ -4,13 +4,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"

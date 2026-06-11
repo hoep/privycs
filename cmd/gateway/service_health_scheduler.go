@@ -1,8 +1,9 @@
 package main
 
 import (
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ServiceHealthScheduler periodically triggers health checks for all

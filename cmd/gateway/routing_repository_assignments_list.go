@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"

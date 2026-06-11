@@ -4,10 +4,11 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // CrowdSecReporter handles periodic reporting of CrowdSec metrics and alerts via WebSocket

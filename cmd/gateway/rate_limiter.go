@@ -2,12 +2,13 @@ package main
 
 import (
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // RateLimiter implements a token bucket rate limiter for security operations

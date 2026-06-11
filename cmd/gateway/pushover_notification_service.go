@@ -6,12 +6,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/pkg/logger"
 	"io"
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // PushoverService handles Pushover push notifications

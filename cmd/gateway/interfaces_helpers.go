@@ -2,9 +2,10 @@ package main
 
 import (
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/internal/vpn-service/infrastructure/config"
 )

@@ -2,9 +2,10 @@ package main
 
 import (
 	"context"
-	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/internal/dataretention/application/usecases"
 	"github.com/hoep/privycs/internal/dataretention/domain/repositories"

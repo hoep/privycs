@@ -32,7 +32,7 @@ func GzipMiddleware(next http.Handler) http.Handler {
 
 		// Create gzip writer
 		gz := gzip.NewWriter(w)
-		defer gz.Close()
+		defer func() { _ = gz.Close() }()
 
 		// Wrap response writer
 		gzipWriter := gzipResponseWriter{Writer: gz, ResponseWriter: w}

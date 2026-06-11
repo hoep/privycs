@@ -4,9 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )

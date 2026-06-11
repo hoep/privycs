@@ -2,10 +2,11 @@ package main
 
 import (
 	"context"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ActivityEvent represents a consolidated activity event (peer or interface)

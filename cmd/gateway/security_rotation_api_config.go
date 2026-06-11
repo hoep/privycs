@@ -3,9 +3,10 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/pkg/security"
 )

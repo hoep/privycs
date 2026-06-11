@@ -163,7 +163,7 @@ func (t *TCPTunnelServer) handleConnection(tcpConn net.Conn) {
 		logger.Error("TCP tunnel: failed to connect to WireGuard at %s: %v", wgAddr, err)
 		return
 	}
-	defer udpConn.Close()
+	defer func() { _ = udpConn.Close() }()
 
 	stopCh := make(chan struct{})
 	var once sync.Once

@@ -49,7 +49,7 @@ func enrollWithGateway(config *PrivycsConfig) error {
 	if err != nil {
 		return fmt.Errorf("failed to connect to gateway for enrollment: %w", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	// Send enrollment auth message
 	enrollMsg := GatewayMessage{

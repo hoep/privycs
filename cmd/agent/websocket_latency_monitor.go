@@ -1,7 +1,6 @@
 package main
 
 import (
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/url"
 	"os"
@@ -9,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // LatencyMonitor measures network latency to gateway server

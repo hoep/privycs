@@ -5,9 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // SiteLatencyHistoryAPIHandler handles requests for site latency historical data with adaptive table selection

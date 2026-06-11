@@ -3,9 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // PeerActivityEventBatch represents a batch of peer activity events for efficient DB writes

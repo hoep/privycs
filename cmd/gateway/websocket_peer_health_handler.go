@@ -3,9 +3,10 @@ package main
 import (
 	"context"
 	"database/sql"
+	"time"
+
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
-	"time"
 )
 
 // handlePeerHealthReport processes health check results from agents.

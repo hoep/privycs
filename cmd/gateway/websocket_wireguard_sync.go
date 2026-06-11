@@ -4,9 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // handleWireGuardSync processes encrypted WireGuard interface sync from agent

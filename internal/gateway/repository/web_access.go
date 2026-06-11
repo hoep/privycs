@@ -5,9 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )

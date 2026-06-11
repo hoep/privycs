@@ -3,10 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/oschwald/geoip2-golang"
 )

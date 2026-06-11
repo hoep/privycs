@@ -3,9 +3,10 @@ package main
 import (
 	"context"
 	"database/sql"
-	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // PeerStatusManager provides centralized, debounced peer status management

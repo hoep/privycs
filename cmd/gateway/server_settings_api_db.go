@@ -4,8 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )

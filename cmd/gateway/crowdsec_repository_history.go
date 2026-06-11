@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // GetDecisionsHistoryByOrigin retrieves time-series COUNT of active decisions at each time point

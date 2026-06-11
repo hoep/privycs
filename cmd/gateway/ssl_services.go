@@ -4,11 +4,12 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os/exec"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/security"

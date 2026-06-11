@@ -168,7 +168,7 @@ func (c *OpenVPNMetricsCollector) collectInterfaceMetrics(iface *OpenVPNInterfac
 	if err := mgmt.Connect(); err != nil {
 		return fmt.Errorf("connect to management interface: %w", err)
 	}
-	defer mgmt.Close()
+	defer func() { _ = mgmt.Close() }()
 
 	// Get status
 	status, err := mgmt.GetStatus()

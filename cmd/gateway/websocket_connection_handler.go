@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"io"
 	"net"
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/websocket"
 )

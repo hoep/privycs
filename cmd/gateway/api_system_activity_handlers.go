@@ -2,9 +2,10 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // handleGetSystemActivity returns system activity events with filtering

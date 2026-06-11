@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"

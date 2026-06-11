@@ -3,10 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"io/ioutil"
 	"os"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ConfigManager handles reliable configuration file operations

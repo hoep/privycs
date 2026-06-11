@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+
 	"github.com/hoep/privycs/pkg/logger"
 )
 

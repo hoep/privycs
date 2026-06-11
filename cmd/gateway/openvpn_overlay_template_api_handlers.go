@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/overlay-service/domain/entities"

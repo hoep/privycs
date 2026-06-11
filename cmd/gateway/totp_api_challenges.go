@@ -2,9 +2,10 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // TOTPChallenge handles TOTP challenge during login

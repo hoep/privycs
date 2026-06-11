@@ -3,11 +3,12 @@ package main
 import (
 	"bufio"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // handleCrowdSecSettingsUpdate handles CrowdSec settings update from gateway

@@ -4,8 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/internal/dataretention/application/services"
 	"github.com/hoep/privycs/internal/dataretention/domain/repositories"

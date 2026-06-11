@@ -1,9 +1,10 @@
 package main
 
 import (
-	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // PeerTrafficData holds peer traffic metrics parameters

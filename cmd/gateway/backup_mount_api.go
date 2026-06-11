@@ -173,7 +173,7 @@ func (g *Gateway) HandleTestBackupMount(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	// Use temp dir as mount point for test
 	testConfig := config

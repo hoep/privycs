@@ -4,10 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )

@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"math"
 	"net"
 	"net/http"
@@ -10,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // SecurityValidator handles comprehensive security validation for credential rotation

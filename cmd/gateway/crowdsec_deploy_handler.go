@@ -2,9 +2,10 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
@@ -183,7 +184,7 @@ func (g *Gateway) handleCrowdSecInstallStream(w http.ResponseWriter, r *http.Req
 		logger.Info("[CrowdSec Stream] Failed to upgrade WebSocket: %v", err)
 		return
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	logger.Info("[CrowdSec Stream] Client connected for session %s", sessionID)
 

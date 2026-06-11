@@ -58,7 +58,7 @@ func (p *Proxy) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("failed to listen on %s: %w", listenAddr, err)
 	}
-	defer localConn.Close()
+	defer func() { _ = localConn.Close() }()
 
 	p.log.Info("Proxy listening on %s", listenAddr)
 	p.log.Info("Configure WireGuard: Endpoint = %s", listenAddr)

@@ -90,7 +90,7 @@ func writeFileWithSudo(path string, data []byte, perm os.FileMode) error {
 	}
 	_ = tmpFileHandle.Close()
 	// Clean up temp file on any error path
-	defer os.Remove(tmpFile)
+	defer func() { _ = os.Remove(tmpFile) }()
 
 	// Move with sudo to target location
 	cmd := execCommand("mv", tmpFile, path)

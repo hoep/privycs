@@ -4,7 +4,21 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.12 (2026-06-10) -- Current Release
+## v0.9.3.13 (2026-06-11) -- Current Release
+
+### Changed: code-quality tooling -- unhandled-error cleanup and a focused lint gate
+
+Internal hardening (production-readiness Tier 1.3). Every unhandled-error
+(`errcheck`) finding in non-test code is now either handled or explicitly ignored
+with intent, so the linter passes clean on that check. The golangci-lint
+configuration was tuned from a noisy 2451-finding state down to a focused
+production set: opinionated style/experimental checks that flag nitpicks rather
+than bugs were dropped, leaving the correctness-oriented linters. Import grouping
+was normalised across the Go sources. No runtime behaviour changed.
+
+---
+
+## v0.9.3.12 (2026-06-10)
 
 ### Fixed: shielded-client bypass networks self-heal after a routing-interface reconnect
 

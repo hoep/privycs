@@ -3,10 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -170,7 +171,7 @@ func (h *AgentUpdatesAPIHandler) HandleUpdateWebSocket(w http.ResponseWriter, r 
 		logger.Info("[AgentUpdates] WebSocket upgrade failed: %v", err)
 		return
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	// Register this WebSocket connection for receiving agent updates
 	wsID := uuid.New().String()

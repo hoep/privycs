@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"github.com/hoep/privycs/pkg/logger"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/internal/overlay-service/domain/value_objects"
 	"github.com/hoep/privycs/internal/overlay-service/infrastructure/persistence"

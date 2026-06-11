@@ -3,9 +3,10 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"net/http"
+
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
-	"net/http"
 
 	"github.com/gorilla/mux"
 )

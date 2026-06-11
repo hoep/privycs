@@ -143,7 +143,7 @@ func (w *CrowdSecParserWriter) writeParserFile(content string) error {
 		return fmt.Errorf("create temp file failed: %w", err)
 	}
 	tempPath := tmpFile.Name()
-	defer os.Remove(tempPath) // Cleanup temp file
+	defer func() { _ = os.Remove(tempPath) }() // Cleanup temp file
 
 	if _, err := tmpFile.WriteString(content); err != nil {
 		_ = tmpFile.Close()

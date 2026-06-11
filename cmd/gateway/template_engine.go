@@ -6,9 +6,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	texttemplate "text/template"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"
 )

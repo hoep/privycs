@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/internal/vpn-service/application/usecases"

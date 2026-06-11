@@ -195,7 +195,7 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 		defer outFile.Close()
 
 		gzWriter := gzip.NewWriter(outFile)
-		defer gzWriter.Close()
+		defer func() { _ = gzWriter.Close() }()
 
 		cmd.Stdout = gzWriter
 
@@ -396,7 +396,7 @@ func (h *BackupRestoreHandler) HandleRestoreBackup(w http.ResponseWriter, r *htt
 	opID := setOperationRunning("backup_restore", header.Filename)
 
 	go func() {
-		defer os.Remove(tmpPath)
+		defer func() { _ = os.Remove(tmpPath) }()
 
 		_, _, _, _, dbname, err := getDBConfig()
 		if err != nil {

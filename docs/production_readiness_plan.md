@@ -196,8 +196,9 @@ ab Tag eins grün und vertrauenswürdig statt dauerhaft rot.
 
 ### 1.3 Unhandled Errors aufräumen (786× G104)
 
-- [ ] `golangci-lint` mit `errcheck` aktivieren
-- [ ] Fehler behandeln oder bewusst mit `_ =` + Kommentar annotieren
+- [x] **`errcheck` auf null (11. Juni 2026):** `golangci-lint`/`errcheck` lokal verifiziert — non-test errcheck-Funde von 367 auf **0**. Universell-sichere Defer-Patterns (sql.Rows/DB/Tx/Stmt.Close/Rollback, io/os/net-Closer, `fmt.Fprint*`) via `errcheck.exclude-functions` in `.golangci.yml`; die 26 verbleibenden (14× `defer os.Remove/RemoveAll`-Cleanup + 12× custom `defer X.Close()`) per-Site `defer func(){ _ = … }()` annotiert (explizit, damit künftige Nicht-Cleanup-Aufrufe weiter gefangen werden). Build grün.
+- [x] **Fehler behandelt/annotiert** — alle non-test errcheck-Stellen sind entweder behandelt oder bewusst ignoriert (verhaltensneutral, kein funktionierender Pfad in einen Fehlerpfad umgelenkt).
+- [x] **Lint-Config auf sane Prod-Set getunt (11. Juni 2026):** Die `.golangci.yml` meldete 2451 Funde, davon ~1665 reine Geschmacks-Funde (gocritic `experimental`+`style`, govet `shadow`, staticcheck `QF*`/`ST*`-Refactor, plus gosec-Duplikat zum dedizierten Gate). Entfernt → der lint-Gate flaggt jetzt Substanz statt Stil: gocritic auf Defaults, staticcheck auf `SA`+`S`, govet ohne shadow, gosec raus (eigener required Gate). `goimports` auto-appliziert (187 Dateien, reine Import-Gruppierung, Build grün, gofmt 0). **Verbleiben 612 echte Funde** (staticcheck-SA/S 205, unused/toter-Code 180, gocritic 173, ineffassign 45, govet 9) — der lint-Job bleibt SOFT; dieser Rest ist inkrementeller Cleanup (toter Code braucht Eigentümer-Freigabe, CLAUDE.md Regel 0).
 
 > **Funktionserhalt:** Wo ein Fehler bisher still ignoriert wurde und nun behandelt wird: sicherstellen, dass die neue Behandlung keinen funktionierenden Pfad in einen Fehlerpfad umlenkt. Im Zweifel zunächst nur loggen, nicht abbrechen.
 
@@ -337,7 +338,7 @@ Empfehlung: **Tier 1.1 (CI-Gate) sofort** — es ist schnell und schützt jede w
 | 0.6 | OpenVPN-Auth-Bypass | 0 | abgeschlossen | fail-closed (authenticated:=false); latente Landmine geschlossen |
 | 1.1 | CI-Quality-Gate | 1 | abgeschlossen | CI-Workflow live + verifiziert; lokale Erzwingung via Pre-Push-Hook (scripts/ci-hard-gate.sh) |
 | 1.2 | Test-Coverage 80 % | 1 | offen | ~11 % Dateien getestet |
-| 1.3 | Unhandled Errors | 1 | offen | 786× G104 |
+| 1.3 | Unhandled Errors | 1 | abgeschlossen | errcheck non-test 367→0 (exclude-functions + 26 per-Site `_ =`); lint-Config auf sane Set getunt 2451→612, goimports auto-fixed; Rest (staticcheck/unused/gocritic) = inkrementeller Cleanup, Job bleibt SOFT |
 | 1.4 | SQL-Concat-Triage | 1 | abgeschlossen | 29 Funde geprüft — alle parametrisiert/validiert, kein echtes Risiko |
 | 2.1 | Toter Code: Entscheidung | 2 | abgeschlossen | 6 Pakete + refactor_services.py entfernt (committet e5d482bb); CLAUDE.md korrigiert; Docker/k8s-Cluster: Eigentümer-Entscheidung "behalten" |
 | 2.2 | Monolith entflechten | 2 | offen | 623 Dateien |

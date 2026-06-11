@@ -1,11 +1,12 @@
 package main
 
 import (
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // handleAgentBinaryDownload serves the compiled agent binary for remote installation.

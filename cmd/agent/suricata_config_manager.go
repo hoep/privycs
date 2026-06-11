@@ -2,9 +2,10 @@ package main
 
 import (
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================

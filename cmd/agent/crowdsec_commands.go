@@ -861,7 +861,7 @@ func installCrowdSecDebian() error {
 	}
 	gpgTmpPath := gpgTmpFile.Name()
 	_ = gpgTmpFile.Close()
-	defer os.Remove(gpgTmpPath)
+	defer func() { _ = os.Remove(gpgTmpPath) }()
 
 	curlCmd := execCommand("curl", "-fsSL", "-o", gpgTmpPath, "https://packagecloud.io/crowdsec/crowdsec/gpgkey")
 	if output, err := curlCmd.CombinedOutput(); err != nil {

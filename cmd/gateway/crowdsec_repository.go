@@ -6,9 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // CreateDecision inserts a new decision into the database

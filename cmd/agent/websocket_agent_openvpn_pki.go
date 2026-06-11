@@ -56,7 +56,7 @@ func (w *WebSocketAgent) createOpenVPNCACommand(args map[string]interface{}) *Co
 			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
 		}
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	caKeyPath := filepath.Join(tmpDir, "ca.key")
 	caCertPath := filepath.Join(tmpDir, "ca.crt")
@@ -167,7 +167,7 @@ func (w *WebSocketAgent) generateOpenVPNServerCertCommand(args map[string]interf
 			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
 		}
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	// Write CA files
 	caCertPath := filepath.Join(tmpDir, "ca.crt")
@@ -280,7 +280,7 @@ func (w *WebSocketAgent) generateOpenVPNDHCommand(args map[string]interface{}) *
 			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
 		}
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	dhPath := filepath.Join(tmpDir, "dh.pem")
 
@@ -331,7 +331,7 @@ func (w *WebSocketAgent) generateOpenVPNTLSAuthCommand(args map[string]interface
 			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
 		}
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	taKeyPath := filepath.Join(tmpDir, "ta.key")
 

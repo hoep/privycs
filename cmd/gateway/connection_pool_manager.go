@@ -4,12 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/url"
 	"os"
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 
 	_ "github.com/lib/pq"
 )

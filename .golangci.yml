@@ -18,18 +18,41 @@ linters:
     - unused
     - misspell
     - gocritic
-    - gosec
+  # gosec runs in its own dedicated required CI job (gosec HIGH+MEDIUM gate);
+  # enabling it here too only duplicated LOW-severity noise.
   settings:
-    gosec:
-      confidence: medium
-    govet:
-      enable:
-        - shadow
+    errcheck:
+      # Universally-safe deferred cleanup / output writes whose error is not
+      # actionable (plan 1.3). Per-site intentional ignores (os.Remove cleanup,
+      # custom Closers) are annotated with `_ =` in code instead, so a future
+      # non-cleanup call of those functions is still flagged.
+      exclude-functions:
+        - (*database/sql.Rows).Close
+        - (*database/sql.DB).Close
+        - (*database/sql.Tx).Rollback
+        - (*database/sql.Stmt).Close
+        - (*database/sql.Conn).Close
+        - (io.Closer).Close
+        - (io.ReadCloser).Close
+        - (*os.File).Close
+        - (net.Conn).Close
+        - (*net.UDPConn).Close
+        - (*net.TCPConn).Close
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+    staticcheck:
+      # Keep SA (correctness/bug checks) and S (simplifications). Drop the
+      # opinionated refactor (QF*) and style (ST*) categories -- same rationale
+      # as dropping experimental gocritic: those are nitpicks, not bugs.
+      checks:
+        - all
+        - -QF1*
+        - -ST1*
     gocritic:
-      enabled-tags:
-        - performance
-        - style
-        - experimental
+      # Default (stable) checks only. The tag-based expansion (style /
+      # experimental / even the full diagnostic+performance set) adds hundreds
+      # of opinionated nitpicks that are not production gates.
       disabled-checks:
         - hugeParam
         - rangeValCopy

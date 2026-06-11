@@ -7,10 +7,11 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 
 	ldap "github.com/go-ldap/ldap/v3"
 	"golang.org/x/crypto/bcrypt"
@@ -242,7 +243,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 		updateSyncStatus(ctx, db, "", err.Error())
 		return nil, err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	ldapUsers, err := searchLDAPUsers(conn, config)
 	if err != nil {
@@ -419,7 +420,7 @@ func testLDAPConnection(ctx context.Context, g *Gateway) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	// Search with a small size limit to validate configuration
 	filter := config.SearchFilter
@@ -466,7 +467,7 @@ func authenticateViaLDAP(ctx context.Context, g *Gateway, email, password string
 	if err != nil {
 		return fmt.Errorf("failed to connect to LDAP: %w", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	// Search for the user by email to find their DN
 	filter := fmt.Sprintf("(%s=%s)", config.EmailAttr, ldap.EscapeFilter(email))
