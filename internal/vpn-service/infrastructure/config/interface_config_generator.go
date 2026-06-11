@@ -226,11 +226,16 @@ func (g *InterfaceConfigGenerator) generateRoutingRolePostUp(iface *entities.VPN
 	commands = append(commands, "sysctl -w net.ipv4.ip_forward=1")
 	commands = append(commands, "sysctl -w net.ipv6.conf.all.forwarding=1")
 
-	// Accept forwarding for VPN traffic — IPv4 + IPv6 (but NO MASQUERADE)
-	commands = append(commands, "iptables -A FORWARD -i %i -j ACCEPT")
-	commands = append(commands, "iptables -A FORWARD -o %i -j ACCEPT")
-	commands = append(commands, "ip6tables -A FORWARD -i %i -j ACCEPT")
-	commands = append(commands, "ip6tables -A FORWARD -o %i -j ACCEPT")
+	// Accept forwarding for VPN traffic — IPv4 + IPv6 (but NO MASQUERADE).
+	// INSERT at the top (-I FORWARD 1), NOT append (-A): the FORWARD chain starts
+	// with the PRIVYCS-ACCESS ACL (per-client default-deny). Appended ACCEPTs land
+	// AFTER it, so the ACL drops site-to-site/routing traffic before reaching them.
+	// Inserting first lets routed traffic through. PostDown's -D matches by spec
+	// regardless of position, so cleanup is unaffected.
+	commands = append(commands, "iptables -I FORWARD 1 -i %i -j ACCEPT")
+	commands = append(commands, "iptables -I FORWARD 1 -o %i -j ACCEPT")
+	commands = append(commands, "ip6tables -I FORWARD 1 -i %i -j ACCEPT")
+	commands = append(commands, "ip6tables -I FORWARD 1 -o %i -j ACCEPT")
 
 	// Optional: IPv6 NAT for private→public translations
 	if iface.NATConfig != nil && iface.NATConfig.EnableIPv6NAT {

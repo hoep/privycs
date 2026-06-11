@@ -4,7 +4,23 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.22 (2026-06-11) -- Current Release
+## v0.9.3.23 (2026-06-11) -- Current Release
+
+### Fixed: site-to-site / routing traffic was dropped by the access-control firewall
+
+The routing-role PostUp appended its FORWARD ACCEPT rules (`iptables -A FORWARD`),
+placing them AFTER the PRIVYCS-ACCESS ACL chain (per-client default-deny). That
+chain dropped site-to-site forwarded traffic before it reached the accept rules --
+so a remote site could establish the tunnel (handshake + traffic flowed) but could
+not actually reach hosts on the other site's LAN. The rules are now INSERTED at the
+top of FORWARD (`iptables -I FORWARD 1`), before the ACL, so routed/site-to-site
+traffic is forwarded. Verified end-to-end with a packet trace (request forwarded to
+the LAN, reply returned through the tunnel). Re-create existing site-to-site links
+to pick up the corrected rules.
+
+---
+
+## v0.9.3.22 (2026-06-11)
 
 ### Changed: site-to-site is now a proper server/client model with a user-defined tunnel network
 
