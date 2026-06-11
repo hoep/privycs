@@ -4,7 +4,29 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.15 (2026-06-11) -- Current Release
+## v0.9.3.16 (2026-06-11) -- Current Release
+
+### Fixed: WireGuard client config differed between download paths (excluded networks)
+
+A shielded WireGuard client's [Peer] AllowedIPs were computed inconsistently
+across the config endpoints: the admin download applied the client's excluded
+networks (narrowing AllowedIPs so excluded/local networks stay off the tunnel),
+while the unified connections API and the connect-enrollment endpoints shipped a
+hardcoded full tunnel (`0.0.0.0/0, ::/0`) and silently dropped the exclusions.
+The same peer therefore got a different config depending on which endpoint
+generated it. All paths now share one helper that subtracts the excluded
+networks from the base AllowedIPs, so every download is identical.
+
+### Fixed: QR code generation failed silently for large configs
+
+A config with many excluded networks expands AllowedIPs past a QR code's byte
+capacity. The download dialog now retries at the highest-capacity error-
+correction level and, if the config still doesn't fit, shows a clear message
+pointing to the file download instead of leaving a blank QR canvas.
+
+---
+
+## v0.9.3.15 (2026-06-11)
 
 ### Fixed: shielded clients created from a template had no connectivity
 

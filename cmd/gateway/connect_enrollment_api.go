@@ -306,6 +306,8 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	if token.TunnelType == "split" && token.ServerNetworks != "" {
 		clientAllowedIPs = token.ServerNetworks
 	}
+	// Subtract excluded networks so enrolled clients match the download paths.
+	clientAllowedIPs = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
 
 	// 13. Build NAT traversal info
 	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)

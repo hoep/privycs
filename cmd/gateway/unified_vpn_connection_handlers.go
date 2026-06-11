@@ -955,8 +955,16 @@ func (g *Gateway) downloadWireGuardPeerConfig(w http.ResponseWriter, r *http.Req
 		config += fmt.Sprintf("PublicKey = %s\n", *iface.PublicKey)
 	}
 
-	// AllowedIPs for routing through server
-	config += "AllowedIPs = 0.0.0.0/0, ::/0\n"
+	// AllowedIPs: base = the peer's server_networks (split tunnel) or full
+	// tunnel, then subtract excluded networks -- the same computation the admin
+	// download path uses, so this endpoint no longer ships full-tunnel and
+	// leaks the client's excluded/local networks through the VPN.
+	baseAllowedIPs := "0.0.0.0/0, ::/0"
+	if conn.ServerNetworks != nil && *conn.ServerNetworks != "" {
+		baseAllowedIPs = *conn.ServerNetworks
+	}
+	allowedIPs := g.computeWGAllowedIPsWithExclusions(ctx, fmt.Sprintf("%d", conn.ID), conn.PeerType, baseAllowedIPs)
+	config += fmt.Sprintf("AllowedIPs = %s\n", allowedIPs)
 
 	// Server endpoint (needs to be constructed)
 	config += fmt.Sprintf("# Endpoint = <SERVER_IP>:%d\n", iface.ListenPort)

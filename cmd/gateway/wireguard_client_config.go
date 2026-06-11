@@ -111,6 +111,39 @@ func reHomePeerIPsToInterface(peerIPs []string, interfaceAddress, peerName strin
 	return out
 }
 
+// computeWGAllowedIPsWithExclusions subtracts the peer's excluded networks
+// (peer_bypass_networks, network_type='excluded') from a base AllowedIPs string.
+// Centralized so every WireGuard client config path -- the admin download
+// (handleGetPeerClientConfig), the unified connections API, and connect
+// enrollment -- produces the same narrowed AllowedIPs instead of silently
+// shipping full-tunnel (which would route a client's excluded/local networks
+// through the VPN). Router peers are returned unchanged.
+func (g *Gateway) computeWGAllowedIPsWithExclusions(ctx context.Context, peerIDStr, peerType, baseAllowedIPs string) string {
+	if peerType == "router" {
+		return baseAllowedIPs
+	}
+	rows, err := repository.NewWGClientConfigSQL(g.dbManager.GetDB()).ListPeerExcludedNetworksRows(ctx, peerIDStr)
+	if err != nil {
+		logger.Error("Failed to query excluded networks for peer %s: %v", peerIDStr, err)
+		return baseAllowedIPs
+	}
+	defer rows.Close()
+	var excludedCIDRs []string
+	for rows.Next() {
+		var network string
+		if err := rows.Scan(&network); err != nil {
+			logger.Error("Failed to scan excluded network: %v", err)
+			continue
+		}
+		excludedCIDRs = append(excludedCIDRs, network)
+	}
+	if len(excludedCIDRs) == 0 {
+		return baseAllowedIPs
+	}
+	logger.Info("[ClientConfig] Excluding %d network(s) from AllowedIPs for peer %s", len(excludedCIDRs), peerIDStr)
+	return services.ApplyExcludedNetworksToAllowedIPs(baseAllowedIPs, excludedCIDRs)
+}
+
 func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	peerIDStr := vars["peer_id"]
@@ -294,33 +327,10 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Apply excluded networks (peer_bypass_networks with network_type='excluded')
-	// to whatever AllowedIPs has been computed above — works for full-tunnel,
-	// split-tunnel, or any mixed configuration. The previous strict equality
-	// check (config.AllowedIPs == "0.0.0.0/0, ::/0") silently dropped excluded
-	// networks for split-tunnel peers; applyExcludedNetworksToAllowedIPs now
-	// subtracts per-family from each existing prefix in the AllowedIPs list.
-	if config.PeerType != "router" {
-		excludedRows, err := repository.NewWGClientConfigSQL(db).ListPeerExcludedNetworksRows(ctx, peerIDStr)
-		if err != nil {
-			logger.Error("Failed to query excluded networks for peer %s: %v", peerIDStr, err)
-		} else {
-			defer excludedRows.Close()
-			var excludedCIDRs []string
-			for excludedRows.Next() {
-				var network string
-				if err := excludedRows.Scan(&network); err != nil {
-					logger.Error("Failed to scan excluded network: %v", err)
-					continue
-				}
-				excludedCIDRs = append(excludedCIDRs, network)
-			}
-			if len(excludedCIDRs) > 0 {
-				config.AllowedIPs = services.ApplyExcludedNetworksToAllowedIPs(config.AllowedIPs, excludedCIDRs)
-				logger.Info("[ClientConfig] Excluded %d networks from AllowedIPs for peer %s: %s",
-					len(excludedCIDRs), config.PeerName, strings.Join(excludedCIDRs, ", "))
-			}
-		}
-	}
+	// to whatever AllowedIPs has been computed above. Centralized in
+	// computeWGAllowedIPsWithExclusions so the unified connections API and
+	// connect-enrollment paths produce the same narrowed result.
+	config.AllowedIPs = g.computeWGAllowedIPsWithExclusions(ctx, peerIDStr, config.PeerType, config.AllowedIPs)
 
 	// Determine server endpoint based on agent configuration
 	serverEndpoint := determineEndpoint(publicFQDN, publicIPv4, publicIPv6, endpointPreference)

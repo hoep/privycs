@@ -186,6 +186,8 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	if token.TunnelType == "split" && token.ServerNetworks != "" {
 		clientAllowedIPs = token.ServerNetworks
 	}
+	// Subtract excluded networks so enrolled clients match the download paths.
+	clientAllowedIPs = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
 
 	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)
 
@@ -675,6 +677,8 @@ func (g *Gateway) getConnectWireGuardConfig(ctx context.Context, peerID int, age
 	if serverNetworks != "" {
 		clientAllowedIPs = serverNetworks
 	}
+	// Subtract excluded networks so enrolled clients match the download paths.
+	clientAllowedIPs = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
 
 	// AmneziaWG: merge interface defaults + per-peer override and pre-render
 	// the [Interface] lines so the client appends them verbatim. Empty when

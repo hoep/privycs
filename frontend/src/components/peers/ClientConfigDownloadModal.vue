@@ -243,7 +243,8 @@
                       'bg-surface rounded-lg p-4 flex items-center justify-center',
                       configData?.obfuscation_enabled ? 'h-80' : 'h-64'
                     ]">
-                      <canvas ref="qrCanvas" class="max-w-full max-h-full"></canvas>
+                      <canvas v-show="!qrError" ref="qrCanvas" class="max-w-full max-h-full"></canvas>
+                      <p v-if="qrError" class="text-sm text-text-secondary text-center px-4">{{ qrError }}</p>
                     </div>
                     <p v-if="configData?.obfuscation_enabled" class="mt-2 text-xs text-text-secondary">
                       Scan with the AmneziaVPN / AmneziaWG mobile app — the
@@ -435,6 +436,7 @@ const hasObfuscationOverride = computed(
 )
 const selectedPlatform = ref('linux')
 const qrCanvas = ref(null)
+const qrError = ref('')
 const showDeleteConfirmDialog = ref(false)
 const showImportKeyForm = ref(false)
 const importPrivateKey = ref('')
@@ -504,34 +506,36 @@ watch([selectedPlatform, configData], async ([platform, data]) => {
     }
 
     if (qrCanvas.value) {
+      // AmneziaWG configs roughly double the conf size. Error-correction "M"
+      // keeps moderate/AWG payloads scannable ("H" would push module density
+      // too high for mobile cameras); width bumps to 280px for larger payloads
+      // so each module stays physically scannable at 20-30cm.
+      const isAWG = !!(configData.value?.obfuscation_enabled)
+      const cfg = configContent.value
+      const isLong = cfg.length > 400
+      const renderQR = (ecLevel) => QRCode.toCanvas(qrCanvas.value, cfg, {
+        width: isAWG || isLong ? 280 : 220,
+        margin: 2,
+        errorCorrectionLevel: ecLevel,
+        color: {
+          dark: '#000000',
+          light: '#FFFFFF'
+        }
+      })
       try {
-        // AmneziaWG configs add ~16 Jc/Jmin/Jmax/S/H lines that roughly
-        // double the conf size from ~250-300 chars (vanilla WG) to
-        // ~500-650 chars. QR error-correction-level "M" keeps the
-        // module-density manageable for camera scanning at these
-        // sizes; "H" would push us into 41×41-version-density which
-        // mobile cameras struggle with under bad light. "L" is the
-        // qrcode-lib default and stays our floor; we only step up to
-        // "M" for AWG configs where the payload is large enough that
-        // a single missed module hurts more.
-        //
-        // Width also bumps from 220px (vanilla) to 280px for AWG so
-        // there's enough physical area per module on a typical phone
-        // scan distance of 20-30cm.
-        const isAWG = !!(configData.value?.obfuscation_enabled)
-        const cfg = configContent.value
-        const isLong = cfg.length > 400
-        await QRCode.toCanvas(qrCanvas.value, cfg, {
-          width: isAWG || isLong ? 280 : 220,
-          margin: 2,
-          errorCorrectionLevel: isAWG || isLong ? 'M' : 'L',
-          color: {
-            dark: '#000000',
-            light: '#FFFFFF'
-          }
-        })
+        qrError.value = ''
+        await renderQR(isAWG || isLong ? 'M' : 'L')
       } catch (err) {
-        console.error('[ClientConfigModal] Failed to generate QR code:', err)
+        // Retry at "L" (max QR byte capacity ~2953) before giving up: large
+        // excluded-network configs overflow "M" first. If even "L" can't hold
+        // it, surface a clear fallback to the file download instead of leaving
+        // a blank canvas.
+        try {
+          await renderQR('L')
+        } catch (err2) {
+          console.error('[ClientConfigModal] Config too large to encode as QR:', err2)
+          qrError.value = `Config too large for a QR code (${cfg.length} bytes) — use the file download below.`
+        }
       }
     } else {
       console.error('[ClientConfigModal] QR Canvas element not available after DOM updates')
