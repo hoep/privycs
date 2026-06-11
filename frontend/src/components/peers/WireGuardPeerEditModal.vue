@@ -350,13 +350,12 @@
             v-model="formData.bypass_networks"
           />
 
-          <!-- Excluded Networks (for full tunnel peers - all interface types) -->
-          <!-- Excluded networks are subtracted from 0.0.0.0/0 via CIDR calculation -->
+          <!-- Excluded Networks (overlay_clients interfaces only) -->
           <ExcludedNetworkSelector
-            v-if="formData.tunnel_type === 'full' && !isProviderInterface"
+            v-if="isOverlayClientInterface"
             v-model="formData.excluded_networks"
             label="Excluded Networks"
-            helpText="Networks excluded from the VPN tunnel via CIDR subtraction. Traffic for these networks uses the client's local gateway instead of the VPN. Only applies to full tunnel mode."
+            helpText="Networks excluded from the VPN tunnel via CIDR subtraction. Traffic for these networks uses the client's local gateway instead of the VPN."
           />
 
           <!-- AmneziaWG per-peer Jc/Jmin/Jmax override (only when parent

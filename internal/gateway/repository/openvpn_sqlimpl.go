@@ -452,7 +452,7 @@ func (r *OpenVPNSQL) GetOverlayExitFullDetailsRow(ctx context.Context, exitID in
 			is_active,
 			health_status,
 			provider_id,
-			namespace,
+			network_namespace,
 			veth_host,
 			veth_namespace,
 			veth_subnet,
@@ -477,7 +477,7 @@ func (r *OpenVPNSQL) HealthyOverlayExitsRows(ctx context.Context, agentID string
 			e.latency_ms,
 			e.health_status,
 			e.provider_id,
-			e.namespace,
+			e.network_namespace,
 			e.veth_host,
 			e.veth_namespace,
 			e.veth_subnet,
@@ -486,7 +486,6 @@ func (r *OpenVPNSQL) HealthyOverlayExitsRows(ctx context.Context, agentID string
 		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
 		WHERE p.agent_id = $1
 		  AND e.is_active = true
-		  AND e.is_enabled = true
 		  AND e.health_status IN ('healthy', 'degraded')
 		  AND COALESCE(e.dns_only, false) = false
 		ORDER BY e.latency_ms ASC NULLS LAST
@@ -704,7 +703,7 @@ func (r *OpenVPNSQL) HealthyOverlayExitsInRegionRows(ctx context.Context, agentI
 			e.latency_ms,
 			e.health_status,
 			e.provider_id,
-			e.namespace,
+			e.network_namespace,
 			e.veth_host,
 			e.veth_namespace,
 			e.veth_subnet,
@@ -715,7 +714,6 @@ func (r *OpenVPNSQL) HealthyOverlayExitsInRegionRows(ctx context.Context, agentI
 		WHERE p.agent_id = $1
 		  AND r.region_code = $2
 		  AND e.is_active = true
-		  AND e.is_enabled = true
 		  AND e.health_status IN ('healthy', 'degraded')
 		  AND COALESCE(e.dns_only, false) = false
 		ORDER BY e.latency_ms ASC NULLS LAST
@@ -738,7 +736,7 @@ func (r *OpenVPNSQL) HealthyOverlayExitByCountryRow(ctx context.Context, agentID
 			e.latency_ms,
 			e.health_status,
 			e.provider_id,
-			e.namespace,
+			e.network_namespace,
 			e.veth_host,
 			e.veth_namespace,
 			e.veth_subnet,
@@ -748,7 +746,6 @@ func (r *OpenVPNSQL) HealthyOverlayExitByCountryRow(ctx context.Context, agentID
 		WHERE p.agent_id = $1
 		  AND e.country_code = $2
 		  AND e.is_active = true
-		  AND e.is_enabled = true
 		  AND e.health_status = 'healthy'
 		ORDER BY e.latency_ms ASC NULLS LAST
 		LIMIT 1
@@ -771,7 +768,7 @@ func (r *OpenVPNSQL) AllOverlayExitsForUIRows(ctx context.Context, agentID strin
 			e.latency_ms,
 			e.health_status,
 			e.provider_id,
-			e.namespace,
+			e.network_namespace,
 			e.veth_host,
 			e.veth_namespace,
 			e.veth_subnet,
@@ -942,7 +939,7 @@ func (r *OpenVPNSQL) CountEnabledInterfacesByAgent(ctx context.Context, agentID 
 	var n int
 	err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM openvpn_interfaces
-		WHERE agent_id = $1 AND is_enabled = true
+		WHERE agent_id = $1 AND status = 'active'
 	`, agentID).Scan(&n)
 	return n, err
 }
@@ -955,7 +952,7 @@ func (r *OpenVPNSQL) FirstEnabledInterfaceByAgentRow(ctx context.Context, agentI
 	return r.db.QueryRowContext(ctx, `
 		SELECT id, COALESCE(listen_port, 1194), COALESCE(protocol, 'udp')
 		FROM openvpn_interfaces
-		WHERE agent_id = $1 AND is_enabled = true
+		WHERE agent_id = $1 AND status = 'active'
 		ORDER BY id ASC LIMIT 1
 	`, agentID)
 }

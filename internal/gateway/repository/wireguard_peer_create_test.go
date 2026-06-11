@@ -57,6 +57,29 @@ func TestWireGuardSQL_InsertPeerBypassNetworkBasic(t *testing.T) {
 	}
 }
 
+// TestWireGuardSQL_InsertPeerBypassNetworkExcluded verifies the typed
+// bypass insert used by the create-peer excluded-networks path binds
+// network_type='excluded' and uses the (peer_id, network, network_type)
+// ON CONFLICT target (distinct from the bypass-only Basic variant).
+func TestWireGuardSQL_InsertPeerBypassNetworkExcluded(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectExec(`INSERT INTO peer_bypass_networks \(peer_id, network, enabled, priority, network_type\)\s+VALUES \(\$1, \$2, true, 100, \$3\)\s+ON CONFLICT \(peer_id, network, network_type\) WHERE peer_id IS NOT NULL DO NOTHING`).
+		WithArgs(7, "192.168.0.0/16", "excluded").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if err := NewWireGuardSQL(db).InsertPeerBypassNetwork(context.Background(), 7, "192.168.0.0/16", "excluded"); err != nil {
+		t.Fatalf("InsertPeerBypassNetwork: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}
+
 // TestWireGuardSQL_InsertPeerRoutingRuleOnCreate verifies the create-peer
 // routing-rule upsert binds the 5 values.
 func TestWireGuardSQL_InsertPeerRoutingRuleOnCreate(t *testing.T) {

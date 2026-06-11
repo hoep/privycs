@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.13 (2026-06-11) -- Current Release
+## v0.9.3.14 (2026-06-11) -- Current Release
+
+### Fixed: shielded WireGuard clients routed through an OpenVPN exit had no connectivity
+
+A shielded WireGuard client whose nearest geo-selected exit is an OpenVPN exit
+(cross-protocol routing) failed to come up. The OpenVPN-exit lookup queries
+referenced database columns that had been renamed in an earlier schema
+consolidation (`namespace` -> `network_namespace`, `is_enabled` -> `is_active`),
+so the lookup errored and the overlay routing was never established. The queries
+now use the current column names; the same drift also affected exit-health and
+interface-count queries, which are fixed too.
+
+### Changed: per-client network fields now match the interface role
+
+The network configuration offered for a peer/client now depends on its parent
+interface role:
+- Shielded clients (overlay-client interfaces) configure **Bypass** and
+  **Excluded** networks.
+- Routing / server / client interfaces configure **networks behind server** and
+  **networks behind peer**.
+Previously these were mixed -- shielded-client templates and dialogs were missing
+the Excluded-networks selector and wrongly offered "networks behind peer". Also,
+excluded networks were silently dropped when a peer was created (only bypass was
+persisted); they are now saved, and carried over correctly when a peer is created
+from a template.
+
+---
+
+## v0.9.3.13 (2026-06-11)
 
 ### Changed: code-quality tooling -- unhandled-error cleanup and a focused lint gate
 

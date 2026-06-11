@@ -128,8 +128,8 @@
                     />
                   </div>
 
-                  <!-- Networks (only for split tunnel) -->
-                  <div v-if="formData.tunnel_type === 'split'" class="space-y-6">
+                  <!-- Networks behind server / peer (routing, server, client roles — split tunnel only) -->
+                  <div v-if="formData.tunnel_type === 'split' && isRoutingLikeInterface" class="space-y-6">
                     <NetworkSelector
                       v-model:server-networks="formData.server_networks"
                       v-model:peer-networks="formData.peer_networks"
@@ -208,22 +208,18 @@
                     </div>
 
                     <!-- Bypass Networks -->
-                    <div>
-                      <AppTooltip text="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content.">
-                      <label class="block text-sm font-medium text-text mb-1">
-                        Bypass Networks
-                      </label>
-                      </AppTooltip>
-                      <p class="text-xs text-text-secondary mb-2">
-                        Networks that bypass the overlay/privacy tunnel and go directly to the ISP
-                      </p>
-                      <NetworkSelector
-                        v-model:server-networks="formData.bypass_networks"
-                        server-label=""
-                        server-help-text=""
-                        :show-peer-networks="false"
-                      />
-                    </div>
+                    <BypassNetworkSelector
+                      v-model="formData.bypass_networks"
+                      label="Bypass Networks"
+                      helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
+                    />
+
+                    <!-- Excluded Networks -->
+                    <ExcludedNetworkSelector
+                      v-model="formData.excluded_networks"
+                      label="Excluded Networks"
+                      helpText="Networks excluded from the VPN tunnel. Traffic for these networks uses the client's local gateway instead of the VPN."
+                    />
                   </div>
 
                   <!-- Description -->
@@ -298,6 +294,8 @@ import {
   ShieldCheckIcon
 } from '@heroicons/vue/24/outline'
 import NetworkSelector from './NetworkSelector.vue'
+import BypassNetworkSelector from './BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from './ExcludedNetworkSelector.vue'
 import ThemedSelect from '../ui/ThemedSelect.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { getInterfaces } from '../../services/interfacesApi'
@@ -353,6 +351,7 @@ const formData = ref({
   description: '',
   // Overlay client specific fields
   bypass_networks: '',
+  excluded_networks: '',
   routing_policy: 'geo_nearest',
   round_robin_region: 'europe',
   round_robin_interval: 300
@@ -371,6 +370,13 @@ const isOverlayClientInterface = computed(() => {
   if (!formData.value.interface_id) return false
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
   return iface?.interface_role === 'overlay_clients'
+})
+
+// Check if selected interface is a routing-like role (shows server/peer network fields)
+const isRoutingLikeInterface = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return ['routing', 'server', 'client'].includes(iface?.interface_role)
 })
 
 // Computed
@@ -441,6 +447,7 @@ const loadTemplateData = () => {
       description: props.template.description || '',
       // Overlay client specific fields
       bypass_networks: Array.isArray(props.template.bypass_networks) ? props.template.bypass_networks.join(',') : (props.template.bypass_networks || ''),
+      excluded_networks: Array.isArray(props.template.excluded_networks) ? props.template.excluded_networks.join(',') : (props.template.excluded_networks || ''),
       routing_policy: props.template.routing_policy || 'geo_nearest',
       round_robin_region: props.template.round_robin_region || 'europe',
       round_robin_interval: props.template.round_robin_interval || 300
@@ -459,6 +466,7 @@ const resetForm = () => {
     description: '',
     // Overlay client specific fields
     bypass_networks: '',
+    excluded_networks: '',
     routing_policy: 'geo_nearest',
     round_robin_region: 'europe',
     round_robin_interval: 300
@@ -475,12 +483,14 @@ const handleSubmit = async () => {
       ...formData.value,
       server_networks: formData.value.server_networks ? formData.value.server_networks.split(',').map(s => s.trim()).filter(s => s) : [],
       peer_networks: formData.value.peer_networks ? formData.value.peer_networks.split(',').map(s => s.trim()).filter(s => s) : [],
-      bypass_networks: formData.value.bypass_networks ? formData.value.bypass_networks.split(',').map(s => s.trim()).filter(s => s) : []
+      bypass_networks: formData.value.bypass_networks ? formData.value.bypass_networks.split(',').map(s => s.trim()).filter(s => s) : [],
+      excluded_networks: formData.value.excluded_networks ? formData.value.excluded_networks.split(',').map(s => s.trim()).filter(s => s) : []
     }
 
     // Only include overlay client fields if this is an overlay_clients interface
     if (!isOverlayClientInterface.value) {
       delete payload.bypass_networks
+      delete payload.excluded_networks
       delete payload.routing_policy
       delete payload.round_robin_region
       delete payload.round_robin_interval

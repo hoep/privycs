@@ -1570,7 +1570,7 @@ func (r *IPSecSQL) CountEnabledInterfacesByAgent(ctx context.Context, agentID st
 	var n int
 	err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM ipsec_interfaces
-		WHERE agent_id = $1 AND is_enabled = true
+		WHERE agent_id = $1 AND status = 'active'
 	`, agentID).Scan(&n)
 	return n, err
 }
@@ -1585,7 +1585,7 @@ func (r *IPSecSQL) FirstEnabledInterfaceByAgentRow(ctx context.Context, agentID 
 		       COALESCE(ike_proposals, 'aes256gcm16-sha384-ecp384'),
 		       COALESCE(esp_proposals, 'aes256gcm16-sha384')
 		FROM ipsec_interfaces
-		WHERE agent_id = $1 AND is_enabled = true
+		WHERE agent_id = $1 AND status = 'active'
 		ORDER BY id ASC LIMIT 1
 	`, agentID)
 }

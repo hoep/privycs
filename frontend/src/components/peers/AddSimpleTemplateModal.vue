@@ -187,11 +187,11 @@
                     </p>
                   </div>
 
-                  <!-- Server Networks (for split tunnel) -->
-                  <div v-if="formData.tunnel_type === 'split'">
+                  <!-- Server/Peer Networks (routing, server, client roles — split tunnel only) -->
+                  <div v-if="formData.tunnel_type === 'split' && isRoutingLikeInterface">
                     <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
                     <label class="block text-sm font-medium text-text">
-                      Push Routes <span class="text-xs text-text-tertiary">(Networks behind server)</span>
+                      Networks Behind Server <span class="text-xs text-text-tertiary">(Push Routes)</span>
                     </label>
                     </AppTooltip>
                     <div class="mt-1">
@@ -205,10 +205,20 @@
                     <p class="mt-1 text-xs text-text-tertiary">Networks accessible through this VPN tunnel</p>
                   </div>
 
-                  <!-- Excluded Networks (for full tunnel, non-overlay_providers) -->
+                  <!-- Bypass Networks (overlay_clients interfaces only) -->
+                  <BypassNetworkSelector
+                    v-if="isOverlayClientInterface"
+                    v-model="formData.bypass_networks"
+                    label="Bypass Networks"
+                    helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP."
+                  />
+
+                  <!-- Excluded Networks (overlay_clients interfaces only) -->
                   <ExcludedNetworkSelector
-                    v-if="formData.tunnel_type === 'full' && !isOverlayProviderInterface"
+                    v-if="isOverlayClientInterface"
                     v-model="formData.excluded_networks"
+                    label="Excluded Networks"
+                    helpText="Networks excluded from the VPN tunnel. Traffic for these networks uses the client's local gateway instead of the VPN."
                   />
 
                   <!-- Keepalive -->
@@ -289,6 +299,7 @@ import { getInterfaces } from '@/services/interfacesApi'
 import { createPeerTemplate } from '@/services/peerTemplatesApi'
 import { useToast } from '@/composables/useToast'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
+import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
@@ -324,6 +335,7 @@ const formData = ref({
   allowed_ips_pattern: '',
   server_networks: '',
   persistent_keepalive: 25,
+  bypass_networks: '',
   excluded_networks: ''
 })
 
@@ -338,6 +350,18 @@ const isOverlayProviderInterface = computed(() => {
   if (!formData.value.interface_id) return false
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
   return iface?.interface_role === 'overlay_providers'
+})
+
+const isOverlayClientInterface = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return iface?.interface_role === 'overlay_clients'
+})
+
+const isRoutingLikeInterface = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return ['routing', 'server', 'client'].includes(iface?.interface_role)
 })
 
 const keepaliveDescription = computed(() => {
@@ -370,6 +394,7 @@ const resetForm = () => {
     allowed_ips_pattern: '',
     server_networks: '',
     persistent_keepalive: 25,
+    bypass_networks: '',
     excluded_networks: ''
   }
   formError.value = ''
@@ -431,8 +456,14 @@ const saveTemplate = async () => {
       serverNetworksArray = parseNetworks(formData.value.allowed_ips_pattern)
     }
 
-    // Parse excluded networks
-    const excludedNetworksArray = parseNetworks(formData.value.excluded_networks)
+    // Parse excluded networks (only for overlay_clients)
+    const excludedNetworksArray = isOverlayClientInterface.value
+      ? parseNetworks(formData.value.excluded_networks)
+      : []
+
+    const bypassNetworksArray = isOverlayClientInterface.value
+      ? parseNetworks(formData.value.bypass_networks)
+      : []
 
     const templateData = {
       template_name: formData.value.template_name,
@@ -442,6 +473,7 @@ const saveTemplate = async () => {
       server_networks: serverNetworksArray,
       peer_networks: [] as string[],
       persistent_keepalive: formData.value.persistent_keepalive,
+      bypass_networks: bypassNetworksArray,
       excluded_networks: excludedNetworksArray
     }
 

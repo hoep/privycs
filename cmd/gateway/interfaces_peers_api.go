@@ -59,6 +59,7 @@ type AddPeerRequest struct {
 	OverlayAutostart    *bool  `json:"overlay_autostart,omitempty"` // Auto-start namespace on boot
 	// VPN Exit Networks fields (for overlay_clients interfaces)
 	BypassNetworks     string     `json:"bypass_networks,omitempty"`      // Comma-separated CIDRs to bypass VPN
+	ExcludedNetworks   string     `json:"excluded_networks,omitempty"`    // Comma-separated CIDRs excluded from the overlay (client-side exclude)
 	RoutingPolicy      string     `json:"routing_policy,omitempty"`       // manual, geo, lowest_latency, round_robin
 	RoundRobinRegion   string     `json:"round_robin_region,omitempty"`   // europe, americas, asia, oceania, africa, all
 	RoundRobinInterval int        `json:"round_robin_interval,omitempty"` // Interval in seconds for round_robin rotation
@@ -544,6 +545,25 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 			err := repository.NewWireGuardSQL(g.dbManager.GetDB()).InsertPeerBypassNetworkBasic(ctx, peerID, network)
 			if err != nil {
 				logger.Error("Failed to insert bypass network %s for peer %d: %v", network, peerID, err)
+			}
+		}
+	}
+
+	// Insert excluded networks ONLY for overlay_clients interfaces.
+	// excluded_networks share the peer_bypass_networks table with bypass
+	// networks, differentiated by network_type='excluded'. They represent
+	// client-side excluded CIDRs (kept OUT of the overlay tunnel), the
+	// counterpart to bypass networks (network_type='bypass').
+	if isOverlayClient && req.ExcludedNetworks != "" {
+		networks := strings.Split(req.ExcludedNetworks, ",")
+		for _, network := range networks {
+			network = strings.TrimSpace(network)
+			if network == "" {
+				continue
+			}
+			err := repository.NewWireGuardSQL(g.dbManager.GetDB()).InsertPeerBypassNetwork(ctx, peerID, network, "excluded")
+			if err != nil {
+				logger.Error("Failed to insert excluded network %s for peer %d: %v", network, peerID, err)
 			}
 		}
 	}

@@ -564,6 +564,14 @@
                     v-model="formData.bypass_networks"
                   />
 
+                  <!-- Excluded Networks (only for overlay_clients interfaces) -->
+                  <ExcludedNetworkSelector
+                    v-if="isOverlayClientInterface"
+                    v-model="formData.excluded_networks"
+                    label="Excluded Networks"
+                    helpText="Networks excluded from the VPN tunnel. Traffic for these networks uses the client's local gateway instead of the VPN."
+                  />
+
                   <!-- AmneziaWG per-peer Jc/Jmin/Jmax override (only for
                        AWG-enabled parent interface). Collapsed by default
                        so the form remains identical to pre-AWG for the
@@ -630,9 +638,10 @@ import { BoltIcon, ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationC
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import PeerObfuscationOverrideSection from '@/components/peers/PeerObfuscationOverrideSection.vue'
 import { apiRequest } from '@/config/api.js'
-import { addPeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
+import { addPeerBypassNetwork, addPeerExcludedNetwork } from '@/services/overlayClientRoutingApi.js'
 import { listPeerTemplates } from '@/services/peerTemplatesApi.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
@@ -686,6 +695,7 @@ const formData = ref({
   tunnel_type: 'full',
   server_networks: '',
   bypass_networks: '',
+  excluded_networks: '',
   expires_in_hours: 0, // 0 = permanent
   // VPN Exit Point fields (overlay_providers)
   endpoint: '',
@@ -987,6 +997,7 @@ const resetForm = () => {
     tunnel_type: 'full',
     server_networks: '',
     bypass_networks: '',
+    excluded_networks: '',
     expires_in_hours: 0,
     endpoint: '',
     provider_country_code: '',
@@ -1287,6 +1298,8 @@ const savePeer = async () => {
 
     // apiRequest returns parsed JSON directly (not a Response object)
     if (response && response.success !== false) {
+      const peerId = response?.id || response?.peer_id || response?.peer?.id
+
       // Save bypass networks for overlay_clients interfaces
       if (isOverlayClientInterface.value && formData.value.bypass_networks) {
         const bypassNetworks = formData.value.bypass_networks
@@ -1294,7 +1307,6 @@ const savePeer = async () => {
           .map((n: string) => n.trim())
           .filter((n: string) => n)
 
-        const peerId = response?.id || response?.peer_id || response?.peer?.id
         if (peerId && bypassNetworks.length > 0) {
           for (const network of bypassNetworks) {
             try {
@@ -1305,6 +1317,23 @@ const savePeer = async () => {
           }
         }
       }
+
+      // Save excluded networks for overlay_clients interfaces
+      if (isOverlayClientInterface.value && formData.value.excluded_networks && peerId) {
+        const excludedNetworks = formData.value.excluded_networks
+          .split(',')
+          .map((n: string) => n.trim())
+          .filter((n: string) => n)
+
+        for (const network of excludedNetworks) {
+          try {
+            await addPeerExcludedNetwork(peerId, network)
+          } catch (error) {
+            console.error('Failed to add excluded network:', network, error)
+          }
+        }
+      }
+
       emit('created')
     } else {
       formError.value = response?.error || response?.message || 'Failed to create peer'

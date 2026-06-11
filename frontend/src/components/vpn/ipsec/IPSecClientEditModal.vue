@@ -107,29 +107,32 @@
                   <p class="mt-1 text-xs text-text-secondary">Assign a specific client certificate for mobile profile generation.</p>
                 </div>
 
-                <!-- Network Selection -->
+                <!-- Network Selection (routing, server, client roles only) -->
                 <NetworkSelector
+                  v-if="isRoutingLike"
                   v-model:serverNetworks="formData.server_networks_string"
                   v-model:peerNetworks="formData.peer_networks_string"
-                  serverLabel="Server Networks (Networks Behind Server)"
+                  serverLabel="Networks Behind Server"
                   peerLabel="Networks Behind Peer"
                   serverHelpText="Networks this client can reach through the VPN tunnel. Leave empty for full tunnel."
                   peerHelpText="Networks reachable behind this client (for site-to-site routing)."
                 />
 
-                <!-- Bypass Networks (server-side overlay-namespace bypass) -->
-                <div class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-primary-50 dark:bg-primary-900/20">
-                  <BypassNetworkSelector v-model="formData.bypass_networks_string" />
-                </div>
+                <!-- Bypass Networks (overlay_clients only) -->
+                <BypassNetworkSelector
+                  v-if="isOverlayClient"
+                  v-model="formData.bypass_networks_string"
+                  label="Bypass Networks"
+                  helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP."
+                />
 
-                <!-- Excluded Networks (client-side: bypass VPN entirely) -->
-                <div class="p-4 rounded-lg border border-error-200 dark:border-error-700 bg-error-50 dark:bg-error-900/10">
-                  <ExcludedNetworkSelector
-                    v-model="formData.excluded_networks_string"
-                    label="Excluded Networks"
-                    helpText="Networks that bypass the VPN tunnel entirely. The client routes these via its local network instead of through the VPN."
-                  />
-                </div>
+                <!-- Excluded Networks (overlay_clients only) -->
+                <ExcludedNetworkSelector
+                  v-if="isOverlayClient"
+                  v-model="formData.excluded_networks_string"
+                  label="Excluded Networks"
+                  helpText="Networks that bypass the VPN tunnel entirely. The client routes these via its local network instead of through the VPN."
+                />
 
                 <!-- Actions -->
                 <div class="flex justify-end space-x-3 pt-4 border-t border-border">
@@ -158,7 +161,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { XMarkIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
@@ -179,7 +182,8 @@ import { useToast } from '@/composables/useToast'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
-  client: { type: Object, default: null }
+  client: { type: Object, default: null },
+  interfaceRole: { type: String, default: '' }
 })
 
 const emit = defineEmits(['close', 'updated'])
@@ -190,6 +194,16 @@ const saving = ref(false)
 const formError = ref('')
 const availableCerts = ref([])
 const originalData = ref(null) // Stores hydrated connection data for dirty-checking
+
+// Role-derived visibility flags. The interfaceRole prop is the authoritative
+// source; if absent, fall back to the role embedded on the client object
+// (present when coming from the unified connections view).
+const effectiveRole = computed(() => {
+  return props.interfaceRole || props.client?.interface_role || ''
+})
+
+const isOverlayClient = computed(() => effectiveRole.value === 'overlay_clients')
+const isRoutingLike = computed(() => ['routing', 'server', 'client'].includes(effectiveRole.value))
 
 const formData = ref({
   connection_name: '',

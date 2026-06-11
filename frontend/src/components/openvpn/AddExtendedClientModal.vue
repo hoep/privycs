@@ -367,12 +367,13 @@
                     helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
                   />
 
-                  <!-- Excluded Networks (for all client types) -->
+                  <!-- Excluded Networks (overlay_clients interfaces only) -->
                   <ExcludedNetworkSelector
+                    v-if="isOverlayClientInterface"
                     v-model="formData.excluded_networks"
                     :vpn-subnet="selectedInterfaceNetwork"
                     label="Excluded Networks"
-                    helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
+                    helpText="Networks routed via the client's local gateway, bypassing the VPN."
                   />
 
                   <!-- Push Routes with Calculator (for overlay_clients interfaces) -->

@@ -553,10 +553,12 @@
                     v-model="formData.bypass_networks"
                   />
 
-                  <!-- Excluded Networks (for full tunnel, non-overlay_providers interfaces) -->
+                  <!-- Excluded Networks (overlay_clients interfaces only) -->
                   <ExcludedNetworkSelector
-                    v-if="formData.tunnel_type === 'full' && !isOverlayProviderInterface"
+                    v-if="isOverlayClientInterface"
                     v-model="formData.excluded_networks"
+                    label="Excluded Networks"
+                    helpText="Networks excluded from the VPN tunnel. Traffic for these networks uses the client's local gateway instead of the VPN."
                   />
 
                   <!-- AmneziaWG per-peer Jc/Jmin/Jmax override (only for

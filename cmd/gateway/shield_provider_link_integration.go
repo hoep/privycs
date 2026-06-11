@@ -197,7 +197,6 @@ func (g *Gateway) selectOpenVPNExit(ctx context.Context, db *sql.DB, config Shie
 		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
 		WHERE p.id = $1
 		  AND e.is_active = true
-		  AND e.is_enabled = true
 		  AND e.health_status IN ('healthy', 'degraded')
 	`
 

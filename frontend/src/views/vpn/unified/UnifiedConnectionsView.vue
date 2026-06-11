@@ -2011,6 +2011,7 @@
     <IPSecClientEditModal
       :open="showIPSecEditModal"
       :client="editingConnection"
+      :interface-role="editingInterfaceRole"
       @close="closeEditModal"
       @updated="handleEditSuccess"
     />
