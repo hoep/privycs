@@ -4,7 +4,18 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.25 (2026-06-11) -- Current Release
+## v0.9.3.26 (2026-06-11) -- Current Release
+
+### Changed: wider site-to-site dialogs; keepalive/MTU as Headless-UI listboxes
+
+The create-link wizard and the edit-link modal are widened (`max-w-4xl`) so the
+per-site network selectors have room. In the edit modal the Persistent Keepalive
+and MTU number inputs are replaced with `AppListbox` (Headless-UI) dropdowns with
+sensible presets (keepalive 0/15/25/60s; MTU 1420/1380/1280/1500).
+
+---
+
+## v0.9.3.25 (2026-06-11)
 
 ### Added: actionable "Install kernel module" button on the VPN-software cards
 

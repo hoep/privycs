@@ -116,7 +116,7 @@
     <div v-if="showEditModal" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-screen items-center justify-center p-4">
         <div class="fixed inset-0 bg-overlay" @click="closeEdit"></div>
-        <div class="relative card rounded-xl shadow-xl w-full max-w-2xl">
+        <div class="relative card rounded-xl shadow-xl w-full max-w-4xl">
           <!-- Modal Header -->
           <div class="px-6 py-4 border-b border-border flex items-center justify-between">
             <div class="flex items-center space-x-3">
@@ -268,16 +268,30 @@
             <!-- Advanced Options -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-medium text-text-secondary mb-1">Persistent Keepalive (seconds)</label>
-                <input v-model.number="editForm.persistent_keepalive" type="number" min="0" max="65535"
-                  placeholder="25"
-                  class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+                <label class="block text-xs font-medium text-text-secondary mb-1">Persistent Keepalive</label>
+                <AppListbox
+                  v-model="editForm.persistent_keepalive"
+                  :options="[
+                    { value: 0, label: 'Off (0s)' },
+                    { value: 15, label: '15 seconds' },
+                    { value: 25, label: '25 seconds (default)' },
+                    { value: 60, label: '60 seconds' },
+                  ]"
+                  placeholder="25 seconds (default)"
+                />
               </div>
               <div>
                 <label class="block text-xs font-medium text-text-secondary mb-1">MTU</label>
-                <input v-model.number="editForm.mtu" type="number" min="576" max="9000"
-                  placeholder="1420"
-                  class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+                <AppListbox
+                  v-model="editForm.mtu"
+                  :options="[
+                    { value: 1420, label: '1420 (WireGuard default)' },
+                    { value: 1380, label: '1380' },
+                    { value: 1280, label: '1280 (IPv6-safe)' },
+                    { value: 1500, label: '1500' },
+                  ]"
+                  placeholder="1420 (WireGuard default)"
+                />
               </div>
             </div>
 
@@ -338,6 +352,7 @@ import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import { listLinks, deleteLink, updateLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import { useToast } from '@/composables/useToast'
 
 const emit = defineEmits(['count-updated'])
