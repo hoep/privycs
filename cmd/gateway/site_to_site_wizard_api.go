@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -13,6 +14,12 @@ import (
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// s2sTransitPool is the reserved /16 from which a dedicated transit /30 is
+// carved for each site-to-site link. A routing WireGuard interface must use a
+// transit tunnel IP (not the LAN subnet) as its Address; otherwise the
+// interface claims the LAN and traffic never enters the tunnel.
+const s2sTransitPool = "10.255.0.0/16"
 
 // SiteToSiteWizardHandler handles quick site-to-site link creation
 type SiteToSiteWizardHandler struct {
@@ -24,11 +31,94 @@ func NewSiteToSiteWizardHandler(gateway *Gateway) *SiteToSiteWizardHandler {
 	return &SiteToSiteWizardHandler{gateway: gateway}
 }
 
+// allocateTransitSubnet returns the first unused /30 inside s2sTransitPool.
+// Each site-to-site link gets a dedicated /30 transit tunnel (A = base+1,
+// B = base+2). The used set is read from non-deleted links.
+func (h *SiteToSiteWizardHandler) allocateTransitSubnet(ctx context.Context) (string, error) {
+	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
+	rows, err := s2s.ListUsedTransitSubnetsRows(ctx)
+	if err != nil {
+		return "", fmt.Errorf("failed to read used transit subnets: %w", err)
+	}
+	defer rows.Close()
+
+	used := make(map[string]bool)
+	for rows.Next() {
+		var subnet string
+		if err := rows.Scan(&subnet); err == nil {
+			subnet = strings.TrimSpace(subnet)
+			if subnet != "" {
+				// Normalize to canonical /30 prefix string for set membership.
+				if p, perr := netip.ParsePrefix(subnet); perr == nil {
+					used[p.Masked().String()] = true
+				} else {
+					used[subnet] = true
+				}
+			}
+		}
+	}
+
+	pool, err := netip.ParsePrefix(s2sTransitPool)
+	if err != nil {
+		return "", fmt.Errorf("invalid transit pool %q: %w", s2sTransitPool, err)
+	}
+	pool = pool.Masked()
+	base := pool.Addr() // 10.255.0.0
+
+	// Iterate /30 blocks: last octet steps of 4, rolling into the third octet.
+	// 10.255.0.0/30, 10.255.0.4/30, ..., 10.255.0.252/30, 10.255.1.0/30, ...
+	addr := base
+	for pool.Contains(addr) {
+		candidate := netip.PrefixFrom(addr, 30).Masked()
+		if !used[candidate.String()] {
+			return candidate.String(), nil
+		}
+		// Advance by 4 addresses (one /30 block).
+		next := addr
+		for i := 0; i < 4; i++ {
+			next = next.Next()
+		}
+		if !next.IsValid() {
+			break
+		}
+		addr = next
+	}
+
+	return "", fmt.Errorf("transit pool %s exhausted", s2sTransitPool)
+}
+
+// validateSubnetsDisjoint rejects two CIDRs that overlap. Two prefixes overlap
+// iff one contains the other's network address (equivalently, the shorter
+// prefix contains the longer one's base). This catches exact equality,
+// containment (e.g. 10.0.0.0/16 vs 10.0.1.0/24) and partial intersection.
+func validateSubnetsDisjoint(aCIDR, bCIDR string) error {
+	aPrefix, err := netip.ParsePrefix(strings.TrimSpace(aCIDR))
+	if err != nil {
+		return fmt.Errorf("invalid site A subnet %q: %v", aCIDR, err)
+	}
+	bPrefix, err := netip.ParsePrefix(strings.TrimSpace(bCIDR))
+	if err != nil {
+		return fmt.Errorf("invalid site B subnet %q: %v", bCIDR, err)
+	}
+	aPrefix = aPrefix.Masked()
+	bPrefix = bPrefix.Masked()
+	// Address families must match for a meaningful overlap comparison; mixed
+	// families (v4 vs v6) are inherently disjoint.
+	if aPrefix.Addr().Is4() != bPrefix.Addr().Is4() {
+		return nil
+	}
+	if aPrefix.Contains(bPrefix.Addr()) || bPrefix.Contains(aPrefix.Addr()) {
+		return fmt.Errorf("site A subnet %s and site B subnet %s overlap; they must be disjoint", aPrefix.String(), bPrefix.String())
+	}
+	return nil
+}
+
 // RegisterSiteToSiteRoutes registers all site-to-site wizard routes
 func (h *SiteToSiteWizardHandler) RegisterSiteToSiteRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	router.Handle("/api/v1/site-to-site/quick-link", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleCreateQuickLink))).Methods("POST")
 	router.Handle("/api/v1/site-to-site/links", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListLinks))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetLink))).Methods("GET")
+	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleUpdateLink))).Methods("PUT")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeleteLink))).Methods("DELETE")
 	router.Handle("/api/v1/site-to-site/available-agents", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleAvailableAgents))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/suggest-subnet", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSuggestSubnet))).Methods("GET")
@@ -84,8 +174,8 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 		h.sendError(w, http.StatusBadRequest, "Both subnets are required")
 		return
 	}
-	if req.SiteA.Subnet == req.SiteB.Subnet {
-		h.sendError(w, http.StatusBadRequest, "Subnets must not overlap")
+	if err := validateSubnetsDisjoint(req.SiteA.Subnet, req.SiteB.Subnet); err != nil {
+		h.sendError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if req.LinkName == "" {
@@ -170,83 +260,225 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		return
 	}
 
-	// Step 4: Build AllowedIPs for each side
-	allowedIPsForA := req.SiteB.Subnet // Site A routes Site B's subnet through the tunnel
-	if len(req.SiteB.LANNetworks) > 0 {
-		allowedIPsForA += "," + strings.Join(req.SiteB.LANNetworks, ",")
-	}
-	allowedIPsForB := req.SiteA.Subnet
-	if len(req.SiteA.LANNetworks) > 0 {
-		allowedIPsForB += "," + strings.Join(req.SiteA.LANNetworks, ",")
-	}
-
-	// Step 5: Create Interface A config and deploy
-	configA := InterfaceCreateRequest{
-		AgentID:       req.SiteA.AgentID,
-		InterfaceName: ifaceName,
-		InterfaceType: "wireguard",
-		InterfaceRole: "routing",
-		InterfaceMode: "server",
-		ListenPort:    portA,
-		PrivateKey:    privKeyA,
-		PublicKey:     pubKeyA,
-		Address:       []string{req.SiteA.Subnet},
-		MTU:           req.MTU,
-		Autostart:     true,
-		Description:   fmt.Sprintf("Site-to-Site: %s", req.LinkName),
-	}
-
-	ifaceIDA, err := h.deployInterface(ctx, agentA, configA)
+	// Step 3b: Allocate a dedicated transit /30 for this link. A routing
+	// interface must use a transit tunnel IP as its Address, NOT the LAN
+	// subnet, otherwise the interface claims the LAN and traffic never enters
+	// the tunnel. A = base+1, B = base+2.
+	transit, err := h.allocateTransitSubnet(ctx)
 	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to deploy interface on Site A: %v", err))
+		updateStatus("error", fmt.Sprintf("Failed to allocate transit subnet: %v", err))
+		return
+	}
+	transitPrefix, err := netip.ParsePrefix(transit)
+	if err != nil {
+		updateStatus("error", fmt.Sprintf("Invalid transit subnet %q: %v", transit, err))
+		return
+	}
+	transitBase := transitPrefix.Masked().Addr() // e.g. 10.255.0.0
+	transitA := transitBase.Next()               // base+1 -> 10.255.0.1
+	transitB := transitA.Next()                  // base+2 -> 10.255.0.2
+	transitAIP := transitA.String() + "/32"
+	transitBIP := transitB.String() + "/32"
+
+	// Step 4: Deploy Site A's interface + peer (Site B as peer). The per-side
+	// deploy logic is shared with handleUpdateLink via deployLinkSide.
+	ifaceIDA, err := h.deployLinkSide(ctx, linkSideParams{
+		localAgent:      agentA,
+		localAgentID:    req.SiteA.AgentID,
+		ifaceName:       ifaceName,
+		listenPort:      portA,
+		localPrivKey:    privKeyA,
+		localPubKey:     pubKeyA,
+		localTransitIP:  transitAIP,
+		mtu:             req.MTU,
+		linkName:        req.LinkName,
+		peerPubKey:      pubKeyB,
+		peerEndpoint:    fmt.Sprintf("%s:%d", endpointB, portB),
+		peerTransitIP:   transitBIP,
+		peerSubnet:      req.SiteB.Subnet,
+		peerLANNetworks: req.SiteB.LANNetworks,
+		keepalive:       req.PersistentKeepalive,
+	})
+	if err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to deploy Site A: %v", err))
 		return
 	}
 
-	// Step 6: Create Interface B config and deploy
-	configB := InterfaceCreateRequest{
-		AgentID:       req.SiteB.AgentID,
-		InterfaceName: ifaceName,
-		InterfaceType: "wireguard",
-		InterfaceRole: "routing",
-		InterfaceMode: "server",
-		ListenPort:    portB,
-		PrivateKey:    privKeyB,
-		PublicKey:     pubKeyB,
-		Address:       []string{req.SiteB.Subnet},
-		MTU:           req.MTU,
-		Autostart:     true,
-		Description:   fmt.Sprintf("Site-to-Site: %s", req.LinkName),
-	}
-
-	ifaceIDB, err := h.deployInterface(ctx, agentB, configB)
+	// Step 5: Deploy Site B's interface + peer (Site A as peer).
+	ifaceIDB, err := h.deployLinkSide(ctx, linkSideParams{
+		localAgent:      agentB,
+		localAgentID:    req.SiteB.AgentID,
+		ifaceName:       ifaceName,
+		listenPort:      portB,
+		localPrivKey:    privKeyB,
+		localPubKey:     pubKeyB,
+		localTransitIP:  transitBIP,
+		mtu:             req.MTU,
+		linkName:        req.LinkName,
+		peerPubKey:      pubKeyA,
+		peerEndpoint:    fmt.Sprintf("%s:%d", endpointA, portA),
+		peerTransitIP:   transitAIP,
+		peerSubnet:      req.SiteA.Subnet,
+		peerLANNetworks: req.SiteA.LANNetworks,
+		keepalive:       req.PersistentKeepalive,
+	})
 	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to deploy interface on Site B: %v", err))
+		updateStatus("error", fmt.Sprintf("Failed to deploy Site B: %v", err))
 		return
 	}
 
-	// Update link with interface IDs
+	// Update link with interface IDs and transit
 	_ = s2s.UpdateLinkInterfaceIDs(ctx, ifaceIDA, ifaceIDB, linkID)
+	_ = s2s.UpdateLinkTransit(ctx, transit, linkID)
 
-	// Step 7: Add peers (bidirectional)
-	// Add Site B as peer on Site A's interface
-	err = h.addPeerOnAgent(agentA, ifaceName, pubKeyB, fmt.Sprintf("%s:%d", endpointB, portB), allowedIPsForA, req.PersistentKeepalive, ifaceIDA)
-	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to add peer on Site A: %v", err))
-		return
+	// Step 6: Finalize status from an actual handshake observation (not a blind
+	// sleep). Both peers were added successfully above.
+	h.finalizeLinkStatus(ctx, linkID, ifaceIDA, pubKeyB, ifaceIDB, pubKeyA)
+
+	// Step 7: Broadcast the updated active-link count to the frontend.
+	h.broadcastS2SCount(ctx)
+
+	logger.Info("[S2S Wizard] Link %s deployed: %s <-> %s", req.LinkName, req.SiteA.AgentID, req.SiteB.AgentID)
+}
+
+// linkSideParams carries everything needed to (re)deploy ONE side of a
+// site-to-site link: the local routing interface plus the single remote peer.
+type linkSideParams struct {
+	localAgent     *AgentConnection
+	localAgentID   string
+	ifaceName      string
+	listenPort     int
+	localPrivKey   string
+	localPubKey    string
+	localTransitIP string // this side's transit /32 (interface Address)
+	mtu            int
+	linkName       string
+
+	peerPubKey      string
+	peerEndpoint    string
+	peerTransitIP   string // remote side's transit /32 (prepended to AllowedIPs)
+	peerSubnet      string
+	peerLANNetworks []string
+	keepalive       int
+}
+
+// deployLinkSide deploys one side of a site-to-site link: it pushes the routing
+// interface config (Address = this side's transit /32) and (re)applies the
+// single remote peer's AllowedIPs (peer-transit/32 + peer subnet + peer LANs).
+// Both deployInterface and addPeerOnAgent are idempotent, so this is safe to
+// re-run on edit. Returns the local interface DB id.
+func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSideParams) (int, error) {
+	// Build AllowedIPs: PREPEND the peer's transit /32 so the tunnel link IP is
+	// routed, then the peer's LAN subnet (+ any extra LAN networks).
+	allowedIPs := p.peerTransitIP + "," + p.peerSubnet
+	if len(p.peerLANNetworks) > 0 {
+		allowedIPs += "," + strings.Join(p.peerLANNetworks, ",")
 	}
 
-	// Add Site A as peer on Site B's interface
-	err = h.addPeerOnAgent(agentB, ifaceName, pubKeyA, fmt.Sprintf("%s:%d", endpointA, portA), allowedIPsForB, req.PersistentKeepalive, ifaceIDB)
-	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to add peer on Site B: %v", err))
-		return
+	config := InterfaceCreateRequest{
+		AgentID:       p.localAgentID,
+		InterfaceName: p.ifaceName,
+		InterfaceType: "wireguard",
+		InterfaceRole: "routing",
+		InterfaceMode: "server",
+		ListenPort:    p.listenPort,
+		PrivateKey:    p.localPrivKey,
+		PublicKey:     p.localPubKey,
+		Address:       []string{p.localTransitIP},
+		MTU:           p.mtu,
+		Autostart:     true,
+		Description:   fmt.Sprintf("Site-to-Site: %s", p.linkName),
 	}
 
-	// Step 8: Wait for handshake
-	time.Sleep(5 * time.Second)
-	updateStatus("connected", "")
+	ifaceID, err := h.deployInterface(ctx, p.localAgent, config)
+	if err != nil {
+		return 0, fmt.Errorf("interface deploy failed: %w", err)
+	}
 
-	logger.Info("[S2S Wizard] Link %s deployed successfully: %s <-> %s", req.LinkName, req.SiteA.AgentID, req.SiteB.AgentID)
+	if err := h.addPeerOnAgent(p.localAgent, p.ifaceName, p.peerPubKey, p.peerEndpoint, allowedIPs, p.keepalive, ifaceID); err != nil {
+		return 0, fmt.Errorf("peer apply failed: %w", err)
+	}
+
+	return ifaceID, nil
+}
+
+// finalizeLinkStatus sets the link status based on an ACTUAL WireGuard
+// handshake observation rather than a blind sleep.
+//
+// The gateway has no on-demand "wg show" command to an agent; agents stream
+// peer metrics (latest handshake) over the WebSocket every ~5-30s, and the
+// metrics writer updates wireguard_peers.last_handshake / is_connected. We poll
+// that table for up to ~15s. If a recent handshake (within s2sHandshakeWindow)
+// is observed on EITHER side, the tunnel is up -> "connected". Otherwise we do
+// NOT claim a false "connected": the peers were added successfully, so we leave
+// the link in "deploying" with an explanatory note. A later metrics cycle plus
+// the standard peer-status pipeline reflects the eventual handshake; an edit or
+// re-deploy will re-run this check.
+func (h *SiteToSiteWizardHandler) finalizeLinkStatus(ctx context.Context, linkID string, ifaceIDA int, peerPubKeyA string, ifaceIDB int, peerPubKeyB string) {
+	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
+
+	const (
+		s2sHandshakeWindow = 3 * time.Minute // a handshake newer than this == live
+		pollTimeout        = 15 * time.Second
+		pollInterval       = 2 * time.Second
+	)
+
+	deadline := time.Now().Add(pollTimeout)
+	for {
+		if h.peerHandshakeRecent(ctx, s2s, ifaceIDA, peerPubKeyA, s2sHandshakeWindow) ||
+			h.peerHandshakeRecent(ctx, s2s, ifaceIDB, peerPubKeyB, s2sHandshakeWindow) {
+			_ = s2s.UpdateLinkStatus(ctx, "connected", "", linkID)
+			return
+		}
+		if time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(pollInterval)
+	}
+
+	// No handshake observed within the poll window. Peers were applied
+	// successfully; the tunnel may simply not have completed its first
+	// handshake yet (or metrics have not been reported). Do NOT report a false
+	// "connected".
+	_ = s2s.UpdateLinkStatus(ctx, "deploying",
+		"Interfaces and peers deployed; awaiting first WireGuard handshake", linkID)
+}
+
+// peerHandshakeRecent reports whether the given peer (interface_id + public_key)
+// currently shows a handshake newer than window in wireguard_peers.
+func (h *SiteToSiteWizardHandler) peerHandshakeRecent(ctx context.Context, s2s *repository.SiteToSiteSQL, interfaceID int, pubKey string, window time.Duration) bool {
+	if interfaceID == 0 || pubKey == "" {
+		return false
+	}
+	var isConnected bool
+	var lastHandshake sql.NullTime
+	if err := s2s.GetPeerHandshakeRow(ctx, interfaceID, pubKey).Scan(&isConnected, &lastHandshake); err != nil {
+		return false
+	}
+	if isConnected {
+		return true
+	}
+	if lastHandshake.Valid && time.Since(lastHandshake.Time) <= window {
+		return true
+	}
+	return false
+}
+
+// broadcastS2SCount pushes the current active (non-deleted) site-to-site link
+// count to all connected frontend clients via the shared frontend hub.
+func (h *SiteToSiteWizardHandler) broadcastS2SCount(ctx context.Context) {
+	count, err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).CountActiveLinks(ctx)
+	if err != nil {
+		logger.Info("[S2S Wizard] Warning: failed to count active links for broadcast: %v", err)
+		return
+	}
+	h.gateway.BroadcastToFrontendClients(map[string]interface{}{
+		"type": "site_to_site_count",
+		"data": map[string]interface{}{
+			"count":     count,
+			"timestamp": time.Now().Unix(),
+		},
+	})
 }
 
 // --- Helper Functions ---
@@ -462,7 +694,8 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 	var links []map[string]interface{}
 	for rows.Next() {
 		var id, linkName, aAgent, aSubnet, aLAN, bAgent, bSubnet, bLAN, status, errMsg, createdAt, aHost, bHost string
-		if err := rows.Scan(&id, &linkName, &aAgent, &aSubnet, &aLAN, &bAgent, &bSubnet, &bLAN, &status, &errMsg, &createdAt, &aHost, &bHost); err != nil {
+		var transitSubnet sql.NullString
+		if err := rows.Scan(&id, &linkName, &aAgent, &aSubnet, &aLAN, &bAgent, &bSubnet, &bLAN, &status, &errMsg, &createdAt, &aHost, &bHost, &transitSubnet); err != nil {
 			continue
 		}
 		links = append(links, map[string]interface{}{
@@ -474,6 +707,7 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 			"site_b_agent_id": bAgent,
 			"site_b_hostname": bHost,
 			"site_b_subnet":   bSubnet,
+			"transit_subnet":  transitSubnet.String,
 			"status":          status,
 			"error_message":   errMsg,
 			"created_at":      createdAt,
@@ -496,8 +730,9 @@ func (h *SiteToSiteWizardHandler) handleGetLink(w http.ResponseWriter, r *http.R
 
 	var linkName, aAgent, aSubnet, bAgent, bSubnet, status, errMsg, createdAt string
 	var aIfaceID, bIfaceID sql.NullInt64
+	var transitSubnet sql.NullString
 	err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).GetLinkRow(r.Context(), linkID).Scan(
-		&linkName, &aAgent, &aSubnet, &aIfaceID, &bAgent, &bSubnet, &bIfaceID, &status, &errMsg, &createdAt)
+		&linkName, &aAgent, &aSubnet, &aIfaceID, &bAgent, &bSubnet, &bIfaceID, &status, &errMsg, &createdAt, &transitSubnet)
 	if err == sql.ErrNoRows {
 		h.sendError(w, http.StatusNotFound, "Link not found")
 		return
@@ -518,11 +753,204 @@ func (h *SiteToSiteWizardHandler) handleGetLink(w http.ResponseWriter, r *http.R
 			"site_b_agent_id":     bAgent,
 			"site_b_subnet":       bSubnet,
 			"site_b_interface_id": bIfaceID.Int64,
+			"transit_subnet":      transitSubnet.String,
 			"status":              status,
 			"error_message":       errMsg,
 			"created_at":          createdAt,
 		},
 	})
+}
+
+// --- Update / Edit Link ---
+
+// handleUpdateLink re-deploys an existing site-to-site link with edited subnets,
+// LAN networks and/or link name. The transit /30 is NOT reallocated: the stored
+// transit_subnet is re-used so the tunnel link IPs stay stable. The interface
+// name also stays as originally created (a rename is out of scope); only the
+// interface config and peer AllowedIPs are updated.
+func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *http.Request) {
+	linkID := mux.Vars(r)["id"]
+	ctx := r.Context()
+
+	var req quickLinkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
+		return
+	}
+
+	if req.SiteA.Subnet == "" || req.SiteB.Subnet == "" {
+		h.sendError(w, http.StatusBadRequest, "Both subnets are required")
+		return
+	}
+	if err := validateSubnetsDisjoint(req.SiteA.Subnet, req.SiteB.Subnet); err != nil {
+		h.sendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if req.PersistentKeepalive <= 0 {
+		req.PersistentKeepalive = 25
+	}
+	if req.MTU <= 0 {
+		req.MTU = 1420
+	}
+
+	db := h.gateway.connectionPool.GetDB()
+	s2s := repository.NewSiteToSiteSQL(db)
+
+	// Load existing link context: agents, interface IDs, original name, transit.
+	var aAgent, bAgent, origLinkName, transitSubnet string
+	var aIfaceID, bIfaceID sql.NullInt64
+	err := s2s.GetLinkEditContextRow(ctx, linkID).Scan(
+		&aAgent, &aIfaceID, &bAgent, &bIfaceID, &origLinkName, &transitSubnet)
+	if err == sql.ErrNoRows {
+		h.sendError(w, http.StatusNotFound, "Link not found")
+		return
+	}
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to load link: "+err.Error())
+		return
+	}
+
+	if req.LinkName == "" {
+		req.LinkName = origLinkName
+	}
+
+	// Re-use the ORIGINAL interface name (no rename on edit).
+	ifaceName := sanitizeInterfaceName(origLinkName)
+
+	// Derive the existing transit /32s from the stored transit /30 (A=base+1,
+	// B=base+2). Do NOT reallocate.
+	if transitSubnet == "" {
+		h.sendError(w, http.StatusBadRequest, "Link has no stored transit subnet; cannot edit (re-create the link)")
+		return
+	}
+	transitPrefix, err := netip.ParsePrefix(transitSubnet)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, fmt.Sprintf("Invalid stored transit subnet %q: %v", transitSubnet, err))
+		return
+	}
+	transitBase := transitPrefix.Masked().Addr()
+	transitA := transitBase.Next()
+	transitB := transitA.Next()
+	transitAIP := transitA.String() + "/32"
+	transitBIP := transitB.String() + "/32"
+
+	// Both agents must be connected.
+	h.gateway.agentsMutex.RLock()
+	agentA, existsA := h.gateway.agents[aAgent]
+	agentB, existsB := h.gateway.agents[bAgent]
+	h.gateway.agentsMutex.RUnlock()
+	if !existsA || agentA == nil {
+		h.sendError(w, http.StatusBadRequest, "Site A agent not connected: "+aAgent)
+		return
+	}
+	if !existsB || agentB == nil {
+		h.sendError(w, http.StatusBadRequest, "Site B agent not connected: "+bAgent)
+		return
+	}
+	if !aIfaceID.Valid || !bIfaceID.Valid {
+		h.sendError(w, http.StatusBadRequest, "Link interfaces not fully deployed; cannot edit (re-create the link)")
+		return
+	}
+
+	// Re-deploy asynchronously (peers only -- existing keys/ports preserved) and
+	// return the updated link immediately.
+	go h.redeployLink(linkID, ifaceName, aAgent, bAgent, agentA, agentB, transitAIP, transitBIP, int(aIfaceID.Int64), int(bIfaceID.Int64), req)
+
+	// Persist the edited values immediately so a follow-up GET reflects them.
+	if err := s2s.UpdateLinkFields(ctx, linkID, req.LinkName,
+		req.SiteA.Subnet, strings.Join(req.SiteA.LANNetworks, ","),
+		req.SiteB.Subnet, strings.Join(req.SiteB.LANNetworks, ",")); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to persist link fields: "+err.Error())
+		return
+	}
+
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "Site-to-site link update started",
+		"link": map[string]interface{}{
+			"id":                  linkID,
+			"link_name":           req.LinkName,
+			"site_a_agent_id":     aAgent,
+			"site_a_subnet":       req.SiteA.Subnet,
+			"site_a_lan_networks": req.SiteA.LANNetworks,
+			"site_a_interface_id": aIfaceID.Int64,
+			"site_b_agent_id":     bAgent,
+			"site_b_subnet":       req.SiteB.Subnet,
+			"site_b_lan_networks": req.SiteB.LANNetworks,
+			"site_b_interface_id": bIfaceID.Int64,
+			"transit_subnet":      transitSubnet,
+			"status":              "deploying",
+		},
+	})
+}
+
+// loadInterfacePeerInfo returns a WireGuard interface's own public key and
+// listen port -- used on edit to re-apply the peer on the OTHER side without
+// re-deploying the interface or regenerating keys.
+func (h *SiteToSiteWizardHandler) loadInterfacePeerInfo(ctx context.Context, interfaceID int) (string, int, error) {
+	var pubKey string
+	var port int
+	err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).
+		GetInterfacePeerInfoRow(ctx, interfaceID).Scan(&pubKey, &port)
+	return pubKey, port, err
+}
+
+// redeployLink re-applies ONLY the two peers for an edited link (the routed
+// subnets/LANs changed). The interfaces -- transit Address, keys, listen port,
+// PostUp -- are unchanged, so we reuse the EXISTING interface public keys and
+// ports rather than regenerating keys (which would orphan the old peers).
+func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAgentID string, agentA, agentB *AgentConnection, transitAIP, transitBIP string, ifaceIDA, ifaceIDB int, req quickLinkRequest) {
+	ctx := context.Background()
+	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
+	updateStatus := func(status, errMsg string) { _ = s2s.UpdateLinkStatus(ctx, status, errMsg, linkID) }
+
+	updateStatus("deploying", "")
+
+	// Existing interface identities (public key + listen port) -- not regenerated.
+	pubKeyA, portA, err := h.loadInterfacePeerInfo(ctx, ifaceIDA)
+	if err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to load Site A interface: %v", err))
+		return
+	}
+	pubKeyB, portB, err := h.loadInterfacePeerInfo(ctx, ifaceIDB)
+	if err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to load Site B interface: %v", err))
+		return
+	}
+
+	endpointA := h.detectEndpoint(aAgentID)
+	endpointB := h.detectEndpoint(bAgentID)
+	if endpointA == "" || endpointB == "" {
+		updateStatus("error", "Failed to detect public IP for one or both agents")
+		return
+	}
+
+	// AllowedIPs: peer transit /32 + the (edited) subnet + LANs.
+	allowedIPsForA := transitBIP + "," + req.SiteB.Subnet
+	if len(req.SiteB.LANNetworks) > 0 {
+		allowedIPsForA += "," + strings.Join(req.SiteB.LANNetworks, ",")
+	}
+	allowedIPsForB := transitAIP + "," + req.SiteA.Subnet
+	if len(req.SiteA.LANNetworks) > 0 {
+		allowedIPsForB += "," + strings.Join(req.SiteA.LANNetworks, ",")
+	}
+
+	// Re-apply the peers (add_wireguard_peer upserts by public key -> updates the
+	// existing peer's AllowedIPs in place, no orphan).
+	if err := h.addPeerOnAgent(agentA, ifaceName, pubKeyB, fmt.Sprintf("%s:%d", endpointB, portB), allowedIPsForA, req.PersistentKeepalive, ifaceIDA); err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to update Site A peer: %v", err))
+		return
+	}
+	if err := h.addPeerOnAgent(agentB, ifaceName, pubKeyA, fmt.Sprintf("%s:%d", endpointA, portA), allowedIPsForB, req.PersistentKeepalive, ifaceIDB); err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to update Site B peer: %v", err))
+		return
+	}
+
+	// Finalize from an actual handshake observation + broadcast updated count.
+	h.finalizeLinkStatus(ctx, linkID, ifaceIDA, pubKeyB, ifaceIDB, pubKeyA)
+	h.broadcastS2SCount(ctx)
+
+	logger.Info("[S2S Wizard] Link %s re-deployed (edit, peers only): %s <-> %s", req.LinkName, aAgentID, bAgentID)
 }
 
 // --- Delete Link ---
@@ -574,6 +1002,9 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 
 	// Mark link as deleted
 	_ = repository.NewSiteToSiteSQL(db).MarkLinkDeleted(r.Context(), linkID)
+
+	// Broadcast the updated active-link count to the frontend.
+	h.broadcastS2SCount(r.Context())
 
 	logger.Info("[S2S Wizard] Link %s deleted", linkID)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{

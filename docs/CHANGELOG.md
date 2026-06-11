@@ -4,7 +4,31 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.16 (2026-06-11) -- Current Release
+## v0.9.3.17 (2026-06-11) -- Current Release
+
+### Added: site-to-site links are now functional, editable, with a live sidebar badge
+
+The site-to-site quick-link wizard previously generated broken WireGuard configs
+(it used each site's LAN subnet as the interface address, so traffic never
+entered the tunnel) and offered no way to edit a link. Now:
+
+- Each link gets a dedicated /30 transit subnet (from a reserved pool); the two
+  interfaces use proper tunnel IPs (/32) and the peers route the transit IP plus
+  each site's subnet/LANs, so the tunnel actually carries LAN-to-LAN traffic. The
+  routing PostUp (IP forwarding) was already correct.
+- Links can be edited (`PUT /api/v1/site-to-site/links/{id}`): changing the routed
+  subnets/LANs re-applies only the peers and preserves the existing interface keys
+  and ports, so there is no key churn and no orphaned peers.
+- Subnet overlap is validated with a real CIDR check; link status is finalized
+  from an actual WireGuard handshake observation instead of a blind timer.
+- The sidebar shows a live count badge for active site-to-site links, updated over
+  the WebSocket broadcast whenever links are created, edited, or deleted.
+
+(Migration `046_site_to_site_transit_subnet.sql` adds the `transit_subnet` column.)
+
+---
+
+## v0.9.3.16 (2026-06-11)
 
 ### Fixed: WireGuard client config differed between download paths (excluded networks)
 

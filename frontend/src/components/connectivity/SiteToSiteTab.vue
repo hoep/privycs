@@ -51,12 +51,17 @@
                 ]"></span>
                 <span>{{ link.status }}</span>
               </span>
+              <AppTooltip text="Edit link">
+                <button @click="openEdit(link)"
+                  class="inline-flex items-center text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 transition-colors p-1">
+                  <PencilIcon class="h-4 w-4" />
+                </button>
+              </AppTooltip>
               <AppTooltip text="Delete link">
-              <button @click="confirmDelete(link)"
-                class="inline-flex items-center text-error-500 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 transition-colors p-1"
-               >
-                <TrashIcon class="h-4 w-4" />
-              </button>
+                <button @click="confirmDelete(link)"
+                  class="inline-flex items-center text-error-500 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 transition-colors p-1">
+                  <TrashIcon class="h-4 w-4" />
+                </button>
               </AppTooltip>
             </div>
           </div>
@@ -86,12 +91,142 @@
       </div>
     </div>
 
-    <!-- Wizard Modal -->
+    <!-- Create Wizard Modal -->
     <SiteToSiteLinkWizard
       :is-open="showWizard"
       @close="showWizard = false"
       @created="onCreated"
     />
+
+    <!-- Edit Modal -->
+    <div v-if="showEditModal" class="fixed inset-0 z-50 overflow-y-auto">
+      <div class="flex min-h-screen items-center justify-center p-4">
+        <div class="fixed inset-0 bg-overlay" @click="closeEdit"></div>
+        <div class="relative card rounded-xl shadow-xl w-full max-w-2xl">
+          <!-- Modal Header -->
+          <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+              <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <PencilIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+              </div>
+              <div>
+                <h3 class="text-lg font-semibold text-text">Edit Link</h3>
+                <p class="text-xs text-text-secondary">Update subnets and LAN routes</p>
+              </div>
+            </div>
+            <button @click="closeEdit" class="text-text-secondary hover:text-text transition-colors">
+              <XMarkIcon class="h-5 w-5" />
+            </button>
+          </div>
+
+          <!-- Modal Body -->
+          <div class="p-6 space-y-5">
+            <!-- Link Name -->
+            <div>
+              <label class="block text-sm font-medium text-text mb-1">Link Name</label>
+              <input v-model="editForm.link_name" type="text" placeholder="e.g. HQ-to-Branch"
+                class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 focus:border-primary-500" />
+            </div>
+
+            <!-- Read-only Agent IDs -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-text-secondary mb-1">Site A Agent (read-only)</label>
+                <div class="px-3 py-2 bg-surface-secondary border border-border rounded-lg text-text-secondary text-sm font-mono select-all">
+                  {{ editTarget?.site_a_agent_id }}
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-text-secondary mb-1">Site B Agent (read-only)</label>
+                <div class="px-3 py-2 bg-surface-secondary border border-border rounded-lg text-text-secondary text-sm font-mono select-all">
+                  {{ editTarget?.site_b_agent_id }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Network Config per Site -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <!-- Site A -->
+              <div class="p-4 bg-surface-secondary rounded-lg space-y-3">
+                <h4 class="text-sm font-semibold text-text">
+                  {{ editTarget?.site_a_hostname || 'Site A' }}
+                </h4>
+                <div>
+                  <label class="block text-xs font-medium text-text-secondary mb-1">VPN Subnet</label>
+                  <input v-model="editForm.site_a.subnet" type="text" placeholder="10.100.50.0/24"
+                    class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-text-secondary mb-1">Routable LAN Networks</label>
+                  <p class="text-xs text-text-tertiary mb-1">Comma-separated CIDRs (e.g. 192.168.1.0/24, 10.0.0.0/8)</p>
+                  <textarea v-model="editForm.site_a.lan_networks_str" rows="3"
+                    placeholder="192.168.1.0/24"
+                    class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 resize-none font-mono"></textarea>
+                </div>
+              </div>
+
+              <!-- Site B -->
+              <div class="p-4 bg-surface-secondary rounded-lg space-y-3">
+                <h4 class="text-sm font-semibold text-text">
+                  {{ editTarget?.site_b_hostname || 'Site B' }}
+                </h4>
+                <div>
+                  <label class="block text-xs font-medium text-text-secondary mb-1">VPN Subnet</label>
+                  <input v-model="editForm.site_b.subnet" type="text" placeholder="10.100.51.0/24"
+                    class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-text-secondary mb-1">Routable LAN Networks</label>
+                  <p class="text-xs text-text-tertiary mb-1">Comma-separated CIDRs (e.g. 192.168.2.0/24)</p>
+                  <textarea v-model="editForm.site_b.lan_networks_str" rows="3"
+                    placeholder="192.168.2.0/24"
+                    class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 resize-none font-mono"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Advanced Options -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-text-secondary mb-1">Persistent Keepalive (seconds)</label>
+                <input v-model.number="editForm.persistent_keepalive" type="number" min="0" max="65535"
+                  placeholder="25"
+                  class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-text-secondary mb-1">MTU</label>
+                <input v-model.number="editForm.mtu" type="number" min="576" max="9000"
+                  placeholder="1420"
+                  class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+              </div>
+            </div>
+
+            <!-- Error -->
+            <div v-if="editError" class="p-3 bg-error-50 dark:bg-error-900/10 border border-error-200 dark:border-error-800 rounded-lg">
+              <p class="text-sm text-error-700 dark:text-error-300">{{ editError }}</p>
+            </div>
+          </div>
+
+          <!-- Modal Footer -->
+          <div class="px-6 py-4 border-t border-border flex items-center justify-end space-x-3">
+            <button @click="closeEdit"
+              class="px-4 py-2 border border-border rounded-lg text-text text-sm hover:bg-surface-tertiary transition-colors">
+              Cancel
+            </button>
+            <button @click="saveEdit" :disabled="editSaving || !editFormValid"
+              :class="[
+                'inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors',
+                editSaving || !editFormValid
+                  ? 'bg-surface-tertiary text-text-tertiary cursor-not-allowed'
+                  : 'bg-primary-600 text-white hover:bg-primary-700'
+              ]">
+              <ArrowPathIcon v-if="editSaving" class="h-4 w-4 mr-2 animate-spin" />
+              {{ editSaving ? 'Saving...' : 'Save Changes' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <ConfirmationModal
       :is-open="deleteConfirmOpen"
@@ -106,20 +241,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import {
   PlusIcon,
   LinkIcon,
   ServerIcon,
   ArrowsRightLeftIcon,
-  TrashIcon
+  TrashIcon,
+  PencilIcon,
+  XMarkIcon,
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import SiteToSiteLinkWizard from '@/components/connectivity/SiteToSiteLinkWizard.vue'
-import { listLinks, deleteLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
+import { listLinks, deleteLink, updateLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import { useToast } from '@/composables/useToast'
 
 const emit = defineEmits(['count-updated'])
+
+const { success: toastSuccess, error: toastError } = useToast()
 
 const links = ref<SiteToSiteLink[]>([])
 const loading = ref(true)
@@ -141,13 +282,16 @@ const onCreated = () => {
   setTimeout(fetchLinks, 1000)
 }
 
-// v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
+// ── Delete ────────────────────────────────────────────────────────────────────
+
 const deleteConfirmOpen = ref(false)
 const deleteTarget = ref<SiteToSiteLink | null>(null)
+
 const confirmDelete = (link: SiteToSiteLink) => {
   deleteTarget.value = link
   deleteConfirmOpen.value = true
 }
+
 const executeDelete = async () => {
   deleteConfirmOpen.value = false
   const t = deleteTarget.value
@@ -161,6 +305,100 @@ const executeDelete = async () => {
     deleteTarget.value = null
   }
 }
+
+// ── Edit ──────────────────────────────────────────────────────────────────────
+
+const showEditModal = ref(false)
+const editTarget = ref<SiteToSiteLink | null>(null)
+const editSaving = ref(false)
+const editError = ref('')
+
+interface EditForm {
+  link_name: string
+  site_a: { subnet: string; lan_networks_str: string }
+  site_b: { subnet: string; lan_networks_str: string }
+  persistent_keepalive: number | null
+  mtu: number | null
+}
+
+const editForm = ref<EditForm>({
+  link_name: '',
+  site_a: { subnet: '', lan_networks_str: '' },
+  site_b: { subnet: '', lan_networks_str: '' },
+  persistent_keepalive: null,
+  mtu: null
+})
+
+const parseCIDRList = (str: string): string[] =>
+  str ? str.split(',').map(s => s.trim()).filter(s => s) : []
+
+const editFormValid = computed(() =>
+  editForm.value.link_name.trim() !== '' &&
+  editForm.value.site_a.subnet.trim() !== '' &&
+  editForm.value.site_b.subnet.trim() !== ''
+)
+
+const openEdit = (link: SiteToSiteLink) => {
+  editTarget.value = link
+  editError.value = ''
+  // Populate form — lan_networks is an optional array on the list payload
+  const lanA = link.site_a_lan_networks
+  const lanB = link.site_b_lan_networks
+  editForm.value = {
+    link_name: link.link_name,
+    site_a: {
+      subnet: link.site_a_subnet,
+      lan_networks_str: Array.isArray(lanA) ? lanA.join(', ') : ''
+    },
+    site_b: {
+      subnet: link.site_b_subnet,
+      lan_networks_str: Array.isArray(lanB) ? lanB.join(', ') : ''
+    },
+    persistent_keepalive: link.persistent_keepalive ?? null,
+    mtu: link.mtu ?? null
+  }
+  showEditModal.value = true
+}
+
+const closeEdit = () => {
+  if (editSaving.value) return
+  showEditModal.value = false
+  editTarget.value = null
+  editError.value = ''
+}
+
+const saveEdit = async () => {
+  if (!editTarget.value || !editFormValid.value) return
+  editSaving.value = true
+  editError.value = ''
+  try {
+    await updateLink(editTarget.value.id, {
+      link_name: editForm.value.link_name.trim(),
+      site_a: {
+        subnet: editForm.value.site_a.subnet.trim(),
+        lan_networks: parseCIDRList(editForm.value.site_a.lan_networks_str)
+      },
+      site_b: {
+        subnet: editForm.value.site_b.subnet.trim(),
+        lan_networks: parseCIDRList(editForm.value.site_b.lan_networks_str)
+      },
+      ...(editForm.value.persistent_keepalive !== null && { persistent_keepalive: editForm.value.persistent_keepalive }),
+      ...(editForm.value.mtu !== null && { mtu: editForm.value.mtu })
+    })
+    toastSuccess('Link updated successfully')
+    showEditModal.value = false
+    editTarget.value = null
+    await fetchLinks()
+  } catch (err: any) {
+    const msg = err?.message || 'Failed to save changes'
+    editError.value = msg
+    toastError(msg)
+  } finally {
+    editSaving.value = false
+  }
+}
+
+// ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 watch(() => links.value.length, (count) => {
   emit('count-updated', count)

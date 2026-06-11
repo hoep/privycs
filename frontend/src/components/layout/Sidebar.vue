@@ -1104,6 +1104,13 @@ onMounted(() => {
     }
   })
 
+  // Subscribe to site-to-site link count updates broadcast by the gateway
+  const unsubscribeS2SCount = on('site_to_site_count', (data) => {
+    if (data && typeof data.count === 'number') {
+      s2sLinkCount.value = data.count
+    }
+  })
+
   // Listen for web-access-changed custom event (fired after resource create/delete)
   const handleWebAccessChanged = () => loadWebAccessCount()
   window.addEventListener('web-access-changed', handleWebAccessChanged)
@@ -1119,6 +1126,7 @@ onMounted(() => {
     unsubscribeAccessControlCount()
     unsubscribeNetworksCount()
     unsubscribeServerCount()
+    unsubscribeS2SCount()
     window.removeEventListener('web-access-changed', handleWebAccessChanged)
     window.removeEventListener('connect-clients-changed', handleConnectChanged)
   })
@@ -1164,6 +1172,7 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     ipsecInterfaceCount.value = 0
     ipsecConnectionCount.value = 0
     s2sLinkCount.value = 0
+    connectClientCount.value = 0
     webAccessCount.value = 0
   }
 })

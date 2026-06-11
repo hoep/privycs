@@ -42,6 +42,72 @@ func (r *SiteToSiteSQL) UpdateLinkInterfaceIDs(ctx context.Context, aIfaceID, bI
 	return err
 }
 
+// UpdateLinkTransit stores the dedicated transit /30 allocated for the link.
+func (r *SiteToSiteSQL) UpdateLinkTransit(ctx context.Context, transitSubnet, linkID string) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE site_to_site_links SET transit_subnet = $1, updated_at = NOW() WHERE id = $2",
+		transitSubnet, linkID)
+	return err
+}
+
+// UpdateLinkFields persists edited link values (name, both subnets, both LAN
+// network CSV lists). The transit_subnet is intentionally NOT touched here:
+// an edit re-uses the existing transit /30 rather than reallocating.
+func (r *SiteToSiteSQL) UpdateLinkFields(ctx context.Context, linkID, name, aSubnet, aLAN, bSubnet, bLAN string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE site_to_site_links
+		    SET link_name = $1, site_a_subnet = $2, site_a_lan_networks = $3,
+		        site_b_subnet = $4, site_b_lan_networks = $5, updated_at = NOW()
+		  WHERE id = $6`,
+		name, aSubnet, aLAN, bSubnet, bLAN, linkID)
+	return err
+}
+
+// CountActiveLinks returns the number of links whose status is not 'deleted'.
+// Used for the frontend site_to_site_count broadcast.
+func (r *SiteToSiteSQL) CountActiveLinks(ctx context.Context) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM site_to_site_links WHERE status <> 'deleted'").Scan(&count)
+	return count, err
+}
+
+// GetLinkEditContextRow returns the agent IDs, interface IDs, interface name
+// (link_name) and stored transit_subnet needed to re-deploy a link on edit.
+func (r *SiteToSiteSQL) GetLinkEditContextRow(ctx context.Context, linkID string) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT site_a_agent_id, site_a_interface_id, site_b_agent_id, site_b_interface_id,
+		        link_name, COALESCE(transit_subnet, '') as transit_subnet
+		 FROM site_to_site_links WHERE id = $1 AND status != 'deleted'`, linkID)
+}
+
+// GetPeerHandshakeRow returns the latest is_connected/last_handshake state for
+// a peer identified by interface_id + public_key, used by the post-deploy
+// handshake finalization check. Returns sql.ErrNoRows if the peer row is
+// absent (e.g. metrics not yet reported).
+func (r *SiteToSiteSQL) GetPeerHandshakeRow(ctx context.Context, interfaceID int, publicKey string) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(is_connected, false), last_handshake
+		 FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
+		interfaceID, publicKey)
+}
+
+// GetInterfacePeerInfoRow returns a WireGuard interface's own public key and
+// listen port. Used on edit to re-apply the peer on the OTHER side without
+// re-deploying the interface or regenerating keys (which would orphan peers).
+func (r *SiteToSiteSQL) GetInterfacePeerInfoRow(ctx context.Context, interfaceID int) *sql.Row {
+	return r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(public_key, ''), COALESCE(listen_port, 0)
+		 FROM wireguard_interfaces WHERE id = $1`, interfaceID)
+}
+
+// ListUsedTransitSubnetsRows returns all transit /30s currently in use by
+// non-deleted links, for transit-subnet allocation.
+func (r *SiteToSiteSQL) ListUsedTransitSubnetsRows(ctx context.Context) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx,
+		"SELECT transit_subnet FROM site_to_site_links WHERE transit_subnet IS NOT NULL AND transit_subnet <> '' AND status <> 'deleted'")
+}
+
 // ListLinksRows migrated from handleListLinks. SQL preserved verbatim
 // (LEFT JOIN agent_configurations for hostnames, status != 'deleted').
 func (r *SiteToSiteSQL) ListLinksRows(ctx context.Context) (*sql.Rows, error) {
@@ -50,7 +116,8 @@ func (r *SiteToSiteSQL) ListLinksRows(ctx context.Context) (*sql.Rows, error) {
 		        l.site_b_agent_id, l.site_b_subnet, l.site_b_lan_networks,
 		        l.status, l.error_message, l.created_at,
 		        COALESCE(a1.agent_hostname, l.site_a_agent_id) as site_a_hostname,
-		        COALESCE(a2.agent_hostname, l.site_b_agent_id) as site_b_hostname
+		        COALESCE(a2.agent_hostname, l.site_b_agent_id) as site_b_hostname,
+		        COALESCE(l.transit_subnet, '') as transit_subnet
 		 FROM site_to_site_links l
 		 LEFT JOIN agent_configurations a1 ON a1.agent_id = l.site_a_agent_id
 		 LEFT JOIN agent_configurations a2 ON a2.agent_id = l.site_b_agent_id
@@ -62,7 +129,8 @@ func (r *SiteToSiteSQL) ListLinksRows(ctx context.Context) (*sql.Rows, error) {
 func (r *SiteToSiteSQL) GetLinkRow(ctx context.Context, linkID string) *sql.Row {
 	return r.db.QueryRowContext(ctx,
 		`SELECT link_name, site_a_agent_id, site_a_subnet, site_a_interface_id,
-		        site_b_agent_id, site_b_subnet, site_b_interface_id, status, error_message, created_at
+		        site_b_agent_id, site_b_subnet, site_b_interface_id, status, error_message, created_at,
+		        COALESCE(transit_subnet, '') as transit_subnet
 		 FROM site_to_site_links WHERE id = $1`, linkID)
 }
 

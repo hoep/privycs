@@ -15,11 +15,16 @@ export interface SiteToSiteLink {
   site_a_agent_id: string
   site_a_hostname: string
   site_a_subnet: string
+  site_a_lan_networks?: string[]
   site_b_agent_id: string
   site_b_hostname: string
   site_b_subnet: string
+  site_b_lan_networks?: string[]
   status: string
   error_message: string
+  transit_subnet?: string
+  persistent_keepalive?: number
+  mtu?: number
   created_at: string
 }
 
@@ -52,6 +57,19 @@ export async function listLinks(): Promise<SiteToSiteLink[]> {
 export async function getLink(id: string): Promise<SiteToSiteLink> {
   const response = await apiRequest(`${BASE}/links/${id}`)
   return response.link
+}
+
+export async function updateLink(id: string, data: {
+  site_a: { subnet: string; lan_networks: string[] }
+  site_b: { subnet: string; lan_networks: string[] }
+  link_name: string
+  persistent_keepalive?: number
+  mtu?: number
+}): Promise<void> {
+  await apiRequest(`${BASE}/links/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  })
 }
 
 export async function deleteLink(id: string): Promise<void> {
