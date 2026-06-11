@@ -99,7 +99,7 @@ func (r *SiteToSiteSQL) GetPeerHandshakeRow(ctx context.Context, interfaceID int
 // re-deploying the interface or regenerating keys (which would orphan peers).
 func (r *SiteToSiteSQL) GetInterfacePeerInfoRow(ctx context.Context, interfaceID int) *sql.Row {
 	return r.db.QueryRowContext(ctx,
-		`SELECT COALESCE(public_key, ''), COALESCE(listen_port, 0)
+		`SELECT COALESCE(private_key_encrypted, ''), COALESCE(public_key, ''), COALESCE(listen_port, 0)
 		 FROM wireguard_interfaces WHERE id = $1`, interfaceID)
 }
 

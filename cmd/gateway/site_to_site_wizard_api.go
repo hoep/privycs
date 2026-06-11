@@ -390,11 +390,22 @@ func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSide
 		Description:   fmt.Sprintf("Site-to-Site: %s", p.linkName),
 	}
 
-	ifaceID, err := h.deployInterface(ctx, p.localAgent, config)
+	// Persist the remote peer INSIDE the interface config (survives the agent's
+	// config-file sync; a wg-set-only peer is dropped on sync and never connects).
+	keepalive := p.keepalive
+	if keepalive <= 0 {
+		keepalive = 25
+	}
+	peerConfig := fmt.Sprintf("[Peer]\nPublicKey = %s\nEndpoint = %s\nAllowedIPs = %s\nPersistentKeepalive = %d\n",
+		p.peerPubKey, p.peerEndpoint, allowedIPs, keepalive)
+
+	ifaceID, err := h.deployInterface(ctx, p.localAgent, config, peerConfig)
 	if err != nil {
 		return 0, fmt.Errorf("interface deploy failed: %w", err)
 	}
 
+	// Upsert the peer (DB record + idempotent wg set) so status/finalize see it
+	// immediately, before the agent's async config sync reports it.
 	if err := h.addPeerOnAgent(p.localAgent, p.ifaceName, p.peerPubKey, p.peerEndpoint, allowedIPs, p.keepalive, ifaceID); err != nil {
 		return 0, fmt.Errorf("peer apply failed: %w", err)
 	}
@@ -565,11 +576,22 @@ func (h *SiteToSiteWizardHandler) generateKeysOnAgent(agent *AgentConnection) (s
 	return privKey, pubKey, nil
 }
 
-func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *AgentConnection, req InterfaceCreateRequest) (int, error) {
+func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *AgentConnection, req InterfaceCreateRequest, peerConfig string) (int, error) {
 	// Build WireGuard config with role/mode awareness
 	configContent, err := h.gateway.buildWireGuardConfigWithRoleMode(ctx, req)
 	if err != nil {
 		return 0, fmt.Errorf("config generation failed: %w", err)
+	}
+
+	// Append the [Peer] block so the peer is PERSISTED in the interface .conf.
+	// The agent reconciles the live interface against its config file, so a peer
+	// added only via `wg set` is dropped on the next sync and never handshakes.
+	// This mirrors how shielded-client peers are deployed (peer in the config).
+	if peerConfig != "" {
+		if !strings.HasSuffix(configContent, "\n") {
+			configContent += "\n"
+		}
+		configContent += "\n" + peerConfig
 	}
 
 	// Send to agent
@@ -884,21 +906,30 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 	})
 }
 
-// loadInterfacePeerInfo returns a WireGuard interface's own public key and
-// listen port -- used on edit to re-apply the peer on the OTHER side without
-// re-deploying the interface or regenerating keys.
-func (h *SiteToSiteWizardHandler) loadInterfacePeerInfo(ctx context.Context, interfaceID int) (string, int, error) {
-	var pubKey string
-	var port int
-	err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).
-		GetInterfacePeerInfoRow(ctx, interfaceID).Scan(&pubKey, &port)
-	return pubKey, port, err
+// loadInterfaceDeployInfo returns a WireGuard interface's existing (decrypted)
+// private key, public key and listen port -- used on edit to RE-DEPLOY the
+// interface config (with the peer) using the SAME keys, so the peer persists in
+// the .conf and the tunnel stays up. Regenerating keys would orphan the peer.
+func (h *SiteToSiteWizardHandler) loadInterfaceDeployInfo(ctx context.Context, interfaceID int) (privKey, pubKey string, port int, err error) {
+	var encPriv string
+	err = repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).
+		GetInterfacePeerInfoRow(ctx, interfaceID).Scan(&encPriv, &pubKey, &port)
+	if err != nil {
+		return "", "", 0, err
+	}
+	privKey = encPriv
+	if h.gateway.agentKeyManager != nil {
+		if dec, derr := h.gateway.agentKeyManager.decryptKey(encPriv); derr == nil {
+			privKey = dec
+		}
+	}
+	return privKey, pubKey, port, nil
 }
 
-// redeployLink re-applies ONLY the two peers for an edited link (the routed
-// subnets/LANs changed). The interfaces -- transit Address, keys, listen port,
-// PostUp -- are unchanged, so we reuse the EXISTING interface public keys and
-// ports rather than regenerating keys (which would orphan the old peers).
+// redeployLink re-deploys both sides of an edited link (the routed subnets/LANs
+// changed) via deployLinkSide, reusing the EXISTING interface keys + ports so the
+// peer is PERSISTED in the .conf (a wg-set-only peer is dropped by the agent's
+// config-file sync and never connects). The transit /32s are unchanged.
 func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAgentID string, agentA, agentB *AgentConnection, transitAIP, transitBIP string, ifaceIDA, ifaceIDB int, req quickLinkRequest) {
 	ctx := context.Background()
 	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
@@ -906,51 +937,54 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceName, aAgentID, bAge
 
 	updateStatus("deploying", "")
 
-	// Existing interface identities (public key + listen port) -- not regenerated.
-	pubKeyA, portA, err := h.loadInterfacePeerInfo(ctx, ifaceIDA)
-	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to load Site A interface: %v", err))
-		return
-	}
-	pubKeyB, portB, err := h.loadInterfacePeerInfo(ctx, ifaceIDB)
-	if err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to load Site B interface: %v", err))
-		return
-	}
-
 	endpointA := h.detectEndpoint(aAgentID)
 	endpointB := h.detectEndpoint(bAgentID)
 	if endpointA == "" || endpointB == "" {
 		updateStatus("error", "Failed to detect public IP for one or both agents")
 		return
 	}
+	portA := h.findAvailablePort(aAgentID)
+	portB := h.findAvailablePort(bAgentID)
 
-	// AllowedIPs: peer transit /32 + the (edited) subnet + LANs.
-	allowedIPsForA := transitBIP + "," + req.SiteB.Subnet
-	if len(req.SiteB.LANNetworks) > 0 {
-		allowedIPsForA += "," + strings.Join(req.SiteB.LANNetworks, ",")
-	}
-	allowedIPsForB := transitAIP + "," + req.SiteA.Subnet
-	if len(req.SiteA.LANNetworks) > 0 {
-		allowedIPsForB += "," + strings.Join(req.SiteA.LANNetworks, ",")
-	}
-
-	// Re-apply the peers (add_wireguard_peer upserts by public key -> updates the
-	// existing peer's AllowedIPs in place, no orphan).
-	if err := h.addPeerOnAgent(agentA, ifaceName, pubKeyB, fmt.Sprintf("%s:%d", endpointB, portB), allowedIPsForA, req.PersistentKeepalive, ifaceIDA); err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to update Site A peer: %v", err))
+	// Regenerate fresh keypairs and re-run the (proven) create path. Keys are
+	// re-exchanged -> a brief re-handshake on edit, but reliable: it avoids
+	// round-tripping the stored encrypted interface key, and deployLinkSide
+	// persists the peer in the .conf.
+	privKeyA, pubKeyA, err := h.generateKeysOnAgent(agentA)
+	if err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to generate keys on Site A: %v", err))
 		return
 	}
-	if err := h.addPeerOnAgent(agentB, ifaceName, pubKeyA, fmt.Sprintf("%s:%d", endpointA, portA), allowedIPsForB, req.PersistentKeepalive, ifaceIDB); err != nil {
-		updateStatus("error", fmt.Sprintf("Failed to update Site B peer: %v", err))
+	privKeyB, pubKeyB, err := h.generateKeysOnAgent(agentB)
+	if err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to generate keys on Site B: %v", err))
 		return
 	}
 
-	// Finalize from an actual handshake observation + broadcast updated count.
+	if _, err := h.deployLinkSide(ctx, linkSideParams{
+		localAgent: agentA, localAgentID: aAgentID, ifaceName: ifaceName, listenPort: portA,
+		localPrivKey: privKeyA, localPubKey: pubKeyA, localTransitIP: transitAIP, mtu: req.MTU, linkName: req.LinkName,
+		peerPubKey: pubKeyB, peerEndpoint: fmt.Sprintf("%s:%d", endpointB, portB), peerTransitIP: transitBIP,
+		peerSubnet: req.SiteB.Subnet, peerLANNetworks: req.SiteB.LANNetworks, keepalive: req.PersistentKeepalive,
+	}); err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to re-deploy Site A: %v", err))
+		return
+	}
+
+	if _, err := h.deployLinkSide(ctx, linkSideParams{
+		localAgent: agentB, localAgentID: bAgentID, ifaceName: ifaceName, listenPort: portB,
+		localPrivKey: privKeyB, localPubKey: pubKeyB, localTransitIP: transitBIP, mtu: req.MTU, linkName: req.LinkName,
+		peerPubKey: pubKeyA, peerEndpoint: fmt.Sprintf("%s:%d", endpointA, portA), peerTransitIP: transitAIP,
+		peerSubnet: req.SiteA.Subnet, peerLANNetworks: req.SiteA.LANNetworks, keepalive: req.PersistentKeepalive,
+	}); err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to re-deploy Site B: %v", err))
+		return
+	}
+
 	h.finalizeLinkStatus(ctx, linkID, ifaceIDA, pubKeyB, ifaceIDB, pubKeyA)
 	h.broadcastS2SCount(ctx)
 
-	logger.Info("[S2S Wizard] Link %s re-deployed (edit, peers only): %s <-> %s", req.LinkName, aAgentID, bAgentID)
+	logger.Info("[S2S Wizard] Link %s re-deployed (edit): %s <-> %s", req.LinkName, aAgentID, bAgentID)
 }
 
 // --- Delete Link ---

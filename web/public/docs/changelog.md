@@ -4,7 +4,21 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.18 (2026-06-11) -- Current Release
+## v0.9.3.19 (2026-06-11) -- Current Release
+
+### Fixed: site-to-site tunnels now actually connect (peer written into the config)
+
+The wizard deployed each interface's `[Interface]` config and then added the
+remote peer only via `wg set`, so the peer was never written into the interface's
+config file. The agent reconciles the live interface against that config file, so
+the peer was dropped on the next sync and the tunnel never completed a handshake.
+The `[Peer]` block is now written into the deployed config (as for shielded
+clients), so the tunnel connects and survives reloads/reboots. Editing a link
+re-deploys both sides the same way, so changed networks take effect immediately.
+
+---
+
+## v0.9.3.18 (2026-06-11)
 
 ### Added: site-to-site network picker (select discovered networks); fixed a delete race
 
