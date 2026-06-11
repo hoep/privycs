@@ -4,7 +4,18 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.27 (2026-06-11) -- Current Release
+## v0.9.3.28 (2026-06-11) -- Current Release
+
+### Changed: site-to-site keepalive/MTU are plain number inputs (create + edit)
+
+Keepalive and MTU now use the `NumberInput` (up/down) component in both the create
+wizard and the edit modal -- no slider, no dropdown. The create wizard exposes them
+too, defaulting to 25s / 1420; the edit modal pre-fills the link's saved values
+(falling back to 25 / 1420 if absent).
+
+---
+
+## v0.9.3.27 (2026-06-11)
 
 ### Changed: site-to-site keepalive/MTU use range sliders (not dropdowns)
 

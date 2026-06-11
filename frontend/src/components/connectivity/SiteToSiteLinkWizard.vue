@@ -116,6 +116,18 @@
               class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 focus:border-primary-500" />
           </div>
 
+          <!-- Keepalive + MTU -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-text mb-1">Persistent Keepalive (seconds)</label>
+              <NumberInput v-model="form.persistent_keepalive" :min="0" :max="65535" input-class="w-full" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-text mb-1">MTU</label>
+              <NumberInput v-model="form.mtu" :min="576" :max="9000" input-class="w-full" />
+            </div>
+          </div>
+
           <!-- Server/Client Selector -->
           <div>
             <label class="block text-sm font-medium text-text mb-2">Tunnel Role</label>
@@ -360,6 +372,7 @@ import {
   ArrowDownTrayIcon
 } from '@heroicons/vue/24/outline'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import {
   createQuickLink, getAvailableAgents, suggestSubnet, getLink,
   type AvailableAgent
@@ -413,6 +426,8 @@ const parseCIDR = (cidr: string): ParsedCIDR | null => {
 const form = ref({
   link_name: '',
   server_side: 'a' as 'a' | 'b',
+  persistent_keepalive: 25,
+  mtu: 1420,
   site_a: { agent_id: '', tunnel_address: '', lan_networks_str: '' },
   site_b: { agent_id: '', tunnel_address: '', lan_networks_str: '' }
 })
@@ -481,6 +496,8 @@ const resetState = () => {
   form.value = {
     link_name: '',
     server_side: 'a',
+    persistent_keepalive: 25,
+    mtu: 1420,
     site_a: { agent_id: '', tunnel_address: '', lan_networks_str: '' },
     site_b: { agent_id: '', tunnel_address: '', lan_networks_str: '' }
   }
@@ -530,7 +547,9 @@ const deploy = async () => {
         lan_networks: parseCIDRList(form.value.site_b.lan_networks_str)
       },
       server_side: form.value.server_side,
-      link_name: form.value.link_name.trim()
+      link_name: form.value.link_name.trim(),
+      persistent_keepalive: form.value.persistent_keepalive,
+      mtu: form.value.mtu
     })
 
     const linkId = response.link_id

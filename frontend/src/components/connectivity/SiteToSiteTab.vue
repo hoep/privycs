@@ -269,25 +269,11 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="block text-xs font-medium text-text-secondary mb-1">Persistent Keepalive (seconds)</label>
-                <div class="flex items-center gap-3">
-                  <input
-                    v-model.number="editForm.persistent_keepalive"
-                    type="range" min="0" max="120" step="5"
-                    class="flex-1 h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
-                  />
-                  <NumberInput v-model="editForm.persistent_keepalive" :min="0" :max="65535" size="sm" input-class="w-20" />
-                </div>
+                <NumberInput v-model="editForm.persistent_keepalive" :min="0" :max="65535" input-class="w-full" />
               </div>
               <div>
                 <label class="block text-xs font-medium text-text-secondary mb-1">MTU</label>
-                <div class="flex items-center gap-3">
-                  <input
-                    v-model.number="editForm.mtu"
-                    type="range" min="1280" max="1500" step="2"
-                    class="flex-1 h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
-                  />
-                  <NumberInput v-model="editForm.mtu" :min="576" :max="9000" size="sm" input-class="w-20" />
-                </div>
+                <NumberInput v-model="editForm.mtu" :min="576" :max="9000" input-class="w-full" />
               </div>
             </div>
 
@@ -500,8 +486,8 @@ const openEdit = (link: SiteToSiteLink) => {
       tunnel_address: link.site_b_subnet,
       lan_networks_str: lanB
     },
-    persistent_keepalive: link.persistent_keepalive ?? null,
-    mtu: link.mtu ?? null
+    persistent_keepalive: link.persistent_keepalive ?? 25,
+    mtu: link.mtu ?? 1420
   }
   showEditModal.value = true
 }
