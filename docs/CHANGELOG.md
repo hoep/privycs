@@ -4,7 +4,51 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.28 (2026-06-11) -- Current Release
+## v0.9.3.30 (2026-06-12) -- Current Release
+
+### Fixed: shielded-client cross-protocol routing and internet egress (agent)
+
+Shielded WireGuard clients routed to an OpenVPN/IPSec exit could end up with no
+egress when the exit was handed to the agent as a device-name veth rather than an
+IP -- the gateway IP failed to resolve and the source routing rule was never
+installed. The agent now resolves the namespace gateway correctly and hard-errors
+instead of silently continuing. In addition, every shielded client now gets an
+explicit FORWARD accept (IPv4 and IPv6) ahead of the per-client default-deny ACL,
+so clients that also carry LAN-access rules no longer have their internet traffic
+dropped. A periodic reconciler re-asserts these accepts after an agent restart and
+realigns any IPv4/IPv6 default-route divergence in the overlay tables onto a single
+exit.
+
+### Changed: prefer WireGuard exits for shielded-client pool selection (gateway)
+
+When selecting an exit from a mixed pool, the selector now filters to WireGuard
+exits first and only falls back to OpenVPN/IPSec when no WireGuard exit exists.
+
+### Fixed: OpenVPN interfaces list shows the live connected-client count (gateway, UI)
+
+The interfaces list now derives the connected-client count from the live
+`openvpn_clients.is_connected` source (matching the dashboard) instead of showing 0.
+Long IPv6 addresses in the list collapse to the network prefix with the full value
+on hover.
+
+### Fixed: digital-twin auto-sync now propagates the assigned user (gateway)
+
+Auto-syncing a digital twin now carries the assigned user from source to clone for
+WireGuard, OpenVPN and IPSec peers and connections.
+
+### Changed: TV /link page redesigned to the console card layout (UI)
+
+The device-linking page adopts the auth console card layout.
+
+### Changed: marketing /app pages reworked to the console design (web)
+
+The /app/{android,ios,windows,macos,linux} subpages use the console design system
+with real per-platform content; the standalone /app/pricing page is removed and its
+comparison details are integrated into the subpages.
+
+---
+
+## v0.9.3.28 (2026-06-11)
 
 ### Changed: site-to-site keepalive/MTU are plain number inputs (create + edit)
 
