@@ -95,25 +95,36 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		return &CommandResult{Success: false, Error: fmt.Sprintf("invalid client_network format (request_id: %s)", requestID)}
 	}
 
-	// Determine the gateway IP for the namespace veth pair
+	// Determine the gateway IP for the namespace veth pair.
+	//
+	// IMPORTANT: for OpenVPN / IPSec exits the gateway sends veth_ns as a
+	// DEVICE NAME (e.g. "v1-ovpn-4"), not an IP, so extractIPFromVeth returns
+	// "". The previous code took the `vethNs != ""` branch and assigned that
+	// empty string, never reaching the protocol-specific resolver below — so
+	// vethGatewayIP stayed empty, setupCrossProtocolRoutingTable failed, Step 2
+	// never ran, and the client's `from <ip> lookup <table>` source rule was
+	// never installed. Result: WG-client -> OpenVPN/IPSec-exit shielded clients
+	// had NO internet (no overlay egress rule). Only fall back when veth_ns
+	// actually carried an IP.
 	var vethGatewayIP string
 	if gatewayIP != "" {
 		vethGatewayIP = gatewayIP
-	} else if vethNs != "" {
-		// Parse veth_ns to get the namespace-side IP (gateway for routing)
-		vethGatewayIP = extractIPFromVeth(vethNs)
-	} else {
-		// Fallback: Get veth gateway IP from state (prioritizes Gateway-allocated subnet)
-		if exitProtocol == "wireguard" {
-			var err error
-			vethGatewayIP, err = w.getVethGatewayIP(exitIDInt)
-			if err != nil {
-				return &CommandResult{Success: false, Error: fmt.Sprintf("failed to get veth gateway: %v (request_id: %s)", err, requestID)}
-			}
-		} else {
-			// For OpenVPN exits, we need the namespace's veth IP
-			vethGatewayIP = w.getOpenVPNNamespaceGateway(namespace, exitIDInt)
+	} else if ip := extractIPFromVeth(vethNs); ip != "" {
+		// veth_ns carried an actual IP — use it directly.
+		vethGatewayIP = ip
+	} else if exitProtocol == "wireguard" {
+		var err error
+		vethGatewayIP, err = w.getVethGatewayIP(exitIDInt)
+		if err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to get veth gateway: %v (request_id: %s)", err, requestID)}
 		}
+	} else {
+		// OpenVPN / IPSec exit: resolve the namespace-side veth IP from state.
+		vethGatewayIP = w.getOpenVPNNamespaceGateway(namespace, exitIDInt)
+	}
+
+	if vethGatewayIP == "" {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("could not resolve veth gateway IP for %s exit %d (request_id: %s)", exitProtocol, exitIDInt, requestID)}
 	}
 
 	// Create routing table for this client

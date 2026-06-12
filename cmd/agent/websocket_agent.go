@@ -82,6 +82,23 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		}
 		logger.Info("WireGuard overlay startup sequence completed")
 
+		// Re-assert per-client FORWARD internet-egress ACCEPTs. The overlay
+		// ip-rules persist across a restart but the per-client setup path is not
+		// re-run for already-connected clients, so without this they stay
+		// dropped by PRIVYCS-ACCESS. The rules may still be restoring when we
+		// first look, so retry briefly (idempotent); the 5-min overlay tick
+		// keeps it converged long-term.
+		go func() {
+			for i := 0; i < 15; i++ {
+				agent.ensureAllOverlayClientForwardAccepts()
+				select {
+				case <-agent.ctx.Done():
+					return
+				case <-time.After(20 * time.Second):
+				}
+			}
+		}()
+
 		// OpenVPN overlay startup
 		if err := agent.ovpnOverlayStartup.RunStartupSequence(agent.ctx); err != nil {
 			logger.Error("OpenVPN overlay startup sequence failed: %v", err)
@@ -153,6 +170,8 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 				if err := agent.ensureBypassRoutingTable(); err != nil {
 					logger.Warning("[Bypass] periodic table-50 reconcile failed: %v", err)
 				}
+				agent.ensureAllOverlayClientForwardAccepts()
+				agent.reconcileOverlayDefaultAlignment()
 			}
 		}
 	}()

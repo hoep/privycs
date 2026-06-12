@@ -1351,8 +1351,82 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	// Step 4: Disable rp_filter to allow asymmetric routing
 	w.disableRpFilter()
 
+	// Step 5: Ensure this shielded client's traffic is ACCEPTed in the FORWARD
+	// chain BEFORE the per-client PRIVYCS-ACCESS default-deny ACL. Overlay
+	// routing sends the client's non-bypass traffic into the exit namespace;
+	// without this accept, a client that ALSO has LAN-access ACL rules has its
+	// overlay/internet traffic dropped by `-s <client> -d 0.0.0.0/0 -j DROP`.
+	// The OpenVPN-client path already did this; the WireGuard-exit path did not,
+	// so WG-shielded clients lost internet the moment they had an ACL. The
+	// shield itself is enforced by ROUTING (non-bypass -> exit namespace), not
+	// by the ACL — so a blanket per-client accept here is safe.
+	w.ensureClientForwardAccept(clientIP)
+
 	logger.Debug("Added routing rules for %s: mark=%s, table=%s", clientIP, mark, table)
 	return nil
+}
+
+// ensureClientForwardAccept inserts an idempotent `-I FORWARD -s <ip> -j ACCEPT`
+// (IPv4 or IPv6, auto-detected by the colon) ahead of the PRIVYCS-ACCESS ACL so
+// an overlay client's routed traffic is not dropped by the per-client
+// default-deny. Shared by the WireGuard-exit, cross-protocol and OpenVPN-client
+// routing paths so every shielded client is handled identically.
+func (w *WebSocketAgent) ensureClientForwardAccept(clientIP string) {
+	if clientIP == "" {
+		return
+	}
+	bin := "iptables"
+	if strings.Contains(clientIP, ":") {
+		bin = "ip6tables"
+	}
+	if execCommand(bin, "-C", "FORWARD", "-s", clientIP, "-j", "ACCEPT").Run() != nil { // #nosec G204
+		if out, err := execCommand(bin, "-I", "FORWARD", "-s", clientIP, "-j", "ACCEPT").CombinedOutput(); err != nil { // #nosec G204
+			logger.Warning("Failed to add FORWARD ACCEPT for shielded client %s (%s): %v (%s)", clientIP, bin, err, string(out))
+		} else {
+			logger.Info("Added FORWARD ACCEPT for shielded client %s (%s)", clientIP, bin)
+		}
+	}
+}
+
+// ensureAllOverlayClientForwardAccepts re-asserts the FORWARD internet-egress
+// ACCEPT for every overlay client currently present in the kernel ip-rule set
+// (source-based `from <ip> lookup overlay_client_*` / `xproto_client_*` rules,
+// IPv4 and IPv6). The per-client setup path installs the accept on connect, but
+// the kernel ip-rules PERSIST across an agent restart, so that path is not
+// re-run for already-connected clients. Without this reconcile, an agent that
+// gained the accept-fix would never apply it to existing shielded clients and
+// their internet would stay dropped by the PRIVYCS-ACCESS default-deny. Runs on
+// startup and on the periodic overlay tick; fully idempotent.
+func (w *WebSocketAgent) ensureAllOverlayClientForwardAccepts() {
+	seen := map[string]bool{}
+	for _, fam := range []string{"-4", "-6"} {
+		out, err := execCommand("ip", fam, "rule", "list").Output() // #nosec G204
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			if !strings.Contains(line, "lookup overlay_client_") && !strings.Contains(line, "lookup xproto_client_") {
+				continue
+			}
+			idx := strings.Index(line, "from ")
+			if idx < 0 {
+				continue
+			}
+			fields := strings.Fields(line[idx+len("from "):])
+			if len(fields) == 0 {
+				continue
+			}
+			ip := strings.SplitN(fields[0], "/", 2)[0]
+			if ip == "" || ip == "all" || seen[ip] {
+				continue
+			}
+			seen[ip] = true
+			w.ensureClientForwardAccept(ip)
+		}
+	}
+	if len(seen) > 0 {
+		logger.Debug("ensureAllOverlayClientForwardAccepts: asserted FORWARD accept for %d overlay clients", len(seen))
+	}
 }
 
 // cleanupStaleMarkRules removes iptables mangle PREROUTING MARK rules that are stale.
@@ -2828,6 +2902,10 @@ func (w *WebSocketAgent) addClientRoutingRuleIPv6(clientIPv6 string, tableNum in
 	if output, err := addSrcCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("ip -6 rule add (source) failed: %w (%s)", err, string(output))
 	}
+
+	// Ensure the v6 source is ACCEPTed in FORWARD ahead of the default-deny ACL
+	// (same rationale as the IPv4 path — see ensureClientForwardAccept).
+	w.ensureClientForwardAccept(clientIPv6)
 
 	logger.Debug("Added IPv6 routing rules for %s: mark=%s, table=%s", clientIPv6, mark, table)
 	return nil

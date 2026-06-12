@@ -46,6 +46,74 @@ func (w *WebSocketAgent) assertOverlayDefaultsAligned(tableNum int) {
 	if v4Out != v6Out {
 		logger.Warning("OVERLAY-INVARIANT-DRIFT: table %s v4 default → %s but v6 default → %s — client traffic split across exits, asymmetric public IPs (apps that pin v4↔v6 will break)",
 			table, v4Out, v6Out)
+		// Self-repair: re-align the v6 default onto the v4 exit. The v4 default's
+		// device "v0-<exitPeerID>" identifies the current exit; v4 is treated as
+		// the source of truth (the routing setup updates v4 first, so a lagging
+		// v6 is the typical drift). setupClientRoutingTableIPv6 only touches the
+		// v6 default route, deriving the namespace-side link-local gateway for
+		// that exit — exactly how the original setup installs it. Idempotent;
+		// the next routing event re-sets both authoritatively regardless.
+		if exitID := exitPeerIDFromV0Dev(v4Out); exitID > 0 {
+			if err := w.setupClientRoutingTableIPv6(tableNum, "", exitID); err != nil {
+				logger.Warning("OVERLAY-INVARIANT-REPAIR: table %s v6 re-align to %s failed: %v", table, v4Out, err)
+			} else {
+				logger.Info("OVERLAY-INVARIANT-REPAIR: table %s v6 default re-aligned to v4 exit %s", table, v4Out)
+			}
+		}
+	}
+}
+
+// exitPeerIDFromV0Dev parses a "v0-<exitPeerID>" host-side veth device name and
+// returns the exit peer ID, or 0 if the name is not WireGuard-veth-shaped
+// (e.g. "ovpn-v0-N" OpenVPN naming or a link-scope device) — in which case the
+// divergence is logged but not auto-repaired, since setupClientRoutingTableIPv6
+// assumes the "v0-<id>" convention.
+func exitPeerIDFromV0Dev(dev string) int {
+	if !strings.HasPrefix(dev, "v0-") {
+		return 0
+	}
+	n, err := strconv.Atoi(dev[len("v0-"):])
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
+}
+
+// reconcileOverlayDefaultAlignment walks every overlay routing table currently
+// referenced by an `ip rule` (overlay_client_* / xproto_client_*) and runs the
+// v4/v6 default-route alignment check+repair on each. The per-setup call only
+// catches drift at setup time; this periodic sweep catches a divergence that
+// opens BETWEEN setups (e.g. a mid-flight exit change updated v4 but not yet
+// v6). Idempotent — assertOverlayDefaultsAligned is a no-op when aligned.
+func (w *WebSocketAgent) reconcileOverlayDefaultAlignment() {
+	out, err := execCommand("ip", "-4", "rule", "list").Output() // #nosec G204
+	if err != nil {
+		return
+	}
+	seen := map[int]bool{}
+	for _, line := range strings.Split(string(out), "\n") {
+		i := strings.Index(line, "lookup overlay_client_")
+		if i < 0 {
+			i = strings.Index(line, "lookup xproto_client_")
+		}
+		if i < 0 {
+			continue
+		}
+		fields := strings.Fields(line[i+len("lookup "):])
+		if len(fields) == 0 {
+			continue
+		}
+		name := fields[0] // e.g. "overlay_client_2916755" — suffix is the table number
+		us := strings.LastIndex(name, "_")
+		if us < 0 {
+			continue
+		}
+		n, convErr := strconv.Atoi(name[us+1:])
+		if convErr != nil || n <= 0 || seen[n] {
+			continue
+		}
+		seen[n] = true
+		w.assertOverlayDefaultsAligned(n)
 	}
 }
 
