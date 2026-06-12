@@ -143,6 +143,27 @@ func (m *OverlayClientRoutingManager) selectExitFromPool(
 		return nil, fmt.Errorf("no exits available in pool")
 	}
 
+	// WireGuard preference (owner policy: always prefer WireGuard over
+	// OpenVPN/IPSec). Restrict the candidate set to WireGuard exits and only
+	// fall back to the full mixed-protocol pool when no WireGuard exit exists.
+	// This keeps WireGuard clients on the same-protocol path (simpler, more
+	// robust) and avoids the fragile cross-protocol WG-client→OpenVPN-exit route
+	// whenever a WG exit is available. The geo/latency/round-robin selection
+	// below then runs over the WG-only subset.
+	wgExits := make([]*PoolExitSelection, 0, len(poolExits))
+	for _, e := range poolExits {
+		if e.ExitVPNType == "wireguard" {
+			wgExits = append(wgExits, e)
+		}
+	}
+	if len(wgExits) > 0 && len(wgExits) < len(poolExits) {
+		logger.Info("[RoutingManager] WireGuard preference: %d/%d pool exits are WireGuard — selecting among those (OpenVPN/IPSec used only if no WG exit)",
+			len(wgExits), len(poolExits))
+	}
+	if len(wgExits) > 0 {
+		poolExits = wgExits
+	}
+
 	var selected *PoolExitSelection
 
 	switch policy {
