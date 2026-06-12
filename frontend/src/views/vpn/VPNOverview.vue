@@ -1,305 +1,190 @@
 <template>
   <div class="min-h-screen">
-    <!-- Header -->
-    <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <GlobeAltIcon class="w-6 h-6 text-white" />
+    <!-- Page header (Console .phead) -->
+    <div class="phead">
+      <div>
+        <span class="k">[ VPN MANAGEMENT ]</span>
+        <h1>VPN Overview</h1>
+        <p class="sub">Every protocol, every tunnel &mdash; one unified view.</p>
+      </div>
+      <div class="phact" style="align-items:center">
+        <MassDeleteIndicator />
+        <span class="pill on"><span class="pdot"></span>Live</span>
+      </div>
+    </div>
+
+    <!-- KPI STRIP -->
+    <div class="dx-kpis">
+      <div class="dx-kpi">
+        <div class="top"><span class="l">Connections</span><span class="ei"><UsersIcon /></span></div>
+        <div class="big">{{ totalConnections }}</div>
+        <div class="sub">Active peers + clients</div>
+      </div>
+      <div class="dx-kpi">
+        <div class="top"><span class="l">Healthy Exit Points</span><span class="ei"><CheckCircleIcon /></span></div>
+        <div class="big teal">{{ healthyExitPoints }}</div>
+        <div class="bar"><i :style="{ width: healthyExitPercentage + '%' }"></i></div>
+        <div class="brow"><span>{{ healthyExitPoints }}/{{ totalExitPoints }}</span><span>{{ healthyExitPercentage }}% healthy</span></div>
+      </div>
+      <div class="dx-kpi">
+        <div class="top"><span class="l">Interfaces</span><span class="ei"><GlobeAltIcon /></span></div>
+        <div class="big">{{ totalInterfaces }}</div>
+        <div class="sub">WireGuard + AmneziaWG + OpenVPN + IPSec</div>
+      </div>
+      <div class="dx-kpi">
+        <div class="top"><span class="l">Traffic</span><span class="ei"><ArrowsRightLeftIcon /></span></div>
+        <div class="big">{{ totalTraffic }}</div>
+        <div class="sub">Combined data transfer</div>
+      </div>
+    </div>
+
+    <!-- PROTOCOL CARDS (AmneziaWG is its own protocol) -->
+    <div class="vpn-protos">
+      <div class="dx-proto">
+        <div class="dx-proto-h">
+          <div class="dx-proto-mk" style="background:rgba(136,23,26,.14)"><ProtocolLogo protocol="wireguard" /></div>
+          <div class="dx-proto-id"><b>WireGuard</b><div class="d">Modern kernel-based VPN</div></div>
+        </div>
+        <div class="dx-proto-b">
+          <div class="dx-pcell"><div class="v">{{ wireguardStats.interfaces }}</div><div class="l">Interfaces</div></div>
+          <div class="dx-pcell"><div class="v">{{ wireguardStats.peers }}</div><div class="l">Peers</div></div>
+        </div>
+        <div class="dx-proto-f"><a class="dx-proto-btn" @click="router.push('/vpn/wireguard/interfaces')">Manage WireGuard</a></div>
+      </div>
+
+      <div class="dx-proto">
+        <div class="dx-proto-h">
+          <div class="dx-proto-mk" style="background:rgba(99,102,241,.14)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#6366F1" /><text x="12" y="16.7" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff" font-family="Inter,sans-serif">A</text></svg></div>
+          <div class="dx-proto-id"><b>AmneziaWG</b><div class="d">Obfuscated WireGuard</div></div>
+        </div>
+        <div class="dx-proto-b">
+          <div class="dx-pcell"><div class="v">{{ amneziawgStats.interfaces }}</div><div class="l">Interfaces</div></div>
+          <div class="dx-pcell"><div class="v">{{ amneziawgStats.peers }}</div><div class="l">Peers</div></div>
+        </div>
+        <div class="dx-proto-f"><a class="dx-proto-btn" @click="router.push('/vpn/wireguard/interfaces')">Manage AmneziaWG</a></div>
+      </div>
+
+      <div class="dx-proto">
+        <div class="dx-proto-h">
+          <div class="dx-proto-mk" style="background:rgba(234,126,32,.14)"><ProtocolLogo protocol="openvpn" /></div>
+          <div class="dx-proto-id"><b>OpenVPN</b><div class="d">Enterprise SSL/TLS VPN</div></div>
+        </div>
+        <div class="dx-proto-b">
+          <div class="dx-pcell"><div class="v">{{ openvpnStats.interfaces }}</div><div class="l">Interfaces</div></div>
+          <div class="dx-pcell"><div class="v">{{ openvpnStats.clients }}</div><div class="l">Clients</div></div>
+        </div>
+        <div class="dx-proto-f"><a class="dx-proto-btn" @click="router.push('/vpn/openvpn/interfaces')">Manage OpenVPN</a></div>
+      </div>
+
+      <div class="dx-proto">
+        <div class="dx-proto-h">
+          <div class="dx-proto-mk" style="background:rgba(37,99,235,.14)"><ProtocolLogo protocol="ipsec" /></div>
+          <div class="dx-proto-id"><b>IPSec/IKEv2</b><div class="d">strongSwan VPN</div></div>
+        </div>
+        <div class="dx-proto-b">
+          <div class="dx-pcell"><div class="v">{{ ipsecStats.interfaces }}</div><div class="l">Interfaces</div></div>
+          <div class="dx-pcell"><div class="v">{{ ipsecStats.connections }}</div><div class="l">Connections</div></div>
+        </div>
+        <div class="dx-proto-f"><a class="dx-proto-btn" @click="router.push('/vpn/ipsec/interfaces')">Manage IPSec</a></div>
+      </div>
+    </div>
+
+    <!-- PROTOCOL MIX + QUICK LINKS -->
+    <div class="vpn-2 b">
+      <div class="panel">
+        <div class="ph"><h3>Protocol Mix</h3><span class="more">{{ protocolMixTotal }} clients</span></div>
+        <div class="pb">
+          <div class="dx-donut">
+            <div class="dx-ring">
+              <svg class="dx-ring-svg" viewBox="0 0 140 140">
+                <circle cx="70" cy="70" r="52" fill="none" stroke="var(--line-2)" stroke-width="16" />
+                <circle
+                  v-for="s in donutSegments"
+                  :key="s.key"
+                  cx="70" cy="70" r="52" fill="none"
+                  :stroke="s.color"
+                  :stroke-dasharray="s.dash"
+                  :stroke-dashoffset="s.offset"
+                  :style="{ strokeWidth: hoverKey === s.protoKey ? 20 : 16, opacity: hoverKey && hoverKey !== s.protoKey ? (s.shaded ? 0.12 : 0.3) : (s.shaded ? 0.32 : 1), transition: 'stroke-width .18s ease, opacity .18s ease', cursor: 'pointer' }"
+                  @mouseenter="hoverKey = s.protoKey"
+                  @mouseleave="hoverKey = null"
+                />
+              </svg>
+              <div class="c">
+                <b>{{ hoverSeg ? hoverSeg.value : protocolMixTotal }}</b>
+                <span>{{ hoverSeg ? hoverSeg.name : 'clients' }}</span>
+              </div>
             </div>
-            <div>
-              <span class="ekg">// VPN MANAGEMENT</span>
-              <h1 class="text-2xl font-semibold text-text">VPN Management</h1>
-              <p class="text-sm text-text-secondary">Unified overview of WireGuard, OpenVPN, and IPSec infrastructure</p>
+            <div class="dx-dleg">
+              <div
+                v-for="s in protocolMix"
+                :key="s.key"
+                class="dx-dl"
+                :style="{ opacity: hoverKey && hoverKey !== s.key ? 0.4 : 1, transition: 'opacity .18s ease', cursor: 'pointer' }"
+                @mouseenter="hoverKey = s.key"
+                @mouseleave="hoverKey = null"
+              >
+                <span :style="{ width: '12px', height: '12px', borderRadius: '50%', flex: 'none', display: 'inline-block', background: s.color }"></span>
+                <span class="nm">{{ s.name }}</span>
+                <span class="cd"><i class="on">{{ s.connected }}</i> / {{ s.value }}</span>
+                <span class="pct">{{ Math.round((s.value / (protocolMixTotal || 1)) * 100) }}%</span>
+              </div>
+              <div v-if="!protocolMix.length" class="sub" style="color:var(--fg-4)">No active clients</div>
+              <div v-else class="dx-dhint"><span class="sw on"></span>connected<span class="sw off"></span>disconnected</div>
             </div>
           </div>
-          <div class="flex items-center space-x-4">
-            <MassDeleteIndicator />
-            <div class="flex items-center space-x-2 px-3 py-1.5 bg-success-100 dark:bg-success-900/30 rounded-full">
-              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
-              <span class="text-xs font-medium text-success-700 dark:text-success-400">Live</span>
-            </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="ph"><h3>Manage</h3><span class="more">go to &rarr;</span></div>
+        <div class="pb">
+          <div class="qa-grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+            <a class="qa" @click="router.push('/vpn/unified/interfaces')"><span class="ic"><GlobeAltIcon /></span><div><div class="t">All Interfaces</div><div class="d">Unified view</div></div></a>
+            <a class="qa" @click="router.push('/vpn/unified/connections')"><span class="ic"><UsersIcon /></span><div><div class="t">All Connections</div><div class="d">Peers + Clients</div></div></a>
+            <a class="qa" @click="router.push('/vpn/unified/exits')"><span class="ic"><ArrowsRightLeftIcon /></span><div><div class="t">Exit Points</div><div class="d">VPN exits</div></div></a>
+            <a class="qa" @click="router.push('/vpn/active-shields')"><span class="ic"><ShieldCheckIcon /></span><div><div class="t">Active Shields</div><div class="d">Shielded clients</div></div></a>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Stats Cards - Format wie /users -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <!-- Total Connections -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connections</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalConnections }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Active peers + clients</p>
-          </div>
-          <div class="h-1 bg-primary-500"></div>
-        </div>
-
-        <!-- Healthy Exit Points -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Healthy Exit Points</p>
-                <p class="mt-3 text-4xl font-bold tabular-nums leading-tight" :class="healthyExitPoints > 0 ? 'text-success-600 dark:text-success-400' : 'text-text'">{{ healthyExitPoints }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
-            </div>
-            <div class="space-y-1">
-              <div class="flex items-center space-x-2">
-                <div class="flex-1 h-1.5 bg-surface-tertiary rounded-full overflow-hidden">
-                  <div class="h-full bg-success-500 rounded-full transition-all duration-300" :style="{ width: healthyExitPercentage + '%' }"></div>
-                </div>
-                <span class="text-xs font-medium text-text-secondary">{{ healthyExitPoints }}/{{ totalExitPoints }}</span>
-              </div>
-              <p class="text-xs text-text-secondary text-right">{{ healthyExitPercentage }}% healthy</p>
-            </div>
-          </div>
-          <div class="h-1 bg-success-500"></div>
-        </div>
-
-        <!-- Total Interfaces -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Interfaces</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalInterfaces }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">WireGuard + OpenVPN + IPSec</p>
-          </div>
-          <div class="h-1 bg-info-500"></div>
-        </div>
-
-        <!-- Total Traffic (24h) -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Traffic (24h)</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalTraffic }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <ArrowsRightLeftIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Combined data transfer</p>
-          </div>
-          <div class="h-1 bg-secondary-500"></div>
-        </div>
-      </div>
-
-      <!-- Protocol Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <!-- WireGuard Card -->
-        <div class="card rounded-xl overflow-hidden">
-          <div class="p-5 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="p-2.5 bg-proto-wireguard/10 rounded-lg">
-                  <svg class="h-8 w-8 fill-proto-wireguard" viewBox="0 0 24 24" ><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/></svg>
-                </div>
-                <div>
-                  <h3 class="text-lg font-semibold text-text">WireGuard</h3>
-                  <p class="text-xs text-text-secondary">Modern kernel-based VPN</p>
-                </div>
-              </div>
-              <VPNProtocolBadge protocol="wireguard" variant="default" />
-            </div>
-          </div>
-          <div class="p-5">
-            <div class="grid grid-cols-2 gap-4 mb-4">
-              <div class="text-center p-3 bg-surface-secondary rounded-lg">
-                <p class="text-2xl font-semibold text-text tabular-nums">{{ wireguardStats.interfaces }}</p>
-                <p class="text-xs text-text-secondary">Interfaces</p>
-              </div>
-              <div class="text-center p-3 bg-surface-secondary rounded-lg">
-                <p class="text-2xl font-semibold text-text tabular-nums">{{ wireguardStats.peers }}</p>
-                <p class="text-xs text-text-secondary">Peers</p>
-              </div>
-            </div>
-            <router-link
-              to="/vpn/wireguard/interfaces"
-              class="flex items-center justify-center w-full py-2.5 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium text-sm transition-colors"
-            >
-              Manage WireGuard
-            </router-link>
-          </div>
-        </div>
-
-        <!-- OpenVPN Card -->
-        <div class="card rounded-xl overflow-hidden">
-          <div class="p-5 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="p-2.5 bg-proto-openvpn/10 rounded-lg">
-                  <svg class="h-8 w-8 fill-proto-openvpn" viewBox="0 0 24 24" ><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
-                </div>
-                <div>
-                  <h3 class="text-lg font-semibold text-text">OpenVPN</h3>
-                  <p class="text-xs text-text-secondary">Enterprise SSL/TLS VPN</p>
-                </div>
-              </div>
-              <VPNProtocolBadge protocol="openvpn" variant="default" />
-            </div>
-          </div>
-          <div class="p-5">
-            <div class="grid grid-cols-2 gap-4 mb-4">
-              <div class="text-center p-3 bg-surface-secondary rounded-lg">
-                <p class="text-2xl font-semibold text-text tabular-nums">{{ openvpnStats.interfaces }}</p>
-                <p class="text-xs text-text-secondary">Interfaces</p>
-              </div>
-              <div class="text-center p-3 bg-surface-secondary rounded-lg">
-                <p class="text-2xl font-semibold text-text tabular-nums">{{ openvpnStats.clients }}</p>
-                <p class="text-xs text-text-secondary">Clients</p>
-              </div>
-            </div>
-            <router-link
-              to="/vpn/openvpn/interfaces"
-              class="flex items-center justify-center w-full py-2.5 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium text-sm transition-colors"
-            >
-              Manage OpenVPN
-            </router-link>
-          </div>
-        </div>
-
-        <!-- IPSec Card -->
-        <div class="card rounded-xl overflow-hidden">
-          <div class="p-5 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="p-2.5 bg-proto-ipsec/10 rounded-lg">
-                  <!-- Official strongSwan Swan Logo -->
-                  <svg class="h-8 w-8 fill-proto-ipsec" viewBox="0 0 80 50" ><path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/></svg>
-                </div>
-                <div>
-                  <h3 class="text-lg font-semibold text-text">IPSec/IKEv2</h3>
-                  <p class="text-xs text-text-secondary">strongSwan VPN</p>
-                </div>
-              </div>
-              <VPNProtocolBadge protocol="ipsec" variant="default" />
-            </div>
-          </div>
-          <div class="p-5">
-            <div class="grid grid-cols-2 gap-4 mb-4">
-              <div class="text-center p-3 bg-surface-secondary rounded-lg">
-                <p class="text-2xl font-semibold text-text tabular-nums">{{ ipsecStats.interfaces }}</p>
-                <p class="text-xs text-text-secondary">Interfaces</p>
-              </div>
-              <div class="text-center p-3 bg-surface-secondary rounded-lg">
-                <p class="text-2xl font-semibold text-text tabular-nums">{{ ipsecStats.connections }}</p>
-                <p class="text-xs text-text-secondary">Connections</p>
-              </div>
-            </div>
-            <router-link
-              to="/vpn/ipsec/interfaces"
-              class="flex items-center justify-center w-full py-2.5 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium text-sm transition-colors"
-            >
-              Manage IPSec
-            </router-link>
+    <!-- MOST ACTIVE CLIENTS + INTERFACES (real data, top by traffic) -->
+    <div class="vpn-2">
+      <div class="panel">
+        <div class="ph"><h3>Most Active Clients</h3><span class="more">Today</span></div>
+        <div class="pb">
+          <div v-if="!mostActiveClients.length" class="sub" style="color:var(--fg-4);padding:10px 0">No client traffic today</div>
+          <div v-for="c in mostActiveClients" :key="'c-' + c.name" class="dx-act">
+            <span class="dx-pico">
+              <svg v-if="c.proto === 'amneziawg'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#6366F1" /><text x="12" y="16.7" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff" font-family="Inter,sans-serif">A</text></svg>
+              <ProtocolLogo v-else :protocol="c.proto" size="md" />
+            </span>
+            <span class="nm">{{ c.name }}</span>
+            <span class="tr">
+              <span class="dn">&darr; {{ formatBytes(c.rx) }}</span>
+              <span class="up">&uarr; {{ formatBytes(c.tx) }}</span>
+            </span>
           </div>
         </div>
       </div>
 
-      <!-- Quick Actions - Format wie /dashboard -->
-      <div class="mb-8">
-        <h3 class="text-2xl font-bold text-text mb-6">Quick Actions</h3>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <router-link
-            to="/vpn/unified/interfaces"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
-          >
-            <div class="p-6 flex-grow">
-              <div class="flex items-center space-x-4">
-                <div class="p-3 bg-primary-600 rounded-xl text-white">
-                  <GlobeAltIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <h4 class="text-lg font-semibold text-text">All Interfaces</h4>
-                  <p class="text-sm text-text-secondary">Unified view</p>
-                </div>
-              </div>
-            </div>
-            <div class="h-1 bg-primary-500 mt-auto"></div>
-          </router-link>
-
-          <router-link
-            to="/vpn/unified/connections"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
-          >
-            <div class="p-6 flex-grow">
-              <div class="flex items-center space-x-4">
-                <div class="p-3 bg-secondary-600 rounded-xl text-white">
-                  <UsersIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <h4 class="text-lg font-semibold text-text">All Connections</h4>
-                  <p class="text-sm text-text-secondary">Peers + Clients</p>
-                </div>
-              </div>
-            </div>
-            <div class="h-1 bg-secondary-500 mt-auto"></div>
-          </router-link>
-
-          <router-link
-            to="/vpn/active-shields"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
-          >
-            <div class="p-6 flex-grow">
-              <div class="flex items-center space-x-4">
-                <div class="p-3 bg-primary-600 rounded-xl text-white">
-                  <ShieldCheckIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <h4 class="text-lg font-semibold text-text">Active Shields</h4>
-                  <p class="text-sm text-text-secondary">Real-time overlay</p>
-                </div>
-              </div>
-            </div>
-            <div class="h-1 bg-primary-500 mt-auto"></div>
-          </router-link>
-
-          <router-link
-            to="/vpn/unified/exits"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
-          >
-            <div class="p-6 flex-grow">
-              <div class="flex items-center space-x-4">
-                <div class="p-3 bg-secondary-600 rounded-xl text-white">
-                  <ArrowsRightLeftIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <h4 class="text-lg font-semibold text-text">Exit Points</h4>
-                  <p class="text-sm text-text-secondary">VPN exits</p>
-                </div>
-              </div>
-            </div>
-            <div class="h-1 bg-secondary-500 mt-auto"></div>
-          </router-link>
+      <div class="panel">
+        <div class="ph"><h3>Most Active Interfaces</h3><span class="more">Today</span></div>
+        <div class="pb">
+          <div v-if="!mostActiveInterfaces.length" class="sub" style="color:var(--fg-4);padding:10px 0">No interface traffic today</div>
+          <div v-for="i in mostActiveInterfaces" :key="'i-' + i.name" class="dx-act">
+            <span class="dx-pico">
+              <svg v-if="i.proto === 'amneziawg'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#6366F1" /><text x="12" y="16.7" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff" font-family="Inter,sans-serif">A</text></svg>
+              <ProtocolLogo v-else :protocol="i.proto" size="md" />
+            </span>
+            <span class="nm">{{ i.name }}</span>
+            <span class="ct">{{ i.clients }} {{ i.clients === 1 ? 'client' : 'clients' }}</span>
+            <span class="tr">
+              <span class="dn">&darr; {{ formatBytes(i.rx) }}</span>
+              <span class="up">&uarr; {{ formatBytes(i.tx) }}</span>
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -309,11 +194,15 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { GlobeAltIcon, UsersIcon, ShieldCheckIcon, CheckCircleIcon, ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
-import { getInterfaceStats, listInterfaces } from '@/services/unifiedVpnApi'
+import { getInterfaceStats, listInterfaces, listConnections, getTopTalkers } from '@/services/unifiedVpnApi'
 import { getIPSecInterfaces, getIPSecConnections } from '@/services/ipsecApi'
 import { useHybridMetrics } from '@/composables/useHybridMetrics'
 import { VPNProtocolBadge } from '@/components/vpn'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
 
 // Use the same data source as Dashboard - includes network metrics for traffic
 const { agentMetrics, metrics: currentMetrics } = useHybridMetrics()
@@ -339,6 +228,67 @@ const ipsecStats = ref({
   connections: 0
 })
 
+// AmneziaWG stats (WireGuard interfaces with obfuscation_enabled = true).
+// AmneziaWG is not a separate DB protocol -- it is obfuscated WireGuard -- but
+// it is surfaced as its own protocol here (cards + Protocol Mix) per design.
+const amneziawgStats = ref({
+  interfaces: 0,
+  peers: 0
+})
+
+// Live connections + interfaces -- power Protocol Mix, Most Active Clients,
+// and Most Active Interfaces (all from real data, no mocks).
+const connectionsList = ref([])
+const interfacesList = ref([])
+
+// interface_name -> interface (for obfuscation + role lookups).
+const interfaceMap = computed(() => {
+  const m = {}
+  for (const i of interfacesList.value) m[i.interface_name] = i
+  return m
+})
+// Display protocol for a connection: obfuscated WireGuard -> AmneziaWG.
+// The connection carries obfuscation_enabled directly; fall back to the
+// interface map for safety.
+const connObfuscated = (c) => c.obfuscation_enabled ?? interfaceMap.value[c.interface_name]?.obfuscation_enabled
+const connProto = (c) => (c.protocol === 'wireguard' && connObfuscated(c) ? 'amneziawg' : c.protocol)
+// Is this connection on an exit/overlay-provider interface (not a client)?
+const isExitConn = (c) => {
+  const role = c.interface_role || interfaceMap.value[c.interface_name]?.interface_role
+  return role === 'overlay_providers' || role === 'overlay'
+}
+// All clients (connected + disconnected), exit points subtracted. Powers the donut.
+const donutConnections = computed(() => connectionsList.value.filter(c => !isExitConn(c)))
+
+// Per-protocol connected/disconnected client split (exits excluded).
+const PROTO_META = [
+  { key: 'wireguard', name: 'WireGuard', color: 'rgb(var(--color-proto-wireguard))' },
+  { key: 'amneziawg', name: 'AmneziaWG', color: 'rgb(var(--color-proto-amneziawg))' },
+  { key: 'openvpn', name: 'OpenVPN', color: 'rgb(var(--color-proto-openvpn))' },
+  { key: 'ipsec', name: 'IPSec', color: 'rgb(var(--color-proto-ipsec))' }
+]
+const protocolBreakdown = computed(() => {
+  const b = { wireguard: { c: 0, d: 0 }, amneziawg: { c: 0, d: 0 }, openvpn: { c: 0, d: 0 }, ipsec: { c: 0, d: 0 } }
+  for (const conn of donutConnections.value) {
+    const p = connProto(conn)
+    if (!b[p]) continue
+    if (conn.is_connected) b[p].c++; else b[p].d++
+  }
+  return b
+})
+
+// Most active today -- sourced from the unified top-talkers endpoint, which
+// ranks clients/interfaces by bytes transferred since local midnight across
+// WireGuard, AmneziaWG, OpenVPN and IPSec (not the cumulative lifetime counters).
+const topClients = ref([])
+const topInterfaces = ref([])
+const mostActiveClients = computed(() =>
+  topClients.value.map(c => ({ name: c.name || 'unknown', proto: c.protocol, rx: c.rx_bytes || 0, tx: c.tx_bytes || 0 }))
+)
+const mostActiveInterfaces = computed(() =>
+  topInterfaces.value.map(i => ({ name: i.interface, proto: i.protocol, rx: i.rx_bytes || 0, tx: i.tx_bytes || 0, clients: i.clients || 0 }))
+)
+
 // Get agentSummary from agentMetrics (same as Dashboard)
 const agentSummary = computed(() => agentMetrics.value?.summary?.value)
 
@@ -361,8 +311,47 @@ const healthyExitPercentage = computed(() => {
 })
 
 // Total connections
-const totalConnections = computed(() => wireguardStats.value.peers + openvpnStats.value.clients + ipsecStats.value.connections)
-const totalInterfaces = computed(() => wireguardStats.value.interfaces + openvpnStats.value.interfaces + ipsecStats.value.interfaces)
+const totalConnections = computed(() => wireguardStats.value.peers + amneziawgStats.value.peers + openvpnStats.value.clients + ipsecStats.value.connections)
+const totalInterfaces = computed(() => wireguardStats.value.interfaces + amneziawgStats.value.interfaces + openvpnStats.value.interfaces + ipsecStats.value.interfaces)
+
+// Protocol Mix donut legend -- per protocol, total clients with connected/
+// disconnected split (exit points excluded), AmneziaWG separate from WireGuard.
+const protocolMix = computed(() => PROTO_META
+  .map(m => {
+    const b = protocolBreakdown.value[m.key]
+    return { ...m, value: b.c + b.d, connected: b.c, disconnected: b.d }
+  })
+  .filter(i => i.value > 0))
+const protocolMixTotal = computed(() => protocolMix.value.reduce((s, i) => s + i.value, 0))
+
+// Donut hover: which protocol is highlighted (center label follows it).
+const hoverKey = ref(null)
+const hoverSeg = computed(() => protocolMix.value.find(s => s.key === hoverKey.value) || null)
+
+// Donut arcs -- two arcs per protocol: connected (solid) + disconnected (shaded).
+// Both arcs carry the protocol key so hover highlights the whole protocol.
+const donutSegments = computed(() => {
+  const C = 2 * Math.PI * 52
+  const total = protocolMixTotal.value || 1
+  let acc = 0
+  const segs = []
+  const arc = (protoKey, color, count, shaded) => {
+    if (count <= 0) return
+    const len = (count / total) * C
+    segs.push({
+      key: `${protoKey}-${shaded ? 'd' : 'c'}`,
+      protoKey, color, shaded,
+      dash: `${len.toFixed(2)} ${(C - len).toFixed(2)}`,
+      offset: (-acc).toFixed(2)
+    })
+    acc += len
+  }
+  for (const m of protocolMix.value) {
+    arc(m.key, m.color, m.connected, false)   // connected -> solid
+    arc(m.key, m.color, m.disconnected, true)  // disconnected -> shaded
+  }
+  return segs
+})
 
 // Format bytes helper (same as Dashboard)
 const formatBytes = (bytes) => {
@@ -406,19 +395,30 @@ const loadStats = async () => {
   try {
     const interfacesResponse = await listInterfaces({ page_size: 100 })
     const interfaces = interfacesResponse?.interfaces || []
+    interfacesList.value = interfaces
 
-    let wgPeers = 0
-    let ovpnClients = 0
+    let wgPeers = 0, wgIfaces = 0
+    let awgPeers = 0, awgIfaces = 0
+    let ovpnClients = 0, ovpnIfaces = 0
 
     interfaces.forEach(iface => {
       if (iface.protocol === 'wireguard') {
-        wgPeers += iface.connection_count || 0
+        // Obfuscated WireGuard == AmneziaWG -> count it as its own protocol.
+        if (iface.obfuscation_enabled) {
+          awgIfaces++; awgPeers += iface.connection_count || 0
+        } else {
+          wgIfaces++; wgPeers += iface.connection_count || 0
+        }
       } else if (iface.protocol === 'openvpn') {
-        ovpnClients += iface.connection_count || 0
+        ovpnIfaces++; ovpnClients += iface.connection_count || 0
       }
     })
 
+    wireguardStats.value.interfaces = wgIfaces
     wireguardStats.value.peers = wgPeers
+    amneziawgStats.value.interfaces = awgIfaces
+    amneziawgStats.value.peers = awgPeers
+    openvpnStats.value.interfaces = ovpnIfaces
     openvpnStats.value.clients = ovpnClients
   } catch (error) {
     console.error('Failed to load VPN interfaces:', error)
@@ -437,6 +437,24 @@ const loadStats = async () => {
     ipsecStats.value.connections = ipsecConnectionsResponse?.connections?.length || 0
   } catch (error) {
     console.warn('Failed to load IPSec connections:', error)
+  }
+
+  // Live connections across all protocols -- power Protocol Mix (clients only)
+  // and the Most Active panels. Real data, no mocks.
+  try {
+    const connResp = await listConnections({ page_size: 1000 })
+    connectionsList.value = connResp?.connections || []
+  } catch (error) {
+    console.warn('Failed to load VPN connections:', error)
+  }
+
+  // Today's most active clients + interfaces (all protocols, since midnight).
+  try {
+    const tt = await getTopTalkers(6)
+    topClients.value = tt?.clients || []
+    topInterfaces.value = tt?.interfaces || []
+  } catch (error) {
+    console.warn('Failed to load top talkers:', error)
   }
 
   loading.value = false

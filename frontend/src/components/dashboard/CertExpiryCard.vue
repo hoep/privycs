@@ -1,47 +1,37 @@
 <template>
-  <div class="card overflow-hidden">
-    <div class="px-4 py-3 border-b border-border">
-      <h3 class="text-base font-semibold text-text flex items-center space-x-2">
-        <div class="p-1.5 rounded-lg bg-primary-600">
-          <LockClosedIcon class="h-4 w-4 text-white" />
-        </div>
-        <span>Certificates</span>
-      </h3>
+  <div class="panel">
+    <div class="ph">
+      <h3>Certificates</h3>
     </div>
 
     <div v-if="loading" class="flex items-center justify-center py-12">
       <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-r-transparent"></div>
     </div>
 
-    <div v-else class="p-4 overflow-y-auto max-h-[300px] space-y-2">
-      <div v-for="cert in sortedCerts" :key="cert.domain"
-        class="px-3 py-2.5 rounded-lg subcard border border-transparent hover:border-border transition-all">
-        <div class="flex items-center justify-between mb-1.5">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="h-2 w-2 rounded-full flex-shrink-0" :class="dotColor(cert.daysUntilExpiry)" />
-            <span class="text-sm font-medium text-text truncate">{{ cert.wildcard ? '*.'+cert.domain : cert.domain }}</span>
+    <div v-else class="pb" style="overflow-y:auto;max-height:300px">
+      <template v-if="certs.length">
+        <div v-for="cert in sortedCerts" :key="cert.domain" class="dx-cert">
+          <div class="r1">
+            <span class="cdot" :style="{ background: cert.daysUntilExpiry > 30 ? 'var(--teal)' : cert.daysUntilExpiry > 7 ? 'var(--warn-fg)' : 'var(--danger-fg)' }"></span>
+            <span class="dom">{{ cert.wildcard ? '*.' + cert.domain : cert.domain }}</span>
+            <span class="days" :style="{ color: cert.daysUntilExpiry > 30 ? 'var(--teal)' : cert.daysUntilExpiry > 7 ? 'var(--warn-fg)' : 'var(--danger-fg)' }">{{ cert.daysUntilExpiry }}d</span>
           </div>
-          <span class="text-sm font-bold tabular-nums flex-shrink-0 ml-3" :class="daysColor(cert.daysUntilExpiry)">
-            {{ cert.daysUntilExpiry }}d
-          </span>
-        </div>
-        <div class="flex items-center gap-2">
-          <div class="h-1.5 rounded-full bg-surface-secondary overflow-hidden flex-1">
-            <div
-              class="h-full rounded-full transition-all duration-500"
-              :class="barColor(cert.daysUntilExpiry)"
-              :style="{ width: Math.min(cert.daysUntilExpiry / 90 * 100, 100) + '%' }"
-            />
+          <div class="bar">
+            <i :style="{ width: Math.min(cert.daysUntilExpiry / 90 * 100, 100) + '%', background: cert.daysUntilExpiry > 30 ? 'var(--teal)' : cert.daysUntilExpiry > 7 ? 'var(--warn-fg)' : 'var(--danger-fg)' }"></i>
           </div>
-          <span class="text-[11px] text-text-tertiary flex-shrink-0">{{ cert.issuer || 'Unknown' }}</span>
-          <span v-if="cert.autoRenewal" class="text-[11px] text-success-500 font-medium flex-shrink-0">Auto</span>
+          <div class="meta">
+            <span>{{ cert.issuer || 'Unknown' }}</span>
+            <span>{{ cert.autoRenewal ? 'Auto' : 'Manual' }}</span>
+          </div>
         </div>
-      </div>
+      </template>
 
-      <div v-if="!certs.length" class="text-center py-8">
-        <LockClosedIcon class="mx-auto h-10 w-10 text-text-tertiary" />
-        <h3 class="mt-3 text-sm font-medium text-text">No certificates</h3>
-        <p class="mt-1 text-sm text-text-secondary">Configure SSL under Settings</p>
+      <div v-if="!certs.length" class="empty">
+        <div class="ic">
+          <LockClosedIcon />
+        </div>
+        <h3>No certificates</h3>
+        <p>Configure SSL under Settings</p>
       </div>
     </div>
   </div>

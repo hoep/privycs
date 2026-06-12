@@ -1,44 +1,28 @@
 <template>
-  <div class="card overflow-hidden">
-    <div class="p-6 border-b border-border flex items-center justify-between">
-      <h3 class="text-xl font-semibold text-text flex items-center space-x-3">
-        <div class="p-2 rounded-lg bg-primary-600">
-          <ArrowsRightLeftIcon class="h-5 w-5 text-white" />
-        </div>
-        <span>Bandwidth</span>
-      </h3>
-      <div class="flex items-center space-x-2">
+  <div class="panel">
+    <div class="ph">
+      <h3>Bandwidth</h3>
+      <div class="seg">
         <button v-for="r in ranges" :key="r" @click="timeRange = r; loadData()"
-          :class="[
-            'px-3 py-1 text-sm font-medium rounded-lg transition-colors',
-            timeRange === r
-              ? 'bg-primary-600 text-white'
-              : 'subcard text-text hover:bg-surface-tertiary'
-          ]">
+          :class="timeRange === r ? 'on' : ''">
           {{ r }}
         </button>
       </div>
     </div>
-    <div class="p-6">
+    <div class="pb">
       <div v-if="loading" class="flex items-center justify-center h-[200px]">
         <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600"></div>
       </div>
       <div v-else-if="!rxData.length" class="flex items-center justify-center h-[200px] text-text-tertiary text-sm">
         No bandwidth data available
       </div>
-      <v-chart v-else :option="chartOption" :autoresize="true" style="width:100%;height:200px" />
+      <div v-else class="dx-chart">
+        <v-chart :option="chartOption" :autoresize="true" style="width:100%;height:100%" />
+      </div>
       <!-- Legend with live averages -->
-      <div v-if="rxData.length" class="flex items-center justify-center gap-6 mt-3">
-        <div class="flex items-center gap-1.5">
-          <span class="h-2.5 w-2.5 rounded-full" :style="{ background: colors.tx }"></span>
-          <span class="text-xs text-text-secondary">Upload</span>
-          <span class="text-xs font-medium text-text tabular-nums">{{ avgTx }}</span>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <span class="h-2.5 w-2.5 rounded-full" :style="{ background: colors.rx }"></span>
-          <span class="text-xs text-text-secondary">Download</span>
-          <span class="text-xs font-medium text-text tabular-nums">{{ avgRx }}</span>
-        </div>
+      <div v-if="rxData.length" class="dx-bwleg">
+        <span class="it"><span class="sw" style="background:#f5b942"></span> Upload <b>{{ avgTx }}</b></span>
+        <span class="it"><span class="sw" style="background:#00CDAB"></span> Download <b>{{ avgRx }}</b></span>
       </div>
     </div>
   </div>

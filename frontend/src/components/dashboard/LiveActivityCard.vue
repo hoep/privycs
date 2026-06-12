@@ -1,112 +1,80 @@
 <template>
-  <div class="card overflow-hidden">
+  <div class="panel">
     <!-- Header -->
-    <div class="p-6 border-b border-border">
-      <div class="flex items-center justify-between">
-        <h3 class="text-xl font-semibold text-text flex items-center space-x-3">
-          <div class="p-2 rounded-lg bg-secondary-600">
-            <component :is="ClockIcon" class="h-5 w-5 text-white" />
-          </div>
-          <span>Live Activity</span>
-        </h3>
-        <!-- Time Range Filters -->
-        <div class="flex items-center space-x-2">
-          <button
-            v-for="range in timeRanges"
-            :key="range.value"
-            @click="selectedRange = range.value; loadActivity()"
-            :class="[
-              'px-3 py-1 text-sm font-medium rounded-lg transition-colors',
-              selectedRange === range.value
-                ? 'bg-primary-600 text-white'
-                : 'subcard text-text hover:bg-surface-tertiary'
-            ]"
-          >
-            {{ range.label }}
-          </button>
-        </div>
+    <div class="ph">
+      <h3>Live Activity</h3>
+      <!-- Time Range Filters -->
+      <div class="seg">
+        <button
+          v-for="range in timeRanges"
+          :key="range.value"
+          :class="{ on: selectedRange === range.value }"
+          @click="selectedRange = range.value; loadActivity()"
+        >
+          {{ range.label }}
+        </button>
       </div>
     </div>
 
-    <!-- Activity Timeline -->
-    <div class="p-6">
+    <!-- Activity Body -->
+    <div class="pb" style="padding-top:6px">
+      <!-- Loading -->
       <div v-if="isLoading" class="text-center py-8">
         <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-secondary-600 border-r-transparent"></div>
         <p class="mt-2 text-sm text-text-secondary">Loading activity...</p>
       </div>
 
-      <div v-else-if="activities.length === 0" class="text-center py-12">
-        <component :is="ClockIcon" class="mx-auto h-12 w-12 text-text-tertiary" />
-        <h3 class="mt-4 text-sm font-medium text-text">No recent activity</h3>
-        <p class="mt-2 text-sm text-text-secondary">
-          Activity events will appear here in real-time
-        </p>
+      <!-- Empty -->
+      <div v-else-if="activities.length === 0" class="empty">
+        <div class="ic"><component :is="ClockIcon" /></div>
+        <h3>No recent activity</h3>
+        <p>Activity events will appear here in real-time</p>
       </div>
 
-      <div v-else class="space-y-3 max-h-96 overflow-y-auto scrollbar-hide">
+      <!-- Feed -->
+      <div v-else class="dx-feed max-h-96 overflow-y-auto scrollbar-hide">
         <div
           v-for="activity in activities"
           :key="activity.id"
-          class="flex items-start space-x-3 p-3 rounded-xl subcard hover:bg-card transition-all duration-200 border border-transparent hover:border-border"
+          class="dx-ev"
         >
-          <!-- Icon - Health change events get HeartIcon, peer events get PeerAvatar, OpenVPN clients get orange icon, others get default icon -->
-          <div v-if="activity.type === 'peer' && activity.event_type === 'exit_health_change'" class="flex-shrink-0">
-            <div
-              :class="[
-                'h-8 w-8 rounded-full flex items-center justify-center',
-                activity.new_status === 'healthy'
-                  ? 'bg-success-100 text-success-600 dark:bg-success-900 dark:text-success-300'
-                  : 'bg-error-100 text-error-600 dark:bg-error-900 dark:text-error-300'
-              ]"
-            >
-              <component :is="HeartIcon" class="h-4 w-4" />
-            </div>
-          </div>
-          <div v-else-if="activity.type === 'peer'" class="flex-shrink-0">
+          <!-- Icon: health-change peer gets HeartIcon, regular peer gets PeerAvatar, all others use getActivityIcon -->
+          <span
+            v-if="activity.type === 'peer' && activity.event_type === 'exit_health_change'"
+            :class="['ei', activity.new_status === 'healthy' ? 'ok' : 'bad']"
+          >
+            <component :is="HeartIcon" />
+          </span>
+          <span
+            v-else-if="activity.type === 'peer'"
+            class="ei ok"
+            style="background:transparent;padding:0"
+          >
             <PeerAvatar :peer-type="activity.peer_type || 'other'" size="md" />
-          </div>
-          <!-- OpenVPN client events - primary theme (unified with WireGuard) -->
-          <div v-else-if="activity.type === 'openvpn_client'" class="flex-shrink-0">
-            <div
-              :class="[
-                'h-8 w-8 rounded-full flex items-center justify-center',
-                activity.event_type === 'openvpn_client_connected'
-                  ? 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300'
-                  : 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300'
-              ]"
-            >
-              <component :is="getActivityIcon(activity.type, activity.event_type)" class="h-4 w-4" />
-            </div>
-          </div>
-          <div
+          </span>
+          <span
             v-else
             :class="[
-              'flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium',
-              getActivityColor(activity.event_type, activity.severity)
+              'ei',
+              getActivityColor(activity.event_type, activity.severity).includes('success') ? 'ok'
+                : getActivityColor(activity.event_type, activity.severity).includes('error') ? 'bad'
+                : getActivityColor(activity.event_type, activity.severity).includes('warning') ? 'warn'
+                : 'ok'
             ]"
           >
-            <component :is="getActivityIcon(activity.type, activity.event_type)" class="h-4 w-4" />
-          </div>
+            <component :is="getActivityIcon(activity.type, activity.event_type)" />
+          </span>
 
-          <!-- Content -->
-          <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium text-text">
-              {{ getActivityMessage(activity) }}
-            </p>
-            <div class="flex items-center space-x-2 mt-1">
-              <p class="text-xs text-text-secondary">
-                {{ getRelativeTime(activity.timestamp) }}
-              </p>
-              <span class="text-xs text-text-tertiary">•</span>
-              <p class="text-xs text-text-secondary">
-                {{ getInterfaceDisplay(activity) }}
-              </p>
-              <span v-if="activity.peer_endpoint" class="text-xs text-text-tertiary">•</span>
-              <p v-if="activity.peer_endpoint" class="text-xs text-text-secondary">
-                {{ formatIP(activity.peer_endpoint) }}
-              </p>
+          <!-- Body -->
+          <div class="eb">
+            <div class="et">{{ getActivityMessage(activity) }}</div>
+            <div class="em">
+              {{ getInterfaceDisplay(activity) }}
+              <span v-if="activity.peer_endpoint" class="ip">· {{ formatIP(activity.peer_endpoint) }}</span>
             </div>
           </div>
+
+          <span class="when">{{ getRelativeTime(activity.timestamp) }}</span>
         </div>
       </div>
     </div>
@@ -116,6 +84,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
+import { usePersistedRef } from '@/composables/usePersistedRef'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 import { formatIP } from '@/utils/ipFormat.js'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -148,9 +117,8 @@ import {
 // State
 const activities = ref([])
 const isLoading = ref(false)
-// Default to 24h: the 1h window is usually sparse on idle systems, which made
-// the card look empty. 24h shows recent real activity; user can narrow to 1h.
-const selectedRange = ref('24h')
+// Default 1h (per request), persisted across reloads via localStorage.
+const selectedRange = usePersistedRef('privycs:dash-activity-range', '1h')
 
 const timeRanges = [
   { label: '1h', value: '1h' },

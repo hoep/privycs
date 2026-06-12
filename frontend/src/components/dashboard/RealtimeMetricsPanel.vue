@@ -1,369 +1,299 @@
 <template>
   <div>
     <!-- Metrics Content -->
-    <div v-if="hasMetrics" class="space-y-8">
+    <div v-if="hasMetrics" class="space-y-4">
 
-      <!-- Enhanced Key Metrics Grid - styled like dashboard stat cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+      <!-- Key Metrics Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+
         <!-- System (CPU, Memory, Disk) -->
-        <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
-          <div class="p-6">
-          <div class="flex items-center justify-between mb-4">
-            <div class="flex items-center space-x-3">
-              <div class="p-3 bg-primary-600 rounded-xl">
-                <CpuChipIcon class="w-6 h-6 text-white" />
-              </div>
-              <span class="text-lg font-semibold text-text">System</span>
-            </div>
+        <div class="panel">
+          <div class="ph">
+            <h3 class="flex items-center gap-2">
+              <CpuChipIcon class="w-4 h-4" style="color:var(--teal)" />
+              System
+            </h3>
           </div>
-          <div>
-            <!-- CPU, Memory & Disk Values Row -->
-            <div class="grid grid-cols-3 gap-3 mb-3">
-              <!-- CPU Value -->
-              <div class="subcard rounded-lg px-3 py-2">
-                <div class="text-xs text-text-secondary font-medium mb-1">CPU</div>
-                <div v-if="currentCpuValue > 0" class="flex items-end space-x-1">
-                  <span :class="['text-2xl font-bold', getMetricColorClass('cpu', currentCpuValue) || 'text-text']">
-                    {{ currentCpuValue.toFixed(0) }}
-                  </span>
-                  <span class="text-sm text-text-secondary mb-0.5">%</span>
-                </div>
-                <div v-else class="flex items-center justify-center h-8">
-                  <div class="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
-                </div>
+          <div class="pb">
+            <!-- CPU, Memory & Disk as console check rows -->
+            <div class="dx-checks mb-3">
+              <!-- CPU -->
+              <div class="dx-check">
+                <span class="ci"><CpuChipIcon class="w-4 h-4" style="color:var(--teal)" /></span>
+                <span class="nm">CPU</span>
+                <span v-if="currentCpuValue > 0"
+                  :class="['vv', getMetricColorClass('cpu', currentCpuValue) ? (currentCpuValue >= 80 ? 'bad' : currentCpuValue >= 60 ? 'warn' : 'ok') : '']">
+                  {{ currentCpuValue.toFixed(0) }}%
+                </span>
+                <span v-else class="vv">
+                  <span class="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin inline-block" style="border-color:var(--teal);border-top-color:transparent"></span>
+                </span>
               </div>
-              <!-- Memory Value -->
-              <div class="subcard rounded-lg px-3 py-2">
-                <div class="text-xs text-text-secondary font-medium mb-1">Memory</div>
-                <div v-if="currentMemoryValue > 0" class="flex items-end space-x-1">
-                  <span :class="['text-2xl font-bold', getMetricColorClass('memory', currentMemoryValue) || 'text-text']">
-                    {{ currentMemoryValue.toFixed(0) }}
-                  </span>
-                  <span class="text-sm text-text-secondary mb-0.5">%</span>
-                </div>
-                <div v-else class="flex items-center justify-center h-8">
-                  <div class="w-4 h-4 border-2 border-success-500 border-t-transparent rounded-full animate-spin"></div>
-                </div>
+              <!-- Memory -->
+              <div class="dx-check">
+                <span class="ci"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="color:var(--teal)"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 0 0 2.25-2.25V6.75a2.25 2.25 0 0 0-2.25-2.25H6.75A2.25 2.25 0 0 0 4.5 6.75v10.5a2.25 2.25 0 0 0 2.25 2.25Zm.75-12h9v9h-9v-9Z" /></svg></span>
+                <span class="nm">Memory</span>
+                <span v-if="currentMemoryValue > 0"
+                  :class="['vv', getMetricColorClass('memory', currentMemoryValue) ? (currentMemoryValue >= 80 ? 'bad' : currentMemoryValue >= 60 ? 'warn' : 'ok') : '']">
+                  {{ currentMemoryValue.toFixed(0) }}%
+                </span>
+                <span v-else class="vv">
+                  <span class="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin inline-block" style="border-color:var(--teal);border-top-color:transparent"></span>
+                </span>
               </div>
-              <!-- Disk Value -->
-              <div class="subcard rounded-lg px-3 py-2">
-                <div class="text-xs text-text-secondary font-medium mb-1">Disk</div>
-                <div v-if="currentDiskValue > 0" class="flex items-end space-x-1">
-                  <span :class="['text-2xl font-bold', getMetricColorClass('disk', currentDiskValue) || 'text-text']">
-                    {{ currentDiskValue.toFixed(0) }}
-                  </span>
-                  <span class="text-sm text-text-secondary mb-0.5">%</span>
-                </div>
-                <div v-else class="flex items-center justify-center h-8">
-                  <div class="w-4 h-4 border-2 border-warning-500 border-t-transparent rounded-full animate-spin"></div>
-                </div>
+              <!-- Disk -->
+              <div class="dx-check">
+                <span class="ci"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="color:var(--teal)"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" /></svg></span>
+                <span class="nm">Disk</span>
+                <span v-if="currentDiskValue > 0"
+                  :class="['vv', getMetricColorClass('disk', currentDiskValue) ? (currentDiskValue >= 80 ? 'bad' : currentDiskValue >= 60 ? 'warn' : 'ok') : '']">
+                  {{ currentDiskValue.toFixed(0) }}%
+                </span>
+                <span v-else class="vv">
+                  <span class="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin inline-block" style="border-color:var(--teal);border-top-color:transparent"></span>
+                </span>
               </div>
             </div>
-            <!-- Combined CPU & Memory Chart -->
-            <div class="mt-2">
-              <DualMetricChart
-                v-if="cpuHistory.length > 0 && memoryHistory.length > 0"
-                :throughput-data="cpuHistory"
-                :latency-data="memoryHistory"
-                :throughput-original="cpuHistory.map(v => v.toFixed(1) + '%')"
-                height="100px"
-                background-color="transparent"
-                background-color-dark="transparent"
-                throughput-unit="%"
-                latency-unit="%"
-                throughput-label="CPU"
-                latency-label="Memory"
-              />
-              <div v-else class="flex items-center justify-center h-[100px] subcard rounded-lg">
-                <span class="text-sm text-text-secondary">Waiting for data...</span>
-              </div>
+            <!-- Combined CPU & Memory Chart — unchanged -->
+            <DualMetricChart
+              v-if="cpuHistory.length > 0 && memoryHistory.length > 0"
+              :throughput-data="cpuHistory"
+              :latency-data="memoryHistory"
+              :throughput-original="cpuHistory.map(v => v.toFixed(1) + '%')"
+              height="100px"
+              background-color="transparent"
+              background-color-dark="transparent"
+              throughput-unit="%"
+              latency-unit="%"
+              throughput-label="CPU"
+              latency-label="Memory"
+            />
+            <div v-else class="flex items-center justify-center h-[100px]" style="color:var(--fg-4);font-size:12px">
+              Waiting for data...
             </div>
-          </div>
           </div>
         </div>
 
         <!-- Updates -->
-        <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
-          <div class="p-6">
-          <div class="flex items-center justify-between mb-4">
-            <div class="flex items-center space-x-3">
-              <div :class="['p-3 rounded-xl', hasPendingUpdates ? 'bg-warning-600' : 'bg-primary-600']">
-                <ArrowPathIcon class="w-6 h-6 text-white" />
-              </div>
-              <span class="text-lg font-semibold text-text">Updates</span>
-            </div>
+        <div class="panel">
+          <div class="ph">
+            <h3 class="flex items-center gap-2">
+              <ArrowPathIcon class="w-4 h-4" :style="hasPendingUpdates ? 'color:var(--warn-fg)' : 'color:var(--teal)'" />
+              Updates
+            </h3>
             <button
               v-if="!updatesLoading"
               @click="fetchUpdatesSummary(true)"
               class="p-1.5 rounded-lg hover:bg-surface-hover transition-colors"
               title="Refresh"
+              aria-label="Refresh updates"
             >
-              <ArrowPathIcon class="w-4 h-4 text-text-secondary" />
+              <ArrowPathIcon class="w-4 h-4" style="color:var(--fg-3)" />
             </button>
-            <div v-else class="w-4 h-4 border-2 border-warning-500 border-t-transparent rounded-full animate-spin"></div>
+            <span v-else class="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin inline-block" style="border-color:var(--warn-fg);border-top-color:transparent"></span>
           </div>
-          <div>
-            <!-- Updates Summary -->
-            <div class="space-y-2 max-h-[200px] overflow-y-auto">
+          <div class="pb">
+            <div class="dx-agents" style="max-height:200px;overflow-y:auto">
               <template v-if="updatesSummary">
                 <!-- Per-system clickable rows -->
                 <router-link
                   v-for="sys in updatesSummary.systems"
                   :key="sys.agent_id"
                   :to="getUpdateRoute(sys.agent_id)"
-                  class="subcard rounded-lg px-3 py-2.5 block hover:bg-surface-hover transition-colors cursor-pointer"
+                  class="dx-agent"
+                  :class="{ pending: sys.agent_update_available || sys.system_updates > 0 || hasSecurityUpdates(sys) }"
                   :title="getUpdateTooltip(sys)"
+                  style="text-decoration:none"
                 >
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-2 min-w-0">
-                      <div :class="['w-2 h-2 rounded-full flex-shrink-0', sys.online ? 'bg-success-500' : 'bg-text-tertiary']"></div>
-                      <span class="text-xs font-medium text-text truncate">{{ formatAgentName(sys) }}</span>
-                    </div>
-                    <div class="flex items-center space-x-1.5 flex-shrink-0">
-                      <!-- Package updates count -->
-                      <span
-                        :class="['text-xs font-bold px-2 py-0.5 rounded-full',
-                          sys.system_updates > 0
-                            ? 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400'
-                            : 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400']"
-                      >
-                        {{ sys.system_updates }}
-                      </span>
-                      <!-- Agent binary update dot -->
-                      <div
-                        v-if="sys.agent_update_available"
-                        class="w-2.5 h-2.5 rounded-full bg-warning-500 animate-pulse"
-                        :title="`Agent update: ${sys.agent_version} → ${sys.latest_agent_version}`"
-                      ></div>
-                      <!-- Security issue dot -->
-                      <div
-                        v-if="hasSecurityUpdates(sys)"
-                        class="w-2.5 h-2.5 rounded-full bg-error-500"
-                        :title="getSecurityTooltip(sys)"
-                      ></div>
-                    </div>
-                  </div>
+                  <span class="pdot" :style="!sys.online ? 'background:var(--fg-4)' : ''"></span>
+                  <span class="nm">{{ formatAgentName(sys) }}</span>
+                  <span class="ct" style="display:flex;align-items:center;gap:8px">
+                    <span v-if="sys.system_updates > 0">{{ sys.system_updates }} pkg</span>
+                    <span v-else style="color:var(--ok-fg)">up to date</span>
+                    <span
+                      v-if="sys.agent_update_available"
+                      style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn-fg)"
+                      :title="`Agent update: ${sys.agent_version} → ${sys.latest_agent_version}`"
+                    ></span>
+                    <span
+                      v-if="hasSecurityUpdates(sys)"
+                      style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger-fg)"
+                      :title="getSecurityTooltip(sys)"
+                    ></span>
+                  </span>
                 </router-link>
                 <!-- Totals row -->
-                <div class="flex items-center justify-between pt-1 px-1">
-                  <span class="text-xs text-text-tertiary">{{ updatesSummary.total_systems }} systems</span>
-                  <div class="flex items-center space-x-2">
-                    <span :class="['text-xs font-semibold',
-                      updatesSummary.total_system > 0 ? 'text-warning-500' : 'text-success-500']">
-                      {{ updatesSummary.total_system }} pkg
-                    </span>
-                    <div v-if="updatesSummary.total_security > 0" class="flex items-center space-x-1">
-                      <div class="w-2 h-2 rounded-full bg-error-500"></div>
-                      <span class="text-xs font-semibold text-error-500">{{ updatesSummary.total_security }}</span>
-                    </div>
-                  </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 4px 2px;font-family:var(--mono);font-size:11px">
+                  <span style="color:var(--fg-3)">{{ updatesSummary.total_systems }} systems</span>
+                  <span style="display:flex;align-items:center;gap:10px">
+                    <span :style="updatesSummary.total_system > 0 ? 'color:var(--warn-fg);font-weight:600' : 'color:var(--ok-fg);font-weight:600'">{{ updatesSummary.total_system }} pkg</span>
+                    <span v-if="updatesSummary.total_security > 0" style="display:flex;align-items:center;gap:5px;color:var(--danger-fg);font-weight:600"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--danger-fg)"></span>{{ updatesSummary.total_security }}</span>
+                  </span>
                 </div>
               </template>
-              <div v-else class="flex flex-col items-center justify-center h-[120px] subcard rounded-lg">
-                <ArrowPathIcon class="w-6 h-6 text-text-tertiary mb-2" />
-                <span class="text-xs text-text-secondary">Loading updates...</span>
+              <div v-else class="empty" style="padding:24px 12px">
+                <div class="ic"><ArrowPathIcon /></div>
+                <p>Loading updates...</p>
               </div>
             </div>
-          </div>
           </div>
         </div>
 
         <!-- Network Activity -->
-        <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
-          <div class="p-6">
-          <div class="flex items-center justify-between mb-4">
-            <div class="flex items-center space-x-3">
-              <div class="p-3 bg-primary-600 rounded-xl">
-                <GlobeAltIcon class="w-6 h-6 text-white" />
-              </div>
-              <span class="text-lg font-semibold text-text">Network</span>
-            </div>
+        <div class="panel">
+          <div class="ph">
+            <h3 class="flex items-center gap-2">
+              <GlobeAltIcon class="w-4 h-4" style="color:var(--teal)" />
+              Network
+            </h3>
             <!-- Network Trend Badge -->
-            <div v-if="networkTrendBadge"
-              :class="[
-                'flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium',
-                networkTrendBadge.type === 'increase' ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200' : 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
-              ]"
+            <span v-if="networkTrendBadge"
+              :class="['pill', networkTrendBadge.type === 'increase' ? 'on' : 'err']"
             >
-              <ArrowUpIcon v-if="networkTrendBadge.type === 'increase'" class="h-3 w-3" />
-              <ArrowDownIcon v-else class="h-3 w-3" />
-              <span>{{ networkTrendBadge.text }}</span>
-            </div>
+              <ArrowUpIcon v-if="networkTrendBadge.type === 'increase'" class="w-3 h-3" />
+              <ArrowDownIcon v-else class="w-3 h-3" />
+              {{ networkTrendBadge.text }}
+            </span>
           </div>
-          <div>
-            <div class="mb-3">
-              <div class="text-sm text-text-secondary font-medium mb-1">Total Traffic</div>
-              <div class="text-2xl font-bold text-text">{{ performanceMetrics?.network?.totalTraffic || '0 B' }}</div>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div class="subcard rounded-lg px-3 py-3">
-                <div class="flex items-center justify-center space-x-1 mb-1">
-                  <ArrowDownIcon class="w-3 h-3 text-info-500" />
-                  <span class="text-xs text-text-secondary font-medium">RX</span>
-                </div>
-                <div class="text-center text-sm font-bold text-text">{{ networkRxValue }}</div>
+          <div class="pb">
+            <div class="dx-tiles">
+              <div class="dx-tile">
+                <div class="l"><ArrowDownIcon /> RX</div>
+                <div class="v">{{ networkRxValue }}</div>
               </div>
-              <div class="subcard rounded-lg px-3 py-3">
-                <div class="flex items-center justify-center space-x-1 mb-1">
-                  <ArrowUpIcon class="w-3 h-3 text-success-500" />
-                  <span class="text-xs text-text-secondary font-medium">TX</span>
-                </div>
-                <div class="text-center text-sm font-bold text-text">{{ networkTxValue }}</div>
+              <div class="dx-tile">
+                <div class="l"><ArrowUpIcon /> TX</div>
+                <div class="v">{{ networkTxValue }}</div>
+              </div>
+              <div class="dx-tile">
+                <div class="l">Total Traffic</div>
+                <div class="v" style="font-size:15px">{{ performanceMetrics?.network?.totalTraffic || '0 B' }}</div>
+              </div>
+              <div class="dx-tile">
+                <div class="l">Connections</div>
+                <div class="v">{{ performanceMetrics?.network?.connections || 0 }}</div>
               </div>
             </div>
-            <div class="mt-2">
-              <div class="flex justify-between items-center subcard rounded-lg px-3 py-2">
-                <span class="text-xs text-text-secondary font-medium">Connections</span>
-                <span class="text-sm font-bold text-text">{{ performanceMetrics?.network?.connections || 0 }}</span>
-              </div>
-            </div>
-          </div>
           </div>
         </div>
 
         <!-- VPN Status -->
-        <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
-          <div class="p-6">
-          <div class="flex items-center justify-between mb-4">
-            <div class="flex items-center space-x-3">
-              <div class="p-3 bg-primary-600 rounded-xl">
-                <ShieldCheckIcon class="w-6 h-6 text-white" />
-              </div>
-              <span class="text-lg font-semibold text-text">VPN Status</span>
-            </div>
+        <div class="panel">
+          <div class="ph">
+            <h3 class="flex items-center gap-2">
+              <ShieldCheckIcon class="w-4 h-4" style="color:var(--teal)" />
+              VPN Status
+            </h3>
             <!-- CONSOLIDATED: WireGuard peers + OpenVPN clients + IPSec connections -->
-            <div v-if="(agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) + (agentSummary?.ipsec_connections_connected || 0) > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200">
-              ACTIVE
-            </div>
-            <div v-else class="text-xs px-3 py-1 rounded-full font-semibold bg-warning-100 text-warning-800 dark:bg-warning-800/80 dark:text-warning-200">
-              READY
-            </div>
+            <span
+              v-if="(agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) + (agentSummary?.ipsec_connections_connected || 0) > 0"
+              class="pill on"
+            ><span class="pdot"></span>active</span>
+            <span v-else class="pill warn"><span class="pdot"></span>ready</span>
           </div>
-          <div>
-            <div class="grid grid-cols-2 gap-3">
-              <div class="subcard rounded-lg px-3 py-2">
-                <div class="text-xs text-text-secondary font-medium">Connections</div>
-                <!-- CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits -->
-                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', consolidatedConnections.connected) || 'text-text']">{{ consolidatedConnections.connected }}/{{ consolidatedConnections.total }}</div>
+          <div class="pb">
+            <!-- VPN metric sub-cards — inner markup preserved exactly -->
+            <div class="dx-tiles mb-3">
+              <div class="dx-tile">
+                <div class="l">Connections</div>
+                <div class="v"><span :class="getMetricColorClass('vpn_connections', consolidatedConnections.connected) || ''">{{ consolidatedConnections.connected }}/{{ consolidatedConnections.total }}</span></div>
               </div>
-              <div class="subcard rounded-lg px-3 py-2">
-                <div class="text-xs text-text-secondary font-medium">Packet Loss</div>
-                <div :class="['text-lg font-bold', getMetricColorClass('packet_loss', vpnAggregated?.avg_packet_loss || 0) || 'text-text']">{{ vpnAggregated?.formatted?.packet_loss || '0.0%' }}</div>
+              <div class="dx-tile">
+                <div class="l">Packet Loss</div>
+                <div class="v"><span :class="getMetricColorClass('packet_loss', vpnAggregated?.avg_packet_loss || 0) || ''">{{ vpnAggregated?.formatted?.packet_loss || '0.0%' }}</span></div>
               </div>
-              <div class="subcard rounded-lg px-3 py-2 relative">
-                <div class="text-xs text-text-secondary font-medium">Throughput</div>
-                <div class="text-sm font-bold text-text">{{ vpnAggregated?.formatted?.total_throughput || '0 B/s' }}</div>
-                <div v-if="vpnThroughputTrend"
-                  :class="[
-                    'absolute top-1 right-1',
-                    vpnThroughputTrend.direction === 'up' ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'
-                  ]">
+              <div class="dx-tile" style="position:relative">
+                <div class="l">Throughput</div>
+                <div class="v" style="font-size:15px">{{ vpnAggregated?.formatted?.total_throughput || '0 B/s' }}</div>
+                <div v-if="vpnThroughputTrend" style="position:absolute;top:8px;right:10px;color:var(--teal)">
                   <ArrowUpIcon v-if="vpnThroughputTrend.direction === 'up'" class="h-4 w-4" />
                   <ArrowDownIcon v-else class="h-4 w-4" />
                 </div>
               </div>
-              <div class="subcard rounded-lg px-3 py-2 relative">
-                <div class="text-xs text-text-secondary font-medium">Latency</div>
-                <div :class="['text-sm font-bold', getMetricColorClass('latency', vpnAggregated?.average_latency || 0) || 'text-text']">{{ vpnAggregated?.formatted?.average_latency || '0.0ms' }}</div>
-                <div v-if="vpnLatencyTrend"
-                  :class="[
-                    'absolute top-1 right-1',
-                    vpnLatencyTrend.direction === 'down' ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'
-                  ]">
+              <div class="dx-tile" style="position:relative">
+                <div class="l">Latency</div>
+                <div class="v" style="font-size:15px"><span :class="getMetricColorClass('latency', vpnAggregated?.average_latency || 0) || ''">{{ vpnAggregated?.formatted?.average_latency || '0.0ms' }}</span></div>
+                <div v-if="vpnLatencyTrend" style="position:absolute;top:8px;right:10px;color:var(--teal)">
                   <ArrowDownIcon v-if="vpnLatencyTrend.direction === 'down'" class="h-4 w-4" />
                   <ArrowUpIcon v-else class="h-4 w-4" />
                 </div>
               </div>
             </div>
-            <div class="mt-3">
-              <DualMetricChart
-                :throughput-data="vpnThroughputHistory"
-                :latency-data="vpnLatencyHistory"
-                :throughput-original="vpnThroughputOriginalValues"
-                height="60px"
-                background-color="transparent"
-                background-color-dark="transparent"
-                :throughput-unit="vpnThroughputUnit"
-                :latency-unit="vpnLatencyUnit"
-              />
-            </div>
-          </div>
+            <DualMetricChart
+              :throughput-data="vpnThroughputHistory"
+              :latency-data="vpnLatencyHistory"
+              :throughput-original="vpnThroughputOriginalValues"
+              height="60px"
+              background-color="transparent"
+              background-color-dark="transparent"
+              :throughput-unit="vpnThroughputUnit"
+              :latency-unit="vpnLatencyUnit"
+            />
           </div>
         </div>
 
       </div>
 
       <!-- Network Interfaces - Only show if available -->
-      <div v-if="metrics?.system?.network?.interfaces?.length > 0" class="subcard rounded-2xl p-6 border border-border">
-        <h4 class="text-lg font-semibold text-text mb-4 flex items-center space-x-2">
-          <GlobeAltIcon class="w-5 h-5 text-primary-600" />
-          <span>Network Interfaces</span>
-        </h4>
-        <div class="space-y-3">
-          <div
-            v-for="networkInterface in metrics.system.network.interfaces"
-            :key="networkInterface.name"
-            class="flex items-center justify-between p-4 card rounded-xl border border-border hover:shadow-md transition-all duration-200"
-          >
-            <div class="flex items-center space-x-3">
-              <div
-                :class="[
-                  'w-3 h-3 rounded-full shadow-md',
-                  networkInterface.status === 'up'
-                    ? 'bg-success-500 animate-pulse shadow-success-500/50'
-                    : 'bg-error-500 shadow-error-500/50'
-                ]"
-              ></div>
-              <div>
-                <div class="text-sm font-semibold text-text">{{ networkInterface.name }}</div>
-                <div class="text-xs text-text-secondary">
-                  {{ formatBytes(networkInterface.speed_mbps * 1024 * 1024) }}/s capacity
-                </div>
-              </div>
-            </div>
-            <div class="text-right">
-              <div class="text-xs text-text-secondary font-medium">RX / TX</div>
-              <div class="text-sm font-semibold text-text">
+      <div v-if="metrics?.system?.network?.interfaces?.length > 0" class="panel">
+        <div class="ph">
+          <h3 class="flex items-center gap-2">
+            <GlobeAltIcon class="w-4 h-4" style="color:var(--teal)" />
+            Network Interfaces
+          </h3>
+        </div>
+        <div class="pb">
+          <div class="dx-checks">
+            <div
+              v-for="networkInterface in metrics.system.network.interfaces"
+              :key="networkInterface.name"
+              class="dx-check"
+            >
+              <span class="ci">
+                <span
+                  :class="[
+                    'w-3 h-3 rounded-full',
+                    networkInterface.status === 'up' ? 'animate-pulse' : ''
+                  ]"
+                  :style="networkInterface.status === 'up' ? 'background:var(--ok-fg)' : 'background:var(--danger-fg)'"
+                ></span>
+              </span>
+              <span class="nm">{{ networkInterface.name }}</span>
+              <span class="vv" style="font-size:10.5px">
                 {{ formatBytes(networkInterface.rx_bytes) }} / {{ formatBytes(networkInterface.tx_bytes) }}
-              </div>
+              </span>
             </div>
           </div>
         </div>
       </div>
 
       <!-- VPN Interfaces - Only show if available -->
-      <div v-if="metrics?.system?.vpn?.interfaces?.length > 0" class="subcard rounded-2xl p-6 border border-border">
-        <h4 class="text-lg font-semibold text-text mb-4 flex items-center space-x-2">
-          <ShieldCheckIcon class="w-5 h-5 text-secondary-600" />
-          <span>VPN Interfaces</span>
-        </h4>
-        <div class="space-y-3">
-          <div
-            v-for="vpnInterface in metrics.system.vpn.interfaces"
-            :key="vpnInterface.name"
-            class="flex items-center justify-between p-4 card rounded-xl border border-border hover:shadow-md transition-all duration-200"
-          >
-            <div class="flex items-center space-x-3">
-              <ShieldCheckIcon class="w-5 h-5 text-secondary-500" />
-              <div>
-                <div class="text-sm font-semibold text-text">{{ vpnInterface.name }}</div>
-                <div class="text-xs text-text-secondary">
-                  {{ vpnInterface.peers_count }} peers connected
-                </div>
-              </div>
-            </div>
-            <div class="text-right">
-              <div class="text-xs text-text-secondary font-medium">Traffic</div>
-              <div class="text-sm font-semibold text-text">
+      <div v-if="metrics?.system?.vpn?.interfaces?.length > 0" class="panel">
+        <div class="ph">
+          <h3 class="flex items-center gap-2">
+            <ShieldCheckIcon class="w-4 h-4" style="color:var(--teal)" />
+            VPN Interfaces
+          </h3>
+        </div>
+        <div class="pb">
+          <div class="dx-checks">
+            <div
+              v-for="vpnInterface in metrics.system.vpn.interfaces"
+              :key="vpnInterface.name"
+              class="dx-check"
+            >
+              <span class="ci"><ShieldCheckIcon class="w-4 h-4" style="color:var(--teal)" /></span>
+              <span class="nm">{{ vpnInterface.name }} <span style="font-family:var(--mono);font-size:10px;color:var(--fg-4)">{{ vpnInterface.peers_count }} peers</span></span>
+              <span class="vv" style="font-size:10.5px">
                 {{ formatBytes(vpnInterface.total_rx) }} / {{ formatBytes(vpnInterface.total_tx) }}
-              </div>
+              </span>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Loading State -->
+    <!-- Loading State — unchanged -->
     <div v-else class="p-12 text-center">
       <div class="animate-spin rounded-full h-12 w-12 border-4 border-primary-500 border-t-transparent mx-auto mb-4"></div>
       <p class="text-text-secondary font-medium">

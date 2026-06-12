@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen">
     <!-- Page header (Console .phead) -->
-    <div class="max-w-7xl mx-auto px-6 pt-8 pb-2">
+    <div>
       <div class="phead">
         <div>
           <span class="k">[ SITE MANAGEMENT ]</span>
@@ -33,637 +33,187 @@
           class="tab"
           :class="{ active: activeTab === tab.id }"
         >
-          <component :is="tab.icon" class="h-4 w-4" />
-          <span>{{ tab.name }}</span>
+          <component :is="tab.icon" style="width:15px;height:15px;display:inline-block;vertical-align:-3px;margin-right:6px" />{{ tab.name }}
         </button>
       </nav>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div>
       <!-- Overview Tab -->
       <div v-if="activeTab === 'overview'">
-      <!-- Enhanced Stats Overview Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-1">
-        <div
-          @click="activeTab = 'health'"
-          class="card p-4 hover:shadow-md transition-all cursor-pointer"
-        >
-          <div class="flex items-start justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
-                <ServerIcon class="h-5 w-5" />
-              </div>
-              <div>
-                <p class="text-sm font-medium text-text-secondary leading-tight">
-                  Site
-                </p>
-                <p class="text-sm font-medium text-text-secondary leading-tight">
-                  Health
-                </p>
-              </div>
+      <!-- KPI hero strip (Console .dx-kpis) -->
+      <div class="dx-kpis">
+        <!-- Site Health -->
+        <div class="dx-kpi cursor-pointer" @click="activeTab = 'health'">
+          <div class="top">
+            <span class="lab"><span class="gi"><ServerIcon /></span> Site Health</span>
+            <span class="chip" :class="degradedServers > 0 ? 'warn' : 'up'">{{ degradedServers > 0 ? 'degraded' : 'healthy' }}</span>
+          </div>
+          <div class="row">
+            <div class="dx-ring">
+              <svg viewBox="0 0 62 62">
+                <circle class="t" cx="31" cy="31" r="26" />
+                <circle class="p" :class="{ amber: degradedServers > 0 }" cx="31" cy="31" r="26"
+                  stroke-dasharray="163"
+                  :stroke-dashoffset="163 - 163 * (servers.length ? healthyServers / servers.length : 0)" />
+              </svg>
+              <span class="c teal">{{ servers.length ? Math.round(healthyServers / servers.length * 100) : 0 }}%</span>
             </div>
-            <div class="text-right">
-              <p class="text-2xl font-bold text-text">
-                {{ healthyServers }}/{{ servers.length }}
-              </p>
+            <div>
+              <div class="big">{{ healthyServers }}<small>/{{ servers.length }}</small></div>
+              <div class="sub"><b>{{ degradedServers }}</b> degraded &middot; <b>{{ connectedServers }}</b> connected</div>
             </div>
           </div>
-          <!-- Health Status Breakdown -->
-          <div v-if="servers.length > 0" class="grid grid-cols-3 gap-2 mt-2">
-            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
-              <div class="w-2 h-2 bg-success-500 rounded-full flex-shrink-0"></div>
-              <div class="min-w-0">
-                <p class="text-[10px] font-medium text-success-700 dark:text-success-300 truncate">Healthy</p>
-                <p class="text-sm font-bold text-success-900 dark:text-success-100">{{ healthyServers }}</p>
-              </div>
-            </div>
-            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
-              <div class="w-2 h-2 bg-warning-500 rounded-full flex-shrink-0"></div>
-              <div class="min-w-0">
-                <p class="text-[10px] font-medium text-warning-700 dark:text-warning-300 truncate">Degraded</p>
-                <p class="text-sm font-bold text-warning-900 dark:text-warning-100">{{ degradedServers }}</p>
-              </div>
-            </div>
-            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
-              <div class="w-2 h-2 bg-info-500 rounded-full flex-shrink-0"></div>
-              <div class="min-w-0">
-                <p class="text-[10px] font-medium text-info-700 dark:text-info-300 truncate">Connected</p>
-                <p class="text-sm font-bold text-info-900 dark:text-info-100">{{ connectedServers }}</p>
-              </div>
-            </div>
-          </div>
-          <!-- Latency Mini Chart (average + per-agent lines) -->
-          <div v-if="sitesLatencyHistory.length > 0" class="mt-2">
-            <SitesLatencyMiniChart :data="sitesLatencyHistory" :agentSeries="sitesAgentSeries" height="40px" />
-          </div>
-          <!-- Key Metrics Row: Latency, CPU, Memory -->
-          <div v-if="healthRankingData.length > 0" class="flex items-center justify-between mt-2 pt-2 border-t border-border">
-            <!-- Latency -->
-            <div class="flex items-center space-x-1.5" :title="'Average gateway latency across all agents'">
-              <BoltIcon class="h-4 w-4 text-success-500" />
-              <span class="text-sm font-semibold text-text tabular-nums">
-                {{ healthMetricsAvg.latency !== null ? healthMetricsAvg.latency.toFixed(1) + 'ms' : '--' }}
-              </span>
-            </div>
-            <!-- CPU -->
-            <div class="flex items-center space-x-1.5" :title="'Average CPU usage across all agents'">
-              <CpuChipIcon class="h-4 w-4 text-info-500" />
-              <span class="text-sm font-semibold text-text tabular-nums">
-                {{ healthMetricsAvg.cpu !== null ? healthMetricsAvg.cpu.toFixed(0) + '%' : '--' }}
-              </span>
-            </div>
-            <!-- Memory -->
-            <div class="flex items-center space-x-1.5" :title="'Average memory usage across all agents'">
-              <CircleStackIcon class="h-4 w-4 text-secondary-500" />
-              <span class="text-sm font-semibold text-text tabular-nums">
-                {{ healthMetricsAvg.memory !== null ? healthMetricsAvg.memory.toFixed(0) + '%' : '--' }}
-              </span>
-            </div>
+          <div v-if="healthRankingData.length > 0" class="sub" style="margin-top:13px;display:flex;gap:16px;flex-wrap:wrap">
+            <span><BoltIcon style="width:12px;height:12px;display:inline;vertical-align:-1px;color:var(--ok-fg)" /> {{ healthMetricsAvg.latency !== null ? healthMetricsAvg.latency.toFixed(1) + 'ms' : '--' }}</span>
+            <span>CPU {{ healthMetricsAvg.cpu !== null ? healthMetricsAvg.cpu.toFixed(0) + '%' : '--' }}</span>
+            <span>Mem {{ healthMetricsAvg.memory !== null ? healthMetricsAvg.memory.toFixed(0) + '%' : '--' }}</span>
           </div>
         </div>
-        <!-- VPN Status Card -->
-        <div class="card p-4 hover:shadow-md transition-all">
-          <div class="flex items-start justify-between cursor-pointer" @click="router.push('/vpn/unified/interfaces')">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
-                <SignalIcon class="h-5 w-5" />
-              </div>
-              <div>
-                <p class="text-sm font-medium text-text-secondary leading-tight">
-                  VPN
-                </p>
-                <p class="text-sm font-medium text-text-secondary leading-tight">
-                  Status
-                </p>
-              </div>
-            </div>
-            <!-- Interfaces count top-right (like Sites card) -->
-            <div class="text-right">
-              <p class="text-2xl font-bold text-text">
-                <span v-if="agentLoading && !hasAgentData" class="text-text-tertiary">...</span>
-                <span v-else-if="agentError" class="text-error-500">!</span>
-                <span v-else>{{ interfacesRunning }}/{{ vpnEndpoints }}</span>
-              </p>
-            </div>
+
+        <!-- VPN Tunnels -->
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="lab"><span class="gi"><SignalIcon /></span> VPN Tunnels</span>
+            <span class="chip up">{{ interfacesRunning }}/{{ vpnEndpoints }}</span>
           </div>
-          <!-- WireGuard/OpenVPN/IPSec Mini Cards -->
-          <div v-if="vpnBreakdown.total > 0 && !agentLoading" class="grid grid-cols-3 gap-2 mt-2">
-            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20 cursor-pointer hover:brightness-95 dark:hover:brightness-110 transition-all" @click="router.push('/vpn/wireguard/interfaces')">
-              <div class="w-2 h-2 bg-error-500 rounded-full flex-shrink-0"></div>
-              <div class="min-w-0">
-                <p class="text-[10px] font-medium text-primary-700 dark:text-primary-300 truncate">WireGuard</p>
-                <p class="text-sm font-bold text-error-900 dark:text-error-100">{{ vpnBreakdown.wireguard }}</p>
-              </div>
-            </div>
-            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20 cursor-pointer hover:brightness-95 dark:hover:brightness-110 transition-all" @click="router.push('/vpn/openvpn/interfaces')">
-              <div class="w-2 h-2 bg-warning-500 rounded-full flex-shrink-0"></div>
-              <div class="min-w-0">
-                <p class="text-[10px] font-medium text-primary-700 dark:text-primary-300 truncate">OpenVPN</p>
-                <p class="text-sm font-bold text-warning-900 dark:text-warning-100">{{ vpnBreakdown.openvpn }}</p>
-              </div>
-            </div>
-            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20 cursor-pointer hover:brightness-95 dark:hover:brightness-110 transition-all" @click="router.push('/vpn/ipsec/interfaces')">
-              <div class="w-2 h-2 bg-info-500 rounded-full flex-shrink-0"></div>
-              <div class="min-w-0">
-                <p class="text-[10px] font-medium text-primary-700 dark:text-primary-300 truncate">IPSec</p>
-                <p class="text-sm font-bold text-info-900 dark:text-info-100">{{ vpnBreakdown.ipsec }}</p>
-              </div>
-            </div>
+          <div class="big" style="margin-top:2px;cursor:pointer" @click="router.push('/vpn/unified/interfaces')">{{ interfacesRunning }}<small>/{{ vpnEndpoints }}</small></div>
+          <div v-if="vpnBreakdown.total > 0" class="dx-protos">
+            <span class="dx-pc cursor-pointer" @click="router.push('/vpn/wireguard/interfaces')"><span class="pm"><ProtocolLogo protocol="wireguard" size="sm" /></span><b>{{ vpnBreakdown.wireguard }}</b></span>
+            <span class="dx-pc cursor-pointer" @click="router.push('/vpn/openvpn/interfaces')"><span class="pm"><ProtocolLogo protocol="openvpn" size="sm" /></span><b>{{ vpnBreakdown.openvpn }}</b></span>
+            <span class="dx-pc cursor-pointer" @click="router.push('/vpn/ipsec/interfaces')"><span class="pm"><ProtocolLogo protocol="ipsec" size="sm" /></span><b>{{ vpnBreakdown.ipsec }}</b></span>
           </div>
-          <div class="flex items-center justify-between mt-2 py-1">
-            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors min-w-0" @click.stop="router.push('/vpn/wireguard/peers/clients')">
-              <svg class="h-5 w-5 flex-shrink-0 fill-proto-wireguard" viewBox="0 0 24 24" ><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/></svg>
-              <span class="text-sm font-bold text-text tabular-nums">{{ vpnProviderStats.users }}<span class="text-text-tertiary">/{{ vpnProviderStats.totalUsers }}</span></span>
-            </div>
-            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors min-w-0" @click.stop="router.push('/vpn/wireguard/peers/exitpoints')">
-              <GlobeAltIcon class="h-3.5 w-3.5 text-primary-600 dark:text-primary-400 flex-shrink-0" />
-              <span class="text-sm font-bold text-text tabular-nums">{{ vpnProviderStats.connected }}/<span class="text-primary-600 dark:text-primary-400">{{ vpnProviderStats.healthy }}</span><span class="text-text-tertiary">/{{ vpnProviderStats.total }}</span></span>
-            </div>
-          </div>
-          <div class="flex items-center justify-between py-1 border-t border-border">
-            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors min-w-0" @click.stop="router.push('/vpn/openvpn/clients')">
-              <svg class="h-4 w-4 flex-shrink-0 fill-proto-openvpn" viewBox="0 0 24 24" ><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
-              <span class="text-sm font-bold text-text tabular-nums">{{ openvpnProviderStats.clients }}<span class="text-text-tertiary">/{{ openvpnProviderStats.totalClients }}</span></span>
-            </div>
-            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors min-w-0" @click.stop="router.push('/vpn/openvpn/clients/exit-points')">
-              <GlobeAltIcon class="h-3.5 w-3.5 text-primary-600 dark:text-primary-400 flex-shrink-0" />
-              <span class="text-sm font-bold text-text tabular-nums">{{ openvpnProviderStats.connected }}/<span class="text-primary-600 dark:text-primary-400">{{ openvpnProviderStats.healthy }}</span><span class="text-text-tertiary">/{{ openvpnProviderStats.total }}</span></span>
-            </div>
-          </div>
-          <div class="flex items-center justify-between py-1 border-t border-border">
-            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors min-w-0" @click.stop="router.push('/vpn/ipsec/clients/overview')">
-              <svg class="h-4 w-4 flex-shrink-0 fill-proto-ipsec" viewBox="0 0 80 50" ><path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/></svg>
-              <span class="text-sm font-bold text-text tabular-nums">{{ ipsecProviderStats.connections }}<span class="text-text-tertiary">/{{ ipsecProviderStats.totalConnections }}</span></span>
-            </div>
-            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors min-w-0" @click.stop="router.push('/vpn/ipsec/clients/exitpoints')">
-              <GlobeAltIcon class="h-3.5 w-3.5 text-primary-600 dark:text-primary-400 flex-shrink-0" />
-              <span class="text-sm font-bold text-text tabular-nums">{{ ipsecProviderStats.connected }}/<span class="text-primary-600 dark:text-primary-400">{{ ipsecProviderStats.healthy }}</span><span class="text-text-tertiary">/{{ ipsecProviderStats.total }}</span></span>
-            </div>
+          <div class="sub" style="margin-top:12px;display:flex;justify-content:space-between;gap:12px">
+            <span class="cursor-pointer" @click="router.push('/vpn/wireguard/peers/clients')">peers <b>{{ (vpnProviderStats.users || 0) + (openvpnProviderStats.clients || 0) }}/{{ (vpnProviderStats.totalUsers || 0) + (openvpnProviderStats.totalClients || 0) }}</b></span>
+            <span class="cursor-pointer" @click="router.push('/vpn/wireguard/peers/exitpoints')">exits <b>{{ (vpnProviderStats.connected || 0) + (openvpnProviderStats.connected || 0) + (ipsecProviderStats.connected || 0) }}/{{ (vpnProviderStats.total || 0) + (openvpnProviderStats.total || 0) + (ipsecProviderStats.total || 0) }}</b></span>
           </div>
         </div>
-        <!-- Connected Clients Card with Chart -->
-        <div class="card p-4 hover:shadow-md transition-all">
-          <div class="flex items-start justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
-                <UsersIcon class="h-5 w-5" />
-              </div>
-              <div>
-                <p class="text-sm font-medium text-text-secondary leading-tight">
-                  Connected
-                </p>
-                <p class="text-sm font-medium text-text-secondary leading-tight">
-                  Clients
-                </p>
-              </div>
+
+        <!-- Connected Clients -->
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="lab"><span class="gi"><UsersIcon /></span> Connected Clients</span>
+            <span class="chip up">live</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px">
+            <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
+              <div class="big">{{ connectedClients }}</div>
+              <span v-if="connectedDelta !== 0" :style="{ fontFamily: 'var(--mono)', fontSize: '12.5px', fontWeight: 600, color: connectedDelta > 0 ? 'var(--ok-fg)' : 'var(--danger-fg)' }">{{ connectedDelta > 0 ? '+' : '' }}{{ connectedDelta }}</span>
             </div>
-            <div class="text-right">
-              <p class="text-2xl font-bold text-text">
-                {{ connectedClients }}
-              </p>
+            <div class="seg" style="flex:none">
+              <button :class="connectedRange === '1h' ? 'on' : ''" @click="connectedRange = '1h'">1H</button>
+              <button :class="connectedRange === '1d' ? 'on' : ''" @click="connectedRange = '1d'">1D</button>
+              <button :class="connectedRange === '1w' ? 'on' : ''" @click="connectedRange = '1w'">1W</button>
+              <button :class="connectedRange === '1mo' ? 'on' : ''" @click="connectedRange = '1mo'">1M</button>
             </div>
           </div>
-          <!-- Connected Clients Chart -->
-          <div class="mt-1">
-            <ConnectedClientsChart
-              :connected-clients="connectedClients"
-              :is-dark="isDarkMode"
-              :auto-refresh="true"
-              :refresh-interval="5000"
-            />
-          </div>
+          <div style="margin-top:8px;height:64px"><ConnectedClientsChart :range="connectedRange" @delta="connectedDelta = $event" :connected-clients="connectedClients" :is-dark="isDarkMode" :auto-refresh="true" :refresh-interval="5000" /></div>
         </div>
-        <div class="card p-4 hover:shadow-md transition-all">
-          <div class="flex items-start justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
-                <ChartBarIcon class="h-5 w-5" />
-              </div>
-              <div>
-                <p class="text-sm font-medium text-text-secondary leading-tight">
-                  Bandwidth
-                </p>
-                <p class="text-sm font-medium text-text-secondary leading-tight">
-                  Usage
-                </p>
-              </div>
-            </div>
-            <div class="text-right">
-              <p class="text-2xl font-bold text-text">
-                {{ totalBandwidth }}
-              </p>
-            </div>
+
+        <!-- Bandwidth -->
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="lab"><span class="gi"><ChartBarIcon /></span> Bandwidth</span>
+            <span class="chip tl">live</span>
           </div>
-          <!-- Chart - WebSocket-based, no polling -->
-          <div class="mt-1">
-            <BandwidthEChart
-              :upload-bytes="bandwidthData.uploadBytes"
-              :download-bytes="bandwidthData.downloadBytes"
-              :max-bandwidth="bandwidthData.maxBandwidth"
-              :is-dark="isDarkMode"
-              :auto-refresh="false"
-              :upload-history="bandwidthHistory.upload"
-              :download-history="bandwidthHistory.download"
-            />
-          </div>
+          <div class="big" style="margin-top:2px">{{ totalBandwidth }}</div>
+          <div style="margin-top:8px;height:64px;overflow:hidden"><BandwidthEChart height-class="h-full" :upload-bytes="bandwidthData.uploadBytes" :download-bytes="bandwidthData.downloadBytes" :max-bandwidth="bandwidthData.maxBandwidth" :is-dark="isDarkMode" :auto-refresh="false" :upload-history="bandwidthHistory.upload" :download-history="bandwidthHistory.download" /></div>
         </div>
       </div>
 
-      <!-- Enhanced Quick Actions (matching Dashboard style) -->
-      <div class="mb-1">
-        <h3 class="text-2xl font-bold text-text mb-6">Quick Actions</h3>
-        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
-          <router-link
-            to="/sites/enrollment"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
-          >
-            <div class="p-6 flex-grow">
-              <div class="flex items-center space-x-4">
-                <div class="p-3 bg-primary-600 rounded-xl text-white">
-                  <PlusIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <h4 class="text-lg font-semibold text-text">Deploy Site</h4>
-                  <p class="text-sm text-text-secondary">Enroll new VPN site</p>
-                </div>
-              </div>
-            </div>
-            <div class="h-1 bg-primary-500 mt-auto"></div>
-          </router-link>
-
-          <router-link
-            :to="servers.length > 0 ? `/sites/${servers[0].id}/config` : '/sites/overview'"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
-          >
-            <div class="p-6 flex-grow">
-              <div class="flex items-center space-x-4">
-                <div class="p-3 bg-secondary-600 rounded-xl text-white">
-                  <Cog6ToothIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <h4 class="text-lg font-semibold text-text">Site Settings</h4>
-                  <p class="text-sm text-text-secondary">Configure sites</p>
-                </div>
-              </div>
-            </div>
-            <div class="h-1 bg-secondary-500 mt-auto"></div>
-          </router-link>
-
-          <router-link
-            to="/analytics/network"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
-          >
-            <div class="p-6 flex-grow">
-              <div class="flex items-center space-x-4">
-                <div class="p-3 bg-primary-600 rounded-xl text-white">
-                  <ChartBarIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <h4 class="text-lg font-semibold text-text">View Analytics</h4>
-                  <p class="text-sm text-text-secondary">Performance metrics</p>
-                </div>
-              </div>
-            </div>
-            <div class="h-1 bg-primary-500 mt-auto"></div>
-          </router-link>
-
-          <router-link
-            :to="servers.length > 0 ? `/sites/${servers[0].id}/logs` : '/sites/overview'"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
-          >
-            <div class="p-6 flex-grow">
-              <div class="flex items-center space-x-4">
-                <div class="p-3 bg-secondary-600 rounded-xl text-white">
-                  <DocumentIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <h4 class="text-lg font-semibold text-text">Server Logs</h4>
-                  <p class="text-sm text-text-secondary">View agent logs</p>
-                </div>
-              </div>
-            </div>
-            <div class="h-1 bg-secondary-500 mt-auto"></div>
-          </router-link>
-
-          <router-link
-            to="/sites/site-health"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
-          >
-            <div class="p-6 flex-grow">
-              <div class="flex items-center space-x-4">
-                <div class="p-3 bg-primary-600 rounded-xl text-white">
-                  <ShieldCheckIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <h4 class="text-lg font-semibold text-text">Site Health</h4>
-                  <p class="text-sm text-text-secondary">Health overview</p>
-                </div>
-              </div>
-            </div>
-            <div class="h-1 bg-primary-500 mt-auto"></div>
-          </router-link>
-        </div>
+      <!-- Quick Actions (Console .qa-grid) -->
+      <div class="phead" style="margin-top:8px;margin-bottom:14px">
+        <div><span class="k">[ QUICK ACTIONS ]</span><h1 style="font-size:18px">Common tasks</h1></div>
+      </div>
+      <div class="qa-grid" style="grid-template-columns:repeat(5,1fr)">
+        <router-link to="/sites/enrollment" class="qa">
+          <span class="ic"><PlusIcon /></span>
+          <div><div class="t">Deploy Site</div><div class="d">Enroll new VPN site</div></div>
+          <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M9 6l6 6-6 6" /></svg>
+        </router-link>
+        <router-link :to="servers.length > 0 ? `/sites/${servers[0].id}/config` : '/sites/overview'" class="qa">
+          <span class="ic"><Cog6ToothIcon /></span>
+          <div><div class="t">Site Settings</div><div class="d">Configure sites</div></div>
+          <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M9 6l6 6-6 6" /></svg>
+        </router-link>
+        <router-link to="/analytics/network" class="qa">
+          <span class="ic"><ChartBarIcon /></span>
+          <div><div class="t">View Analytics</div><div class="d">Performance metrics</div></div>
+          <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M9 6l6 6-6 6" /></svg>
+        </router-link>
+        <router-link :to="servers.length > 0 ? `/sites/${servers[0].id}/logs` : '/sites/overview'" class="qa">
+          <span class="ic"><DocumentIcon /></span>
+          <div><div class="t">Server Logs</div><div class="d">View agent logs</div></div>
+          <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M9 6l6 6-6 6" /></svg>
+        </router-link>
+        <router-link to="/sites/site-health" class="qa">
+          <span class="ic"><ShieldCheckIcon /></span>
+          <div><div class="t">Site Health</div><div class="d">Health overview</div></div>
+          <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M9 6l6 6-6 6" /></svg>
+        </router-link>
       </div>
 
-      <!-- Active Agents/Servers List -->
-      <div class="mb-1">
-        <h3 class="text-2xl font-bold text-text mb-6">Active Sites</h3>
-        <div class="card p-6">
-          <div v-if="servers.length === 0" class="text-center py-12">
-            <ServerIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-            <h3 class="mt-4 text-lg font-medium text-text">No active agents</h3>
-            <p class="mt-2 text-text-tertiary">Start by deploying your first VPN site agent.</p>
-            <button
-              @click="activeTab = 'enrollment'"
-              class="mt-6 inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
-            >
-              <PlusIcon class="-ml-1 mr-2 h-5 w-5" />
-              Deploy Site
-            </button>
+      <!-- Active Sites (Console .dx-site) -->
+      <div class="phead" style="margin-bottom:14px">
+        <div><span class="k">[ ACTIVE SITES ]</span><h1 style="font-size:18px">{{ servers.length }} {{ servers.length === 1 ? 'agent' : 'agents' }} online</h1></div>
+      </div>
+      <div v-if="servers.length === 0" class="empty">
+        <div class="ic"><ServerIcon /></div>
+        <h3>No active agents</h3>
+        <p>Start by deploying your first VPN site agent.</p>
+        <button class="btn btn-primary" @click="activeTab = 'enrollment'"><PlusIcon style="width:16px;height:16px" /> Deploy Site</button>
+      </div>
+      <div v-else class="dx-sites">
+        <div v-for="server in servers" :key="server.id" class="dx-site">
+          <div class="dx-site-h" @click="navigateToServer(server.id)" style="cursor:pointer">
+            <div class="dx-site-id">
+              <div class="dx-site-ic">
+                <component :is="server.is_system_agent ? ServerIcon : GlobeAltIcon" />
+                <span class="live" :class="{ off: server.status !== 'online' }"></span>
+              </div>
+              <div class="dx-site-meta">
+                <div class="dx-site-name">
+                  <b>{{ server.name }}</b>
+                  <span v-if="typeof getDiskUsagePercent(server) === 'number' && getDiskUsagePercent(server) > 90" :title="`Disk usage critical: ${getDiskUsagePercent(server)}%`"><ExclamationTriangleIcon style="width:16px;height:16px;color:var(--danger-fg)" /></span>
+                  <span class="dx-tagpill" :class="server.is_system_agent ? 'local' : 'remote'">{{ server.is_system_agent ? 'Local' : 'Remote' }}</span>
+                  <span class="dx-tagpill" :class="server.status === 'online' ? 'online' : 'offline'">{{ server.status }}</span>
+                  <span v-if="isAgentOutdated(server)" class="dx-tagpill" style="color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3)">update</span>
+                </div>
+                <div class="dx-site-loc">
+                  Location: {{ server.location }}
+                  <template v-if="server.health"><span class="sep">&middot;</span> <span class="svc">&#9679; {{ server.health.healthy_services }}/{{ server.health.total_services }} services</span> <span class="sep">&middot;</span> {{ Math.round(server.health.health_percentage) }}%</template>
+                  <template v-if="server.version"><span class="sep">&middot;</span> v{{ server.version }}<template v-if="server.build_number"> (Build #{{ server.build_number }})</template></template>
+                </div>
+              </div>
+            </div>
+            <div class="dx-site-stats">
+              <div class="dx-st"><div class="v teal">{{ server.clients }}</div><div class="l">Clients</div></div>
+              <div class="dx-st"><div class="v">{{ server.interfaces }}</div><div class="l">Interfaces</div></div>
+              <div class="dx-st"><div class="v" style="font-size:16px">{{ server.traffic_formatted }}</div><div class="l">Traffic</div></div>
+              <div class="dx-site-act" @click.stop>
+                <button v-if="isAgentOutdated(server) && !updatingAgents[server.id]" class="hd" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px" @click="triggerAgentUpdate(server.id)"><ArrowPathIcon style="width:13px;height:13px" /> Update</button>
+                <span v-else-if="updatingAgents[server.id]" class="hd" style="display:inline-flex;align-items:center;gap:5px"><ArrowPathIcon style="width:13px;height:13px" class="animate-spin" /> {{ updatingAgents[server.id] }}</span>
+                <router-link :to="`/sites/${server.id}/config`" class="cfg" title="Configure Agent"><Cog6ToothIcon /></router-link>
+                <span class="hd" :title="`Disk usage: ${getDiskUsagePercent(server)}%`">HD {{ getDiskUsagePercent(server) }}%</span>
+              </div>
+            </div>
           </div>
-
-          <div v-else class="space-y-4">
-            <div
-              v-for="server in servers"
-              :key="server.id"
-              @click="navigateToServer(server.id)"
-              class="group p-4 bg-surface-secondary rounded-xl border border-border hover:shadow-lg hover:bg-surface-hover transition-all duration-200 cursor-pointer"
-            >
-              <div class="flex items-center justify-between">
-                <div class="flex items-center space-x-4">
-                  <!-- Agent Status Indicator -->
-                  <div class="relative">
-                    <div
-                      :class="[
-                        'w-4 h-4 rounded-full border-2 border-surface',
-                        server.status === 'online' ? 'bg-success-500' : 'bg-error-500'
-                      ]"
-                    ></div>
-                    <div
-                      v-if="server.status === 'online'"
-                      class="absolute inset-0 w-4 h-4 rounded-full bg-success-500 animate-ping opacity-75"
-                    ></div>
-                  </div>
-
-                  <!-- Agent Info -->
-                  <div class="flex-1">
-                    <div class="flex items-center space-x-3">
-                      <!-- System Agent Icon (ServerIcon) or Remote Agent Icon (GlobeAltIcon) -->
-                      <component
-                        :is="server.is_system_agent ? ServerIcon : GlobeAltIcon"
-                        :class="[
-                          'h-5 w-5',
-                          server.is_system_agent
-                            ? 'text-primary-600 dark:text-primary-400'
-                            : 'text-primary-600 dark:text-primary-400'
-                        ]"
-                      />
-                      <h4 class="text-lg font-semibold text-text">
-                        {{ server.name }}
-                      </h4>
-                      <!-- Disk Warning Icon (>90%) -->
-                      <span
-                        v-if="typeof getDiskUsagePercent(server) === 'number' && getDiskUsagePercent(server) > 90"
-                        class="inline-flex items-center"
-                        :title="`Disk usage critical: ${getDiskUsagePercent(server)}%`"
-                      >
-                        <ExclamationTriangleIcon class="h-5 w-5 text-error-500 animate-pulse" />
-                      </span>
-                      <!-- Local/Remote Badge -->
-                      <span
-                        :class="[
-                          'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-                          server.is_system_agent
-                            ? 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900/40 dark:text-secondary-400'
-                            : 'bg-warning-100 text-warning-600 dark:bg-warning-900/40 dark:text-warning-400'
-                        ]"
-                      >
-                        {{ server.is_system_agent ? 'Local' : 'Remote' }}
-                      </span>
-                      <!-- Online/Offline Status Badge -->
-                      <span
-                        :class="[
-                          'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-                          server.status === 'online'
-                            ? 'bg-success-100 text-success-600 dark:bg-success-900/40 dark:text-success-400'
-                            : 'bg-error-100 text-error-600 dark:bg-error-900/40 dark:text-error-400'
-                        ]"
-                      >
-                        {{ server.status }}
-                      </span>
-                    </div>
-                    <p class="text-sm text-text-secondary mt-1">
-                      Location: {{ server.location }}
-                    </p>
-                    <!-- Health Status -->
-                    <div v-if="server.health" class="flex items-center space-x-2 mt-2">
-                      <div class="flex items-center space-x-1">
-                        <div
-                          :class="[
-                            'w-2 h-2 rounded-full',
-                            server.health.health_percentage === 100 ? 'bg-success-500' :
-                            server.health.health_percentage >= 80 ? 'bg-warning-500' : 'bg-error-500'
-                          ]"
-                        ></div>
-                        <span class="text-xs font-medium text-text-secondary">
-                          {{ server.health.healthy_services }}/{{ server.health.total_services }} services
-                        </span>
-                      </div>
-                      <span class="text-xs text-text-tertiary">
-                        ({{ Math.round(server.health.health_percentage) }}%)
-                      </span>
-                      <span v-if="server.version || server.build_number" class="text-xs text-text-tertiary">
-                        <template v-if="server.version && server.build_number">
-                          v{{ server.version }} (Build #{{ server.build_number }})
-                        </template>
-                        <template v-else-if="server.version">
-                          v{{ server.version }}
-                        </template>
-                        <template v-else>
-                          Build: {{ server.build_number }}
-                        </template>
-                      </span>
-                    </div>
-                    <!-- Agent Binary Update Controls (outside health block so always visible) -->
-                    <div v-if="isAgentOutdated(server) || updatingAgents[server.id]" class="flex items-center space-x-2 mt-2">
-                      <!-- Update Available Badge -->
-                      <span
-                        v-if="isAgentOutdated(server)"
-                        class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-300"
-                      >
-                        Update Available
-                      </span>
-                      <!-- Update In Progress -->
-                      <span
-                        v-if="updatingAgents[server.id]"
-                        class="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300"
-                      >
-                        <ArrowPathIcon class="w-3 h-3 animate-spin" />
-                        <span>{{ updatingAgents[server.id] }}</span>
-                      </span>
-                      <!-- Update Button -->
-                      <button
-                        v-if="isAgentOutdated(server) && !updatingAgents[server.id]"
-                        @click.stop="triggerAgentUpdate(server.id)"
-                        class="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary-600 text-white hover:bg-primary-700 transition-colors"
-                      >
-                        <ArrowPathIcon class="w-3 h-3" />
-                        <span>Update</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Agent Metrics -->
-                <div class="flex items-center space-x-6">
-                  <!-- Connected Clients (per-agent) -->
-                  <div class="text-center">
-                    <div class="text-2xl font-bold text-text">
-                      {{ server.clients }}
-                    </div>
-                    <div class="text-xs text-text-tertiary">
-                      Clients
-                    </div>
-                  </div>
-
-                  <!-- VPN Interfaces (per-agent) -->
-                  <div class="text-center">
-                    <div class="text-2xl font-bold text-text">
-                      {{ server.interfaces }}
-                    </div>
-                    <div class="text-xs text-text-tertiary">
-                      Interfaces
-                    </div>
-                  </div>
-
-                  <!-- Traffic (per-agent) -->
-                  <div class="text-center">
-                    <div class="text-lg font-bold text-text">
-                      {{ server.traffic_formatted }}
-                    </div>
-                    <div class="text-xs text-text-tertiary">
-                      Traffic
-                    </div>
-                  </div>
-
-                  <!-- Action Buttons -->
-                  <div class="flex items-center space-x-2">
-                    <router-link
-                      :to="`/sites/${server.id}/config`"
-                      @click.stop
-                      class="p-2 text-text-tertiary hover:text-primary-600 rounded-lg hover:bg-surface-hover transition-colors"
-                      title="Configure Agent"
-                    >
-                      <Cog6ToothIcon class="h-5 w-5" />
-                    </router-link>
-                    <div
-                      class="px-2 py-1 rounded-lg text-xs font-semibold"
-                      :class="getDiskUsageClass(server)"
-                      :title="`Disk usage: ${getDiskUsagePercent(server)}%`"
-                    >
-                      HD {{ getDiskUsagePercent(server) }}%
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Per-Agent Mini Charts: CPU/Memory | Bandwidth | Latency | Connected Clients -->
-              <div v-if="server.status === 'online'" class="mt-3 pt-3 border-t border-border">
-                <div class="grid grid-cols-4 gap-3">
-                  <!-- CPU/Memory Sub-Card -->
-                  <div class="bg-surface rounded-lg border border-border p-3">
-                    <div class="flex items-center justify-between mb-2">
-                      <div class="text-[10px] text-text-tertiary font-medium uppercase tracking-wide">CPU / Memory</div>
-                      <div class="flex items-center space-x-2">
-                        <div class="flex items-center space-x-1">
-                          <span class="inline-block w-2 h-2 rounded-sm" :style="{ backgroundColor: chartAccentColors[0] }"></span>
-                          <span class="text-[9px] text-text-tertiary">CPU</span>
-                        </div>
-                        <div class="flex items-center space-x-1">
-                          <span class="inline-block w-2 h-2 rounded-sm" :style="{ backgroundColor: chartAccentColors[3] || chartAccentColors[2] }"></span>
-                          <span class="text-[9px] text-text-tertiary">MEM</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="h-[140px]">
-                      <AgentSystemMiniChart
-                        :agent-id="server.id"
-                        :auto-refresh="true"
-                        :refresh-interval="10000"
-                      />
-                    </div>
-                  </div>
-                  <!-- Bandwidth Sub-Card -->
-                  <div class="bg-surface rounded-lg border border-border p-3">
-                    <div class="flex items-center justify-between mb-2">
-                      <div class="text-[10px] text-text-tertiary font-medium uppercase tracking-wide">Bandwidth</div>
-                      <div class="flex items-center space-x-2">
-                        <div class="flex items-center space-x-1">
-                          <span class="inline-block w-2 h-2 rounded-sm" :style="{ backgroundColor: chartAccentColors[3] || chartAccentColors[2] }"></span>
-                          <span class="text-[9px] text-text-tertiary">TX</span>
-                        </div>
-                        <div class="flex items-center space-x-1">
-                          <span class="inline-block w-2 h-2 rounded-sm" :style="{ backgroundColor: chartAccentColors[0] }"></span>
-                          <span class="text-[9px] text-text-tertiary">RX</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="h-[140px]">
-                      <BandwidthEChart
-                        :agent-id="server.id"
-                        :auto-refresh="true"
-                        :refresh-interval="10000"
-                        :data-limit="20"
-                      />
-                    </div>
-                  </div>
-                  <!-- Latency Sub-Card -->
-                  <div class="bg-surface rounded-lg border border-border p-3">
-                    <div class="flex items-center justify-between mb-2">
-                      <div class="text-[10px] text-text-tertiary font-medium uppercase tracking-wide">Latency</div>
-                      <div class="flex items-center space-x-1">
-                        <span class="inline-block w-2 h-2 rounded-sm" :style="{ backgroundColor: chartAccentColors[0] }"></span>
-                        <span class="text-[9px] text-text-tertiary">ms</span>
-                      </div>
-                    </div>
-                    <div class="h-[140px]">
-                      <SitesLatencyMiniChart
-                        :data="agentLatencyData[server.id] || []"
-                        height="140px"
-                      />
-                    </div>
-                  </div>
-                  <!-- Connected Clients Sub-Card -->
-                  <div class="bg-surface rounded-lg border border-border p-3">
-                    <div class="flex items-center justify-between mb-2">
-                      <div class="text-[10px] text-text-tertiary font-medium uppercase tracking-wide">Connected Clients</div>
-                      <div class="flex items-center space-x-2">
-                        <div class="flex items-center space-x-1">
-                          <span class="inline-block w-2 h-2 rounded-sm" style="background-color: rgb(var(--color-proto-wireguard));"></span>
-                          <span class="text-[9px] text-text-tertiary">WG</span>
-                        </div>
-                        <div class="flex items-center space-x-1">
-                          <span class="inline-block w-2 h-2 rounded-sm" style="background-color: rgb(var(--color-proto-openvpn));"></span>
-                          <span class="text-[9px] text-text-tertiary">OVPN</span>
-                        </div>
-                        <div class="flex items-center space-x-1">
-                          <span class="inline-block w-2 h-2 rounded-sm" style="background-color: #3B82F6;"></span>
-                          <span class="text-[9px] text-text-tertiary">IPSec</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="h-[140px] flex flex-col justify-end">
-                      <div class="h-[105px]">
-                        <AgentClientsStackedMiniChart
-                          :agent-id="server.id"
-                          :auto-refresh="true"
-                          :refresh-interval="15000"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          <div v-if="server.status === 'online'" class="dx-charts">
+            <div class="dx-mini">
+              <div class="mh"><span class="mt">CPU / Memory</span><span class="leg"><i style="color:rgb(var(--color-primary-500))">CPU</i><i style="color:var(--warn-fg)">MEM</i></span></div>
+              <div class="mc" style="height:140px"><AgentSystemMiniChart :agent-id="server.id" :auto-refresh="true" :refresh-interval="10000" /></div>
+            </div>
+            <div class="dx-mini">
+              <div class="mh"><span class="mt">Bandwidth</span><span class="leg"><i style="color:var(--warn-fg)">TX</i><i style="color:rgb(var(--color-primary-500))">RX</i></span></div>
+              <div class="mc" style="height:140px;overflow:hidden"><BandwidthEChart height-class="h-full" :agent-id="server.id" :auto-refresh="true" :refresh-interval="10000" :data-limit="20" /></div>
+            </div>
+            <div class="dx-mini">
+              <div class="mh"><span class="mt">Latency</span><span class="leg"><i style="color:rgb(var(--color-primary-500))">ms</i></span></div>
+              <div class="mc" style="height:140px"><SitesLatencyMiniChart :data="agentLatencyData[server.id] || []" height="140px" /></div>
+            </div>
+            <div class="dx-mini">
+              <div class="mh"><span class="mt">Connected Clients</span><span class="leg"><i style="color:rgb(var(--color-proto-wireguard))">WG</i><i style="color:rgb(var(--color-proto-openvpn))">OVPN</i><i style="color:rgb(var(--color-proto-ipsec))">IPSec</i></span></div>
+              <div class="mc" style="height:140px"><AgentClientsStackedMiniChart :agent-id="server.id" :auto-refresh="true" :refresh-interval="15000" /></div>
             </div>
           </div>
         </div>
@@ -727,6 +277,8 @@ import SiteHealth from './servers/SiteHealth.vue'
 import AgentEnrollment from './servers/AgentEnrollment.vue'
 import SitesLatencyMiniChart from '@/components/charts/SitesLatencyMiniChart.vue'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
+import { usePersistedRef } from '@/composables/usePersistedRef'
 import AgentClientsStackedMiniChart from '@/components/charts/AgentClientsStackedMiniChart.vue'
 import AgentSystemMiniChart from '@/components/charts/AgentSystemMiniChart.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
@@ -743,6 +295,10 @@ const getTabFromPath = () => {
   return sitePathToTab[segment] || 'overview'
 }
 const activeTab = ref(getTabFromPath())
+// Time-range filter for the Connected Clients KPI card (lives beside the count).
+const connectedRange = usePersistedRef('privycs:sites-connected-range', '1d')
+// Delta (latest vs previous data point) emitted by the chart, shown as +N/-N.
+const connectedDelta = ref(0)
 
 watch(activeTab, (newTab) => {
   const pathSegment = siteTabToPath[newTab] || newTab

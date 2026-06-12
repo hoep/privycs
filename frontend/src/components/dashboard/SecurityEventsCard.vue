@@ -1,87 +1,63 @@
 <template>
-  <div class="card overflow-hidden">
-    <!-- Header - matching LiveActivityCard -->
-    <div class="p-6 border-b border-border">
-      <div class="flex items-center justify-between">
-        <h3 class="text-xl font-semibold text-text flex items-center space-x-3">
-          <div class="p-2 rounded-lg bg-primary-600">
-            <ShieldExclamationIcon class="h-5 w-5 text-white" />
-          </div>
-          <span>Security Events</span>
-        </h3>
-        <!-- Time Range Filters -->
-        <div class="flex items-center space-x-2">
-          <button
-            v-for="range in timeRanges"
-            :key="range.value"
-            @click="selectedRange = range.value; filterEvents()"
-            :class="[
-              'px-3 py-1 text-sm font-medium rounded-lg transition-colors',
-              selectedRange === range.value
-                ? 'bg-primary-600 text-white'
-                : 'subcard text-text hover:bg-surface-tertiary'
-            ]"
-          >
-            {{ range.label }}
-          </button>
-        </div>
+  <div class="panel">
+    <!-- Header -->
+    <div class="ph">
+      <h3>Security Events</h3>
+      <div class="seg">
+        <button
+          v-for="range in timeRanges"
+          :key="range.value"
+          :class="{ on: selectedRange === range.value }"
+          @click="selectedRange = range.value; filterEvents()"
+        >{{ range.label }}</button>
       </div>
     </div>
 
     <!-- Content -->
-    <div class="p-6">
-      <div v-if="loading" class="text-center py-8">
-        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-warning-500 border-r-transparent"></div>
-        <p class="mt-2 text-sm text-text-secondary">Loading events...</p>
+    <div class="pb" style="padding-top:6px">
+
+      <!-- Loading -->
+      <div v-if="loading" class="empty">
+        <div class="ic">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+        </div>
+        <h3>Loading events...</h3>
+        <p>Fetching security data from agents</p>
       </div>
 
-      <div v-else-if="filteredEvents.length === 0" class="text-center py-12">
-        <CheckCircleIcon class="mx-auto h-12 w-12 text-proto-wireguard-500" />
-        <h3 class="mt-4 text-sm font-medium text-text">No security events</h3>
-        <p class="mt-2 text-sm text-text-secondary">
-          No threats detected in the selected time range
-        </p>
+      <!-- Empty -->
+      <div v-else-if="filteredEvents.length === 0" class="empty">
+        <div class="ic">
+          <CheckCircleIcon style="width:28px;height:28px" />
+        </div>
+        <h3>No security events</h3>
+        <p>No threats detected in the selected time range</p>
       </div>
 
-      <!-- Match LiveActivityCard's max-h-96 ceiling so both cards
-           render at the same visual height even when stacked
-           (mobile/tablet) where grid stretch doesn't apply. -->
-      <div v-else class="space-y-3 max-h-96 overflow-y-auto scrollbar-hide">
+      <!-- Feed -->
+      <div v-else class="dx-feed" style="max-height:384px;overflow-y:auto">
         <div
           v-for="event in filteredEvents"
           :key="event.id"
-          class="flex items-start space-x-3 p-3 rounded-xl subcard hover:bg-card transition-all duration-200 border border-transparent hover:border-border"
+          class="dx-ev"
         >
-          <div class="flex-shrink-0">
-            <div
-              :class="[
-                'h-8 w-8 rounded-full flex items-center justify-center',
-                severityBgClass(event.severity)
-              ]"
-            >
-              <ShieldExclamationIcon class="h-4 w-4" />
+          <span :class="['ei', event.severity === 'critical' || event.severity === 'high' ? 'bad' : event.severity === 'medium' ? 'warn' : 'ok']">
+            <ShieldExclamationIcon style="width:17px;height:17px" />
+          </span>
+          <div class="eb">
+            <div class="et">
+              {{ event.ip }}
+              <span :class="['sev', event.severity === 'low' ? 'low' : 'high']">{{ event.severity }}</span>
+            </div>
+            <div class="em">
+              {{ event.reason }}
+              <span class="ip">· {{ event.agent_name }}</span>
             </div>
           </div>
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center flex-wrap gap-2">
-              <p class="text-sm font-medium text-text">{{ event.ip }}</p>
-              <span class="text-xs font-normal px-1.5 py-0.5 rounded-full"
-                :class="severityBadgeClass(event.severity)">
-                {{ event.severity }}
-              </span>
-            </div>
-            <div class="flex items-center space-x-2 mt-1">
-              <p class="text-xs text-text-secondary truncate max-w-[200px]">
-                {{ event.reason }}
-              </p>
-              <span class="text-xs text-text-tertiary">·</span>
-              <p class="text-xs text-text-secondary">{{ event.agent_name }}</p>
-              <span class="text-xs text-text-tertiary">·</span>
-              <p class="text-xs text-text-tertiary">{{ relativeTime(event.timestamp) }}</p>
-            </div>
-          </div>
+          <span class="when">{{ relativeTime(event.timestamp) }}</span>
         </div>
       </div>
+
     </div>
   </div>
 </template>
@@ -89,12 +65,13 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ShieldExclamationIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
+import { usePersistedRef } from '@/composables/usePersistedRef'
 import { apiRequest } from '@/config/api'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 
 const allEvents = ref([])
 const loading = ref(true)
-const selectedRange = ref('1h')
+const selectedRange = usePersistedRef('privycs:dash-security-range', '1h')
 let refreshInterval = null
 
 

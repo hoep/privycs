@@ -16,25 +16,29 @@
         <div
           v-for="toast in toasts"
           :key="toast.id"
-          class="card pointer-events-auto w-full max-w-sm"
+          class="pointer-events-auto w-full max-w-sm rounded-2xl bg-surface shadow-2xl overflow-hidden"
+          :style="`border:1px solid var(--line);border-left:3px solid ${toastAccent(toast.type)}`"
         >
-          <div class="p-4">
-            <div class="flex items-start">
-              <div class="shrink-0">
-                <CheckCircleIcon v-if="toast.type === 'success'" class="size-6 text-success-500 dark:text-success-400" aria-hidden="true" />
-                <ExclamationTriangleIcon v-else-if="toast.type === 'warning'" class="size-6 text-warning-500 dark:text-warning-400" aria-hidden="true" />
-                <XCircleIcon v-else-if="toast.type === 'error'" class="size-6 text-error-500 dark:text-error-400" aria-hidden="true" />
-                <InformationCircleIcon v-else class="size-6 text-info-500 dark:text-info-400" aria-hidden="true" />
+          <div style="padding:9px 12px">
+            <div class="flex items-center gap-2.5">
+              <div
+                class="shrink-0 flex items-center justify-center"
+                :style="`width:24px;height:24px;border-radius:7px;background:${toastBg(toast.type)}`"
+              >
+                <CheckCircleIcon v-if="toast.type === 'success'" class="size-4" style="color:var(--teal)" aria-hidden="true" />
+                <ExclamationTriangleIcon v-else-if="toast.type === 'warning'" class="size-4" style="color:var(--warn-fg)" aria-hidden="true" />
+                <XCircleIcon v-else-if="toast.type === 'error'" class="size-4" style="color:var(--danger-fg)" aria-hidden="true" />
+                <InformationCircleIcon v-else class="size-4" style="color:var(--info)" aria-hidden="true" />
               </div>
-              <div class="ml-3 w-0 flex-1 pt-0.5">
-                <p v-if="toast.title" class="text-sm font-medium text-text">{{ toast.title }}</p>
-                <p class="text-sm" :class="toast.title ? 'text-text-secondary' : 'font-medium text-text'">{{ toast.message }}</p>
+              <div class="w-0 flex-1">
+                <p v-if="toast.title" class="font-semibold text-text" style="font-size:12.5px;line-height:1.3">{{ toast.title }}</p>
+                <p :class="toast.title ? 'text-text-secondary' : 'font-medium text-text'" style="font-size:12px;line-height:1.35">{{ toast.message }}</p>
               </div>
-              <div class="ml-4 flex shrink-0">
+              <div class="flex shrink-0">
                 <button
                   type="button"
                   @click="removeToast(toast.id)"
-                  class="inline-flex rounded-md text-text-secondary hover:text-text focus:outline-2 focus:outline-offset-2 focus:outline-primary-500"
+                  class="toast-close inline-flex rounded-lg p-1 text-text-secondary hover:text-text transition-colors"
                 >
                   <span class="sr-only">Close</span>
                   <XMarkIcon class="size-5" aria-hidden="true" />
@@ -59,4 +63,18 @@ import { XMarkIcon } from '@heroicons/vue/20/solid'
 import { useToast } from '@/composables/useToast'
 
 const { toasts, removeToast } = useToast()
+
+// Console accent + chip-background per toast type.
+function toastAccent(type) {
+  if (type === 'success') return 'var(--teal)'
+  if (type === 'warning') return 'var(--warn-fg)'
+  if (type === 'error') return 'var(--danger-fg)'
+  return 'var(--info)'
+}
+function toastBg(type) {
+  if (type === 'success') return 'rgba(0,205,171,.12)'
+  if (type === 'warning') return 'rgba(245,158,11,.12)'
+  if (type === 'error') return 'rgba(238,66,61,.12)'
+  return 'rgba(31,142,250,.12)'
+}
 </script>

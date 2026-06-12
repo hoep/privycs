@@ -59,37 +59,21 @@
 
           <!-- Right side - User menu and theme toggle -->
           <div class="flex items-center gap-4">
-            <!-- Theme Toggle -->
-            <button
-              @click="toggleTheme"
-              class="ibtn p-2 rounded-md hover:bg-surface-secondary transition-colors"
-              aria-label="Toggle theme"
-            >
-              <SunIcon v-if="isDark" class="h-5 w-5 text-text-secondary" />
-              <MoonIcon v-else class="h-5 w-5 text-text-secondary" />
+            <!-- Theme Toggle (design template icons) -->
+            <button @click="toggleTheme" class="ibtn" aria-label="Toggle theme">
+              <svg v-if="isDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.3 11.3l1.4 1.4M2 12h2m16 0h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4" /></svg>
+              <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" /></svg>
             </button>
 
             <!-- Alerts Notifications (admin only) -->
             <router-link
               v-if="!hideSidebar"
               to="/alerts"
-              class="ibtn p-2 rounded-md hover:bg-surface-secondary transition-colors relative"
+              class="ibtn"
               aria-label="Security Alerts"
             >
-              <BellIcon class="h-5 w-5 text-text-secondary" />
-              <span
-                v-if="securityAlertsCount > 0"
-                :class="[
-                  'absolute -top-1 -right-1',
-                  'flex items-center justify-center',
-                  'min-w-[18px] h-[18px] px-1',
-                  'text-[10px] font-bold text-white',
-                  'bg-error-600 rounded-full',
-                  'ring-2 ring-surface-primary dark:ring-surface-secondary'
-                ]"
-              >
-                {{ securityAlertsCount > 99 ? '99+' : securityAlertsCount }}
-              </span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.5 21a1.5 1.5 0 0 0 3 0" /></svg>
+              <span v-if="securityAlertsCount > 0" class="n">{{ securityAlertsCount > 99 ? '99+' : securityAlertsCount }}</span>
             </router-link>
 
             <!-- User Menu -->
@@ -100,7 +84,7 @@
 
       <!-- Page Content -->
       <main class="flex-1 overflow-auto main-content">
-        <div class="container mx-auto px-6 py-8">
+        <div style="padding:20px 24px;max-width:1398px">
           <slot />
         </div>
       </main>

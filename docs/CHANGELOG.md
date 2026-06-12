@@ -4,7 +4,29 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.30 (2026-06-12) -- Current Release
+## v0.9.3.59 (2026-06-12) -- Current Release
+
+### Major UI overhaul: one console design system across the app
+
+The Dashboard, Sites (and its tabs) and the VPN overview were rebuilt on a single
+console design system -- consistent panels and KPI strips, spline charts, segmented
+time filters that are now remembered across visits, and a reworked sidebar, top bar
+and toasts. The VPN overview gains a Protocol Mix donut (WireGuard, AmneziaWG,
+OpenVPN, IPSec; connected vs. disconnected) plus "Most Active Clients" and "Most
+Active Interfaces" panels showing today's up/down traffic per peer and interface
+across every protocol.
+
+### Gateway
+
+- Site-health ranking in the consolidated view is now time-range aware, reading the
+  matching aggregated rollup table per range instead of recomputing on each request.
+- New endpoint behind the VPN "Most Active" panels: today's top talkers across
+  WireGuard, OpenVPN and IPSec, with exit points excluded
+  (`GET /api/v1/vpn/top-talkers`).
+
+---
+
+## v0.9.3.30 (2026-06-12)
 
 ### Fixed: shielded-client cross-protocol routing and internet egress (agent)
 

@@ -7,28 +7,26 @@
       isMobile ? 'mobile-sidebar' : ''
     ]"
   >
-    <!-- Logo Section (Fixed height, never shrinks) -->
-    <div class="flex-shrink-0 flex items-center h-16 px-4 border-b border-border">
-      <img
-        src="/privycs.png"
-        alt="Privycs"
-        class="h-8 w-8 flex-shrink-0"
-      />
+    <!-- Logo Section — enlarged, centered logo + slogan; height matches the
+         right-side header (console-strip 28px + header 64px = 92px) so the nav
+         menu starts level with the breadcrumb area. -->
+    <div class="flex-shrink-0 border-b border-border sidebar-logo" :class="collapsed ? 'collapsed' : ''">
+      <img src="/privycs.png" alt="Privycs" class="sidebar-logo-img" />
       <Transition name="fade">
-        <div v-if="!collapsed" class="ml-3 flex-1">
-          <h1 class="text-lg font-bold text-text">Privycs</h1>
-          <p class="text-xs" style="color: rgb(0 205 171);">Secure.Private.Simple.</p>
+        <div v-if="!collapsed" class="sidebar-logo-text">
+          <div class="nm">Privycs</div>
+          <div class="tag">Secure<span class="d">.</span> Private<span class="d">.</span> Simple<span class="d">.</span></div>
         </div>
       </Transition>
 
       <!-- Toggle Button -->
       <button
         @click="emit('toggle')"
-        class="ml-auto p-1.5 rounded-md hover:bg-surface-secondary transition-colors"
-        :class="collapsed ? 'ml-0' : ''"
+        class="sidebar-logo-toggle"
+        :title="collapsed ? 'Expand' : 'Collapse'"
       >
-        <Bars3Icon v-if="collapsed" class="h-5 w-5 text-text-secondary" />
-        <ChevronLeftIcon v-else class="h-5 w-5 text-text-secondary" />
+        <Bars3Icon v-if="collapsed" class="h-5 w-5" />
+        <ChevronLeftIcon v-else class="h-5 w-5" />
       </button>
     </div>
 
@@ -1186,6 +1184,86 @@ watch(() => route.path, (newPath) => {
 </script>
 
 <style scoped>
+/* Console teal top accent on the sidebar (matches the design template .side::before).
+   The sidebar is position:fixed (main.css), which already establishes a positioning
+   context for this absolute ::before — do NOT add position:relative here, it would
+   override the fixed positioning and break the layout (double left offset). */
+.sidebar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--teal), transparent 70%);
+  opacity: 0.7;
+  z-index: 1;
+}
+
+/* Enlarged, centered logo block — 92px = right-side console-strip (28px) + header (64px) */
+.sidebar-logo {
+  height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  position: relative;
+  padding: 0 12px;
+}
+.sidebar-logo.collapsed {
+  padding: 0;
+  gap: 4px;
+}
+.sidebar-logo-img {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px var(--line-teal), 0 6px 16px -6px rgba(0, 205, 171, 0.5);
+}
+.sidebar-logo-text {
+  text-align: center;
+  line-height: 1;
+}
+.sidebar-logo-text .nm {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fg);
+  letter-spacing: -0.01em;
+}
+.sidebar-logo-text .tag {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--fg-3);
+  margin-top: 4px;
+  font-family: 'Fira Code', ui-monospace, monospace;
+  letter-spacing: 0.02em;
+}
+.sidebar-logo-text .tag .d {
+  color: var(--teal);
+}
+.sidebar-logo-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 6px;
+  border-radius: 8px;
+  color: var(--fg-3);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+.sidebar-logo-toggle:hover {
+  background: rgba(0, 205, 171, 0.08);
+  color: var(--teal);
+}
+.sidebar-logo.collapsed .sidebar-logo-toggle {
+  position: static;
+  margin-top: 2px;
+}
+
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.2s ease-in-out;

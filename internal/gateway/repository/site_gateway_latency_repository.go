@@ -343,33 +343,51 @@ func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(ctx context.Contex
 // GetAllAgentsHealthRanking retrieves health ranking for ALL agents (not filtered by agent_id)
 // This shows a comparison of all VPN agents in the system
 // OPTIMIZED: Added time constraints to all CTEs to limit table scans
-func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking(ctx context.Context) ([]*ServerHealthScore, error) {
-	// OPTIMIZED QUERY: Added time filters to prevent full table scans
-	// Latest data within 1 hour for latency, 24 hours for system/vpn metrics
-	query := `
+func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking(ctx context.Context, timeRange string) ([]*ServerHealthScore, error) {
+	// Adaptive source tables: short ranges use raw/5-minute data, longer ranges
+	// use the pre-aggregated hourly/daily rollups (which retain long history and
+	// are far cheaper than averaging raw rows). Mirrors the latency-history
+	// adaptive selection. Latency/CPU/memory/packet-loss are averaged over the
+	// window; VPN counts use the most recent per-interface sample in the window.
+	var window, latTable, latAvg, lossAvg, latTime, latSuccess, sysTable, wgTable string
+	switch timeRange {
+	case "6h":
+		window, latTable, latAvg, lossAvg, latTime, latSuccess, sysTable, wgTable = "6 hours", "site_gateway_latency_5min", "latency_ms_avg", "packet_loss_percent_avg", "time", "", "system_metrics_5min", "wireguard_metrics_5min"
+	case "1d":
+		window, latTable, latAvg, lossAvg, latTime, latSuccess, sysTable, wgTable = "1 day", "site_gateway_latency_5min", "latency_ms_avg", "packet_loss_percent_avg", "time", "", "system_metrics_5min", "wireguard_metrics_5min"
+	case "1w":
+		window, latTable, latAvg, lossAvg, latTime, latSuccess, sysTable, wgTable = "7 days", "site_gateway_latency_hourly", "latency_ms_avg", "packet_loss_percent_avg", "time", "", "system_metrics_hourly", "wireguard_metrics_hourly"
+	case "1m":
+		window, latTable, latAvg, lossAvg, latTime, latSuccess, sysTable, wgTable = "30 days", "site_gateway_latency_daily", "latency_ms_avg", "packet_loss_percent_avg", "time", "", "system_metrics_daily", "wireguard_metrics_daily"
+	case "1y":
+		window, latTable, latAvg, lossAvg, latTime, latSuccess, sysTable, wgTable = "365 days", "site_gateway_latency_daily", "latency_ms_avg", "packet_loss_percent_avg", "time", "", "system_metrics_daily", "wireguard_metrics_daily"
+	default: // "1h" and anything unknown -> raw, last hour
+		window, latTable, latAvg, lossAvg, latTime, latSuccess, sysTable, wgTable = "1 hour", "site_gateway_latency", "latency_ms", "packet_loss_percent", "timestamp", "measurement_success = true AND ", "system_metrics_timeseries", "wireguard_metrics_timeseries"
+	}
+
+	// #nosec G201 -- table/column identifiers come from the fixed whitelist above
+	// (never user input); the time window is a bound query parameter ($1).
+	query := fmt.Sprintf(`
 		WITH latest_latency AS (
-			SELECT DISTINCT ON (agent_id)
+			SELECT
 				agent_id,
-				gateway_id,
-				latency_ms,
-				packet_loss_percent,
-				timestamp
-			FROM site_gateway_latency
-			WHERE measurement_success = true
-			  AND timestamp >= NOW() - INTERVAL '1 hour'
-			ORDER BY agent_id, timestamp DESC
+				(array_agg(gateway_id ORDER BY %[1]s DESC))[1] as gateway_id,
+				AVG(%[2]s) as latency_ms,
+				AVG(%[3]s) as packet_loss_percent
+			FROM %[4]s
+			WHERE %[5]s%[1]s >= NOW() - $1::interval
+			GROUP BY agent_id
 		),
 		latest_system AS (
-			SELECT DISTINCT ON (agent_id)
+			SELECT
 				agent_id,
-				cpu_usage_percent,
-				memory_used_percent as memory_usage_percent,
-				COALESCE(system_root_disk_usage_gb, 0) as disk_usage_gb,
-				COALESCE(system_root_disk_total_gb, 0) as disk_total_gb,
-				COALESCE(system_disk_usage_percent, 0) as disk_usage_pct
-			FROM system_metrics_timeseries
-			WHERE time >= NOW() - INTERVAL '1 hour'
-			ORDER BY agent_id, time DESC
+				AVG(cpu_usage_percent) as cpu_usage_percent,
+				AVG(memory_used_percent) as memory_usage_percent,
+				AVG(COALESCE(system_root_disk_usage_gb, 0)) as disk_usage_gb,
+				AVG(COALESCE(system_root_disk_total_gb, 0)) as disk_total_gb
+			FROM %[6]s
+			WHERE time >= NOW() - $1::interval
+			GROUP BY agent_id
 		),
 		latest_vpn AS (
 			SELECT
@@ -378,12 +396,9 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking(ctx context.Con
 				SUM(total_peers) as total_peers
 			FROM (
 				SELECT DISTINCT ON (agent_id, interface_name)
-					agent_id,
-					interface_name,
-					connected_peers,
-					total_peers
-				FROM wireguard_metrics_timeseries
-				WHERE time >= NOW() - INTERVAL '1 hour'
+					agent_id, interface_name, connected_peers, total_peers
+				FROM %[7]s
+				WHERE time >= NOW() - $1::interval
 				ORDER BY agent_id, interface_name, time DESC, total_peers DESC NULLS LAST, connected_peers DESC NULLS LAST
 			) latest_per_interface
 			GROUP BY agent_id
@@ -396,9 +411,7 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking(ctx context.Con
 			l.packet_loss_percent,
 			COALESCE(s.cpu_usage_percent, 0) as cpu_usage_percent,
 			COALESCE(s.memory_usage_percent, 0) as memory_usage_percent,
-			CASE WHEN COALESCE(s.disk_usage_pct, 0) > 0
-				THEN s.disk_usage_pct
-				WHEN COALESCE(s.disk_total_gb, 0) > 0
+			CASE WHEN COALESCE(s.disk_total_gb, 0) > 0
 				THEN (s.disk_usage_gb / s.disk_total_gb * 100)
 				ELSE 0 END as disk_usage_percent,
 			COALESCE(s.disk_total_gb, 0) as disk_total_gb,
@@ -418,9 +431,9 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking(ctx context.Con
 		LEFT JOIN latest_system s ON s.agent_id = l.agent_id
 		LEFT JOIN latest_vpn v ON v.agent_id = l.agent_id
 		ORDER BY health_score ASC
-		LIMIT 100`
+		LIMIT 100`, latTime, latAvg, lossAvg, latTable, latSuccess, sysTable, wgTable)
 
-	rows, err := r.getDB().QueryContext(ctx, query)
+	rows, err := r.getDB().QueryContext(ctx, query, window)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}

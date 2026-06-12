@@ -402,7 +402,7 @@ func TestSiteGatewayLatencyRepo_GetAllAgentsHealthRanking_Happy(t *testing.T) {
 			AddRow("agent-3", "gw-3", "host-3",
 				100.0, 10.0, 95.0, 99.0, 100.0, 100.0,
 				1, 50, 200.0))
-	got, err := r.GetAllAgentsHealthRanking(context.Background())
+	got, err := r.GetAllAgentsHealthRanking(context.Background(), "1h")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +419,7 @@ func TestSiteGatewayLatencyRepo_GetAllAgentsHealthRanking_QueryError(t *testing.
 	t.Parallel()
 	r, mock := newSiteGatewayLatencyRepoForTest(t)
 	mock.ExpectQuery(`WITH latest_latency`).WillReturnError(errors.New("boom"))
-	if _, err := r.GetAllAgentsHealthRanking(context.Background()); err == nil {
+	if _, err := r.GetAllAgentsHealthRanking(context.Background(), "1h"); err == nil {
 		t.Fatal("expected error")
 	}
 }
@@ -429,7 +429,7 @@ func TestSiteGatewayLatencyRepo_GetAllAgentsHealthRanking_ScanErrorContinues(t *
 	r, mock := newSiteGatewayLatencyRepoForTest(t)
 	mock.ExpectQuery(`WITH latest_latency`).
 		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("a"))
-	got, err := r.GetAllAgentsHealthRanking(context.Background())
+	got, err := r.GetAllAgentsHealthRanking(context.Background(), "1h")
 	if err != nil {
 		t.Fatalf("scan errors should be tolerated, got %v", err)
 	}

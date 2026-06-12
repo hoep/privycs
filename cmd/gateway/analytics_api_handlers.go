@@ -62,7 +62,11 @@ func (g *Gateway) RegisterAnalyticsRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/analytics/fragmentation",
 		authMiddleware.RequireAdmin(g.handleGetFragmentationAnalytics)).Methods("GET")
 
-	logger.Info("Registered analytics API routes (8 endpoints with authentication)")
+	// VPN Most Active -- today's top talkers across all protocols (protected)
+	router.HandleFunc("/api/v1/vpn/top-talkers",
+		authMiddleware.RequireAdmin(g.HandleGetVPNTopTalkers)).Methods("GET")
+
+	logger.Info("Registered analytics API routes (9 endpoints with authentication)")
 }
 
 // ============================================================================

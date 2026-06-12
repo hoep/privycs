@@ -1,200 +1,172 @@
 <template>
   <div>
-    <!-- Stats Cards -->
-    <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Tokens</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.active }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <KeyIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Ready for agent installation</p>
+    <!-- KPI cards -->
+    <div class="dx-enr">
+      <div class="dx-ec" style="border-bottom-color:var(--teal)">
+        <div class="top">
+          <span class="l">Active Tokens</span>
+          <span class="ei" style="color:var(--teal);background:rgba(0,205,171,.12)">
+            <KeyIcon />
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ stats.active }}</div>
+        <div class="d">Ready for agent installation</div>
       </div>
 
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Enrolled (30d)</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.used }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Agents enrolled via tokens</p>
+      <div class="dx-ec" style="border-bottom-color:var(--ok-fg)">
+        <div class="top">
+          <span class="l">Enrolled (30d)</span>
+          <span class="ei" style="color:var(--ok-fg);background:rgba(34,197,94,.12)">
+            <CheckCircleIcon />
+          </span>
         </div>
-        <div class="h-1 bg-success-500"></div>
+        <div class="v">{{ stats.used }}</div>
+        <div class="d">Agents enrolled via tokens</div>
       </div>
 
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Expired</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.expired }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                <ClockIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Tokens past expiry date</p>
+      <div class="dx-ec" style="border-bottom-color:var(--warn-fg)">
+        <div class="top">
+          <span class="l">Expired</span>
+          <span class="ei" style="color:var(--warn-fg);background:rgba(255,193,7,.12)">
+            <ClockIcon />
+          </span>
         </div>
-        <div class="h-1 bg-warning-500"></div>
+        <div class="v">{{ stats.expired }}</div>
+        <div class="d">Tokens past expiry date</div>
       </div>
 
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Tokens</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ tokens.length }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-surface-tertiary rounded-lg">
-                <DocumentTextIcon class="h-7 w-7 text-text-tertiary" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">All enrollment tokens</p>
+      <div class="dx-ec" style="border-bottom-color:var(--line-2)">
+        <div class="top">
+          <span class="l">Total Tokens</span>
+          <span class="ei" style="color:var(--fg-3);background:rgba(120,130,140,.12)">
+            <DocumentTextIcon />
+          </span>
         </div>
-        <div class="h-1 bg-surface-tertiary"></div>
+        <div class="v">{{ tokens.length }}</div>
+        <div class="d">All enrollment tokens</div>
       </div>
     </div>
 
-    <!-- Token List -->
-    <div class="bg-surface rounded-xl shadow-sm border border-border">
-      <div class="p-6 border-b border-border">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-lg font-semibold text-text">Enrollment Tokens</h3>
-            <p class="mt-1 text-sm text-text-secondary">Manage agent enrollment tokens</p>
-          </div>
-          <button
-            @click="showCreateModal = true"
-            class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
-          >
-            <PlusIcon class="h-5 w-5 mr-2" />
-            Create Token
-          </button>
+    <!-- Token list -->
+    <div class="panel">
+      <div class="ph">
+        <div>
+          <h3>Enrollment Tokens</h3>
+          <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Manage agent enrollment tokens</div>
         </div>
+        <button class="btn btn-primary btn-sm" @click="showCreateModal = true">
+          <PlusIcon style="width:15px;height:15px" />
+          Create Token
+        </button>
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full">
-          <thead class="bg-surface-secondary">
+      <div style="overflow-x:auto">
+        <table class="tbl">
+          <thead>
             <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('label')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('label')" style="display:inline-flex;align-items:center;gap:5px;background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0">
                   Label
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'label' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'label' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
+                  <ChevronDownIcon v-if="sortColumn === 'label' && sortOrder === 'desc'" style="width:13px;height:13px" />
+                  <ChevronUpIcon v-else-if="sortColumn === 'label' && sortOrder === 'asc'" style="width:13px;height:13px" />
+                  <ChevronUpDownIcon v-else style="width:13px;height:13px;opacity:.4" />
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('location')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('location')" style="display:inline-flex;align-items:center;gap:5px;background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0">
                   Location
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'location' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'location' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
+                  <ChevronDownIcon v-if="sortColumn === 'location' && sortOrder === 'desc'" style="width:13px;height:13px" />
+                  <ChevronUpIcon v-else-if="sortColumn === 'location' && sortOrder === 'asc'" style="width:13px;height:13px" />
+                  <ChevronUpDownIcon v-else style="width:13px;height:13px;opacity:.4" />
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('expires_at')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('expires_at')" style="display:inline-flex;align-items:center;gap:5px;background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0">
                   Expires
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'expires_at' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'expires_at' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
+                  <ChevronDownIcon v-if="sortColumn === 'expires_at' && sortOrder === 'desc'" style="width:13px;height:13px" />
+                  <ChevronUpIcon v-else-if="sortColumn === 'expires_at' && sortOrder === 'asc'" style="width:13px;height:13px" />
+                  <ChevronUpDownIcon v-else style="width:13px;height:13px;opacity:.4" />
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('use_count')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('use_count')" style="display:inline-flex;align-items:center;gap:5px;background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0">
                   Uses
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'use_count' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'use_count' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
+                  <ChevronDownIcon v-if="sortColumn === 'use_count' && sortOrder === 'desc'" style="width:13px;height:13px" />
+                  <ChevronUpIcon v-else-if="sortColumn === 'use_count' && sortOrder === 'asc'" style="width:13px;height:13px" />
+                  <ChevronUpDownIcon v-else style="width:13px;height:13px;opacity:.4" />
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('status')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('status')" style="display:inline-flex;align-items:center;gap:5px;background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0">
                   Status
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
+                  <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" style="width:13px;height:13px" />
+                  <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" style="width:13px;height:13px" />
+                  <ChevronUpDownIcon v-else style="width:13px;height:13px;opacity:.4" />
                 </button>
               </th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+              <th style="text-align:right">Actions</th>
             </tr>
           </thead>
-          <tbody class="bg-surface divide-y divide-border">
-            <tr v-if="loading" class="text-center">
-              <td colspan="6" class="px-6 py-8 text-text-secondary">Loading tokens...</td>
+          <tbody>
+            <!-- Loading state -->
+            <tr v-if="loading">
+              <td colspan="6" style="text-align:center;padding:32px 18px;color:var(--fg-3)">Loading tokens...</td>
             </tr>
-            <tr v-else-if="paginatedTokens.length === 0" class="text-center">
-              <td colspan="6" class="px-6 py-8 text-text-secondary">No enrollment tokens yet. Create one to get started.</td>
-            </tr>
-            <tr v-for="token in paginatedTokens" :key="token.id" class="hover:bg-surface-hover transition-colors">
-              <td class="px-6 py-4 whitespace-nowrap">
-                <div class="text-sm font-medium text-text">{{ token.label }}</div>
-                <div v-if="token.used_by_agent_id" class="text-xs text-text-tertiary mt-1">{{ token.used_by_agent_id }}</div>
+            <!-- Empty state -->
+            <tr v-else-if="paginatedTokens.length === 0">
+              <td colspan="6" style="padding:0;border:0">
+                <div class="empty">
+                  <div class="ic">
+                    <KeyIcon />
+                  </div>
+                  <h3>No enrollment tokens</h3>
+                  <p>Create a token to enroll your first agent</p>
+                </div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ token.location || '--' }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ formatExpiry(token.expires_at) }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ token.use_count }}/{{ token.max_uses }}</td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="getStatusClasses(token)" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium">
-                  {{ getStatus(token) }}
+            </tr>
+            <!-- Data rows -->
+            <tr v-for="token in paginatedTokens" :key="token.id">
+              <td>
+                <div class="dx-tok">
+                  <b>{{ token.label }}</b>
+                  <small v-if="token.used_by_agent_id">{{ token.used_by_agent_id }}</small>
+                </div>
+              </td>
+              <td class="ip">{{ token.location || '--' }}</td>
+              <td class="ip">{{ formatExpiry(token.expires_at) }}</td>
+              <td class="ip">{{ token.use_count }}/{{ token.max_uses }}</td>
+              <td>
+                <span class="pill" :class="{
+                  'on':   getStatus(token) === 'Active',
+                  'warn': getStatus(token) === 'Expired',
+                  'err':  getStatus(token) === 'Revoked',
+                  'used': getStatus(token) === 'Used'
+                }">
+                  <i class="pdot"></i>{{ getStatus(token) }}
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-right">
-                <div class="flex items-center justify-end space-x-1">
+              <td style="text-align:right">
+                <div class="rowact" style="justify-content:flex-end">
                   <button
                     v-if="getStatus(token) === 'Active'"
                     @click="showInstallCommand(token)"
                     title="Copy install command"
-                    class="p-1.5 text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
                   >
-                    <ClipboardDocumentIcon class="h-5 w-5" />
+                    <ClipboardDocumentIcon />
                   </button>
                   <button
                     v-if="getStatus(token) === 'Active'"
                     @click="revokeToken(token.id)"
                     title="Revoke token"
-                    class="p-1.5 text-warning-600 hover:bg-warning-50 dark:hover:bg-warning-900/20 rounded-md transition-colors"
                   >
-                    <NoSymbolIcon class="h-5 w-5" />
+                    <NoSymbolIcon />
                   </button>
                   <button
                     v-if="getStatus(token) !== 'Active'"
                     @click="deleteToken(token.id)"
                     title="Delete token permanently"
-                    class="p-1.5 text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
                   >
-                    <TrashIcon class="h-5 w-5" />
+                    <TrashIcon />
                   </button>
                 </div>
               </td>
@@ -204,36 +176,34 @@
       </div>
 
       <!-- Pagination -->
-      <div v-if="totalPages > 1" class="px-6 py-4 border-t border-border flex items-center justify-between">
-        <p class="text-sm text-text-secondary">
-          Showing {{ (currentPage - 1) * pageSize + 1 }} to {{ Math.min(currentPage * pageSize, sortedTokens.length) }} of {{ sortedTokens.length }} tokens
-        </p>
-        <div class="flex items-center space-x-2">
+      <div v-if="totalPages > 1" style="padding:12px 18px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <span style="font-family:var(--mono);font-size:11px;color:var(--fg-4)">
+          Showing {{ (currentPage - 1) * pageSize + 1 }}–{{ Math.min(currentPage * pageSize, sortedTokens.length) }} of {{ sortedTokens.length }}
+        </span>
+        <div style="display:flex;align-items:center;gap:8px">
           <button
             @click="currentPage = currentPage - 1"
             :disabled="currentPage === 1"
-            class="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-text-secondary hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            Previous
-          </button>
-          <span class="text-sm text-text-secondary">Page {{ currentPage }} of {{ totalPages }}</span>
+            class="btn btn-sm"
+            style="min-width:80px"
+          >Previous</button>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--fg-4)">{{ currentPage }} / {{ totalPages }}</span>
           <button
             @click="currentPage = currentPage + 1"
             :disabled="currentPage === totalPages"
-            class="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-text-secondary hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            Next
-          </button>
+            class="btn btn-sm"
+            style="min-width:80px"
+          >Next</button>
         </div>
       </div>
 
-      <!-- Footer for single page -->
-      <div v-else-if="sortedTokens.length > 0" class="px-6 py-4 border-t border-border text-xs text-text-secondary">
-        Showing {{ sortedTokens.length }} tokens
+      <!-- Single-page footer -->
+      <div v-else-if="sortedTokens.length > 0" style="padding:10px 18px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--fg-4)">
+        {{ sortedTokens.length }} token{{ sortedTokens.length === 1 ? '' : 's' }}
       </div>
     </div>
 
-    <!-- Modals -->
+    <!-- Modals (untouched) -->
     <CreateTokenModal
       :open="showCreateModal"
       @close="showCreateModal = false"

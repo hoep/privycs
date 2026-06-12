@@ -1,7 +1,7 @@
 <template>
-  <div class="bandwidth-echart">
+  <div class="bandwidth-echart" :class="heightClass === 'h-full' ? 'h-full' : ''">
     <!-- Chart Container -->
-    <div ref="chartRef" class="h-40 w-full"></div>
+    <div ref="chartRef" :class="[heightClass, 'w-full']"></div>
   </div>
 </template>
 
@@ -16,6 +16,12 @@ const { themeColors, tooltipColors, isDarkMode } = useChartTheme()
 
 // Props
 const props = defineProps({
+  // Tailwind height class for the chart box. Default keeps the legacy fixed
+  // height; pass 'h-full' when the parent container has an explicit height.
+  heightClass: {
+    type: String,
+    default: 'h-40'
+  },
   uploadBytes: {
     type: Number,
     default: 0
@@ -347,16 +353,25 @@ watch([() => props.autoRefresh, () => props.refreshInterval], () => {
 })
 
 // Lifecycle - SIMPLE: always fetch and start refresh
+let resizeObserver = null
+
 onMounted(async () => {
   await nextTick()
   initChart()
   fetchBandwidthHistory()
   startAutoRefresh()
   window.addEventListener('resize', resizeChart)
+  // Resize the chart when its container's size becomes available / changes
+  // (needed when the height comes from the parent via heightClass="h-full").
+  if (chartRef.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => resizeChart())
+    resizeObserver.observe(chartRef.value)
+  }
 })
 
 onUnmounted(() => {
   stopAutoRefresh()
+  if (resizeObserver) { resizeObserver.disconnect(); resizeObserver = null }
   window.removeEventListener('resize', resizeChart)
   if (chartInstance) {
     chartInstance.dispose()

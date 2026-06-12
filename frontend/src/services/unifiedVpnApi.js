@@ -167,6 +167,16 @@ export const listConnections = async (params = {}) => {
 }
 
 /**
+ * Get today's most active clients and interfaces across all protocols.
+ * Ranked by bytes transferred since local midnight.
+ * @param {number} [limit=7] - Max rows per list (clients, interfaces)
+ * @returns {Promise<Object>} { clients: [...], interfaces: [...], period, since }
+ */
+export const getTopTalkers = async (limit = 7) => {
+  return await apiRequest('/api/v1/vpn/top-talkers', { method: 'GET', params: { limit } })
+}
+
+/**
  * Get connections for a specific interface
  * @param {string} protocol - Protocol type
  * @param {number} interfaceId - Interface ID
@@ -396,6 +406,7 @@ export default {
 
   // Connection operations
   listConnections,
+  getTopTalkers,
   getInterfaceConnections,
   getConnection,
   createConnection,

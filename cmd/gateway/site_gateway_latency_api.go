@@ -209,7 +209,9 @@ func (g *Gateway) handleGetServerHealthRanking(w http.ResponseWriter, r *http.Re
 }
 
 // handleGetAllAgentsHealthRanking returns health ranking for ALL agents in the system
-// No query params required - returns complete agent comparison
+// Optional query param: time_range (1h|6h|1d|1w|1m|1y) -- the repository selects the
+// matching aggregated table (raw/5min/hourly/daily) and averages metrics over the
+// window so the ranking reflects the chosen period.
 func (g *Gateway) handleGetAllAgentsHealthRanking(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
@@ -219,7 +221,7 @@ func (g *Gateway) handleGetAllAgentsHealthRanking(w http.ResponseWriter, r *http
 		return
 	}
 
-	rankings, err := g.latencyRepo.GetAllAgentsHealthRanking(r.Context())
+	rankings, err := g.latencyRepo.GetAllAgentsHealthRanking(r.Context(), r.URL.Query().Get("time_range"))
 	if err != nil {
 		logger.Error("Failed to get all agents health ranking: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve all agents health ranking", nil)

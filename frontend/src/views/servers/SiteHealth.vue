@@ -1,249 +1,120 @@
 <template>
-  <div class="space-y-8">
-    <!-- Agent Selector & Controls -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <!-- Agent Selector -->
-      <div class="flex items-center gap-3">
-        <label class="text-sm font-medium text-text-secondary whitespace-nowrap">
-          VPN Agent:
-        </label>
-        <Menu as="div" class="relative min-w-[300px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-            <span class="block truncate text-sm text-text">
-              {{ selectedAgent === 'all' ? 'All Agents (Consolidated)' : (selectedAgent || 'Select Agent...') }}
-            </span>
-            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-            </span>
-          </MenuButton>
-          <transition
-            leave-active-class="transition duration-100 ease-in"
-            leave-from-class="opacity-100"
-            leave-to-class="opacity-0"
-          >
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-              <!-- All Agents Option -->
-              <MenuItem v-slot="{ active }">
-                <button
-                  @click="selectAgent('all')"
-                  :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-text',
-                    selectedAgent === 'all' ? 'font-bold' : 'font-normal',
-                    'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
-                  ]"
-                >
-                  <div class="flex items-center justify-between">
-                    <div class="flex-1 min-w-0">
-                      <span class="block truncate font-semibold">All Agents (Consolidated)</span>
-                      <span class="block text-xs truncate opacity-70">View all agents health ranking</span>
-                    </div>
-                    <span class="ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-400">
-                      {{ allAgentsRanking.length }}
-                    </span>
-                  </div>
-                  <span v-if="selectedAgent === 'all'" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
-                  </span>
-                </button>
-              </MenuItem>
-
-              <!-- Divider -->
-              <div class="border-t border-border my-1"></div>
-
-              <!-- Individual Agents -->
-              <MenuItem v-for="agent in agents" :key="agent.agent_id" v-slot="{ active }">
-                <button
-                  @click="selectAgent(agent.agent_id)"
-                  :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-text',
-                    selectedAgent === agent.agent_id ? 'font-bold' : 'font-normal',
-                    'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
-                  ]"
-                >
-                  <div class="flex items-center justify-between">
-                    <div class="flex-1 min-w-0">
-                      <span class="block truncate">{{ agent.agent_id }}</span>
-                    </div>
-                    <span
-                      :class="[
-                        getStatusBadgeColor(agent.status),
-                        'ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize'
-                      ]"
-                    >
-                      {{ agent.status }}
-                    </span>
-                  </div>
-                  <span v-if="selectedAgent === agent.agent_id" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
-                  </span>
-                </button>
-              </MenuItem>
-            </MenuItems>
-          </transition>
-        </Menu>
+  <div>
+    <!-- Toolbar -->
+    <div class="dx-tb">
+      <div class="agsel">
+        <label>VPN Agent:</label>
+        <div style="min-width:250px">
+          <AppListbox
+            v-model="selectedAgent"
+            @update:model-value="selectAgent"
+            :options="[{ value: 'all', label: 'All Agents (Consolidated)' }].concat(agents.map(a => ({ value: a.agent_id, label: a.agent_id })))"
+          />
+        </div>
       </div>
-
-      <!-- Time Range & Controls (exact match with Analytics) -->
-      <div class="flex items-center gap-4">
-        <!-- Time Range Buttons -->
-        <div class="flex items-center space-x-1 bg-surface border border-border rounded-lg p-0.5">
+      <div class="tbr">
+        <div class="seg">
           <button
             v-for="option in timeRangeOptions"
             :key="option.value"
-            @click="timeRange = option.value; loadAgentDetails()"
-            :class="[
-              timeRange === option.value
-                ? 'bg-primary-600 text-white font-semibold'
-                : 'text-text-secondary hover:bg-surface-tertiary',
-              'px-2.5 py-1.5 text-xs rounded-md transition-all'
-            ]"
-          >
-            {{ option.label }}
-          </button>
+            :class="timeRange === option.value ? 'on' : ''"
+            @click="changeTimeRange(option.value)"
+          >{{ option.label }}</button>
         </div>
-
-        <!-- Refresh Button -->
         <AppTooltip text="Refresh data">
-        <button
-          @click="loadAllData()"
-          :disabled="isLoading"
-          :class="[
-            'p-2 rounded-lg transition-all duration-200',
-            'bg-surface border border-border',
-            'hover:bg-surface-secondary',
-            'disabled:opacity-50 disabled:cursor-not-allowed'
-          ]"
-         
-        >
-          <ArrowPathIcon
-            :class="[
-              'h-4 w-4 text-text-tertiary',
-              { 'animate-spin': isLoading }
-            ]"
-          />
-        </button>
+          <button
+            class="dx-site-act cfg"
+            @click="loadAllData()"
+            :disabled="isLoading"
+            aria-label="Refresh data"
+          >
+            <ArrowPathIcon :class="['h-4 w-4', { 'animate-spin': isLoading }]" />
+          </button>
         </AppTooltip>
-
-        <!-- Adaptive Table Badge (exact match with Analytics) -->
         <AdaptiveTableBadge :metadata="adaptiveMetadata" />
       </div>
     </div>
 
-    <!-- Key Metrics Cards for Selected Agent (only show for individual agent, not for "all") -->
-    <div v-if="selectedAgent && selectedAgent !== 'all' && agentStats" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-      <!-- Agent Latency to Gateway -->
-      <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Gateway Latency</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                {{ formatLatency(agentStats.latency_ms) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <BoltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-tertiary truncate">To gateway server</p>
+    <!-- KPI tiles — single agent only -->
+    <div v-if="selectedAgent && selectedAgent !== 'all' && agentStats" class="stats">
+      <!-- Gateway Latency -->
+      <div class="stat">
+        <div class="lab">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" /></svg>
+          Gateway Latency
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatLatency(agentStats.latency_ms) }}</div>
+        <div class="d">To gateway server</div>
       </div>
-
       <!-- CPU Usage -->
-      <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">CPU Usage</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                {{ formatPercent(agentStats.cpu_usage_percent) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ServerIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-tertiary truncate">System load</p>
+      <div class="stat">
+        <div class="lab">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 17.25v-.228a4.5 4.5 0 0 0-.12-1.03l-2.268-9.64a3.375 3.375 0 0 0-3.285-2.602H7.923a3.375 3.375 0 0 0-3.285 2.602l-2.268 9.64a4.5 4.5 0 0 0-.12 1.03v.228m19.5 0a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3m19.5 0a3 3 0 0 0-3-3H5.25a3 3 0 0 0-3 3m16.5 0h.008v.008h-.008v-.008Zm-3 0h.008v.008h-.008v-.008Z" /></svg>
+          CPU Usage
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatPercent(agentStats.cpu_usage_percent) }}</div>
+        <div class="d">System load</div>
       </div>
-
       <!-- Memory Usage -->
-      <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Memory Usage</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                {{ formatPercent(agentStats.memory_usage_percent) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ServerIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-tertiary truncate">RAM usage</p>
+      <div class="stat">
+        <div class="lab">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75 2.25 12l4.179 2.25m0-4.5 5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0 4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0-5.571 3-5.571-3" /></svg>
+          Memory Usage
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatPercent(agentStats.memory_usage_percent) }}</div>
+        <div class="d">RAM usage</div>
       </div>
-
       <!-- VPN Connections -->
-      <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">VPN Connections</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                {{ agentStats.vpn_active_connections || 0 }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <StarIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-tertiary truncate">Active / {{ agentStats.vpn_total_peers || 0 }} peers</p>
+      <div class="stat">
+        <div class="lab">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+          VPN Connections
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ agentStats.vpn_active_connections || 0 }}</div>
+        <div class="d">Active / {{ agentStats.vpn_total_peers || 0 }} peers</div>
       </div>
     </div>
 
-    <!-- Charts Section -->
-    <div class="grid grid-cols-1 gap-6">
-      <!-- All Agents Health Ranking Table -->
-      <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
-        <h3 class="text-lg font-semibold text-text mb-4">All Agents Health Ranking</h3>
-        <SiteHealthRanking :rankings="allAgentsRanking" :is-loading="isLoading" />
+    <!-- Health Ranking panel -->
+    <div class="panel">
+      <div class="ph">
+        <h3>All Agents Health Ranking</h3>
+        <span class="more" style="cursor:default">weighted score · lower is better</span>
       </div>
+      <SiteHealthRanking :rankings="allAgentsRanking" :is-loading="isLoading" />
+      <div class="dx-hscore">
+        <span class="lab">Health Score:</span>
+        <div class="lg">
+          <i style="color:var(--teal)">0–20 Optimal</i>
+          <i style="color:#7fd0ff">20–40 Good</i>
+          <i style="color:var(--warn-fg)">40–70 Degraded</i>
+          <i style="color:var(--danger-fg)">70+ Critical</i>
+        </div>
+      </div>
+    </div>
 
-      <!-- Latency Over Time Chart for Selected Agent (only show for individual agent, not for "all") -->
-      <div v-if="selectedAgent && selectedAgent !== 'all'" class="bg-surface rounded-xl shadow-sm border border-border p-6">
-        <h3 class="text-lg font-semibold text-text mb-4">
-          {{ selectedAgent || 'Agent' }} → Gateway Latency Over Time
-        </h3>
+    <!-- Latency chart panel — single agent only -->
+    <div v-if="selectedAgent && selectedAgent !== 'all'" class="panel">
+      <div class="ph">
+        <h3>{{ selectedAgent || 'Agent' }} &rarr; Gateway Latency Over Time</h3>
+        <span class="more mono" style="cursor:default">{{ timeRange }}</span>
+      </div>
+      <div class="pb">
         <SiteLatencyChart
           v-if="latencyHistory.length > 0"
           :history="latencyHistory"
           :time-range="timeRange"
         />
-        <div v-else class="flex items-center justify-center h-64 text-text-tertiary">
-          <div class="text-center">
-            <ChartBarIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-            <p class="mt-2 text-sm">No latency data available for this agent</p>
+        <div v-else class="empty">
+          <div class="ic">
+            <ChartBarIcon />
           </div>
+          <p>No latency data available for this agent</p>
         </div>
       </div>
     </div>
 
-    <!-- Loading State -->
+    <!-- Loading overlay -->
     <div v-if="isLoading" class="fixed inset-0 bg-overlay flex items-center justify-center z-50">
       <div class="bg-surface rounded-lg p-6 shadow-xl">
         <div class="flex items-center space-x-3">
@@ -276,11 +147,13 @@ import SiteLatencyChart from '@/components/servers/SiteLatencyChart.vue'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 import { apiRequest } from '@/config/api'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
+import { usePersistedRef } from '@/composables/usePersistedRef'
 
 // State
 const isLoading = ref(false)
 const selectedAgent = ref(null) // Selected agent ID for detail view
-const timeRange = ref('1h')
+const timeRange = usePersistedRef('privycs:sites-health-range', '1h')
 const agents = ref([]) // List of all available agents
 const allAgentsRanking = ref([]) // Health ranking for ALL agents
 const agentStats = ref(null) // Stats for selected agent
@@ -360,7 +233,7 @@ function getStatusBadgeColor(status) {
 // Load health ranking for ALL agents - this also populates the agents dropdown
 async function loadAllAgentsRanking() {
   try {
-    const response = await apiRequest('/api/v1/sites/health/ranking/all')
+    const response = await apiRequest(`/api/v1/sites/health/ranking/all?time_range=${timeRange.value}`)
     allAgentsRanking.value = response?.agents || []
 
     // FIX: Use agents from health ranking for dropdown (agent_id matches)
@@ -427,9 +300,22 @@ function selectAgent(agentId) {
   loadAgentDetails()
 }
 
-// Load all data (agents list + all agents ranking + selected agent details)
-async function loadAllData() {
-  isLoading.value = true
+// Change the time-range filter: reloads the consolidated ranking (now
+// time-range aware) AND the single-agent latency chart, SILENTLY (no loading
+// overlay) so the page only updates the data without a full-screen flicker.
+async function changeTimeRange(value) {
+  timeRange.value = value
+  await loadAllAgentsRanking()
+  if (selectedAgent.value && selectedAgent.value !== 'all') {
+    await loadAgentDetails()
+  }
+}
+
+// Load all data (agents list + all agents ranking + selected agent details).
+// `silent` skips the full-screen loading overlay so periodic/background refreshes
+// update the data in place without flicker -- only the first load shows it.
+async function loadAllData(silent = false) {
+  if (!silent) isLoading.value = true
 
   // Set timeout to prevent infinite loading
   const timeout = setTimeout(() => {
@@ -447,7 +333,7 @@ async function loadAllData() {
     console.error('SiteHealth - Failed to load site health data:', error)
   } finally {
     clearTimeout(timeout)
-    isLoading.value = false
+    if (!silent) isLoading.value = false
   }
 }
 
@@ -456,7 +342,7 @@ let refreshInterval = null
 
 onMounted(async () => {
   await loadAllData()
-  refreshInterval = setInterval(loadAllData, 30000)
+  refreshInterval = setInterval(() => loadAllData(true), 30000)
 })
 
 onUnmounted(() => {

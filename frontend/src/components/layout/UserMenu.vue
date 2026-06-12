@@ -1,15 +1,7 @@
 <template>
   <Menu as="div" class="relative" v-slot="{ close }">
-    <MenuButton
-      class="flex items-center gap-2 p-2 rounded-md hover:bg-surface-secondary transition-colors"
-    >
-      <UserAvatar
-        :first-name="authStore.user?.firstName || authStore.user?.first_name || ''"
-        :last-name="authStore.user?.lastName || authStore.user?.last_name || ''"
-        :avatar="authStore.user?.avatar || null"
-        size="sm"
-      />
-      <ChevronDownIcon class="h-4 w-4 text-text-secondary" />
+    <MenuButton class="ibtn" aria-label="User menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a4 4 0 1 0 0-.01M4 20c0-4 4-6 8-6s8 2 8 6" /></svg>
     </MenuButton>
 
     <Transition
