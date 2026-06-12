@@ -9,18 +9,18 @@ import BlogPostPage from './pages/BlogPostPage.vue'
 import IPv6TestPage from './pages/IPv6TestPage.vue'
 import AppPage from './pages/AppPage.vue'
 import AppVariantPage from './pages/AppVariantPage.vue'
-import PricingPage from './pages/PricingPage.vue'
 
 const routes = [
     { path: '/', component: LandingPage },
     { path: '/app', component: AppPage },
-    // /app/pricing MUST come before the /app/:os pattern so the
-    // dynamic-segment matcher doesn't swallow "pricing".
-    { path: '/app/pricing', component: PricingPage },
+    // The standalone pricing page was retired — pricing (tiers, the full
+    // feature-comparison matrix and pricing FAQ) is now integrated into each
+    // /app/:os subpage. These redirects keep old links/bookmarks working by
+    // landing on the integrated pricing section. /app/pricing MUST come before
+    // the /app/:os pattern so the dynamic-segment matcher doesn't swallow it.
+    { path: '/app/pricing', redirect: { path: '/app/android', hash: '#pricing' } },
     { path: '/app/:os(android|ios|windows|macos|linux)', component: AppVariantPage, props: true },
-    // Keep the old /pricing URL working for any external references
-    // we already published.
-    { path: '/pricing', redirect: '/app/pricing' },
+    { path: '/pricing', redirect: { path: '/app/android', hash: '#pricing' } },
     { path: '/blog', component: BlogPage },
     { path: '/blog/:slug', component: BlogPostPage, props: true },
     // Legacy German doc slugs → English (kept so old/external links

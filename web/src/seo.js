@@ -284,7 +284,7 @@ export function headForPath(path) {
 
 // Every route to statically prerender + list in the sitemap.
 export function allPrerenderRoutes() {
-  const routes = new Set(['/', '/app', '/blog', '/ipv6-test', '/app/pricing'])
+  const routes = new Set(['/', '/app', '/blog', '/ipv6-test'])
   for (const os of ['android', 'ios', 'windows', 'macos', 'linux']) routes.add(`/app/${os}`)
   for (const slug of Object.keys(DOCS)) routes.add(`/docs/${slug}`)
   routes.add('/docs/overview')
