@@ -114,11 +114,12 @@ type OVPNInterfaceStatus struct {
 
 // OVPNInterfaceMetadata contains timestamps and joined fields
 type OVPNInterfaceMetadata struct {
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	CAName      *string   `json:"ca_name,omitempty"`
-	ClientCount int       `json:"client_count,omitempty"`
-	AgentName   *string   `json:"agent_name,omitempty"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+	CAName           *string   `json:"ca_name,omitempty"`
+	ClientCount      int       `json:"client_count,omitempty"`
+	ConnectedClients int       `json:"connected_clients,omitempty"`
+	AgentName        *string   `json:"agent_name,omitempty"`
 }
 
 // OVPNInterfaceOverlay contains overlay routing configuration

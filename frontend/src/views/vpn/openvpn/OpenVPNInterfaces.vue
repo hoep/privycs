@@ -415,8 +415,8 @@
                 <td class="px-3 py-4 text-sm text-text">
                   <div class="flex flex-col gap-0.5">
                     <div>{{ cluster.master.server_network || 'N/A' }}</div>
-                    <div v-if="cluster.master.server_network_ipv6" class="text-xs text-text-secondary">
-                      {{ cluster.master.server_network_ipv6 }}
+                    <div v-if="cluster.master.server_network_ipv6" class="text-xs text-text-secondary" :title="cluster.master.server_network_ipv6">
+                      {{ shortenIPv6(cluster.master.server_network_ipv6) }}
                     </div>
                   </div>
                 </td>
@@ -511,14 +511,16 @@
                   <td class="px-3 py-4 text-sm text-text">
                     <div class="flex flex-col gap-0.5">
                       <div>{{ twin.server_network || 'N/A' }}</div>
-                      <div v-if="twin.server_network_ipv6" class="text-xs text-text-secondary">{{ twin.server_network_ipv6 }}</div>
+                      <div v-if="twin.server_network_ipv6" class="text-xs text-text-secondary" :title="twin.server_network_ipv6">{{ shortenIPv6(twin.server_network_ipv6) }}</div>
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-right">
                     <div class="flex items-center justify-end gap-0.5">
                       <AppTooltip text="Start"><button type="button" @click="startInterface(twin)" :disabled="twin.status === 'active' || twin.status === 'running'" :class="['p-1 rounded-md transition-colors', twin.status === 'active' || twin.status === 'running' ? 'text-text-secondary cursor-not-allowed' : 'text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-900/20']"><PlayIcon class="h-5 w-5" /></button></AppTooltip>
                       <AppTooltip text="Stop"><button type="button" @click="stopInterface(twin)" :disabled="twin.status === 'inactive' || twin.status === 'stopped'" :class="['p-1 rounded-md transition-colors', twin.status === 'inactive' || twin.status === 'stopped' ? 'text-text-secondary cursor-not-allowed' : 'text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20']"><StopIcon class="h-5 w-5" /></button></AppTooltip>
+                      <AppTooltip text="Restart"><button type="button" @click="restartInterface(twin)" class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors"><ArrowPathIcon class="h-5 w-5" /></button></AppTooltip>
                       <AppTooltip text="Edit"><button type="button" @click="openEditModal(twin)" class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"><PencilIcon class="h-5 w-5" /></button></AppTooltip>
+                      <button v-if="twin.interface_role === 'overlay_clients'" type="button" @click="navigateToExitPool(twin)" class="p-1 rounded-md text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-900/20 transition-colors" title="Manage Exit Pool"><EyeIcon class="h-5 w-5" /></button>
                       <AppTooltip text="Delete"><button type="button" @click="confirmDeleteInterface(twin)" class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors"><TrashIcon class="h-5 w-5" /></button></AppTooltip>
                     </div>
                   </td>
@@ -1707,7 +1709,13 @@ const loadInterfaces = async () => {
     const response = await getOpenVPNInterfaces()
 
     if (response && response.interfaces) {
-      interfaces.value = response.interfaces || []
+      // The list API exposes the live connected count as `connected_client_count`;
+      // normalize it to `connected_clients` (the property the table + live WebSocket
+      // updates use) so the initial render matches the dashboard.
+      interfaces.value = (response.interfaces || []).map(i => ({
+        ...i,
+        connected_clients: i.connected_client_count ?? i.connected_clients ?? 0
+      }))
       refreshTwinLinks()
       stats.value.total = response.total || 0
 
@@ -2111,6 +2119,31 @@ const getModeBadgeClass = (iface) => {
 const getModeDisplay = (iface) => {
   const mode = iface.interface_mode || iface.interface_type || 'server'
   return mode.charAt(0).toUpperCase() + mode.slice(1)
+}
+
+// Shorten an IPv6 address/CIDR for table display: a /64 gateway address such as
+// "fd57:42:42::ffff:ffff:ffff:ffff/64" is collapsed to its network prefix
+// "fd57:42:42::/64". The full value is preserved and surfaced via a hover title.
+// Non-/64 or unparseable inputs are returned unchanged.
+const shortenIPv6 = (cidr) => {
+  if (!cidr || !cidr.includes(':')) return cidr || ''
+  const [addr, prefix] = cidr.split('/')
+  if (prefix !== '64') return cidr
+  let groups
+  if (addr.includes('::')) {
+    const [head, tail] = addr.split('::')
+    const headGroups = head ? head.split(':') : []
+    const tailGroups = tail ? tail.split(':') : []
+    const missing = 8 - headGroups.length - tailGroups.length
+    if (missing < 0) return cidr
+    groups = [...headGroups, ...Array(missing).fill('0'), ...tailGroups]
+  } else {
+    groups = addr.split(':')
+  }
+  if (groups.length < 4) return cidr
+  const net = groups.slice(0, 4).map(g => g.replace(/^0+/, '') || '0')
+  while (net.length > 1 && net[net.length - 1] === '0') net.pop()
+  return net.join(':') + '::/64'
 }
 
 const selectRole = (role) => {

@@ -175,6 +175,7 @@ func convertOpenVPNInterfaceToResponse(iface OpenVPNInterface) OpenVPNInterfaceR
 		Autostart:            iface.Autostart,
 		SystemdEnabled:       iface.SystemdEnabled,
 		ClientCount:          iface.ClientCount,
+		ConnectedClientCount: iface.ConnectedClients,
 		CreatedAt:            iface.CreatedAt,
 		UpdatedAt:            iface.UpdatedAt,
 	}

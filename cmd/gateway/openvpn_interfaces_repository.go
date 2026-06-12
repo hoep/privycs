@@ -329,7 +329,7 @@ func (r *OpenVPNInterfacesRepository) scanInterface(row *sql.Row) (*OpenVPNInter
 		&iface.TunMTU, &iface.Description,
 		&iface.ConfigFilePath, &iface.Status, &iface.ProcessID, &iface.Autostart, &iface.SystemdEnabled,
 		&iface.OverlayProviderInterfaceID, &iface.OverlayProviderVPNType, &iface.OverlayRoutingPolicy,
-		&iface.CreatedAt, &iface.UpdatedAt, &iface.CAName, &iface.ClientCount,
+		&iface.CreatedAt, &iface.UpdatedAt, &iface.CAName, &iface.ClientCount, &iface.ConnectedClients,
 	)
 
 	if err == sql.ErrNoRows {
@@ -376,7 +376,7 @@ func (r *OpenVPNInterfacesRepository) scanInterfaces(rows *sql.Rows) ([]OpenVPNI
 			&iface.TunMTU, &iface.Description,
 			&iface.ConfigFilePath, &iface.Status, &iface.ProcessID, &iface.Autostart, &iface.SystemdEnabled,
 			&iface.OverlayProviderInterfaceID, &iface.OverlayProviderVPNType, &iface.OverlayRoutingPolicy,
-			&iface.CreatedAt, &iface.UpdatedAt, &iface.CAName, &iface.ClientCount,
+			&iface.CreatedAt, &iface.UpdatedAt, &iface.CAName, &iface.ClientCount, &iface.ConnectedClients,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan interface row: %w", err)

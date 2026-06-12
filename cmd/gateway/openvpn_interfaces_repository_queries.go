@@ -29,7 +29,8 @@ const openvpnInterfaceSelectQuery = `
 		oi.overlay_provider_interface_id, oi.overlay_provider_vpn_type, COALESCE(oi.overlay_routing_policy, 'lowest_latency') AS overlay_routing_policy,
 		oi.created_at, oi.updated_at,
 		ca.name AS ca_name,
-		COALESCE(client_count.count, 0) AS client_count
+		COALESCE(client_count.count, 0) AS client_count,
+		COALESCE(connected_count.count, 0) AS connected_count
 	FROM openvpn_interfaces oi
 	LEFT JOIN openvpn_certificate_authorities ca ON oi.ca_id = ca.id
 	LEFT JOIN (
@@ -37,6 +38,12 @@ const openvpnInterfaceSelectQuery = `
 		FROM openvpn_clients
 		GROUP BY interface_id
 	) client_count ON oi.id = client_count.interface_id
+	LEFT JOIN (
+		SELECT interface_id, COUNT(*) as count
+		FROM openvpn_clients
+		WHERE is_connected = true
+		GROUP BY interface_id
+	) connected_count ON oi.id = connected_count.interface_id
 `
 
 // GetByID retrieves an OpenVPN interface by ID
