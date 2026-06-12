@@ -1,69 +1,54 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-surface-secondary px-4 py-12">
-    <div class="w-full max-w-md bg-card rounded-2xl shadow-lg border border-border p-8">
-      <!-- Header -->
-      <div class="text-center mb-6">
-        <div class="mx-auto w-14 h-14 rounded-xl bg-primary-600 flex items-center justify-center mb-4">
-          <TvIcon class="w-8 h-8 text-white" />
+  <!-- Rendered inside AuthLayout (console mesh + card chrome), matching the
+       redesigned login. Card structure mirrors LoginView's console-kit card. -->
+  <div class="card tv-link">
+    <!-- Success state -->
+    <template v-if="linked">
+      <div class="lead-k">Linked <span class="ln"></span></div>
+      <div class="tv-ok"><CheckCircleIcon /></div>
+      <h1>{{ linkedLabel }} linked</h1>
+      <p class="sub">You can return to your TV &mdash; it will connect automatically.</p>
+      <button class="btn btn-primary" @click="resetForAnother">Link another TV</button>
+    </template>
+
+    <!-- Entry / confirm form -->
+    <template v-else>
+      <div class="lead-k">Link a device <span class="ln"></span></div>
+      <h1>Link your TV</h1>
+      <p class="sub">Enter the code shown on your Apple&nbsp;TV or Android&nbsp;TV to authorize it on your account.</p>
+
+      <div v-if="error" class="auth-err">{{ error }}</div>
+
+      <form @submit.prevent="submit">
+        <div class="field">
+          <label for="tv-code">Code from your TV</label>
+          <div class="inp tv-code-inp">
+            <input
+              id="tv-code"
+              v-model="code"
+              type="text"
+              autocomplete="one-time-code"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="XXXX-XXXX"
+              :disabled="loading"
+            />
+          </div>
         </div>
-        <h1 class="text-2xl font-bold text-content-primary">Link a TV</h1>
-        <p class="text-sm text-content-secondary mt-2">
-          Enter the code shown on your TV to authorize it on your account.
-        </p>
-      </div>
 
-      <!-- Success state -->
-      <div v-if="linked" class="text-center">
-        <div class="mx-auto w-14 h-14 rounded-full bg-success-100 dark:bg-success-900/20 flex items-center justify-center mb-4">
-          <CheckCircleIcon class="w-9 h-9 text-success-600 dark:text-success-400" />
-        </div>
-        <p class="text-lg font-semibold text-content-primary">{{ linkedLabel }} linked</p>
-        <p class="text-sm text-content-secondary mt-2">
-          You can return to your TV &mdash; it will connect automatically.
-        </p>
-        <button
-          class="mt-6 w-full py-2.5 rounded-lg border border-border text-content-secondary hover:bg-surface-secondary transition-colors"
-          @click="resetForAnother"
-        >
-          Link another TV
-        </button>
-      </div>
-
-      <!-- Entry form -->
-      <form v-else @submit.prevent="submit">
-        <label class="block text-sm font-medium text-content-secondary mb-2" for="tv-code">
-          Code from your TV
-        </label>
-        <input
-          id="tv-code"
-          v-model="code"
-          type="text"
-          autocomplete="one-time-code"
-          autocapitalize="characters"
-          spellcheck="false"
-          placeholder="XXXX-XXXX"
-          class="w-full text-center tracking-[0.3em] uppercase font-mono text-xl px-4 py-3 rounded-lg bg-surface-secondary border border-border text-content-primary focus:outline-none focus:ring-2 focus:ring-primary-500"
-          :disabled="loading"
-        />
-
-        <p v-if="error" class="mt-3 text-sm text-error-600 dark:text-error-400">{{ error }}</p>
-
-        <button
-          type="submit"
-          class="mt-6 w-full py-2.5 rounded-lg bg-primary-600 text-white font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
-          :disabled="loading || !code.trim()"
-        >
-          {{ loading ? 'Linking...' : 'Link this TV' }}
+        <button type="submit" class="btn btn-primary" :disabled="loading || !code.trim()">
+          <svg v-if="loading" class="animate-spin" style="width:18px;height:18px" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 0 1 4 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+          {{ loading ? 'Linking…' : 'Link this TV' }}
         </button>
       </form>
-    </div>
+    </template>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { TvIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
+import { CheckCircleIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 
 const route = useRoute()
@@ -114,3 +99,41 @@ const resetForAnother = () => {
   linked.value = false
 }
 </script>
+
+<style scoped>
+/* Code entry: centered, spaced, monospace — like an OTP field. The console-kit
+   .inp normally hosts a leading icon; we drop it here for a centered code. */
+.tv-code-inp input {
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.28em;
+  font-family: 'Fira Code', ui-monospace, monospace;
+  font-size: 1.3rem;
+  font-weight: 500;
+}
+.tv-code-inp input::placeholder {
+  letter-spacing: 0.28em;
+  font-weight: 400;
+}
+
+/* Success check — teal console accent */
+.tv-ok {
+  width: 56px;
+  height: 56px;
+  margin: 4px 0 18px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(0, 205, 171);
+  background: rgba(0, 205, 171, 0.1);
+  border: 1px solid rgba(0, 205, 171, 0.28);
+}
+.tv-ok svg {
+  width: 32px;
+  height: 32px;
+}
+.tv-link h1 {
+  margin-top: 6px;
+}
+</style>

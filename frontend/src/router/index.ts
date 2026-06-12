@@ -951,6 +951,8 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       portalRoute: true,
       hideSidebar: true,
+      // Console "auth" chrome (animated mesh + card), matching the login redesign.
+      layout: 'auth',
       title: 'Link a TV'
     }
   },
