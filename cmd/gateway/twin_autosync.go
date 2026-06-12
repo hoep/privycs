@@ -393,8 +393,9 @@ func (g *Gateway) reconcileTwinAddUpdate(ctx context.Context, twin TwinLink, all
 // (non-secret) fields onto the matched clone connection, INCLUDING
 // connection_name (display-name propagation, issue #10 — pairing is now
 // by remote_id, so the name is no longer the immutable match key).
-// remote_cert_id (the clone owns its own mirrored cert), psk/eap secrets
-// (agent-key sealed) and user_id are deliberately left alone. The UPDATE
+// remote_cert_id (the clone owns its own mirrored cert) and psk/eap secrets
+// (agent-key sealed) are deliberately left alone. user_id (the assigned
+// self-service user) IS synced so the twin stays owned by the same user. The UPDATE
 // is guarded by IS DISTINCT FROM so it touches the row — and reports true
 // — only on an actual divergence, keeping a steady-state reconcile from
 // triggering a needless re-deploy.

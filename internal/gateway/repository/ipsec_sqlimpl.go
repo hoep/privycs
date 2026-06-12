@@ -1336,6 +1336,7 @@ func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, c
 			request_virtual_ip = s.request_virtual_ip,
 			peer_networks      = s.peer_networks,
 			server_networks    = s.server_networks,
+			user_id            = s.user_id,
 			updated_at         = now()
 		FROM ipsec_connections AS s
 		WHERE c.id = $1 AND s.id = $2 AND (
@@ -1356,7 +1357,8 @@ func (r *IPSecSQL) SyncConnectionFieldsToClone(ctx context.Context, srcConnID, c
 			c.virtual_ip_ipv6    IS DISTINCT FROM s.virtual_ip_ipv6    OR
 			c.request_virtual_ip IS DISTINCT FROM s.request_virtual_ip OR
 			c.peer_networks      IS DISTINCT FROM s.peer_networks      OR
-			c.server_networks    IS DISTINCT FROM s.server_networks
+			c.server_networks    IS DISTINCT FROM s.server_networks    OR
+			c.user_id            IS DISTINCT FROM s.user_id
 		)`, cloneConnID, srcConnID)
 	if err != nil {
 		return false, err

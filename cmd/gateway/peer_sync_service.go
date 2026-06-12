@@ -141,8 +141,14 @@ func (g *Gateway) executePeerSync(ctx context.Context, req PeerSyncRequest) *Pee
 	// pure rename / retype / obfuscation tweak produces an empty plan;
 	// without this the sync used to short-circuit to "already_twin" and
 	// the change never reached the clone (issue #10).
+	// user_id (the assigned self-service user) must follow the source onto the
+	// clone. An auto-sync that renamed/retyped but dropped the owner left the
+	// twin orphaned in the user's portal (the assigned user was not synced).
+	userChanged := (base.UserID == nil) != (target.UserID == nil) ||
+		(base.UserID != nil && target.UserID != nil && *base.UserID != *target.UserID)
 	metaChanged := base.PeerName != target.PeerName ||
 		base.PeerType != target.PeerType ||
+		userChanged ||
 		base.ObfuscationOverrides.Valid != target.ObfuscationOverrides.Valid ||
 		base.ObfuscationOverrides.String != target.ObfuscationOverrides.String
 
@@ -161,9 +167,9 @@ func (g *Gateway) executePeerSync(ctx context.Context, req PeerSyncRequest) *Pee
 			base.ObfuscationOverrides.String != target.ObfuscationOverrides.String
 		if _, err := db.ExecContext(ctx, `
 			UPDATE wireguard_peers
-			SET peer_name = $1, peer_type = $2, obfuscation_overrides = $3::jsonb, updated_at = CURRENT_TIMESTAMP
-			WHERE id = $4`,
-			base.PeerName, base.PeerType, base.ObfuscationOverrides, req.TargetPeerID); err != nil {
+			SET peer_name = $1, peer_type = $2, obfuscation_overrides = $3::jsonb, user_id = $4, updated_at = CURRENT_TIMESTAMP
+			WHERE id = $5`,
+			base.PeerName, base.PeerType, base.ObfuscationOverrides, base.UserID, req.TargetPeerID); err != nil {
 			return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("update target peer metadata: %v", err)}
 		}
 		if obfChanged {
@@ -238,10 +244,11 @@ func (g *Gateway) executePeerSync(ctx context.Context, req PeerSyncRequest) *Pee
 		SET allowed_ips = $1, wg_interface_ip = $2,
 		    peer_networks = $3, server_networks = $4,
 		    peer_name = $6, peer_type = $7, obfuscation_overrides = $8::jsonb,
+		    user_id = $9,
 		    updated_at = CURRENT_TIMESTAMP
 		WHERE id = $5`,
 		newAllowedIPs, newWgIP, base.PeerNetworks, base.ServerNetworks, req.TargetPeerID,
-		base.PeerName, base.PeerType, base.ObfuscationOverrides); err != nil {
+		base.PeerName, base.PeerType, base.ObfuscationOverrides, base.UserID); err != nil {
 		return &PeerSyncResponse{Status: "error", Error: fmt.Sprintf("update target peer: %v", err)}
 	}
 
