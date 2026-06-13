@@ -1,111 +1,80 @@
 <template>
   <div class="space-y-6">
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <!-- Stat Tiles -->
+    <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
       <!-- Total Templates -->
-      <div class="card relative overflow-hidden rounded-xl shadow-sm">
-        <div class="p-6 h-[120px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Templates</p>
-              <p class="mt-2 text-3xl font-bold text-text">{{ templates.length }}</p>
-            </div>
-            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-              <DocumentDuplicateIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-            </div>
-          </div>
+      <div class="dx-kpi">
+        <div class="lab">
+          <span class="gi"><DocumentDuplicateIcon /></span>
+          Total Templates
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="row">
+          <div class="big">{{ templates.length }}</div>
+        </div>
       </div>
 
       <!-- System Templates -->
-      <div class="card relative overflow-hidden rounded-xl shadow-sm">
-        <div class="p-6 h-[120px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">System Templates</p>
-              <p class="mt-2 text-3xl font-bold text-text">{{ stats.system }}</p>
-            </div>
-            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-              <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-            </div>
-          </div>
+      <div class="dx-kpi">
+        <div class="lab">
+          <span class="gi"><ShieldCheckIcon /></span>
+          System Templates
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="row">
+          <div class="big">{{ stats.system }}</div>
+        </div>
       </div>
 
       <!-- User Templates -->
-      <div class="card relative overflow-hidden rounded-xl shadow-sm">
-        <div class="p-6 h-[120px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">User Templates</p>
-              <p class="mt-2 text-3xl font-bold text-text">{{ stats.user }}</p>
-            </div>
-            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-              <UserGroupIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-            </div>
-          </div>
+      <div class="dx-kpi">
+        <div class="lab">
+          <span class="gi"><UserGroupIcon /></span>
+          User Templates
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="row">
+          <div class="big">{{ stats.user }}</div>
+        </div>
       </div>
     </div>
 
     <!-- Toolbar -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div class="flex items-center space-x-2">
-        <!-- View Toggle -->
-        <nav class="flex space-x-1" aria-label="View toggle">
-          <AppTooltip text="Table View">
+    <div class="if-tools">
+      <!-- View Toggle -->
+      <div class="if-vtog">
+        <AppTooltip text="Table View">
           <button
             @click="viewMode = 'table'"
-            :class="[
-              viewMode === 'table'
-                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-text-secondary hover:text-text',
-              'rounded-md px-3 py-2 text-sm font-medium'
-            ]"
-           
+            :class="viewMode === 'table' ? 'on' : ''"
           >
-            <TableCellsIcon class="h-5 w-5" />
+            <TableCellsIcon />
           </button>
-          </AppTooltip>
-          <AppTooltip text="Card View">
+        </AppTooltip>
+        <AppTooltip text="Card View">
           <button
             @click="viewMode = 'cards'"
-            :class="[
-              viewMode === 'cards'
-                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-text-secondary hover:text-text',
-              'rounded-md px-3 py-2 text-sm font-medium'
-            ]"
-           
+            :class="viewMode === 'cards' ? 'on' : ''"
           >
-            <Squares2X2Icon class="h-5 w-5" />
+            <Squares2X2Icon />
           </button>
-          </AppTooltip>
-        </nav>
+        </AppTooltip>
+      </div>
 
-        <!-- Search -->
-        <div class="relative">
-          <input
-            type="text"
-            v-model="searchQuery"
-            placeholder="Search templates..."
-            class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
-          />
-          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-            <MagnifyingGlassIcon class="h-5 w-5 text-text-tertiary" />
-          </div>
-        </div>
+      <!-- Search -->
+      <div class="if-search">
+        <MagnifyingGlassIcon />
+        <input
+          type="text"
+          v-model="searchQuery"
+          placeholder="Search templates..."
+        />
       </div>
 
       <!-- Create Button -->
       <button
         @click="openCreateModal"
-        class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+        class="btn btn-primary btn-sm"
+        style="margin-left:auto"
       >
-        <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+        <PlusIcon class="h-4 w-4" aria-hidden="true" />
         Create Template
       </button>
     </div>
@@ -117,88 +86,69 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="filteredTemplates.length === 0" class="card py-12 text-center rounded-xl">
-      <DocumentDuplicateIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-      <h3 class="mt-2 text-sm font-semibold text-text">No templates found</h3>
-      <p class="mt-1 text-sm text-text-secondary">
-        {{ searchQuery ? 'Try a different search term' : 'Get started by creating a new template' }}
-      </p>
-      <div v-if="!searchQuery" class="mt-6">
-        <button
-          @click="openCreateModal"
-          class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
-        >
-          <PlusIcon class="h-5 w-5" />
-          Create Template
-        </button>
+    <div v-else-if="filteredTemplates.length === 0" class="panel">
+      <div class="empty">
+        <div class="ic"><DocumentDuplicateIcon /></div>
+        <h3>No templates found</h3>
+        <p>
+          {{ searchQuery ? 'Try a different search term' : 'Get started by creating a new template' }}
+        </p>
+        <div v-if="!searchQuery">
+          <button
+            @click="openCreateModal"
+            class="btn btn-primary btn-sm"
+          >
+            <PlusIcon class="h-4 w-4" />
+            Create Template
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- Table View -->
-    <div v-else-if="viewMode === 'table'" class="card rounded-xl shadow-sm overflow-hidden">
+    <div v-else-if="viewMode === 'table'" class="if-table panel" style="margin:0">
+      <div class="ph">
+        <span class="hl"><span class="gi"><DocumentDuplicateIcon /></span> Client Templates</span>
+        <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ filteredTemplates.length }} total</span>
+      </div>
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
+        <table class="tbl">
+          <thead>
             <tr>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Template Name
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Interface
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Tunnel Type
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Client Type
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Networks
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                DNS
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Type
-              </th>
-              <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Actions
-              </th>
+              <th>Template Name</th>
+              <th>Interface</th>
+              <th>Tunnel Type</th>
+              <th>Client Type</th>
+              <th>Networks</th>
+              <th>DNS</th>
+              <th>Type</th>
+              <th style="text-align:right">Actions</th>
             </tr>
           </thead>
-          <tbody class="bg-surface divide-y divide-border">
-            <tr v-for="template in filteredTemplates" :key="template.id" class="hover:bg-surface-secondary">
-              <td class="px-6 py-4 whitespace-nowrap">
-                <div class="flex items-center">
-                  <div>
-                    <div class="text-sm font-medium text-text">
-                      {{ template.template_name }}
-                    </div>
-                    <div v-if="template.description" class="text-xs text-text-secondary truncate max-w-xs">
-                      {{ template.description }}
-                    </div>
+          <tbody>
+            <tr v-for="template in filteredTemplates" :key="template.id">
+              <td>
+                <div class="if-nmeta">
+                  <b>{{ template.template_name }}</b>
+                  <div v-if="template.description" class="text-xs text-text-secondary truncate max-w-xs">
+                    {{ template.description }}
                   </div>
                 </div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
+              <td class="ip">
                 {{ template.interface_name || 'N/A' }}
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="[
-                  template.tunnel_type === 'full'
-                    ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400'
-                    : 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400',
-                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
-                ]">
+              <td>
+                <span class="pill" :class="template.tunnel_type === 'full' ? 'tl' : 'off'">
                   {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="getClientTypeBadgeClass(template.client_type)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium">
+              <td>
+                <span class="pill" :class="clientTypePillClass(template.client_type)">
                   {{ formatClientType(template.client_type) }}
                 </span>
               </td>
-              <td class="px-6 py-4 text-sm text-text">
+              <td>
                 <div v-if="template.tunnel_type === 'split'" class="space-y-1">
                   <div v-if="template.push_routes?.length" class="text-xs">
                     <span class="font-medium">Push:</span> {{ template.push_routes.length }}
@@ -209,43 +159,30 @@
                 </div>
                 <span v-else class="text-xs text-text-secondary">All traffic</span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
+              <td class="ip">
                 {{ template.push_dns?.length || 0 }} servers
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="[
-                  template.created_by === 'system'
-                    ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
-                    : 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary',
-                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
-                ]">
+              <td>
+                <span class="pill" :class="template.created_by === 'system' ? 'on' : 'off'">
                   {{ template.created_by === 'system' ? 'System' : 'User' }}
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                <div class="flex items-center justify-end gap-2">
+              <td>
+                <div class="if-acts">
                   <AppTooltip text="View CCD Config">
-                  <button
-                    @click="viewCCD(template)"
-                    class="text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300"
-                   
-                  >
-                    <DocumentTextIcon class="h-5 w-5" />
-                  </button>
+                    <button @click="viewCCD(template)">
+                      <DocumentTextIcon class="h-5 w-5" />
+                    </button>
                   </AppTooltip>
                   <AppTooltip text="Edit template">
-                  <button
-                    @click="openEditModal(template)"
-                    class="text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300"
-                   
-                  >
-                    <PencilIcon class="h-5 w-5" />
-                  </button>
+                    <button @click="openEditModal(template)">
+                      <PencilIcon class="h-5 w-5" />
+                    </button>
                   </AppTooltip>
                   <button
                     v-if="template.created_by !== 'system'"
+                    class="del"
                     @click="confirmDelete(template)"
-                    class="text-primary-600 dark:text-primary-400 hover:text-error-900 dark:hover:text-error-300"
                     title="Delete template"
                   >
                     <TrashIcon class="h-5 w-5" />
@@ -255,145 +192,92 @@
             </tr>
           </tbody>
         </table>
-        <div class="px-6 py-4 border-t border-border">
-          <div class="flex items-center justify-between">
-            <span class="text-sm text-text-secondary">
-              {{ filteredTemplates.length }} item(s)
-            </span>
-          </div>
+        <div class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+          <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+            {{ filteredTemplates.length }} item(s)
+          </span>
         </div>
       </div>
     </div>
 
     <!-- Card View -->
-    <div v-else-if="viewMode === 'cards'" class="mt-8 pb-12">
-      <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-        <li
+    <div v-else-if="viewMode === 'cards'">
+      <div class="if-cards">
+        <div
           v-for="template in filteredTemplates"
           :key="template.id"
-          class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
+          class="if-card"
         >
-          <div class="flex flex-1 flex-col p-6">
-            <!-- Icon -->
-            <div class="mx-auto flex-shrink-0">
-              <div class="flex h-20 w-20 items-center justify-center rounded-full bg-primary-600">
-                <DocumentDuplicateIcon class="h-10 w-10 text-white" />
-              </div>
+          <div class="flex flex-1 flex-col w-full items-center">
+            <!-- Protocol roundel -->
+            <div class="if-ring" style="background:rgba(234,126,32,.14)">
+              <ProtocolLogo protocol="openvpn" size="lg" />
             </div>
 
             <!-- Template Name -->
-            <h3 class="mt-6 text-sm font-semibold text-text">{{ template.template_name }}</h3>
+            <div class="nm">{{ template.template_name }}</div>
 
-            <dl class="mt-1 flex grow flex-col justify-between">
-              <!-- Interface -->
-              <dt class="sr-only">Interface</dt>
-              <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
-                <span>{{ template.interface_name || 'N/A' }}</span>
-              </dd>
+            <!-- Interface -->
+            <div class="agent">
+              <span>{{ template.interface_name || 'N/A' }}</span>
+            </div>
 
-              <!-- Description -->
-              <dt v-if="template.description" class="sr-only">Description</dt>
-              <dd v-if="template.description" class="mt-3 text-xs text-text-secondary line-clamp-2">
-                {{ template.description }}
-              </dd>
+            <!-- Description -->
+            <div v-if="template.description" class="mt-3 text-xs text-text-secondary line-clamp-2 text-center">
+              {{ template.description }}
+            </div>
 
-              <!-- Status Badges -->
-              <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
-                <!-- Tunnel Type -->
-                <span :class="[
-                  template.tunnel_type === 'full'
-                    ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400 ring-info-600/20 dark:ring-info-400/30'
-                    : 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400 ring-secondary-600/20 dark:ring-secondary-400/30',
-                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
-                ]">
-                  {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
-                </span>
-                <!-- Client Type -->
-                <span :class="getClientTypeBadgeClass(template.client_type)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                  {{ formatClientType(template.client_type) }}
-                </span>
-              </dd>
+            <!-- Status Badges -->
+            <div class="mt-3 flex justify-center items-center gap-2 flex-wrap">
+              <span class="pill" :class="template.tunnel_type === 'full' ? 'tl' : 'off'">
+                {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
+              </span>
+              <span class="pill" :class="clientTypePillClass(template.client_type)">
+                {{ formatClientType(template.client_type) }}
+              </span>
+            </div>
 
-              <!-- Networks Info -->
-              <dd class="mt-3 text-xs text-text-secondary space-y-1">
-                <div class="flex items-center justify-center space-x-1">
-                  <span class="font-medium">Networks:</span>
-                  <span>{{ (template.push_routes?.length || 0) + (template.iroute?.length || 0) }}</span>
-                </div>
-                <div v-if="template.push_dns?.length" class="flex items-center justify-center space-x-1">
-                  <span class="font-medium">DNS:</span>
-                  <span>{{ template.push_dns.length }}</span>
-                </div>
-              </dd>
+            <!-- Networks Info -->
+            <div class="stat">
+              <span class="c">
+                Networks: {{ (template.push_routes?.length || 0) + (template.iroute?.length || 0) }}
+              </span>
+              <span v-if="template.push_dns?.length" class="c">
+                DNS: {{ template.push_dns.length }}
+              </span>
+            </div>
 
-              <!-- Template Type -->
-              <dd class="mt-3">
-                <span :class="[
-                  template.created_by === 'system'
-                    ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400 ring-success-600/20 dark:ring-success-400/30'
-                    : 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary ring-border dark:ring-border',
-                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
-                ]">
-                  {{ template.created_by === 'system' ? 'System' : 'User' }}
-                </span>
-              </dd>
-            </dl>
+            <!-- Template Type -->
+            <div class="mt-3">
+              <span class="pill" :class="template.created_by === 'system' ? 'on' : 'off'">
+                {{ template.created_by === 'system' ? 'System' : 'User' }}
+              </span>
+            </div>
           </div>
 
           <!-- Card Actions -->
-          <div>
-            <div class="-mt-px flex divide-x divide-border/20">
-              <!-- View CCD -->
-              <div class="flex w-0 flex-1">
-                <AppTooltip text="View CCD Config">
-                <button
-                  type="button"
-                  @click="viewCCD(template)"
-                  class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"
-                 
-                >
-                  <DocumentTextIcon class="h-5 w-5" aria-hidden="true" />
-                </button>
-                </AppTooltip>
-              </div>
-
-              <!-- Edit Template -->
-              <div class="flex w-0 flex-1">
-                <AppTooltip text="Edit Template">
-                <button
-                  type="button"
-                  @click="openEditModal(template)"
-                  class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                 
-                >
-                  <PencilIcon class="h-5 w-5" aria-hidden="true" />
-                </button>
-                </AppTooltip>
-              </div>
-
-              <!-- Delete Template -->
-              <div v-if="template.created_by !== 'system'" class="-ml-px flex w-0 flex-1">
-                <AppTooltip text="Delete Template">
-                <button
-                  type="button"
-                  @click="confirmDelete(template)"
-                  class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                 
-                >
-                  <TrashIcon class="h-5 w-5" aria-hidden="true" />
-                </button>
-                </AppTooltip>
-              </div>
-              <!-- Placeholder for System Templates (no delete) -->
-              <div v-else class="-ml-px flex w-0 flex-1">
-                <div class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-text-secondary">
-                  <ShieldCheckIcon class="h-5 w-5" aria-hidden="true" />
-                </div>
-              </div>
-            </div>
+          <div class="if-acts" style="margin-top:14px;width:100%;justify-content:center">
+            <AppTooltip text="View CCD Config">
+              <button type="button" @click="viewCCD(template)">
+                <DocumentTextIcon class="h-5 w-5" aria-hidden="true" />
+              </button>
+            </AppTooltip>
+            <AppTooltip text="Edit Template">
+              <button type="button" @click="openEditModal(template)">
+                <PencilIcon class="h-5 w-5" aria-hidden="true" />
+              </button>
+            </AppTooltip>
+            <AppTooltip v-if="template.created_by !== 'system'" text="Delete Template">
+              <button type="button" class="del" @click="confirmDelete(template)">
+                <TrashIcon class="h-5 w-5" aria-hidden="true" />
+              </button>
+            </AppTooltip>
+            <button v-else type="button" disabled style="cursor:default" title="System template">
+              <ShieldCheckIcon class="h-5 w-5" aria-hidden="true" />
+            </button>
           </div>
-        </li>
-      </ul>
+        </div>
+      </div>
     </div>
 
     <!-- Template Modal -->
@@ -449,17 +333,17 @@
                     <pre class="bg-surface-secondary rounded-lg p-4 text-sm font-mono text-text overflow-x-auto whitespace-pre-wrap">{{ ccdContent }}</pre>
                   </div>
                 </div>
-                <div class="bg-surface-tertiary px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                <div class="bg-surface-tertiary px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-3">
                   <button
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 sm:ml-3 sm:w-auto"
+                    class="btn btn-primary btn-sm w-full sm:w-auto"
                     @click="copyCCD"
                   >
                     Copy to Clipboard
                   </button>
                   <button
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
+                    class="btn btn-ghost btn-sm mt-3 w-full sm:mt-0 sm:w-auto"
                     @click="showCCDModal = false"
                   >
                     Close
@@ -494,6 +378,7 @@ import { listClientTemplates, deleteClientTemplate, generateCCDFromTemplate } fr
 import { useToast } from '../../composables/useToast'
 import { useDialog } from '../../composables/useDialog'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 
 // Props
 const props = defineProps({
@@ -556,6 +441,18 @@ const getClientTypeBadgeClass = (type) => {
     'router': 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400 ring-error-600/20'
   }
   return classes[type] || classes['standard']
+}
+
+// Console-kit .pill modifier for client-type badges
+const clientTypePillClass = (type) => {
+  const classes = {
+    'standard': 'off',
+    'site-to-site': 'tl',
+    'mobile': 'tl',
+    'server': 'warn',
+    'router': 'err'
+  }
+  return classes[type] || 'off'
 }
 
 // Methods

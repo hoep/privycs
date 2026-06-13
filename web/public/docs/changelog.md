@@ -4,7 +4,20 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.80 (2026-06-13) -- Current Release
+## v0.9.3.83 (2026-06-13) -- Current Release
+
+### Every VPN list page rebuilt on the console design
+
+The remaining VPN list pages were migrated to the console design system, matching
+the unified interfaces page: Exit Points, Certificates, IPSec Interfaces, IPSec
+Clients, OpenVPN Interfaces, OpenVPN Clients, and WireGuard Peers -- table and card
+views with console tables, KPI strips, icon-chip card headers, Headless-UI filters,
+and the violet AmneziaWG mark throughout. The per-page Templates tabs and the
+embedded Exit Points tabs were migrated too.
+
+---
+
+## v0.9.3.80 (2026-06-13)
 
 ### Unified Connections rebuilt on the console design (all tabs)
 

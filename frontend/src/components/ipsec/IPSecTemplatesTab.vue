@@ -1,90 +1,68 @@
 <template>
   <div class="space-y-6">
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <!-- KPI STRIP -->
+    <div class="if-kpis">
       <!-- Total Templates -->
-      <div class="card relative overflow-hidden rounded-xl shadow-sm">
-        <div class="p-6 h-[120px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Templates</p>
-              <p class="mt-2 text-3xl font-bold text-text">{{ templates.length }}</p>
-            </div>
-            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-              <DocumentDuplicateIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-            </div>
+      <div class="if-kpi">
+        <div class="top">
+          <span class="l">Total Templates</span>
+          <div class="mk" style="background:rgba(0,205,171,.1)">
+            <DocumentDuplicateIcon style="width:20px;height:20px;color:var(--teal)" />
           </div>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ templates.length }}</div>
+        <div class="d">All IPSec templates</div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
       </div>
 
-      <!-- By Type -->
-      <div class="card relative overflow-hidden rounded-xl shadow-sm">
-        <div class="p-6 h-[120px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Template Types</p>
-              <p class="mt-2 text-3xl font-bold text-text">{{ uniqueTypes }}</p>
-            </div>
-            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-              <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-            </div>
+      <!-- Template Types -->
+      <div class="if-kpi">
+        <div class="top">
+          <span class="l">Template Types</span>
+          <div class="mk" style="background:rgba(0,205,171,.1)">
+            <ShieldCheckIcon style="width:20px;height:20px;color:var(--teal)" />
           </div>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ uniqueTypes }}</div>
+        <div class="d">Distinct template types</div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
       </div>
 
-      <!-- Interfaces -->
-      <div class="card relative overflow-hidden rounded-xl shadow-sm">
-        <div class="p-6 h-[120px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Linked Interfaces</p>
-              <p class="mt-2 text-3xl font-bold text-text">{{ linkedInterfaces }}</p>
-            </div>
-            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-              <GlobeAltIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-            </div>
+      <!-- Linked Interfaces -->
+      <div class="if-kpi">
+        <div class="top">
+          <span class="l">Linked Interfaces</span>
+          <div class="mk" style="background:rgba(37,99,235,.14)">
+            <GlobeAltIcon style="width:20px;height:20px;color:#2563EB" />
           </div>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ linkedInterfaces }}</div>
+        <div class="d">Interfaces with templates</div>
+        <div class="accent" style="background:linear-gradient(90deg,#2563EB,transparent)"></div>
       </div>
     </div>
 
-    <!-- Toolbar -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div class="flex items-center space-x-2">
-        <!-- Search -->
-        <div class="relative">
-          <input
-            type="text"
-            v-model="searchQuery"
-            placeholder="Search templates..."
-            class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
-          />
-          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-            <MagnifyingGlassIcon class="h-5 w-5 text-text-tertiary" />
-          </div>
-        </div>
+    <!-- TOOLBAR -->
+    <div class="if-tools">
+      <!-- Search -->
+      <div class="if-search">
+        <MagnifyingGlassIcon />
+        <input
+          type="text"
+          v-model="searchQuery"
+          placeholder="Search templates..."
+        />
       </div>
 
       <!-- Create Buttons -->
-      <div class="flex items-center gap-2">
-        <button
-          @click="openSimpleCreateModal"
-          class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-        >
-          <BoltIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
-          Quick Create
-        </button>
-        <button
-          @click="openCreateModal"
-          class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
-        >
-          <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
-          Create Template
-        </button>
-      </div>
+      <button @click="openSimpleCreateModal" type="button" class="btn btn-ghost btn-sm">
+        <BoltIcon class="h-4 w-4" aria-hidden="true" />
+        Quick Create
+      </button>
+      <button @click="openCreateModal" type="button" class="btn btn-primary btn-sm">
+        <PlusIcon class="h-4 w-4" aria-hidden="true" />
+        Create Template
+      </button>
     </div>
 
     <!-- Loading State -->
@@ -94,55 +72,44 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="filteredTemplates.length === 0" class="card py-12 text-center rounded-xl">
-      <DocumentDuplicateIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-      <h3 class="mt-2 text-sm font-semibold text-text">No templates found</h3>
-      <p class="mt-1 text-sm text-text-secondary">
-        {{ searchQuery ? 'Try a different search term' : 'Get started by creating a new IPSec connection template' }}
-      </p>
-      <div v-if="!searchQuery" class="mt-6">
-        <button
-          @click="openCreateModal"
-          class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
-        >
-          <PlusIcon class="h-5 w-5" />
-          Create Template
-        </button>
+    <div v-else-if="filteredTemplates.length === 0" class="panel">
+      <div class="empty">
+        <div class="ic"><DocumentDuplicateIcon /></div>
+        <h3>No templates found</h3>
+        <p>
+          {{ searchQuery ? 'Try a different search term' : 'Get started by creating a new IPSec connection template' }}
+        </p>
+        <div v-if="!searchQuery">
+          <button @click="openCreateModal" type="button" class="btn btn-primary btn-sm">
+            <PlusIcon class="h-4 w-4" />
+            Create Template
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- Table View -->
-    <div v-else class="card rounded-xl shadow-sm overflow-hidden">
+    <div v-else class="panel" style="margin:0">
+      <div class="ph">
+        <span class="hl"><span class="gi"><DocumentDuplicateIcon /></span> Templates</span>
+        <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ filteredTemplates.length }} total</span>
+      </div>
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
+        <table class="tbl">
+          <thead>
             <tr>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Template Name
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Interface
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Type
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Auth Method
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                IKE / ESP
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Mode
-              </th>
-              <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                Actions
-              </th>
+              <th>Template Name</th>
+              <th>Interface</th>
+              <th>Type</th>
+              <th>Auth Method</th>
+              <th>IKE / ESP</th>
+              <th>Mode</th>
+              <th style="text-align:right">Actions</th>
             </tr>
           </thead>
-          <tbody class="bg-surface divide-y divide-border">
-            <tr v-for="template in filteredTemplates" :key="template.id" class="hover:bg-surface-secondary">
-              <td class="px-6 py-4 whitespace-nowrap">
+          <tbody>
+            <tr v-for="template in filteredTemplates" :key="template.id">
+              <td>
                 <div>
                   <div class="text-sm font-medium text-text">
                     {{ template.template_name }}
@@ -152,57 +119,48 @@
                   </div>
                 </div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
-                {{ template.interface_name || 'Global' }}
+              <td>
+                <span style="display:inline-flex;align-items:center;gap:8px">
+                  <ProtocolLogo protocol="ipsec" size="sm" />
+                  {{ template.interface_name || 'Global' }}
+                </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="getTypeBadgeClass(template.template_type)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium">
+              <td>
+                <span class="pill" :class="typePillClass(template.template_type)">
                   {{ formatType(template.template_type) }}
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
+              <td>
                 {{ formatAuth(template.auth_method) }}
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
-                <div class="text-xs">
-                  <div v-if="template.ike_proposals?.length">IKE: {{ template.ike_proposals[0] }}</div>
-                  <div v-if="template.esp_proposals?.length">ESP: {{ template.esp_proposals[0] }}</div>
-                </div>
+              <td class="ip">
+                <div v-if="template.ike_proposals?.length">IKE: {{ template.ike_proposals[0] }}</div>
+                <div v-if="template.esp_proposals?.length">ESP: {{ template.esp_proposals[0] }}</div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
+              <td>
                 {{ template.mode || 'tunnel' }}
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                <div class="flex items-center justify-end gap-2">
+              <td>
+                <div class="if-acts">
                   <AppTooltip text="Edit template">
-                  <button
-                    @click="openEditModal(template)"
-                    class="text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300"
-                   
-                  >
-                    <PencilIcon class="h-5 w-5" />
-                  </button>
+                    <button type="button" @click="openEditModal(template)">
+                      <PencilIcon class="h-5 w-5" />
+                    </button>
                   </AppTooltip>
                   <AppTooltip text="Delete template">
-                  <button
-                    @click="confirmDelete(template)"
-                    class="text-primary-600 dark:text-primary-400 hover:text-error-900 dark:hover:text-error-300"
-                   
-                  >
-                    <TrashIcon class="h-5 w-5" />
-                  </button>
+                    <button type="button" class="del" @click="confirmDelete(template)">
+                      <TrashIcon class="h-5 w-5" />
+                    </button>
                   </AppTooltip>
                 </div>
               </td>
             </tr>
           </tbody>
         </table>
-        <div class="px-6 py-4 border-t border-border">
-          <div class="flex items-center justify-between">
-            <span class="text-sm text-text-secondary">
-              {{ filteredTemplates.length }} item(s)
-            </span>
-          </div>
+        <div class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+          <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+            {{ filteredTemplates.length }} item(s)
+          </span>
         </div>
       </div>
     </div>
@@ -256,6 +214,7 @@ import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import { listIPSecTemplates, deleteIPSecTemplate } from '@/services/ipsecTemplatesApi'
 import { useToast } from '@/composables/useToast'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 
 const props = defineProps({
   interfaces: {
@@ -321,18 +280,14 @@ const formatAuth = (method) => {
   return methods[method] || method || 'N/A'
 }
 
-const getTypeBadgeClass = (type) => {
+const typePillClass = (type) => {
   switch (type) {
-    case 'site-to-site':
-      return 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400'
     case 'roadwarrior':
-      return 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
+      return 'on'
     case 'hub-spoke':
-      return 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400'
-    case 'mesh':
-      return 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400'
+      return 'warn'
     default:
-      return 'bg-surface-secondary text-text-secondary'
+      return 'off'
   }
 }
 

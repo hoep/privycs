@@ -12,27 +12,24 @@
           <div class="flex items-center space-x-3">
             <!-- Mass Delete Indicator -->
             <MassDeleteIndicator />
-            <div class="flex items-center space-x-2 text-sm text-text-secondary">
-              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
-              <span>Live</span>
-            </div>
+            <span class="dx-live"><span class="pdot"></span> Live</span>
 
             <!-- Connect Tab: Create Token Button -->
             <button
               v-if="activeTab === 'connect'"
               @click="connectTabRef?.openCreateTokenModal()"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+              class="btn btn-primary btn-sm"
             >
-              <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              <PlusIcon class="h-4 w-4" aria-hidden="true" />
               Create Enrollment Token
             </button>
 
             <!-- Other Tabs: Add Peer Dropdown Menu -->
             <Menu v-else as="div" class="relative inline-block text-left">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">
-                <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              <MenuButton class="btn btn-primary btn-sm">
+                <PlusIcon class="h-4 w-4" aria-hidden="true" />
                 Add Peer
-                <ChevronDownIcon class="-mr-1 h-5 w-5" aria-hidden="true" />
+                <ChevronDownIcon class="h-4 w-4" aria-hidden="true" />
               </MenuButton>
               <transition
                 enter-active-class="transition ease-out duration-100"
@@ -91,578 +88,344 @@
 
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Tab Navigation -->
-      <div class="border-b border-border mb-6">
-        <nav class="-mb-px flex space-x-8" aria-label="Tabs">
-          <button
-            @click="activeTab = 'clients'"
-            :class="[
-              activeTab === 'clients'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Standard Clients
-            <span class="ml-2 rounded-full bg-surface-tertiary px-2 py-0.5 text-xs font-medium text-text-secondary">{{ clientPeersCount }}</span>
-          </button>
-          <button
-            @click="activeTab = 'connect'"
-            :class="[
-              activeTab === 'connect'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Connect Clients
-            <span v-if="connectClientsCount > 0" class="ml-2 rounded-full bg-primary-100 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400">{{ connectClientsCount }}</span>
-          </button>
-          <button
-            @click="activeTab = 'exitpoints'"
-            :class="[
-              activeTab === 'exitpoints'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            VPN Exit Points
-            <span class="ml-2 rounded-full bg-primary-100 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400">{{ exitPointPeersCount }}</span>
-          </button>
-          <button
-            @click="activeTab = 'geo'"
-            :class="[
-              activeTab === 'geo'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Geo
-          </button>
-          <button
-            @click="activeTab = 'templates'"
-            :class="[
-              activeTab === 'templates'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Templates
-            <span v-if="allTemplates.length > 0" class="ml-2 rounded-full bg-primary-100 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400">{{ allTemplates.length }}</span>
-          </button>
-        </nav>
+      <div class="tabs" role="tablist" aria-label="Tabs">
+        <button
+          class="tab"
+          :class="activeTab === 'clients' ? 'active' : ''"
+          @click="activeTab = 'clients'"
+        >
+          <UsersIcon class="inline-block h-4 w-4 -mt-0.5 mr-1.5" aria-hidden="true" />
+          Standard Clients
+          <span class="c">{{ clientPeersCount }}</span>
+        </button>
+        <button
+          class="tab"
+          :class="activeTab === 'connect' ? 'active' : ''"
+          @click="activeTab = 'connect'"
+        >
+          <LinkIcon class="inline-block h-4 w-4 -mt-0.5 mr-1.5" aria-hidden="true" />
+          Connect Clients
+          <span v-if="connectClientsCount > 0" class="c">{{ connectClientsCount }}</span>
+        </button>
+        <button
+          class="tab"
+          :class="activeTab === 'exitpoints' ? 'active' : ''"
+          @click="activeTab = 'exitpoints'"
+        >
+          <ArrowsRightLeftIcon class="inline-block h-4 w-4 -mt-0.5 mr-1.5" aria-hidden="true" />
+          VPN Exit Points
+          <span class="c">{{ exitPointPeersCount }}</span>
+        </button>
+        <button
+          class="tab"
+          :class="activeTab === 'geo' ? 'active' : ''"
+          @click="activeTab = 'geo'"
+        >
+          <GlobeAltIcon class="inline-block h-4 w-4 -mt-0.5 mr-1.5" aria-hidden="true" />
+          Geo
+        </button>
+        <button
+          class="tab"
+          :class="activeTab === 'templates' ? 'active' : ''"
+          @click="activeTab = 'templates'"
+        >
+          <DocumentDuplicateIcon class="inline-block h-4 w-4 -mt-0.5 mr-1.5" aria-hidden="true" />
+          Templates
+          <span v-if="allTemplates.length > 0" class="c">{{ allTemplates.length }}</span>
+        </button>
       </div>
 
       <!-- Clients Tab Content -->
       <div v-show="activeTab === 'clients'">
       <!-- Enhanced Stats Overview Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div class="if-kpis">
         <!-- Total Peers -->
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider flex items-center gap-2">
-                  Total Peers
-                  <span v-if="stats.isFiltered" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400">
-                    Filtered
-                  </span>
-                </p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                  {{ stats.total }}
-                  <span v-if="stats.isFiltered" class="text-lg text-text-tertiary">/ {{ stats.unfilteredTotal }}</span>
-                </p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">
+              Total Peers
+              <span v-if="stats.isFiltered" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400">Filtered</span>
+            </span>
+            <div class="mk" style="background:rgba(136,23,26,.14)">
+              <ProtocolLogo protocol="wireguard" size="md" />
             </div>
-            <p class="text-xs text-text-secondary truncate">{{ stats.isFiltered ? 'Matching filter criteria' : 'All configured peers' }}</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">
+            {{ stats.total }}
+            <span v-if="stats.isFiltered" style="font-size:18px;color:var(--fg-4);font-weight:500">/ {{ stats.unfilteredTotal }}</span>
+          </div>
+          <div class="d">{{ stats.isFiltered ? 'Matching filter criteria' : 'All configured peers' }}</div>
+          <div class="accent" style="background:linear-gradient(90deg,#88171A,transparent)"></div>
         </div>
 
         <!-- Connected Peers -->
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected Peers</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.connected }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Connected Peers</span>
+            <div class="mk" style="background:rgba(0,205,171,.1)">
+              <CheckCircleIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
-            <p class="text-xs text-text-secondary truncate">{{ stats.isFiltered ? 'In filtered results' : 'Active connections' }}</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ stats.connected }}</div>
+          <div class="d">{{ stats.isFiltered ? 'In filtered results' : 'Active connections' }}</div>
+          <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
 
         <!-- Disconnected Peers -->
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Disconnected Peers</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.disconnected }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <XCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Disconnected Peers</span>
+            <div class="mk" style="background:rgba(0,205,171,.1)">
+              <XCircleIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
-            <p class="text-xs text-text-secondary truncate">{{ stats.isFiltered ? 'In filtered results' : 'Offline peers' }}</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ stats.disconnected }}</div>
+          <div class="d">{{ stats.isFiltered ? 'In filtered results' : 'Offline peers' }}</div>
+          <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
 
         <!-- Active Interfaces -->
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Interfaces</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.activeInterfaces }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Active Interfaces</span>
+            <div class="mk" style="background:rgba(0,205,171,.1)">
+              <GlobeAltIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
-            <p class="text-xs text-text-secondary truncate">Running interfaces</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ stats.activeInterfaces }}</div>
+          <div class="d">Running interfaces</div>
+          <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
       </div>
 
       <!-- View Toggle and Filter Bar -->
-      <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div class="flex items-center space-x-2 flex-wrap gap-2">
-          <!-- View Toggle -->
-          <nav class="flex space-x-1" aria-label="View toggle">
-            <AppTooltip text="Table View">
+      <div class="if-tools">
+        <!-- View Toggle -->
+        <div class="if-vtog">
+          <AppTooltip text="Table View">
             <button
               @click="viewMode = 'table'"
-              :class="[
-                viewMode === 'table'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                  : 'text-text-secondary hover:text-text',
-                'rounded-md px-3 py-2 text-sm font-medium'
-              ]"
-             
+              :class="viewMode === 'table' ? 'on' : ''"
             >
-              <TableCellsIcon class="h-5 w-5" />
+              <TableCellsIcon />
             </button>
-            </AppTooltip>
-            <AppTooltip text="Card View">
+          </AppTooltip>
+          <AppTooltip text="Card View">
             <button
               @click="viewMode = 'cards'"
-              :class="[
-                viewMode === 'cards'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                  : 'text-text-secondary hover:text-text',
-                'rounded-md px-3 py-2 text-sm font-medium'
-              ]"
-             
+              :class="viewMode === 'cards' ? 'on' : ''"
             >
-              <Squares2X2Icon class="h-5 w-5" />
+              <Squares2X2Icon />
             </button>
-            </AppTooltip>
-            <AppTooltip text="Geo View">
+          </AppTooltip>
+          <AppTooltip text="Geo View">
             <button
               @click="viewMode = 'geo'"
-              :class="[
-                viewMode === 'geo'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                  : 'text-text-secondary hover:text-text',
-                'rounded-md px-3 py-2 text-sm font-medium'
-              ]"
-             
+              :class="viewMode === 'geo' ? 'on' : ''"
             >
-              <GlobeAltIcon class="h-5 w-5" />
+              <GlobeAltIcon />
             </button>
-            </AppTooltip>
-          </nav>
-
-          <!-- Interface Filter -->
-          <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
-              {{ filters.interface !== 'all' ? filters.interface : 'All Interfaces' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
-            </MenuButton>
-            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
-                <div class="py-1">
-                  <MenuItem v-slot="{ active }">
-                    <button @click="filters.interface = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                      All Interfaces
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-for="iface in availableInterfaces" :key="iface" v-slot="{ active }">
-                    <button @click="filters.interface = iface" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                      {{ iface }}
-                    </button>
-                  </MenuItem>
-                </div>
-              </MenuItems>
-            </transition>
-          </Menu>
-
-          <!-- Status Filter -->
-          <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
-              {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
-            </MenuButton>
-            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
-                <div class="py-1">
-                  <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                      All Status
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'connected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                      Connected
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'disconnected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <XCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                      Disconnected
-                    </button>
-                  </MenuItem>
-                </div>
-              </MenuItems>
-            </transition>
-          </Menu>
+          </AppTooltip>
         </div>
+
         <!-- Search -->
-        <div class="relative">
-          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
+        <div class="if-search">
+          <MagnifyingGlassIcon />
           <input
             v-model="filters.search"
             type="text"
             placeholder="Search peers..."
-            class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
           />
         </div>
+
+        <!-- Interface Filter -->
+        <Menu as="div" class="relative inline-block">
+          <MenuButton class="if-sel">
+            {{ filters.interface !== 'all' ? filters.interface : 'All Interfaces' }}
+            <ChevronDownIcon aria-hidden="true" />
+          </MenuButton>
+          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+              <div class="py-1">
+                <MenuItem v-slot="{ active }">
+                  <button @click="filters.interface = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    All Interfaces
+                  </button>
+                </MenuItem>
+                <MenuItem v-for="iface in availableInterfaces" :key="iface" v-slot="{ active }">
+                  <button @click="filters.interface = iface" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    {{ iface }}
+                  </button>
+                </MenuItem>
+              </div>
+            </MenuItems>
+          </transition>
+        </Menu>
+
+        <!-- Status Filter -->
+        <Menu as="div" class="relative inline-block">
+          <MenuButton class="if-sel">
+            {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
+            <ChevronDownIcon aria-hidden="true" />
+          </MenuButton>
+          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+              <div class="py-1">
+                <MenuItem v-slot="{ active }">
+                  <button @click="filters.status = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    All Status
+                  </button>
+                </MenuItem>
+                <MenuItem v-slot="{ active }">
+                  <button @click="filters.status = 'connected'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    Connected
+                  </button>
+                </MenuItem>
+                <MenuItem v-slot="{ active }">
+                  <button @click="filters.status = 'disconnected'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <XCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    Disconnected
+                  </button>
+                </MenuItem>
+              </div>
+            </MenuItems>
+          </transition>
+        </Menu>
       </div>
 
       <!-- Loading State -->
-      <div v-if="loading" class="mt-8 pb-12">
-        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
-          <div class="px-4 py-12 text-center bg-surface">
-            <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-            <p class="mt-2 text-sm text-text-secondary">Loading peers...</p>
-          </div>
+      <div v-if="loading" class="panel">
+        <div class="empty">
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+          <p class="mt-2 text-sm text-text-secondary">Loading peers...</p>
         </div>
       </div>
 
       <!-- Error State -->
-      <div v-else-if="error" class="mt-8 pb-12">
-        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
-          <div class="px-4 py-12 text-center bg-surface">
-            <p class="text-sm text-primary-600 dark:text-primary-400">{{ error }}</p>
-            <button
-              @click="loadPeers"
-              class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
-            >
-              <ArrowPathIcon class="h-4 w-4" />
-              Retry
-            </button>
-          </div>
+      <div v-else-if="error" class="panel">
+        <div class="empty">
+          <p class="text-sm text-primary-600 dark:text-primary-400">{{ error }}</p>
+          <button
+            @click="loadPeers"
+            class="btn btn-primary btn-sm mt-4"
+          >
+            <ArrowPathIcon class="h-4 w-4" />
+            Retry
+          </button>
         </div>
       </div>
 
       <!-- Table View -->
-      <div v-else-if="viewMode === 'table' && filteredPeers.length > 0" class="mt-8 pb-12">
-        <div class="card rounded-xl shadow-sm">
-          <div class="p-6 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-lg font-semibold text-text">VPN Peers</h3>
-                <p class="mt-1 text-sm text-text-secondary">{{ sortedPeers.length }} peer(s) total</p>
-              </div>
-              <!-- Pagination Controls -->
-              <div v-if="peersTotalPages > 1" class="flex items-center space-x-2">
-                <button
-                  @click="peersPage = Math.max(1, peersPage - 1)"
-                  :disabled="peersPage === 1"
-                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronLeftIcon class="h-5 w-5" />
-                </button>
-                <span class="text-sm text-text-secondary">
-                  Page {{ peersPage }} of {{ peersTotalPages }}
-                </span>
-                <button
-                  @click="peersPage = Math.min(peersTotalPages, peersPage + 1)"
-                  :disabled="peersPage === peersTotalPages"
-                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronRightIcon class="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
-              <thead class="bg-surface-secondary">
-                <tr>
-                  <!-- Checkbox Column -->
-                  <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
-                    <input
-                      type="checkbox"
-                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
-                      :checked="selectedPeers.length === paginatedPeers.length && paginatedPeers.length > 0"
-                      :indeterminate="selectedPeers.length > 0 && selectedPeers.length < paginatedPeers.length"
-                      @change="selectedPeers.length === paginatedPeers.length ? clearSelection() : selectAllPeers()"
-                    />
-                  </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider min-w-[200px]">
-                    <button @click="sortBy('peer_name')" class="group inline-flex">
-                      Peer Name
-                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                      </span>
-                    </button>
-                  </th>
-                  <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortBy('interface_name')" class="group inline-flex">
-                      Interface
-                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                      </span>
-                    </button>
-                  </th>
-                  <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    Endpoint
-                  </th>
-                  <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortBy('is_connected')" class="group inline-flex">
-                      Status
-                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                      </span>
-                    </button>
-                  </th>
-                  <th class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="peer in paginatedPeers" :key="peer.id" class="hover:bg-surface-secondary transition-colors">
-                  <!-- Checkbox Cell -->
-                  <td class="relative px-7 sm:w-12 sm:px-6">
-                    <input
-                      type="checkbox"
-                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
-                      :checked="isPeerSelected(peer)"
-                      @change="togglePeerSelection(peer)"
-                    />
-                  </td>
-                  <td class="px-6 py-3">
-                    <div class="flex items-center space-x-3">
-                      <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
-                      <div class="min-w-0">
-                        <div class="text-sm font-medium text-text truncate">{{ peer.peer_name || 'Unnamed Peer' }}</div>
-                        <div class="text-[11px] text-text-secondary font-mono">{{ truncateKey(peer.public_key) }}</div>
-                        <div class="text-[11px] text-text-secondary font-mono truncate" :title="extractPeerIP(peer) || ''">
-                          {{ truncateIP(extractPeerIP(peer)) || '-' }}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="px-4 py-3 whitespace-nowrap">
-                    <div class="text-xs text-text">{{ peer.interface_name }}</div>
-                  </td>
-                  <td class="px-4 py-3 whitespace-nowrap">
-                    <div
-                      v-if="peer.endpoint"
-                      class="flex items-center space-x-1.5 cursor-pointer rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-surface-tertiary"
-                      @mouseenter="showTooltip($event, peer.endpoint)"
-                      @mouseleave="hideTooltip"
-                    >
-                      <FlagIcon
-                        v-if="geolocationAvailable && getGeoData(peer.endpoint)"
-                        :country-code="getGeoData(peer.endpoint)?.country_code"
-                        :show-tooltip="false"
-                        size="lg"
-                      />
-                      <code class="text-xs font-mono text-text">{{ peer.endpoint }}</code>
-                    </div>
-                    <div v-else class="text-xs text-text-secondary">N/A</div>
-                  </td>
-                  <td class="px-4 py-3 whitespace-nowrap">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset">
-                        {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
-                      </span>
-                      <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
-                        ORPHANED
-                      </span>
-                      <span
-                        v-if="peer.mtu_warning"
-                        :title="`MTU ${peer.mtu_warning.interface_mtu} exceeds recommended ${peer.mtu_warning.recommended_mtu} for ${peer.interface_role || 'this'} interface. May cause packet fragmentation and slow page loads.`"
-                        class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
-                      >
-                        <ExclamationTriangleIcon class="h-3 w-3" />
-                        MTU
-                      </span>
-                    </div>
-                  </td>
-                  <td class="px-4 py-3 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                    <AppTooltip text="Download client config with kill switch">
-                    <button
-                      @click="openConfigDownloadModal(peer)"
-                      class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
-                     
-                    >
-                      <ArrowDownTrayIcon class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
-                    <button
-                      v-if="isOverlayClientInterface(peer.interface_id)"
-                      @click="openRoutingConfig(peer)"
-                      class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                      title="Configure VPN exit routing"
-                    >
-                      <GlobeAltIcon class="h-4 w-4" />
-                    </button>
-                    <AppTooltip text="Clone / Move to another interface">
-                    <button
-                      @click="openCloneMoveDialog([peer])"
-                      class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
-                     
-                    >
-                      <ArrowsRightLeftIcon class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
-                    <AppTooltip text="Edit peer">
-                    <button
-                      @click="openEditModal(peer)"
-                      class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                     
-                    >
-                      <PencilIcon class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
-                    <AppTooltip text="Delete peer">
-                    <button
-                      @click="deletePeer(peer)"
-                      class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                     
-                    >
-                      <TrashIcon class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Bottom Pagination Info -->
-          <div class="px-6 py-4 border-t border-border">
-            <div class="text-sm text-text-secondary">
-              Showing {{ ((peersPage - 1) * peersPerPage) + 1 }} to {{ Math.min(peersPage * peersPerPage, sortedPeers.length) }} of {{ sortedPeers.length }} peer(s)
+      <div v-else-if="viewMode === 'table' && filteredPeers.length > 0" class="if-table panel" style="margin:0">
+        <div class="ph">
+          <span class="hl"><span class="gi"><UsersIcon /></span> VPN Peers</span>
+          <div class="flex items-center" style="gap:12px">
+            <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ sortedPeers.length }} total</span>
+            <!-- Pagination Controls -->
+            <div v-if="peersTotalPages > 1" class="flex items-center space-x-2">
+              <button
+                @click="peersPage = Math.max(1, peersPage - 1)"
+                :disabled="peersPage === 1"
+                class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <ChevronLeftIcon class="h-5 w-5" />
+              </button>
+              <span class="text-sm text-text-secondary">
+                Page {{ peersPage }} of {{ peersTotalPages }}
+              </span>
+              <button
+                @click="peersPage = Math.min(peersTotalPages, peersPage + 1)"
+                :disabled="peersPage === peersTotalPages"
+                class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <ChevronRightIcon class="h-5 w-5" />
+              </button>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Card View -->
-      <div v-else-if="viewMode === 'cards' && filteredPeers.length > 0" class="mt-8 pb-12">
-        <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          <li
-            v-for="peer in filteredPeers"
-            :key="peer.id"
-            class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
-          >
-            <div class="flex flex-1 flex-col p-6">
-              <!-- Icon -->
-              <div class="mx-auto flex-shrink-0">
-                <PeerAvatar :peer-type="peer.peer_type || 'other'" size="xl" />
-              </div>
-
-              <!-- Peer Name -->
-              <h3 class="mt-6 text-sm font-semibold text-text">{{ peer.peer_name || 'Unnamed Peer' }}</h3>
-
-              <dl class="mt-1 flex grow flex-col justify-between">
-                <!-- Interface -->
-                <dt class="sr-only">Interface</dt>
-                <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
-                  <GlobeAltIcon class="h-3 w-3" />
-                  <span>{{ peer.interface_name }}</span>
-                </dd>
-
-                <!-- Public Key -->
-                <dt class="sr-only">Public Key</dt>
-                <dd class="mt-3 text-xs text-text-secondary font-mono">
-                  {{ truncateKey(peer.public_key) }}
-                </dd>
-
-                <!-- Status -->
-                <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
-                  <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                    {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
-                  </span>
-                  <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
-                    ORPHANED
-                  </span>
-                  <span
-                    v-if="peer.mtu_warning"
-                    :title="`MTU ${peer.mtu_warning.interface_mtu} > recommended ${peer.mtu_warning.recommended_mtu}`"
-                    :class="peer.mtu_warning.severity === 'critical'
-                      ? 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30'
-                      : 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30'"
-                    class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset cursor-help"
-                  >
-                    <ExclamationTriangleIcon class="h-3 w-3" />
-                    MTU
-                  </span>
-                </dd>
-
-                <!-- Client AllowedIPs (what the .conf actually contains) -->
-                <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column and are not what the client routes through the tunnel.">
-                <dd
-                  class="mt-3 text-xs text-text-secondary space-y-1"
-                 
-                >
-                  <div class="flex items-center justify-center space-x-1 font-mono">
-                    <span>{{ peer.client_allowed_ips || (peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs') }}</span>
+        <div class="overflow-x-auto">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <!-- Checkbox Column -->
+                <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
+                  <input
+                    type="checkbox"
+                    class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
+                    :checked="selectedPeers.length === paginatedPeers.length && paginatedPeers.length > 0"
+                    :indeterminate="selectedPeers.length > 0 && selectedPeers.length < paginatedPeers.length"
+                    @change="selectedPeers.length === paginatedPeers.length ? clearSelection() : selectAllPeers()"
+                  />
+                </th>
+                <th>
+                  <button @click="sortBy('peer_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                    Peer Name
+                    <span class="ml-1 flex-none">
+                      <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th>
+                  <button @click="sortBy('interface_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                    Interface
+                    <span class="ml-1 flex-none">
+                      <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th>Endpoint</th>
+                <th>
+                  <button @click="sortBy('is_connected')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                    Status
+                    <span class="ml-1 flex-none">
+                      <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th style="text-align:right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="bg-surface divide-y divide-border">
+              <tr v-for="peer in paginatedPeers" :key="peer.id" class="hover:bg-surface-secondary transition-colors">
+                <!-- Checkbox Cell -->
+                <td class="relative px-7 sm:w-12 sm:px-6">
+                  <input
+                    type="checkbox"
+                    class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
+                    :checked="isPeerSelected(peer)"
+                    @change="togglePeerSelection(peer)"
+                  />
+                </td>
+                <td>
+                  <div class="if-name">
+                    <span class="pround" style="width:34px;height:34px" :style="{ background: peerProtocol(peer) === 'amneziawg' ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)' }">
+                      <ProtocolLogo :protocol="peerProtocol(peer)" size="md" />
+                    </span>
+                    <div class="entity">
+                      <div class="min-w-0">
+                        <b class="block truncate">{{ peer.peer_name || 'Unnamed Peer' }}</b>
+                        <span class="host block">{{ truncateKey(peer.public_key) }}</span>
+                        <span class="host block truncate" :title="extractPeerIP(peer) || ''">{{ truncateIP(extractPeerIP(peer)) || '-' }}</span>
+                      </div>
+                    </div>
                   </div>
-                </dd>
-                </AppTooltip>
-
-                <!-- Endpoint -->
-                <dd class="mt-3 text-xs text-text-secondary">
+                </td>
+                <td class="ip">{{ peer.interface_name }}</td>
+                <td>
                   <div
                     v-if="peer.endpoint"
-                    class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-surface-tertiary"
+                    class="flex items-center space-x-1.5 cursor-pointer rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-surface-tertiary"
                     @mouseenter="showTooltip($event, peer.endpoint)"
                     @mouseleave="hideTooltip"
                   >
@@ -670,49 +433,171 @@
                       v-if="geolocationAvailable && getGeoData(peer.endpoint)"
                       :country-code="getGeoData(peer.endpoint)?.country_code"
                       :show-tooltip="false"
-                      size="md"
+                      size="lg"
                     />
-                    <code class="font-mono">{{ peer.endpoint }}</code>
+                    <code class="ip">{{ peer.endpoint }}</code>
                   </div>
-                  <div v-else class="text-text-secondary">No endpoint</div>
-                </dd>
-              </dl>
+                  <div v-else class="text-xs text-text-secondary">N/A</div>
+                </td>
+                <td>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span :class="statusPillClass(peer.is_connected)">
+                      <span class="pdot"></span>
+                      {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                    </span>
+                    <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
+                      ORPHANED
+                    </span>
+                    <span
+                      v-if="peer.mtu_warning"
+                      :title="`MTU ${peer.mtu_warning.interface_mtu} exceeds recommended ${peer.mtu_warning.recommended_mtu} for ${peer.interface_role || 'this'} interface. May cause packet fragmentation and slow page loads.`"
+                      class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
+                    >
+                      <ExclamationTriangleIcon class="h-3 w-3" />
+                      MTU
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <div class="if-acts">
+                    <AppTooltip text="Download client config with kill switch">
+                      <button @click="openConfigDownloadModal(peer)">
+                        <ArrowDownTrayIcon class="h-4 w-4" />
+                      </button>
+                    </AppTooltip>
+                    <button
+                      v-if="isOverlayClientInterface(peer.interface_id)"
+                      @click="openRoutingConfig(peer)"
+                      title="Configure VPN exit routing"
+                    >
+                      <GlobeAltIcon class="h-4 w-4" />
+                    </button>
+                    <AppTooltip text="Clone / Move to another interface">
+                      <button @click="openCloneMoveDialog([peer])">
+                        <ArrowsRightLeftIcon class="h-4 w-4" />
+                      </button>
+                    </AppTooltip>
+                    <AppTooltip text="Edit peer">
+                      <button @click="openEditModal(peer)">
+                        <PencilIcon class="h-4 w-4" />
+                      </button>
+                    </AppTooltip>
+                    <AppTooltip text="Delete peer">
+                      <button class="del" @click="deletePeer(peer)">
+                        <TrashIcon class="h-4 w-4" />
+                      </button>
+                    </AppTooltip>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Bottom Pagination Info -->
+        <div class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+          <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+            Showing {{ ((peersPage - 1) * peersPerPage) + 1 }} to {{ Math.min(peersPage * peersPerPage, sortedPeers.length) }} of {{ sortedPeers.length }} peer(s)
+          </p>
+        </div>
+      </div>
+
+      <!-- Card View -->
+      <div v-else-if="viewMode === 'cards' && filteredPeers.length > 0" class="if-cards">
+        <div
+          v-for="peer in filteredPeers"
+          :key="peer.id"
+          class="if-card"
+        >
+          <div class="flex flex-1 flex-col w-full items-center">
+            <!-- Protocol roundel -->
+            <div class="if-ring" :style="{ background: peerProtocol(peer) === 'amneziawg' ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)' }">
+              <ProtocolLogo :protocol="peerProtocol(peer)" size="lg" />
             </div>
 
-            <!-- Card Actions -->
-            <div>
-              <div class="-mt-px flex divide-x divide-border/20">
-                <!-- Edit Peer -->
-                <div class="flex w-0 flex-1">
-                  <AppTooltip text="Edit Peer">
-                  <button
-                    type="button"
-                    @click="openEditModal(peer)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                   
-                  >
-                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
-                  </AppTooltip>
-                </div>
+            <!-- Peer Name -->
+            <div class="nm">{{ peer.peer_name || 'Unnamed Peer' }}</div>
 
-                <!-- Delete Peer -->
-                <div class="-ml-px flex w-0 flex-1">
-                  <AppTooltip text="Delete Peer">
-                  <button
-                    type="button"
-                    @click="deletePeer(peer)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                   
-                  >
-                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
-                  </AppTooltip>
-                </div>
+            <!-- Interface -->
+            <div class="agent">
+              <GlobeAltIcon class="h-3 w-3" />
+              {{ peer.interface_name }}
+            </div>
+
+            <!-- Protocol Tag -->
+            <span class="ptag" :style="{
+              color: peerProtocol(peer) === 'amneziawg' ? '#6366F1' : '#88171A',
+              background: peerProtocol(peer) === 'amneziawg' ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)'
+            }">
+              {{ peerProtocol(peer) === 'amneziawg' ? 'AmneziaWG' : 'WireGuard' }}
+            </span>
+
+            <!-- Public Key -->
+            <div class="agent" style="margin-top:10px">{{ truncateKey(peer.public_key) }}</div>
+
+            <!-- Status -->
+            <div class="stat" style="flex-wrap:wrap">
+              <span :class="statusPillClass(peer.is_connected)">
+                <span class="pdot"></span>
+                {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+              </span>
+              <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
+                ORPHANED
+              </span>
+              <span
+                v-if="peer.mtu_warning"
+                :title="`MTU ${peer.mtu_warning.interface_mtu} > recommended ${peer.mtu_warning.recommended_mtu}`"
+                :class="peer.mtu_warning.severity === 'critical'
+                  ? 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30'
+                  : 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30'"
+                class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset cursor-help"
+              >
+                <ExclamationTriangleIcon class="h-3 w-3" />
+                MTU
+              </span>
+            </div>
+
+            <!-- Client AllowedIPs (what the .conf actually contains) -->
+            <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column and are not what the client routes through the tunnel.">
+              <div class="agent" style="margin-top:12px">
+                {{ peer.client_allowed_ips || (peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs') }}
               </div>
+            </AppTooltip>
+
+            <!-- Endpoint -->
+            <div class="agent" style="margin-top:10px">
+              <div
+                v-if="peer.endpoint"
+                class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-surface-tertiary"
+                @mouseenter="showTooltip($event, peer.endpoint)"
+                @mouseleave="hideTooltip"
+              >
+                <FlagIcon
+                  v-if="geolocationAvailable && getGeoData(peer.endpoint)"
+                  :country-code="getGeoData(peer.endpoint)?.country_code"
+                  :show-tooltip="false"
+                  size="md"
+                />
+                <code>{{ peer.endpoint }}</code>
+              </div>
+              <div v-else>No endpoint</div>
             </div>
-          </li>
-        </ul>
+          </div>
+
+          <!-- Card Actions -->
+          <div class="if-acts" style="margin-top:14px;width:100%;justify-content:center">
+            <AppTooltip text="Edit Peer">
+              <button type="button" @click="openEditModal(peer)">
+                <PencilIcon class="h-5 w-5" aria-hidden="true" />
+              </button>
+            </AppTooltip>
+            <AppTooltip text="Delete Peer">
+              <button type="button" class="del" @click="deletePeer(peer)">
+                <TrashIcon class="h-5 w-5" aria-hidden="true" />
+              </button>
+            </AppTooltip>
+          </div>
+        </div>
       </div>
 
       <!-- Geo View for Clients -->
@@ -728,17 +613,15 @@
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="!loading && !error && filteredPeers.length === 0" class="mt-8 pb-12">
-        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
-          <div class="px-4 py-12 text-center bg-surface">
-            <UsersIcon class="mx-auto h-12 w-12 text-text-secondary" />
-            <h3 class="mt-2 text-sm font-semibold text-text">No peers found</h3>
-            <p class="mt-1 text-sm text-text-secondary">
-              {{ filters.interface !== 'all' || filters.status !== 'all' || filters.search
-                ? 'Try adjusting your filters'
-                : 'Get started by adding a new peer' }}
-            </p>
-          </div>
+      <div v-else-if="!loading && !error && filteredPeers.length === 0" class="panel">
+        <div class="empty">
+          <div class="ic"><UsersIcon /></div>
+          <h3>No peers found</h3>
+          <p>
+            {{ filters.interface !== 'all' || filters.status !== 'all' || filters.search
+              ? 'Try adjusting your filters'
+              : 'Get started by adding a new peer' }}
+          </p>
         </div>
       </div>
     </div>
@@ -761,140 +644,112 @@
       <!-- VPN Exit Points Tab Content -->
       <div v-show="activeTab === 'exitpoints'">
         <!-- Exit Points Stats -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="if-kpis">
           <!-- Total Exit Points -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider flex items-center gap-2">
-                    Total Exit Points
-                    <span v-if="exitPointStats.isFiltered" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400">
-                      Filtered
-                    </span>
-                  </p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                    {{ exitPointStats.total }}
-                    <span v-if="exitPointStats.isFiltered" class="text-lg text-text-tertiary">/ {{ exitPointStats.unfilteredTotal }}</span>
-                  </p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">
+                Total Exit Points
+                <span v-if="exitPointStats.isFiltered" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400">Filtered</span>
+              </span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <GlobeAltIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
-              <p class="text-xs text-text-secondary truncate">{{ exitPointStats.isFiltered ? 'Matching filter criteria' : 'VPN exit point peers' }}</p>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">
+              {{ exitPointStats.total }}
+              <span v-if="exitPointStats.isFiltered" style="font-size:18px;color:var(--fg-4);font-weight:500">/ {{ exitPointStats.unfilteredTotal }}</span>
+            </div>
+            <div class="d">{{ exitPointStats.isFiltered ? 'Matching filter criteria' : 'VPN exit point peers' }}</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
           </div>
 
           <!-- Connected Exit Points -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected / Healthy</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                    {{ exitPointStats.connected }}<span class="text-2xl text-text-tertiary mx-1">/</span><span class="text-3xl text-primary-600 dark:text-primary-400">{{ exitPointStats.healthy }}</span>
-                  </p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Connected / Healthy</span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <CheckCircleIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
-              <p class="text-xs text-text-secondary truncate">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Active and healthy exit points' }}</p>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">
+              {{ exitPointStats.connected }}<span style="font-size:24px;color:var(--fg-4);margin:0 4px">/</span><span style="color:var(--teal)">{{ exitPointStats.healthy }}</span>
+            </div>
+            <div class="d">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Active and healthy exit points' }}</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--ok-fg),transparent)"></div>
           </div>
 
           <!-- Countries -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Countries</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <MapIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Countries</span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <MapIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
-              <p class="text-xs text-text-secondary truncate">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Geographic coverage' }}</p>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">{{ exitPointStats.countries }}</div>
+            <div class="d">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Geographic coverage' }}</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
           </div>
         </div>
 
         <!-- Exit Points View Toggle and Search -->
-        <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div class="flex items-center space-x-2 flex-wrap gap-2">
-            <!-- View Toggle -->
-            <nav class="flex space-x-1" aria-label="View toggle">
+        <div class="if-tools">
+          <!-- View Toggle -->
+          <div class="if-vtog">
+            <AppTooltip text="Table View">
               <button
                 @click="exitPointsViewMode = 'table'"
-                :class="[
-                  exitPointsViewMode === 'table'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
+                :class="exitPointsViewMode === 'table' ? 'on' : ''"
               >
-                <TableCellsIcon class="h-5 w-5" />
+                <TableCellsIcon />
               </button>
+            </AppTooltip>
+            <AppTooltip text="Card View">
               <button
                 @click="exitPointsViewMode = 'cards'"
-                :class="[
-                  exitPointsViewMode === 'cards'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
+                :class="exitPointsViewMode === 'cards' ? 'on' : ''"
               >
-                <Squares2X2Icon class="h-5 w-5" />
+                <Squares2X2Icon />
               </button>
-              <AppTooltip text="Geo View">
+            </AppTooltip>
+            <AppTooltip text="Geo View">
               <button
                 @click="exitPointsViewMode = 'geo'"
-                :class="[
-                  exitPointsViewMode === 'geo'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-               
+                :class="exitPointsViewMode === 'geo' ? 'on' : ''"
               >
-                <GlobeAltIcon class="h-5 w-5" />
+                <GlobeAltIcon />
               </button>
-              </AppTooltip>
-              <AppTooltip text="History View">
+            </AppTooltip>
+            <AppTooltip text="History View">
               <button
                 @click="exitPointsViewMode = 'history'; loadEndpointHistory()"
-                :class="[
-                  exitPointsViewMode === 'history'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-               
+                :class="exitPointsViewMode === 'history' ? 'on' : ''"
               >
-                <ClockIcon class="h-5 w-5" />
+                <ClockIcon />
               </button>
-              </AppTooltip>
-            </nav>
+            </AppTooltip>
+          </div>
+
+          <!-- Search -->
+          <div class="if-search">
+            <MagnifyingGlassIcon />
+            <input
+              v-model="exitPointSearch"
+              @input="() => {}"
+              type="text"
+              placeholder="Search exit points..."
+            />
+          </div>
 
           <!-- Interface Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+            <MenuButton class="if-sel">
               {{ exitPointsFilters.interface !== 'all' ? exitPointsFilters.interface : 'All Interfaces' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+              <ChevronDownIcon aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="exitPointsFilters.interface = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -915,12 +770,12 @@
 
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+            <MenuButton class="if-sel">
               {{ exitPointsFilters.status !== 'all' ? exitPointsFilters.status.charAt(0).toUpperCase() + exitPointsFilters.status.slice(1) : 'All Status' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+              <ChevronDownIcon aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="exitPointsFilters.status = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -945,305 +800,135 @@
             </transition>
           </Menu>
         </div>
-        <!-- Search -->
-        <div class="relative">
-          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
-          <input
-            v-model="exitPointSearch"
-            @input="() => {}"
-            type="text"
-            placeholder="Search exit points..."
-            class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
-          />
-        </div>
-      </div>
 
         <!-- Exit Points Table View -->
-        <div v-if="exitPointsViewMode === 'table' && sortedExitPoints.length > 0" class="mt-8 pb-12">
-          <div class="card">
-            <div class="p-6 border-b border-border">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h3 class="text-lg font-semibold text-text">VPN Exit Points</h3>
-                  <p class="mt-1 text-sm text-text-secondary">{{ sortedExitPoints.length }} exit point(s) total</p>
-                </div>
-                <!-- Pagination Controls -->
-                <div v-if="exitPointsTotalPages > 1" class="flex items-center space-x-2">
-                  <button
-                    @click="exitPointsPage = Math.max(1, exitPointsPage - 1)"
-                    :disabled="exitPointsPage === 1"
-                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronLeftIcon class="h-5 w-5" />
-                  </button>
-                  <span class="text-sm text-text-secondary">
-                    Page {{ exitPointsPage }} of {{ exitPointsTotalPages }}
-                  </span>
-                  <button
-                    @click="exitPointsPage = Math.min(exitPointsTotalPages, exitPointsPage + 1)"
-                    :disabled="exitPointsPage === exitPointsTotalPages"
-                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronRightIcon class="h-5 w-5" />
-                  </button>
-                </div>
+        <div v-if="exitPointsViewMode === 'table' && sortedExitPoints.length > 0" class="if-table panel" style="margin:0">
+          <div class="ph">
+            <span class="hl"><span class="gi"><GlobeAltIcon /></span> VPN Exit Points</span>
+            <div class="flex items-center" style="gap:12px">
+              <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ sortedExitPoints.length }} total</span>
+              <!-- Pagination Controls -->
+              <div v-if="exitPointsTotalPages > 1" class="flex items-center space-x-2">
+                <button
+                  @click="exitPointsPage = Math.max(1, exitPointsPage - 1)"
+                  :disabled="exitPointsPage === 1"
+                  class="btn btn-ghost btn-sm"
+                  :class="{ 'opacity-40 cursor-not-allowed': exitPointsPage === 1 }"
+                >
+                  <ChevronLeftIcon class="h-5 w-5" />
+                </button>
+                <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">
+                  Page {{ exitPointsPage }} of {{ exitPointsTotalPages }}
+                </span>
+                <button
+                  @click="exitPointsPage = Math.min(exitPointsTotalPages, exitPointsPage + 1)"
+                  :disabled="exitPointsPage === exitPointsTotalPages"
+                  class="btn btn-ghost btn-sm"
+                  :class="{ 'opacity-40 cursor-not-allowed': exitPointsPage === exitPointsTotalPages }"
+                >
+                  <ChevronRightIcon class="h-5 w-5" />
+                </button>
               </div>
             </div>
+          </div>
 
-            <div class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-border">
-                <thead class="bg-surface-secondary">
-                  <tr>
-                    <!-- Checkbox Column -->
-                    <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
-                      <input
-                        type="checkbox"
-                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
-                        :checked="selectedExitPoints.length === paginatedExitPoints.length && paginatedExitPoints.length > 0"
-                        :indeterminate="selectedExitPoints.length > 0 && selectedExitPoints.length < paginatedExitPoints.length"
-                        @change="selectedExitPoints.length === paginatedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
-                      />
-                    </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('peer_name')" class="group inline-flex">
-                        Peer Name
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'peer_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'peer_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                        </span>
-                      </button>
-                    </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('interface_name')" class="group inline-flex">
-                        Interface
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                        </span>
-                      </button>
-                    </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      Endpoint
-                    </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('is_connected')" class="group inline-flex">
-                        Status
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'is_connected' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'is_connected' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                        </span>
-                      </button>
-                    </th>
-                    <th class="px-2 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('health_status')" class="group inline-flex justify-center w-full">
-                        Health
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                        </span>
-                      </button>
-                    </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('latency_ms')" class="group inline-flex">
-                        Latency
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                        </span>
-                      </button>
-                    </th>
-                    <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody class="bg-surface divide-y divide-border">
-                  <tr v-for="peer in paginatedExitPoints" :key="peer.id" class="hover:bg-surface-hover transition-colors">
-                    <!-- Checkbox Cell -->
-                    <td class="relative px-7 sm:w-12 sm:px-6">
-                      <input
-                        type="checkbox"
-                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
-                        :checked="isExitPointSelected(peer)"
-                        @change="toggleExitPointSelection(peer)"
-                      />
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="flex items-center space-x-3">
-                        <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
-                        <div>
-                          <div class="text-sm font-medium text-text">{{ peer.peer_name || 'Unnamed Peer' }}</div>
-                          <div class="text-xs text-text-secondary font-mono">{{ truncateKey(peer.public_key) }}</div>
+          <div class="overflow-x-auto">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <!-- Checkbox Column -->
+                  <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
+                    <input
+                      type="checkbox"
+                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
+                      :checked="selectedExitPoints.length === paginatedExitPoints.length && paginatedExitPoints.length > 0"
+                      :indeterminate="selectedExitPoints.length > 0 && selectedExitPoints.length < paginatedExitPoints.length"
+                      @change="selectedExitPoints.length === paginatedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
+                    />
+                  </th>
+                  <th>
+                    <button @click="sortExitPointsBy('peer_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                      Peer Name
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="exitPointSortColumn === 'peer_name' && exitPointSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="exitPointSortColumn === 'peer_name' && exitPointSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th>
+                    <button @click="sortExitPointsBy('interface_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                      Interface
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th>Endpoint</th>
+                  <th>
+                    <button @click="sortExitPointsBy('is_connected')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                      Status
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="exitPointSortColumn === 'is_connected' && exitPointSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="exitPointSortColumn === 'is_connected' && exitPointSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th style="text-align:center">
+                    <button @click="sortExitPointsBy('health_status')" class="group inline-flex items-center justify-center w-full" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                      Health
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th>
+                    <button @click="sortExitPointsBy('latency_ms')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                      Latency
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="bg-surface divide-y divide-border">
+                <tr v-for="peer in paginatedExitPoints" :key="peer.id" class="hover:bg-surface-secondary transition-colors">
+                  <!-- Checkbox Cell -->
+                  <td class="relative px-7 sm:w-12 sm:px-6">
+                    <input
+                      type="checkbox"
+                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
+                      :checked="isExitPointSelected(peer)"
+                      @change="toggleExitPointSelection(peer)"
+                    />
+                  </td>
+                  <td>
+                    <div class="if-name">
+                      <span class="pround" style="width:34px;height:34px" :style="{ background: peerProtocol(peer) === 'amneziawg' ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)' }">
+                        <ProtocolLogo :protocol="peerProtocol(peer)" size="md" />
+                      </span>
+                      <div class="entity">
+                        <div class="min-w-0">
+                          <b class="block truncate">{{ peer.peer_name || 'Unnamed Peer' }}</b>
+                          <span class="host block">{{ truncateKey(peer.public_key) }}</span>
                         </div>
                       </div>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="text-sm text-text">{{ peer.interface_name }}</div>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <div
-                        v-if="peer.endpoint"
-                        class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-surface-tertiary"
-                        @mouseenter="showTooltip($event, peer.endpoint)"
-                        @mouseleave="hideTooltip"
-                      >
-                        <FlagIcon
-                          v-if="geolocationAvailable && getGeoData(peer.endpoint)"
-                          :country-code="getGeoData(peer.endpoint)?.country_code"
-                          :show-tooltip="false"
-                          size="lg"
-                        />
-                        <code class="text-sm font-mono text-text">{{ peer.endpoint }}</code>
-                      </div>
-                      <div v-else class="text-sm text-text-secondary">N/A</div>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="flex items-center gap-2">
-                        <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                          {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
-                        </span>
-                      </div>
-                    </td>
-                    <td class="px-2 py-4 whitespace-nowrap">
-                      <div class="flex items-center justify-center" :title="getHealthStatusTooltip(peer.health_status)">
-                        <component
-                          :is="getHealthStatusIcon(peer.health_status)"
-                          :class="getHealthStatusClass(peer.health_status)"
-                          class="h-4 w-4"
-                        />
-                      </div>
-                    </td>
-                    <td class="px-2 py-4 whitespace-nowrap">
-                      <span v-if="peer.is_connected && peer.health_status === 'healthy' && peer.latency_ms && peer.latency_ms > 0" :class="getLatencyClass(peer.latency_ms)" class="text-sm">
-                        {{ peer.latency_ms.toFixed(0) }} ms
-                      </span>
-                      <span v-else class="text-sm text-text-tertiary">-</span>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
-                      <AppTooltip text="Edit Peer">
-                      <button
-                        @click="openEditModal(peer)"
-                        class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
-                       
-                      >
-                        <PencilIcon class="h-4 w-4" />
-                      </button>
-                      </AppTooltip>
-                      <AppTooltip text="Delete Peer">
-                      <button
-                        @click="deletePeer(peer)"
-                        class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                       
-                      >
-                        <TrashIcon class="h-4 w-4" />
-                      </button>
-                      </AppTooltip>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- Exit Points Card View -->
-        <div v-else-if="exitPointsViewMode === 'cards' && sortedExitPoints.length > 0" class="mt-8 pb-12">
-          <!-- Pagination Controls for Cards View -->
-          <div v-if="exitPointsTotalPages > 1" class="flex items-center justify-end mb-4 space-x-2">
-            <button
-              @click="exitPointsPage = Math.max(1, exitPointsPage - 1)"
-              :disabled="exitPointsPage === 1"
-              class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <ChevronLeftIcon class="h-5 w-5" />
-            </button>
-            <span class="text-sm text-text-secondary">
-              Page {{ exitPointsPage }} of {{ exitPointsTotalPages }}
-            </span>
-            <button
-              @click="exitPointsPage = Math.min(exitPointsTotalPages, exitPointsPage + 1)"
-              :disabled="exitPointsPage === exitPointsTotalPages"
-              class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <ChevronRightIcon class="h-5 w-5" />
-            </button>
-          </div>
-          <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            <li
-              v-for="peer in paginatedExitPoints"
-              :key="peer.id"
-              class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
-            >
-              <div class="flex flex-1 flex-col p-6">
-                <!-- Icon -->
-                <div class="mx-auto flex-shrink-0">
-                  <PeerAvatar :peer-type="peer.peer_type || 'other'" size="xl" />
-                </div>
-
-                <!-- Peer Name -->
-                <h3 class="mt-6 text-sm font-semibold text-text">{{ peer.peer_name || 'Unnamed Peer' }}</h3>
-
-                <dl class="mt-1 flex grow flex-col justify-between">
-                  <!-- Interface -->
-                  <dt class="sr-only">Interface</dt>
-                  <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
-                    <GlobeAltIcon class="h-3 w-3" />
-                    <span>{{ peer.interface_name }}</span>
-                  </dd>
-
-                  <!-- Country Summary -->
-                  <dt class="sr-only">Country</dt>
-                  <dd v-if="peer.provider_country_code" class="mt-2 flex items-center justify-center space-x-1.5">
-                    <FlagIcon
-                      :country-code="peer.provider_country_code"
-                      :show-tooltip="true"
-                      size="md"
-                    />
-                    <span class="text-xs text-text-secondary">{{ peer.provider_country_code }}</span>
-                  </dd>
-
-                  <!-- Public Key -->
-                  <dt class="sr-only">Public Key</dt>
-                  <dd class="mt-3 text-xs text-text-secondary font-mono">
-                    {{ truncateKey(peer.public_key) }}
-                  </dd>
-
-                  <!-- Status & Health -->
-                  <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
-                    <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                      {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
-                    </span>
-                    <div class="flex items-center" :title="getHealthStatusTooltip(peer.health_status)">
-                      <component
-                        :is="getHealthStatusIcon(peer.health_status)"
-                        :class="getHealthStatusClass(peer.health_status)"
-                        class="h-5 w-5"
-                      />
                     </div>
-                  </dd>
-
-                  <!-- Client AllowedIPs (what the .conf actually contains) -->
-                  <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column.">
-                  <dd
-                    class="mt-3 text-xs text-text-secondary space-y-1"
-                   
-                  >
-                    <div class="flex items-center justify-center space-x-1 font-mono">
-                      <span>{{ peer.client_allowed_ips || (peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs') }}</span>
-                    </div>
-                  </dd>
-                  </AppTooltip>
-
-                  <!-- Endpoint -->
-                  <dd class="mt-3 text-xs text-text-secondary">
+                  </td>
+                  <td class="ip">{{ peer.interface_name }}</td>
+                  <td>
                     <div
                       v-if="peer.endpoint"
-                      class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-surface-tertiary"
+                      class="flex items-center space-x-1.5 cursor-pointer rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-surface-tertiary"
                       @mouseenter="showTooltip($event, peer.endpoint)"
                       @mouseleave="hideTooltip"
                     >
@@ -1251,49 +936,177 @@
                         v-if="geolocationAvailable && getGeoData(peer.endpoint)"
                         :country-code="getGeoData(peer.endpoint)?.country_code"
                         :show-tooltip="false"
-                        size="md"
+                        size="lg"
                       />
-                      <code class="font-mono">{{ peer.endpoint }}</code>
+                      <code class="ip">{{ peer.endpoint }}</code>
                     </div>
-                    <div v-else class="text-text-secondary">No endpoint</div>
-                  </dd>
-                </dl>
+                    <div v-else class="text-xs text-text-secondary">N/A</div>
+                  </td>
+                  <td>
+                    <span :class="statusPillClass(peer.is_connected)">
+                      <span class="pdot"></span>
+                      {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                    </span>
+                  </td>
+                  <td style="text-align:center">
+                    <div class="flex items-center justify-center" :title="getHealthStatusTooltip(peer.health_status)">
+                      <component
+                        :is="getHealthStatusIcon(peer.health_status)"
+                        :class="getHealthStatusClass(peer.health_status)"
+                        class="h-4 w-4"
+                      />
+                    </div>
+                  </td>
+                  <td>
+                    <span v-if="peer.is_connected && peer.health_status === 'healthy' && peer.latency_ms && peer.latency_ms > 0" :class="getLatencyClass(peer.latency_ms)" class="ip">
+                      {{ peer.latency_ms.toFixed(0) }} ms
+                    </span>
+                    <span v-else class="text-sm text-text-tertiary">-</span>
+                  </td>
+                  <td>
+                    <div class="if-acts">
+                      <AppTooltip text="Edit Peer">
+                        <button @click="openEditModal(peer)">
+                          <PencilIcon class="h-4 w-4" />
+                        </button>
+                      </AppTooltip>
+                      <AppTooltip text="Delete Peer">
+                        <button class="del" @click="deletePeer(peer)">
+                          <TrashIcon class="h-4 w-4" />
+                        </button>
+                      </AppTooltip>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Exit Points Card View -->
+        <div v-else-if="exitPointsViewMode === 'cards' && sortedExitPoints.length > 0">
+          <!-- Pagination Controls for Cards View -->
+          <div v-if="exitPointsTotalPages > 1" class="flex items-center justify-end mb-4" style="gap:10px">
+            <button
+              @click="exitPointsPage = Math.max(1, exitPointsPage - 1)"
+              :disabled="exitPointsPage === 1"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': exitPointsPage === 1 }"
+            >
+              <ChevronLeftIcon class="h-5 w-5" />
+            </button>
+            <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+              Page {{ exitPointsPage }} of {{ exitPointsTotalPages }}
+            </span>
+            <button
+              @click="exitPointsPage = Math.min(exitPointsTotalPages, exitPointsPage + 1)"
+              :disabled="exitPointsPage === exitPointsTotalPages"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': exitPointsPage === exitPointsTotalPages }"
+            >
+              <ChevronRightIcon class="h-5 w-5" />
+            </button>
+          </div>
+
+          <div class="if-cards">
+            <div
+              v-for="peer in paginatedExitPoints"
+              :key="peer.id"
+              class="if-card"
+            >
+              <div class="flex flex-1 flex-col w-full items-center">
+                <!-- Protocol roundel -->
+                <div class="if-ring" :style="{ background: peerProtocol(peer) === 'amneziawg' ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)' }">
+                  <ProtocolLogo :protocol="peerProtocol(peer)" size="lg" />
+                </div>
+
+                <!-- Peer Name -->
+                <div class="nm">{{ peer.peer_name || 'Unnamed Peer' }}</div>
+
+                <!-- Interface -->
+                <div class="agent">
+                  <GlobeAltIcon class="h-3 w-3" />
+                  {{ peer.interface_name }}
+                </div>
+
+                <!-- Protocol Tag -->
+                <span class="ptag" :style="{
+                  color: peerProtocol(peer) === 'amneziawg' ? '#6366F1' : '#88171A',
+                  background: peerProtocol(peer) === 'amneziawg' ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)'
+                }">
+                  {{ peerProtocol(peer) === 'amneziawg' ? 'AmneziaWG' : 'WireGuard' }}
+                </span>
+
+                <!-- Country Summary -->
+                <div v-if="peer.provider_country_code" class="flex items-center justify-center space-x-1.5" style="margin-top:10px">
+                  <FlagIcon
+                    :country-code="peer.provider_country_code"
+                    :show-tooltip="true"
+                    size="md"
+                  />
+                  <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ peer.provider_country_code }}</span>
+                </div>
+
+                <!-- Public Key -->
+                <div class="agent" style="margin-top:10px">{{ truncateKey(peer.public_key) }}</div>
+
+                <!-- Status & Health -->
+                <div class="stat" style="flex-wrap:wrap">
+                  <span :class="statusPillClass(peer.is_connected)">
+                    <span class="pdot"></span>
+                    {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                  </span>
+                  <div class="flex items-center" :title="getHealthStatusTooltip(peer.health_status)">
+                    <component
+                      :is="getHealthStatusIcon(peer.health_status)"
+                      :class="getHealthStatusClass(peer.health_status)"
+                      class="h-5 w-5"
+                    />
+                  </div>
+                </div>
+
+                <!-- Client AllowedIPs (what the .conf actually contains) -->
+                <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column.">
+                  <div class="agent" style="margin-top:12px">
+                    {{ peer.client_allowed_ips || (peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs') }}
+                  </div>
+                </AppTooltip>
+
+                <!-- Endpoint -->
+                <div class="agent" style="margin-top:10px">
+                  <div
+                    v-if="peer.endpoint"
+                    class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-surface-tertiary"
+                    @mouseenter="showTooltip($event, peer.endpoint)"
+                    @mouseleave="hideTooltip"
+                  >
+                    <FlagIcon
+                      v-if="geolocationAvailable && getGeoData(peer.endpoint)"
+                      :country-code="getGeoData(peer.endpoint)?.country_code"
+                      :show-tooltip="false"
+                      size="md"
+                    />
+                    <code>{{ peer.endpoint }}</code>
+                  </div>
+                  <div v-else>No endpoint</div>
+                </div>
               </div>
 
               <!-- Card Actions -->
-              <div>
-                <div class="-mt-px flex divide-x divide-border/20">
-                  <!-- Edit Peer -->
-                  <div class="flex w-0 flex-1">
-                    <AppTooltip text="Edit Peer">
-                    <button
-                      type="button"
-                      @click="openEditModal(peer)"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                     
-                    >
-                      <PencilIcon class="h-5 w-5" aria-hidden="true" />
-                    </button>
-                    </AppTooltip>
-                  </div>
-
-                  <!-- Delete Peer -->
-                  <div class="-ml-px flex w-0 flex-1">
-                    <AppTooltip text="Delete Peer">
-                    <button
-                      type="button"
-                      @click="deletePeer(peer)"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                     
-                    >
-                      <TrashIcon class="h-5 w-5" aria-hidden="true" />
-                    </button>
-                    </AppTooltip>
-                  </div>
-                </div>
+              <div class="if-acts" style="margin-top:14px;width:100%;justify-content:center">
+                <AppTooltip text="Edit Peer">
+                  <button type="button" @click="openEditModal(peer)">
+                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Delete Peer">
+                  <button type="button" class="del" @click="deletePeer(peer)">
+                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
               </div>
-            </li>
-          </ul>
+            </div>
+          </div>
         </div>
 
         <!-- Geo View for Exit Points -->
@@ -1640,15 +1453,13 @@
         </div>
 
         <!-- Empty State -->
-        <div v-else-if="sortedExitPoints.length === 0" class="mt-8 pb-12">
-          <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
-            <div class="px-4 py-12 text-center bg-surface">
-              <GlobeAltIcon class="mx-auto h-12 w-12 text-text-secondary" />
-              <h3 class="mt-2 text-sm font-semibold text-text">No exit points found</h3>
-              <p class="mt-1 text-sm text-text-secondary">
-                {{ exitPointSearch ? 'Try adjusting your search' : 'No VPN exit points configured' }}
-              </p>
-            </div>
+        <div v-else-if="sortedExitPoints.length === 0" class="panel">
+          <div class="empty">
+            <div class="ic"><GlobeAltIcon /></div>
+            <h3>No exit points found</h3>
+            <p>
+              {{ exitPointSearch ? 'Try adjusting your search' : 'No VPN exit points configured' }}
+            </p>
           </div>
         </div>
       </div>
@@ -2617,9 +2428,11 @@ import {
   SparklesIcon,
   XMarkIcon,
   ExclamationTriangleIcon,
-  ArrowsRightLeftIcon
+  ArrowsRightLeftIcon,
+  LinkIcon
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
@@ -3421,6 +3234,16 @@ const getStatusBadge = (isConnected: boolean) => {
     : 'bg-surface-tertiary text-text-secondary ring-border'
 }
 
+// Console-kit status pill class for a peer connection state
+const statusPillClass = (isConnected: boolean) => (isConnected ? 'pill on' : 'pill off')
+
+// Resolve the console ProtocolLogo protocol for a peer: obfuscated WireGuard
+// interfaces render as 'amneziawg', everything else as 'wireguard'.
+const peerProtocol = (peer: any) => {
+  const iface = interfaces.value.find((i: any) => i.id === peer?.interface_id || i.interface_name === peer?.interface_name)
+  return iface && (iface as any).obfuscation_enabled ? 'amneziawg' : 'wireguard'
+}
+
 // Format networks summary - show first network + count of additional
 const formatNetworksSummary = (networks: string) => {
   if (!networks) return '-'
@@ -3745,7 +3568,8 @@ const loadPeers = async () => {
       id: iface.id,
       interface_name: iface.interface_name,
       interface_role: iface.interface_role,
-      status: iface.status
+      status: iface.status,
+      obfuscation_enabled: iface.obfuscation_enabled || false
     }))
 
     // Map peers data

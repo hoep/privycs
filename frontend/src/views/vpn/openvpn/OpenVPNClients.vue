@@ -3,42 +3,22 @@
     <!-- Header -->
     <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <router-link
-              to="/vpn"
-              class="p-2 hover:bg-surface-hover rounded-lg transition-colors"
-            >
-              <ArrowLeftIcon class="h-5 w-5 text-text-secondary" />
-            </router-link>
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                <UsersIcon class="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <span class="ekg">// OPENVPN CLIENTS</span>
-              <h1 class="text-2xl font-semibold text-text">
-                  OpenVPN Clients
-                </h1>
-                <p class="text-sm text-text-secondary">
-                  Manage OpenVPN client certificates and connections
-                </p>
-              </div>
-            </div>
+        <div class="phead">
+          <div>
+            <span class="k">[ VPN · OPENVPN · CLIENTS ]</span>
+            <h1>OpenVPN Clients</h1>
+            <p class="sub">Manage OpenVPN client certificates and connections</p>
           </div>
           <div class="flex items-center space-x-3">
             <!-- Mass Delete Indicator -->
             <MassDeleteIndicator />
-            <div class="flex items-center space-x-2 text-sm text-text-secondary">
-              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
-              <span>Live</span>
-            </div>
+            <span class="dx-live"><span class="pdot"></span> Live</span>
             <!-- Add Client Dropdown -->
             <Menu as="div" class="relative inline-block text-left">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">
-                <PlusIcon class="-ml-0.5 h-5 w-5" />
+              <MenuButton class="btn btn-primary btn-sm">
+                <PlusIcon class="h-4 w-4" />
                 Add Client
-                <ChevronDownIcon class="-mr-1 h-4 w-4" />
+                <ChevronDownIcon class="h-4 w-4" />
               </MenuButton>
               <transition
                 enter-active-class="transition ease-out duration-100"
@@ -79,325 +59,251 @@
 
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Tab Navigation -->
-      <div class="border-b border-border mb-6">
-        <nav class="-mb-px flex space-x-8" aria-label="Tabs">
-          <button
-            @click="activeTab = 'clients'"
-            :class="[
-              activeTab === 'clients'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Standard Clients
-            <span :class="[
-              activeTab === 'clients'
-                ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'
-                : 'bg-surface-tertiary text-text',
-              'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
-            ]">
-              {{ stats.total }}
-            </span>
-          </button>
-          <button
-            @click="activeTab = 'exit-points'"
-            :class="[
-              activeTab === 'exit-points'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            VPN Exit Points
-            <span :class="[
-              activeTab === 'exit-points'
-                ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'
-                : 'bg-surface-tertiary text-text',
-              'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
-            ]">
-              {{ exitPointStats.total }}
-            </span>
-          </button>
-          <button
-            @click="activeTab = 'geo'"
-            :class="[
-              activeTab === 'geo'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Geo
-          </button>
-          <button
-            @click="activeTab = 'templates'"
-            :class="[
-              activeTab === 'templates'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Templates
-            <span v-if="allClientTemplates.length > 0" class="ml-2 rounded-full bg-primary-100 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400">{{ allClientTemplates.length }}</span>
-          </button>
-        </nav>
+      <div class="tabs">
+        <button
+          @click="activeTab = 'clients'"
+          :class="['tab', activeTab === 'clients' ? 'active' : '']"
+        >
+          Standard Clients
+          <span class="c">{{ stats.total }}</span>
+        </button>
+        <button
+          @click="activeTab = 'exit-points'"
+          :class="['tab', activeTab === 'exit-points' ? 'active' : '']"
+        >
+          VPN Exit Points
+          <span class="c">{{ exitPointStats.total }}</span>
+        </button>
+        <button
+          @click="activeTab = 'geo'"
+          :class="['tab', activeTab === 'geo' ? 'active' : '']"
+        >
+          Geo
+        </button>
+        <button
+          @click="activeTab = 'templates'"
+          :class="['tab', activeTab === 'templates' ? 'active' : '']"
+        >
+          Templates
+          <span v-if="allClientTemplates.length > 0" class="c">{{ allClientTemplates.length }}</span>
+        </button>
       </div>
 
       <!-- Standard Clients Tab Content -->
       <div v-if="activeTab === 'clients'">
         <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <!-- Total Clients -->
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Clients</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
+        <div class="if-kpis" style="grid-template-columns:repeat(4,1fr)">
+          <!-- Total Clients -->
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Total Clients</span>
+              <div class="mk" style="background:rgba(234,126,32,.14)">
+                <ProtocolLogo protocol="openvpn" size="md" />
               </div>
             </div>
-            <p class="text-xs text-text-secondary truncate">All configured clients</p>
+            <div class="v">{{ stats.total }}</div>
+            <div class="d">All configured clients</div>
+            <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
           </div>
-          <div class="h-1 bg-primary-500"></div>
-        </div>
 
-        <!-- Connected Clients -->
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected Clients</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.connected }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
+          <!-- Connected Clients -->
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Connected Clients</span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <CheckCircleIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
             </div>
-            <p class="text-xs text-text-secondary truncate">Active connections</p>
+            <div class="v">{{ stats.connected }}</div>
+            <div class="d">Active connections</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
           </div>
-          <div class="h-1 bg-primary-500"></div>
-        </div>
 
-        <!-- Disconnected Clients -->
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Disconnected Clients</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.disconnected }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <XCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
+          <!-- Disconnected Clients -->
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Disconnected Clients</span>
+              <div class="mk" style="background:rgba(120,130,140,.12)">
+                <XCircleIcon style="width:20px;height:20px;color:var(--fg-3)" />
               </div>
             </div>
-            <p class="text-xs text-text-secondary truncate">Offline clients</p>
+            <div class="v">{{ stats.disconnected }}</div>
+            <div class="d">Offline clients</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--fg-3),transparent)"></div>
           </div>
-          <div class="h-1 bg-primary-500"></div>
-        </div>
 
-        <!-- Active Interfaces -->
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Interfaces</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeInterfaceCount }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
+          <!-- Active Interfaces -->
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Active Interfaces</span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <GlobeAltIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
             </div>
-            <p class="text-xs text-text-secondary truncate">Running interfaces</p>
+            <div class="v">{{ activeInterfaceCount }}</div>
+            <div class="d">Running interfaces</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
           </div>
-          <div class="h-1 bg-primary-500"></div>
         </div>
-      </div>
 
       <!-- View Toggle and Filter Bar -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <div class="flex items-center space-x-2 flex-wrap gap-2">
-          <!-- View Toggle -->
-          <nav class="flex space-x-1" aria-label="View toggle">
-            <AppTooltip text="Table View">
+      <div class="if-tools">
+        <!-- View Toggle -->
+        <div class="if-vtog">
+          <AppTooltip text="Table View">
             <button
               @click="clientsView = 'table'"
-              :class="[
-                clientsView === 'table'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                  : 'text-text-secondary hover:text-text',
-                'rounded-md px-3 py-2 text-sm font-medium'
-              ]"
-             
+              :class="clientsView === 'table' ? 'on' : ''"
             >
-              <TableCellsIcon class="h-5 w-5" />
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></svg>
             </button>
-            </AppTooltip>
-            <AppTooltip text="Card View">
+          </AppTooltip>
+          <AppTooltip text="Card View">
             <button
               @click="clientsView = 'cards'"
-              :class="[
-                clientsView === 'cards'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                  : 'text-text-secondary hover:text-text',
-                'rounded-md px-3 py-2 text-sm font-medium'
-              ]"
-             
+              :class="clientsView === 'cards' ? 'on' : ''"
             >
-              <Squares2X2Icon class="h-5 w-5" />
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
             </button>
-            </AppTooltip>
-          </nav>
-
-          <!-- Interface Filter -->
-          <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
-              {{ clientInterfaceFilter !== 'all' ? getInterfaceName(clientInterfaceFilter) : 'All Interfaces' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
-            </MenuButton>
-            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
-                <div class="py-1">
-                  <MenuItem v-slot="{ active }">
-                    <button @click="clientInterfaceFilter = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                      All Interfaces
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-for="iface in clientAvailableInterfaces" :key="iface.id" v-slot="{ active }">
-                    <button @click="clientInterfaceFilter = iface.id" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                      {{ iface.name }}
-                    </button>
-                  </MenuItem>
-                </div>
-              </MenuItems>
-            </transition>
-          </Menu>
-
-          <!-- Status Filter -->
-          <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
-              {{ clientStatusFilter !== 'all' ? clientStatusFilter.charAt(0).toUpperCase() + clientStatusFilter.slice(1) : 'All Status' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
-            </MenuButton>
-            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
-                <div class="py-1">
-                  <MenuItem v-slot="{ active }">
-                    <button @click="clientStatusFilter = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                      All Status
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-slot="{ active }">
-                    <button @click="clientStatusFilter = 'connected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                      Connected
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-slot="{ active }">
-                    <button @click="clientStatusFilter = 'disconnected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <XCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                      Disconnected
-                    </button>
-                  </MenuItem>
-                </div>
-              </MenuItems>
-            </transition>
-          </Menu>
+          </AppTooltip>
         </div>
+
         <!-- Search -->
-        <div class="relative">
-          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
+        <div class="if-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
           <input
             v-model="clientSearchFilter"
             type="text"
             placeholder="Search clients..."
-            class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
           />
         </div>
+
+        <!-- Interface Filter -->
+        <Menu as="div" class="relative inline-block">
+          <MenuButton class="if-sel">
+            {{ clientInterfaceFilter !== 'all' ? getInterfaceName(clientInterfaceFilter) : 'All Interfaces' }}
+            <ChevronDownIcon aria-hidden="true" />
+          </MenuButton>
+          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+            <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+              <div class="py-1">
+                <MenuItem v-slot="{ active }">
+                  <button @click="clientInterfaceFilter = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    All Interfaces
+                  </button>
+                </MenuItem>
+                <MenuItem v-for="iface in clientAvailableInterfaces" :key="iface.id" v-slot="{ active }">
+                  <button @click="clientInterfaceFilter = iface.id" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    {{ iface.name }}
+                  </button>
+                </MenuItem>
+              </div>
+            </MenuItems>
+          </transition>
+        </Menu>
+
+        <!-- Status Filter -->
+        <Menu as="div" class="relative inline-block">
+          <MenuButton class="if-sel">
+            {{ clientStatusFilter !== 'all' ? clientStatusFilter.charAt(0).toUpperCase() + clientStatusFilter.slice(1) : 'All Status' }}
+            <ChevronDownIcon aria-hidden="true" />
+          </MenuButton>
+          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+            <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+              <div class="py-1">
+                <MenuItem v-slot="{ active }">
+                  <button @click="clientStatusFilter = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    All Status
+                  </button>
+                </MenuItem>
+                <MenuItem v-slot="{ active }">
+                  <button @click="clientStatusFilter = 'connected'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    Connected
+                  </button>
+                </MenuItem>
+                <MenuItem v-slot="{ active }">
+                  <button @click="clientStatusFilter = 'disconnected'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <XCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    Disconnected
+                  </button>
+                </MenuItem>
+              </div>
+            </MenuItems>
+          </transition>
+        </Menu>
       </div>
 
       <!-- Loading State -->
-      <div v-if="loading" class="card p-12 text-center">
-        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-        <p class="mt-4 text-sm text-text-secondary">Loading clients...</p>
+      <div v-if="loading" class="panel">
+        <div class="empty">
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+          <p class="mt-4 text-sm text-text-secondary">Loading clients...</p>
+        </div>
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="clients.length === 0" class="card p-12 text-center">
-        <UsersIcon class="mx-auto h-12 w-12 text-text-secondary" />
-        <h3 class="mt-2 text-sm font-medium text-text">No clients</h3>
-        <p class="mt-1 text-sm text-text-secondary">OpenVPN clients will appear here once added to an interface.</p>
-        <button
-          @click="openCreateModal"
-          class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
-        >
-          <PlusIcon class="-ml-0.5 h-5 w-5" />
-          Add Client
-        </button>
+      <div v-else-if="clients.length === 0" class="panel">
+        <div class="empty">
+          <div class="ic"><UsersIcon /></div>
+          <h3>No clients</h3>
+          <p>OpenVPN clients will appear here once added to an interface.</p>
+          <button
+            @click="openCreateModal"
+            class="btn btn-primary btn-sm"
+          >
+            <PlusIcon class="h-4 w-4" />
+            Add Client
+          </button>
+        </div>
       </div>
 
       <!-- Table View -->
-      <div v-else-if="clientsView === 'table'" class="card">
-        <div class="p-6 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-lg font-semibold text-text">OpenVPN Clients</h3>
-              <p class="mt-1 text-sm text-text-secondary">{{ sortedClients.length }} client(s) total</p>
-            </div>
-            <div class="flex items-center space-x-4">
-              <!-- Pagination -->
-              <div v-if="totalPages > 1" class="flex items-center space-x-2">
-                <button
-                  @click="currentPage = Math.max(1, currentPage - 1)"
-                  :disabled="currentPage === 1"
-                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronLeftIcon class="h-5 w-5" />
-                </button>
-                <span class="text-sm text-text-secondary">
-                  Page {{ currentPage }} of {{ totalPages }}
-                </span>
-                <button
-                  @click="currentPage = Math.min(totalPages, currentPage + 1)"
-                  :disabled="currentPage === totalPages"
-                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronRightIcon class="h-5 w-5" />
-                </button>
-              </div>
+      <div v-else-if="clientsView === 'table'" class="if-table panel" style="margin:0">
+        <div class="ph">
+          <span class="hl"><span class="gi"><UsersIcon /></span> OpenVPN Clients</span>
+          <div class="flex items-center" style="gap:12px">
+            <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ sortedClients.length }} total</span>
+            <!-- Pagination -->
+            <div v-if="totalPages > 1" class="flex items-center space-x-2">
+              <button
+                @click="currentPage = Math.max(1, currentPage - 1)"
+                :disabled="currentPage === 1"
+                class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <ChevronLeftIcon class="h-5 w-5" />
+              </button>
+              <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+                Page {{ currentPage }} of {{ totalPages }}
+              </span>
+              <button
+                @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                :disabled="currentPage === totalPages"
+                class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <ChevronRightIcon class="h-5 w-5" />
+              </button>
             </div>
           </div>
         </div>
 
-        <div v-if="loading" class="p-12 text-center">
+        <div v-if="loading" class="empty">
           <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
           <p class="mt-4 text-sm text-text-secondary">Loading clients...</p>
         </div>
 
-        <div v-else-if="clients.length === 0" class="p-12 text-center">
-          <UsersIcon class="mx-auto h-12 w-12 text-text-secondary" />
-          <h3 class="mt-2 text-sm font-medium text-text">No clients</h3>
-          <p class="mt-1 text-sm text-text-secondary">OpenVPN clients will appear here once added to an interface.</p>
+        <div v-else-if="clients.length === 0" class="empty">
+          <div class="ic"><UsersIcon /></div>
+          <h3>No clients</h3>
+          <p>OpenVPN clients will appear here once added to an interface.</p>
           <button
             @click="openCreateModal"
-            class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
+            class="btn btn-primary btn-sm"
           >
-            <PlusIcon class="-ml-0.5 h-5 w-5" />
+            <PlusIcon class="h-4 w-4" />
             Add Client
           </button>
         </div>
@@ -416,81 +322,73 @@
         </div>
 
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
+          <table class="tbl">
+            <thead>
               <tr>
-                <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
-                  <input type="checkbox" :checked="allClientsSelected" @change="toggleSelectAllClients" class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
+                <th style="width:40px">
+                  <input type="checkbox" :checked="allClientsSelected" @change="toggleSelectAllClients" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
                 </th>
-                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('client_name')" class="group inline-flex">
+                <th>
+                  <button @click="sortBy('client_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                     Client Name
-                    <span class="ml-1 flex-none rounded text-text-secondary group-hover:text-text">
+                    <span class="ml-1 flex-none">
                       <ChevronDownIcon v-if="sortColumn === 'client_name' && sortOrder === 'desc'" class="h-4 w-4" />
                       <ChevronUpIcon v-else-if="sortColumn === 'client_name' && sortOrder === 'asc'" class="h-4 w-4" />
                       <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('interface_id')" class="group inline-flex">
+                <th>
+                  <button @click="sortBy('interface_id')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                     Interface
-                    <span class="ml-1 flex-none rounded text-text-secondary group-hover:text-text">
+                    <span class="ml-1 flex-none">
                       <ChevronDownIcon v-if="sortColumn === 'interface_id' && sortOrder === 'desc'" class="h-4 w-4" />
                       <ChevronUpIcon v-else-if="sortColumn === 'interface_id' && sortOrder === 'asc'" class="h-4 w-4" />
                       <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  IP Address
-                </th>
-                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Endpoint
-                </th>
-                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('is_connected')" class="group inline-flex">
+                <th>IP Address</th>
+                <th>Endpoint</th>
+                <th>
+                  <button @click="sortBy('is_connected')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                     Status
-                    <span class="ml-1 flex-none rounded text-text-secondary group-hover:text-text">
+                    <span class="ml-1 flex-none">
                       <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-4 w-4" />
                       <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-4 w-4" />
                       <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Certificate
-                </th>
-                <th class="px-2 py-2 text-right text-xs font-medium text-text-secondary uppercase tracking-wider w-1 whitespace-nowrap">
-                  Actions
-                </th>
+                <th>Certificate</th>
+                <th style="text-align:right">Actions</th>
               </tr>
             </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="client in paginatedClients" :key="client.id" class="hover:bg-surface-hover transition-colors" :class="isClientSelected(client) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
-                <td class="relative px-7 sm:w-12 sm:px-6">
-                  <input type="checkbox" :checked="isClientSelected(client)" @change="toggleClientSelection(client)" class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
+            <tbody>
+              <tr v-for="client in paginatedClients" :key="client.id" :class="isClientSelected(client) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
+                <td style="width:40px">
+                  <input type="checkbox" :checked="isClientSelected(client)" @change="toggleClientSelection(client)" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
                 </td>
                 <!-- Client Name with Avatar -->
-                <td class="px-2 py-2 whitespace-nowrap">
-                  <div class="flex items-center space-x-3">
+                <td>
+                  <div class="if-name">
                     <PeerAvatar :peer-type="client.client_type || 'other'" size="md" />
-                    <div>
-                      <div class="text-sm font-medium text-text">{{ client.client_name }}</div>
-                      <div class="text-xs text-text-secondary">{{ getClientTypeLabel(client.client_type) }}</div>
+                    <div class="entity">
+                      <div>
+                        <b>{{ client.client_name }}</b>
+                        <div class="host">{{ getClientTypeLabel(client.client_type) }}</div>
+                      </div>
                     </div>
                   </div>
                 </td>
                 <!-- Interface -->
-                <td class="px-2 py-2 whitespace-nowrap">
+                <td>
                   <div class="text-sm text-text">{{ getInterfaceName(client.interface_id) }}</div>
                 </td>
                 <!-- IP Address -->
-                <td class="px-2 py-2 whitespace-nowrap">
-                  <code class="text-sm font-mono text-text">{{ client.assigned_ip || client.virtual_address || '-' }}</code>
-                </td>
+                <td class="ip">{{ client.assigned_ip || client.virtual_address || '-' }}</td>
                 <!-- Endpoint with Flag -->
-                <td class="px-2 py-2 whitespace-nowrap">
+                <td>
                   <div
                     v-if="client.real_address"
                     class="flex items-center space-x-2"
@@ -508,22 +406,23 @@
                       />
                     </span>
                     <code
-                        class="text-sm font-mono text-text"
+                        class="ip"
                         :title="client.real_address"
                       >{{ truncateEndpoint(client.real_address) }}</code>
                   </div>
-                  <div v-else class="text-sm text-text-secondary">-</div>
+                  <div v-else class="ip">-</div>
                 </td>
                 <!-- Connection Status -->
-                <td class="px-2 py-2 whitespace-nowrap">
+                <td>
                   <div class="flex items-center gap-1.5">
-                    <span :class="getStatusBadge(client.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                    <span :class="['pill', client.is_connected ? 'on' : 'off']">
+                      <span class="pdot"></span>
                       {{ client.is_connected ? 'Connected' : 'Disconnected' }}
                     </span>
                     <span
                       v-if="client.mtu_warning"
                       :title="`MTU ${client.mtu_warning.interface_mtu} exceeds recommended ${client.mtu_warning.recommended_mtu}. Causes packet fragmentation.`"
-                      class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
+                      class="pill warn cursor-help"
                     >
                       <ExclamationTriangleIcon class="h-3 w-3" />
                       MTU
@@ -531,74 +430,65 @@
                   </div>
                 </td>
                 <!-- Certificate Status -->
-                <td class="px-2 py-2 whitespace-nowrap">
-                  <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-full bg-error-50 dark:bg-error-900/30 px-2.5 py-0.5 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-error-600/20">
-                    Revoked
-                  </span>
-                  <span v-else class="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-2.5 py-0.5 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
-                    Valid
-                  </span>
+                <td>
+                  <span v-if="client.certificate_revoked" class="pill err">Revoked</span>
+                  <span v-else class="pill on">Valid</span>
                 </td>
                 <!-- Actions -->
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
-                  <!-- Regenerate Certificate Button (only if no certificate) -->
-                  <button
-                    v-if="!client.can_download_config && !client.certificate_revoked"
-                    @click="regenerateCertificate(client)"
-                    :disabled="regeneratingCert"
-                    class="inline-flex items-center text-warning-600 hover:text-warning-900 dark:text-warning-400 dark:hover:text-warning-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    title="Generate Certificate"
-                  >
-                    <KeyIcon class="h-4 w-4" />
-                  </button>
-                  <!-- View Config Button -->
-                  <button
-                    v-if="client.can_download_config"
-                    @click="viewConfig(client)"
-                    :disabled="client.certificate_revoked"
-                    class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    title="View config"
-                  >
-                    <EyeIcon class="h-4 w-4" />
-                  </button>
-                  <!-- Download Config Button -->
-                  <AppTooltip text="Download config">
-                  <button
-                    @click="downloadConfig(client)"
-                    :disabled="client.certificate_revoked || !client.can_download_config"
-                    class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                   
-                  >
-                    <ArrowDownTrayIcon class="h-4 w-4" />
-                  </button>
-                  </AppTooltip>
-                  <!-- VPN Exit Routing Button (only for overlay_clients interfaces) -->
-                  <button
-                    v-if="isOverlayClient(client)"
-                    @click="openRoutingConfig(client)"
-                    class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                    title="Configure VPN Exit Routing"
-                  >
-                    <GlobeAltIcon class="h-4 w-4" />
-                  </button>
-                  <AppTooltip text="Edit client">
-                  <button
-                    @click="openEditModal(client)"
-                    class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                   
-                  >
-                    <PencilIcon class="h-4 w-4" />
-                  </button>
-                  </AppTooltip>
-                  <AppTooltip text="Delete client">
-                  <button
-                    @click="openDeleteModal(client)"
-                    class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                   
-                  >
-                    <TrashIcon class="h-4 w-4" />
-                  </button>
-                  </AppTooltip>
+                <td>
+                  <div class="if-acts">
+                    <!-- Regenerate Certificate Button (only if no certificate) -->
+                    <AppTooltip text="Generate Certificate">
+                      <button
+                        v-if="!client.can_download_config && !client.certificate_revoked"
+                        @click="regenerateCertificate(client)"
+                        :disabled="regeneratingCert"
+                        class="disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <KeyIcon class="h-5 w-5" />
+                      </button>
+                    </AppTooltip>
+                    <!-- View Config Button -->
+                    <AppTooltip text="View config">
+                      <button
+                        v-if="client.can_download_config"
+                        @click="viewConfig(client)"
+                        :disabled="client.certificate_revoked"
+                        class="disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <EyeIcon class="h-5 w-5" />
+                      </button>
+                    </AppTooltip>
+                    <!-- Download Config Button -->
+                    <AppTooltip text="Download config">
+                      <button
+                        @click="downloadConfig(client)"
+                        :disabled="client.certificate_revoked || !client.can_download_config"
+                        class="disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <ArrowDownTrayIcon class="h-5 w-5" />
+                      </button>
+                    </AppTooltip>
+                    <!-- VPN Exit Routing Button (only for overlay_clients interfaces) -->
+                    <AppTooltip text="Configure VPN Exit Routing">
+                      <button
+                        v-if="isOverlayClient(client)"
+                        @click="openRoutingConfig(client)"
+                      >
+                        <GlobeAltIcon class="h-5 w-5" />
+                      </button>
+                    </AppTooltip>
+                    <AppTooltip text="Edit client">
+                      <button @click="openEditModal(client)">
+                        <PencilIcon class="h-5 w-5" />
+                      </button>
+                    </AppTooltip>
+                    <AppTooltip text="Delete client">
+                      <button class="del" @click="openDeleteModal(client)">
+                        <TrashIcon class="h-5 w-5" />
+                      </button>
+                    </AppTooltip>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -606,161 +496,129 @@
         </div>
 
         <!-- Bottom Pagination Info -->
-        <div v-if="sortedClients.length > 0" class="px-6 py-4 border-t border-border">
-          <div class="flex items-center justify-between">
-            <span class="text-sm text-text-secondary">
-              Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedClients.length) }} of {{ sortedClients.length }} client(s)
-            </span>
-          </div>
+        <div v-if="sortedClients.length > 0" class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+          <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+            Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedClients.length) }} of {{ sortedClients.length }} client(s)
+          </p>
         </div>
       </div>
 
       <!-- Card View -->
       <div v-else-if="clientsView === 'cards' && clients.length > 0" class="pb-12">
-        <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          <li
+        <div class="if-cards">
+          <div
             v-for="client in sortedClients"
             :key="client.id"
-            class="col-span-1 flex flex-col divide-y divide-border rounded-lg bg-surface text-center shadow-lg border border-border hover:shadow-xl hover:scale-[1.02] transition-all duration-300"
+            class="if-card"
           >
-            <div class="flex flex-1 flex-col p-6">
+            <div class="flex flex-1 flex-col w-full items-center">
               <!-- Avatar -->
-              <div class="mx-auto flex-shrink-0">
+              <div class="if-ring" style="background:rgba(234,126,32,.14)">
                 <PeerAvatar :peer-type="client.client_type || 'other'" size="xl" />
               </div>
 
               <!-- Client Name -->
-              <h3 class="mt-6 text-sm font-semibold text-text">{{ client.client_name }}</h3>
+              <div class="nm">{{ client.client_name }}</div>
 
-              <dl class="mt-1 flex grow flex-col justify-between">
-                <!-- Client Type -->
-                <dt class="sr-only">Client Type</dt>
-                <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
-                  <span>{{ getClientTypeLabel(client.client_type) }}</span>
-                </dd>
+              <!-- Interface / CN -->
+              <div class="agent">
+                <GlobeAltIcon class="h-3 w-3" />
+                {{ getInterfaceName(client.interface_id) }}
+              </div>
 
-                <!-- Interface -->
-                <dt class="sr-only">Interface</dt>
-                <dd class="mt-3 text-xs text-text-secondary flex items-center justify-center space-x-1">
-                  <GlobeAltIcon class="h-3 w-3" />
-                  <span>{{ getInterfaceName(client.interface_id) }}</span>
-                </dd>
+              <!-- Protocol / Client Type Tag -->
+              <span class="ptag" style="color:#EA7E20;background:rgba(234,126,32,.14)">
+                {{ getClientTypeLabel(client.client_type) }}
+              </span>
 
-                <!-- IP Address -->
-                <dt class="sr-only">IP Address</dt>
-                <dd class="mt-3 text-xs text-text-secondary font-mono">
-                  {{ client.assigned_ip || client.virtual_address || 'No IP' }}
-                </dd>
+              <!-- IP Address -->
+              <div class="agent" style="margin-top:10px">
+                {{ client.assigned_ip || client.virtual_address || 'No IP' }}
+              </div>
 
-                <!-- Status -->
-                <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
-                  <span :class="getStatusBadge(client.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                    {{ client.is_connected ? 'Connected' : 'Disconnected' }}
-                  </span>
-                  <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-error-50 text-error-700 ring-1 ring-inset ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30">
-                    Revoked
-                  </span>
+              <!-- Status -->
+              <div class="stat">
+                <span :class="client.is_connected ? 'a' : ''">{{ client.is_connected ? 'Connected' : 'Disconnected' }}</span>
+                <span v-if="client.certificate_revoked" class="pill err">Revoked</span>
+                <span
+                  v-if="client.mtu_warning"
+                  :title="`MTU ${client.mtu_warning.interface_mtu} > recommended ${client.mtu_warning.recommended_mtu}`"
+                  class="pill warn cursor-help"
+                >
+                  <ExclamationTriangleIcon class="h-3 w-3" />
+                  MTU
+                </span>
+              </div>
+
+              <!-- Endpoint with Flag -->
+              <div class="agent" style="margin-top:12px">
+                <template v-if="client.real_address && geolocationAvailable && getGeoData(client.real_address)">
                   <span
-                    v-if="client.mtu_warning"
-                    :title="`MTU ${client.mtu_warning.interface_mtu} > recommended ${client.mtu_warning.recommended_mtu}`"
-                    class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
+                    class="cursor-pointer"
+                    @mouseenter="showTooltip($event, client.real_address)"
+                    @mouseleave="hideTooltip"
                   >
-                    <ExclamationTriangleIcon class="h-3 w-3" />
-                    MTU
+                    <FlagIcon
+                      :country-code="getGeoData(client.real_address)?.country_code"
+                      :show-tooltip="false"
+                      size="md"
+                    />
                   </span>
-                </dd>
-
-                <!-- Endpoint with Flag -->
-                <dd class="mt-3 text-xs text-text-secondary">
-                  <div
-                    v-if="client.real_address && geolocationAvailable && getGeoData(client.real_address)"
-                    class="flex items-center justify-center space-x-2"
-                  >
-                    <span
-                      class="cursor-pointer"
-                      @mouseenter="showTooltip($event, client.real_address)"
-                      @mouseleave="hideTooltip"
-                    >
-                      <FlagIcon
-                        :country-code="getGeoData(client.real_address)?.country_code"
-                        :show-tooltip="false"
-                        size="md"
-                      />
-                    </span>
-                    <code class="font-mono" :title="client.real_address">{{ truncateEndpoint(client.real_address) }}</code>
-                  </div>
-                  <div v-else-if="client.real_address" class="font-mono" :title="client.real_address">{{ truncateEndpoint(client.real_address) }}</div>
-                  <div v-else class="text-text-secondary">No endpoint</div>
-                </dd>
-              </dl>
+                  <code :title="client.real_address">{{ truncateEndpoint(client.real_address) }}</code>
+                </template>
+                <code v-else-if="client.real_address" :title="client.real_address">{{ truncateEndpoint(client.real_address) }}</code>
+                <span v-else>No endpoint</span>
+              </div>
             </div>
 
             <!-- Card Actions -->
-            <div>
-              <div class="-mt-px flex divide-x divide-border">
-                <!-- Download Config -->
-                <div class="flex w-0 flex-1">
-                  <AppTooltip text="Download Config">
-                  <button
-                    type="button"
-                    @click="downloadConfig(client)"
-                    :disabled="client.certificate_revoked || !client.can_download_config"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                   
-                  >
-                    <ArrowDownTrayIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
-                  </AppTooltip>
-                </div>
+            <div class="if-acts" style="margin-top:14px;width:100%;justify-content:center">
+              <!-- Download Config -->
+              <AppTooltip text="Download Config">
+                <button
+                  type="button"
+                  @click="downloadConfig(client)"
+                  :disabled="client.certificate_revoked || !client.can_download_config"
+                  class="disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <ArrowDownTrayIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </AppTooltip>
 
-                <!-- VPN Exit Routing (only for overlay_clients interfaces) -->
-                <div v-if="isOverlayClient(client)" class="-ml-px flex w-0 flex-1">
-                  <AppTooltip text="VPN Exit Routing">
-                  <button
-                    type="button"
-                    @click="openRoutingConfig(client)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
-                   
-                  >
-                    <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
-                  </AppTooltip>
-                </div>
+              <!-- VPN Exit Routing (only for overlay_clients interfaces) -->
+              <AppTooltip text="VPN Exit Routing">
+                <button
+                  v-if="isOverlayClient(client)"
+                  type="button"
+                  @click="openRoutingConfig(client)"
+                >
+                  <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </AppTooltip>
 
-                <!-- Edit Client -->
-                <div class="-ml-px flex w-0 flex-1">
-                  <AppTooltip text="Edit Client">
-                  <button
-                    type="button"
-                    @click="openEditModal(client)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
-                   
-                  >
-                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
-                  </AppTooltip>
-                </div>
+              <!-- Edit Client -->
+              <AppTooltip text="Edit Client">
+                <button
+                  type="button"
+                  @click="openEditModal(client)"
+                >
+                  <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </AppTooltip>
 
-                <!-- Delete Client -->
-                <div class="-ml-px flex w-0 flex-1">
-                  <AppTooltip text="Delete Client">
-                  <button
-                    type="button"
-                    @click="openDeleteModal(client)"
-                    :class="[
-                      'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors',
-                      isOverlayClient(client) ? '' : 'rounded-br-lg'
-                    ]"
-                   
-                  >
-                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
-                  </button>
-                  </AppTooltip>
-                </div>
-              </div>
+              <!-- Delete Client -->
+              <AppTooltip text="Delete Client">
+                <button
+                  type="button"
+                  class="del"
+                  @click="openDeleteModal(client)"
+                >
+                  <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </AppTooltip>
             </div>
-          </li>
-        </ul>
+          </div>
+        </div>
       </div>
 
       </div>
@@ -768,207 +626,160 @@
 
       <!-- Exit Points Tab Content -->
       <div v-if="activeTab === 'exit-points'">
-        <!-- Exit Points Stats (matching WireGuard style) -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <!-- Exit Points Stats -->
+        <div class="if-kpis">
           <!-- Total Exit Points -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider flex items-center gap-2">
-                    Total Exit Points
-                    <span v-if="exitPointSearch" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400">
-                      Filtered
-                    </span>
-                  </p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                    {{ exitPointStats.total }}
-                    <span v-if="exitPointSearch" class="text-lg text-text-tertiary">/ {{ exitPoints.length }}</span>
-                  </p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Total Exit Points
+                <span v-if="exitPointSearch" style="color:var(--warn-fg)">(Filtered)</span>
+              </span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <GlobeAltIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
-              <p class="text-xs text-text-secondary truncate">{{ exitPointSearch ? 'Matching filter criteria' : 'OpenVPN overlay exit points' }}</p>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">
+              {{ exitPointStats.total }}
+              <span v-if="exitPointSearch" style="font-size:20px;color:var(--fg-4)">/ {{ exitPoints.length }}</span>
+            </div>
+            <div class="d">{{ exitPointSearch ? 'Matching filter criteria' : 'OpenVPN overlay exit points' }}</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
           </div>
 
-          <!-- Connected / Healthy (like WireGuard) -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected / Healthy</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                    {{ exitPointStats.active }}<span class="text-2xl text-text-tertiary mx-1">/</span><span class="text-3xl text-primary-600 dark:text-primary-400">{{ exitPointStats.healthy }}</span>
-                  </p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
+          <!-- Connected / Healthy -->
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Connected / Healthy</span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <CheckCircleIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
-              <p class="text-xs text-text-secondary truncate">Active and healthy exit points</p>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">
+              {{ exitPointStats.active }}<span style="font-size:24px;color:var(--fg-4);margin:0 4px">/</span><span style="color:var(--teal)">{{ exitPointStats.healthy }}</span>
+            </div>
+            <div class="d">Active and healthy exit points</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--ok-fg),transparent)"></div>
           </div>
 
           <!-- Countries -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Countries</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <MapPinIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Countries</span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <MapPinIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
-              <p class="text-xs text-text-secondary truncate">Geographic coverage</p>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">{{ exitPointStats.countries }}</div>
+            <div class="d">Geographic coverage</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
           </div>
         </div>
 
-        <!-- View Toggle and Search for Exit Points (matching WireGuard) -->
-        <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div class="flex items-center space-x-2 flex-wrap gap-2">
-            <!-- View Toggle -->
-            <nav class="flex space-x-1" aria-label="View toggle">
-              <AppTooltip text="Table View">
-              <button
-                @click="exitPointsView = 'table'"
-                :class="[
-                  exitPointsView === 'table'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-               
-              >
-                <TableCellsIcon class="h-5 w-5" />
+        <!-- Toolbar -->
+        <div class="if-tools">
+          <!-- View Toggle -->
+          <div class="if-vtog">
+            <AppTooltip text="Table View">
+              <button @click="exitPointsView = 'table'" :class="exitPointsView === 'table' ? 'on' : ''">
+                <TableCellsIcon />
               </button>
-              </AppTooltip>
-              <AppTooltip text="Card View">
-              <button
-                @click="exitPointsView = 'cards'"
-                :class="[
-                  exitPointsView === 'cards'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-               
-              >
-                <Squares2X2Icon class="h-5 w-5" />
+            </AppTooltip>
+            <AppTooltip text="Card View">
+              <button @click="exitPointsView = 'cards'" :class="exitPointsView === 'cards' ? 'on' : ''">
+                <Squares2X2Icon />
               </button>
-              </AppTooltip>
-              <AppTooltip text="History View">
-              <button
-                @click="exitPointsView = 'history'; loadExitPointHistory()"
-                :class="[
-                  exitPointsView === 'history'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-               
-              >
-                <ClockIcon class="h-5 w-5" />
+            </AppTooltip>
+            <AppTooltip text="History View">
+              <button @click="exitPointsView = 'history'; loadExitPointHistory()" :class="exitPointsView === 'history' ? 'on' : ''">
+                <ClockIcon />
               </button>
-              </AppTooltip>
-            </nav>
-
-            <!-- Status Filter -->
-            <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
-                {{ exitPointStatusFilter !== 'all' ? exitPointStatusFilter.charAt(0).toUpperCase() + exitPointStatusFilter.slice(1) : 'All Status' }}
-                <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
-                  <div class="py-1">
-                    <MenuItem v-slot="{ active }">
-                      <button @click="exitPointStatusFilter = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                        All Status
-                      </button>
-                    </MenuItem>
-                    <MenuItem v-slot="{ active }">
-                      <button @click="exitPointStatusFilter = 'active'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                        Active
-                      </button>
-                    </MenuItem>
-                    <MenuItem v-slot="{ active }">
-                      <button @click="exitPointStatusFilter = 'inactive'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <XCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                        Inactive
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-
-            <!-- Refresh -->
-            <button
-              @click="loadExitPoints"
-              :disabled="loadingExitPoints"
-              class="inline-flex items-center px-3 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
-            >
-              <ArrowPathIcon :class="['h-4 w-4 mr-2', loadingExitPoints && 'animate-spin']" />
-              Refresh
-            </button>
+            </AppTooltip>
           </div>
 
           <!-- Search -->
-          <div class="relative">
-            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
+          <div class="if-search">
+            <MagnifyingGlassIcon />
             <input
               v-model="exitPointSearch"
               type="text"
               placeholder="Search exit points..."
-              class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
             />
           </div>
+
+          <!-- Status Filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="if-sel">
+              {{ exitPointStatusFilter !== 'all' ? exitPointStatusFilter.charAt(0).toUpperCase() + exitPointStatusFilter.slice(1) : 'All Status' }}
+              <ChevronDownIcon aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="exitPointStatusFilter = 'all'" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-[var(--teal)]' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      All Status
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="exitPointStatusFilter = 'active'" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-[var(--teal)]' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      Active
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="exitPointStatusFilter = 'inactive'" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <XCircleIcon :class="[active ? 'text-[var(--teal)]' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      Inactive
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <!-- Refresh -->
+          <button
+            @click="loadExitPoints"
+            :disabled="loadingExitPoints"
+            class="btn btn-ghost btn-sm"
+          >
+            <ArrowPathIcon :class="['h-4 w-4', loadingExitPoints && 'animate-spin']" />
+            Refresh
+          </button>
         </div>
 
         <!-- Exit Points Loading -->
-        <div v-if="loadingExitPoints" class="card p-12 text-center">
-          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-warning-600 border-r-transparent"></div>
-          <p class="mt-4 text-sm text-text-secondary">Loading exit points...</p>
+        <div v-if="loadingExitPoints" class="pb-12">
+          <div class="panel" style="margin:0">
+            <div class="empty">
+              <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+              <p class="mt-4 text-sm text-text-secondary">Loading exit points...</p>
+            </div>
+          </div>
         </div>
 
         <!-- Exit Points Empty State -->
-        <div v-else-if="exitPoints.length === 0" class="card p-12 text-center">
-          <GlobeAltIcon class="mx-auto h-12 w-12 text-text-secondary" />
-          <h3 class="mt-2 text-sm font-medium text-text">No exit points configured</h3>
-          <p class="mt-1 text-sm text-text-secondary">Configure overlay exit points in the Overlay Configuration settings.</p>
+        <div v-else-if="exitPoints.length === 0" class="pb-12">
+          <div class="panel" style="margin:0">
+            <div class="empty">
+              <div class="ic"><GlobeAltIcon /></div>
+              <h3>No exit points configured</h3>
+              <p>Configure overlay exit points in the Overlay Configuration settings.</p>
+            </div>
+          </div>
         </div>
 
-        <!-- Exit Points Table View (matching WireGuard) -->
-        <div v-else-if="exitPointsView === 'table'" class="mt-8 pb-12">
-          <div class="card">
-            <div class="p-6 border-b border-border">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h3 class="text-lg font-semibold text-text">OpenVPN Exit Points</h3>
-                  <p class="mt-1 text-sm text-text-secondary">{{ sortedExitPoints.length }} exit point(s) total</p>
-                </div>
-              </div>
+        <!-- Exit Points Table View -->
+        <div v-else-if="exitPointsView === 'table'" class="pb-12">
+          <div class="if-table panel" style="margin:0">
+            <div class="ph">
+              <span class="hl"><span class="gi"><GlobeAltIcon /></span> OpenVPN Exit Points</span>
+              <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ sortedExitPoints.length }} exit point(s) total</span>
             </div>
             <div class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-border">
-                <thead class="bg-surface-secondary">
+              <table class="tbl">
+                <thead>
                   <tr>
                     <!-- Checkbox Column for Multi-Select -->
                     <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
@@ -980,66 +791,62 @@
                         @change="selectedExitPoints.length === sortedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
                       />
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('exit_name')" class="group inline-flex">
+                    <th>
+                      <button @click="sortExitPointsBy('exit_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Exit Point
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'exit_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'exit_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        <span class="ml-1 flex-none">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'exit_name' && exitPointSortOrder === 'desc'" class="h-4 w-4" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'exit_name' && exitPointSortOrder === 'asc'" class="h-4 w-4" />
+                          <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('interface_name')" class="group inline-flex">
+                    <th>
+                      <button @click="sortExitPointsBy('interface_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Interface
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        <span class="ml-1 flex-none">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'desc'" class="h-4 w-4" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'asc'" class="h-4 w-4" />
+                          <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      Endpoint
-                    </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('is_active')" class="group inline-flex">
+                    <th>Endpoint</th>
+                    <th>
+                      <button @click="sortExitPointsBy('is_active')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Status
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'is_active' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'is_active' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        <span class="ml-1 flex-none">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'is_active' && exitPointSortOrder === 'desc'" class="h-4 w-4" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'is_active' && exitPointSortOrder === 'asc'" class="h-4 w-4" />
+                          <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-2 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('health_status')" class="group inline-flex justify-center w-full">
+                    <th style="text-align:center">
+                      <button @click="sortExitPointsBy('health_status')" class="group inline-flex items-center justify-center w-full" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Health
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        <span class="ml-1 flex-none">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'desc'" class="h-4 w-4" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'asc'" class="h-4 w-4" />
+                          <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('latency_ms')" class="group inline-flex">
+                    <th>
+                      <button @click="sortExitPointsBy('latency_ms')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Latency
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        <span class="ml-1 flex-none">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'desc'" class="h-4 w-4" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'asc'" class="h-4 w-4" />
+                          <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      Actions
-                    </th>
+                    <th style="text-align:right">Actions</th>
                   </tr>
                 </thead>
                 <tbody class="bg-surface divide-y divide-border">
-                  <tr v-for="exit in paginatedExitPoints" :key="exit.id" class="hover:bg-surface-hover transition-colors">
+                  <tr v-for="exit in paginatedExitPoints" :key="exit.id" class="hover:bg-surface-secondary transition-colors">
                     <!-- Checkbox Cell for Multi-Select -->
                     <td class="relative px-7 sm:w-12 sm:px-6">
                       <input
@@ -1050,20 +857,23 @@
                       />
                     </td>
                     <!-- Exit Point Name -->
-                    <td class="px-2 py-2 whitespace-nowrap">
-                      <div class="flex items-center space-x-3">
-                        <div class="w-10 h-10 bg-warning-100 dark:bg-warning-900/30 rounded-full flex items-center justify-center">
-                          <GlobeAltIcon class="h-5 w-5 text-warning-600 dark:text-warning-400" />
+                    <td>
+                      <div class="if-name">
+                        <span class="pround" style="width:34px;height:34px;background:rgba(234,126,32,.14)">
+                          <ProtocolLogo protocol="openvpn" size="md" />
+                        </span>
+                        <div class="if-nmeta">
+                          <b>{{ exit.exit_name }}</b>
                         </div>
-                        <div class="text-sm font-medium text-text">{{ exit.exit_name }}</div>
                       </div>
                     </td>
                     <!-- Interface -->
-                    <td class="px-2 py-2 whitespace-nowrap">
-                      <div class="text-sm text-text">{{ exit.interface_name || 'N/A' }}</div>
+                    <td>
+                      <div v-if="exit.interface_name" class="ip">{{ exit.interface_name }}</div>
+                      <div v-else style="color:var(--fg-4)">N/A</div>
                     </td>
                     <!-- Endpoint (Flag + IP:port with tooltip) -->
-                    <td class="px-4 py-4 whitespace-nowrap">
+                    <td>
                       <div
                         class="flex items-center space-x-1.5 cursor-pointer rounded-md px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-tertiary"
                         @mouseenter="showExitTooltip($event, exit)"
@@ -1075,24 +885,18 @@
                           :show-tooltip="false"
                           size="md"
                         />
-                        <code class="text-xs font-mono text-text">{{ exit.server_hostname || exit.server_ip }}:{{ exit.port || 1194 }}</code>
+                        <span class="ip">{{ exit.server_hostname || exit.server_ip }}:{{ exit.port || 1194 }}</span>
                       </div>
                     </td>
                     <!-- Status -->
-                    <td class="px-2 py-2 whitespace-nowrap">
-                      <div class="flex items-center gap-2">
-                        <span :class="[
-                          exit.is_active
-                            ? 'bg-success-50 dark:bg-success-900/30 text-success-700 dark:text-success-300 ring-success-600/20'
-                            : 'bg-surface-tertiary text-text-secondary ring-border',
-                          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
-                        ]">
-                          {{ exit.is_active ? 'Active' : 'Inactive' }}
-                        </span>
-                      </div>
+                    <td>
+                      <span class="pill" :class="exit.is_active ? 'on' : 'off'">
+                        <span class="pdot"></span>
+                        {{ exit.is_active ? 'Active' : 'Inactive' }}
+                      </span>
                     </td>
                     <!-- Health Status -->
-                    <td class="px-2 py-4 whitespace-nowrap">
+                    <td>
                       <div class="flex items-center justify-center" :title="exit.health_status || 'unknown'">
                         <CheckCircleIcon v-if="exit.is_active && exit.health_status === 'healthy'" class="h-4 w-4 text-success-600 dark:text-success-400" />
                         <ExclamationTriangleIcon v-else-if="exit.is_active && exit.health_status === 'degraded'" class="h-4 w-4 text-warning-600 dark:text-warning-400" />
@@ -1101,42 +905,36 @@
                       </div>
                     </td>
                     <!-- Latency -->
-                    <td class="px-2 py-4 whitespace-nowrap">
-                      <span v-if="exit.is_active && exit.health_status === 'healthy' && exit.latency_ms != null && exit.latency_ms > 0" :class="getLatencyClass(exit.latency_ms)" class="text-sm">
+                    <td>
+                      <span v-if="exit.is_active && exit.health_status === 'healthy' && exit.latency_ms != null && exit.latency_ms > 0" :class="getLatencyClass(exit.latency_ms)">
                         {{ exit.latency_ms.toFixed ? exit.latency_ms.toFixed(0) : exit.latency_ms }} ms
                       </span>
-                      <span v-else class="text-sm text-text-tertiary">-</span>
+                      <span v-else style="color:var(--fg-3)">-</span>
                     </td>
                     <!-- Actions -->
-                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
-                      <AppTooltip text="Edit Exit Point">
-                      <button
-                        @click="editExitPoint(exit)"
-                        class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
-                       
-                      >
-                        <PencilIcon class="h-4 w-4" />
-                      </button>
-                      </AppTooltip>
-                      <AppTooltip text="Delete Exit Point">
-                      <button
-                        @click="deleteExitPoint(exit)"
-                        class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                       
-                      >
-                        <TrashIcon class="h-4 w-4" />
-                      </button>
-                      </AppTooltip>
+                    <td>
+                      <div class="if-acts">
+                        <AppTooltip text="Edit Exit Point">
+                          <button type="button" @click="editExitPoint(exit)">
+                            <PencilIcon class="h-5 w-5" />
+                          </button>
+                        </AppTooltip>
+                        <AppTooltip text="Delete Exit Point">
+                          <button type="button" class="del" @click="deleteExitPoint(exit)">
+                            <TrashIcon class="h-5 w-5" />
+                          </button>
+                        </AppTooltip>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-              <p class="text-sm text-text-secondary">Showing {{ exitPointShowingFrom }} to {{ exitPointShowingTo }} of {{ sortedExitPoints.length }} exit point(s)</p>
-              <div v-if="exitPointTotalPages > 1" class="flex items-center space-x-2">
-                <button @click="exitPointPage--" :disabled="exitPointPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
-                <button @click="exitPointPage++" :disabled="exitPointPage >= exitPointTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+            <div class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+              <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">Showing {{ exitPointShowingFrom }} to {{ exitPointShowingTo }} of {{ sortedExitPoints.length }} exit point(s)</p>
+              <div v-if="exitPointTotalPages > 1" class="flex items-center" style="gap:10px">
+                <button @click="exitPointPage--" :disabled="exitPointPage <= 1" class="btn btn-ghost btn-sm" :class="{ 'opacity-40 cursor-not-allowed': exitPointPage <= 1 }">Previous</button>
+                <button @click="exitPointPage++" :disabled="exitPointPage >= exitPointTotalPages" class="btn btn-ghost btn-sm" :class="{ 'opacity-40 cursor-not-allowed': exitPointPage >= exitPointTotalPages }">Next</button>
               </div>
             </div>
           </div>
@@ -1269,95 +1067,77 @@
           </TransitionRoot>
         </div>
 
-        <!-- Exit Points Card View (matching WireGuard) -->
-        <div v-else-if="exitPointsView === 'cards'" class="mt-8 pb-12">
-          <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            <li
+        <!-- Exit Points Card View -->
+        <div v-else-if="exitPointsView === 'cards'" class="pb-12">
+          <div class="if-cards">
+            <div
               v-for="exit in sortedExitPoints"
               :key="exit.id"
-              class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
+              class="if-card"
             >
-              <div class="flex flex-1 flex-col p-6">
-                <!-- Icon with tooltip -->
+              <div class="flex flex-1 flex-col w-full items-center">
+                <!-- Protocol roundel -->
+                <div class="if-ring" style="background:rgba(234,126,32,.14)">
+                  <ProtocolLogo protocol="openvpn" size="lg" />
+                </div>
+
+                <!-- Exit Name -->
+                <div class="nm">{{ exit.exit_name }}</div>
+
+                <!-- Provider -->
+                <div class="agent">
+                  <GlobeAltIcon class="h-3 w-3" />
+                  {{ exit.provider_name || 'Unknown Provider' }}
+                </div>
+
+                <!-- Server -->
+                <div class="agent" style="margin-top:6px">{{ exit.server_hostname }}:{{ exit.port }}</div>
+
+                <!-- Protocol Tag -->
+                <span class="ptag" style="color:#EA7E20;background:rgba(234,126,32,.14)">OpenVPN</span>
+
+                <!-- Status -->
+                <div class="stat">
+                  <span class="pill" :class="exit.is_active ? 'on' : 'off'">
+                    <span class="pdot"></span>
+                    {{ exit.is_active ? 'Active' : 'Inactive' }}
+                  </span>
+                </div>
+
+                <!-- Location with Flag -->
                 <div
-                  class="mx-auto w-16 h-16 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center mb-3 cursor-pointer"
+                  v-if="exit.country_code"
+                  class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-surface-tertiary"
+                  style="margin-top:12px;font-size:12px;color:var(--fg-3);font-family:var(--mono)"
                   @mouseenter="showExitTooltip($event, exit)"
                   @mouseleave="hideTooltip"
                 >
-                  <FlagIcon :country-code="exit.country_code" size="lg" :show-tooltip="false" />
+                  <FlagIcon :country-code="exit.country_code" size="md" :show-tooltip="false" />
+                  <span>{{ exit.health_status || 'unknown' }}</span>
                 </div>
-                <!-- Name and Provider -->
-                <h3 class="text-base font-semibold text-text">{{ exit.exit_name }}</h3>
-                <dl class="mt-1 flex flex-grow flex-col justify-between">
-                  <dt class="sr-only">Provider</dt>
-                  <dd class="text-sm text-text-secondary">{{ exit.provider_name || 'Unknown Provider' }}</dd>
-                  <dt class="sr-only">Server</dt>
-                  <dd class="mt-1 text-xs font-mono text-text-tertiary">{{ exit.server_hostname }}:{{ exit.port }}</dd>
-                  <dt class="sr-only">Status</dt>
-                  <dd class="mt-3">
-                    <span :class="[
-                      exit.is_active
-                        ? 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/30 dark:text-success-300'
-                        : 'bg-surface-tertiary text-text ring-border',
-                      'inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset'
-                    ]">
-                      {{ exit.is_active ? 'Active' : 'Inactive' }}
-                    </span>
-                  </dd>
-                </dl>
-                <!-- Health and Latency Row -->
-                <div class="mt-4 flex items-center justify-center space-x-4">
-                  <!-- Health Status -->
-                  <div class="flex items-center space-x-1">
-                    <span v-if="exit.is_active && exit.health_status === 'healthy'" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-success-100 dark:bg-success-900/30" title="Healthy">
-                      <CheckCircleIcon class="h-3 w-3 text-success-600 dark:text-success-400" />
-                    </span>
-                    <span v-else-if="exit.is_active && exit.health_status === 'degraded'" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-warning-100 dark:bg-warning-900/30" title="Degraded">
-                      <ExclamationTriangleIcon class="h-3 w-3 text-warning-600 dark:text-warning-400" />
-                    </span>
-                    <span v-else-if="exit.is_active && (exit.health_status === 'unhealthy' || exit.health_status === 'unreachable')" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-error-100 dark:bg-error-900/30" title="Unhealthy">
-                      <XCircleIcon class="h-3 w-3 text-error-600 dark:text-error-400" />
-                    </span>
-                    <span v-else class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-tertiary" title="Unknown">
-                      <MinusCircleIcon class="h-3 w-3 text-text-tertiary" />
-                    </span>
-                    <span class="text-xs text-text-secondary">{{ exit.health_status || 'unknown' }}</span>
-                  </div>
-                  <!-- Latency -->
-                  <div class="flex items-center space-x-1">
-                    <ClockIcon class="h-4 w-4 text-text-tertiary" />
-                    <span v-if="exit.is_active && exit.health_status === 'healthy' && exit.latency_ms != null && exit.latency_ms > 0" :class="getLatencyClass(exit.latency_ms)" class="text-xs font-medium tabular-nums">
-                      {{ exit.latency_ms.toFixed ? exit.latency_ms.toFixed(0) : exit.latency_ms }} ms
-                    </span>
-                    <span v-else class="text-xs text-text-tertiary">-</span>
-                  </div>
+                <div v-else style="margin-top:12px;font-size:11px;color:var(--fg-4);font-family:var(--mono)">No location</div>
+
+                <!-- Latency -->
+                <div v-if="exit.is_active && exit.health_status === 'healthy' && exit.latency_ms != null && exit.latency_ms > 0" style="margin-top:10px">
+                  <span :class="getLatencyClass(exit.latency_ms)">{{ exit.latency_ms.toFixed ? exit.latency_ms.toFixed(0) : exit.latency_ms }} ms latency</span>
                 </div>
               </div>
-              <!-- Actions (matching WireGuard: Edit and Delete only) -->
-              <div>
-                <div class="-mt-px flex divide-x divide-border/20">
-                  <div class="flex w-0 flex-1">
-                    <button
-                      @click="editExitPoint(exit)"
-                      class="relative -mr-px inline-flex w-0 flex-1 items-center justify-center gap-x-3 rounded-bl-lg border border-transparent py-4 text-sm font-semibold text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/20"
-                    >
-                      <PencilIcon class="h-5 w-5" />
-                      Edit
-                    </button>
-                  </div>
-                  <div class="-ml-px flex w-0 flex-1">
-                    <button
-                      @click="deleteExitPoint(exit)"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center gap-x-3 rounded-br-lg border border-transparent py-4 text-sm font-semibold text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20"
-                    >
-                      <TrashIcon class="h-5 w-5" />
-                      Delete
-                    </button>
-                  </div>
-                </div>
+
+              <!-- Card Actions -->
+              <div class="if-acts" style="margin-top:14px;width:100%;justify-content:center">
+                <AppTooltip text="Edit Exit Point">
+                  <button type="button" @click="editExitPoint(exit)">
+                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Delete Exit Point">
+                  <button type="button" class="del" @click="deleteExitPoint(exit)">
+                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
               </div>
-            </li>
-          </ul>
+            </div>
+          </div>
         </div>
 
         <!-- Exit Points History View (matching WireGuard table format exactly) -->
@@ -1376,34 +1156,34 @@
 
             <!-- Event Type Filter Dropdown -->
             <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+              <MenuButton class="if-sel">
                 {{ historyFilters.eventType ? historyEventTypeLabels[historyFilters.eventType] : 'All Events' }}
-                <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+                <ChevronDownIcon aria-hidden="true" />
               </MenuButton>
               <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                 <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
                   <div class="py-1">
                     <MenuItem v-slot="{ active }">
-                      <button @click="historyFilters.eventType = ''; loadExitPointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <ClockIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      <button @click="historyFilters.eventType = ''; loadExitPointHistory()" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <ClockIcon :class="[active ? 'text-[var(--teal)]' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                         All Events
                       </button>
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
-                      <button @click="historyFilters.eventType = 'health_change'; loadExitPointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <HeartIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      <button @click="historyFilters.eventType = 'health_change'; loadExitPointHistory()" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <HeartIcon :class="[active ? 'text-[var(--teal)]' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                         Health Changes
                       </button>
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
-                      <button @click="historyFilters.eventType = 'client_assignment'; loadExitPointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <UserGroupIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      <button @click="historyFilters.eventType = 'client_assignment'; loadExitPointHistory()" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <UserGroupIcon :class="[active ? 'text-[var(--teal)]' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                         Client Assignments
                       </button>
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
-                      <button @click="historyFilters.eventType = 'client_reroute'; loadExitPointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <ArrowPathRoundedSquareIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      <button @click="historyFilters.eventType = 'client_reroute'; loadExitPointHistory()" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <ArrowPathRoundedSquareIcon :class="[active ? 'text-[var(--teal)]' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                         Client Reroutes
                       </button>
                     </MenuItem>
@@ -1413,17 +1193,13 @@
             </Menu>
 
             <!-- Time Range Filter -->
-            <div class="flex rounded-lg bg-surface-tertiary p-1">
+            <div class="if-vtog">
               <button
                 v-for="range in historyTimeRanges"
                 :key="range.value"
                 @click="historyFilters.hours = range.value; loadExitPointHistory()"
-                :class="[
-                  'px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
-                  historyFilters.hours === range.value
-                    ? 'bg-surface text-text shadow-sm'
-                    : 'text-text-secondary hover:text-text'
-                ]"
+                :class="historyFilters.hours === range.value ? 'on' : ''"
+                style="width:auto;padding:0 16px;font-size:14px"
               >
                 {{ range.label }}
               </button>
@@ -1436,7 +1212,8 @@
             <button
               @click="loadExitPointHistory"
               :disabled="loadingHistory"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-50 cursor-not-allowed': loadingHistory }"
             >
               <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': loadingHistory }" />
               Refresh
@@ -1446,7 +1223,8 @@
             <button
               @click="exportHistoryToCSV"
               :disabled="exitPointHistory.length === 0"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-50 cursor-not-allowed': exitPointHistory.length === 0 }"
             >
               <ArrowDownTrayIcon class="h-4 w-4" />
               Export CSV
@@ -1454,25 +1232,23 @@
           </div>
 
           <!-- Stats Cards (clickable to filter) -->
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div class="if-kpis" style="grid-template-columns:repeat(3,1fr)">
             <!-- Health Changes Card -->
             <AppTooltip text="Exit-Point Status Changes (healthy/unhealthy/offline)">
             <button
               @click="filterHistoryByEventType('health_change')"
-              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-success-300 dark:hover:border-success-600 cursor-pointer group"
-              :class="{ 'ring-2 ring-success-500 border-success-500': historyFilters.eventType === 'health_change' }"
-             
+              class="if-kpi text-left cursor-pointer"
+              :style="historyFilters.eventType === 'health_change' ? 'border-color:var(--line-teal)' : ''"
             >
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <HeartIcon class="h-8 w-8 text-success-500 group-hover:scale-110 transition-transform" />
-                </div>
-                <div class="ml-4">
-                  <p class="text-sm font-medium text-text-secondary">Health Changes</p>
-                  <p class="text-2xl font-semibold text-text">{{ historyStats.healthChanges }}</p>
-                  <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
+              <div class="top">
+                <span class="l">Health Changes</span>
+                <div class="mk" style="background:rgba(0,205,171,.1)">
+                  <HeartIcon style="width:20px;height:20px;color:var(--teal)" />
                 </div>
               </div>
+              <div class="v">{{ historyStats.healthChanges }}</div>
+              <div class="d">Click to filter</div>
+              <div class="accent" style="background:linear-gradient(90deg,var(--ok-fg),transparent)"></div>
             </button>
             </AppTooltip>
 
@@ -1480,20 +1256,18 @@
             <AppTooltip text="Clients rerouted to different exit (when old exit became unhealthy)">
             <button
               @click="filterHistoryByEventType('client_reroute')"
-              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-info-300 dark:hover:border-primary-600 cursor-pointer group"
-              :class="{ 'ring-2 ring-primary-500 border-primary-500': historyFilters.eventType === 'client_reroute' }"
-             
+              class="if-kpi text-left cursor-pointer"
+              :style="historyFilters.eventType === 'client_reroute' ? 'border-color:var(--line-teal)' : ''"
             >
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <ArrowPathRoundedSquareIcon class="h-8 w-8 text-info-500 group-hover:scale-110 transition-transform" />
-                </div>
-                <div class="ml-4">
-                  <p class="text-sm font-medium text-text-secondary">Client Reroutes</p>
-                  <p class="text-2xl font-semibold text-text">{{ historyStats.reroutes }}</p>
-                  <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
+              <div class="top">
+                <span class="l">Client Reroutes</span>
+                <div class="mk" style="background:rgba(0,205,171,.1)">
+                  <ArrowPathRoundedSquareIcon style="width:20px;height:20px;color:var(--teal)" />
                 </div>
               </div>
+              <div class="v">{{ historyStats.reroutes }}</div>
+              <div class="d">Click to filter</div>
+              <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
             </button>
             </AppTooltip>
 
@@ -1501,78 +1275,72 @@
             <AppTooltip text="First-time client assignments to an exit point">
             <button
               @click="filterHistoryByEventType('client_assignment')"
-              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-secondary-300 dark:hover:border-secondary-600 cursor-pointer group"
-              :class="{ 'ring-2 ring-secondary-500 border-secondary-500': historyFilters.eventType === 'client_assignment' }"
-             
+              class="if-kpi text-left cursor-pointer"
+              :style="historyFilters.eventType === 'client_assignment' ? 'border-color:var(--line-teal)' : ''"
             >
-              <div class="flex items-center">
-                <div class="flex-shrink-0">
-                  <UserGroupIcon class="h-8 w-8 text-secondary-500 group-hover:scale-110 transition-transform" />
-                </div>
-                <div class="ml-4">
-                  <p class="text-sm font-medium text-text-secondary">Initial Assignments</p>
-                  <p class="text-2xl font-semibold text-text">{{ historyStats.assignments }}</p>
-                  <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
+              <div class="top">
+                <span class="l">Initial Assignments</span>
+                <div class="mk" style="background:rgba(0,205,171,.1)">
+                  <UserGroupIcon style="width:20px;height:20px;color:var(--teal)" />
                 </div>
               </div>
+              <div class="v">{{ historyStats.assignments }}</div>
+              <div class="d">Click to filter</div>
+              <div class="accent" style="background:linear-gradient(90deg,#6366F1,transparent)"></div>
             </button>
             </AppTooltip>
           </div>
 
           <!-- Loading State -->
-          <div v-if="loadingHistory" class="card p-12 text-center">
-            <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-            <p class="mt-2 text-sm text-text-secondary">Loading history...</p>
+          <div v-if="loadingHistory" class="pb-12">
+            <div class="panel" style="margin:0">
+              <div class="empty">
+                <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+                <p class="mt-2 text-sm text-text-secondary">Loading history...</p>
+              </div>
+            </div>
           </div>
 
-          <!-- History Table (matching WireGuard exactly) -->
-          <div v-else-if="exitPointHistory.length > 0" class="card">
-            <div class="p-6 border-b border-border">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h3 class="text-lg font-semibold text-text">History Entries</h3>
-                  <p class="mt-1 text-sm text-text-secondary">{{ exitPointHistory.length }} total entries</p>
-                </div>
-              </div>
+          <!-- History Table -->
+          <div v-else-if="exitPointHistory.length > 0" class="if-table panel" style="margin:0">
+            <div class="ph">
+              <span class="hl"><span class="gi"><ClockIcon /></span> History Entries</span>
+              <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ exitPointHistory.length }} total entries</span>
             </div>
 
             <div class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-border">
-                <thead class="bg-surface-secondary">
+              <table class="tbl">
+                <thead>
                   <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortHistoryBy('created_at')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
+                    <th>
+                      <button @click="sortHistoryBy('created_at')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Timestamp
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                          <ChevronDownIcon v-if="historySortColumn === 'created_at' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
-                          <ChevronUpIcon v-else-if="historySortColumn === 'created_at' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        <span class="ml-1 flex-none">
+                          <ChevronDownIcon v-if="historySortColumn === 'created_at' && historySortOrder === 'desc'" class="h-4 w-4" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'created_at' && historySortOrder === 'asc'" class="h-4 w-4" />
+                          <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortHistoryBy('event_type')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
+                    <th>
+                      <button @click="sortHistoryBy('event_type')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Event Type
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                          <ChevronDownIcon v-if="historySortColumn === 'event_type' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
-                          <ChevronUpIcon v-else-if="historySortColumn === 'event_type' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        <span class="ml-1 flex-none">
+                          <ChevronDownIcon v-if="historySortColumn === 'event_type' && historySortOrder === 'desc'" class="h-4 w-4" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'event_type' && historySortOrder === 'asc'" class="h-4 w-4" />
+                          <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      Summary
-                    </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      Trigger
-                    </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortHistoryBy('latency_ms')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
+                    <th>Summary</th>
+                    <th>Trigger</th>
+                    <th>
+                      <button @click="sortHistoryBy('latency_ms')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Latency
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                          <ChevronDownIcon v-if="historySortColumn === 'latency_ms' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
-                          <ChevronUpIcon v-else-if="historySortColumn === 'latency_ms' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        <span class="ml-1 flex-none">
+                          <ChevronDownIcon v-if="historySortColumn === 'latency_ms' && historySortOrder === 'desc'" class="h-4 w-4" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'latency_ms' && historySortOrder === 'asc'" class="h-4 w-4" />
+                          <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
@@ -1582,36 +1350,36 @@
                   <tr
                     v-for="entry in sortedHistoryData"
                     :key="entry.id"
-                    class="hover:bg-surface-hover transition-colors"
+                    class="hover:bg-surface-secondary transition-colors"
                   >
-                    <td class="px-2 py-2 whitespace-nowrap">
+                    <td>
                       <div class="flex flex-col">
-                        <span class="text-sm font-medium text-text">{{ formatHistoryDate(entry.created_at) }}</span>
-                        <span class="text-sm text-text-secondary">{{ formatHistoryTimeOnly(entry.created_at) }}</span>
+                        <span style="color:var(--fg);font-weight:500">{{ formatHistoryDate(entry.created_at) }}</span>
+                        <span class="ip">{{ formatHistoryTimeOnly(entry.created_at) }}</span>
                       </div>
                     </td>
-                    <td class="px-2 py-2 whitespace-nowrap">
+                    <td>
                       <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset" :class="getHealthChangeBadgeClass(entry)">
                         {{ formatHealthChangeLabel(entry) }}
                       </span>
                     </td>
-                    <td class="px-2 py-2 whitespace-nowrap">
+                    <td>
                       <div class="flex items-center space-x-2">
                         <FlagIcon v-if="entry.exit_country" :country-code="entry.exit_country" size="lg" :show-tooltip="true" />
                         <div class="flex flex-col">
-                          <span class="text-sm font-medium text-text">{{ entry.event_summary || formatEventSummary(entry) }}</span>
-                          <span v-if="entry.exit_endpoint" class="text-sm text-text-secondary">{{ entry.exit_endpoint }}</span>
+                          <span style="color:var(--fg);font-weight:500">{{ entry.event_summary || formatEventSummary(entry) }}</span>
+                          <span v-if="entry.exit_endpoint" class="ip">{{ entry.exit_endpoint }}</span>
                         </div>
                       </div>
                     </td>
-                    <td class="px-2 py-2 whitespace-nowrap">
+                    <td>
                       <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset" :class="getTriggerBadgeClass(entry.trigger_reason)">
                         {{ formatTrigger(entry.trigger_reason) }}
                       </span>
                     </td>
-                    <td class="px-2 py-2 whitespace-nowrap">
+                    <td>
                       <div v-if="entry.latency_ms && entry.latency_ms > 0" class="flex items-center gap-1.5">
-                        <span :class="getLatencyColorClass(entry.latency_ms)" class="text-sm font-mono">
+                        <span :class="getLatencyColorClass(entry.latency_ms)" class="font-mono">
                           {{ entry.latency_ms.toFixed(1) }} ms
                         </span>
                         <div class="w-16 h-1.5 bg-surface-tertiary rounded-full overflow-hidden">
@@ -1622,7 +1390,7 @@
                           ></div>
                         </div>
                       </div>
-                      <span v-else class="text-sm text-text-tertiary">-</span>
+                      <span v-else style="color:var(--fg-4)">-</span>
                     </td>
                   </tr>
                 </tbody>
@@ -1630,23 +1398,22 @@
             </div>
 
             <!-- Pagination -->
-            <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-              <div class="text-sm text-text-secondary">
+            <div class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+              <div style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
                 Showing {{ exitPointHistory.length }} entries
               </div>
             </div>
           </div>
 
           <!-- Empty State - No history entries -->
-          <div v-else class="card p-12 text-center">
-            <ClockIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-            <h3 class="mt-2 text-sm font-semibold text-text">No History Entries</h3>
-            <p class="mt-1 text-sm text-text-secondary">
-              No OpenVPN overlay exit point history entries found.
-            </p>
-            <p class="mt-2 text-xs text-text-tertiary">
-              History entries are recorded when exit points change status or health.
-            </p>
+          <div v-else class="pb-12">
+            <div class="panel" style="margin:0">
+              <div class="empty">
+                <div class="ic"><ClockIcon /></div>
+                <h3>No History Entries</h3>
+                <p>No OpenVPN overlay exit point history entries found. History entries are recorded when exit points change status or health.</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -2649,7 +2416,6 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  ArrowLeftIcon,
   ArrowPathIcon,
   ArrowDownTrayIcon,
   PencilIcon,
@@ -2689,6 +2455,7 @@ import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'
@@ -5002,6 +4769,15 @@ const getLatencyClass = (latencyMs) => {
   if (latencyMs < 100) return 'text-warning-600 dark:text-warning-400'
   if (latencyMs < 200) return 'text-warning-600 dark:text-warning-400'
   return 'text-error-600 dark:text-error-400'
+}
+
+// Console-design-system pill class for an exit point's combined active/health state.
+const exitPillClass = (exit) => {
+  if (!exit.is_active) return 'off'
+  if (exit.health_status === 'healthy') return 'on'
+  if (exit.health_status === 'degraded') return 'warn'
+  if (exit.health_status === 'unhealthy' || exit.health_status === 'unreachable') return 'err'
+  return 'off'
 }
 
 // Activate exit point (start OpenVPN tunnel)

@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
+        <div class="phead">
           <div class="flex items-center space-x-4">
             <router-link
               to="/vpn"
@@ -11,27 +11,15 @@
             >
               <ArrowLeftIcon class="h-5 w-5 text-text-secondary" />
             </router-link>
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-                <ShieldCheckIcon class="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <span class="ekg">// VPN CERTIFICATES</span>
-              <h1 class="text-2xl font-semibold text-text">
-                  VPN Certificates
-                </h1>
-                <p class="text-sm text-text-secondary">
-                  Unified PKI Management for OpenVPN and IPSec
-                </p>
-              </div>
+            <div>
+              <span class="k">[ VPN · CERTIFICATES ]</span>
+              <h1>VPN Certificates</h1>
+              <p class="sub">Unified PKI Management for OpenVPN and IPSec</p>
             </div>
           </div>
           <div class="flex items-center space-x-3">
-            <button
-              @click="openCreateCAModal"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
-            >
-              <PlusIcon class="-ml-0.5 h-5 w-5" />
+            <button @click="openCreateCAModal" class="btn btn-primary btn-sm">
+              <PlusIcon class="h-4 w-4" aria-hidden="true" />
               Create CA
             </button>
           </div>
@@ -40,178 +28,115 @@
     </div>
 
     <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Stats Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+      <!-- KPI STRIP -->
+      <div class="if-kpis">
         <!-- Total CAs -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Certificate Authorities</p>
-                <p class="mt-3 text-3xl font-bold text-text tabular-nums leading-tight">{{ stats.totalCAs }}</p>
-                <div class="mt-2 flex items-center space-x-2 text-xs">
-                  <span class="text-proto-openvpn-500">{{ stats.openVPNCAs }} OpenVPN</span>
-                  <span class="text-text-secondary">|</span>
-                  <span class="text-info-500">{{ stats.ipsecCAs }} IPSec</span>
-                </div>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <LockClosedIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Certificate Authorities</span>
+            <div class="mk" style="background:rgba(0,205,171,.1)">
+              <LockClosedIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ stats.totalCAs }}</div>
+          <div class="d">
+            <span class="text-proto-openvpn-500">{{ stats.openVPNCAs }} OpenVPN</span>
+            <span class="text-text-secondary"> | </span>
+            <span class="text-proto-ipsec">{{ stats.ipsecCAs }} IPSec</span>
+          </div>
+          <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
 
         <!-- Certificates Issued -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Certificates Issued</p>
-                <p class="mt-3 text-3xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.totalIssued }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-6 w-6 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Certificates Issued</span>
+            <div class="mk" style="background:rgba(34,197,94,.12)">
+              <CheckCircleIcon style="width:20px;height:20px;color:var(--ok-fg)" />
             </div>
           </div>
-          <div class="h-1 bg-success-500"></div>
+          <div class="v" style="color:var(--ok-fg)">{{ stats.totalIssued }}</div>
+          <div class="d">Total issued</div>
+          <div class="accent" style="background:linear-gradient(90deg,var(--ok-fg),transparent)"></div>
         </div>
 
         <!-- Active Certificates -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
-                <p class="mt-3 text-3xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.totalActive }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Active</span>
+            <div class="mk" style="background:rgba(0,205,171,.1)">
+              <ShieldCheckIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v" style="color:var(--teal)">{{ stats.totalActive }}</div>
+          <div class="d">Currently valid</div>
+          <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
 
         <!-- Revoked -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Revoked</p>
-                <p class="mt-3 text-3xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ stats.totalRevoked }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                  <XCircleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Revoked</span>
+            <div class="mk" style="background:rgba(238,66,61,.12)">
+              <XCircleIcon style="width:20px;height:20px;color:var(--danger-fg)" />
             </div>
           </div>
-          <div class="h-1 bg-error-500"></div>
+          <div class="v" style="color:var(--danger-fg)">{{ stats.totalRevoked }}</div>
+          <div class="d">Revoked certificates</div>
+          <div class="accent" style="background:linear-gradient(90deg,var(--danger-fg),transparent)"></div>
         </div>
       </div>
 
-      <!-- Toolbar: Tab Toggle + Search + Filter Dropdowns -->
-      <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div class="flex items-center space-x-2 flex-wrap gap-2">
-          <!-- Tab Toggle (like view toggle in /vpn/interfaces) -->
-          <nav class="flex space-x-1" aria-label="Tab toggle">
-            <AppTooltip text="Certificate Authorities">
-            <button
-              @click="activeTab = 'cas'"
-              :class="[
-                activeTab === 'cas'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                  : 'text-text-secondary hover:text-text',
-                'inline-flex items-center gap-x-1.5 rounded-md px-3 py-2 text-sm font-medium'
-              ]"
-             
-            >
+      <!-- TOOLBAR: Tab Toggle + Search + Protocol Filter -->
+      <div class="if-tools">
+        <!-- Tab Toggle (CAs / Certificates) -->
+        <div class="if-vtog">
+          <AppTooltip text="Certificate Authorities">
+            <button @click="activeTab = 'cas'" :class="activeTab === 'cas' ? 'on' : ''">
               <LockClosedIcon class="h-5 w-5" />
-              <span>CAs</span>
-              <span
-                v-if="allCAs.length > 0"
-                :class="[
-                  activeTab === 'cas'
-                    ? 'bg-primary-200 dark:bg-primary-800/50 text-primary-700 dark:text-primary-300'
-                    : 'bg-surface-secondary text-text-secondary',
-                  'py-0.5 px-1.5 rounded-full text-xs font-medium'
-                ]"
-              >{{ allCAs.length }}</span>
             </button>
-            </AppTooltip>
-            <AppTooltip text="Certificates">
-            <button
-              @click="activeTab = 'certificates'"
-              :class="[
-                activeTab === 'certificates'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                  : 'text-text-secondary hover:text-text',
-                'inline-flex items-center gap-x-1.5 rounded-md px-3 py-2 text-sm font-medium'
-              ]"
-             
-            >
+          </AppTooltip>
+          <AppTooltip text="Certificates">
+            <button @click="activeTab = 'certificates'" :class="activeTab === 'certificates' ? 'on' : ''">
               <DocumentIcon class="h-5 w-5" />
-              <span>Certificates</span>
-              <span
-                v-if="allCertificates.length > 0"
-                :class="[
-                  activeTab === 'certificates'
-                    ? 'bg-primary-200 dark:bg-primary-800/50 text-primary-700 dark:text-primary-300'
-                    : 'bg-surface-secondary text-text-secondary',
-                  'py-0.5 px-1.5 rounded-full text-xs font-medium'
-                ]"
-              >{{ allCertificates.length }}</span>
             </button>
-            </AppTooltip>
-          </nav>
+          </AppTooltip>
+        </div>
 
-          <!-- Search -->
-          <div class="relative">
-            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
-            <input
-              type="text"
-              v-model="searchQuery"
-              placeholder="Search certificates..."
-              class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
-            />
-          </div>
+        <!-- Search -->
+        <div class="if-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+          <input
+            type="text"
+            v-model="searchQuery"
+            placeholder="Search certificates..."
+          />
+        </div>
 
-          <!-- Protocol Filter Dropdown -->
-          <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-              {{ protocolLabel }}
-              <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
-            </MenuButton>
+        <!-- Protocol Filter -->
+        <Menu as="div" class="relative inline-block">
+          <MenuButton class="if-sel">
+            {{ protocolLabel }}
+            <ChevronDownIcon aria-hidden="true" />
+          </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
               <MenuItems class="absolute left-0 z-10 mt-2 w-48 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="selectedProtocol = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                    <button @click="selectedProtocol = 'all'" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-[var(--teal)]' : 'text-text-secondary', 'mr-3 size-5']" />
                       All Protocols
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="selectedProtocol = 'openvpn'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <svg class="mr-3 h-5 w-5 fill-proto-openvpn" viewBox="0 0 24 24" >
-                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                      </svg>
+                    <button @click="selectedProtocol = 'openvpn'" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ProtocolLogo protocol="openvpn" size="md" class="mr-3" />
                       OpenVPN
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="selectedProtocol = 'ipsec'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <StrongSwanIcon :class="[active ? 'text-text' : 'text-proto-ipsec', 'mr-3 h-5 w-5']" />
+                    <button @click="selectedProtocol = 'ipsec'" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ProtocolLogo protocol="ipsec" size="md" class="mr-3" />
                       IPSec
                     </button>
                   </MenuItem>
@@ -219,7 +144,6 @@
               </MenuItems>
             </transition>
           </Menu>
-        </div>
       </div>
 
       <!-- Loading State -->
@@ -234,102 +158,88 @@
 
       <!-- Certificate Authorities Tab -->
       <div v-else-if="activeTab === 'cas'" class="mt-8 pb-12">
-        <div v-if="filteredCAs.length === 0">
-          <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
-            <div class="px-4 py-12 text-center bg-surface">
-              <LockClosedIcon class="mx-auto h-12 w-12 text-text-secondary" />
-              <h3 class="mt-2 text-sm font-medium text-text">No Certificate Authorities</h3>
-              <p class="mt-1 text-sm text-text-secondary">Get started by creating a new CA.</p>
-              <div class="mt-6">
-                <button
-                  @click="openCreateCAModal"
-                  class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
-                >
-                  <PlusIcon class="-ml-0.5 mr-1.5 h-5 w-5" />
-                  Create CA
-                </button>
-              </div>
-            </div>
+        <div v-if="filteredCAs.length === 0" class="panel" style="margin:0">
+          <div class="empty">
+            <div class="ic"><LockClosedIcon /></div>
+            <h3>No Certificate Authorities</h3>
+            <p>Get started by creating a new CA.</p>
+            <button @click="openCreateCAModal" class="btn btn-primary btn-sm">
+              <PlusIcon class="h-4 w-4" aria-hidden="true" />
+              Create CA
+            </button>
           </div>
         </div>
 
-        <div v-else class="bg-surface rounded-xl shadow-sm border border-border overflow-hidden">
-          <div class="p-6 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-lg font-semibold text-text">Certificate Authorities</h3>
-                <p class="mt-1 text-sm text-text-secondary">{{ filteredCAs.length }} CA(s) total</p>
-              </div>
-            </div>
+        <div v-else class="if-table panel" style="margin:0">
+          <div class="ph">
+            <span class="hl"><span class="gi"><LockClosedIcon /></span> Certificate Authorities</span>
+            <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ filteredCAs.length }} total</span>
           </div>
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
-              <thead class="bg-surface-secondary">
+            <table class="tbl">
+              <thead>
                 <tr>
-                  <th scope="col" class="w-12 px-3 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">Protocol</th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortCABy('name')" class="group inline-flex items-center">
+                  <th style="width:40px;text-align:center">Protocol</th>
+                  <th>
+                    <button @click="sortCABy('name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       CA Name
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="caSortColumn === 'name' && caSortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="caSortColumn === 'name' && caSortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="caSortColumn === 'name' && caSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="caSortColumn === 'name' && caSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortCABy('common_name')" class="group inline-flex items-center">
+                  <th>
+                    <button @click="sortCABy('common_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Common Name
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="caSortColumn === 'common_name' && caSortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="caSortColumn === 'common_name' && caSortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="caSortColumn === 'common_name' && caSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="caSortColumn === 'common_name' && caSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortCABy('agent_id')" class="group inline-flex items-center">
+                  <th>
+                    <button @click="sortCABy('agent_id')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Agent
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="caSortColumn === 'agent_id' && caSortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="caSortColumn === 'agent_id' && caSortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="caSortColumn === 'agent_id' && caSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="caSortColumn === 'agent_id' && caSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Key</th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortCABy('certificate_count')" class="group inline-flex items-center">
+                  <th>Key</th>
+                  <th>
+                    <button @click="sortCABy('certificate_count')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Certificates
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="caSortColumn === 'certificate_count' && caSortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="caSortColumn === 'certificate_count' && caSortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="caSortColumn === 'certificate_count' && caSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="caSortColumn === 'certificate_count' && caSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortCABy('expires_at')" class="group inline-flex items-center">
+                  <th>
+                    <button @click="sortCABy('expires_at')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Expires
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="caSortColumn === 'expires_at' && caSortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="caSortColumn === 'expires_at' && caSortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="caSortColumn === 'expires_at' && caSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="caSortColumn === 'expires_at' && caSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+                  <th style="text-align:right">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="ca in paginatedCAs" :key="`${ca.protocol}-${ca.id}`" class="hover:bg-surface-hover transition-colors">
-                  <td class="w-12 px-3 py-4 whitespace-nowrap text-center">
-                    <svg v-if="ca.protocol === 'openvpn'" class="h-5 w-5 mx-auto fill-proto-openvpn" viewBox="0 0 24 24" >
-                      <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                    </svg>
-                    <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-proto-ipsec" />
+                <tr v-for="ca in paginatedCAs" :key="`${ca.protocol}-${ca.id}`" class="hover:bg-surface-secondary transition-colors">
+                  <td style="text-align:center">
+                    <ProtocolLogo :protocol="ca.protocol" size="md" class="mx-auto" />
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap">
+                  <td>
                     <button
                       @click="openCADetail(ca)"
                       class="text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline"
@@ -337,51 +247,39 @@
                       {{ ca.name }}
                     </button>
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text">
+                  <td>
                     {{ ca.common_name || ca.commonName || '-' }}
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary">
+                  <td class="ip">
                     {{ ca.agent_id }}
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary">
+                  <td class="ip">
                     {{ ca.key_type?.toUpperCase() || 'RSA' }} {{ ca.key_size || 4096 }}
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text">
+                  <td>
                     {{ ca.certificate_count || ca.certificates_issued || 0 }}
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-sm">
-                    <span :class="getExpiryClass(ca.expires_at || ca.not_after)">
+                  <td>
+                    <span class="pill" :class="caExpiryPillClass(ca.expires_at || ca.not_after)">
                       {{ formatExpiry(ca.expires_at || ca.not_after) }}
                     </span>
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-right">
-                    <div class="flex items-center justify-end space-x-2">
+                  <td>
+                    <div class="if-acts">
                       <AppTooltip text="View Details">
-                      <button
-                        @click="openCADetail(ca)"
-                        class="p-1.5 text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-hover rounded-md transition-colors"
-                       
-                      >
-                        <EyeIcon class="h-5 w-5" />
-                      </button>
+                        <button @click="openCADetail(ca)">
+                          <EyeIcon class="h-5 w-5" />
+                        </button>
                       </AppTooltip>
                       <AppTooltip text="Issue Certificate">
-                      <button
-                        @click="openIssueCertModal(ca)"
-                        class="p-1.5 text-text-secondary hover:text-success-600 dark:hover:text-success-400 hover:bg-surface-hover rounded-md transition-colors"
-                       
-                      >
-                        <DocumentPlusIcon class="h-5 w-5" />
-                      </button>
+                        <button @click="openIssueCertModal(ca)">
+                          <DocumentPlusIcon class="h-5 w-5" />
+                        </button>
                       </AppTooltip>
                       <AppTooltip text="Delete CA">
-                      <button
-                        @click="confirmDeleteCA(ca)"
-                        class="p-1.5 text-text-secondary hover:text-error-600 dark:hover:text-error-400 hover:bg-surface-hover rounded-md transition-colors"
-                       
-                      >
-                        <TrashIcon class="h-5 w-5" />
-                      </button>
+                        <button class="del" @click="confirmDeleteCA(ca)">
+                          <TrashIcon class="h-5 w-5" />
+                        </button>
                       </AppTooltip>
                     </div>
                   </td>
@@ -390,26 +288,24 @@
             </table>
           </div>
           <!-- CA Footer -->
-          <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-            <p class="text-sm text-text-secondary">
+          <div class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+            <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
               Showing {{ filteredCAs.length > 0 ? (caPage - 1) * pageSize + 1 : 0 }} to {{ Math.min(caPage * pageSize, filteredCAs.length) }} of {{ filteredCAs.length }} CA(s)
             </p>
-            <div v-if="caTotalPages > 1" class="flex items-center space-x-2">
+            <div v-if="caTotalPages > 1" class="flex items-center" style="gap:10px">
               <button
                 @click="caPage = Math.max(1, caPage - 1)"
                 :disabled="caPage <= 1"
-                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Previous
-              </button>
-              <span class="text-sm text-text-secondary">Page {{ caPage }} of {{ caTotalPages }}</span>
+                class="btn btn-ghost btn-sm"
+                :class="{ 'opacity-40 cursor-not-allowed': caPage <= 1 }"
+              >Previous</button>
+              <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ caPage }} / {{ caTotalPages }}</span>
               <button
                 @click="caPage = Math.min(caTotalPages, caPage + 1)"
                 :disabled="caPage >= caTotalPages"
-                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Next
-              </button>
+                class="btn btn-ghost btn-sm"
+                :class="{ 'opacity-40 cursor-not-allowed': caPage >= caTotalPages }"
+              >Next</button>
             </div>
           </div>
         </div>
@@ -417,148 +313,133 @@
 
       <!-- Certificates Tab -->
       <div v-else-if="activeTab === 'certificates'" class="mt-8 pb-12">
-        <div v-if="filteredCertificates.length === 0">
-          <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
-            <div class="px-4 py-12 text-center bg-surface">
-              <DocumentIcon class="mx-auto h-12 w-12 text-text-secondary" />
-              <h3 class="mt-2 text-sm font-medium text-text">No Certificates</h3>
-              <p class="mt-1 text-sm text-text-secondary">Issue certificates from a Certificate Authority.</p>
-            </div>
+        <div v-if="filteredCertificates.length === 0" class="panel" style="margin:0">
+          <div class="empty">
+            <div class="ic"><DocumentIcon /></div>
+            <h3>No Certificates</h3>
+            <p>Issue certificates from a Certificate Authority.</p>
           </div>
         </div>
 
-        <div v-else class="bg-surface rounded-xl shadow-sm border border-border overflow-hidden">
-          <div class="p-6 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-lg font-semibold text-text">Certificates</h3>
-                <p class="mt-1 text-sm text-text-secondary">{{ filteredCertificates.length }} certificate(s) total</p>
-              </div>
-            </div>
+        <div v-else class="if-table panel" style="margin:0">
+          <div class="ph">
+            <span class="hl"><span class="gi"><DocumentIcon /></span> Certificates</span>
+            <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ filteredCertificates.length }} total</span>
           </div>
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
-              <thead class="bg-surface-secondary">
+            <table class="tbl">
+              <thead>
                 <tr>
-                  <th scope="col" class="w-12 px-3 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">Protocol</th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortCertBy('common_name')" class="group inline-flex items-center">
+                  <th style="width:40px;text-align:center">Protocol</th>
+                  <th>
+                    <button @click="sortCertBy('common_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Common Name
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="certSortColumn === 'common_name' && certSortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="certSortColumn === 'common_name' && certSortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="certSortColumn === 'common_name' && certSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="certSortColumn === 'common_name' && certSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortCertBy('certificate_type')" class="group inline-flex items-center">
+                  <th>
+                    <button @click="sortCertBy('certificate_type')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Type
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="certSortColumn === 'certificate_type' && certSortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="certSortColumn === 'certificate_type' && certSortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="certSortColumn === 'certificate_type' && certSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="certSortColumn === 'certificate_type' && certSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortCertBy('ca_name')" class="group inline-flex items-center">
+                  <th>
+                    <button @click="sortCertBy('ca_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       CA
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="certSortColumn === 'ca_name' && certSortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="certSortColumn === 'ca_name' && certSortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="certSortColumn === 'ca_name' && certSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="certSortColumn === 'ca_name' && certSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Serial</th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortCertBy('status')" class="group inline-flex items-center">
+                  <th>Serial</th>
+                  <th>
+                    <button @click="sortCertBy('status')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Status
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="certSortColumn === 'status' && certSortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="certSortColumn === 'status' && certSortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="certSortColumn === 'status' && certSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="certSortColumn === 'status' && certSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortCertBy('expires_at')" class="group inline-flex items-center">
+                  <th>
+                    <button @click="sortCertBy('expires_at')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Expires
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="certSortColumn === 'expires_at' && certSortOrder === 'desc'" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="certSortColumn === 'expires_at' && certSortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      <span class="ml-1 flex-none">
+                        <ChevronDownIcon v-if="certSortColumn === 'expires_at' && certSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="certSortColumn === 'expires_at' && certSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+                  <th style="text-align:right">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="cert in paginatedCertificates" :key="`${cert.protocol}-${cert.id}`" class="hover:bg-surface-hover transition-colors">
-                  <td class="w-12 px-3 py-4 whitespace-nowrap text-center">
-                    <svg v-if="cert.protocol === 'openvpn'" class="h-5 w-5 mx-auto fill-proto-openvpn" viewBox="0 0 24 24" >
-                      <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                    </svg>
-                    <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-proto-ipsec" />
+                <tr v-for="cert in paginatedCertificates" :key="`${cert.protocol}-${cert.id}`" class="hover:bg-surface-secondary transition-colors">
+                  <td style="text-align:center">
+                    <ProtocolLogo :protocol="cert.protocol" size="md" class="mx-auto" />
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-text">
-                    {{ cert.common_name }}
+                  <td>
+                    <b style="color:var(--fg);font-weight:600">{{ cert.common_name }}</b>
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary capitalize">
+                  <td class="capitalize">
                     {{ cert.certificate_type || cert.type || 'client' }}
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary">
+                  <td>
                     {{ cert.ca_name || '-' }}
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary font-mono">
+                  <td class="ip">
                     <template v-if="cert.serial_number">{{ cert.serial_number.slice(0, 12) }}...</template>
                     <span v-else class="text-text-tertiary">-</span>
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap">
-                    <span
-                      :class="[
-                        cert.revoked_at
-                          ? 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-300'
-                          : 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300',
-                        'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium'
-                      ]"
-                    >
+                  <td>
+                    <span class="pill" :class="cert.revoked_at ? 'err' : 'on'">
                       {{ cert.revoked_at ? 'Revoked' : 'Active' }}
                     </span>
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-sm">
-                    <span :class="getExpiryClass(cert.expires_at)">
+                  <td>
+                    <span class="pill" :class="caExpiryPillClass(cert.expires_at)">
                       {{ formatExpiry(cert.expires_at) }}
                     </span>
                   </td>
-                  <td class="px-4 py-4 whitespace-nowrap text-right">
-                    <div class="flex items-center justify-end space-x-2">
-                      <button
-                        v-if="!cert.revoked_at && cert.protocol === 'ipsec'"
-                        @click="confirmRegenerateCert(cert)"
-                        class="p-1.5 text-text-secondary hover:text-warning-600 dark:hover:text-warning-400 hover:bg-surface-hover rounded-md transition-colors"
-                        title="Regenerate Certificate (revokes old, issues new with current extensions)"
-                      >
-                        <ArrowPathIcon class="h-5 w-5" />
-                      </button>
-                      <button
-                        v-if="!cert.revoked_at"
-                        @click="confirmRevokeCert(cert)"
-                        class="p-1.5 text-text-secondary hover:text-error-600 dark:hover:text-error-400 hover:bg-surface-hover rounded-md transition-colors"
-                        title="Revoke Certificate"
-                      >
-                        <NoSymbolIcon class="h-5 w-5" />
-                      </button>
-                      <button
-                        v-if="cert.protocol === 'ipsec'"
-                        @click="downloadCert(cert)"
-                        class="p-1.5 text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-hover rounded-md transition-colors"
-                        title="Download PEM Bundle"
-                      >
-                        <ArrowDownTrayIcon class="h-5 w-5" />
-                      </button>
+                  <td>
+                    <div class="if-acts">
+                      <AppTooltip text="Regenerate Certificate (revokes old, issues new with current extensions)">
+                        <button
+                          v-if="!cert.revoked_at && cert.protocol === 'ipsec'"
+                          @click="confirmRegenerateCert(cert)"
+                        >
+                          <ArrowPathIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
+                      <AppTooltip text="Revoke Certificate">
+                        <button
+                          v-if="!cert.revoked_at"
+                          class="del"
+                          @click="confirmRevokeCert(cert)"
+                        >
+                          <NoSymbolIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
+                      <AppTooltip text="Download PEM Bundle">
+                        <button
+                          v-if="cert.protocol === 'ipsec'"
+                          @click="downloadCert(cert)"
+                        >
+                          <ArrowDownTrayIcon class="h-5 w-5" />
+                        </button>
+                      </AppTooltip>
                     </div>
                   </td>
                 </tr>
@@ -566,26 +447,24 @@
             </table>
           </div>
           <!-- Certificates Pagination -->
-          <div v-if="certTotalPages > 1" class="px-6 py-4 border-t border-border flex items-center justify-between">
-            <p class="text-sm text-text-secondary">
+          <div v-if="certTotalPages > 1" class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+            <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
               Showing {{ (certPage - 1) * pageSize + 1 }} to {{ Math.min(certPage * pageSize, filteredCertificates.length) }} of {{ filteredCertificates.length }}
             </p>
-            <div class="flex items-center space-x-2">
+            <div class="flex items-center" style="gap:10px">
               <button
                 @click="certPage = Math.max(1, certPage - 1)"
                 :disabled="certPage <= 1"
-                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Previous
-              </button>
-              <span class="text-sm text-text-secondary">Page {{ certPage }} of {{ certTotalPages }}</span>
+                class="btn btn-ghost btn-sm"
+                :class="{ 'opacity-40 cursor-not-allowed': certPage <= 1 }"
+              >Previous</button>
+              <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">{{ certPage }} / {{ certTotalPages }}</span>
               <button
                 @click="certPage = Math.min(certTotalPages, certPage + 1)"
                 :disabled="certPage >= certTotalPages"
-                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Next
-              </button>
+                class="btn btn-ghost btn-sm"
+                :class="{ 'opacity-40 cursor-not-allowed': certPage >= certTotalPages }"
+              >Next</button>
             </div>
           </div>
         </div>
@@ -1295,7 +1174,6 @@ import {
   NoSymbolIcon,
   ArrowDownTrayIcon,
   ArrowPathIcon,
-  MagnifyingGlassIcon,
   ShieldCheckIcon,
   KeyIcon,
   XMarkIcon,
@@ -1304,6 +1182,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon } from '@heroicons/vue/20/solid'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import { Menu, MenuButton, MenuItems, MenuItem, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
@@ -1612,14 +1491,15 @@ const formatExpiry = (date) => {
   return `${Math.floor(daysUntil / 365)} years`
 }
 
-const getExpiryClass = (date) => {
-  if (!date) return 'text-text-secondary'
+// Console-kit .pill modifier for expiry status: err (expired), warn (<30d), off (default)
+const caExpiryPillClass = (date) => {
+  if (!date) return 'off'
   const d = new Date(date)
   const now = new Date()
   const daysUntil = Math.ceil((d - now) / (1000 * 60 * 60 * 24))
-  if (daysUntil < 0) return 'text-error-600 dark:text-error-400'
-  if (daysUntil < 30) return 'text-warning-600 dark:text-warning-400'
-  return 'text-text-secondary'
+  if (daysUntil < 0) return 'err'
+  if (daysUntil < 30) return 'warn'
+  return 'off'
 }
 
 const formatDate = (date) => {
