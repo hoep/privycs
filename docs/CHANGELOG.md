@@ -4,7 +4,18 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.68 (2026-06-13) -- Current Release
+## v0.9.3.69 (2026-06-13) -- Current Release
+
+### Fixed
+
+- VPN Interfaces card view: removed a stray blue ring drawn around each protocol
+  logo -- the generic `ring` class collided with the Tailwind `ring` utility;
+  renamed the card roundel to `.if-ring` (the donut was already fixed as
+  `.dx-ring`).
+
+---
+
+## v0.9.3.68 (2026-06-13)
 
 ### VPN Interfaces, dialogs, and a unified card-header style
 

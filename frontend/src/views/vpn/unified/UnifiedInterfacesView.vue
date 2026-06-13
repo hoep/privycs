@@ -628,7 +628,7 @@
             </button>
             <div class="flex flex-1 flex-col w-full items-center">
               <!-- Protocol roundel -->
-              <div class="ring" :style="{ background: iface.protocol === 'wireguard' && iface.obfuscation_enabled ? 'rgba(99,102,241,.16)' : iface.protocol === 'wireguard' ? 'rgba(136,23,26,.14)' : iface.protocol === 'openvpn' ? 'rgba(234,126,32,.14)' : 'rgba(37,99,235,.14)' }">
+              <div class="if-ring" :style="{ background: iface.protocol === 'wireguard' && iface.obfuscation_enabled ? 'rgba(99,102,241,.16)' : iface.protocol === 'wireguard' ? 'rgba(136,23,26,.14)' : iface.protocol === 'openvpn' ? 'rgba(234,126,32,.14)' : 'rgba(37,99,235,.14)' }">
                 <ProtocolLogo :protocol="iface.protocol === 'wireguard' && iface.obfuscation_enabled ? 'amneziawg' : iface.protocol" size="lg" />
               </div>
 
@@ -763,7 +763,7 @@
               <div class="twinbadge">Digital Twin</div>
               <div class="flex flex-1 flex-col w-full items-center">
                 <!-- Protocol roundel -->
-                <div class="ring" :style="{ background: twin.protocol === 'wireguard' && twin.obfuscation_enabled ? 'rgba(99,102,241,.16)' : twin.protocol === 'wireguard' ? 'rgba(136,23,26,.14)' : twin.protocol === 'openvpn' ? 'rgba(234,126,32,.14)' : 'rgba(37,99,235,.14)' }">
+                <div class="if-ring" :style="{ background: twin.protocol === 'wireguard' && twin.obfuscation_enabled ? 'rgba(99,102,241,.16)' : twin.protocol === 'wireguard' ? 'rgba(136,23,26,.14)' : twin.protocol === 'openvpn' ? 'rgba(234,126,32,.14)' : 'rgba(37,99,235,.14)' }">
                   <ProtocolLogo :protocol="twin.protocol === 'wireguard' && twin.obfuscation_enabled ? 'amneziawg' : twin.protocol" size="lg" />
                 </div>
                 <div class="nm">{{ twin.interface_name }}</div>

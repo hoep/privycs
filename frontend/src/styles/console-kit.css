@@ -871,7 +871,7 @@ body.light .if-kpi{background:radial-gradient(120% 140% at 100% 0%,rgba(0,205,17
 .pround{display:inline-flex;align-items:center;justify-content:center;border-radius:9px;flex:none}
 .pround svg{width:62%;height:62%;display:block}
 .pround img{width:74%;height:74%;object-fit:contain;display:block}
-.if-card .ring img{width:74%;height:74%;object-fit:contain}
+.if-card .if-ring img{width:74%;height:74%;object-fit:contain}
 
 /* TABLE view */
 .if-table .tbl td{vertical-align:middle}
@@ -911,8 +911,8 @@ body.light .if-card{background:#fff}
 .if-card:hover{border-color:var(--line-teal);box-shadow:0 18px 40px -22px rgba(0,205,171,.4);transform:translateY(-2px)}
 .if-card.twin{border-style:dashed;border-color:var(--line-teal)}
 .if-card .twinbadge{position:absolute;top:12px;right:12px;font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal);border-radius:6px;padding:2px 7px}
-.if-card .ring{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line-2)}
-.if-card .ring svg{width:32px;height:32px}
+.if-card .if-ring{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line-2)}
+.if-card .if-ring svg{width:32px;height:32px}
 .if-card .nm{font-size:16px;font-weight:700;letter-spacing:-.01em}
 .if-card .twins.ghost{color:var(--fg-4);background:transparent;border-color:transparent}
 .if-card .twins{display:inline-flex;align-items:center;gap:6px;margin-top:9px;font-family:var(--mono);font-size:10px;color:var(--teal);background:rgba(0,205,171,.08);border:1px solid var(--line-teal);border-radius:8px;padding:3px 9px}
