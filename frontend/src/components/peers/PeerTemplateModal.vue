@@ -24,27 +24,33 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
+            <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
               <!-- Header -->
-              <div class="sm:flex sm:items-start mb-6">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/20 sm:mx-0 sm:h-10 sm:w-10">
-                  <DocumentDuplicateIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-                </div>
-                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                    {{ isEditMode ? 'Edit Peer Template' : 'Create Peer Template' }}
-                  </DialogTitle>
-                  <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
+              <div class="px-6 py-4 border-b border-border">
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ WIREGUARD TEMPLATE ]</div>
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                      {{ isEditMode ? 'Edit Peer Template' : 'Create Peer Template' }}
+                    </DialogTitle>
+                    <p class="mt-1 text-sm" style="color:var(--fg-3)">
                       {{ isEditMode ? 'Update template configuration for WireGuard peers' : 'Create a reusable configuration template for WireGuard peers' }}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+                    style="color:var(--fg-3)"
+                    @click="closeModal"
+                  >
+                    <XMarkIcon class="h-6 w-6" />
+                  </button>
                 </div>
               </div>
 
               <!-- Form -->
               <form @submit.prevent="handleSubmit" class="mt-0">
-                <div class="space-y-6">
+                <div class="px-6 py-5 max-h-[70vh] overflow-y-auto space-y-6">
                   <!-- Template Name & Interface -->
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- Template Name -->
@@ -60,7 +66,7 @@
                         required
                         maxlength="100"
                         placeholder="e.g., Mobile Device Template"
-                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-[var(--teal)] focus:outline-none focus:ring-1 focus:ring-[var(--teal)]"
                       />
                       <p class="mt-1 text-xs text-text-secondary">
                         Descriptive name for this template (max 100 characters)
@@ -139,8 +145,8 @@
                       peer-help-text="Networks that exist behind this peer (e.g., a branch office LAN). Added to the server's routing table so traffic for these networks is sent through this peer's tunnel."
                     />
 
-                    <div v-if="!formData.server_networks && !formData.peer_networks" class="p-3 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-md">
-                      <p class="text-sm text-primary-800 dark:text-primary-200">
+                    <div v-if="!formData.server_networks && !formData.peer_networks" class="p-3 bg-[rgba(0,205,171,0.08)] border border-[var(--line-teal)] rounded-md">
+                      <p class="text-sm text-[var(--teal)]">
                         Split tunnel requires at least one server or peer network
                       </p>
                     </div>
@@ -159,7 +165,7 @@
                         min="0"
                         max="300"
                         step="5"
-                        class="flex-1 h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                        class="flex-1 h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-[var(--teal)]"
                       />
                       <NumberInput
                         v-model="formData.persistent_keepalive"
@@ -177,7 +183,7 @@
                   <!-- Overlay Client Settings (only shown for overlay_clients interfaces) -->
                   <div v-if="isOverlayClientInterface" class="space-y-6 border-t border-border pt-6">
                     <div class="flex items-center gap-2">
-                      <ShieldCheckIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                      <ShieldCheckIcon class="h-5 w-5 text-[var(--teal)]" />
                       <h4 class="text-sm font-semibold text-text">VPN Exit Routing Settings</h4>
                     </div>
 
@@ -232,7 +238,7 @@
                       v-model="formData.description"
                       rows="3"
                       placeholder="Template description and use case..."
-                      class="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      class="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-[var(--teal)] focus:outline-none focus:ring-1 focus:ring-[var(--teal)]"
                     ></textarea>
                     <p class="mt-1 text-xs text-text-secondary">
                       Optional description to help identify this template's purpose
@@ -241,18 +247,19 @@
                 </div>
 
                 <!-- Actions -->
-                <div class="mt-6 flex items-center justify-end gap-3">
+                <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
                   <button
                     type="button"
                     @click="closeModal"
-                    class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm border border-border hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface"
+                    class="btn btn-ghost btn-sm"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     :disabled="!isFormValid || isSubmitting"
-                    class="inline-flex justify-center items-center rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn btn-primary btn-sm"
+                    :style="(!isFormValid || isSubmitting) ? 'opacity:.5;cursor:not-allowed' : ''"
                   >
                     <span v-if="!isSubmitting">{{ isEditMode ? 'Update Template' : 'Create Template' }}</span>
                     <span v-else class="flex items-center gap-2">
@@ -288,10 +295,10 @@ import {
   MenuItems
 } from '@headlessui/vue'
 import {
-  DocumentDuplicateIcon,
   ChevronDownIcon,
   GlobeAltIcon,
-  ShieldCheckIcon
+  ShieldCheckIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import NetworkSelector from './NetworkSelector.vue'
 import BypassNetworkSelector from './BypassNetworkSelector.vue'

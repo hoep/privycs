@@ -148,9 +148,9 @@
                   {{ statusLabel(job.status) }}
                 </span>
               </td>
-              <td class="min-w-[12rem] pr-5 align-top" style="padding-bottom:14px">
+              <td class="pr-5 align-top" style="width:200px;padding-bottom:14px">
                 <div class="flex items-center gap-2">
-                  <div class="h-2 flex-1 rounded-full bg-surface-tertiary overflow-hidden">
+                  <div class="h-2 w-32 flex-none rounded-full bg-surface-tertiary overflow-hidden">
                     <div
                       :class="['h-full rounded-full transition-all', progressFillClass(job.status)]"
                       :style="{ width: clampPct(job.progress) + '%' }"
@@ -158,7 +158,7 @@
                   </div>
                   <span class="text-xs tabular-nums text-text-secondary w-9 text-right">{{ clampPct(job.progress) }}%</span>
                 </div>
-                <p class="mt-1 text-xs truncate" :class="statusKind(job.status) === 'failed' ? 'text-error-600 dark:text-error-400' : 'text-text-secondary'"
+                <p class="mt-1 text-xs truncate max-w-[11rem]" :class="statusKind(job.status) === 'failed' ? 'text-error-600 dark:text-error-400' : 'text-text-secondary'"
                    :title="jobDetail(job)">
                   {{ jobDetail(job) }}
                 </p>

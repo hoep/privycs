@@ -71,7 +71,7 @@
 
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- KPI STRIP -->
-      <div class="if-kpis">
+      <div class="if-kpis" style="grid-template-columns:repeat(6,1fr)">
         <!-- Total Exits -->
         <div class="if-kpi">
           <div class="top">

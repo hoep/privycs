@@ -24,29 +24,29 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-lg transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
+            <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+              <!-- Header -->
               <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-proto-ipsec/10 flex items-center justify-center">
-                      <svg class="h-6 w-6 fill-proto-ipsec" viewBox="0 0 80 50" >
-                        <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
-                      </svg>
-                    </div>
-                    <div>
-                      <DialogTitle class="text-lg font-medium text-text">
-                        Quick IPSec Template
-                      </DialogTitle>
-                      <p class="text-sm text-text-secondary">Create a connection template for Child SAs</p>
-                    </div>
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ IPSEC TEMPLATE ]</div>
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                      Quick IPSec Template
+                    </DialogTitle>
+                    <p class="mt-1 text-sm" style="color:var(--fg-3)">Create a connection template for Child SAs</p>
                   </div>
-                  <button @click="handleClose" class="text-text-secondary hover:text-text">
+                  <button
+                    type="button"
+                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+                    style="color:var(--fg-3)"
+                    @click="handleClose"
+                  >
                     <XMarkIcon class="h-6 w-6" />
                   </button>
                 </div>
               </div>
 
-              <form @submit.prevent="submitCreate" class="p-6 space-y-4">
+              <form @submit.prevent="submitCreate" class="px-6 py-5 max-h-[70vh] overflow-y-auto space-y-4">
                 <!-- Interface Selection (Required) -->
                 <div>
                   <Listbox v-model="selectedInterface" @update:model-value="onInterfaceSelected">
@@ -54,7 +54,7 @@
                       IPSec Interface <span class="text-error-500">*</span>
                     </ListboxLabel>
                     <div class="relative mt-1">
-                      <ListboxButton class="relative w-full cursor-default rounded-md bg-background py-2.5 pl-3 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm">
+                      <ListboxButton class="relative w-full cursor-default rounded-md bg-background py-2.5 pl-3 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-[var(--teal)] sm:text-sm">
                         <span v-if="selectedInterface" class="flex items-center">
                           <span class="block truncate">{{ selectedInterface.interface_name }}</span>
                           <span class="ml-2 text-text-tertiary text-xs">({{ selectedInterface.agent_id }})</span>
@@ -74,14 +74,14 @@
                             No IPSec interfaces available
                           </div>
                           <ListboxOption v-for="iface in interfaces" :key="iface.id" :value="iface" v-slot="{ active, selected }">
-                            <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
+                            <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
                               <div class="flex items-center justify-between">
                                 <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ iface.interface_name }}</span>
-                                <span :class="[active ? 'text-primary-100' : 'text-text-tertiary', 'text-xs ml-2']">
+                                <span :class="[active ? 'text-[var(--teal)]' : 'text-text-tertiary', 'text-xs ml-2']">
                                   {{ iface.agent_id }}
                                 </span>
                               </div>
-                              <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 left-0 flex items-center pl-3']">
+                              <span v-if="selected" :class="[active ? 'text-[var(--teal)]' : 'text-[var(--teal)]', 'absolute inset-y-0 left-0 flex items-center pl-3']">
                                 <CheckIcon class="h-5 w-5" />
                               </span>
                             </li>
@@ -94,9 +94,9 @@
                 </div>
 
                 <!-- Inherited Settings Info -->
-                <div v-if="selectedInterface" class="rounded-lg bg-info-50 dark:bg-info-900/20 p-3 border border-info-200 dark:border-info-800">
-                  <p class="text-xs font-medium text-info-800 dark:text-info-300 mb-2">Settings inherited from interface:</p>
-                  <div class="grid grid-cols-2 gap-2 text-xs text-info-700 dark:text-info-400">
+                <div v-if="selectedInterface" class="rounded-lg bg-[rgba(0,205,171,0.08)] p-3 border border-[var(--line-teal)]">
+                  <p class="text-xs font-medium text-[var(--teal)] mb-2">Settings inherited from interface:</p>
+                  <div class="grid grid-cols-2 gap-2 text-xs text-[var(--teal)]">
                     <div>Auth: <span class="font-medium">{{ getAuthLabel(selectedInterface.auth_method) }}</span></div>
                     <div>IKE: <span class="font-medium">v{{ getIkeVersion(selectedInterface.interface_mode) }}</span></div>
                   </div>
@@ -113,7 +113,7 @@
                     required
                     maxlength="100"
                     placeholder="My IPSec Template"
-                    class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                    class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
                   />
                 </div>
 
@@ -128,8 +128,8 @@
                       @click="selectType(type.value)"
                       :class="[
                         formData.template_type === type.value
-                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 ring-1 ring-primary-500'
-                          : 'border-border hover:border-primary-300',
+                          ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)] ring-1 ring-[var(--teal)]'
+                          : 'border-border hover:border-[var(--line-teal)]',
                         'flex flex-col items-start p-3 rounded-lg border-2 transition-all text-left'
                       ]"
                     >
@@ -147,7 +147,7 @@
                       <RadioGroupOption v-slot="{ checked }" value="full">
                         <div
                           :class="[
-                            checked ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border',
+                            checked ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)]' : 'border-border',
                             'relative flex cursor-pointer rounded-lg border px-4 py-3 focus:outline-none'
                           ]"
                         >
@@ -155,7 +155,7 @@
                             <div class="flex-shrink-0">
                               <span
                                 :class="[
-                                  checked ? 'bg-primary-600 border-transparent' : 'bg-white dark:bg-surface-tertiary border-border',
+                                  checked ? 'bg-[var(--teal)] border-transparent' : 'bg-white dark:bg-surface-tertiary border-border',
                                   'h-4 w-4 rounded-full border flex items-center justify-center'
                                 ]"
                               >
@@ -171,7 +171,7 @@
                       <RadioGroupOption v-slot="{ checked }" value="split">
                         <div
                           :class="[
-                            checked ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border',
+                            checked ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)]' : 'border-border',
                             'relative flex cursor-pointer rounded-lg border px-4 py-3 focus:outline-none'
                           ]"
                         >
@@ -179,7 +179,7 @@
                             <div class="flex-shrink-0">
                               <span
                                 :class="[
-                                  checked ? 'bg-primary-600 border-transparent' : 'bg-white dark:bg-surface-tertiary border-border',
+                                  checked ? 'bg-[var(--teal)] border-transparent' : 'bg-white dark:bg-surface-tertiary border-border',
                                   'h-4 w-4 rounded-full border flex items-center justify-center'
                                 ]"
                               >
@@ -204,7 +204,7 @@
                       v-model="localTsInput"
                       type="text"
                       placeholder="10.0.0.0/24"
-                      class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
                     />
                   </div>
                   <div>
@@ -213,13 +213,13 @@
                       v-model="remoteTsInput"
                       type="text"
                       placeholder="10.1.0.0/24"
-                      class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
                     />
                   </div>
                 </div>
 
                 <!-- Bypass Networks (only for overlay_clients interfaces) -->
-                <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-primary-50 dark:bg-primary-900/20">
+                <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-[rgba(0,205,171,0.08)]">
                   <BypassNetworkSelector v-model="formData.bypass_networks" />
                 </div>
 
@@ -230,7 +230,7 @@
                     v-model="formData.description"
                     type="text"
                     placeholder="Optional description..."
-                    class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                    class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
                   />
                 </div>
 
@@ -245,18 +245,19 @@
                 </div>
 
                 <!-- Actions -->
-                <div class="flex justify-end space-x-3 pt-4 border-t border-border">
+                <div class="-mx-6 -mb-5 mt-1 px-6 py-4 border-t border-border flex justify-end gap-3">
                   <button
                     type="button"
                     @click="handleClose"
-                    class="px-4 py-2 text-sm font-medium text-text hover:bg-surface-secondary rounded-md transition-colors"
+                    class="btn btn-ghost btn-sm"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     :disabled="isSubmitting || !isFormValid"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    class="btn btn-primary btn-sm"
+                    :style="(isSubmitting || !isFormValid) ? 'opacity:.5;cursor:not-allowed' : ''"
                   >
                     <ArrowPathIcon v-if="isSubmitting" class="h-4 w-4 mr-2 animate-spin" />
                     {{ isSubmitting ? 'Creating...' : 'Create Template' }}

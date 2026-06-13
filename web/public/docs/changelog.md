@@ -4,7 +4,32 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.83 (2026-06-13) -- Current Release
+## v0.9.3.103 (2026-06-13) -- Current Release
+
+### VPN setup dialogs and geo maps rebuilt on the console design
+
+Every VPN create/configure dialog now uses the console design with a live
+configuration preview:
+
+- **WireGuard, OpenVPN and IPSec setup wizards** -- a guided multi-step flow with a
+  step rail and a live config preview (`server.conf` / `swanctl.conf`) that updates
+  as you type. The OpenVPN wizard adds a Stealth Mode switch that disguises the
+  tunnel as ordinary HTTPS over TCP 443.
+- **WireGuard, OpenVPN and IPSec expert dialogs** -- full single-view configuration
+  split across tabbed pages so nothing scrolls off-screen, each with its own live
+  preview.
+- **Create Template flow** -- the protocol/type picker and all six template form
+  dialogs (WireGuard, OpenVPN, IPSec; simple and extended) rebuilt to match.
+- **Geographic distribution maps** (Exit Points and the Connections overview)
+  redesigned as a dark map panel with glowing markers, animated routes and a status
+  legend.
+
+Also: a hover glow on every VPN stat card, the Exit Points stat strip on a single
+row, and a fix for the clipped Migration Jobs progress bar.
+
+---
+
+## v0.9.3.83 (2026-06-13)
 
 ### Every VPN list page rebuilt on the console design
 

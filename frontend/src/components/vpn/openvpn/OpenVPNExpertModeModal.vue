@@ -10,11 +10,11 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="scrim" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
-        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div class="flex min-h-full items-start justify-center p-4 sm:p-6">
           <TransitionChild
             as="template"
             enter="ease-out duration-300"
@@ -24,593 +24,361 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-5xl sm:p-6">
+            <DialogPanel class="dlg">
               <!-- Header -->
-              <div class="sm:flex sm:items-start mb-6">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background-color: rgb(var(--color-proto-openvpn));">
-                  <svg viewBox="0 0 24 24" class="h-6 w-6 text-white" fill="currentColor">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
-                  </svg>
+              <div class="dh">
+                <span class="gi">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> OPENVPN · EXPERT MODE <span class="br">]</span></span>
+                  <DialogTitle as="h2" class="dh-title">OpenVPN Expert Configuration</DialogTitle>
+                  <p class="dh-sub">Configure all OpenVPN interface settings in a single view.</p>
                 </div>
-                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                    OpenVPN Expert Configuration
-                  </DialogTitle>
-                  <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
-                      Configure all OpenVPN interface settings in a single view.
-                    </p>
-                  </div>
-                </div>
+                <button type="button" class="x" aria-label="Close" @click="closeModal">
+                  <XMarkIcon />
+                </button>
               </div>
 
-              <!-- Form Content -->
-              <form @submit.prevent="handleSubmit" class="mt-0">
-                <!-- Top Section: 3 Column Layout -->
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-                  <!-- Column 1: Basic Settings -->
-                  <div class="space-y-4">
-                    <!-- Agent Selection -->
-                    <div>
-                      <label class="block text-sm font-medium text-text">
-                        Target Agent
-                      </label>
-                      <Menu as="div" class="relative mt-1">
-                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left shadow-sm border border-border focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
-                          <span class="block truncate text-text">
-                            {{ selectedAgent?.name || 'Select an agent' }}
-                          </span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                          </span>
-                        </MenuButton>
-                        <transition
-                          enter-active-class="transition ease-out duration-100"
-                          enter-from-class="transform opacity-0 scale-95"
-                          enter-to-class="transform opacity-100 scale-100"
-                          leave-active-class="transition ease-in duration-75"
-                          leave-from-class="transform opacity-100 scale-100"
-                          leave-to-class="transform opacity-0 scale-95"
-                        >
-                          <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="selectAgent(agent)"
-                                :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-text',
-                                  'relative cursor-pointer select-none py-2 pl-3 pr-9 w-full text-left'
-                                ]"
-                              >
-                                <span class="flex items-center">
-                                  <span :class="[agent.status === 'connected' ? 'bg-success-500' : 'bg-text-tertiary', 'inline-block w-2 h-2 rounded-full mr-2']"></span>
-                                  <span :class="[formData.agent_id === agent.id ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                    {{ agent.name }}
-                                  </span>
-                                </span>
-                                <span
-                                  v-if="formData.agent_id === agent.id"
-                                  :class="[
-                                    active ? 'text-white' : 'text-primary-600 dark:text-primary-400',
-                                    'absolute inset-y-0 right-0 flex items-center pr-4'
-                                  ]"
-                                >
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </button>
-                            </MenuItem>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Select the agent where this interface will be created
-                      </p>
-                    </div>
-
-                    <!-- Interface Name -->
-                    <div>
-                      <label class="block text-sm font-medium text-text">
-                        Interface Name
-                      </label>
-                      <input
-                        v-model="formData.interface_name"
-                        @input="checkNameConflict"
-                        type="text"
-                        required
-                        :class="[
-                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
-                          nameConflictWarning
-                            ? 'border-warning-500'
-                            : 'border-border bg-surface text-text focus:border-primary-500'
-                        ]"
-                        placeholder="ovpn0"
-                      />
-                      <p v-if="nameConflictWarning" class="mt-1 text-xs text-warning-600 dark:text-warning-400">
-                        {{ nameConflictWarning }}
-                      </p>
-                      <p v-else class="mt-1 text-xs text-text-secondary">
-                        Suggested: {{ suggestAvailableInterfaceName() }}
-                      </p>
-                    </div>
-
-                    <!-- Listen Port -->
-                    <div v-if="formData.interface_mode !== 'client'">
-                      <label class="block text-sm font-medium text-text">
-                        Listen Port
-                      </label>
-                      <div class="mt-1">
-                        <NumberInput
-                          v-model="formData.port"
-                          :min="1"
-                          :max="65535"
-                          placeholder="1194"
-                          @update:modelValue="checkPortConflict"
-                        />
-                      </div>
-                      <p v-if="portConflictWarning" class="mt-1 text-xs text-warning-600 dark:text-warning-400">
-                        {{ portConflictWarning }}
-                      </p>
-                      <p v-else class="mt-1 text-xs text-text-secondary">
-                        Suggested: {{ suggestAvailablePort() }}
-                      </p>
-                    </div>
-
-                    <!-- Protocol -->
-                    <div v-if="formData.interface_mode !== 'client'">
-                      <label class="block text-sm font-medium text-text">
-                        Protocol
-                      </label>
-                      <ThemedSelect
-                        v-model="formData.protocol"
-                        :options="protocolOptions"
-                        class="mt-1"
-                      />
-                    </div>
+              <form @submit.prevent="handleSubmit" class="grid">
+                <div class="main">
+                  <!-- Page tabs -->
+                  <div class="tabs2">
+                    <button type="button" :class="{ active: page === 0 }" @click="page = 0">Configuration</button>
+                    <button type="button" :class="{ active: page === 1 }" @click="page = 1">Advanced Options</button>
                   </div>
 
-                  <!-- Column 2: Interface Role Selection -->
-                  <div>
-                    <label class="text-base font-semibold text-text">Interface Role</label>
-                    <p class="text-sm text-text-secondary mb-3">
-                      Select the primary purpose of this interface
-                    </p>
-                    <fieldset>
-                      <legend class="sr-only">Interface Role</legend>
-                      <div class="space-y-3">
-                        <AppRadioGroup
-                          v-model="formData.interface_role"
-                          :options="roles.map(r => ({ value: r.id, label: r.name, description: r.description }))"
-                        />
-                      </div>
-                    </fieldset>
-
-                    <!-- Overlay Provider Configuration -->
-                    <div v-if="formData.interface_role === 'overlay_clients'" class="mt-4 space-y-3 p-4 rounded-lg border border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20">
-                      <h4 class="text-sm font-semibold text-text flex items-center gap-2">
-                        <AdjustmentsHorizontalIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
-                        Overlay Provider Configuration
-                      </h4>
-
+                  <!-- PAGE 1: basics / role / mode / network -->
+                  <div v-show="page === 0" class="pg">
+                  <!-- TOP: basics | role | mode -->
+                  <div class="sec">
+                    <div class="top3">
+                      <!-- Column 1: Basic Settings -->
                       <div>
-                        <label class="block text-sm font-medium text-text">
-                          Provider Interface <span class="text-error-500">*</span>
-                        </label>
-                        <ThemedSelect
-                          v-model="formData.overlay_provider_interface_id"
-                          :options="overlayProviderInterfaceOptions"
-                          class="mt-1"
-                        />
-                        <p v-if="!overlayProviderError" class="mt-1 text-xs text-text-secondary">
-                          Link to any overlay_providers interface
-                        </p>
-                        <p v-else class="mt-1 text-xs text-error-500">{{ overlayProviderError }}</p>
+                        <div class="nf">
+                          <label class="flabel">Target Agent</label>
+                          <Menu v-slot="{ open: ddOpen }" as="div" class="dd" :class="{ open: ddOpen, chosen: !!selectedAgent }">
+                            <MenuButton class="dd-btn">
+                              <span class="dd-val">{{ agentLabel(selectedAgent) || 'Select an agent' }}</span>
+                              <ChevronDownIcon class="dd-ar" aria-hidden="true" />
+                            </MenuButton>
+                            <transition
+                              enter-active-class="transition ease-out duration-100"
+                              enter-from-class="transform opacity-0 scale-95"
+                              enter-to-class="transform opacity-100 scale-100"
+                              leave-active-class="transition ease-in duration-75"
+                              leave-from-class="transform opacity-100 scale-100"
+                              leave-to-class="transform opacity-0 scale-95"
+                            >
+                              <MenuItems class="dd-menu" role="listbox">
+                                <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                                  <div
+                                    role="option"
+                                    class="dd-opt"
+                                    :class="{ sel: formData.agent_id === agent.id, 'dd-active': active }"
+                                    @click="selectAgent(agent)"
+                                  >
+                                    <span class="dd-dot" :class="{ off: agent.status !== 'connected' }"></span>
+                                    <span><b>{{ agentLabel(agent) }}</b></span>
+                                    <CheckIcon class="dd-ck" aria-hidden="true" />
+                                  </div>
+                                </MenuItem>
+                              </MenuItems>
+                            </transition>
+                          </Menu>
+                          <div class="fhint">Agent where this interface will be created</div>
+                        </div>
+
+                        <div class="nf">
+                          <label class="flabel">Interface Name</label>
+                          <input
+                            v-model="formData.interface_name"
+                            type="text"
+                            class="inp mono"
+                            :class="{ warn: nameConflictWarning }"
+                            placeholder="ovpn0"
+                            @input="checkNameConflict"
+                          />
+                          <div v-if="nameConflictWarning" class="fhint warn-text">{{ nameConflictWarning }}</div>
+                          <div v-else class="fhint teal">Suggested: {{ suggestAvailableInterfaceName() }}</div>
+                        </div>
+
+                        <div v-if="formData.interface_mode !== 'client'" class="nf">
+                          <label class="flabel">Listen Port</label>
+                          <NumberInput
+                            v-model="formData.port"
+                            :min="1"
+                            :max="65535"
+                            placeholder="1194"
+                            @update:modelValue="checkPortConflict"
+                          />
+                          <div v-if="portConflictWarning" class="fhint warn-text">{{ portConflictWarning }}</div>
+                          <div v-else class="fhint teal">Suggested: {{ suggestAvailablePort() }}</div>
+                        </div>
+
+                        <div v-if="formData.interface_mode !== 'client'" class="nf" style="margin-bottom:0">
+                          <label class="flabel">Protocol</label>
+                          <ThemedSelect
+                            v-model="formData.protocol"
+                            :options="protocolOptions"
+                          />
+                        </div>
                       </div>
 
+                      <!-- Column 2: Interface Role -->
                       <div>
-                        <label class="block text-sm font-medium text-text">
-                          Routing Policy
-                        </label>
-                        <ThemedSelect
-                          v-model="formData.overlay_routing_policy"
-                          :options="overlayRoutingPolicyOptions"
-                          class="mt-1"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">
-                          {{ overlayRoutingPolicies.find(p => p.id === formData.overlay_routing_policy)?.description }}
-                        </p>
+                        <p class="col-h">Interface Role</p>
+                        <p class="col-d">Select the primary purpose of this interface</p>
+                        <div class="opts">
+                          <div
+                            v-for="role in roles"
+                            :key="role.id"
+                            class="oc"
+                            :class="{ sel: formData.interface_role === role.id }"
+                            @click="formData.interface_role = role.id"
+                          >
+                            <span class="radio"></span>
+                            <h4>{{ role.name }}</h4>
+                            <p>{{ role.description }}</p>
+                          </div>
+                        </div>
+
+                        <!-- Overlay Provider Configuration -->
+                        <div v-if="formData.interface_role === 'overlay_clients'" class="overlay-box">
+                          <div class="ob-h"><AdjustmentsHorizontalIcon /> Overlay Provider Configuration</div>
+                          <div class="nf">
+                            <label class="flabel">Provider Interface <span class="req">*</span></label>
+                            <ThemedSelect
+                              v-model="formData.overlay_provider_interface_id"
+                              :options="overlayProviderInterfaceOptions"
+                            />
+                            <div v-if="!overlayProviderError" class="fhint">Link to any overlay_providers interface</div>
+                            <div v-else class="fhint err-text">{{ overlayProviderError }}</div>
+                          </div>
+                          <div class="nf" style="margin-bottom:0">
+                            <label class="flabel">Routing Policy</label>
+                            <ThemedSelect
+                              v-model="formData.overlay_routing_policy"
+                              :options="overlayRoutingPolicyOptions"
+                            />
+                            <div class="fhint">{{ overlayRoutingPolicies.find(p => p.id === formData.overlay_routing_policy)?.description }}</div>
+                          </div>
+                          <div v-if="overlayProviderInterfaces.length === 0" class="fhint err-text" style="display:flex;align-items:center;gap:7px;margin-top:10px;">
+                            <XCircleIcon style="width:15px;height:15px;" /> No overlay provider interfaces found.
+                          </div>
+                        </div>
                       </div>
 
-                      <div v-if="overlayProviderInterfaces.length === 0" class="text-sm text-primary-600 dark:text-primary-400 flex items-center gap-2">
-                        <XCircleIcon class="h-4 w-4" />
-                        No overlay provider interfaces found.
-                      </div>
-                    </div>
-                  </div>
+                      <!-- Column 3: Interface Mode -->
+                      <div>
+                        <p class="col-h">Interface Mode</p>
+                        <p class="col-d">Select how this interface connects</p>
+                        <div class="opts">
+                          <div
+                            v-for="mode in modes"
+                            :key="mode.id"
+                            class="oc"
+                            :class="{ sel: formData.interface_mode === mode.id }"
+                            @click="selectMode(mode.id)"
+                          >
+                            <span class="radio"></span>
+                            <h4>{{ mode.name }}</h4>
+                            <p>{{ mode.description }}</p>
+                          </div>
+                        </div>
 
-                  <!-- Column 3: Interface Mode Selection -->
-                  <div class="space-y-4">
-                    <label class="text-base font-semibold text-text">Interface Mode</label>
-                    <p class="text-sm text-text-secondary mb-3">
-                      Select how this interface connects
-                    </p>
-                    <fieldset>
-                      <legend class="sr-only">Interface Mode</legend>
-                      <div class="space-y-3">
-                        <AppRadioGroup
-                          v-model="formData.interface_mode"
-                          @update:model-value="selectMode"
-                          :options="modes.map(m => ({ value: m.id, label: m.name, description: m.description }))"
-                        />
-                      </div>
-                    </fieldset>
-
-                    <!-- Role + Mode Info -->
-                    <div v-if="formData.interface_role && formData.interface_mode" class="rounded-lg border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 p-3">
-                      <div class="flex items-start space-x-2">
-                        <InformationCircleIcon class="h-4 w-4 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" />
-                        <div class="flex-1">
-                          <h4 class="text-xs font-medium text-info-900 dark:text-info-300">{{ getRoleModeLabel }}</h4>
-                          <p class="text-xs text-info-700 dark:text-info-400 mt-1">{{ getRoleModeDescription }}</p>
+                        <div v-if="formData.interface_role && formData.interface_mode" class="modeinfo">
+                          <InformationCircleIcon />
+                          <div>
+                            <b>{{ getRoleModeLabel }}</b>
+                            <p>{{ getRoleModeDescription }}</p>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <!-- Bottom Section: Network Configuration (Full Width) -->
-                <div class="space-y-4 border-t border-border pt-6">
-                  <h4 class="text-base font-semibold text-text mb-4">Network Configuration</h4>
-                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-
-                    <!-- Server Network IPv4 -->
-                    <div>
-                      <label class="block text-sm font-medium text-text">
-                        {{ formData.interface_mode === 'client' ? 'Internal Network (veth)' : 'Interface IP / Server Network' }}
-                      </label>
-                      <input
-                        v-model="formData.server_network"
-                        @input="parseServerNetwork"
-                        type="text"
-                        required
-                        :class="[
-                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm font-mono',
-                          serverNetworkError
-                            ? 'border-error-500 focus:border-error-500 focus:ring-error-500'
-                            : 'border-border bg-surface text-text focus:border-primary-500'
-                        ]"
-                        placeholder="10.8.0.254/24"
-                      />
-                      <p v-if="serverNetworkError" class="mt-1 text-xs text-error-500">{{ serverNetworkError }}</p>
-                      <p v-else class="mt-1 text-xs text-text-secondary">
-                        IP/CIDR notation
-                      </p>
-                    </div>
-
-                    <!-- Server Network IPv6 -->
-                    <div>
-                      <label class="block text-sm font-medium text-text">
-                        IPv6 Network <span class="text-text-secondary text-xs">(Optional)</span>
-                      </label>
-                      <input
-                        v-model="formData.server_network_ipv6"
-                        @input="parseServerNetworkIPv6"
-                        type="text"
-                        :class="[
-                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm font-mono',
-                          serverNetworkIPv6Error
-                            ? 'border-error-500'
-                            : 'border-border bg-surface text-text focus:border-primary-500'
-                        ]"
-                        placeholder="fd00:vpn::1/64"
-                      />
-                      <p v-if="serverNetworkIPv6Error" class="mt-1 text-xs text-error-500">{{ serverNetworkIPv6Error }}</p>
-                      <p v-else class="mt-1 text-xs text-text-secondary">
-                        IPv6 with prefix
-                      </p>
-                    </div>
-
-                    <!-- DNS Servers -->
-                    <div>
-                      <label class="block text-sm font-medium text-text">
-                        DNS Servers
-                      </label>
-                      <input
-                        v-model="formData.dns_servers"
-                        type="text"
-                        class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                        placeholder="1.1.1.1, 8.8.8.8"
-                      />
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Comma-separated
-                      </p>
-                    </div>
-
-                    <!-- Push Routes -->
-                    <div>
-                      <label class="block text-sm font-medium text-text">
-                        Push Routes
-                      </label>
-                      <input
-                        v-model="formData.push_routes"
-                        type="text"
-                        class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                        placeholder="192.168.1.0/24"
-                      />
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Comma-separated CIDR
-                      </p>
-                    </div>
-                  </div>
-
-                  <!-- Network Info Display -->
-                  <div v-if="networkInfo" class="p-3 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-200 dark:border-primary-800">
-                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-                      <div>
-                        <span class="font-medium text-primary-700 dark:text-primary-300">Interface IP:</span>
-                        <code class="ml-1 bg-info-100 dark:bg-info-800 px-1 rounded">{{ networkInfo.interfaceIP }}</code>
-                      </div>
-                      <div>
-                        <span class="font-medium text-primary-700 dark:text-primary-300">Network:</span>
-                        <code class="ml-1 bg-info-100 dark:bg-info-800 px-1 rounded">{{ networkInfo.network }}</code>
-                      </div>
-                      <div>
-                        <span class="font-medium text-primary-700 dark:text-primary-300">Client Range:</span>
-                        <code class="ml-1 bg-info-100 dark:bg-info-800 px-1 rounded">{{ networkInfo.clientRange }}</code>
-                      </div>
-                      <div>
-                        <span class="font-medium text-primary-700 dark:text-primary-300">Available IPs:</span>
-                        <span class="ml-1">{{ networkInfo.availableCount }}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Advanced Options Section (Collapsible) -->
-                <div class="border-t border-border pt-6">
-                  <button
-                    type="button"
-                    @click="showAdvancedOptions = !showAdvancedOptions"
-                    class="flex items-center justify-between w-full text-left"
-                  >
-                    <h4 class="text-base font-semibold text-text">Advanced Options</h4>
-                    <ChevronDownIcon
-                      :class="[showAdvancedOptions ? 'rotate-180' : '', 'h-5 w-5 text-text-secondary transition-transform duration-200']"
-                    />
-                  </button>
-
-                  <div v-show="showAdvancedOptions" class="mt-4 space-y-6">
-                    <!-- Row 1: General Settings -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <!-- Description -->
-                      <div class="lg:col-span-2">
-                        <label class="block text-sm font-medium text-text">
-                          Description
-                        </label>
+                  <!-- NETWORK -->
+                  <div class="sec">
+                    <div class="sec-t"><span class="n">//</span> Network Configuration</div>
+                    <div class="net4">
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">{{ formData.interface_mode === 'client' ? 'Internal Network (veth)' : 'Interface IP / Server Network' }}</label>
                         <input
-                          v-model="formData.description"
+                          v-model="formData.server_network"
                           type="text"
-                          class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                          placeholder="Interface description or notes"
+                          class="inp mono"
+                          :class="{ err: serverNetworkError }"
+                          placeholder="10.8.0.254/24"
+                          @input="parseServerNetwork"
                         />
-                        <p class="mt-1 text-xs text-text-secondary">
-                          Optional notes for this interface
-                        </p>
+                        <div v-if="serverNetworkError" class="fhint err-text">{{ serverNetworkError }}</div>
+                        <div v-else class="fhint">IP/CIDR notation</div>
                       </div>
 
-                      <!-- Auto-Start -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">
-                          Auto-Start
-                        </label>
-                        <button
-                          type="button"
-                          :class="[
-                            formData.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
-                            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
-                          ]"
-                          role="switch"
-                          :aria-checked="formData.autostart"
-                          @click="formData.autostart = !formData.autostart"
-                        >
-                          <span
-                            :class="[
-                              formData.autostart ? 'translate-x-5' : 'translate-x-0',
-                              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                            ]"
-                          />
-                        </button>
-                        <p class="mt-1 text-xs text-text-secondary">
-                          Start on boot
-                        </p>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">IPv6 Network <span class="opt">(Optional)</span></label>
+                        <input
+                          v-model="formData.server_network_ipv6"
+                          type="text"
+                          class="inp mono"
+                          :class="{ err: serverNetworkIPv6Error }"
+                          placeholder="fd00:vpn::1/64"
+                          @input="parseServerNetworkIPv6"
+                        />
+                        <div v-if="serverNetworkIPv6Error" class="fhint err-text">{{ serverNetworkIPv6Error }}</div>
+                        <div v-else class="fhint">IPv6 with prefix</div>
                       </div>
 
-                      <!-- MTU -->
-                      <div>
-                        <label class="block text-sm font-medium text-text">
-                          Tunnel MTU
-                        </label>
-                        <NumberInput
-                          v-model="formData.tun_mtu"
-                          :min="576"
-                          :max="9000"
-                          placeholder="1500"
-                          class="mt-1"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">
-                          Default: 1500
-                        </p>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">DNS Servers</label>
+                        <input v-model="formData.dns_servers" type="text" class="inp mono" placeholder="1.1.1.1, 8.8.8.8" />
+                        <div class="fhint">Comma-separated</div>
+                      </div>
+
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">Push Routes</label>
+                        <input v-model="formData.push_routes" type="text" class="inp mono" placeholder="192.168.1.0/24" />
+                        <div class="fhint">Comma-separated CIDR</div>
                       </div>
                     </div>
 
-                    <!-- Row 2: Security Settings -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <!-- Cipher -->
-                      <div>
-                        <label class="block text-sm font-medium text-text">
-                          Cipher
-                        </label>
-                        <ThemedSelect
-                          v-model="formData.cipher"
-                          :options="cipherOptions"
-                          class="mt-1"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">
-                          Data encryption
-                        </p>
-                      </div>
-
-                      <!-- Auth Digest -->
-                      <div>
-                        <label class="block text-sm font-medium text-text">
-                          Auth Digest
-                        </label>
-                        <ThemedSelect
-                          v-model="formData.auth"
-                          :options="authOptions"
-                          class="mt-1"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">
-                          HMAC authentication
-                        </p>
-                      </div>
-
-                      <!-- Compression -->
-                      <div>
-                        <label class="block text-sm font-medium text-text">
-                          Compression
-                        </label>
-                        <ThemedSelect
-                          v-model="formData.compression"
-                          :options="compressionOptions"
-                          class="mt-1"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">
-                          LZ4 recommended
-                        </p>
-                      </div>
-
-                      <!-- Verbosity -->
-                      <div>
-                        <label class="block text-sm font-medium text-text">
-                          Log Verbosity
-                        </label>
-                        <ThemedSelect
-                          v-model="formData.verbosity"
-                          :options="verbosityOptions"
-                          class="mt-1"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">
-                          0=silent, 9=debug
-                        </p>
-                      </div>
+                    <div v-if="networkInfo" class="ipbox">
+                      <div class="c"><b>INTERFACE IP</b><span class="chip">{{ networkInfo.interfaceIP }}</span></div>
+                      <div class="c"><b>NETWORK</b><span class="chip">{{ networkInfo.network }}</span></div>
+                      <div class="c"><b>CLIENT RANGE</b><span class="chip">{{ networkInfo.clientRange }}</span></div>
+                      <div class="c"><b>AVAILABLE IPS</b>{{ networkInfo.availableCount }}</div>
                     </div>
+                  </div>
 
-                    <!-- Row 3: Connection Settings -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <!-- Keepalive Interval -->
-                      <div>
-                        <label class="block text-sm font-medium text-text">
-                          Keepalive Interval
-                        </label>
-                        <NumberInput
-                          v-model="formData.keepalive_interval"
-                          :min="1"
-                          :max="3600"
-                          placeholder="10"
-                          class="mt-1"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">
-                          Ping every N seconds
-                        </p>
+                  </div>
+
+                  <!-- PAGE 2: advanced options -->
+                  <div v-show="page === 1" class="pg">
+                  <!-- ADVANCED -->
+                  <div class="sec">
+                    <div class="sec-t"><span class="n">//</span> Advanced Options</div>
+                    <div>
+                      <!-- Row 1: general -->
+                      <div class="adv4" style="margin:0 0 22px;align-items:start">
+                        <div style="grid-column:span 2">
+                          <label class="flabel">Description</label>
+                          <input v-model="formData.description" type="text" class="inp" placeholder="Interface description or notes" />
+                          <div class="fhint">Optional notes for this interface</div>
+                        </div>
+                        <div>
+                          <label class="flabel">Auto-Start</label>
+                          <div class="tgwrap">
+                            <span class="tg" :class="{ on: formData.autostart }" role="switch" :aria-checked="formData.autostart" @click="formData.autostart = !formData.autostart"></span>
+                            <span class="sbx">{{ formData.autostart ? 'Start on boot' : 'Manual start' }}</span>
+                          </div>
+                        </div>
+                        <div>
+                          <label class="flabel">Tunnel MTU</label>
+                          <NumberInput v-model="formData.tun_mtu" :min="576" :max="9000" placeholder="1500" />
+                          <div class="fhint">Default: 1500</div>
+                        </div>
                       </div>
 
-                      <!-- Keepalive Timeout -->
-                      <div>
-                        <label class="block text-sm font-medium text-text">
-                          Keepalive Timeout
-                        </label>
-                        <NumberInput
-                          v-model="formData.keepalive_timeout"
-                          :min="10"
-                          :max="3600"
-                          placeholder="60"
-                          class="mt-1"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">
-                          Restart after N sec
-                        </p>
+                      <!-- Row 2: security -->
+                      <div class="adv4" style="margin-bottom:22px">
+                        <div>
+                          <label class="flabel">Cipher</label>
+                          <ThemedSelect v-model="formData.cipher" :options="cipherOptions" />
+                          <div class="fhint">Data encryption</div>
+                        </div>
+                        <div>
+                          <label class="flabel">Auth Digest</label>
+                          <ThemedSelect v-model="formData.auth" :options="authOptions" />
+                          <div class="fhint">HMAC authentication</div>
+                        </div>
+                        <div>
+                          <label class="flabel">Compression</label>
+                          <ThemedSelect v-model="formData.compression" :options="compressionOptions" />
+                          <div class="fhint">LZ4 recommended</div>
+                        </div>
+                        <div>
+                          <label class="flabel">Log Verbosity</label>
+                          <ThemedSelect v-model="formData.verbosity" :options="verbosityOptions" />
+                          <div class="fhint">0=silent, 9=debug</div>
+                        </div>
                       </div>
 
-                      <!-- Max Clients -->
-                      <div v-if="formData.interface_mode !== 'client'">
-                        <label class="block text-sm font-medium text-text">
-                          Max Clients
-                        </label>
-                        <NumberInput
-                          v-model="formData.max_clients"
-                          :min="1"
-                          :max="10000"
-                          placeholder="100"
-                          class="mt-1"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">
-                          Concurrent limit
-                        </p>
-                      </div>
-
-                      <!-- Client-to-Client -->
-                      <div v-if="formData.interface_mode !== 'client'">
-                        <label class="block text-sm font-medium text-text mb-2">
-                          Client-to-Client
-                        </label>
-                        <button
-                          type="button"
-                          :class="[
-                            formData.client_to_client ? 'bg-primary-600' : 'bg-surface-tertiary',
-                            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
-                          ]"
-                          role="switch"
-                          :aria-checked="formData.client_to_client"
-                          @click="formData.client_to_client = !formData.client_to_client"
-                        >
-                          <span
-                            :class="[
-                              formData.client_to_client ? 'translate-x-5' : 'translate-x-0',
-                              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                            ]"
-                          />
-                        </button>
-                        <p class="mt-1 text-xs text-text-secondary">
-                          Allow inter-client
-                        </p>
+                      <!-- Row 3: connection -->
+                      <div class="adv4">
+                        <div>
+                          <label class="flabel">Keepalive Interval</label>
+                          <NumberInput v-model="formData.keepalive_interval" :min="1" :max="3600" placeholder="10" />
+                          <div class="fhint">Ping every N seconds</div>
+                        </div>
+                        <div>
+                          <label class="flabel">Keepalive Timeout</label>
+                          <NumberInput v-model="formData.keepalive_timeout" :min="10" :max="3600" placeholder="60" />
+                          <div class="fhint">Restart after N sec</div>
+                        </div>
+                        <div v-if="formData.interface_mode !== 'client'">
+                          <label class="flabel">Max Clients</label>
+                          <NumberInput v-model="formData.max_clients" :min="1" :max="10000" placeholder="100" />
+                          <div class="fhint">Concurrent limit</div>
+                        </div>
+                        <div v-if="formData.interface_mode !== 'client'">
+                          <label class="flabel">Client-to-Client</label>
+                          <div class="tgwrap">
+                            <span class="tg" :class="{ on: formData.client_to_client }" role="switch" :aria-checked="formData.client_to_client" @click="formData.client_to_client = !formData.client_to_client"></span>
+                            <span class="sbx">Allow inter-client</span>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
+                  </div>
                 </div>
 
-                <!-- Action Buttons -->
-                <div class="mt-6 flex gap-3 justify-end border-t border-border pt-6">
-                  <button
-                    type="button"
-                    class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-                    @click="closeModal"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    :disabled="!isFormValid || creating"
-                    :class="[
-                      'inline-flex justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
-                      isFormValid && !creating
-                        ? 'bg-primary-600 hover:bg-primary-500 focus-visible:outline-primary-600'
-                        : 'bg-surface-tertiary cursor-not-allowed'
-                    ]"
-                  >
-                    {{ creating ? 'Creating...' : 'Create Interface' }}
-                  </button>
+                <!-- Live preview pane -->
+                <div class="prev-pane">
+                  <div class="prev-inner">
+                    <div class="prev-t">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13 6l-2 12"/></svg>
+                      server.conf preview
+                    </div>
+                    <div class="prev-file">/etc/openvpn/<b>{{ previewFileName }}</b></div>
+                    <div class="code"><pre v-html="serverConfHtml"></pre></div>
+                    <div class="prev-meta">
+                      <span v-for="chip in previewMeta" :key="chip.k" class="prev-chip">{{ chip.k }} <b>{{ chip.v }}</b></span>
+                    </div>
+                    <div class="prev-stat" :class="{ bad: !previewValid }">
+                      <span class="pdot"></span> {{ previewValid ? 'Valid configuration · ready to apply' : 'Fix the highlighted field' }}
+                    </div>
+                  </div>
                 </div>
               </form>
+
+              <!-- Footer -->
+              <div class="foot">
+                <span class="left"><span class="teal">&#9679;</span> {{ formData.interface_name || 'ovpn0' }}</span>
+                <div class="btns">
+                  <button v-if="page === 0" type="button" class="btn btn-ghost" @click="closeModal">Cancel</button>
+                  <button v-if="page === 1" type="button" class="btn btn-ghost" @click="page = 0">Back</button>
+                  <button
+                    v-if="page === 0"
+                    type="button"
+                    class="btn btn-primary"
+                    :disabled="!isFormValid"
+                    @click="page = 1"
+                  >
+                    Continue
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    class="btn btn-primary"
+                    :disabled="!isFormValid || creating"
+                    @click="handleSubmit"
+                  >
+                    <CheckIcon /> {{ creating ? 'Creating...' : 'Create Interface' }}
+                  </button>
+                </div>
+              </div>
             </DialogPanel>
           </TransitionChild>
         </div>
@@ -621,14 +389,14 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
   CheckIcon,
   ChevronDownIcon,
   InformationCircleIcon,
   AdjustmentsHorizontalIcon,
-  XCircleIcon
+  XCircleIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { createOpenVPNInterface } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
@@ -725,8 +493,8 @@ const formData = ref({
   verbosity: 3
 })
 
-// Advanced options visibility toggle
-const showAdvancedOptions = ref(false)
+// Two-page layout: 0 = Configuration (basics/role/mode/network), 1 = Advanced.
+const page = ref(0)
 
 // Overlay provider interfaces
 const overlayProviderInterfaces = ref([])
@@ -834,27 +602,31 @@ const overlayRoutingPolicyOptions = overlayRoutingPolicies.map(policy => ({
   label: policy.name
 }))
 
-// Roles
+// Roles. `nat` drives the live preview's redirect-gateway block.
 const roles = [
   {
     id: 'server',
     name: 'VPN Server',
-    description: 'Standard OpenVPN server for remote client access'
+    description: 'Standard OpenVPN server for remote client access',
+    nat: true
   },
   {
     id: 'routing',
     name: 'Site-to-Site',
-    description: 'Connect remote networks with transparent routing'
+    description: 'Connect remote networks with transparent routing',
+    nat: false
   },
   {
     id: 'overlay_providers',
     name: 'VPN Provider',
-    description: 'Interface for external VPN provider connections'
+    description: 'Interface for external VPN provider connections',
+    nat: false
   },
   {
     id: 'overlay_clients',
     name: 'Overlay Clients',
-    description: 'Server for clients routing through providers'
+    description: 'Server for clients routing through providers',
+    nat: true
   }
 ]
 
@@ -877,7 +649,98 @@ const modes = [
   }
 ]
 
+// ---- Live server.conf preview --------------------------------------------
+const isClientMode = computed(() => formData.value.interface_mode === 'client')
+
+const previewFileName = computed(() => `${formData.value.interface_name || 'ovpn0'}.conf`)
+
+const natEnabledForRole = computed(() => {
+  const role = roles.find(r => r.id === formData.value.interface_role)
+  return role ? role.nat : false
+})
+
+const previewValid = computed(() => !serverNetworkError.value && !serverNetworkIPv6Error.value)
+
+const prefixToMask = (p) => {
+  if (p < 0 || p > 32) return '255.255.255.0'
+  const m = p === 0 ? 0 : (~((1 << (32 - p)) - 1)) >>> 0
+  return [(m >>> 24) & 255, (m >>> 16) & 255, (m >>> 8) & 255, m & 255].join('.')
+}
+
+const esc = (s) => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+
+const serverConfHtml = computed(() => {
+  const proto = formData.value.protocol && formData.value.protocol.startsWith('tcp') ? 'tcp' : 'udp'
+  const port = formData.value.port || 1194
+  const mtu = formData.value.tun_mtu || 1500
+  const roleName = roles.find(r => r.id === formData.value.interface_role)?.name || 'VPN Server'
+  const modeName = modes.find(m => m.id === formData.value.interface_mode)?.name || 'Server Mode'
+  const cipher = formData.value.cipher || 'AES-256-GCM'
+  const auth = formData.value.auth || 'SHA256'
+
+  const cmt = (t) => `<span class="cmt">${esc(t)}</span>`
+  const kv = (k, v) => `<span class="key">${esc(k)}</span> <span class="val">${esc(v)}</span>`
+  const flag = (k) => `<span class="key">${esc(k)}</span>`
+
+  const L = []
+  L.push(cmt(`# ${roleName} · ${modeName}`))
+  L.push(kv('dev', 'tun'))
+  L.push(kv('proto', proto))
+  if (!isClientMode.value) L.push(kv('port', String(port)))
+  if (!isClientMode.value && networkInfo.value) {
+    const netAddr = networkInfo.value.network.split('/')[0]
+    L.push(kv('server', `${netAddr} ${prefixToMask(networkInfo.value.prefix)}`))
+  }
+  if (networkInfoIPv6.value) {
+    L.push(kv('server-ipv6', networkInfoIPv6.value.network))
+  }
+  L.push(kv('tun-mtu', String(mtu)))
+  const dnsList = (formData.value.dns_servers || '').split(',').map(s => s.trim()).filter(Boolean)
+  if (!isClientMode.value && dnsList.length) {
+    dnsList.forEach(d => L.push(kv('push', `"dhcp-option DNS ${d}"`)))
+  }
+  const routeList = (formData.value.push_routes || '').split(',').map(s => s.trim()).filter(Boolean)
+  if (!isClientMode.value && routeList.length) {
+    routeList.forEach(r => L.push(kv('push', `"route ${r.split('/')[0]}"`)))
+  }
+  L.push('')
+  L.push(cmt('# crypto'))
+  L.push(kv('cipher', cipher))
+  L.push(kv('auth', auth))
+  if (formData.value.compression && formData.value.compression !== 'none') {
+    L.push(kv('compress', formData.value.compression))
+  }
+  if (natEnabledForRole.value && !isClientMode.value) {
+    L.push('')
+    L.push(cmt('# NAT'))
+    L.push(kv('push', '"redirect-gateway def1"'))
+  }
+  L.push('')
+  L.push(kv('keepalive', `${formData.value.keepalive_interval || 10} ${formData.value.keepalive_timeout || 60}`))
+  if (!isClientMode.value) L.push(kv('max-clients', String(formData.value.max_clients || 100)))
+  if (!isClientMode.value && formData.value.client_to_client) L.push(flag('client-to-client'))
+  L.push(flag('persist-key'))
+  L.push(flag('persist-tun'))
+  return L.join('\n')
+})
+
+const previewMeta = computed(() => {
+  const proto = formData.value.protocol && formData.value.protocol.startsWith('tcp') ? 'tcp' : 'udp'
+  return [
+    { k: 'proto', v: proto },
+    { k: 'port', v: String(formData.value.port || 1194) },
+    { k: 'role', v: (formData.value.interface_role || 'server').split('_')[0] },
+    { k: 'nat', v: natEnabledForRole.value ? 'on' : 'off' }
+  ]
+})
+
 // Helper functions
+const agentLabel = (agent) => {
+  if (!agent) return ''
+  // /api/v1/agents has no `name` field — fall back through id/hostname/location.
+  return agent.id || agent.hostname || agent.location || ''
+}
+
 const suggestAvailablePort = () => {
   let port = 1194
   while (usedPorts.value.includes(port) && port < 65535) {
@@ -1116,9 +979,9 @@ const closeModal = () => {
 const handleSubmit = async () => {
   if (!isFormValid.value) return
 
-  const isClientMode = formData.value.interface_mode === 'client'
+  const clientMode = formData.value.interface_mode === 'client'
 
-  if (!isClientMode && serverNetworkError.value) {
+  if (!clientMode && serverNetworkError.value) {
     showToast('Please fix the server network configuration', 'error')
     return
   }
@@ -1126,11 +989,11 @@ const handleSubmit = async () => {
   try {
     creating.value = true
 
-    const push_dns = (!isClientMode && formData.value.dns_servers)
+    const push_dns = (!clientMode && formData.value.dns_servers)
       ? formData.value.dns_servers.split(',').map(s => s.trim()).filter(s => s)
       : []
 
-    const push_routes = (!isClientMode && formData.value.push_routes)
+    const push_routes = (!clientMode && formData.value.push_routes)
       ? formData.value.push_routes.split(',').map(s => s.trim()).filter(s => s)
       : []
 
@@ -1156,7 +1019,7 @@ const handleSubmit = async () => {
       verbosity: formData.value.verbosity || 3
     }
 
-    if (!isClientMode) {
+    if (!clientMode) {
       payload.listen_port = formData.value.port
       payload.protocol = formData.value.protocol
       payload.server_network = formData.value.server_network
@@ -1203,6 +1066,7 @@ const handleSubmit = async () => {
 // Initialize on modal open
 watch(() => props.open, (isOpen) => {
   if (isOpen) {
+    page.value = 0
     formData.value.port = suggestAvailablePort()
     formData.value.interface_name = suggestAvailableInterfaceName()
     parseServerNetwork()
@@ -1211,3 +1075,489 @@ watch(() => props.open, (isOpen) => {
   }
 }, { immediate: true })
 </script>
+
+<style scoped>
+/* Console "expert" reskin. Most design tokens (--teal, --line, --card, etc.)
+   come from the global admin-kit theme. These three are not globally defined,
+   so they are hardcoded here per the design spec. */
+.dlg {
+  --surface-3: rgba(127, 127, 127, .10);
+  --ink-2: #0c1418;
+  --teal-2: #19e0bd;
+}
+
+/* ===== SCRIM ===== */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 8, 11, .7);
+  backdrop-filter: blur(4px);
+}
+
+/* ===== DIALOG ===== */
+.dlg {
+  position: relative;
+  z-index: 1;
+  width: 1300px;
+  max-width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: 0 50px 120px -40px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 205, 171, .05);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+/* ===== HEADER ===== */
+.dh {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 34px;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+}
+.dh::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--teal), transparent 70%);
+  opacity: .7;
+}
+.dh .gi {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: rgba(234, 126, 32, .14);
+  color: #EA7E20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.dh .gi :deep(svg) { width: 28px; height: 28px; }
+.dh .k {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--teal);
+  display: block;
+  margin-bottom: 7px;
+}
+.dh .k .br { color: var(--fg-4); }
+.dh-title {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.015em;
+  margin: 0;
+  line-height: 1.15;
+  color: var(--fg);
+}
+.dh-sub {
+  font-size: 13.5px;
+  color: var(--fg-2);
+  margin: 5px 0 0;
+}
+.dh .x {
+  position: absolute;
+  top: 22px;
+  right: 24px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--fg-3);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dh .x:hover { border-color: var(--line-teal); color: var(--teal); }
+.dh .x :deep(svg) { width: 17px; height: 17px; }
+
+/* ===== GRID ===== */
+.grid { display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
+.main { padding: 22px 34px 26px; min-width: 0; max-height: 84vh; overflow-y: auto; }
+.prev-pane { border-left: 1px solid var(--line); background: var(--surface-2); }
+
+/* page tabs */
+.tabs2 {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface-2);
+  margin-bottom: 4px;
+}
+.tabs2 button {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-3);
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: .2s;
+}
+.tabs2 button:hover { color: var(--fg); }
+.tabs2 button.active { color: var(--ink-2); background: var(--teal); }
+
+/* section */
+.sec { padding-top: 26px; margin-top: 26px; border-top: 1px solid var(--line); }
+.pg > .sec:first-child { padding-top: 22px; margin-top: 0; border-top: 0; }
+.sec-t {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  margin: 0 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg);
+}
+.sec-t .n { font-family: var(--mono); font-size: 11px; color: var(--teal); font-weight: 600; }
+
+/* top 3 cols */
+.top3 { display: grid; grid-template-columns: 1fr 1.05fr 1.05fr; gap: 26px; }
+.col-h { font-size: 14.5px; font-weight: 700; margin: 0 0 4px; color: var(--fg); }
+.col-d { font-size: 12px; color: var(--fg-3); margin: 0 0 14px; }
+
+/* form */
+.nf { margin-bottom: 18px; }
+.flabel { display: block; font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: 8px; }
+.flabel .opt { color: var(--fg-4); font-weight: 400; }
+.flabel .req { color: #f87171; }
+.fhint { font-family: var(--mono); font-size: 11px; color: var(--fg-4); margin-top: 7px; }
+.fhint.teal { color: var(--teal); }
+.fhint.err-text { color: var(--danger-fg); }
+.fhint.warn-text { color: var(--warn-fg); }
+.inp {
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 14.5px;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  padding: 12px 14px;
+  outline: none;
+  transition: .2s;
+}
+.inp.mono { font-family: var(--mono); font-size: 13.5px; }
+.inp::placeholder { color: var(--fg-4); }
+.inp:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0, 205, 171, .16); }
+.inp.err { border-color: var(--danger-fg); box-shadow: 0 0 0 3px rgba(238, 66, 61, .14); }
+.inp.warn { border-color: var(--warn-fg); }
+
+/* radio option cards */
+.opts { display: flex; flex-direction: column; gap: 10px; }
+.oc {
+  position: relative;
+  border: 1px solid var(--line-2);
+  border-radius: 13px;
+  background: var(--surface-2);
+  padding: 14px 16px 14px 46px;
+  cursor: pointer;
+  transition: .2s;
+}
+.oc:hover { border-color: var(--line-teal); }
+.oc.sel {
+  border-color: var(--teal);
+  background: rgba(0, 205, 171, .07);
+  box-shadow: 0 0 0 1px var(--teal);
+}
+.oc .radio {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--line-2);
+  transition: .2s;
+}
+.oc.sel .radio { border-color: var(--teal); }
+.oc.sel .radio::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--teal); }
+.oc h4 { font-size: 14px; font-weight: 600; margin: 0 0 4px; color: var(--fg); }
+.oc p { font-size: 12px; line-height: 1.4; color: var(--fg-3); margin: 0; }
+.modeinfo {
+  border: 1px solid var(--line-teal);
+  border-radius: 13px;
+  background: rgba(0, 205, 171, .06);
+  padding: 14px 16px;
+  margin-top: 14px;
+  display: flex;
+  gap: 11px;
+}
+.modeinfo :deep(svg) { width: 16px; height: 16px; color: var(--teal); flex: none; margin-top: 2px; }
+.modeinfo b { font-size: 13px; font-weight: 600; color: var(--teal); display: block; margin-bottom: 3px; }
+.modeinfo p { font-size: 12.5px; color: var(--fg-2); margin: 0; line-height: 1.45; }
+
+/* overlay box */
+.overlay-box {
+  margin-top: 14px;
+  border: 1px solid var(--line-teal);
+  border-radius: 13px;
+  background: rgba(0, 205, 171, .05);
+  padding: 14px 16px;
+}
+.overlay-box .ob-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  margin-bottom: 12px;
+}
+.overlay-box .ob-h :deep(svg) { width: 16px; height: 16px; color: var(--teal); }
+
+/* network 4-col */
+.net4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.ipbox {
+  border: 1px solid var(--line-teal);
+  border-radius: 14px;
+  background: rgba(0, 205, 171, .05);
+  padding: 16px 20px;
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.ipbox .c { font-family: var(--mono); font-size: 12.5px; color: var(--fg-3); }
+.ipbox .c b { display: block; color: var(--fg-2); font-weight: 500; font-size: 11px; margin-bottom: 5px; letter-spacing: .04em; }
+.ipbox .chip { color: var(--teal); background: rgba(0, 205, 171, .12); border-radius: 6px; padding: 3px 8px; display: inline-block; }
+
+/* advanced */
+.adv4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.tgwrap { display: flex; flex-direction: column; gap: 9px; }
+.tgwrap .sbx { font-family: var(--mono); font-size: 11px; color: var(--fg-4); }
+.tg {
+  width: 46px;
+  height: 26px;
+  border-radius: 9999px;
+  background: var(--surface-3);
+  position: relative;
+  cursor: pointer;
+  transition: .2s;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.tg.on { background: var(--teal); border-color: var(--teal); }
+.tg::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: .2s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}
+.tg.on::after { left: 22px; }
+
+/* ===== PREVIEW PANE ===== */
+.prev-inner {
+  position: sticky;
+  top: 0;
+  padding: 24px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: 84vh;
+}
+.prev-t {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--teal);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.prev-t svg { width: 14px; height: 14px; }
+.prev-file { font-family: var(--mono); font-size: 11px; color: var(--fg-4); margin-bottom: 12px; }
+.prev-file b { color: var(--fg-2); font-weight: 500; }
+/* Code block: theme-aware. The mock used `body.light` overrides which never
+   fire in this app (it toggles a `.dark` class), so the preview would stay
+   dark in light mode. Here the surface + syntax colors flip with `.dark`. */
+.code {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #f1f6f5;
+  padding: 16px;
+  overflow: auto;
+  min-height: 360px;
+}
+.dark .code { background: var(--ink-2); }
+.code pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.7;
+  color: #3a4d54;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.dark .code pre { color: #c3d1d8; }
+.code :deep(.sect) { color: #EA7E20; font-weight: 600; }
+.code :deep(.cmt) { color: var(--fg-4); }
+.code :deep(.key) { color: var(--fg-3); }
+.code :deep(.val) { color: var(--fg); }
+.prev-meta { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.prev-chip {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--fg-2);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 4px 9px;
+}
+.prev-chip b { color: var(--teal); font-weight: 600; }
+.prev-stat {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ok-fg);
+}
+.prev-stat.bad { color: var(--danger-fg); }
+.prev-stat .pdot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok-fg);
+  box-shadow: 0 0 8px var(--ok-fg);
+}
+.prev-stat.bad .pdot { background: var(--danger-fg); box-shadow: 0 0 8px var(--danger-fg); }
+
+/* footer */
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 34px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.foot .left { font-family: var(--mono); font-size: 11.5px; color: var(--fg-4); }
+.foot .left .teal { color: var(--teal); }
+.foot .btns { display: flex; gap: 12px; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 14px;
+  border: 0;
+  cursor: pointer;
+  border-radius: 11px;
+  padding: 11px 22px;
+  transition: .2s;
+}
+.btn-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line-2); }
+.btn-ghost:hover { border-color: var(--line-teal); }
+.btn-primary {
+  background: var(--teal);
+  color: var(--ink-2);
+  box-shadow: 0 10px 24px -10px rgba(0, 205, 171, .6);
+}
+.btn-primary:hover { background: var(--teal-2); transform: translateY(-1px); }
+.btn-primary:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; }
+.btn :deep(svg) { width: 16px; height: 16px; }
+
+/* ===== HEADLESS DROPDOWN (.dd) ===== */
+.dd { position: relative; }
+.dd-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--sans);
+  font-size: 14.5px;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: .2s;
+  text-align: left;
+}
+.dd-btn:hover { border-color: var(--line-teal); }
+.dd.open .dd-btn { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0, 205, 171, .16); }
+.dd-val { color: var(--fg-4); font-family: var(--mono); font-size: 13.5px; }
+.dd.chosen .dd-val { color: var(--fg); }
+.dd-ar { width: 15px; height: 15px; color: var(--fg-3); flex: none; transition: transform .2s; }
+.dd.open .dd-ar { transform: rotate(180deg); color: var(--teal); }
+.dd-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background: var(--card);
+  border: 1px solid var(--line-2);
+  border-radius: 13px;
+  padding: 6px;
+  box-shadow: 0 24px 50px -20px rgba(0, 0, 0, .85), 0 0 0 1px rgba(0, 205, 171, .04);
+  max-height: 280px;
+  overflow: auto;
+}
+.dd-opt {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: .15s;
+}
+.dd-opt:hover,
+.dd-opt.dd-active { background: rgba(0, 205, 171, .08); }
+.dd-opt .dd-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok-fg);
+  box-shadow: 0 0 6px var(--ok-fg);
+  flex: none;
+}
+.dd-opt .dd-dot.off { background: var(--fg-4); box-shadow: none; }
+.dd-opt b { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--fg); display: block; }
+.dd-opt .dd-ck { width: 16px; height: 16px; color: var(--teal); margin-left: auto; flex: none; opacity: 0; transition: .15s; }
+.dd-opt.sel { background: rgba(0, 205, 171, .1); }
+.dd-opt.sel .dd-ck { opacity: 1; }
+
+@media (max-width: 1080px) {
+  .grid { grid-template-columns: 1fr; }
+  .prev-pane { border-left: 0; border-top: 1px solid var(--line); }
+  .prev-inner { position: static; }
+  .top3, .net4, .adv4 { grid-template-columns: 1fr 1fr; }
+  .ipbox { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 620px) {
+  .top3, .net4, .adv4, .ipbox { grid-template-columns: 1fr; }
+}
+</style>

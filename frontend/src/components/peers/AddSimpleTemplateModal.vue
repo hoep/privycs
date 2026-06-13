@@ -24,25 +24,32 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-              <div>
-                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10">
-                  <BoltIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
-                </div>
-                <div class="mt-3 text-center sm:mt-5">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
-                    Create Simple Template
-                  </DialogTitle>
-                  <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
+            <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+              <!-- Header -->
+              <div class="px-6 py-4 border-b border-border">
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ WIREGUARD TEMPLATE ]</div>
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                      Create Simple Template
+                    </DialogTitle>
+                    <p class="mt-1 text-sm" style="color:var(--fg-3)">
                       Quick template creation with essential configuration only
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+                    style="color:var(--fg-3)"
+                    @click="$emit('close')"
+                  >
+                    <XMarkIcon class="h-6 w-6" />
+                  </button>
                 </div>
               </div>
 
-              <form @submit.prevent="saveTemplate" class="mt-5 sm:mt-6">
-                <div class="space-y-4">
+              <form @submit.prevent="saveTemplate">
+                <div class="px-6 py-5 max-h-[70vh] overflow-y-auto space-y-4">
                   <!-- Template Name -->
                   <div>
                     <label class="block text-sm font-medium text-text">
@@ -53,7 +60,7 @@
                         v-model="formData.template_name"
                         type="text"
                         required
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
                         placeholder="Mobile Full Tunnel"
                       />
                     </div>
@@ -69,7 +76,7 @@
                       <textarea
                         v-model="formData.description"
                         rows="2"
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
                         placeholder="Template for mobile devices with full tunnel routing"
                       ></textarea>
                     </div>
@@ -82,7 +89,7 @@
                     </label>
                     <div class="mt-1">
                       <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-[var(--teal)] sm:text-sm">
                           <span class="block truncate">{{ selectedInterfaceName || 'Select Interface' }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                             <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
@@ -95,7 +102,7 @@
                                 type="button"
                                 @click="formData.interface_id = iface.id"
                                 :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-text',
+                                  active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text',
                                   'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                                 ]"
                               >
@@ -122,14 +129,14 @@
                         @click="formData.tunnel_type = 'full'"
                         :class="[
                           formData.tunnel_type === 'full'
-                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
-                            : 'border-border hover:border-primary-300 dark:hover:border-primary-600 text-text-secondary',
+                            ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)] text-[var(--teal)]'
+                            : 'border-border hover:border-[var(--line-teal)] text-text-secondary',
                           'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
                         ]"
                       >
                         <div class="flex items-center justify-between">
                           <h3 class="text-sm font-semibold">Full Tunnel</h3>
-                          <div v-if="formData.tunnel_type === 'full'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
+                          <div v-if="formData.tunnel_type === 'full'" class="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--teal)]">
                             <CheckIcon class="h-3 w-3 text-white" />
                           </div>
                         </div>
@@ -141,14 +148,14 @@
                         @click="formData.tunnel_type = 'split'"
                         :class="[
                           formData.tunnel_type === 'split'
-                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
-                            : 'border-border hover:border-primary-300 dark:hover:border-primary-600 text-text-secondary',
+                            ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)] text-[var(--teal)]'
+                            : 'border-border hover:border-[var(--line-teal)] text-text-secondary',
                           'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
                         ]"
                       >
                         <div class="flex items-center justify-between">
                           <h3 class="text-sm font-semibold">Split Tunnel</h3>
-                          <div v-if="formData.tunnel_type === 'split'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
+                          <div v-if="formData.tunnel_type === 'split'" class="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--teal)]">
                             <CheckIcon class="h-3 w-3 text-white" />
                           </div>
                         </div>
@@ -168,7 +175,7 @@
                       <button
                         type="button"
                         @click="generateAllowedIPs"
-                        class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
+                        class="inline-flex items-center gap-2 rounded-md bg-[rgba(0,205,171,0.12)] px-3 py-1.5 text-xs font-semibold text-[var(--teal)] shadow-sm hover:bg-[rgba(0,205,171,0.2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal)] transition-colors"
                       >
                         <SparklesIcon class="h-4 w-4" />
                         Generate
@@ -178,7 +185,7 @@
                       <input
                         v-model="formData.allowed_ips_pattern"
                         type="text"
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
                         :placeholder="formData.tunnel_type === 'full' ? '0.0.0.0/0, ::/0' : '10.0.0.0/8, 192.168.0.0/16'"
                       />
                     </div>
@@ -198,7 +205,7 @@
                       <input
                         v-model="formData.server_networks"
                         type="text"
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
                         placeholder="10.0.0.0/8, 192.168.0.0/16"
                       />
                     </div>
@@ -241,7 +248,7 @@
                   </div>
 
                   <!-- Error Message -->
-                  <div v-if="formError" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
+                  <div v-if="formError" class="rounded-md bg-[rgba(0,205,171,0.08)] p-4">
                     <div class="flex">
                       <ExclamationCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
                       <div class="ml-3">
@@ -252,18 +259,19 @@
                 </div>
 
                 <!-- Action Buttons -->
-                <div class="mt-6 flex justify-end gap-3">
+                <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
                   <button
                     type="button"
                     @click="$emit('close')"
-                    class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary"
+                    class="btn btn-ghost btn-sm"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     :disabled="saving || !isFormValid"
-                    class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn btn-primary btn-sm"
+                    :style="(saving || !isFormValid) ? 'opacity:.5;cursor:not-allowed' : ''"
                   >
                     <span v-if="saving" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
                     {{ saving ? 'Creating...' : 'Create Template' }}
@@ -292,7 +300,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
-import { BoltIcon, ChevronDownIcon, ExclamationCircleIcon, SparklesIcon } from '@heroicons/vue/24/outline'
+import { ChevronDownIcon, ExclamationCircleIcon, SparklesIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import { getInterfaces } from '@/services/interfacesApi'

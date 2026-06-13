@@ -1,50 +1,38 @@
 <template>
-  <div class="bg-surface rounded-xl shadow-sm border border-border" ref="containerRef" style="min-height: 70vh;">
-    <!-- Card Header with Title and Legend -->
-    <div v-if="title" class="p-6 border-b border-border">
-      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div>
-          <h3 class="text-lg font-semibold text-text">{{ title }}</h3>
-          <p v-if="subtitle" class="mt-1 text-sm text-text-secondary">{{ subtitle }}</p>
-        </div>
-        <!-- Legend: Healthy=Green, Unhealthy=Yellow, Inactive=Red -->
-        <div class="flex flex-wrap gap-3">
-          <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-tertiary">
-            <span class="w-3 h-3 rounded-full flex-shrink-0" :style="{ backgroundColor: statusColors.healthy }"></span>
-            <span class="text-xs font-medium text-text">Healthy</span>
-          </div>
-          <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-tertiary">
-            <span class="w-3 h-3 rounded-full flex-shrink-0" :style="{ backgroundColor: statusColors.unhealthy }"></span>
-            <span class="text-xs font-medium text-text">Unhealthy</span>
-          </div>
-          <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-tertiary">
-            <span class="w-3 h-3 rounded-full flex-shrink-0" :style="{ backgroundColor: statusColors.inactive }"></span>
-            <span class="text-xs font-medium text-text">Inactive</span>
-          </div>
-        </div>
+  <div class="mappanel" :class="{ 'is-dark': isDarkMode }" ref="containerRef">
+    <!-- Header: mono kicker + title + legend -->
+    <div class="mh">
+      <div>
+        <span class="k">[ GEOGRAPHIC DISTRIBUTION ]</span>
+        <h2>{{ title || 'World Overview' }}</h2>
+        <p v-if="subtitle" class="sub">{{ subtitle }}</p>
+      </div>
+      <div class="legend">
+        <i :style="{ color: statusColors.healthy }"><span class="sw"></span> Healthy</i>
+        <i :style="{ color: statusColors.unhealthy }"><span class="sw"></span> Unhealthy</i>
+        <i :style="{ color: statusColors.inactive }"><span class="sw"></span> Inactive</i>
       </div>
     </div>
 
-    <!-- Loading State -->
-    <div v-if="loading" class="flex items-center justify-center p-6" style="height: 70vh; min-height: 500px;">
-      <div class="text-center">
-        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-        <p class="mt-4 text-sm text-text-secondary">Loading geo-location data...</p>
+    <div style="position:relative">
+      <!-- Loading State -->
+      <div v-if="loading" class="geo-state">
+        <div class="geo-spin"></div>
+        <p>Loading geo-location data...</p>
       </div>
-    </div>
 
-    <!-- Error State -->
-    <div v-else-if="error" class="flex items-center justify-center p-6" style="height: 70vh; min-height: 500px;">
-      <div class="text-center">
-        <svg class="mx-auto h-12 w-12 text-error-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <!-- Error State -->
+      <div v-else-if="error" class="geo-state">
+        <svg class="geo-err" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
         </svg>
-        <p class="mt-4 text-sm text-text-secondary">{{ error }}</p>
+        <p>{{ error }}</p>
       </div>
-    </div>
 
-    <!-- Chart -->
-    <div v-show="!loading && !error" ref="chartRef" class="w-full p-4" style="height: 70vh; min-height: 500px;"></div>
+      <!-- Chart -->
+      <div v-show="!loading && !error" ref="chartRef" class="geo-chart"></div>
+      <span class="maphud bl">PROJ · GEO · ECHARTS</span>
+    </div>
   </div>
 </template>
 
@@ -747,14 +735,17 @@ const renderChart = async (nodes, links) => {
       center: [centerLon, centerLat],
       scaleLimit: { min: 1, max: 15 },
       itemStyle: {
-        areaColor: isDarkMode.value ? '#4B5563' : '#F3F4F6',
-        borderColor: isDarkMode.value ? '#6B7280' : '#D1D5DB'
+        areaColor: isDarkMode.value ? '#2b3a47' : '#c2cfcb',
+        borderColor: isDarkMode.value ? 'rgba(255,255,255,.06)' : 'rgba(12,44,42,.18)',
+        borderWidth: 1
       },
       emphasis: {
-        itemStyle: { areaColor: isDarkMode.value ? '#6B7280' : '#E5E7EB' },
+        itemStyle: { areaColor: isDarkMode.value ? '#33454f' : '#b3c2bd' },
         label: { show: false }
       },
       label: { show: false },
+      // Hide Antarctica for a cleaner world frame (matches design pack)
+      regions: [{ name: 'Antarctica', itemStyle: { opacity: 0 }, emphasis: { itemStyle: { opacity: 0 } } }],
       silent: false
     },
     series: [
@@ -785,11 +776,12 @@ const renderChart = async (nodes, links) => {
         lineStyle: { opacity: 0.7 },
         data: connectedLines
       },
-      // Interfaces (centers)
+      // Interfaces (gateway hubs) — ripple effectScatter
       {
         name: 'Interfaces',
-        type: 'scatter',
+        type: 'effectScatter',
         coordinateSystem: 'geo',
+        rippleEffect: { brushType: 'stroke', scale: 4 },
         data: interfaceData,
         symbolSize: (val) => {
           const count = val[2] || 1
@@ -797,11 +789,12 @@ const renderChart = async (nodes, links) => {
         },
         zlevel: 3
       },
-      // Peers (exit points)
+      // Peers (exit points) — ripple effectScatter
       {
         name: 'Peers',
-        type: 'scatter',
+        type: 'effectScatter',
         coordinateSystem: 'geo',
+        rippleEffect: { brushType: 'stroke', scale: 2.8 },
         data: peerData,
         symbolSize: (val, params) => {
           const peers = params.data.peers || []
@@ -882,3 +875,63 @@ onUnmounted(() => {
   chart?.dispose()
 })
 </script>
+
+<style scoped>
+/* Geo distribution "map panel" — console design pack. Light surface by
+   default, flips to the dark ink panel under .dark (the app theme class). */
+.mappanel {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #eef3f2;
+  overflow: hidden;
+  min-height: 70vh;
+}
+.mappanel.is-dark { background: #0c1418; }
+
+.mh {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 26px;
+  position: relative;
+  z-index: 3;
+}
+.mh::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line); }
+.mh .k { font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--teal); display: block; margin-bottom: 7px; }
+.mh h2 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; margin: 0; color: var(--fg); }
+.mh .sub { font-size: 13px; color: var(--fg-2); margin: 6px 0 0; }
+
+.legend { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.legend i { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-2); font-style: normal; }
+.legend i .sw { width: 11px; height: 11px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+
+.geo-chart { width: 100%; height: 70vh; min-height: 500px; }
+
+.maphud {
+  position: absolute;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .1em;
+  color: var(--fg-4);
+  z-index: 2;
+  pointer-events: none;
+}
+.maphud.bl { left: 18px; bottom: 14px; }
+
+.geo-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 70vh;
+  min-height: 500px;
+  text-align: center;
+}
+.geo-state p { font-size: 13px; color: var(--fg-3); margin: 0; }
+.geo-spin { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--line-2); border-top-color: var(--teal); animation: geospin 0.8s linear infinite; }
+@keyframes geospin { to { transform: rotate(360deg); } }
+.geo-err { width: 44px; height: 44px; color: var(--danger-fg); }
+</style>

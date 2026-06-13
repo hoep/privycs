@@ -46,7 +46,16 @@
                 <div class="dlg-grid">
                   <!-- ================= FORM PANE ================= -->
                   <div class="form-pane">
+                    <!-- Page tabs -->
+                    <div class="tabs2">
+                      <button type="button" :class="{ active: page === 0 }" @click="page = 0">Behavior</button>
+                      <button type="button" :class="{ active: page === 1 }" @click="page = 1">Identity &amp; Network</button>
+                      <button type="button" :class="{ active: page === 2 }" @click="page = 2">Advanced</button>
+                      <button type="button" :class="{ active: page === 3 }" @click="page = 3">DPI Bypass</button>
+                    </div>
 
+                    <!-- PAGE 1 (tab): Identity -->
+                    <div v-show="page === 1" class="pg">
                     <!-- Identity -->
                     <div class="dlg-sec" style="margin:0;padding:0;border:0">
                       <div class="sec-t">Identity</div>
@@ -131,8 +140,12 @@
                       </div>
                     </div>
 
+                    </div>
+
+                    <!-- PAGE 0 (tab): Behavior -->
+                    <div v-show="page === 0" class="pg">
                     <!-- Behavior: role + mode -->
-                    <div class="dlg-sec">
+                    <div class="dlg-sec" style="margin:0;padding:0;border:0">
                       <div class="sec-t">Behavior</div>
                       <div class="sec-d">What this interface does and how it connects.</div>
                       <div class="f2">
@@ -261,8 +274,12 @@
                       </div>
                     </div>
 
+                    </div>
+
+                    <!-- PAGE 1 (tab): Network — stacked under Identity -->
+                    <div v-show="page === 1" class="pg pg-stack">
                     <!-- Network Addresses -->
-                    <div class="dlg-sec">
+                    <div class="dlg-sec" style="margin:0;padding:0;border:0">
                       <div class="sec-t">Network Addresses</div>
                       <div class="f3" style="margin-top:14px">
                         <div>
@@ -305,13 +322,15 @@
                       </div>
                     </div>
 
+                    </div>
+
+                    <!-- PAGE 2 (tab): advanced options -->
+                    <div v-show="page === 2" class="pg">
                     <!-- Advanced Options -->
-                    <div class="dlg-sec">
-                      <div :class="['adv-h', showAdvancedOptions ? 'open' : '']" @click="showAdvancedOptions = !showAdvancedOptions">
-                        <div class="sec-t" style="margin:0">Advanced Options</div>
-                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 15l6-6 6 6" /></svg>
-                      </div>
-                      <div v-show="showAdvancedOptions">
+                    <div class="dlg-sec" style="margin:0;padding:0;border:0">
+                      <div class="sec-t">Advanced Options</div>
+                      <div class="sec-d">Hooks, routing table and firewall mark.</div>
+                      <div>
                         <div class="f3" style="margin-top:18px;align-items:start">
                           <div>
                             <label class="flabel">Description</label>
@@ -377,18 +396,26 @@
                             </div>
                           </div>
                         </div>
-
-                        <!-- DPI Bypass Mode (AmneziaWG). Keeps the existing
-                             ObfuscationSection component (manages the
-                             obfuscation_config params + availability gating +
-                             warning) which variantWillSwitch depends on. -->
-                        <div class="dpi-wrap">
-                          <ObfuscationSection
-                            v-model="formData.obfuscation"
-                            :awg-capable="selectedAgentAWGCapable"
-                          />
-                        </div>
                       </div>
+                    </div>
+                    </div>
+
+                    <!-- PAGE 3 (tab): DPI Bypass -->
+                    <div v-show="page === 3" class="pg">
+                    <!-- DPI Bypass Mode (AmneziaWG). Keeps the existing
+                         ObfuscationSection component (manages the
+                         obfuscation_config params + availability gating +
+                         warning) which variantWillSwitch depends on. -->
+                    <div class="dlg-sec" style="margin:0;padding:0;border:0">
+                      <div class="sec-t">DPI Bypass Mode</div>
+                      <div class="sec-d">AmneziaWG obfuscation — disguise the WireGuard handshake so deep-packet inspection can't fingerprint it.</div>
+                      <div class="dpi-wrap" style="margin-top:0">
+                        <ObfuscationSection
+                          v-model="formData.obfuscation"
+                          :awg-capable="selectedAgentAWGCapable"
+                        />
+                      </div>
+                    </div>
                     </div>
                   </div>
 
@@ -423,8 +450,24 @@
                 <div class="dlg-foot">
                   <span class="foot-hint"><span class="teal">●</span> changes apply live to <b>{{ (formData.interfaceName || 'wg0').trim() || 'wg0' }}</b></span>
                   <div class="foot-btns">
-                    <button type="button" class="btn btn-ghost" @click="closeModal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" :disabled="!isFormValid" :class="!isFormValid ? 'btn-disabled' : ''">
+                    <button v-if="page === 0" type="button" class="btn btn-ghost" @click="closeModal">Cancel</button>
+                    <button v-else type="button" class="btn btn-ghost" @click="page--">Back</button>
+                    <button
+                      v-if="page < 3"
+                      type="button"
+                      class="btn btn-primary"
+                      @click="page++"
+                    >
+                      Continue
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6" /></svg>
+                    </button>
+                    <button
+                      v-else
+                      type="submit"
+                      class="btn btn-primary"
+                      :disabled="!isFormValid"
+                      :class="!isFormValid ? 'btn-disabled' : ''"
+                    >
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7" /></svg>
                       Apply
                     </button>
@@ -690,8 +733,8 @@ const formData = ref({
 // guard comment above the useInterfaceValidation call.
 agentIdGetterRef.current = () => formData.value?.agentId || null
 
-// Advanced options visibility toggle
-const showAdvancedOptions = ref(false)
+// Two-page layout: 0 = Configuration (identity/behavior/network), 1 = Advanced.
+const page = ref(0)
 
 // Watch for modal opening to update formData with current initialData
 // This ensures edit mode properly populates fields with existing interface values
@@ -708,6 +751,9 @@ watch(
       const data = props.initialData || {}
 
       // Log for debugging
+
+      // Always start on the first page when (re)opening
+      page.value = 0
 
       // Clear all validation errors from previous edits
       clearErrors()
@@ -1299,8 +1345,16 @@ const cancelVariantSwitch = () => {
 
 /* two-column shell: form + preview */
 .dlg-grid { display: grid; grid-template-columns: 1fr 360px; }
-.form-pane { padding: 26px 30px; min-width: 0; }
+.form-pane { padding: 22px 30px 26px; min-width: 0; max-height: 82vh; overflow-y: auto; }
 .prev-pane { border-left: 1px solid var(--line); background: var(--surface-2); position: relative; }
+
+/* page tabs */
+.tabs2 { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); margin-bottom: 22px; }
+.tabs2 button { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--fg-3); background: transparent; border: 0; border-radius: 9px; padding: 8px 16px; cursor: pointer; transition: .2s; }
+.tabs2 button:hover { color: var(--fg); }
+.tabs2 button.active { color: var(--ink-2); background: var(--teal); }
+/* second stacked section on a page (Network under Identity) gets a divider */
+.pg.pg-stack { margin-top: 26px; padding-top: 26px; border-top: 1px solid var(--line); }
 
 .dlg-sec + .dlg-sec { margin-top: 26px; padding-top: 26px; border-top: 1px solid var(--line); }
 .sec-t { font-size: 15px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 4px; color: var(--fg); }

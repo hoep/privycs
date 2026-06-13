@@ -10,11 +10,11 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="scrim" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
-        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div class="flex min-h-full items-start justify-center p-4 sm:p-6">
           <TransitionChild
             as="template"
             enter="ease-out duration-300"
@@ -24,643 +24,332 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden modal text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
+            <DialogPanel class="dlg">
               <!-- Header -->
-              <div class="px-4 py-5 border-b border-border sm:px-6">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-lg flex items-center justify-center bg-info-600">
-                      <StrongSwanIcon class="w-6 h-6 text-white" />
-                    </div>
-                    <div>
-                      <h2 class="text-lg font-semibold text-text">Create IPSec/IKEv2 Interface</h2>
-                      <p class="text-sm text-text-secondary">Expert Mode - Full Configuration</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    class="rounded-md text-text-secondary hover:text-text"
-                    @click="closeModal"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+              <div class="dh">
+                <span class="gi">
+                  <StrongSwanIcon />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> IPSEC / IKEV2 · EXPERT MODE <span class="br">]</span></span>
+                  <h2 class="dh-title">Create IPSec/IKEv2 Interface</h2>
+                  <p class="dh-sub">Full strongSwan configuration in a single view.</p>
                 </div>
+                <button type="button" class="x" aria-label="Close" @click="closeModal">
+                  <XMarkIcon />
+                </button>
               </div>
 
-              <!-- Tab Navigation -->
-              <div class="border-b border-border">
-                <nav class="grid grid-cols-4 -mb-px px-6" aria-label="Tabs">
-                  <button
-                    v-for="tab in tabs"
-                    :key="tab.id"
-                    @click="activeTab = tab.id"
-                    :class="[
-                      'min-h-[56px] py-3 flex items-center justify-center gap-2 border-b-2 font-medium text-sm transition-colors',
-                      activeTab === tab.id
-                        ? 'border-info-500 text-info-600 dark:text-info-400'
-                        : 'border-transparent text-text-secondary hover:text-text hover:border-border'
-                    ]"
-                  >
-                    <component
-                      :is="tab.icon"
-                      :class="[
-                        activeTab === tab.id ? 'text-info-500' : 'text-text-tertiary',
-                        'h-5 w-5 flex-shrink-0'
-                      ]"
-                    />
-                    <span>{{ tab.name }}</span>
-                    <!-- Validation indicator - always takes space -->
-                    <span
-                      :class="['h-2 w-2 rounded-full flex-shrink-0', !isTabValid(tab.id) ? 'bg-error-500' : 'bg-transparent']"
-                      :title="!isTabValid(tab.id) ? 'Required fields missing' : ''"
-                    ></span>
-                  </button>
-                </nav>
-              </div>
-
-              <!-- Tab Content - Fixed height to prevent modal jumping -->
-              <div class="px-4 py-6 sm:px-6 h-[420px] overflow-y-auto">
-                <!-- Tab 1: Basic & Identity -->
-                <div v-show="activeTab === 'basic'" class="space-y-6">
-                  <!-- Basic Configuration -->
-                  <div class="grid grid-cols-2 gap-4">
-                    <!-- Agent Selection -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Agent <span class="text-error-500">*</span></label>
-                      <ThemedSelect
-                        v-model="formData.agent_id"
-                        :options="agentOptions"
-                        placeholder="Select agent..."
-                      />
-                    </div>
-
-                    <!-- Interface Name -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Interface Name <span class="text-error-500">*</span></label>
-                      <input
-                        v-model="formData.interface_name"
-                        type="text"
-                        placeholder="e.g., vpn-provider-us"
-                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                      />
-                    </div>
-
-                    <!-- Interface Type -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Interface Type <span class="text-error-500">*</span></label>
-                      <ThemedSelect
-                        v-model="formData.interface_type"
-                        :options="interfaceTypeOptions"
-                        placeholder="Select type..."
-                      />
-                    </div>
-
-                    <!-- IKE Version -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">IKE Version</label>
-                      <ThemedSelect
-                        v-model="formData.ike_version"
-                        :options="ikeVersionOptions"
-                        placeholder="Select version..."
-                      />
-                    </div>
+              <div class="dlg-grid">
+                <div class="form-pane">
+                  <!-- Page tabs -->
+                  <div class="tabs2">
+                    <button
+                      v-for="tab in tabs"
+                      :key="tab.id"
+                      type="button"
+                      :class="{ active: activeTab === tab.id }"
+                      @click="activeTab = tab.id"
+                    >
+                      {{ tab.name }}
+                    </button>
                   </div>
 
-                  <!-- Overlay Client Parent Selection -->
-                  <div v-if="formData.interface_type === 'overlay_clients'" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
-                    <label class="flex items-center text-sm font-medium text-text mb-3">
-                      <GlobeAltIcon class="h-5 w-5 mr-2 text-info-600" />
-                      Parent Overlay Provider <span class="text-error-500 ml-1">*</span>
-                    </label>
-                    <p class="text-xs text-text-secondary mb-3">
-                      Select the overlay provider interface that will route traffic from this client.
-                    </p>
-
-                    <div v-if="loadingOverlayProviders" class="flex items-center justify-center py-4">
-                      <svg class="animate-spin h-5 w-5 text-info-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      <span class="ml-2 text-sm text-text-secondary">Loading overlay providers...</span>
-                    </div>
-
-                    <div v-else-if="overlayProviderInterfaces.length === 0" class="rounded-md bg-warning-50 dark:bg-warning-900/30 p-3">
-                      <div class="flex">
-                        <ExclamationTriangleIcon class="h-5 w-5 text-warning-400" />
-                        <div class="ml-3">
-                          <p class="text-sm text-warning-700 dark:text-warning-300">
-                            No overlay provider interfaces found. Create a WireGuard, OpenVPN, or IPSec overlay provider first.
-                          </p>
-                        </div>
+                  <!-- TAB: BASIC & IDENTITY -->
+                  <div v-show="activeTab === 'basic'" class="pane on">
+                    <div class="f2">
+                      <div class="nf">
+                        <label class="flabel">Agent <span class="req">*</span></label>
+                        <ThemedSelect v-model="formData.agent_id" :options="agentOptions" placeholder="Select agent..." />
+                      </div>
+                      <div class="nf">
+                        <label class="flabel">Interface Name <span class="req">*</span></label>
+                        <input v-model="formData.interface_name" type="text" class="inp mono" placeholder="e.g., vpn-provider-us" />
+                      </div>
+                      <div class="nf">
+                        <label class="flabel">Interface Type <span class="req">*</span></label>
+                        <ThemedSelect v-model="formData.interface_type" :options="interfaceTypeOptions" placeholder="Select type..." />
+                      </div>
+                      <div class="nf">
+                        <label class="flabel">IKE Version</label>
+                        <ThemedSelect v-model="formData.ike_version" :options="ikeVersionOptions" placeholder="Select version..." />
                       </div>
                     </div>
 
-                    <p v-if="formData.interface_type === 'overlay_clients' && !formData.overlay_provider_interface_id && overlayProviderInterfaces.length > 0 && !loadingOverlayProviders"
-                       class="text-xs text-error-500 mb-2">
-                      Overlay clients must link to a provider interface.
-                    </p>
-                    <div v-if="overlayProviderInterfaces.length > 0 && !loadingOverlayProviders" class="space-y-2 max-h-40 overflow-y-auto">
-                      <div
-                        v-for="provider in overlayProviderInterfaces"
-                        :key="`${provider.vpn_type}-${provider.id}`"
-                        @click="selectOverlayParent(provider)"
-                        :class="[
-                          'p-3 rounded-lg border-2 cursor-pointer transition-all flex items-center justify-between',
-                          isSelectedOverlayParent(provider)
-                            ? 'border-info-600 bg-info-50 dark:bg-info-900/30'
-                            : 'border-border hover:border-info-400 dark:hover:border-info-500'
-                        ]"
-                      >
-                        <div class="flex items-center">
-                          <div :class="[
-                            'w-8 h-8 rounded-full flex items-center justify-center mr-3',
-                            getVpnTypeBadgeClass(provider.vpn_type)
-                          ]">
-                            <span class="text-xs font-bold text-white">{{ getVpnTypeShort(provider.vpn_type) }}</span>
-                          </div>
-                          <div>
-                            <p class="font-medium text-text">{{ provider.name || provider.interface_name }}</p>
-                            <p class="text-xs text-text-secondary">{{ provider.agent_id }} - {{ getVpnTypeName(provider.vpn_type) }}</p>
-                          </div>
-                        </div>
-                        <div v-if="isSelectedOverlayParent(provider)">
-                          <CheckCircleIcon class="h-5 w-5 text-info-600" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                    <!-- Overlay Client Parent Selection -->
+                    <div v-if="formData.interface_type === 'overlay_clients'" class="overlay-box">
+                      <div class="ob-h"><GlobeAltIcon /> Parent Overlay Provider <span class="req">*</span></div>
+                      <p class="ob-d">Select the overlay provider interface that will route traffic from this client.</p>
 
-                  <!-- Identity Section -->
-                  <div class="border-t border-border pt-6">
-                    <h4 class="text-sm font-semibold text-text mb-4 flex items-center">
-                      <FingerPrintIcon class="h-5 w-5 mr-2 text-info-600" />
-                      IKE Identities
-                    </h4>
-
-                    <!-- Identity Info Box -->
-                    <div class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-3 mb-4">
-                      <div class="flex items-start space-x-2">
-                        <InformationCircleIcon class="h-5 w-5 text-info-600 dark:text-info-400 mt-0.5 flex-shrink-0" />
-                        <div class="flex-1">
-                          <p class="text-xs text-info-700 dark:text-info-400">
-                            <strong>Local Identity</strong> and <strong>Remote Identity</strong> are the key fields strongSwan uses to differentiate IPSec connections.
-                            <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="font-semibold"> Both are required for {{ formData.interface_type === 'overlay_providers' ? 'Overlay Provider' : 'Site-to-Site' }} connections.</span>
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
-                      <!-- Local Identity -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">
-                          Local Identity <span class="text-error-500">*</span>
-                          <span class="ml-1 px-1 py-0.5 text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 rounded">Differentiator</span>
-                        </label>
-                        <input
-                          v-model="formData.local_id"
-                          type="text"
-                          placeholder="user@provider.com"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                        <p class="mt-1 text-xs text-text-tertiary">Must be unique per interface</p>
+                      <div v-if="loadingOverlayProviders" class="fhint" style="display:flex;align-items:center;gap:8px;">
+                        <svg class="animate-spin" style="width:16px;height:16px;color:var(--teal)" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle style="opacity:.25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                          <path style="opacity:.75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        Loading overlay providers...
                       </div>
 
-                      <!-- Remote Identity -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">
-                          Remote Identity
-                          <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="text-error-500">*</span>
-                          <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="ml-1 px-1 py-0.5 text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 rounded">Differentiator</span>
-                        </label>
-                        <input
-                          v-model="formData.remote_id"
-                          type="text"
-                          :placeholder="(formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site') ? 'vpn.provider.com (REQUIRED)' : 'Optional'"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                        <p v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="mt-1 text-xs text-warning-600 dark:text-warning-400">Required for server verification</p>
+                      <div v-else-if="overlayProviderInterfaces.length === 0" class="fhint err-text" style="display:flex;align-items:center;gap:7px;">
+                        <ExclamationTriangleIcon style="width:15px;height:15px;" />
+                        No overlay provider interfaces found. Create a WireGuard, OpenVPN, or IPSec overlay provider first.
                       </div>
-                    </div>
-                  </div>
-                </div>
 
-                <!-- Tab 2: Network -->
-                <div v-show="activeTab === 'network'" class="space-y-6">
-                  <!-- Server VPN Address (for roadwarrior and overlay_clients) -->
-                  <div v-if="formData.interface_type === 'roadwarrior' || formData.interface_type === 'overlay_clients'">
-                    <label class="block text-sm font-medium text-text mb-2">Server VPN Address</label>
-                    <input
-                      v-model="formData.address"
-                      type="text"
-                      placeholder="e.g., 10.100.125.254/24"
-                      class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono"
-                    />
-                    <p class="mt-1 text-xs text-text-secondary">Server's IP in CIDR. Defines gateway (10.100.125.254) and client pool (.0/24)</p>
-                  </div>
-
-                  <div class="grid grid-cols-2 gap-4">
-                    <!-- Local Addresses -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Local Addresses</label>
-                      <input
-                        v-model="formData.local_addrs"
-                        type="text"
-                        placeholder="%any (default)"
-                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                      />
-                      <p class="mt-1 text-xs text-text-secondary">Comma-separated IPs or %any</p>
-                    </div>
-
-                    <!-- Remote Addresses -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Remote Addresses <span class="text-error-500">*</span></label>
-                      <input
-                        v-model="formData.remote_addrs"
-                        type="text"
-                        placeholder="vpn.provider.com"
-                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                      />
-                      <p class="mt-1 text-xs text-text-secondary">Gateway hostname or IP</p>
-                    </div>
-
-                    <!-- Local Port -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Local IKE Port</label>
-                      <input
-                        v-model.number="formData.local_port"
-                        type="number"
-                        placeholder="500"
-                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                      />
-                    </div>
-
-                    <!-- Remote Port -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Remote IKE Port</label>
-                      <input
-                        v-model.number="formData.remote_port"
-                        type="number"
-                        placeholder="500"
-                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                      />
-                    </div>
-
-                    <!-- Local Traffic Selector -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Local Traffic Selector</label>
-                      <input
-                        v-model="formData.local_ts"
-                        type="text"
-                        placeholder="0.0.0.0/0"
-                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono text-sm"
-                      />
-                    </div>
-
-                    <!-- Remote Traffic Selector -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Remote Traffic Selector</label>
-                      <input
-                        v-model="formData.remote_ts"
-                        type="text"
-                        placeholder="0.0.0.0/0"
-                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <!-- UDP Encapsulation -->
-                  <div class="pt-2">
-                    <AppSwitch
-                      v-model="formData.encap"
-                      label="Force UDP encapsulation (NAT-T)"
-                      description="Enable for networks with NAT devices between peers"
-                    />
-                  </div>
-                </div>
-
-                <!-- Tab 3: Authentication -->
-                <div v-show="activeTab === 'auth'" class="space-y-6">
-                  <div class="grid grid-cols-2 gap-4">
-                    <!-- Auth Method -->
-                    <div class="col-span-2">
-                      <label class="block text-sm font-medium text-text mb-2">Authentication Method <span class="text-error-500">*</span></label>
-                      <ThemedSelect
-                        v-model="formData.auth_method"
-                        :options="authMethodOptions"
-                        placeholder="Select method..."
-                      />
-                    </div>
-
-                    <!-- PSK -->
-                    <div v-if="formData.auth_method === 'psk'" class="col-span-2">
-                      <label class="block text-sm font-medium text-text mb-2">Pre-Shared Key <span class="text-error-500">*</span></label>
-                      <div class="relative">
-                        <input
-                          v-model="formData.psk"
-                          :type="showPsk ? 'text' : 'password'"
-                          placeholder="Enter PSK"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 pr-10 font-mono"
-                        />
-                        <button
-                          type="button"
-                          @click="showPsk = !showPsk"
-                          class="absolute inset-y-0 right-0 flex items-center pr-3"
+                      <p v-if="!formData.overlay_provider_interface_id && overlayProviderInterfaces.length > 0 && !loadingOverlayProviders" class="fhint err-text">
+                        Overlay clients must link to a provider interface.
+                      </p>
+                      <div v-if="overlayProviderInterfaces.length > 0 && !loadingOverlayProviders" class="ob-list">
+                        <div
+                          v-for="provider in overlayProviderInterfaces"
+                          :key="`${provider.vpn_type}-${provider.id}`"
+                          class="ob-item"
+                          :class="{ sel: isSelectedOverlayParent(provider) }"
+                          @click="selectOverlayParent(provider)"
                         >
-                          <EyeIcon v-if="!showPsk" class="h-5 w-5 text-text-secondary" />
-                          <EyeSlashIcon v-else class="h-5 w-5 text-text-secondary" />
-                        </button>
-                      </div>
-                      <p class="mt-1 text-xs text-text-secondary">The shared secret key for IKE authentication</p>
-                    </div>
-
-                    <!-- EAP Username -->
-                    <div v-if="formData.auth_method === 'eap-mschapv2'">
-                      <label class="block text-sm font-medium text-text mb-2">EAP Username <span class="text-error-500">*</span></label>
-                      <input
-                        v-model="formData.eap_identity"
-                        type="text"
-                        placeholder="VPN username"
-                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                      />
-                    </div>
-
-                    <!-- EAP Password -->
-                    <div v-if="formData.auth_method === 'eap-mschapv2'">
-                      <label class="block text-sm font-medium text-text mb-2">EAP Password <span class="text-error-500">*</span></label>
-                      <div class="relative">
-                        <input
-                          v-model="formData.eap_secret"
-                          :type="showEapSecret ? 'text' : 'password'"
-                          placeholder="VPN password"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 pr-10"
-                        />
-                        <button
-                          type="button"
-                          @click="showEapSecret = !showEapSecret"
-                          class="absolute inset-y-0 right-0 flex items-center pr-3"
-                        >
-                          <EyeIcon v-if="!showEapSecret" class="h-5 w-5 text-text-secondary" />
-                          <EyeSlashIcon v-else class="h-5 w-5 text-text-secondary" />
-                        </button>
+                          <span class="ob-badge" :style="vpnTypeBadgeStyle(provider.vpn_type)">{{ getVpnTypeShort(provider.vpn_type) }}</span>
+                          <div class="ob-meta">
+                            <b>{{ provider.name || provider.interface_name }}</b>
+                            <small>{{ provider.agent_id }} — {{ getVpnTypeName(provider.vpn_type) }}</small>
+                          </div>
+                          <CheckCircleIcon v-if="isSelectedOverlayParent(provider)" class="ob-check" />
+                        </div>
                       </div>
                     </div>
 
-                    <!-- Certificate Selection (pubkey) -->
-                    <div v-if="formData.auth_method === 'pubkey'">
-                      <label class="block text-sm font-medium text-text mb-2">CA Certificate <span class="text-error-500">*</span></label>
-                      <ThemedSelect
-                        v-model="formData.ca_cert_id"
-                        :options="caOptions"
-                        placeholder="Select CA..."
-                      />
-                    </div>
-
-                    <div v-if="formData.auth_method === 'pubkey'">
-                      <label class="block text-sm font-medium text-text mb-2">Local Certificate</label>
-                      <ThemedSelect
-                        v-model="formData.local_cert_id"
-                        :options="certificateOptions"
-                        placeholder="Select certificate..."
-                      />
-                      <p v-if="!formData.local_cert_id && formData.ca_cert_id" class="mt-1 text-xs text-info-600 dark:text-info-400">
-                        Auto-create "{{ formData.interface_name || 'interface' }}-cert" on submit
+                    <div class="subh mt"><FingerPrintIcon /> IKE Identities</div>
+                    <div class="infobox">
+                      <span class="ii"><InformationCircleIcon /></span>
+                      <p>
+                        <b>Local Identity</b> and <b>Remote Identity</b> are the key fields strongSwan uses to differentiate IPSec connections.
+                        <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'"> Both are required for {{ formData.interface_type === 'overlay_providers' ? 'Overlay Provider' : 'Site-to-Site' }} connections.</span>
                       </p>
                     </div>
 
-                    <!-- EAP-TLS Notice -->
-                    <div v-if="formData.auth_method === 'eap-tls'" class="col-span-2">
-                      <div class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
-                        <div class="flex items-start space-x-2">
-                          <InformationCircleIcon class="h-5 w-5 text-info-600 dark:text-info-400 mt-0.5 flex-shrink-0" />
-                          <div class="flex-1">
-                            <p class="text-sm text-info-700 dark:text-info-400">
-                              EAP-TLS requires certificate-based authentication. Please ensure both local and CA certificates are configured in the PKI management section.
-                            </p>
-                          </div>
+                    <div class="f2">
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">Local Identity <span class="req">*</span> <span class="kd">Differentiator</span></label>
+                        <input v-model="formData.local_id" type="text" class="inp mono" placeholder="user@provider.com" />
+                        <div class="fhint">Must be unique per interface</div>
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">
+                          Remote Identity
+                          <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="req">*</span>
+                          <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="kd">Differentiator</span>
+                        </label>
+                        <input v-model="formData.remote_id" type="text" class="inp mono" :placeholder="(formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site') ? 'vpn.provider.com (REQUIRED)' : 'Optional'" />
+                        <div v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="fhint warn-text">Required for server verification</div>
+                        <div v-else class="fhint">%any for Road Warrior</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- TAB: NETWORK -->
+                  <div v-show="activeTab === 'network'" class="pane on">
+                    <div v-if="formData.interface_type === 'roadwarrior' || formData.interface_type === 'overlay_clients'" class="nf">
+                      <label class="flabel">Server VPN Address</label>
+                      <input v-model="formData.address" type="text" class="inp mono" placeholder="e.g., 10.100.125.254/24" />
+                      <div class="fhint">Server's IP in CIDR. Defines gateway (10.100.125.254) and client pool (.0/24)</div>
+                    </div>
+
+                    <div class="f2">
+                      <div class="nf">
+                        <label class="flabel">Local Addresses</label>
+                        <input v-model="formData.local_addrs" type="text" class="inp mono" placeholder="%any (default)" />
+                        <div class="fhint">Comma-separated IPs or %any</div>
+                      </div>
+                      <div class="nf">
+                        <label class="flabel">Remote Addresses <span class="req">*</span></label>
+                        <input v-model="formData.remote_addrs" type="text" class="inp mono" placeholder="vpn.provider.com" />
+                        <div class="fhint">Gateway hostname or IP</div>
+                      </div>
+                      <div class="nf">
+                        <label class="flabel">Local IKE Port</label>
+                        <input v-model.number="formData.local_port" type="number" class="inp mono" placeholder="500" />
+                      </div>
+                      <div class="nf">
+                        <label class="flabel">Remote IKE Port</label>
+                        <input v-model.number="formData.remote_port" type="number" class="inp mono" placeholder="500" />
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">Local Traffic Selector</label>
+                        <input v-model="formData.local_ts" type="text" class="inp mono" placeholder="0.0.0.0/0" />
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">Remote Traffic Selector</label>
+                        <input v-model="formData.remote_ts" type="text" class="inp mono" placeholder="0.0.0.0/0" />
+                      </div>
+                    </div>
+
+                    <div class="ftcard" :class="{ on: formData.encap }">
+                      <span class="tg" :class="{ on: formData.encap }" role="switch" :aria-checked="formData.encap" @click="formData.encap = !formData.encap"></span>
+                      <div class="ftb">
+                        <b>Force UDP encapsulation (NAT-T)</b>
+                        <p>Enable for networks with NAT devices between peers — forces UDP on port 4500.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- TAB: AUTHENTICATION -->
+                  <div v-show="activeTab === 'auth'" class="pane on">
+                    <div class="nf">
+                      <label class="flabel">Authentication Method <span class="req">*</span></label>
+                      <ThemedSelect v-model="formData.auth_method" :options="authMethodOptions" placeholder="Select method..." />
+                    </div>
+
+                    <div v-if="formData.auth_method === 'psk'" class="nf" style="margin:0">
+                      <label class="flabel">Pre-Shared Key <span class="req">*</span></label>
+                      <div class="pwrap">
+                        <input v-model="formData.psk" :type="showPsk ? 'text' : 'password'" class="inp mono" placeholder="Enter PSK" />
+                        <span class="eye" @click="showPsk = !showPsk">
+                          <EyeIcon v-if="!showPsk" />
+                          <EyeSlashIcon v-else />
+                        </span>
+                      </div>
+                      <div class="fhint">The shared secret key for IKE authentication</div>
+                    </div>
+
+                    <div v-if="formData.auth_method === 'eap-mschapv2'" class="f2" style="margin:0">
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">EAP Username <span class="req">*</span></label>
+                        <input v-model="formData.eap_identity" type="text" class="inp mono" placeholder="VPN username" />
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">EAP Password <span class="req">*</span></label>
+                        <div class="pwrap">
+                          <input v-model="formData.eap_secret" :type="showEapSecret ? 'text' : 'password'" class="inp mono" placeholder="VPN password" />
+                          <span class="eye" @click="showEapSecret = !showEapSecret">
+                            <EyeIcon v-if="!showEapSecret" />
+                            <EyeSlashIcon v-else />
+                          </span>
                         </div>
+                      </div>
+                    </div>
+
+                    <div v-if="formData.auth_method === 'pubkey'" class="f2" style="margin:0">
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">CA Certificate <span class="req">*</span></label>
+                        <ThemedSelect v-model="formData.ca_cert_id" :options="caOptions" placeholder="Select CA..." />
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">Local Certificate</label>
+                        <ThemedSelect v-model="formData.local_cert_id" :options="certificateOptions" placeholder="Select certificate..." />
+                        <div v-if="!formData.local_cert_id && formData.ca_cert_id" class="fhint teal">Auto-create "{{ formData.interface_name || 'interface' }}-cert" on submit</div>
+                      </div>
+                    </div>
+
+                    <div v-if="formData.auth_method === 'eap-tls'" class="infobox" style="margin:0">
+                      <span class="ii"><InformationCircleIcon /></span>
+                      <p>EAP-TLS requires certificate-based authentication. Ensure both local and CA certificates are configured in the PKI management section.</p>
+                    </div>
+                  </div>
+
+                  <!-- TAB: SECURITY & OPTIONS -->
+                  <div v-show="activeTab === 'security'" class="pane on">
+                    <div class="subh"><LockClosedIcon /> Cryptographic Settings</div>
+                    <div class="f2">
+                      <div class="nf">
+                        <label class="flabel">IKE Proposals</label>
+                        <input v-model="formData.ike_proposals" type="text" class="inp mono" placeholder="aes256gcm16-sha384-ecp384" />
+                        <div class="fhint">Comma-separated cipher suites</div>
+                      </div>
+                      <div class="nf">
+                        <label class="flabel">ESP Proposals</label>
+                        <input v-model="formData.esp_proposals" type="text" class="inp mono" placeholder="aes256gcm16-sha384" />
+                        <div class="fhint">Comma-separated cipher suites</div>
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">IKE Lifetime</label>
+                        <input v-model="formData.ike_lifetime" type="text" class="inp mono" placeholder="4h" />
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">ESP Lifetime</label>
+                        <input v-model="formData.esp_lifetime" type="text" class="inp mono" placeholder="1h" />
+                      </div>
+                    </div>
+
+                    <div class="subh mt"><SignalIcon /> Dead Peer Detection (DPD)</div>
+                    <div class="f3">
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">DPD Delay</label>
+                        <input v-model="formData.dpd_delay" type="text" class="inp mono" placeholder="30s" />
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">DPD Timeout</label>
+                        <input v-model="formData.dpd_timeout" type="text" class="inp mono" placeholder="120s" />
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">DPD Action</label>
+                        <ThemedSelect v-model="formData.dpd_action" :options="dpdActionOptions" placeholder="Select..." />
+                      </div>
+                    </div>
+
+                    <div class="subh mt"><Cog6ToothIcon /> Actions &amp; Options</div>
+                    <div class="f3">
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">Start Action</label>
+                        <ThemedSelect v-model="formData.start_action" :options="startActionOptions" placeholder="Select..." />
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">Close Action</label>
+                        <ThemedSelect v-model="formData.close_action" :options="closeActionOptions" placeholder="Select..." />
+                      </div>
+                      <div class="nf" style="margin:0">
+                        <label class="flabel">Rekey Time</label>
+                        <input v-model="formData.rekey_time" type="text" class="inp mono" placeholder="4h" />
+                      </div>
+                    </div>
+
+                    <div class="toggles">
+                      <div class="tgrow">
+                        <span class="tg" :class="{ on: formData.mobike }" role="switch" :aria-checked="formData.mobike" @click="formData.mobike = !formData.mobike"></span>
+                        <span class="tgl">Enable MOBIKE</span>
+                      </div>
+                      <div class="tgrow">
+                        <span class="tg" :class="{ on: formData.autostart }" role="switch" :aria-checked="formData.autostart" @click="formData.autostart = !formData.autostart"></span>
+                        <span class="tgl">Auto-start on boot</span>
+                      </div>
+                    </div>
+
+                    <div class="ftcard" :class="{ on: formData.pq_safe }">
+                      <span class="tg" :class="{ on: formData.pq_safe }" role="switch" :aria-checked="formData.pq_safe" @click="formData.pq_safe = !formData.pq_safe"></span>
+                      <div class="ftb">
+                        <b>PQ-Safe (Post-Quantum Resistant)</b>
+                        <p>Generates a 256-bit RFC 8784 Postquantum Preshared Key (PPK) and mixes it into every IKE_AUTH exchange. The tunnel stays confidential against future quantum attacks as long as either the classical (EC)DH agreement or the PPK remains unbroken.</p>
+                        <p v-if="formData.pq_safe" class="ftwarn"><b>Compatibility:</b> Requires strongSwan &ge; 5.9.6 on both ends. iOS native VPN and Windows IKEv2 do NOT support PPK and will fail to connect. Use only for strongSwan-to-strongSwan deployments.</p>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <!-- Tab 4: Security & Options -->
-                <div v-show="activeTab === 'security'" class="space-y-6">
-                  <!-- Cryptographic Settings -->
-                  <div>
-                    <h4 class="text-sm font-semibold text-text mb-4 flex items-center">
-                      <LockClosedIcon class="h-5 w-5 mr-2 text-info-600" />
-                      Cryptographic Settings
-                    </h4>
-                    <div class="grid grid-cols-2 gap-4">
-                      <!-- IKE Proposals -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">IKE Proposals</label>
-                        <input
-                          v-model="formData.ike_proposals"
-                          type="text"
-                          placeholder="aes256gcm16-sha384-ecp384"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono text-sm"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">Comma-separated cipher suites</p>
-                      </div>
-
-                      <!-- ESP Proposals -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">ESP Proposals</label>
-                        <input
-                          v-model="formData.esp_proposals"
-                          type="text"
-                          placeholder="aes256gcm16-sha384"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono text-sm"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">Comma-separated cipher suites</p>
-                      </div>
-
-                      <!-- IKE Lifetime -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">IKE Lifetime</label>
-                        <input
-                          v-model="formData.ike_lifetime"
-                          type="text"
-                          placeholder="4h"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                      </div>
-
-                      <!-- ESP Lifetime -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">ESP Lifetime</label>
-                        <input
-                          v-model="formData.esp_lifetime"
-                          type="text"
-                          placeholder="1h"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                      </div>
+                <!-- Live preview pane -->
+                <div class="prev-pane">
+                  <div class="prev-inner">
+                    <div class="prev-t">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13 6l-2 12"/></svg>
+                      swanctl.conf preview
                     </div>
-                  </div>
-
-                  <!-- Dead Peer Detection -->
-                  <div class="border-t border-border pt-6">
-                    <h4 class="text-sm font-semibold text-text mb-4 flex items-center">
-                      <SignalIcon class="h-5 w-5 mr-2 text-info-600" />
-                      Dead Peer Detection (DPD)
-                    </h4>
-                    <div class="grid grid-cols-3 gap-4">
-                      <!-- DPD Delay -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">DPD Delay</label>
-                        <input
-                          v-model="formData.dpd_delay"
-                          type="text"
-                          placeholder="30s"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                      </div>
-
-                      <!-- DPD Timeout -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">DPD Timeout</label>
-                        <input
-                          v-model="formData.dpd_timeout"
-                          type="text"
-                          placeholder="120s"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                      </div>
-
-                      <!-- DPD Action -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">DPD Action</label>
-                        <ThemedSelect
-                          v-model="formData.dpd_action"
-                          :options="dpdActionOptions"
-                          placeholder="Select..."
-                        />
-                      </div>
+                    <div class="prev-file">/etc/swanctl/conf.d/<b>{{ previewFileName }}</b></div>
+                    <div class="code"><pre v-html="swanctlHtml"></pre></div>
+                    <div class="prev-meta">
+                      <span v-for="chip in previewMeta" :key="chip.k" class="prev-chip">{{ chip.k }} <b>{{ chip.v }}</b></span>
                     </div>
-                  </div>
-
-                  <!-- Actions & Options -->
-                  <div class="border-t border-border pt-6">
-                    <h4 class="text-sm font-semibold text-text mb-4 flex items-center">
-                      <Cog6ToothIcon class="h-5 w-5 mr-2 text-info-600" />
-                      Actions & Options
-                    </h4>
-                    <div class="grid grid-cols-3 gap-4">
-                      <!-- Start Action -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Start Action</label>
-                        <ThemedSelect
-                          v-model="formData.start_action"
-                          :options="startActionOptions"
-                          placeholder="Select..."
-                        />
-                      </div>
-
-                      <!-- Close Action -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Close Action</label>
-                        <ThemedSelect
-                          v-model="formData.close_action"
-                          :options="closeActionOptions"
-                          placeholder="Select..."
-                        />
-                      </div>
-
-                      <!-- Rekey Time -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Rekey Time</label>
-                        <input
-                          v-model="formData.rekey_time"
-                          type="text"
-                          placeholder="4h"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                      </div>
-                    </div>
-
-                    <!-- Toggles -->
-                    <div class="flex flex-wrap gap-6 mt-6">
-                      <AppSwitch v-model="formData.mobike" label="Enable MOBIKE" />
-                      <AppSwitch v-model="formData.autostart" label="Auto-start on boot" />
-                    </div>
-
-                    <!-- Post-Quantum Safe (RFC 8784 PPK) -->
-                    <div class="mt-6 rounded-lg border-2 p-4" :class="formData.pq_safe ? 'border-success-300 bg-success-50/40 dark:border-success-700 dark:bg-success-900/20' : 'border-border bg-surface-secondary'">
-                      <div class="flex items-start gap-3">
-                        <AppSwitch v-model="formData.pq_safe" class="mt-0.5" />
-                        <div class="flex-1">
-                          <label class="block text-sm font-semibold cursor-pointer" :class="formData.pq_safe ? 'text-success-800 dark:text-success-200' : 'text-text'">
-                            PQ-Safe (Post-Quantum Resistant)
-                          </label>
-                          <p class="mt-1 text-xs" :class="formData.pq_safe ? 'text-success-700 dark:text-success-300' : 'text-text-secondary'">
-                            Generates a 256-bit RFC 8784 Postquantum Preshared Key (PPK) and mixes it into every IKE_AUTH exchange. The tunnel stays confidential against future quantum attacks as long as either the classical (EC)DH agreement or the PPK remains unbroken.
-                          </p>
-                          <div v-if="formData.pq_safe" class="mt-2 rounded bg-warning-50 dark:bg-warning-900/30 p-2 border border-warning-200 dark:border-warning-800">
-                            <p class="text-xs text-warning-800 dark:text-warning-200">
-                              <strong>Compatibility:</strong> Requires strongSwan ≥ 5.9.6 on both ends. iOS native VPN and Windows IKEv2 do <strong>not</strong> support PPK and will fail to connect. Use only for strongSwan-to-strongSwan deployments.
-                            </p>
-                          </div>
-                        </div>
-                      </div>
+                    <div class="prev-stat" :class="{ bad: !canCreate }">
+                      <span class="pdot"></span> {{ canCreate ? 'Valid configuration' : 'Required fields missing' }}
                     </div>
                   </div>
                 </div>
               </div>
 
               <!-- Footer -->
-              <div class="bg-surface-secondary/50 px-6 py-4 border-t border-border">
-                <div class="flex items-center justify-between">
-                  <!-- Left side: Cancel or Back -->
-                  <div>
-                    <button
-                      v-if="currentTabIndex === 0"
-                      type="button"
-                      @click="closeModal"
-                      :disabled="creating"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-secondary disabled:opacity-50 transition-colors"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      v-else
-                      type="button"
-                      @click="goToPreviousTab"
-                      :disabled="creating"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-secondary disabled:opacity-50 transition-colors flex items-center gap-2"
-                    >
-                      <ChevronLeftIcon class="h-4 w-4" />
-                      Back
-                    </button>
-                  </div>
-
-                  <!-- Right side: Continue or Create -->
-                  <div>
-                    <button
-                      v-if="currentTabIndex < tabs.length - 1"
-                      type="button"
-                      @click="goToNextTab"
-                      class="px-4 py-2 text-sm font-medium text-white bg-info-600 hover:bg-info-500 rounded-lg transition-colors flex items-center gap-2"
-                    >
-                      Continue
-                      <ChevronRightIcon class="h-4 w-4" />
-                    </button>
-                    <button
-                      v-else
-                      type="button"
-                      :disabled="!canCreate || creating"
-                      class="px-4 py-2 text-sm font-medium text-white bg-info-600 hover:bg-info-500 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center"
-                      @click="createInterface"
-                    >
-                      <svg v-if="creating" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      {{ creating ? 'Creating...' : 'Create Interface' }}
-                    </button>
-                  </div>
+              <div class="foot">
+                <span class="left"><span class="teal">&#9679;</span> {{ formData.interface_name || 'new connection' }}</span>
+                <div class="btns">
+                  <button v-if="currentTabIndex === 0" type="button" class="btn btn-ghost" :disabled="creating" @click="closeModal">Cancel</button>
+                  <button v-else type="button" class="btn btn-ghost" :disabled="creating" @click="goToPreviousTab"><ChevronLeftIcon /> Back</button>
+                  <button v-if="currentTabIndex < tabs.length - 1" type="button" class="btn btn-primary" @click="goToNextTab">Continue <ChevronRightIcon /></button>
+                  <button v-else type="button" class="btn btn-primary" :disabled="!canCreate || creating" @click="createInterface">
+                    <CheckIcon /> {{ creating ? 'Creating...' : 'Create Interface' }}
+                  </button>
                 </div>
               </div>
             </DialogPanel>
@@ -681,6 +370,7 @@ import {
   GlobeAltIcon,
   ExclamationTriangleIcon,
   CheckCircleIcon,
+  CheckIcon,
   InformationCircleIcon,
   FingerPrintIcon,
   LockClosedIcon,
@@ -690,7 +380,6 @@ import {
   ChevronRightIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
-import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { createIPSecInterface, getIPSecCAs, getIPSecCertificates, issueIPSecCertificate } from '@/services/ipsecApi'
 import { getProviderInterfaces } from '@/services/overlayApi'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
@@ -717,10 +406,10 @@ const { showToast } = useToast()
 
 // Tab Navigation
 const tabs = [
-  { id: 'basic', name: 'Basic & Identity', icon: FingerPrintIcon },
-  { id: 'network', name: 'Network', icon: GlobeAltIcon },
-  { id: 'auth', name: 'Authentication', icon: LockClosedIcon },
-  { id: 'security', name: 'Security & Options', icon: Cog6ToothIcon }
+  { id: 'basic', name: 'Basic & Identity' },
+  { id: 'network', name: 'Network' },
+  { id: 'auth', name: 'Authentication' },
+  { id: 'security', name: 'Security & Options' }
 ]
 
 const activeTab = ref('basic')
@@ -884,6 +573,72 @@ const isTabValid = (tabId) => {
 const canCreate = computed(() => {
   return isTabValid('basic') && isTabValid('network') && isTabValid('auth')
 })
+
+// ---- Live swanctl.conf preview --------------------------------------------
+const authMap = { 'psk': 'psk', 'pubkey': 'pubkey', 'eap-mschapv2': 'eap-mschapv2', 'eap-tls': 'eap-tls' }
+
+const getTypeLabel = (t) => (interfaceTypeOptions.find(o => o.value === t)?.label) || t
+
+const previewFileName = computed(() => `${(formData.value.interface_name || 'conn').trim() || 'conn'}.conf`)
+
+const esc = (s) => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+
+const swanctlHtml = computed(() => {
+  const name = (formData.value.interface_name || 'conn').trim() || 'conn'
+  const ike = formData.value.ike_version === 1 ? '1' : '2'
+  const lid = (formData.value.local_id || '').trim()
+  const rid = (formData.value.remote_id || '').trim() || '%any'
+  const remote = (formData.value.remote_addrs || '').trim() || '%any'
+  const local = (formData.value.local_addrs || '').trim() || '%any'
+  const lts = (formData.value.local_ts || '').trim() || '0.0.0.0/0'
+  const rts = (formData.value.remote_ts || '').trim() || '0.0.0.0/0'
+  const am = authMap[formData.value.auth_method] || 'psk'
+  const pq = formData.value.pq_safe
+  const mob = formData.value.mobike
+  const ikeProp = (formData.value.ike_proposals || '').trim() || 'aes256gcm16-sha384-ecp384'
+  const espProp = (formData.value.esp_proposals || '').trim() || 'aes256gcm16-sha384'
+
+  const cmt = (t) => `<span class="cmt">${esc(t)}</span>`
+  const sect = (t) => `<span class="sect">${esc(t)}</span>`
+  const kv = (pad, k, v, tail) => `${pad}<span class="key">${esc(k)}</span> = <span class="val">${esc(v)}</span>${tail ? '  ' + cmt(tail) : ''}`
+
+  const L = []
+  L.push(cmt(`# ${getTypeLabel(formData.value.interface_type)} · IKEv${ike}${pq ? ' · PQ-safe' : ''}`))
+  L.push(sect('connections {'))
+  L.push('  ' + sect(`${name} {`))
+  L.push(kv('    ', 'version', ike))
+  L.push(kv('    ', 'local_addrs', local))
+  L.push(kv('    ', 'remote_addrs', remote))
+  if (mob) L.push(kv('    ', 'mobike', 'yes'))
+  if (pq) L.push(kv('    ', 'ppk_id', `${name}-ppk`, '# RFC 8784'))
+  L.push(kv('    ', 'proposals', ikeProp))
+  L.push('    ' + sect('local {'))
+  L.push(kv('      ', 'auth', am))
+  L.push(kv('      ', 'id', lid || '<local-id>'))
+  L.push('    ' + sect('}'))
+  L.push('    ' + sect('remote {'))
+  L.push(kv('      ', 'auth', am))
+  L.push(kv('      ', 'id', rid))
+  L.push('    ' + sect('}'))
+  L.push('    ' + sect('children {'))
+  L.push('      ' + sect(`${name} {`))
+  L.push(kv('        ', 'local_ts', lts))
+  L.push(kv('        ', 'remote_ts', rts))
+  L.push(kv('        ', 'esp_proposals', espProp))
+  if (formData.value.encap) L.push(kv('        ', 'encap', 'yes', '# force NAT-T'))
+  L.push('      ' + sect('}'))
+  L.push('    ' + sect('}'))
+  L.push('  ' + sect('}'))
+  L.push(sect('}'))
+  return L.join('\n')
+})
+
+const previewMeta = computed(() => [
+  { k: 'ike', v: `ikev${formData.value.ike_version === 1 ? 1 : 2}` },
+  { k: 'auth', v: authMap[formData.value.auth_method] || 'psk' },
+  { k: 'mobike', v: formData.value.mobike ? 'on' : 'off' },
+  { k: 'pq', v: formData.value.pq_safe ? 'on' : 'off' }
+])
 
 // Methods
 const closeModal = () => {
@@ -1091,16 +846,17 @@ const isSelectedOverlayParent = (provider) => {
          formData.value.overlay_provider_vpn_type === provider.vpn_type
 }
 
-const getVpnTypeBadgeClass = (vpnType) => {
+// Protocol badge tint for the overlay-parent picker rows.
+const vpnTypeBadgeStyle = (vpnType) => {
   switch (vpnType) {
     case 'wireguard':
-      return 'bg-proto-ipsec-600'
+      return { background: 'rgba(136,23,26,.85)' }
     case 'openvpn':
-      return 'bg-proto-openvpn-600'
+      return { background: 'rgba(234,126,32,.9)' }
     case 'ipsec':
-      return 'bg-info-600'
+      return { background: 'rgba(37,99,235,.9)' }
     default:
-      return 'bg-text-tertiary'
+      return { background: 'var(--fg-4)' }
   }
 }
 
@@ -1158,3 +914,180 @@ watch(() => props.open, (isOpen) => {
   }
 }, { immediate: true })
 </script>
+
+<style scoped>
+/* Console "expert" reskin. Most design tokens come from the global admin-kit
+   theme; these three are not globally defined, so declared locally per spec. */
+.dlg {
+  --surface-3: rgba(127, 127, 127, .10);
+  --ink-2: #0c1418;
+  --teal-2: #19e0bd;
+}
+
+/* ===== SCRIM ===== */
+.scrim { position: fixed; inset: 0; background: rgba(4, 8, 11, .7); backdrop-filter: blur(4px); }
+
+/* ===== DIALOG ===== */
+.dlg {
+  position: relative;
+  z-index: 1;
+  width: 1200px;
+  max-width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: 0 50px 120px -40px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 205, 171, .05);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+/* ===== HEADER ===== */
+.dh { display: flex; align-items: flex-start; gap: 16px; padding: 22px 32px; border-bottom: 1px solid var(--line); position: relative; }
+.dh::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--teal), transparent 70%); opacity: .7; }
+.dh .gi { width: 46px; height: 46px; border-radius: 13px; background: var(--teal); color: #04231d; display: flex; align-items: center; justify-content: center; flex: none; }
+.dh .gi :deep(svg) { width: 28px; height: 28px; }
+.dh .k { font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--teal); display: block; margin-bottom: 6px; }
+.dh .k .br { color: var(--fg-4); }
+.dh-title { font-size: 20px; font-weight: 700; letter-spacing: -.015em; margin: 0; line-height: 1.2; color: var(--fg); }
+.dh-sub { font-size: 13px; color: var(--fg-2); margin: 4px 0 0; }
+.dh .x { position: absolute; top: 20px; right: 22px; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line-2); background: transparent; color: var(--fg-3); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.dh .x:hover { border-color: var(--line-teal); color: var(--teal); }
+.dh .x :deep(svg) { width: 17px; height: 17px; }
+
+/* ===== PAGE TABS (pill segmented control, matches WG/OpenVPN expert) ===== */
+.tabs2 { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); margin-bottom: 22px; max-width: 100%; flex-wrap: wrap; }
+.tabs2 button { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--fg-3); background: transparent; border: 0; border-radius: 9px; padding: 8px 16px; cursor: pointer; transition: .2s; white-space: nowrap; }
+.tabs2 button:hover { color: var(--fg); }
+.tabs2 button.active { color: var(--ink-2); background: var(--teal); }
+
+/* ===== GRID ===== */
+.dlg-grid { display: grid; grid-template-columns: 1fr 340px; }
+.form-pane { padding: 26px 32px; min-width: 0; min-height: 360px; max-height: 78vh; overflow-y: auto; }
+.prev-pane { border-left: 1px solid var(--line); background: var(--surface-2); }
+.pane.on { animation: fade .3s ease; }
+@keyframes fade { from { opacity: .5; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* form */
+.f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 22px; margin-bottom: 18px; }
+.f3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px 22px; margin-bottom: 18px; }
+.nf { margin-bottom: 18px; }
+.flabel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: 8px; }
+.flabel .req { color: #f05252; }
+.flabel .kd { font-family: var(--mono); font-size: 10px; font-weight: 600; color: #f5b942; background: rgba(245, 158, 11, .14); border: 1px solid rgba(245, 158, 11, .3); border-radius: 6px; padding: 2px 7px; }
+.fhint { font-family: var(--mono); font-size: 11px; color: var(--fg-4); margin-top: 7px; }
+.fhint.teal { color: var(--teal); }
+.fhint.err-text { color: var(--danger-fg); }
+.fhint.warn-text { color: var(--warn-fg); }
+.inp {
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  padding: 11px 14px;
+  outline: none;
+  transition: .2s;
+}
+.inp.mono { font-family: var(--mono); font-size: 13px; }
+.inp::placeholder { color: var(--fg-4); }
+.inp:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0, 205, 171, .16); }
+
+/* password field */
+.pwrap { position: relative; }
+.pwrap .eye { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 19px; height: 19px; color: var(--fg-3); cursor: pointer; }
+.pwrap .eye :deep(svg) { width: 19px; height: 19px; }
+
+/* sub headers */
+.subh { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; margin: 6px 0 16px; color: var(--fg); }
+.subh :deep(svg) { width: 18px; height: 18px; color: var(--teal); }
+.subh.mt { margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--line); }
+
+/* info box */
+.infobox { border: 1px solid var(--line-teal); border-radius: 13px; background: rgba(0, 205, 171, .05); padding: 13px 16px; margin-bottom: 20px; display: flex; gap: 11px; align-items: flex-start; }
+.infobox .ii { width: 18px; height: 18px; color: var(--teal); flex: none; margin-top: 1px; }
+.infobox .ii :deep(svg) { width: 18px; height: 18px; }
+.infobox p { font-size: 13px; line-height: 1.5; color: var(--teal); margin: 0; }
+.infobox p b { color: var(--fg); }
+
+/* toggles */
+.tgrow { display: flex; align-items: center; gap: 11px; }
+.tgrow .tgl { font-size: 14px; font-weight: 600; color: var(--fg); }
+.tg { width: 44px; height: 25px; border-radius: 9999px; background: var(--surface-3); position: relative; cursor: pointer; transition: .2s; border: 1px solid var(--line); flex: none; }
+.tg.on { background: var(--teal); border-color: var(--teal); }
+.tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 19px; height: 19px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+.tg.on::after { left: 21px; }
+.toggles { display: flex; gap: 34px; align-items: center; margin-top: 8px; }
+.ftcard { display: flex; align-items: flex-start; gap: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); padding: 15px 18px; margin-top: 20px; }
+.ftcard.on { border-color: var(--line-teal); background: rgba(0, 205, 171, .05); }
+.ftcard .ftb b { font-size: 14px; font-weight: 600; color: var(--fg); }
+.ftcard .ftb p { font-size: 12px; color: var(--fg-3); margin: 5px 0 0; line-height: 1.5; }
+.ftcard .ftb .ftwarn { color: var(--warn-fg); border: 1px solid rgba(245, 158, 11, .3); background: rgba(245, 158, 11, .08); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+.ftcard .ftb .ftwarn b { color: var(--warn-fg); }
+
+/* overlay parent box */
+.overlay-box { border: 1px solid var(--line-teal); border-radius: 14px; background: rgba(0, 205, 171, .05); padding: 16px 18px; margin-bottom: 20px; }
+.overlay-box .ob-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: 6px; }
+.overlay-box .ob-h :deep(svg) { width: 16px; height: 16px; color: var(--teal); }
+.overlay-box .ob-h .req { color: #f05252; }
+.overlay-box .ob-d { font-size: 12px; color: var(--fg-3); margin: 0 0 12px; line-height: 1.5; }
+.ob-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 200px; overflow-y: auto; }
+.ob-item { display: flex; align-items: center; gap: 11px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--surface-2); padding: 11px 13px; cursor: pointer; transition: .2s; }
+.ob-item:hover { border-color: var(--line-teal); }
+.ob-item.sel { border-color: var(--teal); background: rgba(0, 205, 171, .08); box-shadow: 0 0 0 1px var(--teal); }
+.ob-badge { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 10px; font-weight: 700; color: #fff; flex: none; }
+.ob-meta { min-width: 0; }
+.ob-meta b { display: block; font-size: 13px; font-weight: 600; color: var(--fg); }
+.ob-meta small { font-size: 11px; color: var(--fg-3); }
+.ob-check { width: 18px; height: 18px; color: var(--teal); margin-left: auto; flex: none; }
+
+/* ===== PREVIEW PANE ===== */
+.prev-inner { position: sticky; top: 0; padding: 22px; box-sizing: border-box; display: flex; flex-direction: column; max-height: 78vh; }
+.prev-t { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--teal); display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.prev-t svg { width: 14px; height: 14px; }
+.prev-file { font-family: var(--mono); font-size: 11px; color: var(--fg-4); margin-bottom: 12px; }
+.prev-file b { color: var(--fg-2); font-weight: 500; }
+/* Code block: theme-aware (the mock used `body.light` overrides that never
+   fire in this app). Light surface by default, flips to dark under .dark. */
+.code { flex: 1; border: 1px solid var(--line); border-radius: 13px; background: #eef4f3; padding: 15px; overflow: auto; min-height: 360px; }
+.dark .code { background: var(--ink-2); }
+.code pre { margin: 0; font-family: var(--mono); font-size: 11.5px; line-height: 1.65; color: #33474d; white-space: pre-wrap; word-break: break-word; }
+.dark .code pre { color: #c3d1d8; }
+.code :deep(.sect) { color: var(--teal); font-weight: 600; }
+.code :deep(.cmt) { color: var(--fg-4); }
+.code :deep(.key) { color: var(--fg-3); }
+.code :deep(.val) { color: var(--fg); }
+.prev-meta { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.prev-chip { font-family: var(--mono); font-size: 10.5px; color: var(--fg-2); background: var(--surface-3); border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; }
+.prev-chip b { color: var(--teal); font-weight: 600; }
+.prev-stat { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-family: var(--mono); font-size: 11.5px; color: var(--ok-fg); }
+.prev-stat.bad { color: var(--warn-fg); }
+.prev-stat .pdot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok-fg); box-shadow: 0 0 8px var(--ok-fg); }
+.prev-stat.bad .pdot { background: var(--warn-fg); box-shadow: 0 0 8px var(--warn-fg); }
+
+/* footer */
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 32px; border-top: 1px solid var(--line); background: var(--surface-2); }
+.foot .left { font-family: var(--mono); font-size: 11.5px; color: var(--fg-4); }
+.foot .left .teal { color: var(--teal); }
+.foot .btns { display: flex; gap: 12px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; font-family: var(--sans); font-weight: 600; font-size: 14px; border: 0; cursor: pointer; border-radius: 11px; padding: 11px 22px; transition: .2s; }
+.btn-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line-2); }
+.btn-ghost:hover { border-color: var(--line-teal); }
+.btn-ghost:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary { background: var(--teal); color: var(--ink-2); box-shadow: 0 10px 24px -10px rgba(0, 205, 171, .6); }
+.btn-primary:hover { background: var(--teal-2); transform: translateY(-1px); }
+.btn-primary:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; }
+.btn :deep(svg) { width: 16px; height: 16px; }
+
+@media (max-width: 1000px) {
+  .dlg-grid { grid-template-columns: 1fr; }
+  .prev-pane { border-left: 0; border-top: 1px solid var(--line); }
+  .prev-inner { position: static; }
+}
+@media (max-width: 620px) {
+  .f2, .f3 { grid-template-columns: 1fr; }
+}
+</style>

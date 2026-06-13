@@ -4,7 +4,36 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.83 (2026-06-13) -- Current Release
+## v0.9.3.103 (2026-06-13) -- Current Release
+
+### VPN setup dialogs and geo maps rebuilt on the console design
+
+Every VPN create/configure dialog now uses the console design with a live
+configuration preview:
+
+- **Setup wizards** -- `InterfaceSetupWizard` (WireGuard), `OpenVPNSetupWizardModal`
+  and `IPSecSetupWizardModal` use a guided step rail with a live `server.conf` /
+  `swanctl.conf` preview pane. The OpenVPN wizard adds a Stealth Mode switch
+  (TCP/443 HTTPS disguise) using the already-wired protocol + listen_port fields.
+- **Expert dialogs** -- `InterfaceRoleModeModal` (WireGuard, 4 tabbed pages),
+  `OpenVPNExpertModeModal` (2 pages) and `IPSecExpertModeModal` (4 pages) split the
+  full configuration across `.tabs2` pill tabs with Back/Continue/Apply navigation,
+  each with a live preview.
+- **Create Template flow** -- `TemplateCreationModal` (protocol/type picker) and all
+  six template form modals (`AddSimpleTemplateModal`, `PeerTemplateModal`,
+  `AddSimpleClientTemplateModal`, `ClientTemplateModal`, `AddSimpleIPSecTemplateModal`,
+  `IPSecTemplateModal`) reskinned to the console design with teal accents.
+- **Geo distribution maps** -- `UnifiedGeoGraph` (Exit Points) and `PeersGeoGraph`
+  (Connections overview) rebuilt as a dark `.mappanel` with `effectScatter` ripple
+  markers, animated routes, a glow-dot legend and theme-aware (light/dark) surface.
+
+Also: hover glow on the `.if-kpi` VPN stat cards, the Exit Points stat strip forced
+to a single 6-column row, and a fixed-width fix for the clipped Migration Jobs
+progress bar.
+
+---
+
+## v0.9.3.83 (2026-06-13)
 
 ### Every VPN list page rebuilt on the console design
 
