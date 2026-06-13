@@ -838,6 +838,19 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 			return
 		}
 
+		// Persist autostart to the DB. The agent toggles systemd correctly, but
+		// the UI reads the DB row -- without this write the toggle never sticks
+		// (this was missing for WireGuard/AmneziaWG; only the IPSec branch below
+		// persisted). systemd_enabled mirrors autostart except for
+		// overlay_providers, whose peers autostart via namespaces, not systemd.
+		systemdEnabled := req.Autostart
+		if iface.InterfaceRole == "overlay_providers" {
+			systemdEnabled = false
+		}
+		if dbErr := repository.NewInterfaceAutostartSQL(g.dbManager.GetDB()).SetInterfaceAutostart(ctx, req.Autostart, systemdEnabled, id); dbErr != nil {
+			logger.Warning("HandleSetUnifiedInterfaceAutostart: failed to persist wireguard autostart: %v", dbErr)
+		}
+
 	case "openvpn":
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_set_autostart", map[string]interface{}{
 			"interface_name": iface.InterfaceName,
@@ -846,6 +859,11 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 			logger.Error("HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
+		}
+
+		// Persist autostart to the DB (same gap as the WireGuard branch above).
+		if dbErr := NewOpenVPNInterfacesRepository(g.dbManager.GetDB()).SetAutostart(ctx, id, req.Autostart); dbErr != nil {
+			logger.Warning("HandleSetUnifiedInterfaceAutostart: failed to persist openvpn autostart: %v", dbErr)
 		}
 
 	case "ipsec":

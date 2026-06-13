@@ -4,7 +4,20 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.69 (2026-06-13) -- Current Release
+## v0.9.3.70 (2026-06-13) -- Current Release
+
+### Fixed: interface autostart toggle now persists (gateway)
+
+Toggling autostart on a WireGuard/AmneziaWG or OpenVPN interface from the unified
+interfaces view enabled/disabled the systemd unit on the agent correctly but never
+wrote the new value to the database, so the toggle reverted to its old state on the
+next load -- only the IPSec branch of `HandleSetUnifiedInterfaceAutostart`
+persisted. The WireGuard and OpenVPN branches now also persist `autostart` (and the
+`systemd_enabled` flag) to the database.
+
+---
+
+## v0.9.3.69 (2026-06-13)
 
 ### Fixed
 

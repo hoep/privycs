@@ -4,7 +4,19 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.69 (2026-06-13) -- Current Release
+## v0.9.3.70 (2026-06-13) -- Current Release
+
+### Fixed: interface autostart toggle now persists
+
+Toggling autostart on a WireGuard/AmneziaWG or OpenVPN interface from the unified
+interfaces view enabled or disabled the service on the agent correctly, but the new
+value was never written to the database -- so the toggle reverted to its old state
+on the next load (only the IPSec path persisted). Both paths now save the autostart
+state to the database.
+
+---
+
+## v0.9.3.69 (2026-06-13)
 
 ### Fixed
 
