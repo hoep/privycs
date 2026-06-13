@@ -594,7 +594,7 @@ const props = defineProps({
       mtu: 1420,
       natConfig: {
         enableIPv4NAT: true,
-        enableIPv6NAT: false
+        enableIPv6NAT: true
       }
     })
   }
@@ -664,7 +664,7 @@ const formData = ref({
   mtu: props.initialData.mtu || 1420,
   natConfig: {
     enableIPv4NAT: props.initialData.natConfig?.enableIPv4NAT ?? true,
-    enableIPv6NAT: props.initialData.natConfig?.enableIPv6NAT ?? false
+    enableIPv6NAT: props.initialData.natConfig?.enableIPv6NAT ?? true
   },
   overlayProviderInterfaceId: props.initialData.overlayProviderInterfaceId || null,
   overlayRoutingPolicy: props.initialData.overlayRoutingPolicy || 'lowest_latency',
@@ -728,7 +728,7 @@ watch(
         mtu: data.mtu || 1420,
         natConfig: {
           enableIPv4NAT: data.natConfig?.enableIPv4NAT ?? true,
-          enableIPv6NAT: data.natConfig?.enableIPv6NAT ?? false
+          enableIPv6NAT: data.natConfig?.enableIPv6NAT ?? true
         },
         overlayProviderInterfaceId: data.overlayProviderInterfaceId || null,
         overlayRoutingPolicy: data.overlayRoutingPolicy || 'lowest_latency',
@@ -1262,24 +1262,12 @@ const cancelVariantSwitch = () => {
    .stepper, etc.) cannot leak/collide with global styles.
    =========================================================================== */
 .dlg {
-  /* design tokens (mirrors admin-kit.css :root) */
-  --teal: #00CDAB;
-  --teal-2: #19e0bd;
-  --line: rgba(255, 255, 255, .08);
-  --line-2: rgba(255, 255, 255, .14);
-  --line-teal: rgba(0, 205, 171, .28);
-  --card: #0E161C;
-  --surface-2: #121C24;
+  /* Only the tokens the app does NOT define. Everything else (--card,
+     --surface-2, --fg*, --line*, --teal, --ok-fg, --warn-fg, --mono, --sans)
+     inherits the app theme so the dialog follows light/dark mode. */
   --surface-3: rgba(127, 127, 127, .10);
   --ink-2: #0c1418;
-  --fg: #EAF1F3;
-  --fg-2: #9DB2BD;
-  --fg-3: #5C7280;
-  --fg-4: #3C4E58;
-  --ok-fg: #7fe3b0;
-  --warn-fg: #ffd27f;
-  --mono: 'Fira Code', 'SF Mono', ui-monospace, monospace;
-  --sans: 'Inter', 'Helvetica Neue', system-ui, sans-serif;
+  --teal-2: #19e0bd;
 
   position: relative;
   z-index: 1;
@@ -1403,8 +1391,14 @@ textarea.inp { resize: vertical; min-height: 92px; font-family: var(--mono); fon
 .prev-h .cp svg { width: 14px; height: 14px; }
 .prev-file { font-family: var(--mono); font-size: 11px; color: var(--fg-4); margin-bottom: 12px; }
 .prev-file b { color: var(--fg-2); font-weight: 500; }
-.code { flex: 1; border: 1px solid var(--line); border-radius: 13px; background: var(--ink-2); padding: 16px; overflow: auto; min-height: 340px; }
-.code pre { margin: 0; font-family: var(--mono); font-size: 12px; line-height: 1.75; color: #c3d1d8; white-space: pre-wrap; word-break: break-word; }
+.code { flex: 1; border: 1px solid var(--line); border-radius: 13px; background: var(--card); padding: 16px; overflow: auto; min-height: 340px; }
+.code pre { margin: 0; font-family: var(--mono); font-size: 12px; line-height: 1.75; color: var(--fg-2); white-space: pre-wrap; word-break: break-word; }
+.code .sect { color: var(--teal); font-weight: 600; }
+.code .cmt { color: var(--fg-4); }
+.code .key { color: var(--fg-3); }
+.code .val { color: var(--fg); }
+.code .on { color: var(--ok-fg); }
+.code .off { color: var(--fg-3); }
 .prev-stat { display: flex; align-items: center; gap: 9px; margin-top: 14px; font-family: var(--mono); font-size: 11.5px; color: var(--ok-fg); }
 .prev-stat .pdot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok-fg); box-shadow: 0 0 8px var(--ok-fg); }
 .prev-meta { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }

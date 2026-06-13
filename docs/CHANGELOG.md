@@ -4,7 +4,39 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.72 (2026-06-13) -- Current Release
+## v0.9.3.80 (2026-06-13) -- Current Release
+
+### Unified Connections rebuilt on the console design (all tabs)
+
+The VPN Connections page (`UnifiedConnectionsView`) and every tab -- Connections,
+Connect (`ConnectClientsTab`), Templates, Site-to-Site (`SiteToSiteTab`), Gap
+Analyzer (`GapAnalyzer`), Migration Jobs (`MigrationJobs`) -- were migrated to the
+console design system: `.tbl` tables, `.if-card`/`.if-kpi` cards, icon-chip card
+headers, tab icons, Headless-UI filters, and the violet AmneziaWG mark.
+
+### Guided WireGuard/AmneziaWG interface wizard redesigned
+
+`InterfaceSetupWizard` rebuilt as a four-step guided flow (Use Case, Configuration,
+Network, Review) with a step rail, use-case cards, live recommendation summary, and
+review table. Template + scoped styles only; logic/validation preserved.
+
+### Fixed
+
+- Interface wizard AmneziaWG detection: `selectedAgentAWGCapable` read
+  `wizardData.agentId` without `.value` (a `ref`) so it was always undefined ->
+  the DPI Bypass toggle stayed disabled. Now reads `wizardData.value.agentId`.
+- Advanced interface dialog (`InterfaceRoleModeModal`) light mode: the scoped
+  styles redefined the whole token set to dark hardcodes (forcing dark); now only
+  the genuinely-missing tokens are set, the rest inherit the app theme. The live
+  config preview is theme-aware too.
+- `/api/servers` (`getConfiguredAgentsFromDB`) now enriches each agent with
+  `awg_capable` from `agent_configurations`, consistent with `/api/v1/agents`.
+- IPv6 NAT defaults to on in the advanced interface dialog.
+- Add Digital Twin dialog: Listbox button/option font sizes normalised to 14px.
+
+---
+
+## v0.9.3.72 (2026-06-13)
 
 ### Add Interface: redesigned advanced WireGuard/AmneziaWG dialog
 

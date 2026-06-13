@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -80,6 +81,26 @@ func (g *Gateway) getConfiguredAgentsFromDB(ctx context.Context) []map[string]in
 		agent := g.scanConfiguredAgent(rows)
 		if agent != nil {
 			agents = append(agents, agent)
+		}
+	}
+	_ = rows.Close() // free the connection before the per-agent capability lookups
+
+	// Enrich each agent with awg_capable so /api/servers matches /api/v1/agents.
+	// The interface-create wizard reads this to gate the AmneziaWG/DPI toggle;
+	// without it the flag is absent and the toggle stays (wrongly) disabled.
+	for _, agent := range agents {
+		agentID, _ := agent["id"].(string)
+		if agentID == "" {
+			continue
+		}
+		var d1, d2, d3, d4 sql.NullString
+		var awgCapable, isContainer sql.NullBool
+		if scanErr := repository.NewAgentSQL(g.dbManager.GetDB()).
+			GetAgentDNSAndCapabilityRow(ctx, agentID).
+			Scan(&d1, &d2, &d3, &d4, &awgCapable, &isContainer); scanErr == nil && awgCapable.Valid {
+			agent["awg_capable"] = awgCapable.Bool
+		} else {
+			agent["awg_capable"] = false
 		}
 	}
 

@@ -2,8 +2,9 @@
   <div class="space-y-6">
     <!-- Header -->
     <div>
-      <h2 class="text-xl font-semibold text-text">Digital Twin / Gap Analyzer</h2>
-      <p class="mt-1 text-sm text-text-secondary">
+      <span class="ekg">Digital Twin</span>
+      <h2 class="text-base font-semibold text-text">Gap Analyzer</h2>
+      <p class="mt-1 text-[13px] text-text-secondary">
         Compares two interfaces for clone fidelity. A true digital twin keeps
         the host part of every client IP and identical network definitions;
         only the interface subnet prefix is expected to differ. Everything
@@ -13,59 +14,54 @@
     </div>
 
     <!-- Verdict banner -->
-    <div v-if="comparedOnce && !isLoading" :class="[
-      'card p-6 flex items-center gap-4',
-      verdict.gaps === 0
-        ? 'bg-success-50 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:ring-success-500/20'
-        : 'bg-warning-50 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-500/10 dark:ring-warning-500/20'
-    ]">
-      <component :is="verdict.gaps === 0 ? CheckCircleIcon : ExclamationTriangleIcon"
-        :class="['h-10 w-10 flex-shrink-0', verdict.gaps === 0 ? 'text-success-700 dark:text-success-400' : 'text-warning-700 dark:text-warning-400']" />
-      <div class="min-w-0">
-        <p :class="['text-lg font-bold', verdict.gaps === 0 ? 'text-success-700 dark:text-success-400' : 'text-warning-700 dark:text-warning-400']">
-          {{ verdict.gaps === 0 ? 'DIGITAL TWINS — no gaps' : `GAPS — ${verdict.gaps} difference${verdict.gaps === 1 ? '' : 's'} that matter` }}
-        </p>
-        <p class="text-xs text-text-secondary mt-1 truncate">
-          {{ parentLabel }} &nbsp;vs&nbsp; {{ cloneLabel }} ·
-          {{ verdict.peerPairs }} peer pair{{ verdict.peerPairs === 1 ? '' : 's' }},
-          {{ verdict.onlyParent }} only-in-parent, {{ verdict.onlyClone }} only-in-clone
-        </p>
+    <div v-if="comparedOnce && !isLoading" class="panel">
+      <div class="pb flex items-center gap-4">
+        <component :is="verdict.gaps === 0 ? CheckCircleIcon : ExclamationTriangleIcon"
+          :class="['h-10 w-10 flex-shrink-0', verdict.gaps === 0 ? 'text-success-700 dark:text-success-400' : 'text-warning-700 dark:text-warning-400']" />
+        <div class="min-w-0">
+          <p :class="['text-base font-bold', verdict.gaps === 0 ? 'text-success-700 dark:text-success-400' : 'text-warning-700 dark:text-warning-400']">
+            {{ verdict.gaps === 0 ? 'DIGITAL TWINS — no gaps' : `GAPS — ${verdict.gaps} difference${verdict.gaps === 1 ? '' : 's'} that matter` }}
+          </p>
+          <p class="text-xs text-text-secondary mt-1 truncate">
+            {{ parentLabel }} &nbsp;vs&nbsp; {{ cloneLabel }} ·
+            {{ verdict.peerPairs }} peer pair{{ verdict.peerPairs === 1 ? '' : 's' }},
+            {{ verdict.onlyParent }} only-in-parent, {{ verdict.onlyClone }} only-in-clone
+          </p>
+        </div>
       </div>
     </div>
 
     <!-- Sync action panel (matched peers with gaps only) -->
-    <div v-if="comparedOnce && !isLoading && syncableActions.length > 0" class="card p-6">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-sm font-semibold text-text">Sync gapped peers</h3>
+    <div v-if="comparedOnce && !isLoading && syncableActions.length > 0" class="panel">
+      <div class="ph">
+        <span class="hl"><span class="gi"><ArrowPathIcon /></span> Sync gapped peers</span>
         <span class="text-xs text-text-secondary">Parent: <span class="font-medium text-text">{{ parentLabel }}</span> · Clone: <span class="font-medium text-text">{{ cloneLabel }}</span></span>
       </div>
-      <ul class="divide-y divide-border">
+      <ul class="pb divide-y divide-border" style="padding-top:0;padding-bottom:0">
         <li v-for="(a, ai) in syncableActions" :key="ai" class="flex items-center justify-between gap-3 py-2.5">
           <div class="min-w-0">
             <span class="text-sm font-medium text-text truncate">{{ a.label }}</span>
-            <span v-if="a.kind === 'pair'" class="ml-2 rounded-full px-2 py-0.5 text-xs font-medium bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-500/10 dark:text-warning-400 dark:ring-warning-500/20">{{ a.gapCount }} gap{{ a.gapCount === 1 ? '' : 's' }}</span>
-            <span v-else class="ml-2 rounded-full px-2 py-0.5 text-xs font-medium bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-500/10 dark:text-warning-400 dark:ring-warning-500/20">{{ a.kind === 'onlyParent' ? 'only in parent' : 'only in clone' }}</span>
+            <span v-if="a.kind === 'pair'" class="pill warn ml-2">{{ a.gapCount }} gap{{ a.gapCount === 1 ? '' : 's' }}</span>
+            <span v-else class="pill warn ml-2">{{ a.kind === 'onlyParent' ? 'only in parent' : 'only in clone' }}</span>
           </div>
           <div class="flex items-center gap-2 flex-shrink-0">
             <template v-if="a.kind === 'pair'">
               <AppTooltip text="Overwrite the Clone peer to match Parent">
               <button type="button" @click="openSync(a, 'toClone')"
-               
-                class="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-medium bg-primary-600 hover:bg-primary-700 text-white transition-colors">
+                class="btn btn-primary btn-sm">
                 Sync → Clone
               </button>
               </AppTooltip>
               <AppTooltip text="Overwrite the Parent peer to match Clone">
               <button type="button" @click="openSync(a, 'toParent')"
-               
-                class="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-medium bg-surface-tertiary hover:bg-surface-secondary text-text transition-colors">
+                class="btn btn-ghost btn-sm">
                 Sync → Parent
               </button>
               </AppTooltip>
             </template>
             <button v-else type="button" @click="openSync(a, 'clone')"
               :title="`Clone this peer onto ${a.targetLabel} (IPs re-homed into its subnet)`"
-              class="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-medium bg-primary-600 hover:bg-primary-700 text-white transition-colors">
+              class="btn btn-primary btn-sm">
               {{ a.kind === 'onlyParent' ? 'Sync → Clone (create)' : 'Sync → Parent (create)' }}
             </button>
           </div>
@@ -75,36 +71,41 @@
 
     <!-- Non-WireGuard twins: manual sync is WireGuard-only. IPSec/OpenVPN
          twins are kept aligned by the backend twin autosync. -->
-    <div v-if="comparedOnce && !isLoading && !isWireguardPair && verdict.gaps > 0"
-      class="card p-4 flex items-start gap-3 bg-primary-50 ring-1 ring-inset ring-primary-600/20 dark:bg-primary-900/20 dark:ring-primary-500/20">
-      <ArrowPathIcon class="h-5 w-5 flex-shrink-0 text-primary-700 dark:text-primary-300 mt-0.5" />
-      <p class="text-sm text-text">
-        Manual per-peer sync is available for WireGuard only. These
-        {{ selectedProtocol === 'ipsec' ? 'IPSec' : 'OpenVPN' }} interfaces are
-        kept in sync automatically by twin autosync when linked — enable
-        Autosync below (or link them as a digital twin) to align the gaps.
-      </p>
+    <div v-if="comparedOnce && !isLoading && !isWireguardPair && verdict.gaps > 0" class="panel">
+      <div class="pb flex items-start gap-3">
+        <ArrowPathIcon class="h-5 w-5 flex-shrink-0 text-primary-700 dark:text-primary-300 mt-0.5" />
+        <p class="text-sm text-text">
+          Manual per-peer sync is available for WireGuard only. These
+          {{ selectedProtocol === 'ipsec' ? 'IPSec' : 'OpenVPN' }} interfaces are
+          kept in sync automatically by twin autosync when linked — enable
+          Autosync below (or link them as a digital twin) to align the gaps.
+        </p>
+      </div>
     </div>
 
     <!-- Interface Picker (Headless Listbox x2) -->
-    <div class="card p-6">
+    <div class="panel" style="overflow:visible">
+      <div class="ph">
+        <span class="hl"><span class="gi"><ScaleIcon /></span> Compare interfaces</span>
+      </div>
+      <div class="pb">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">Parent Interface</label>
+        <div class="field">
+          <label>Parent Interface</label>
           <Listbox v-model="selectedParentId">
             <div class="relative">
-              <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface-secondary border border-border py-2.5 pl-3 pr-10 text-left text-text shadow-sm hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500">
+              <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-sm text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
                 <span class="block truncate">{{ parentLabel || 'Select parent interface…' }}</span>
                 <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                   <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                 </span>
               </ListboxButton>
               <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                <ListboxOptions class="absolute z-10 mt-1 max-h-72 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
+                <ListboxOptions class="absolute z-50 mt-1 max-h-72 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
                   <ListboxOption v-for="iface in interfaceOptions" :key="iface.id" :value="iface.id" v-slot="{ active, selected }">
-                    <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                    <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
                       <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ iface.label }}</span>
-                      <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
+                      <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]">
                         <CheckIcon class="h-5 w-5" />
                       </span>
                     </li>
@@ -116,22 +117,22 @@
           </Listbox>
         </div>
 
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">Clone / Comparison Interface</label>
+        <div class="field">
+          <label>Clone / Comparison Interface</label>
           <Listbox v-model="selectedCloneId">
             <div class="relative">
-              <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface-secondary border border-border py-2.5 pl-3 pr-10 text-left text-text shadow-sm hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500">
+              <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-sm text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
                 <span class="block truncate">{{ cloneLabel || 'Select clone interface…' }}</span>
                 <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                   <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                 </span>
               </ListboxButton>
               <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                <ListboxOptions class="absolute z-10 mt-1 max-h-72 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
+                <ListboxOptions class="absolute z-50 mt-1 max-h-72 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
                   <ListboxOption v-for="iface in cloneInterfaceOptions" :key="iface.id" :value="iface.id" v-slot="{ active, selected }">
-                    <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                    <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
                       <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ iface.label }}</span>
-                      <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
+                      <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]">
                         <CheckIcon class="h-5 w-5" />
                       </span>
                     </li>
@@ -145,12 +146,10 @@
       </div>
 
       <div class="mt-4 flex items-center gap-3">
-        <button type="button" :disabled="!canCompare || isLoading" @click="runCompare" :class="[
-          !canCompare || isLoading ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700 text-white',
-          'inline-flex items-center px-4 py-2 rounded-md text-sm font-medium transition-colors'
-        ]">
-          <ArrowPathIcon v-if="isLoading" class="h-4 w-4 mr-2 animate-spin" />
-          <DocumentMagnifyingGlassIcon v-else class="h-4 w-4 mr-2" />
+        <button type="button" :disabled="!canCompare || isLoading" @click="runCompare"
+          class="btn btn-primary" :class="{ 'opacity-50 cursor-not-allowed': !canCompare || isLoading }">
+          <ArrowPathIcon v-if="isLoading" class="animate-spin" />
+          <DocumentMagnifyingGlassIcon v-else />
           {{ isLoading ? 'Comparing…' : 'Compare' }}
         </button>
 
@@ -163,7 +162,7 @@
 
         <!-- Already linked: live autosync toggle + unlink (release-only) -->
         <div v-if="isLinkedPair" class="flex items-center gap-2 pl-2 border-l border-border">
-          <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-primary-900/20 dark:text-primary-300">linked twin</span>
+          <span class="if-twins">linked twin</span>
           <Switch :model-value="!!existingTwin.autosync" :disabled="twinBusy" @update:model-value="setExistingAutosync"
             :class="[existingTwin.autosync ? 'bg-primary-600' : 'bg-surface-tertiary', twinBusy ? 'opacity-50' : '', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2']">
             <span :class="[existingTwin.autosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
@@ -171,10 +170,8 @@
           <span class="text-sm text-text">Autosync</span>
           <AppTooltip text="Remove the twin link. Clone interface and its peers/clients are kept and become editable again.">
           <button type="button" :disabled="twinBusy" @click="unlinkExisting"
-           
-            :class="[twinBusy ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-error-600 hover:bg-error-700 text-white',
-              'inline-flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors']">
-            <ArrowPathIcon v-if="twinBusy" class="h-4 w-4 mr-2 animate-spin" />
+            class="btn btn-danger btn-sm" :class="{ 'opacity-50 cursor-not-allowed': twinBusy }">
+            <ArrowPathIcon v-if="twinBusy" class="animate-spin" />
             Unlink twin
           </button>
           </AppTooltip>
@@ -188,10 +185,8 @@
           <span class="text-sm text-text">Autosync</span>
           <AppTooltip text="Marry these two interfaces: clone becomes a managed read-only mirror of parent">
           <button type="button" :disabled="!canCompare || marryBusy" @click="linkAsTwin"
-           
-            :class="[!canCompare || marryBusy ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700 text-white',
-              'inline-flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors']">
-            <ArrowPathIcon v-if="marryBusy" class="h-4 w-4 mr-2 animate-spin" />
+            class="btn btn-primary btn-sm" :class="{ 'opacity-50 cursor-not-allowed': !canCompare || marryBusy }">
+            <ArrowPathIcon v-if="marryBusy" class="animate-spin" />
             Link as digital twin
           </button>
           </AppTooltip>
@@ -199,90 +194,99 @@
 
         <p v-if="errorMessage" class="text-sm text-error-600 dark:text-error-400 ml-auto">{{ errorMessage }}</p>
       </div>
+      </div>
     </div>
 
-    <!-- Flat comparison table (formatted identically to /users) -->
-    <div v-if="allRows.length > 0" class="card overflow-hidden">
+    <!-- Flat comparison table -->
+    <div v-if="allRows.length > 0" class="panel">
+      <div class="ph">
+        <span class="hl"><span class="gi"><DocumentMagnifyingGlassIcon /></span> Field comparison</span>
+        <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ sortedRows.length }} row{{ sortedRows.length === 1 ? '' : 's' }}</span>
+      </div>
       <div class="overflow-x-auto" id="gap-table-area">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
+        <table class="tbl">
+          <thead>
             <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('peer')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('peer')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                   Peer
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'peer' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'peer' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'peer' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'peer' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('field')" class="group inline-flex">
+              <th>
+                <button @click="sortBy('field')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                   Field
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'field' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'field' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'field' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'field' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Parent</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Clone</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('status')" class="group inline-flex">
+              <th>Parent</th>
+              <th>Clone</th>
+              <th>
+                <button @click="sortBy('status')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                   Status
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                   </span>
                 </button>
               </th>
             </tr>
           </thead>
-          <tbody class="bg-surface divide-y divide-border">
-            <tr v-for="(row, index) in sortedRows" :key="index" class="hover:bg-surface-hover transition-colors">
-              <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-text">{{ row.peer }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text">{{ row.field }}</td>
-              <td class="px-6 py-4 text-sm font-mono break-words whitespace-pre-wrap text-text">
+          <tbody>
+            <tr v-for="(row, index) in sortedRows" :key="index">
+              <td class="whitespace-nowrap"><b style="color:var(--fg);font-weight:600">{{ row.peer }}</b></td>
+              <td class="whitespace-nowrap">{{ row.field }}</td>
+              <td class="ip break-words whitespace-pre-wrap">
                 <span v-if="row.parentItems.length === 0">—</span>
                 <div v-for="(it, i) in row.parentItems" :key="i" :class="itemClass(row, it, row.cloneItems)">{{ it }}</div>
               </td>
-              <td class="px-6 py-4 text-sm font-mono break-words whitespace-pre-wrap text-text">
+              <td class="ip break-words whitespace-pre-wrap">
                 <span v-if="row.cloneItems.length === 0">—</span>
                 <div v-for="(it, i) in row.cloneItems" :key="i" :class="itemClass(row, it, row.parentItems)">{{ it }}</div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm">
-                <span v-if="!row.gap" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20">
-                  <CheckIcon class="h-3 w-3 mr-1 flex-shrink-0" />{{ row.note || 'match' }}
+              <td class="whitespace-nowrap">
+                <span v-if="!row.gap" class="pill on">
+                  <CheckIcon class="h-3 w-3 flex-shrink-0" />{{ row.note || 'match' }}
                 </span>
-                <span v-else class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-500/10 dark:text-warning-400 dark:ring-warning-500/20">
-                  <ExclamationTriangleIcon class="h-3 w-3 mr-1 flex-shrink-0" />{{ row.note || 'gap' }}
+                <span v-else class="pill warn">
+                  <ExclamationTriangleIcon class="h-3 w-3 flex-shrink-0" />{{ row.note || 'gap' }}
                 </span>
               </td>
             </tr>
             <tr v-if="sortedRows.length === 0">
-              <td colspan="5" class="px-6 py-6 text-center text-sm text-text-secondary italic">
+              <td colspan="5" class="text-center italic" style="color:var(--fg-3)">
                 {{ showOnlyDiffs ? 'No gaps — interfaces are digital twins' : 'No comparable rows' }}
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <!-- Table Footer (same pattern as /users) -->
-      <div v-if="sortedRows.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
-        <p class="text-sm text-text-secondary">Showing 1 to {{ sortedRows.length }} of {{ sortedRows.length }} row(s)</p>
+      <!-- Table Footer -->
+      <div v-if="sortedRows.length > 0" class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+        <p style="font-size:13px;color:var(--fg-3)">Showing 1 to {{ sortedRows.length }} of {{ sortedRows.length }} row(s)</p>
       </div>
     </div>
 
-    <div v-else-if="!isLoading && comparedOnce" class="card p-12 text-center">
-      <ScaleIcon class="mx-auto h-12 w-12 text-text-secondary opacity-40" />
-      <p class="mt-3 text-sm text-text-secondary">No comparable peers found on these interfaces.</p>
+    <div v-else-if="!isLoading && comparedOnce" class="panel">
+      <div class="empty">
+        <div class="ic"><ScaleIcon /></div>
+        <p>No comparable peers found on these interfaces.</p>
+      </div>
     </div>
-    <div v-else-if="!isLoading" class="card p-12 text-center">
-      <ScaleIcon class="mx-auto h-12 w-12 text-text-secondary opacity-40" />
-      <p class="mt-3 text-sm text-text-secondary">Pick a parent and a clone interface, then click Compare.</p>
+    <div v-else-if="!isLoading" class="panel">
+      <div class="empty">
+        <div class="ic"><ScaleIcon /></div>
+        <p>Pick a parent and a clone interface, then click Compare.</p>
+      </div>
     </div>
 
     <!-- Sync confirm dialog -->
@@ -293,8 +297,8 @@
         </TransitionChild>
         <div class="fixed inset-0 flex items-center justify-center p-4">
           <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="duration-100 ease-in" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-            <DialogPanel class="w-full max-w-2xl rounded-lg bg-surface border border-border shadow-xl">
-              <div class="p-6">
+            <DialogPanel class="w-full max-w-2xl panel" style="margin:0">
+              <div class="pb">
                 <DialogTitle class="text-base font-semibold text-text">{{ dlgDir.structural ? 'Clone peer to missing interface' : 'Sync peer to base' }}</DialogTitle>
                 <p class="mt-1 text-sm text-text-secondary">
                   base <span class="font-medium text-text">{{ dlgDir.baseLabel }}</span> → target (overwritten) <span class="font-medium text-text">{{ dlgDir.targetLabel }}</span>
@@ -302,19 +306,19 @@
                 </p>
 
                 <div v-if="!dlgDir.structural" class="mt-4 max-h-72 overflow-y-auto rounded-md border border-border">
-                  <table class="min-w-full divide-y divide-border text-sm">
-                    <thead class="bg-surface-secondary">
+                  <table class="tbl">
+                    <thead>
                       <tr>
-                        <th class="px-3 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Field</th>
-                        <th class="px-3 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Parent</th>
-                        <th class="px-3 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Clone</th>
+                        <th>Field</th>
+                        <th>Parent</th>
+                        <th>Clone</th>
                       </tr>
                     </thead>
-                    <tbody class="divide-y divide-border">
+                    <tbody>
                       <tr v-for="(r, i) in (syncDialog.action?.gapRows || [])" :key="i">
-                        <td class="px-3 py-2 font-medium text-text whitespace-nowrap">{{ r.field }}</td>
-                        <td class="px-3 py-2 font-mono text-text break-words whitespace-pre-wrap">{{ r.parent }}</td>
-                        <td class="px-3 py-2 font-mono text-text break-words whitespace-pre-wrap">{{ r.clone }}</td>
+                        <td class="whitespace-nowrap"><b style="color:var(--fg);font-weight:600">{{ r.field }}</b></td>
+                        <td class="ip break-words whitespace-pre-wrap">{{ r.parent }}</td>
+                        <td class="ip break-words whitespace-pre-wrap">{{ r.clone }}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -345,13 +349,12 @@
 
                 <div class="mt-6 flex justify-end gap-3">
                   <button type="button" :disabled="syncDialog.busy" @click="closeSync"
-                    class="px-4 py-2 rounded-md text-sm font-medium bg-surface-tertiary text-text hover:bg-surface-secondary disabled:opacity-50 transition-colors">
+                    class="btn btn-ghost" :class="{ 'opacity-50 cursor-not-allowed': syncDialog.busy }">
                     Cancel
                   </button>
-                  <button type="button" :disabled="syncDialog.busy" @click="confirmSync" :class="[
-                    syncDialog.busy ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700 text-white',
-                    'inline-flex items-center px-4 py-2 rounded-md text-sm font-medium transition-colors']">
-                    <ArrowPathIcon v-if="syncDialog.busy" class="h-4 w-4 mr-2 animate-spin" />
+                  <button type="button" :disabled="syncDialog.busy" @click="confirmSync"
+                    class="btn btn-primary" :class="{ 'opacity-50 cursor-not-allowed': syncDialog.busy }">
+                    <ArrowPathIcon v-if="syncDialog.busy" class="animate-spin" />
                     {{ syncDialog.busy ? 'Syncing…' : 'Confirm sync' }}
                   </button>
                 </div>
@@ -513,7 +516,7 @@ const interfaceOptions = computed(() => allInterfaces.value.map(i => ({
   id: i.id,
   protocol: normalizeProtocol(i.protocol),
   label: `${i.interface_name || i.name} — ${i.agent_id || i.agent_hostname || 'agent ?'} ${i.obfuscation_enabled ? '(AWG)' : i.protocol ? '(' + i.protocol + ')' : ''}`,
-})))
+})).sort((a, b) => a.label.localeCompare(b.label)))
 // A twin pair is always same-protocol: once a parent is chosen, only
 // same-protocol interfaces are offered as the clone.
 const cloneInterfaceOptions = computed(() => {

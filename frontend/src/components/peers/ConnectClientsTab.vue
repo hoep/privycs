@@ -1,81 +1,57 @@
 <template>
   <div>
     <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <div class="if-kpis">
       <!-- Total Connect Clients -->
-      <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connect Clients</p>
-              <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.total }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-surface-secondary rounded-lg">
-                <DevicePhoneMobileIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
+      <div class="if-kpi">
+        <div class="top">
+          <span class="l">Connect Clients</span>
+          <div class="mk" style="background:rgba(0,205,171,.1)">
+            <DevicePhoneMobileIcon style="width:20px;height:20px;color:var(--teal)" />
           </div>
-          <p class="text-xs text-text-secondary truncate">Auto-enrolled devices</p>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ stats.total }}</div>
+        <div class="d">Auto-enrolled devices</div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
       </div>
 
       <!-- Connected -->
-      <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected</p>
-              <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.connected }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-surface-secondary rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-              </div>
-            </div>
+      <div class="if-kpi">
+        <div class="top">
+          <span class="l">Connected</span>
+          <div class="mk" style="background:rgba(34,197,94,.12)">
+            <CheckCircleIcon style="width:20px;height:20px;color:var(--ok-fg)" />
           </div>
-          <p class="text-xs text-text-secondary truncate">Active connections</p>
         </div>
-        <div class="h-1 bg-success-500"></div>
+        <div class="v">{{ stats.connected }}</div>
+        <div class="d">Active connections</div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--ok-fg),transparent)"></div>
       </div>
 
       <!-- Disconnected -->
-      <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Disconnected</p>
-              <p class="mt-3 text-4xl font-bold text-danger-600 dark:text-danger-400 tabular-nums leading-tight">{{ stats.disconnected }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-surface-secondary rounded-lg">
-                <XCircleIcon class="h-7 w-7 text-danger-600 dark:text-danger-400" />
-              </div>
-            </div>
+      <div class="if-kpi">
+        <div class="top">
+          <span class="l">Disconnected</span>
+          <div class="mk" style="background:rgba(238,66,61,.12)">
+            <XCircleIcon style="width:20px;height:20px;color:var(--danger-fg)" />
           </div>
-          <p class="text-xs text-text-secondary truncate">Offline devices</p>
         </div>
-        <div class="h-1 bg-danger-500"></div>
+        <div class="v">{{ stats.disconnected }}</div>
+        <div class="d">Offline devices</div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--danger-fg),transparent)"></div>
       </div>
 
       <!-- Enrollment Tokens -->
-      <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow cursor-pointer" @click="showTokens = !showTokens">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Enrollment Tokens</p>
-              <p class="mt-3 text-4xl font-bold text-secondary-600 dark:text-secondary-400 tabular-nums leading-tight">{{ tokenStats.active }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-surface-secondary rounded-lg">
-                <KeyIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
-              </div>
-            </div>
+      <div class="if-kpi cursor-pointer" @click="showTokens = !showTokens">
+        <div class="top">
+          <span class="l">Enrollment Tokens</span>
+          <div class="mk" style="background:rgba(0,205,171,.1)">
+            <KeyIcon style="width:20px;height:20px;color:var(--teal)" />
           </div>
-          <p class="text-xs text-text-secondary truncate">{{ tokenStats.total }} total, {{ tokenStats.used }} used</p>
         </div>
-        <div class="h-1 bg-secondary-500"></div>
+        <div class="v">{{ tokenStats.active }}</div>
+        <div class="d">{{ tokenStats.total }} total, {{ tokenStats.used }} used</div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
       </div>
     </div>
 
@@ -88,245 +64,200 @@
       leave-from-class="opacity-100 max-h-[2000px]"
       leave-to-class="opacity-0 max-h-0"
     >
-      <div v-if="showTokens" class="mb-8 overflow-hidden">
-        <div class="card rounded-xl shadow-sm">
-          <div class="p-6 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-lg font-semibold text-text">Enrollment Tokens</h3>
-                <p class="mt-1 text-sm text-text-secondary">Create tokens for one-command device enrollment</p>
-              </div>
-              <button
-                @click="showCreateTokenModal = true"
-                class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
-              >
-                <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
-                Create Token
-              </button>
-            </div>
+      <div v-if="showTokens" class="overflow-hidden">
+        <div class="panel">
+          <div class="ph">
+            <span class="hl"><span class="gi"><KeyIcon /></span> Enrollment Tokens</span>
+            <button @click="showCreateTokenModal = true" class="btn btn-primary btn-sm">
+              <PlusIcon class="h-4 w-4" aria-hidden="true" />
+              Create Token
+            </button>
           </div>
 
           <!-- Tokens Table -->
           <div v-if="tokens.length > 0" class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
-              <thead class="bg-surface-secondary">
+            <table class="tbl">
+              <thead>
                 <tr>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('label')">
+                  <th class="cursor-pointer select-none" @click="sortTokensBy('label')">
                     Label
                     <span v-if="tokenSortColumn === 'label'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('interface_name')">
+                  <th class="cursor-pointer select-none" @click="sortTokensBy('interface_name')">
                     Interface
                     <span v-if="tokenSortColumn === 'interface_name'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('tunnel_type')">
+                  <th class="cursor-pointer select-none" @click="sortTokensBy('tunnel_type')">
                     Type
                     <span v-if="tokenSortColumn === 'tunnel_type'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('uses')">
+                  <th class="cursor-pointer select-none" @click="sortTokensBy('uses')">
                     Uses
                     <span v-if="tokenSortColumn === 'uses'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('status')">
+                  <th class="cursor-pointer select-none" @click="sortTokensBy('status')">
                     Status
                     <span v-if="tokenSortColumn === 'status'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('expires_at')">
+                  <th class="cursor-pointer select-none" @click="sortTokensBy('expires_at')">
                     Expires
                     <span v-if="tokenSortColumn === 'expires_at'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
                   </th>
-                  <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+                  <th style="text-align:right">Actions</th>
                 </tr>
               </thead>
-              <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="token in paginatedTokens" :key="token.id" class="hover:bg-surface-secondary transition-colors">
-                  <td class="px-6 py-4">
-                    <div class="text-sm font-medium text-text">{{ token.label }}</div>
+              <tbody>
+                <tr v-for="token in paginatedTokens" :key="token.id">
+                  <td>
+                    <div style="color:var(--fg);font-weight:600">{{ token.label }}</div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-text">{{ token.interface_name || '-' }}</td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
-                      :class="token.tunnel_type === 'full' ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400' : 'bg-secondary-100 text-secondary-700 dark:bg-secondary-900/30 dark:text-secondary-400'">
+                  <td class="ip">{{ token.interface_name || '-' }}</td>
+                  <td>
+                    <span class="tagp" :class="token.tunnel_type === 'full' ? 'wg' : 'awg'">
                       {{ token.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
                     </span>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
+                  <td class="ip">
                     {{ token.use_count }} / {{ token.max_uses }}
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <span :class="getTokenStatusBadge(token)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                  <td>
+                    <span class="pill" :class="getTokenPillClass(token)">
+                      <span class="pdot"></span>
                       {{ getTokenStatus(token) }}
                     </span>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
+                  <td class="ip">
                     {{ formatDate(token.expires_at) }}
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                    <button
-                      v-if="getTokenStatus(token) === 'Active'"
-                      @click="openSetupModal(token)"
-                      class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
-                      title="Setup instructions"
-                    >
-                      <CommandLineIcon class="h-4 w-4" />
-                    </button>
-                    <button
-                      v-if="getTokenStatus(token) === 'Active'"
-                      @click="revokeToken(token)"
-                      class="inline-flex items-center text-warning-600 hover:text-warning-900 dark:text-warning-400 dark:hover:text-warning-300 transition-colors"
-                      title="Revoke token"
-                    >
-                      <XMarkIcon class="h-4 w-4" />
-                    </button>
-                    <AppTooltip text="Delete token permanently">
-                    <button
-                      @click="deleteToken(token)"
-                      class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                     
-                    >
-                      <TrashIcon class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
+                  <td>
+                    <div class="if-acts">
+                      <AppTooltip v-if="getTokenStatus(token) === 'Active'" text="Setup instructions">
+                        <button type="button" @click="openSetupModal(token)">
+                          <CommandLineIcon class="h-4 w-4" />
+                        </button>
+                      </AppTooltip>
+                      <AppTooltip v-if="getTokenStatus(token) === 'Active'" text="Revoke token">
+                        <button type="button" @click="revokeToken(token)">
+                          <XMarkIcon class="h-4 w-4" />
+                        </button>
+                      </AppTooltip>
+                      <AppTooltip text="Delete token permanently">
+                        <button type="button" class="del" @click="deleteToken(token)">
+                          <TrashIcon class="h-4 w-4" />
+                        </button>
+                      </AppTooltip>
+                    </div>
                   </td>
                 </tr>
               </tbody>
             </table>
             <!-- Token Pagination Footer -->
-            <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-              <p class="text-sm text-text-secondary">
+            <div class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+              <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
                 Showing {{ tokenPaginationStart }} to {{ tokenPaginationEnd }} of {{ sortedTokens.length }} token(s)
               </p>
-              <div v-if="tokenTotalPages > 1" class="flex items-center space-x-2">
-                <button @click="tokenPage--" :disabled="tokenPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
-                <button @click="tokenPage++" :disabled="tokenPage >= tokenTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+              <div v-if="tokenTotalPages > 1" class="flex items-center" style="gap:10px">
+                <button @click="tokenPage--" :disabled="tokenPage <= 1" class="btn btn-ghost btn-sm" :class="{ 'opacity-40 cursor-not-allowed': tokenPage <= 1 }">Previous</button>
+                <button @click="tokenPage++" :disabled="tokenPage >= tokenTotalPages" class="btn btn-ghost btn-sm" :class="{ 'opacity-40 cursor-not-allowed': tokenPage >= tokenTotalPages }">Next</button>
               </div>
             </div>
           </div>
 
           <!-- Empty Tokens -->
-          <div v-else class="px-6 py-12 text-center">
-            <KeyIcon class="mx-auto h-12 w-12 text-text-secondary" />
-            <h3 class="mt-2 text-sm font-semibold text-text">No enrollment tokens</h3>
-            <p class="mt-1 text-sm text-text-secondary">Create a token to enable one-command enrollment for privycs-connect clients</p>
+          <div v-else class="empty">
+            <div class="ic"><KeyIcon /></div>
+            <h3>No enrollment tokens</h3>
+            <p>Create a token to enable one-command enrollment for privycs-connect clients</p>
           </div>
         </div>
       </div>
     </transition>
 
     <!-- View Toggle and Filter Bar -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div class="flex items-center space-x-2 flex-wrap gap-2">
-        <!-- View Toggle -->
-        <nav class="flex space-x-1" aria-label="View toggle">
-          <AppTooltip text="Table View">
-          <button
-            @click="viewMode = 'table'"
-            :class="[
-              viewMode === 'table'
-                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-text-secondary hover:text-text',
-              'rounded-md px-3 py-2 text-sm font-medium'
-            ]"
-           
-          >
+    <div class="if-tools">
+      <!-- View Toggle -->
+      <div class="if-vtog">
+        <AppTooltip text="Table View">
+          <button @click="viewMode = 'table'" :class="viewMode === 'table' ? 'on' : ''">
             <TableCellsIcon class="h-5 w-5" />
           </button>
-          </AppTooltip>
-          <AppTooltip text="Card View">
-          <button
-            @click="viewMode = 'cards'"
-            :class="[
-              viewMode === 'cards'
-                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-text-secondary hover:text-text',
-              'rounded-md px-3 py-2 text-sm font-medium'
-            ]"
-           
-          >
+        </AppTooltip>
+        <AppTooltip text="Card View">
+          <button @click="viewMode = 'cards'" :class="viewMode === 'cards' ? 'on' : ''">
             <Squares2X2Icon class="h-5 w-5" />
           </button>
-          </AppTooltip>
-          <AppTooltip text="Geo View">
-          <button
-            @click="viewMode = 'geo'"
-            :class="[
-              viewMode === 'geo'
-                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-text-secondary hover:text-text',
-              'rounded-md px-3 py-2 text-sm font-medium'
-            ]"
-           
-          >
+        </AppTooltip>
+        <AppTooltip text="Geo View">
+          <button @click="viewMode = 'geo'" :class="viewMode === 'geo' ? 'on' : ''">
             <GlobeAltIcon class="h-5 w-5" />
           </button>
-          </AppTooltip>
-        </nav>
-
-        <!-- Interface Filter -->
-        <Menu as="div" class="relative inline-block">
-          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
-            {{ filters.interface !== 'all' ? filters.interface : 'All Interfaces' }}
-            <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
-          </MenuButton>
-          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
-              <div class="py-1">
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.interface = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                    All Interfaces
-                  </button>
-                </MenuItem>
-                <MenuItem v-for="iface in availableInterfaces" :key="iface" v-slot="{ active }">
-                  <button @click="filters.interface = iface" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                    {{ iface }}
-                  </button>
-                </MenuItem>
-              </div>
-            </MenuItems>
-          </transition>
-        </Menu>
-
-        <!-- Status Filter -->
-        <Menu as="div" class="relative inline-block">
-          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
-            {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
-            <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
-          </MenuButton>
-          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
-              <div class="py-1">
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.status = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    All Status
-                  </button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.status = 'connected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    Connected
-                  </button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.status = 'disconnected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    Disconnected
-                  </button>
-                </MenuItem>
-              </div>
-            </MenuItems>
-          </transition>
-        </Menu>
+        </AppTooltip>
       </div>
+
       <!-- Search -->
-      <div class="relative">
-        <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
+      <div class="if-search">
+        <MagnifyingGlassIcon />
         <input
           v-model="filters.search"
           type="text"
           placeholder="Search connect clients..."
-          class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
         />
       </div>
+
+      <!-- Interface Filter -->
+      <Menu as="div" class="relative inline-block">
+        <MenuButton class="if-sel">
+          {{ filters.interface !== 'all' ? filters.interface : 'All Interfaces' }}
+          <ChevronDownIcon aria-hidden="true" />
+        </MenuButton>
+        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+          <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+            <div class="py-1">
+              <MenuItem v-slot="{ active }">
+                <button @click="filters.interface = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                  <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                  All Interfaces
+                </button>
+              </MenuItem>
+              <MenuItem v-for="iface in availableInterfaces" :key="iface" v-slot="{ active }">
+                <button @click="filters.interface = iface" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                  <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                  {{ iface }}
+                </button>
+              </MenuItem>
+            </div>
+          </MenuItems>
+        </transition>
+      </Menu>
+
+      <!-- Status Filter -->
+      <Menu as="div" class="relative inline-block">
+        <MenuButton class="if-sel">
+          {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
+          <ChevronDownIcon aria-hidden="true" />
+        </MenuButton>
+        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+          <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+            <div class="py-1">
+              <MenuItem v-slot="{ active }">
+                <button @click="filters.status = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                  All Status
+                </button>
+              </MenuItem>
+              <MenuItem v-slot="{ active }">
+                <button @click="filters.status = 'connected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                  Connected
+                </button>
+              </MenuItem>
+              <MenuItem v-slot="{ active }">
+                <button @click="filters.status = 'disconnected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                  Disconnected
+                </button>
+              </MenuItem>
+            </div>
+          </MenuItems>
+        </transition>
+      </Menu>
     </div>
 
     <!-- Loading State -->
@@ -335,215 +266,93 @@
     </div>
 
     <!-- Table View -->
-    <div v-else-if="viewMode === 'table' && filteredPeers.length > 0" class="mt-8 pb-12">
-      <div class="card rounded-xl shadow-sm">
-        <div class="p-6 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-lg font-semibold text-text">Connect Clients</h3>
-              <p class="mt-1 text-sm text-text-secondary">{{ sortedPeers.length }} device(s) enrolled</p>
-            </div>
-            <!-- Pagination Controls -->
-            <div v-if="totalPages > 1" class="flex items-center space-x-2">
-              <button
-                @click="currentPage = Math.max(1, currentPage - 1)"
-                :disabled="currentPage === 1"
-                class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <ChevronLeftIcon class="h-5 w-5" />
-              </button>
-              <span class="text-sm text-text-secondary">
-                Page {{ currentPage }} of {{ totalPages }}
-              </span>
-              <button
-                @click="currentPage = Math.min(totalPages, currentPage + 1)"
-                :disabled="currentPage === totalPages"
-                class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <ChevronRightIcon class="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
-              <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('peer_name')" class="group inline-flex">
-                    Device Name
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('interface_name')" class="group inline-flex">
-                    Interface
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  IP Address
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Endpoint
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('is_connected')" class="group inline-flex">
-                    Status
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Expires
-                </th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="peer in paginatedPeers" :key="peer.id" class="hover:bg-surface-secondary transition-colors">
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="flex items-center space-x-3">
-                    <PeerAvatar :peer-type="peer.peer_type || 'connect_client'" size="md" />
-                    <div>
-                      <div class="text-sm font-medium text-text">{{ peer.peer_name || 'Unnamed Device' }}</div>
-                      <div class="text-xs text-text-secondary font-mono">{{ truncateKey(peer.public_key) }}</div>
-                    </div>
-                  </div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm text-text">{{ peer.interface_name }}</div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <code class="text-sm font-mono text-text">{{ extractPeerIP(peer) || '-' }}</code>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div v-if="peer.endpoint" class="flex items-center space-x-2 cursor-pointer"
-                    @mouseenter="showTooltip($event, peer.endpoint)"
-                    @mouseleave="hideTooltip"
-                  >
-                    <FlagIcon
-                      v-if="(props.geolocationAvailable || geolocationAvailable) && getGeoData(peer.endpoint)"
-                      :country-code="getGeoData(peer.endpoint)?.country_code"
-                      :show-tooltip="false"
-                      size="lg"
-                    />
-                    <code class="text-sm font-mono text-text">{{ peer.endpoint }}</code>
-                  </div>
-                  <div v-else class="text-sm text-text-secondary">N/A</div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="flex items-center gap-2">
-                    <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                      {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
-                    </span>
-                  </div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm">
-                  <span v-if="peer.expires_at" :class="isExpiringSoon(peer.expires_at) ? 'text-warning-600 dark:text-warning-400' : 'text-text-secondary'" :title="new Date(peer.expires_at).toLocaleString()">
-                    {{ formatTimeRemaining(peer.expires_at) }}
-                  </span>
-                  <span v-else class="text-text-tertiary">Permanent</span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
-                  <AppTooltip text="Enrolled via privycs-connect">
-                  <span
-                    class="inline-flex items-center text-text-tertiary"
-                   
-                  >
-                    <CommandLineIcon class="h-4 w-4" />
-                  </span>
-                  </AppTooltip>
-                  <button
-                    v-if="isOverlayClientInterface(peer.interface_id)"
-                    @click="$emit('manage-routing', peer)"
-                    class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                    title="Configure VPN exit routing"
-                  >
-                    <GlobeAltIcon class="h-4 w-4" />
-                  </button>
-                  <AppTooltip text="Edit device">
-                  <button
-                    @click="$emit('edit-peer', peer)"
-                    class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                   
-                  >
-                    <PencilIcon class="h-4 w-4" />
-                  </button>
-                  </AppTooltip>
-                  <AppTooltip text="Delete device">
-                  <button
-                    @click="$emit('delete-peer', peer)"
-                    class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                   
-                  >
-                    <TrashIcon class="h-4 w-4" />
-                  </button>
-                  </AppTooltip>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Bottom Pagination Info -->
-        <div class="px-6 py-4 border-t border-border">
-          <div class="text-sm text-text-secondary">
-            Showing {{ ((currentPage - 1) * perPage) + 1 }} to {{ Math.min(currentPage * perPage, sortedPeers.length) }} of {{ sortedPeers.length }} device(s)
+    <div v-else-if="viewMode === 'table' && filteredPeers.length > 0" class="if-table panel" style="margin:0">
+      <div class="ph">
+        <span class="hl"><span class="gi"><DevicePhoneMobileIcon /></span> Connect Clients</span>
+        <div class="flex items-center" style="gap:12px">
+          <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ sortedPeers.length }} enrolled</span>
+          <!-- Pagination Controls -->
+          <div v-if="totalPages > 1" class="flex items-center" style="gap:6px">
+            <button
+              @click="currentPage = Math.max(1, currentPage - 1)"
+              :disabled="currentPage === 1"
+              class="if-acts"
+              style="background:transparent;border:0;cursor:pointer;color:var(--fg-4)"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage === 1 }"
+            >
+              <ChevronLeftIcon class="h-5 w-5" />
+            </button>
+            <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+              {{ currentPage }} / {{ totalPages }}
+            </span>
+            <button
+              @click="currentPage = Math.min(totalPages, currentPage + 1)"
+              :disabled="currentPage === totalPages"
+              class="if-acts"
+              style="background:transparent;border:0;cursor:pointer;color:var(--fg-4)"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage === totalPages }"
+            >
+              <ChevronRightIcon class="h-5 w-5" />
+            </button>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Card View -->
-    <div v-else-if="viewMode === 'cards' && filteredPeers.length > 0" class="mt-8 pb-12">
-      <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-        <li
-          v-for="peer in filteredPeers"
-          :key="peer.id"
-          class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
-        >
-          <div class="flex flex-1 flex-col p-6">
-            <div class="mx-auto flex-shrink-0">
-              <PeerAvatar :peer-type="peer.peer_type || 'connect_client'" size="xl" />
-            </div>
-            <h3 class="mt-6 text-sm font-semibold text-text">{{ peer.peer_name || 'Unnamed Device' }}</h3>
-            <dl class="mt-1 flex grow flex-col justify-between">
-              <dt class="sr-only">Interface</dt>
-              <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
-                <GlobeAltIcon class="h-3 w-3" />
-                <span>{{ peer.interface_name }}</span>
-              </dd>
-              <dt class="sr-only">Public Key</dt>
-              <dd class="mt-3 text-xs text-text-secondary font-mono">
-                {{ truncateKey(peer.public_key) }}
-              </dd>
-              <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
-                <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                  {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
-                </span>
-              </dd>
-              <dd class="mt-3 text-xs text-text-secondary space-y-1">
-                <div class="flex items-center justify-center space-x-1 font-mono">
-                  <span>{{ peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs' }}</span>
+      <div class="overflow-x-auto">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>
+                <button @click="sortBy('peer_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                  Device Name
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                  </span>
+                </button>
+              </th>
+              <th>
+                <button @click="sortBy('interface_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                  Interface
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                  </span>
+                </button>
+              </th>
+              <th>IP Address</th>
+              <th>Endpoint</th>
+              <th>
+                <button @click="sortBy('is_connected')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                  Status
+                  <span class="ml-1 flex-none">
+                    <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-4 w-4" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-4 w-4" />
+                    <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                  </span>
+                </button>
+              </th>
+              <th>Expires</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="peer in paginatedPeers" :key="peer.id">
+              <td>
+                <div class="entity">
+                  <PeerAvatar :peer-type="peer.peer_type || 'connect_client'" size="md" />
+                  <div>
+                    <b>{{ peer.peer_name || 'Unnamed Device' }}</b>
+                    <div class="host">{{ truncateKey(peer.public_key) }}</div>
+                  </div>
                 </div>
-              </dd>
-              <dd class="mt-3 text-xs text-text-secondary">
-                <div v-if="peer.endpoint" class="flex items-center justify-center space-x-2 cursor-pointer"
+              </td>
+              <td>{{ peer.interface_name }}</td>
+              <td class="ip">{{ extractPeerIP(peer) || '-' }}</td>
+              <td>
+                <div v-if="peer.endpoint" class="flex items-center space-x-2 cursor-pointer"
                   @mouseenter="showTooltip($event, peer.endpoint)"
                   @mouseleave="hideTooltip"
                 >
@@ -551,56 +360,136 @@
                     v-if="(props.geolocationAvailable || geolocationAvailable) && getGeoData(peer.endpoint)"
                     :country-code="getGeoData(peer.endpoint)?.country_code"
                     :show-tooltip="false"
-                    size="md"
+                    size="lg"
                   />
-                  <code class="font-mono">{{ peer.endpoint }}</code>
+                  <code class="ip">{{ peer.endpoint }}</code>
                 </div>
-                <div v-else class="text-text-secondary">No endpoint</div>
-              </dd>
-            </dl>
-          </div>
-          <div>
-            <div class="-mt-px flex divide-x divide-border/20">
-              <div v-if="isOverlayClientInterface(peer.interface_id)" class="flex w-0 flex-1">
-                <AppTooltip text="Configure VPN Exit Routing">
-                <button
-                  type="button"
-                  @click="$emit('manage-routing', peer)"
-                  class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                 
-                >
-                  <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
-                </button>
-                </AppTooltip>
+                <div v-else class="ip">N/A</div>
+              </td>
+              <td>
+                <span class="pill" :class="peer.is_connected ? 'on' : 'err'">
+                  <span class="pdot"></span>
+                  {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                </span>
+              </td>
+              <td>
+                <span v-if="peer.expires_at" class="ip" :style="isExpiringSoon(peer.expires_at) ? 'color:var(--warn-fg)' : ''" :title="new Date(peer.expires_at).toLocaleString()">
+                  {{ formatTimeRemaining(peer.expires_at) }}
+                </span>
+                <span v-else class="ip" style="color:var(--fg-4)">Permanent</span>
+              </td>
+              <td>
+                <div class="if-acts">
+                  <AppTooltip text="Enrolled via privycs-connect">
+                    <span class="inline-flex items-center" style="width:28px;height:28px;justify-content:center;color:var(--fg-4)">
+                      <CommandLineIcon class="h-4 w-4" />
+                    </span>
+                  </AppTooltip>
+                  <AppTooltip v-if="isOverlayClientInterface(peer.interface_id)" text="Configure VPN exit routing">
+                    <button type="button" @click="$emit('manage-routing', peer)">
+                      <GlobeAltIcon class="h-4 w-4" />
+                    </button>
+                  </AppTooltip>
+                  <AppTooltip text="Edit device">
+                    <button type="button" @click="$emit('edit-peer', peer)">
+                      <PencilIcon class="h-4 w-4" />
+                    </button>
+                  </AppTooltip>
+                  <AppTooltip text="Delete device">
+                    <button type="button" class="del" @click="$emit('delete-peer', peer)">
+                      <TrashIcon class="h-4 w-4" />
+                    </button>
+                  </AppTooltip>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Bottom Pagination Info -->
+      <div class="flex items-center" style="padding:14px 18px;border-top:1px solid var(--line)">
+        <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+          Showing {{ ((currentPage - 1) * perPage) + 1 }} to {{ Math.min(currentPage * perPage, sortedPeers.length) }} of {{ sortedPeers.length }} device(s)
+        </p>
+      </div>
+    </div>
+
+    <!-- Card View -->
+    <div v-else-if="viewMode === 'cards' && filteredPeers.length > 0">
+      <div class="if-cards">
+        <div
+          v-for="peer in filteredPeers"
+          :key="peer.id"
+          class="if-card"
+        >
+          <div class="flex flex-1 flex-col w-full items-center">
+            <div class="if-ring" style="background:rgba(136,23,26,.14)">
+              <PeerAvatar :peer-type="peer.peer_type || 'connect_client'" size="xl" />
+            </div>
+
+            <div class="nm">{{ peer.peer_name || 'Unnamed Device' }}</div>
+
+            <div class="agent">
+              <ServerIcon class="h-3 w-3" />
+              {{ peer.interface_name }}
+            </div>
+
+            <span class="ptag" :style="{ color: '#88171A', background: 'rgba(136,23,26,.14)' }">
+              WireGuard
+            </span>
+
+            <div class="stat">
+              <span :class="peer.is_connected ? 'a' : ''">{{ peer.is_connected ? 'Connected' : 'Disconnected' }}</span>
+              <span class="c">
+                <UsersIcon class="h-3 w-3" />
+                {{ peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips.length : 0 }}
+              </span>
+            </div>
+
+            <div class="agent" style="margin-top:6px">{{ truncateKey(peer.public_key) }}</div>
+
+            <div class="agent" style="margin-top:8px">
+              {{ peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs' }}
+            </div>
+
+            <div class="agent" style="margin-top:8px">
+              <div v-if="peer.endpoint" class="flex items-center justify-center space-x-2 cursor-pointer"
+                @mouseenter="showTooltip($event, peer.endpoint)"
+                @mouseleave="hideTooltip"
+              >
+                <FlagIcon
+                  v-if="(props.geolocationAvailable || geolocationAvailable) && getGeoData(peer.endpoint)"
+                  :country-code="getGeoData(peer.endpoint)?.country_code"
+                  :show-tooltip="false"
+                  size="md"
+                />
+                <span>{{ peer.endpoint }}</span>
               </div>
-              <div class="flex w-0 flex-1">
-                <AppTooltip text="Edit Device">
-                <button
-                  type="button"
-                  @click="$emit('edit-peer', peer)"
-                  class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                 
-                >
-                  <PencilIcon class="h-5 w-5" aria-hidden="true" />
-                </button>
-                </AppTooltip>
-              </div>
-              <div class="-ml-px flex w-0 flex-1">
-                <AppTooltip text="Delete Device">
-                <button
-                  type="button"
-                  @click="$emit('delete-peer', peer)"
-                  class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                 
-                >
-                  <TrashIcon class="h-5 w-5" aria-hidden="true" />
-                </button>
-                </AppTooltip>
-              </div>
+              <span v-else>No endpoint</span>
             </div>
           </div>
-        </li>
-      </ul>
+
+          <!-- Card Actions -->
+          <div class="if-acts" style="margin-top:16px;width:100%;justify-content:center">
+            <AppTooltip v-if="isOverlayClientInterface(peer.interface_id)" text="Configure VPN Exit Routing">
+              <button type="button" @click="$emit('manage-routing', peer)">
+                <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
+              </button>
+            </AppTooltip>
+            <AppTooltip text="Edit Device">
+              <button type="button" @click="$emit('edit-peer', peer)">
+                <PencilIcon class="h-5 w-5" aria-hidden="true" />
+              </button>
+            </AppTooltip>
+            <AppTooltip text="Delete Device">
+              <button type="button" class="del" @click="$emit('delete-peer', peer)">
+                <TrashIcon class="h-5 w-5" aria-hidden="true" />
+              </button>
+            </AppTooltip>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Geo View -->
@@ -616,22 +505,22 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="!loading && filteredPeers.length === 0" class="mt-8 pb-12">
-      <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
-        <div class="px-4 py-12 text-center bg-surface">
-          <DevicePhoneMobileIcon class="mx-auto h-12 w-12 text-text-secondary" />
-          <h3 class="mt-2 text-sm font-semibold text-text">No connect clients</h3>
-          <p class="mt-1 text-sm text-text-secondary">
+    <div v-else-if="!loading && filteredPeers.length === 0">
+      <div class="panel" style="margin:0">
+        <div class="empty">
+          <div class="ic"><DevicePhoneMobileIcon /></div>
+          <h3>No connect clients</h3>
+          <p>
             {{ filters.interface !== 'all' || filters.status !== 'all' || filters.search
               ? 'Try adjusting your filters'
               : 'Create an enrollment token and run: sudo privycs-connect enroll <gateway-url> <token>' }}
           </p>
-          <div v-if="!filters.search && filters.interface === 'all' && filters.status === 'all'" class="mt-6">
+          <div v-if="!filters.search && filters.interface === 'all' && filters.status === 'all'">
             <button
               @click="showTokens = true; showCreateTokenModal = true"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
+              class="btn btn-primary btn-sm"
             >
-              <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              <PlusIcon class="h-4 w-4" aria-hidden="true" />
               Create Enrollment Token
             </button>
           </div>
@@ -659,18 +548,17 @@
 
                 <div class="space-y-4">
                   <!-- Label -->
-                  <div>
-                    <label class="block text-sm font-medium text-text">Label</label>
-                    <input v-model="newToken.label" type="text" placeholder="e.g. Office Laptops"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-primary-600 sm:text-sm bg-background" />
+                  <div class="field">
+                    <label>Label</label>
+                    <input v-model="newToken.label" type="text" placeholder="e.g. Office Laptops" />
                   </div>
 
                   <!-- Interface (HeadlessUI Listbox) -->
-                  <div>
-                    <label class="block text-sm font-medium text-text">WireGuard Interface</label>
+                  <div class="field">
+                    <label>WireGuard Interface</label>
                     <Listbox v-model="newToken.interface_id" class="mt-1">
                       <div class="relative">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-secondary focus:ring-2 focus:ring-primary-500">
+                        <ListboxButton class="if-sel" style="width:100%;justify-content:space-between">
                           <span :class="newToken.interface_id ? '' : 'text-text-tertiary'">
                             {{ selectedInterfaceName }}
                           </span>
@@ -708,9 +596,9 @@
                   </div>
 
                   <!-- Tunnel Type (HeadlessUI RadioGroup) -->
-                  <div>
+                  <div class="field">
                     <RadioGroup v-model="newToken.tunnel_type">
-                      <RadioGroupLabel class="block text-sm font-medium text-text">Tunnel Type</RadioGroupLabel>
+                      <RadioGroupLabel as="label">Tunnel Type</RadioGroupLabel>
                       <div class="mt-2 grid grid-cols-2 gap-3">
                         <RadioGroupOption v-for="opt in tunnelTypeOptions" :key="opt.value" :value="opt.value" v-slot="{ checked, active }" as="template">
                           <div :class="[
@@ -744,21 +632,20 @@
                     leave-from-class="opacity-100 translate-y-0"
                     leave-to-class="opacity-0 -translate-y-1"
                   >
-                    <div v-if="newToken.tunnel_type === 'split'">
-                      <label class="block text-sm font-medium text-text">Server Networks</label>
-                      <input v-model="newToken.server_networks" type="text" placeholder="10.0.0.0/8, 192.168.0.0/16"
-                        class="mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-primary-600 sm:text-sm bg-background" />
-                      <p class="mt-1 text-xs text-text-secondary">Comma-separated networks to route through VPN</p>
+                    <div v-if="newToken.tunnel_type === 'split'" class="field">
+                      <label>Server Networks</label>
+                      <input v-model="newToken.server_networks" type="text" placeholder="10.0.0.0/8, 192.168.0.0/16" />
+                      <p class="hint">Comma-separated networks to route through VPN</p>
                     </div>
                   </transition>
 
                   <!-- Expires & Max Uses (HeadlessUI Listbox) -->
                   <div class="grid grid-cols-2 gap-4">
-                    <div>
-                      <label class="block text-sm font-medium text-text">Expires In</label>
+                    <div class="field">
+                      <label>Expires In</label>
                       <Listbox v-model="newToken.expires_in_hours" class="mt-1">
                         <div class="relative">
-                          <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-secondary focus:ring-2 focus:ring-primary-500">
+                          <ListboxButton class="if-sel" style="width:100%;justify-content:space-between">
                             <span>{{ selectedExpiryLabel }}</span>
                             <ChevronUpDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
                           </ListboxButton>
@@ -792,11 +679,11 @@
                         </div>
                       </Listbox>
                     </div>
-                    <div>
-                      <label class="block text-sm font-medium text-text">Max Uses</label>
+                    <div class="field">
+                      <label>Max Uses</label>
                       <Listbox v-model="newToken.max_uses" class="mt-1">
                         <div class="relative">
-                          <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-secondary focus:ring-2 focus:ring-primary-500">
+                          <ListboxButton class="if-sel" style="width:100%;justify-content:space-between">
                             <span>{{ selectedMaxUsesLabel }}</span>
                             <ChevronUpDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
                           </ListboxButton>
@@ -833,10 +720,9 @@
                   </div>
 
                   <!-- DNS Override -->
-                  <div>
-                    <label class="block text-sm font-medium text-text">DNS Override (optional)</label>
-                    <input v-model="newToken.dns_override" type="text" placeholder="Leave empty for default"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-primary-600 sm:text-sm bg-background" />
+                  <div class="field">
+                    <label>DNS Override (optional)</label>
+                    <input v-model="newToken.dns_override" type="text" placeholder="Leave empty for default" />
                   </div>
                 </div>
 
@@ -844,11 +730,8 @@
                 <div v-if="createdToken" class="mt-6 rounded-md bg-success-50 dark:bg-success-900/20 p-4 border border-success-200 dark:border-success-800">
                   <div class="flex items-center justify-between">
                     <h4 class="text-sm font-semibold text-success-800 dark:text-success-300">Token Created Successfully</h4>
-                    <button
-                      @click="openSetupFromCreated()"
-                      class="inline-flex items-center gap-x-1.5 rounded-md bg-success-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-success-500"
-                    >
-                      <CommandLineIcon class="-ml-0.5 h-4 w-4" />
+                    <button @click="openSetupFromCreated()" class="btn btn-primary btn-sm">
+                      <CommandLineIcon class="h-4 w-4" />
                       View Setup Instructions
                     </button>
                   </div>
@@ -859,12 +742,11 @@
 
                 <!-- Actions -->
                 <div class="mt-6 flex justify-end space-x-3">
-                  <button @click="showCreateTokenModal = false; createdToken = null"
-                    class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+                  <button @click="showCreateTokenModal = false; createdToken = null" class="btn btn-ghost btn-sm">
                     {{ createdToken ? 'Close' : 'Cancel' }}
                   </button>
                   <button v-if="!createdToken" @click="createToken" :disabled="!newToken.label || !newToken.interface_id"
-                    class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                    class="btn btn-primary btn-sm" :class="{ 'opacity-50 cursor-not-allowed': !newToken.label || !newToken.interface_id }">
                     Create Token
                   </button>
                 </div>
@@ -1123,8 +1005,7 @@
 
                 <!-- Close Button -->
                 <div class="mt-6 flex justify-end">
-                  <button @click="showSetupModal = false"
-                    class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+                  <button @click="showSetupModal = false" class="btn btn-ghost btn-sm">
                     Close
                   </button>
                 </div>
@@ -1157,6 +1038,8 @@ import {
   TrashIcon,
   CommandLineIcon,
   GlobeAltIcon,
+  ServerIcon,
+  UsersIcon,
   TableCellsIcon,
   Squares2X2Icon,
   MagnifyingGlassIcon,
@@ -1508,6 +1391,18 @@ const getTokenStatusBadge = (token: EnrollmentToken) => {
     case 'Expired': return 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30'
     case 'Revoked': return 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30'
     default: return 'bg-surface-secondary text-text-secondary ring-border'
+  }
+}
+
+// Console-kit pill modifier for a token's status (.pill on/used/warn/err)
+const getTokenPillClass = (token: EnrollmentToken) => {
+  const status = getTokenStatus(token)
+  switch (status) {
+    case 'Active': return 'on'
+    case 'Used': return 'used'
+    case 'Expired': return 'warn'
+    case 'Revoked': return 'err'
+    default: return 'off'
   }
 }
 

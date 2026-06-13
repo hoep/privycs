@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.72 (2026-06-13) -- Current Release
+## v0.9.3.80 (2026-06-13) -- Current Release
+
+### Unified Connections rebuilt on the console design (all tabs)
+
+The VPN Connections page and every tab -- Connections, Connect, Templates,
+Site-to-Site, Gap Analyzer, Migration Jobs -- were migrated to the console design
+system: console tables and cards, icon-chip card headers, tab icons, Headless-UI
+filters, and the violet AmneziaWG mark throughout. Table and card views match the
+unified interfaces page.
+
+### Guided WireGuard/AmneziaWG interface wizard redesigned
+
+The "Create WireGuard Interface" setup wizard was rebuilt as a four-step guided
+flow (Use Case, Configuration, Network, Review) with a step rail, use-case cards, a
+live recommendation summary, and a review table -- existing logic and validation
+preserved.
+
+### Fixed
+
+- The interface wizard now correctly detects AmneziaWG capability when an agent is
+  selected (the DPI Bypass toggle no longer stays disabled on capable agents).
+- The advanced (expert) interface dialog and its live config preview now follow
+  light/dark mode (they were stuck dark in light mode).
+- IPv6 NAT now defaults to on in the advanced interface dialog.
+- Add Digital Twin dialog: consistent input/dropdown font sizes.
+
+---
+
+## v0.9.3.72 (2026-06-13)
 
 ### Add Interface: redesigned advanced WireGuard/AmneziaWG dialog
 

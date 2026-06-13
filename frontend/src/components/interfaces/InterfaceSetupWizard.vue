@@ -10,11 +10,11 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="scrim" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
-        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div class="flex min-h-full items-start justify-center p-4 sm:p-6">
           <TransitionChild
             as="template"
             enter="ease-out duration-300"
@@ -24,450 +24,299 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden modal text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
-              <!-- Progress Bar -->
-              <div class="px-4 py-5 border-b border-border sm:px-6">
-                <nav aria-label="Progress">
-                  <ol role="list" class="flex items-center">
-                    <li v-for="(step, stepIdx) in steps" :key="step.id" :class="[stepIdx !== steps.length - 1 ? 'pr-8 sm:pr-20' : '', 'relative']">
-                      <template v-if="stepIdx < currentStep">
-                        <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                          <div class="h-0.5 w-full bg-primary-600" />
-                        </div>
-                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 hover:bg-primary-900">
-                          <CheckIcon class="h-5 w-5 text-white" aria-hidden="true" />
-                          <span class="sr-only">{{ step.name }}</span>
-                        </div>
-                      </template>
-                      <template v-else-if="stepIdx === currentStep">
-                        <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                          <div class="h-0.5 w-full bg-surface-tertiary" />
-                        </div>
-                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary-600 bg-surface" aria-current="step">
-                          <span class="h-2.5 w-2.5 rounded-full bg-primary-600" aria-hidden="true" />
-                          <span class="sr-only">{{ step.name }}</span>
-                        </div>
-                      </template>
-                      <template v-else>
-                        <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                          <div class="h-0.5 w-full bg-surface-tertiary" />
-                        </div>
-                        <div class="group relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-border bg-surface hover:border-border">
-                          <span class="h-2.5 w-2.5 rounded-full bg-transparent group-hover:bg-surface-tertiary" aria-hidden="true" />
-                          <span class="sr-only">{{ step.name }}</span>
-                        </div>
-                      </template>
-                      <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs font-medium text-text-secondary whitespace-nowrap">
-                        {{ step.name }}
-                      </span>
-                    </li>
-                  </ol>
-                </nav>
+            <DialogPanel class="dlg">
+              <!-- Header -->
+              <div class="wiz-head">
+                <span class="gi">
+                  <Cog6ToothIcon />
+                </span>
+                <div>
+                  <span class="k"><span class="br">[</span> VPN · NEW INTERFACE <span class="br">]</span></span>
+                  <h2 class="wiz-title">Create WireGuard Interface</h2>
+                  <p class="wiz-sub">A guided 4-step setup — pick a use case and we'll recommend the right configuration.</p>
+                </div>
+                <button type="button" class="x" aria-label="Close" @click="closeWizard">
+                  <XMarkIcon />
+                </button>
+              </div>
+
+              <!-- Rail -->
+              <div ref="railEl" class="rail">
+                <div
+                  v-for="(step, stepIdx) in steps"
+                  :key="step.id"
+                  class="rstep"
+                  :class="{ active: stepIdx === currentStep, done: stepIdx < currentStep }"
+                  @click="(stepIdx <= currentStep || (stepIdx === 1 && wizardData.useCase !== null)) && goToStep(stepIdx)"
+                >
+                  <span class="dot">
+                    <CheckIcon v-if="stepIdx < currentStep" />
+                    <template v-else>{{ stepIdx + 1 }}</template>
+                  </span>
+                  <span class="lab">{{ step.name }}</span>
+                </div>
+                <div class="rline" :style="railLineStyle"></div>
+                <div class="rline fill" :style="railFillStyle"></div>
               </div>
 
               <!-- Step Content -->
-              <div class="px-4 py-6 sm:px-6">
+              <div class="body">
                 <!-- Step 1: Use Case Selection -->
-                <div v-if="currentStep === 0" class="space-y-6">
-                  <div>
-                    <h3 class="text-lg font-semibold text-text">
-                      What do you want to achieve?
-                    </h3>
-                    <p class="mt-2 text-sm text-text-secondary">
-                      Select your primary use case to help us configure the interface correctly.
-                    </p>
+                <div v-if="currentStep === 0" class="pane on">
+                  <div class="step-h">
+                    <h2>What do you want to achieve?</h2>
+                    <p>Select your primary use case to help us configure the interface correctly.</p>
                   </div>
 
-                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div class="uc-grid">
                     <div
                       v-for="useCase in useCases"
                       :key="useCase.id"
-                      class="relative flex cursor-pointer rounded-lg border p-4 hover:bg-surface-secondary/50 transition-colors"
-                      :class="[
-                        wizardData.useCase === useCase.id
-                          ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-border'
-                      ]"
+                      class="uc"
+                      :class="{ sel: wizardData.useCase === useCase.id }"
                       @click="selectUseCase(useCase.id)"
                     >
-                      <div class="flex flex-1 flex-col">
-                        <div class="flex items-center">
-                          <component :is="useCase.icon" class="h-6 w-6 text-primary-600 dark:text-primary-400 mr-3" />
-                          <span class="block text-sm font-medium text-text">
-                            {{ useCase.title }}
-                          </span>
-                        </div>
-                        <p class="mt-2 text-xs text-text-secondary">
-                          {{ useCase.description }}
-                        </p>
-                        <div class="mt-3">
-                          <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                            :class="useCase.badgeClass"
-                          >
-                            {{ useCase.badge }}
-                          </span>
-                        </div>
+                      <span class="chk"><CheckIcon /></span>
+                      <div class="ti">
+                        <component :is="useCase.icon" />
                       </div>
+                      <h4>{{ useCase.title }}</h4>
+                      <p>{{ useCase.description }}</p>
+                      <span class="tag" :class="useCase.tagClass">{{ useCase.badge }}</span>
                     </div>
                   </div>
                 </div>
 
                 <!-- Step 2: Configuration Explanation -->
-                <div v-if="currentStep === 1" class="space-y-6">
-                  <div>
-                    <h3 class="text-lg font-semibold text-text">
-                      Recommended Configuration
-                    </h3>
-                    <p class="mt-2 text-sm text-text-secondary">
-                      Based on your use case, we recommend the following configuration. You can adjust these settings if needed.
-                    </p>
+                <div v-if="currentStep === 1" class="pane on">
+                  <div class="step-h">
+                    <h2>Recommended Configuration</h2>
+                    <p>Based on your use case, we recommend the following configuration. You can adjust these settings if needed.</p>
                   </div>
 
                   <!-- Manual Role Selection -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-3">
-                      Interface Role
-                    </label>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div
-                        v-for="role in roles"
-                        :key="role.id"
-                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-surface-secondary/50 transition-colors"
-                        :class="[
-                          wizardData.role === role.id
-                            ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border'
-                        ]"
-                        @click="wizardData.role = role.id"
-                      >
-                        <div class="flex flex-1 flex-col">
-                          <span class="block text-sm font-medium text-text">
-                            {{ role.name }}
-                          </span>
-                          <p class="mt-1 text-xs text-text-secondary">
-                            {{ role.description }}
-                          </p>
-                        </div>
-                      </div>
+                  <div class="lab-s">Interface Role</div>
+                  <div class="opt-row">
+                    <div
+                      v-for="role in roles"
+                      :key="role.id"
+                      class="ocard"
+                      :class="{ sel: wizardData.role === role.id }"
+                      @click="wizardData.role = role.id"
+                    >
+                      <h4>{{ role.name }}</h4>
+                      <p>{{ role.description }}</p>
                     </div>
                   </div>
 
                   <!-- Manual Mode Selection -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-3">
-                      Interface Mode
-                    </label>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div
-                        v-for="mode in modes"
-                        :key="mode.id"
-                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-surface-secondary/50 transition-colors"
-                        :class="[
-                          wizardData.mode === mode.id
-                            ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border'
-                        ]"
-                        @click="selectMode(mode.id)"
-                      >
-                        <div class="flex flex-1 flex-col">
-                          <span class="block text-sm font-medium text-text">
-                            {{ mode.name }}
-                          </span>
-                          <p class="mt-1 text-xs text-text-secondary">
-                            {{ mode.description }}
-                          </p>
-                        </div>
-                      </div>
+                  <div class="lab-s">Interface Mode</div>
+                  <div class="opt-row">
+                    <div
+                      v-for="mode in modes"
+                      :key="mode.id"
+                      class="ocard"
+                      :class="{ sel: wizardData.mode === mode.id }"
+                      @click="selectMode(mode.id)"
+                    >
+                      <h4>{{ mode.name }}</h4>
+                      <p>{{ mode.description }}</p>
                     </div>
                   </div>
 
                   <!-- Configuration Summary -->
-                  <div class="rounded-lg border-2 border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 p-6">
-                    <div class="space-y-4">
-                      <div>
-                        <h4 class="text-sm font-semibold text-text mb-2">
-                          Selected Configuration
-                        </h4>
-                        <p class="text-sm text-text-secondary">
-                          Role: {{ recommendedConfig.roleName }} | Mode: {{ recommendedConfig.modeName }}
-                        </p>
-                      </div>
-
-                      <div class="border-t border-primary-200 dark:border-primary-800 pt-4">
-                        <h4 class="text-sm font-semibold text-text mb-2">
-                          NAT Configuration: {{ recommendedConfig.natStatus }}
-                        </h4>
-                        <p class="text-sm text-text-secondary">
-                          {{ recommendedConfig.natExplanation }}
-                        </p>
-                      </div>
-                    </div>
+                  <div class="summary">
+                    <div class="st">Selected Configuration</div>
+                    <p class="sl">Role: <b>{{ recommendedConfig.roleName }}</b> &nbsp;|&nbsp; Mode: <b>{{ recommendedConfig.modeName }}</b></p>
+                    <div class="hr"></div>
+                    <div class="nt">NAT Configuration: <span :style="{ color: recommendedConfig.natEnabled ? 'var(--teal)' : 'var(--fg-3)' }">{{ recommendedConfig.natStatus }}</span></div>
+                    <p class="nd">{{ recommendedConfig.natExplanation }}</p>
                   </div>
 
-                  <div class="rounded-lg border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 p-4">
-                    <div class="flex">
-                      <InformationCircleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400 mr-3 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <h5 class="text-sm font-medium text-info-900 dark:text-info-300 mb-1">
-                          What this means:
-                        </h5>
-                        <ul class="text-sm text-info-700 dark:text-info-400 space-y-1 list-disc list-inside">
-                          <li v-for="point in recommendedConfig.keyPoints" :key="point">
-                            {{ point }}
-                          </li>
-                        </ul>
-                      </div>
+                  <!-- What this means -->
+                  <div class="explain">
+                    <div class="eh">
+                      <InformationCircleIcon /> What this means:
                     </div>
+                    <ul>
+                      <li v-for="point in recommendedConfig.keyPoints" :key="point">{{ point }}</li>
+                    </ul>
                   </div>
                 </div>
 
                 <!-- Step 3: Network Configuration -->
-                <div v-if="currentStep === 2" class="space-y-6">
-                  <div>
-                    <h3 class="text-lg font-semibold text-text">
-                      Network Configuration
-                    </h3>
-                    <p class="mt-2 text-sm text-text-secondary">
-                      Configure the network settings for your interface.
-                    </p>
+                <div v-if="currentStep === 2" class="pane on">
+                  <div class="step-h">
+                    <h2>Network Configuration</h2>
+                    <p>Configure the network settings for your interface.</p>
                   </div>
 
-                  <div class="space-y-4">
-                    <!-- Agent Selection -->
-                    <div>
-                      <label for="agent-select" class="block text-sm font-medium text-text">
-                        Target Agent
-                      </label>
-                      <Menu as="div" class="relative mt-1">
-                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left shadow-sm border border-border focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
-                          <span class="block truncate text-text">
-                            {{ wizardData.agentId || 'Select an agent' }}
-                          </span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                          </span>
-                        </MenuButton>
-                        <transition
-                          enter-active-class="transition ease-out duration-100"
-                          enter-from-class="transform opacity-0 scale-95"
-                          enter-to-class="transform opacity-100 scale-100"
-                          leave-active-class="transition ease-in duration-75"
-                          leave-from-class="transform opacity-100 scale-100"
-                          leave-to-class="transform opacity-0 scale-95"
-                        >
-                          <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
-                              <button
-                                @click="wizardData.agentId = agent"
-                                :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-text',
-                                  'relative cursor-pointer select-none py-2 pl-3 pr-9 w-full text-left'
-                                ]"
-                              >
-                                <span :class="[wizardData.agentId === agent ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                  {{ agent }}
-                                </span>
-                                <span
-                                  v-if="wizardData.agentId === agent"
-                                  :class="[
-                                    active ? 'text-white' : 'text-primary-600 dark:text-primary-400',
-                                    'absolute inset-y-0 right-0 flex items-center pr-4'
-                                  ]"
-                                >
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </button>
-                            </MenuItem>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Select the agent where this interface will be created
-                      </p>
-                    </div>
+                  <!-- Agent Selection (Headless UI dropdown, restyled .dd) -->
+                  <div class="nf">
+                    <label class="flabel">Target Agent</label>
+                    <Menu v-slot="{ open: ddOpen }" as="div" class="dd" :class="{ open: ddOpen, chosen: !!wizardData.agentId }">
+                      <MenuButton class="dd-btn">
+                        <span class="dd-val">{{ wizardData.agentId || 'Select an agent' }}</span>
+                        <ChevronDownIcon class="dd-ar" aria-hidden="true" />
+                      </MenuButton>
+                      <transition
+                        enter-active-class="transition ease-out duration-100"
+                        enter-from-class="transform opacity-0 scale-95"
+                        enter-to-class="transform opacity-100 scale-100"
+                        leave-active-class="transition ease-in duration-75"
+                        leave-from-class="transform opacity-100 scale-100"
+                        leave-to-class="transform opacity-0 scale-95"
+                      >
+                        <MenuItems class="dd-menu" role="listbox">
+                          <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
+                            <div
+                              role="option"
+                              class="dd-opt"
+                              :class="{ sel: wizardData.agentId === agent, 'dd-active': active }"
+                              @click="wizardData.agentId = agent"
+                            >
+                              <span class="dd-dot"></span>
+                              <span><b>{{ agent }}</b></span>
+                              <CheckIcon class="dd-ck" aria-hidden="true" />
+                            </div>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                    <div class="fhint">Agent where this interface will be created</div>
+                  </div>
 
-                    <div>
-                      <label for="interface-name" class="block text-sm font-medium text-text">
-                        Interface Name
-                      </label>
+                  <div class="nf2">
+                    <div class="nf">
+                      <label class="flabel">Interface Name</label>
                       <input
                         id="interface-name"
                         v-model="wizardData.interfaceName"
                         type="text"
+                        class="inp mono"
+                        :class="{ err: wizardErrors.interfaceName }"
                         placeholder="wg0"
-                        :class="[
-                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
-                          wizardErrors.interfaceName
-                            ? 'border-error-300 dark:border-error-700 bg-surface text-text focus:border-error-500 dark:focus:border-error-600'
-                            : 'border-border bg-surface text-text focus:border-primary-500'
-                        ]"
                         @blur="wizardErrors.interfaceName = validateInterfaceName(wizardData.interfaceName)"
                       />
-                      <p v-if="!wizardErrors.interfaceName" class="mt-1 text-xs text-text-secondary">
-                        {{ suggestAvailableInterfaceName() ? `Suggested: ${suggestAvailableInterfaceName()}` : 'Example: wg0, wg1, vpn0' }}
-                      </p>
-                      <p v-else class="mt-1 text-xs text-primary-600 dark:text-primary-400">
-                        {{ wizardErrors.interfaceName }}
-                      </p>
-                    </div>
-
-                    <div>
-                      <label for="listen-port" class="block text-sm font-medium text-text">
-                        Listen Port
-                      </label>
-                      <div class="mt-1">
-                        <NumberInput
-                          id="listen-port"
-                          v-model="wizardData.listenPort"
-                          placeholder="51820"
-                          :min="0"
-                          :max="65535"
-                          :disabled="wizardData.mode === 'client'"
-                          @blur="wizardErrors.listenPort = validateListenPort(wizardData.listenPort)"
-                        />
+                      <div v-if="!wizardErrors.interfaceName" class="fhint">
+                        <span class="teal">{{ suggestAvailableInterfaceName() ? `Suggested: ${suggestAvailableInterfaceName()}` : 'Example: wg0, wg1, vpn0' }}</span>
                       </div>
-                      <p v-if="!wizardErrors.listenPort" class="mt-1 text-xs text-text-secondary">
-                        {{ wizardData.mode === 'client' ? 'Not required for client mode' : `Suggested: ${suggestedPort}` }}
-                      </p>
-                      <p v-else class="mt-1 text-xs text-primary-600 dark:text-primary-400">
-                        {{ wizardErrors.listenPort }}
-                      </p>
+                      <div v-else class="fhint err-text">{{ wizardErrors.interfaceName }}</div>
                     </div>
 
-                    <div>
-                      <label for="ipv4-address" class="block text-sm font-medium text-text">
-                        IPv4 Interface Address (CIDR)
-                      </label>
+                    <div class="nf">
+                      <label class="flabel">Listen Port</label>
+                      <NumberInput
+                        id="listen-port"
+                        v-model="wizardData.listenPort"
+                        placeholder="51820"
+                        :min="0"
+                        :max="65535"
+                        :disabled="wizardData.mode === 'client'"
+                        @blur="wizardErrors.listenPort = validateListenPort(wizardData.listenPort)"
+                      />
+                      <div v-if="!wizardErrors.listenPort" class="fhint">
+                        <span class="teal">{{ wizardData.mode === 'client' ? 'Not required for client mode' : `Suggested: ${suggestedPort}` }}</span>
+                      </div>
+                      <div v-else class="fhint err-text">{{ wizardErrors.listenPort }}</div>
+                    </div>
+                  </div>
+
+                  <div class="nf2">
+                    <div class="nf">
+                      <label class="flabel">IPv4 Interface Address (CIDR)</label>
                       <input
                         id="ipv4-address"
                         v-model="wizardData.ipv4Address"
                         type="text"
+                        class="inp mono"
+                        :class="{ err: wizardErrors.ipv4Address }"
                         placeholder="10.8.0.1/24"
-                        :class="[
-                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
-                          wizardErrors.ipv4Address
-                            ? 'border-error-300 dark:border-error-700 bg-surface text-text focus:border-error-500 dark:focus:border-error-600'
-                            : 'border-border bg-surface text-text focus:border-primary-500'
-                        ]"
                         @blur="wizardErrors.ipv4Address = validateIPv4Address(wizardData.ipv4Address)"
                       />
-                      <p v-if="!wizardErrors.ipv4Address" class="mt-1 text-xs text-text-secondary">
-                        Private IPv4 address range for the VPN network
-                      </p>
-                      <p v-else class="mt-1 text-xs text-primary-600 dark:text-primary-400">
-                        {{ wizardErrors.ipv4Address }}
-                      </p>
+                      <div v-if="!wizardErrors.ipv4Address" class="fhint">Private IPv4 range for the VPN network</div>
+                      <div v-else class="fhint err-text">{{ wizardErrors.ipv4Address }}</div>
                     </div>
 
-                    <div>
-                      <label for="ipv6-address" class="block text-sm font-medium text-text">
-                        IPv6 Interface Address (CIDR) <span class="text-text-secondary text-xs">(Optional)</span>
-                      </label>
+                    <div class="nf">
+                      <label class="flabel">IPv6 Interface Address (CIDR) <span class="opt">(Optional)</span></label>
                       <input
                         id="ipv6-address"
                         v-model="wizardData.ipv6Address"
                         type="text"
+                        class="inp mono"
+                        :class="{ err: wizardErrors.ipv6Address }"
                         placeholder="fd00:cafe::/64"
-                        :class="[
-                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
-                          wizardErrors.ipv6Address
-                            ? 'border-error-300 dark:border-error-700 bg-surface text-text focus:border-error-500 dark:focus:border-error-600'
-                            : 'border-border bg-surface text-text focus:border-primary-500'
-                        ]"
                         @blur="wizardErrors.ipv6Address = wizardData.ipv6Address ? validateIPv6Address(wizardData.ipv6Address) : ''"
                       />
-                      <p v-if="!wizardErrors.ipv6Address" class="mt-1 text-xs text-text-secondary">
-                        Private IPv6 address range for dual-stack VPN (e.g., fd00::/64)
-                      </p>
-                      <p v-else class="mt-1 text-xs text-primary-600 dark:text-primary-400">
-                        {{ wizardErrors.ipv6Address }}
-                      </p>
+                      <div v-if="!wizardErrors.ipv6Address" class="fhint">Dual-stack VPN range (e.g. fd00::/64)</div>
+                      <div v-else class="fhint err-text">{{ wizardErrors.ipv6Address }}</div>
                     </div>
+                  </div>
 
-                    <div>
-                      <label for="mtu" class="block text-sm font-medium text-text">
-                        MTU (Maximum Transmission Unit)
-                      </label>
-                      <div class="mt-1" @focusout="wizardErrors.mtu = validateMTU(wizardData.mtu)">
-                        <NumberInput
-                          id="mtu"
-                          v-model="wizardData.mtu"
-                          :min="1280"
-                          :max="9000"
-                          :step="10"
-                          placeholder="1420"
-                        />
-                      </div>
-                      <p v-if="!wizardErrors.mtu" class="mt-1 text-xs text-text-secondary">
-                        Recommended: 1420 bytes (range: 1280-9000)
-                      </p>
-                      <p v-else class="mt-1 text-xs text-warning-600 dark:text-warning-400">
-                        {{ wizardErrors.mtu }}
-                      </p>
-                    </div>
-
-                    <!-- Additional Options Row -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-border">
-                      <!-- Description -->
-                      <div>
-                        <label class="block text-sm font-medium text-text">Description</label>
-                        <input
-                          v-model="wizardData.description"
-                          type="text"
-                          placeholder="Optional interface notes"
-                          class="mt-1 w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">Optional notes for this interface</p>
-                      </div>
-
-                      <!-- Auto-Start -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Auto-Start on Boot</label>
-                        <div class="flex items-center mt-1">
-                          <button
-                            type="button"
-                            :class="[
-                              wizardData.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
-                              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
-                            ]"
-                            role="switch"
-                            :aria-checked="wizardData.autostart"
-                            @click="wizardData.autostart = !wizardData.autostart"
-                          >
-                            <span
-                              :class="[
-                                wizardData.autostart ? 'translate-x-5' : 'translate-x-0',
-                                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                              ]"
-                            />
-                          </button>
-                          <span class="ml-3 text-sm text-text">{{ wizardData.autostart ? 'Enabled' : 'Disabled' }}</span>
-                        </div>
-                        <p class="mt-1 text-xs text-text-secondary">Automatically start this interface when the system boots</p>
-                      </div>
-                    </div>
-
-                    <!-- AmneziaWG (DPI bypass) — pulled in as a self-contained
-                         section. Capability gating uses the agent's awg_capable
-                         flag the gateway persisted at auth time. -->
-                    <div class="pt-4 border-t border-border">
-                      <ObfuscationSection
-                        v-model="wizardData.obfuscation"
-                        :awg-capable="selectedAgentAWGCapable"
+                  <div class="nf" style="max-width: 380px;">
+                    <label class="flabel">MTU (Maximum Transmission Unit)</label>
+                    <div @focusout="wizardErrors.mtu = validateMTU(wizardData.mtu)">
+                      <NumberInput
+                        id="mtu"
+                        v-model="wizardData.mtu"
+                        :min="1280"
+                        :max="9000"
+                        :step="10"
+                        placeholder="1420"
                       />
                     </div>
+                    <div v-if="!wizardErrors.mtu" class="fhint">Recommended: 1420 bytes (1280–9000)</div>
+                    <div v-else class="fhint warn-text">{{ wizardErrors.mtu }}</div>
+                  </div>
+
+                  <div class="divider"></div>
+
+                  <div class="nf2">
+                    <!-- Description -->
+                    <div class="nf">
+                      <label class="flabel">Description</label>
+                      <input
+                        v-model="wizardData.description"
+                        type="text"
+                        class="inp"
+                        placeholder="Optional interface notes"
+                      />
+                      <div class="fhint">Optional notes for this interface</div>
+                    </div>
+
+                    <!-- Auto-Start -->
+                    <div class="nf">
+                      <label class="flabel">Auto-Start on Boot</label>
+                      <div class="autorow">
+                        <span
+                          class="tg"
+                          :class="{ on: wizardData.autostart }"
+                          role="switch"
+                          :aria-checked="wizardData.autostart"
+                          @click="wizardData.autostart = !wizardData.autostart"
+                        ></span>
+                        <b>{{ wizardData.autostart ? 'Enabled' : 'Disabled' }}</b>
+                      </div>
+                      <div class="fhint">Automatically start this interface when the system boots</div>
+                    </div>
+                  </div>
+
+                  <!-- AmneziaWG (DPI bypass) — self-contained section. Capability
+                       gating uses the agent's awg_capable flag persisted at auth. -->
+                  <div class="dpi-wrap">
+                    <ObfuscationSection
+                      v-model="wizardData.obfuscation"
+                      :awg-capable="selectedAgentAWGCapable"
+                    />
                   </div>
                 </div>
 
                 <!-- Step 4 (overlay-provider only): Provider Import -->
-                <div v-if="currentStep === 3 && wizardData.role === 'overlay-provider'" class="space-y-6">
-                  <div>
-                    <h3 class="text-lg font-semibold text-text">
-                      Overlay Providers
-                    </h3>
-                    <p class="mt-2 text-sm text-text-secondary">
-                      Configure external VPN providers for multi-hop routing. Add at least one provider.
-                    </p>
+                <div v-if="currentStep === 3 && wizardData.role === 'overlay-provider'" class="pane on space-y-6">
+                  <div class="step-h">
+                    <h2>Overlay Providers</h2>
+                    <p>Configure external VPN providers for multi-hop routing. Add at least one provider.</p>
                   </div>
 
                   <!-- Provider List Placeholder -->
@@ -514,14 +363,10 @@
                 </div>
 
                 <!-- Step 5 (overlay-provider only): Routing Policy -->
-                <div v-if="currentStep === 4 && wizardData.role === 'overlay-provider'" class="space-y-6">
-                  <div>
-                    <h3 class="text-lg font-semibold text-text">
-                      Routing Policy
-                    </h3>
-                    <p class="mt-2 text-sm text-text-secondary">
-                      Configure how providers are selected for routing your traffic.
-                    </p>
+                <div v-if="currentStep === 4 && wizardData.role === 'overlay-provider'" class="pane on space-y-6">
+                  <div class="step-h">
+                    <h2>Routing Policy</h2>
+                    <p>Configure how providers are selected for routing your traffic.</p>
                   </div>
 
                   <!-- Selection Strategy -->
@@ -575,164 +420,107 @@
                 </div>
 
                 <!-- Review Step (always last) -->
-                <div v-if="currentStep === steps.length - 1" class="space-y-6">
-                  <div>
-                    <h3 class="text-lg font-semibold text-text">
-                      Review Configuration
-                    </h3>
-                    <p class="mt-2 text-sm text-text-secondary">
-                      Please review your configuration before creating the interface.
-                    </p>
+                <div v-if="currentStep === steps.length - 1" class="pane on">
+                  <div class="step-h">
+                    <h2>Review Configuration</h2>
+                    <p>Please review your configuration before creating the interface.</p>
                   </div>
 
-                  <div class="rounded-lg border border-border overflow-hidden">
-                    <dl class="divide-y divide-border">
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-text">
-                          Use Case
-                        </dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
-                          {{ useCases.find(uc => uc.id === wizardData.useCase)?.title }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-text">
-                          Target Agent
-                        </dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
-                          {{ wizardData.agentId }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-text">
-                          Interface Role
-                        </dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
-                          {{ recommendedConfig.roleName }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-text">
-                          Interface Mode
-                        </dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
-                          {{ recommendedConfig.modeName }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-text">
-                          Interface Name
-                        </dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
-                          {{ wizardData.interfaceName }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-text">
-                          Listen Port
-                        </dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
-                          {{ wizardData.listenPort || 'Not set (client mode)' }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-text">
-                          IPv4 Address
-                        </dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
-                          {{ wizardData.ipv4Address }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50" v-if="wizardData.ipv6Address">
-                        <dt class="text-sm font-medium text-text">
-                          IPv6 Address
-                        </dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
-                          {{ wizardData.ipv6Address }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6" :class="wizardData.ipv6Address ? '' : 'bg-surface-secondary/50'">
-                        <dt class="text-sm font-medium text-text">
-                          MTU
-                        </dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
-                          {{ wizardData.mtu }} bytes
-                        </dd>
-                      </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-text">
-                          NAT Status
-                        </dt>
-                        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
-                          <span
-                            class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                            :class="recommendedConfig.natEnabled ? 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-surface-secondary text-text ring-border'"
-                          >
-                            {{ recommendedConfig.natStatus }}
-                          </span>
-                        </dd>
-                      </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-text">
-                          Auto-Start
-                        </dt>
-                        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
-                          <span
-                            class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                            :class="wizardData.autostart ? 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-surface-secondary text-text-secondary ring-border'"
-                          >
-                            {{ wizardData.autostart ? 'Enabled' : 'Disabled' }}
-                          </span>
-                        </dd>
-                      </div>
-                      <div v-if="wizardData.description" class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-text">
-                          Description
-                        </dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
-                          {{ wizardData.description }}
-                        </dd>
-                      </div>
-                    </dl>
+                  <div class="rev">
+                    <div class="r">
+                      <div class="k">Use Case</div>
+                      <div class="v">{{ useCases.find(uc => uc.id === wizardData.useCase)?.title || '—' }}</div>
+                    </div>
+                    <div class="r">
+                      <div class="k">Target Agent</div>
+                      <div class="v">{{ wizardData.agentId || '—' }}</div>
+                    </div>
+                    <div class="r">
+                      <div class="k">Interface Role</div>
+                      <div class="v">{{ recommendedConfig.roleName }}</div>
+                    </div>
+                    <div class="r">
+                      <div class="k">Interface Mode</div>
+                      <div class="v">{{ recommendedConfig.modeName }}</div>
+                    </div>
+                    <div class="r">
+                      <div class="k">Interface Name</div>
+                      <div class="v">{{ wizardData.interfaceName }}</div>
+                    </div>
+                    <div class="r">
+                      <div class="k">Listen Port</div>
+                      <div class="v">{{ wizardData.listenPort || 'Not set (client mode)' }}</div>
+                    </div>
+                    <div class="r">
+                      <div class="k">IPv4 Address</div>
+                      <div class="v">{{ wizardData.ipv4Address }}</div>
+                    </div>
+                    <div v-if="wizardData.ipv6Address" class="r">
+                      <div class="k">IPv6 Address</div>
+                      <div class="v">{{ wizardData.ipv6Address }}</div>
+                    </div>
+                    <div class="r">
+                      <div class="k">MTU</div>
+                      <div class="v">{{ wizardData.mtu }} bytes</div>
+                    </div>
+                    <div class="r">
+                      <div class="k">NAT Status</div>
+                      <div class="v"><span class="badge">{{ recommendedConfig.natStatus }}</span></div>
+                    </div>
+                    <div class="r">
+                      <div class="k">Auto-Start</div>
+                      <div class="v"><span class="badge">{{ wizardData.autostart ? 'Enabled' : 'Disabled' }}</span></div>
+                    </div>
+                    <div class="r">
+                      <div class="k">Obfuscation</div>
+                      <div class="v"><span class="badge">{{ wizardData.obfuscation.obfuscation_enabled ? 'AmneziaWG' : 'Disabled' }}</span></div>
+                    </div>
+                    <div v-if="wizardData.description" class="r">
+                      <div class="k">Description</div>
+                      <div class="v">{{ wizardData.description }}</div>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <!-- Action Buttons -->
-              <div class="bg-surface-secondary/50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-3">
-                <button
-                  v-if="currentStep < steps.length - 1"
-                  type="button"
-                  :disabled="!canProceed"
-                  class="inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
-                  :class="canProceed ? 'bg-primary-600 hover:bg-primary-500' : 'bg-surface-tertiary'"
-                  @click="nextStep"
-                >
-                  Continue
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 sm:w-auto"
-                  @click="completeWizard"
-                >
-                  Create Interface
-                </button>
-                <button
-                  v-if="currentStep > 0"
-                  type="button"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
-                  @click="prevStep"
-                >
-                  Back
-                </button>
-                <button
-                  type="button"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
-                  @click="closeWizard"
-                >
-                  Cancel
-                </button>
+              <!-- Footer -->
+              <div class="foot">
+                <span class="left">step <b>{{ currentStep + 1 }}</b> of {{ steps.length }} · {{ steps[currentStep]?.name }}</span>
+                <div class="btns">
+                  <button
+                    v-if="currentStep === 0"
+                    type="button"
+                    class="btn btn-ghost"
+                    @click="closeWizard"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    v-if="currentStep > 0"
+                    type="button"
+                    class="btn btn-ghost"
+                    @click="prevStep"
+                  >
+                    Back
+                  </button>
+                  <button
+                    v-if="currentStep < steps.length - 1"
+                    type="button"
+                    class="btn btn-primary"
+                    :disabled="!canProceed"
+                    @click="nextStep"
+                  >
+                    Continue
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    class="btn btn-primary"
+                    @click="completeWizard"
+                  >
+                    <CheckIcon /> Create Interface
+                  </button>
+                </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -743,7 +531,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
   CheckIcon,
@@ -753,7 +541,9 @@ import {
   ShareIcon,
   ArrowsRightLeftIcon,
   ChevronDownIcon,
-  ChevronUpIcon
+  ChevronUpIcon,
+  Cog6ToothIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -796,7 +586,7 @@ const emit = defineEmits(['close', 'complete'])
 // for the selected ID we fall back to `false` (safe default: disabled
 // toggle, tooltip explaining the host requirement).
 const selectedAgentAWGCapable = computed(() => {
-  const selected = wizardData.agentId
+  const selected = wizardData.value.agentId
   if (!selected) return false
   if (!Array.isArray(props.agentDetails) || props.agentDetails.length === 0) {
     // No detail array passed → fall back to optimistic true so the toggle
@@ -937,6 +727,7 @@ const useCases = [
     icon: GlobeAltIcon,
     badge: 'Most Common',
     badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-info-700 dark:text-info-400 ring-info-600/20',
+    tagClass: 'common',
     role: 'server',
     mode: 'server'
   },
@@ -947,6 +738,7 @@ const useCases = [
     icon: ArrowsRightLeftIcon,
     badge: 'Enterprise',
     badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
+    tagClass: 'enterprise',
     role: 'routing',
     mode: 'hybrid'
   },
@@ -957,6 +749,7 @@ const useCases = [
     icon: ShareIcon,
     badge: 'Advanced',
     badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-success-600/20',
+    tagClass: 'advanced',
     role: 'overlay',
     mode: 'hybrid'
   },
@@ -967,6 +760,7 @@ const useCases = [
     icon: ServerIcon,
     badge: 'Specialized',
     badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-warning-700 dark:text-warning-400 ring-warning-600/20',
+    tagClass: 'special',
     role: 'overlay',
     mode: 'client'
   },
@@ -977,6 +771,7 @@ const useCases = [
     icon: ShareIcon,
     badge: 'Multi-Hop',
     badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
+    tagClass: 'multihop',
     role: 'overlay-provider',
     mode: 'client'
   }
@@ -1150,6 +945,66 @@ const prevStep = () => {
   }
 }
 
+// Allow jumping back to an already-visited step (or step 1 once a use case is
+// chosen) by clicking the rail. Never skips forward past unvisited steps.
+const goToStep = (stepIdx) => {
+  if (stepIdx <= currentStep.value || (stepIdx === 1 && wizardData.value.useCase !== null)) {
+    currentStep.value = stepIdx
+  }
+}
+
+// ---- Rail progress line geometry --------------------------------------------
+// The rail draws a base line and a teal "fill" line that grows as steps advance.
+// The mockup insets the line 60px on each side (matching the .rstep centers).
+const railEl = ref(null)
+const railWidth = ref(0)
+const RAIL_INSET = 60
+
+const measureRail = () => {
+  if (railEl.value) {
+    railWidth.value = railEl.value.clientWidth
+  }
+}
+
+onMounted(() => {
+  measureRail()
+  window.addEventListener('resize', measureRail)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', measureRail)
+})
+
+// Re-measure when the dialog opens (it mounts inside TransitionRoot, so the
+// panel may have had zero width at onMounted) and whenever the step set or the
+// current step changes (overlay-provider role adds/removes rail steps).
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) {
+      nextTick(measureRail)
+    }
+  }
+)
+watch(
+  () => steps.value.length,
+  () => nextTick(measureRail)
+)
+
+const railLineStyle = computed(() => ({
+  left: `${RAIL_INSET}px`,
+  right: `${RAIL_INSET}px`
+}))
+
+const railFillStyle = computed(() => {
+  const lastIdx = steps.value.length - 1
+  const usable = Math.max(railWidth.value - RAIL_INSET * 2, 0)
+  const frac = lastIdx > 0 ? currentStep.value / lastIdx : 0
+  return {
+    left: `${RAIL_INSET}px`,
+    width: `${usable * frac}px`
+  }
+})
+
 const closeWizard = () => {
   currentStep.value = 0
   wizardData.value = {
@@ -1217,3 +1072,617 @@ const completeWizard = () => {
   closeWizard()
 }
 </script>
+
+<style scoped>
+/* Console "wizard" reskin. Most design tokens (--teal, --line, --card, etc.)
+   come from the global admin-kit theme. These three are not globally defined,
+   so they are hardcoded here per the design spec. */
+.dlg {
+  --surface-3: rgba(127, 127, 127, .10);
+  --ink-2: #0c1418;
+  --teal-2: #19e0bd;
+}
+
+/* ===== SCRIM ===== */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 8, 11, .7);
+  backdrop-filter: blur(4px);
+}
+
+/* ===== DIALOG ===== */
+.dlg {
+  position: relative;
+  z-index: 1;
+  width: 1100px;
+  max-width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: 0 50px 120px -40px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 205, 171, .05);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+/* ===== HEADER ===== */
+.wiz-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 40px;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  background: radial-gradient(120% 200% at 92% 0%, rgba(0, 205, 171, .06), transparent 55%);
+}
+.wiz-head::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--teal), transparent 70%);
+  opacity: .7;
+}
+.wiz-head .gi {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(0, 205, 171, .1);
+  border: 1px solid var(--line-teal);
+  color: var(--teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.wiz-head .gi :deep(svg) { width: 24px; height: 24px; }
+.wiz-head .k {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--teal);
+  display: block;
+  margin-bottom: 7px;
+}
+.wiz-head .k .br { color: var(--fg-4); }
+.wiz-title {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.015em;
+  margin: 0;
+  line-height: 1.15;
+  color: var(--fg);
+}
+.wiz-sub {
+  font-size: 13.5px;
+  color: var(--fg-2);
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+.wiz-head .x {
+  position: absolute;
+  top: 22px;
+  right: 24px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--fg-3);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wiz-head .x:hover { border-color: var(--line-teal); color: var(--teal); }
+.wiz-head .x :deep(svg) { width: 17px; height: 17px; }
+
+/* ===== RAIL ===== */
+.rail {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 26px 60px 22px;
+  border-bottom: 1px solid var(--line);
+  background: radial-gradient(120% 200% at 50% -40%, rgba(0, 205, 171, .06), transparent 55%);
+}
+.rstep {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  z-index: 2;
+  cursor: pointer;
+}
+.rstep .dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--line-2);
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-4);
+  transition: .3s;
+}
+.rstep .lab {
+  font-size: 13px;
+  color: var(--fg-4);
+  font-weight: 500;
+  transition: .3s;
+}
+.rstep.active .dot {
+  border-color: var(--teal);
+  color: var(--teal);
+  box-shadow: 0 0 0 4px rgba(0, 205, 171, .14);
+}
+.rstep.active .lab { color: var(--fg); }
+.rstep.done .dot {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--ink-2);
+}
+.rstep.done .lab { color: var(--fg-2); }
+.rstep .dot :deep(svg) { width: 17px; height: 17px; }
+.rline {
+  position: absolute;
+  top: 43px;
+  height: 2px;
+  background: var(--line-2);
+  z-index: 1;
+  transition: .4s;
+}
+.rline.fill { background: var(--teal); }
+
+/* ===== BODY ===== */
+.body {
+  padding: 28px 40px;
+  min-height: 440px;
+}
+.step-h h2 {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -.018em;
+  margin: 0;
+  color: var(--fg);
+}
+.step-h p {
+  font-size: 14px;
+  color: var(--fg-2);
+  margin: 8px 0 26px;
+  max-width: 70ch;
+}
+.pane.on { animation: fade .35s ease; }
+@keyframes fade {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* use-case cards */
+.uc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.uc {
+  position: relative;
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  background: var(--surface-2);
+  padding: 22px;
+  cursor: pointer;
+  transition: .22s;
+}
+.uc:hover { border-color: var(--line-teal); transform: translateY(-2px); }
+.uc.sel {
+  border-color: var(--teal);
+  background: rgba(0, 205, 171, .06);
+  box-shadow: 0 0 0 1px var(--teal), 0 16px 36px -22px rgba(0, 205, 171, .5);
+}
+.uc .ti {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(0, 205, 171, .1);
+  color: var(--teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+.uc .ti :deep(svg) { width: 24px; height: 24px; }
+.uc h4 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  margin: 0 0 7px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg);
+}
+.uc p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fg-3);
+  margin: 0 0 14px;
+}
+.uc .tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: 8px;
+  border: 1px solid;
+}
+.tag.common { color: var(--teal); background: rgba(0, 205, 171, .1); border-color: var(--line-teal); }
+.tag.enterprise { color: #7fd0ff; background: rgba(59, 130, 246, .12); border-color: rgba(59, 130, 246, .3); }
+.tag.advanced { color: var(--teal); background: rgba(0, 205, 171, .08); border-color: var(--line-teal); }
+.tag.special { color: var(--warn-fg); background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .32); }
+.tag.multihop { color: #9b9df5; background: rgba(99, 102, 241, .12); border-color: rgba(99, 102, 241, .3); }
+.uc .chk {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: var(--ink-2);
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.uc.sel .chk { display: flex; }
+.uc .chk :deep(svg) { width: 14px; height: 14px; }
+
+/* option cards (role/mode) */
+.lab-s {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 12px;
+  color: var(--fg);
+}
+.opt-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 26px;
+}
+.ocard {
+  position: relative;
+  border: 1px solid var(--line-2);
+  border-radius: 13px;
+  background: var(--surface-2);
+  padding: 16px 18px;
+  cursor: pointer;
+  transition: .2s;
+}
+.ocard:hover { border-color: var(--line-teal); }
+.ocard.sel {
+  border-color: var(--teal);
+  background: rgba(0, 205, 171, .07);
+  box-shadow: 0 0 0 1px var(--teal);
+}
+.ocard h4 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 5px;
+  color: var(--fg);
+}
+.ocard p {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--fg-3);
+  margin: 0;
+}
+
+/* summary + explainer */
+.summary {
+  border: 1px solid var(--line-teal);
+  border-radius: 16px;
+  background: rgba(0, 205, 171, .05);
+  padding: 22px 24px;
+  margin-bottom: 18px;
+}
+.summary .st {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 8px;
+  color: var(--fg);
+}
+.summary .sl {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--fg-2);
+  margin: 0;
+}
+.summary .sl b { color: var(--teal); font-weight: 600; }
+.summary .hr { height: 1px; background: var(--line); margin: 18px 0; }
+.summary .nt {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  color: var(--fg);
+}
+.summary .nd {
+  font-size: 13px;
+  color: var(--fg-2);
+  line-height: 1.55;
+  margin: 0;
+}
+.explain {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-2);
+  padding: 20px 24px;
+}
+.explain .eh {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: var(--fg);
+}
+.explain .eh :deep(svg) { width: 18px; height: 18px; color: var(--teal); }
+.explain ul {
+  margin: 0;
+  padding-left: 4px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.explain li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--teal);
+  line-height: 1.45;
+}
+.explain li::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--teal);
+  margin-top: 7px;
+  flex: none;
+}
+
+/* network form */
+.flabel {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  margin-bottom: 8px;
+}
+.flabel .opt { color: var(--fg-4); font-weight: 400; }
+.fhint {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-4);
+  margin-top: 7px;
+}
+.fhint .teal { color: var(--teal); }
+.fhint.err-text { color: var(--danger-fg); }
+.fhint.warn-text { color: var(--warn-fg); }
+.inp {
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 14.5px;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  padding: 12px 14px;
+  outline: none;
+  transition: .2s;
+}
+.inp.mono { font-family: var(--mono); font-size: 13.5px; }
+.inp::placeholder { color: var(--fg-4); }
+.inp:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0, 205, 171, .16); }
+.inp.err { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(238, 66, 61, .14); }
+.nf { margin-bottom: 22px; }
+.nf2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+.tg {
+  width: 44px;
+  height: 25px;
+  border-radius: 9999px;
+  background: var(--surface-3);
+  position: relative;
+  cursor: pointer;
+  transition: .2s;
+  border: 1px solid var(--line);
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+.tg.on { background: var(--teal); border-color: var(--teal); }
+.tg::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff;
+  transition: .2s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}
+.tg.on::after { left: 21px; }
+.autorow { display: flex; align-items: center; gap: 12px; }
+.autorow b { font-size: 14px; color: var(--fg); }
+.divider { height: 1px; background: var(--line); margin: 24px 0; }
+.dpi-wrap { margin-top: 24px; }
+
+/* review table */
+.rev {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.rev .r {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  border-bottom: 1px solid var(--line);
+}
+.rev .r:last-child { border-bottom: 0; }
+.rev .k {
+  padding: 15px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.rev .v {
+  padding: 15px 22px;
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--fg);
+}
+.rev .v .badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--teal);
+  background: rgba(0, 205, 171, .12);
+  border: 1px solid var(--line-teal);
+  border-radius: 7px;
+  padding: 4px 10px;
+}
+
+/* footer */
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 40px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.foot .left {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--fg-4);
+}
+.foot .left b { color: var(--teal); }
+.foot .btns { display: flex; gap: 12px; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 14px;
+  border: 0;
+  cursor: pointer;
+  border-radius: 11px;
+  padding: 11px 22px;
+  transition: .2s;
+}
+.btn-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line-2); }
+.btn-ghost:hover { border-color: var(--line-teal); }
+.btn-primary {
+  background: var(--teal);
+  color: var(--ink-2);
+  box-shadow: 0 10px 24px -10px rgba(0, 205, 171, .6);
+}
+.btn-primary:hover { background: var(--teal-2); transform: translateY(-1px); }
+.btn-primary:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; }
+.btn :deep(svg) { width: 16px; height: 16px; }
+
+/* ===== HEADLESS DROPDOWN (.dd) ===== */
+.dd { position: relative; }
+.dd-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--sans);
+  font-size: 14.5px;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: .2s;
+  text-align: left;
+}
+.dd-btn:hover { border-color: var(--line-teal); }
+.dd.open .dd-btn { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0, 205, 171, .16); }
+.dd-val { color: var(--fg-4); font-family: var(--mono); font-size: 13.5px; }
+.dd.chosen .dd-val { color: var(--fg); }
+.dd-ar { width: 15px; height: 15px; color: var(--fg-3); flex: none; transition: transform .2s; }
+.dd.open .dd-ar { transform: rotate(180deg); color: var(--teal); }
+.dd-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  background: var(--card);
+  border: 1px solid var(--line-2);
+  border-radius: 13px;
+  padding: 6px;
+  box-shadow: 0 24px 50px -20px rgba(0, 0, 0, .85), 0 0 0 1px rgba(0, 205, 171, .04);
+  max-height: 260px;
+  overflow: auto;
+}
+.dd-opt {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: .15s;
+}
+.dd-opt:hover,
+.dd-opt.dd-active { background: rgba(0, 205, 171, .08); }
+.dd-opt .dd-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok-fg);
+  box-shadow: 0 0 6px var(--ok-fg);
+  flex: none;
+}
+.dd-opt b { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--fg); display: block; }
+.dd-opt small { font-family: var(--mono); font-size: 11px; color: var(--fg-4); }
+.dd-opt .dd-ck { width: 16px; height: 16px; color: var(--teal); margin-left: auto; flex: none; opacity: 0; transition: .15s; }
+.dd-opt.sel { background: rgba(0, 205, 171, .1); }
+.dd-opt.sel .dd-ck { opacity: 1; }
+
+@media (max-width: 820px) {
+  .uc-grid, .opt-row, .nf2 { grid-template-columns: 1fr; }
+  .rail { padding: 22px 24px 18px; }
+  .body { padding: 24px; }
+  .wiz-head, .foot { padding-left: 24px; padding-right: 24px; }
+}
+</style>

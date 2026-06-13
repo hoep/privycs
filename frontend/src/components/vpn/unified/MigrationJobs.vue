@@ -9,14 +9,8 @@
         </p>
       </div>
       <div class="flex items-center gap-3">
-        <div class="flex items-center gap-2 text-sm text-text-secondary">
-          <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse" />
-          <span>Auto-refresh</span>
-        </div>
-        <button
-          type="button" @click="load"
-          class="inline-flex items-center gap-x-1.5 rounded-md bg-surface border border-border px-3 py-2 text-sm font-medium text-text hover:bg-surface-tertiary transition-colors"
-        >
+        <span class="dx-live"><span class="pdot" /> Auto-refresh</span>
+        <button type="button" @click="load" class="btn btn-ghost btn-sm">
           <ArrowPathIcon :class="['h-4 w-4', loading ? 'animate-spin' : '']" />
           Refresh
         </button>
@@ -24,43 +18,30 @@
     </div>
 
     <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-      <div
-        v-for="card in statCards" :key="card.key"
-        class="relative overflow-hidden card hover:shadow-md transition-shadow"
-      >
-        <div class="p-6 h-[130px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">{{ card.label }}</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ card.value }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div :class="['p-2.5 rounded-lg', card.iconWrap]">
-                <component :is="card.icon" :class="['h-7 w-7', card.iconColor]" />
-              </div>
-            </div>
+    <div class="if-kpis mb-8">
+      <div v-for="card in statCards" :key="card.key" class="if-kpi">
+        <div class="top">
+          <span class="l">{{ card.label }}</span>
+          <div class="mk" :style="{ background: card.iconBg }">
+            <component :is="card.icon" :style="{ width: '20px', height: '20px', color: card.iconFg }" />
           </div>
         </div>
-        <div :class="['h-1', card.accent]" />
+        <div class="v">{{ card.value }}</div>
+        <div class="accent" :style="{ background: card.accent }" />
       </div>
     </div>
 
     <!-- Filter + bulk actions -->
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <Listbox v-model="statusFilter">
-        <div class="relative w-56">
-          <ListboxButton
-            class="relative w-full cursor-pointer rounded-md bg-surface border border-border py-2 pl-3 pr-10 text-left text-sm text-text hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500"
-          >
-            <span class="block truncate">{{ filterLabel }}</span>
-            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
-            </span>
+        <div class="relative">
+          <ListboxButton class="if-sel">
+            <span>{{ filterLabel }}</span>
+            <ChevronUpDownIcon aria-hidden="true" />
           </ListboxButton>
           <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
             <ListboxOptions
-              class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface border border-border py-1 text-sm shadow-lg focus:outline-none"
+              class="absolute left-0 z-10 mt-2 max-h-60 w-56 overflow-auto rounded-md bg-surface border border-border py-1 text-sm shadow-lg focus:outline-none"
             >
               <ListboxOption
                 v-for="opt in filterOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }"
@@ -80,7 +61,7 @@
         <button
           v-if="selectedIds.length > 0"
           type="button" @click="askBulkDelete"
-          class="inline-flex items-center gap-x-1.5 rounded-md bg-error-600 px-3 py-2 text-sm font-medium text-white hover:bg-error-700 transition-colors"
+          class="btn btn-danger btn-sm"
         >
           <TrashIcon class="h-4 w-4" />
           Delete selected ({{ selectedIds.length }})
@@ -90,78 +71,86 @@
     </div>
 
     <!-- Loading -->
-    <div v-if="loading && jobs.length === 0" class="card p-12 text-center">
-      <ArrowPathIcon class="h-8 w-8 mx-auto text-text-secondary animate-spin" />
-      <p class="mt-3 text-sm text-text-secondary">Loading migration jobs…</p>
+    <div v-if="loading && jobs.length === 0" class="panel">
+      <div class="empty">
+        <div class="ic"><ArrowPathIcon class="animate-spin" /></div>
+        <p>Loading migration jobs…</p>
+      </div>
     </div>
 
     <!-- Empty -->
-    <div v-else-if="filteredJobs.length === 0" class="card p-12 text-center">
-      <ArrowsRightLeftIcon class="h-8 w-8 mx-auto text-text-secondary" />
-      <p class="mt-3 text-sm font-medium text-text">No migration jobs</p>
-      <p class="mt-1 text-sm text-text-secondary">
-        {{ jobs.length === 0 ? 'Migrations and digital-twin clones will appear here.' : 'No jobs match the selected filter.' }}
-      </p>
+    <div v-else-if="filteredJobs.length === 0" class="panel">
+      <div class="empty">
+        <div class="ic"><ArrowsRightLeftIcon /></div>
+        <h3>No migration jobs</h3>
+        <p>
+          {{ jobs.length === 0 ? 'Migrations and digital-twin clones will appear here.' : 'No jobs match the selected filter.' }}
+        </p>
+      </div>
     </div>
 
     <!-- Table -->
-    <div v-else class="bg-surface border border-border rounded-lg overflow-hidden">
+    <div v-else class="panel" style="margin:0">
+      <div class="ph">
+        <span class="hl"><span class="gi"><ArrowsRightLeftIcon /></span> Migration Jobs</span>
+      </div>
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
+        <table class="tbl">
+          <thead>
             <tr>
-              <th class="px-4 py-3 text-left">
+              <th style="width:30px">
                 <input
                   type="checkbox" :checked="allVisibleSelected" @change="toggleSelectAll"
                   class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
                   aria-label="Select all jobs"
                 />
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Protocol</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Mode</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Migration</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Progress</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Created</th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+              <th>Protocol</th>
+              <th>Mode</th>
+              <th>Migration</th>
+              <th>Status</th>
+              <th>Progress</th>
+              <th>Created</th>
+              <th style="text-align:right">Actions</th>
             </tr>
           </thead>
-          <tbody class="bg-surface divide-y divide-border">
+          <tbody>
             <tr
               v-for="job in filteredJobs" :key="job.id"
-              :class="['transition-colors', isSelected(job.id) ? 'bg-primary-50 dark:bg-primary-900/20' : 'hover:bg-surface-secondary']"
+              :class="isSelected(job.id) ? 'bg-primary-50 dark:bg-primary-900/20' : ''"
             >
-              <td class="px-4 py-4">
+              <td>
                 <input
                   type="checkbox" :checked="isSelected(job.id)" @change="toggleSelect(job.id)"
                   class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
                   :aria-label="`Select job ${job.id}`"
                 />
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="['inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset', protocolBadgeClass(job.protocol)]">
-                  {{ protocolLabel(job.protocol) }}
+              <td>
+                <span class="dx-pc">
+                  <span class="pm"><ProtocolLogo :protocol="job.protocol" size="sm" /></span>
+                  <b>{{ protocolLabel(job.protocol) }}</b>
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-text capitalize">
+              <td class="capitalize">
                 {{ job.migration_mode || '—' }}
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <div class="flex items-center gap-2 text-sm text-text">
+              <td>
+                <div class="flex items-center gap-2 ip">
                   <span class="max-w-[9rem] truncate" :title="job.source_agent_id">{{ job.source_agent_id }}</span>
                   <ArrowsRightLeftIcon class="h-3.5 w-3.5 flex-shrink-0 text-text-secondary" />
                   <span class="max-w-[9rem] truncate" :title="job.target_agent_id">{{ job.target_agent_id }}</span>
                 </div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="['inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', statusBadgeClass(job.status)]">
+              <td>
+                <span class="pill" :class="statusPillClass(job.status)">
                   <component :is="statusIcon(job.status)" :class="['h-3 w-3', statusKind(job.status) === 'running' ? 'animate-spin' : '']" />
                   {{ statusLabel(job.status) }}
                 </span>
               </td>
-              <td class="px-6 py-4 min-w-[14rem]">
+              <td class="min-w-[12rem] pr-5 align-top" style="padding-bottom:14px">
                 <div class="flex items-center gap-2">
-                  <div class="h-1.5 flex-1 rounded-full bg-surface-tertiary overflow-hidden">
+                  <div class="h-2 flex-1 rounded-full bg-surface-tertiary overflow-hidden">
                     <div
                       :class="['h-full rounded-full transition-all', progressFillClass(job.status)]"
                       :style="{ width: clampPct(job.progress) + '%' }"
@@ -174,11 +163,11 @@
                   {{ jobDetail(job) }}
                 </p>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
+              <td>
                 <p class="text-sm text-text" :title="job.created_at">{{ timeAgo(job.created_at) }}</p>
                 <p class="text-xs text-text-secondary truncate max-w-[10rem]">by {{ job.created_by || 'unknown' }}</p>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-right">
+              <td style="text-align:right">
                 <Menu as="div" class="relative inline-block text-left">
                   <MenuButton class="p-1 rounded-md text-text-secondary hover:bg-surface-tertiary hover:text-text transition-colors">
                     <EllipsisVerticalIcon class="h-5 w-5" />
@@ -218,6 +207,11 @@
                 </Menu>
               </td>
             </tr>
+            <!-- Bottom spacer: keeps the last row's progress bar + detail
+                 from being clipped by the panel's overflow:hidden. -->
+            <tr aria-hidden="true">
+              <td colspan="8" style="height:8px;padding:0;border:0"></td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -251,16 +245,15 @@
                 <div class="mt-6 flex justify-end gap-3">
                   <button
                     type="button" :disabled="acting" @click="closeConfirm"
-                    class="px-4 py-2 rounded-md text-sm font-medium bg-surface-tertiary text-text hover:bg-surface-secondary disabled:opacity-50 transition-colors"
+                    class="btn btn-ghost btn-sm disabled:opacity-50"
                   >
                     Cancel
                   </button>
                   <button
                     type="button" :disabled="acting" @click="confirmAction"
-                    :class="[
-                      pending && pending.kind === 'rollback' ? 'bg-warning-600 hover:bg-warning-700' : 'bg-error-600 hover:bg-error-700',
-                      'inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white disabled:opacity-50 transition-colors'
-                    ]"
+                    class="btn btn-sm disabled:opacity-50"
+                    :class="pending && pending.kind === 'rollback' ? '' : 'btn-danger'"
+                    :style="pending && pending.kind === 'rollback' ? 'background:rgba(245,158,11,.14);color:var(--warn-fg);border:1px solid rgba(245,158,11,.32)' : ''"
                   >
                     <ArrowPathIcon v-if="acting" class="h-4 w-4 mr-2 animate-spin" />
                     {{ pending && pending.kind === 'rollback' ? 'Roll back' : 'Delete' }}
@@ -289,6 +282,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { getMigrationJobs, rollbackMigration, cancelMigration } from '@/services/migrationApi'
 import { useToast } from '@/composables/useToast'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 
 const { showToast } = useToast()
 
@@ -344,13 +338,13 @@ const filteredJobs = computed(() =>
 const countOf = (kind) => jobs.value.filter((j) => statusKind(j.status) === kind).length
 const statCards = computed(() => [
   { key: 'total', label: 'Total Jobs', value: jobs.value.length, icon: ArrowsRightLeftIcon,
-    iconWrap: 'bg-primary-100 dark:bg-primary-900/30', iconColor: 'text-primary-600 dark:text-primary-400', accent: 'bg-primary-500' },
+    iconBg: 'rgba(0,205,171,.1)', iconFg: 'var(--teal)', accent: 'linear-gradient(90deg,var(--teal),transparent)' },
   { key: 'running', label: 'Running', value: countOf('running'), icon: ClockIcon,
-    iconWrap: 'bg-info-100 dark:bg-info-900/30', iconColor: 'text-info-600 dark:text-info-400', accent: 'bg-info-500' },
+    iconBg: 'rgba(37,99,235,.14)', iconFg: 'rgb(var(--color-info-500))', accent: 'linear-gradient(90deg,rgb(var(--color-info-500)),transparent)' },
   { key: 'done', label: 'Completed', value: countOf('done'), icon: CheckCircleIcon,
-    iconWrap: 'bg-success-100 dark:bg-success-900/30', iconColor: 'text-success-600 dark:text-success-400', accent: 'bg-success-500' },
+    iconBg: 'rgba(34,197,94,.12)', iconFg: 'var(--ok-fg)', accent: 'linear-gradient(90deg,var(--ok-fg),transparent)' },
   { key: 'failed', label: 'Failed', value: countOf('failed'), icon: XCircleIcon,
-    iconWrap: 'bg-error-100 dark:bg-error-900/30', iconColor: 'text-error-600 dark:text-error-400', accent: 'bg-error-500' },
+    iconBg: 'rgba(238,66,61,.12)', iconFg: 'var(--danger-fg)', accent: 'linear-gradient(90deg,var(--danger-fg),transparent)' },
 ])
 
 const clampPct = (p) => Math.max(0, Math.min(100, Math.round(Number(p) || 0)))
@@ -377,6 +371,16 @@ const statusBadgeClass = (s) => {
     case 'failed': return 'bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-300'
     case 'rolledback': return 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300'
     default: return 'bg-info-100 text-info-700 dark:bg-info-900/30 dark:text-info-300'
+  }
+}
+// Console-kit .pill modifier per coarse status kind (done -> on, failed -> err,
+// rolled-back -> warn, running -> neutral off).
+const statusPillClass = (s) => {
+  switch (statusKind(s)) {
+    case 'done': return 'on'
+    case 'failed': return 'err'
+    case 'rolledback': return 'warn'
+    default: return 'off'
   }
 }
 const progressFillClass = (s) => {

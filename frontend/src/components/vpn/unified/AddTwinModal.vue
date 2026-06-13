@@ -10,8 +10,8 @@
             <!-- Header -->
             <div class="px-6 py-4 border-b border-border">
               <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DIGITAL TWIN ]</div>
-              <DialogTitle class="text-lg font-semibold text-text">Add Digital Twin</DialogTitle>
-              <p class="mt-1 text-sm" style="color:var(--fg-3)">
+              <DialogTitle class="text-[17px] font-semibold text-text">Add Digital Twin</DialogTitle>
+              <p class="mt-1.5 text-[13px] leading-relaxed" style="color:var(--fg-3)">
                 Clone an existing interface (incl. all peers) onto another agent. Addresses
                 are re-homed into the target subnet; the clone becomes a managed read-only
                 mirror of the source.
@@ -24,14 +24,14 @@
                 <label>Source interface</label>
                 <Listbox v-model="sourceId">
                   <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
+                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-sm text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
                       <span class="block truncate">{{ sourceLabel || 'Select source interface…' }}</span>
                       <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3)" /></span>
                     </ListboxButton>
                     <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
                       <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-[10px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
                         <ListboxOption v-for="i in sourceOptions" :key="i.key" :value="i.key" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
                             <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ i.label }}</span>
                             <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
                           </li>
@@ -48,14 +48,14 @@
                 <label>Target agent</label>
                 <Listbox v-model="targetAgentId" :disabled="!sourceId">
                   <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)] disabled:opacity-50">
+                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-sm text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)] disabled:opacity-50">
                       <span class="block truncate">{{ targetAgentId || (sourceId ? 'Select target agent…' : 'Pick a source first') }}</span>
                       <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3)" /></span>
                     </ListboxButton>
                     <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
                       <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-[10px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
                         <ListboxOption v-for="a in targetAgentOptions" :key="a" :value="a" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
                             <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ a }}</span>
                             <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
                           </li>
@@ -94,20 +94,20 @@
                 </label>
                 <Listbox v-model="overlayProviderId">
                   <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
+                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-sm text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
                       <span class="block truncate">{{ overlayProviderLabel || 'Auto-detect (recommended)' }}</span>
                       <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3)" /></span>
                     </ListboxButton>
                     <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
                       <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-[10px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
                         <ListboxOption :value="0" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
                             <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">Auto-detect (recommended)</span>
                             <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
                           </li>
                         </ListboxOption>
                         <ListboxOption v-for="p in overlayProviderOptions" :key="p.id" :value="p.id" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
                             <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ p.label }}</span>
                             <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
                           </li>

@@ -1,104 +1,84 @@
 <template>
   <div class="space-y-6">
     <!-- Header with Create Button -->
-    <div class="flex items-center justify-between">
-      <div>
-        <h3 class="text-lg font-semibold text-text">Site-to-Site Links</h3>
-        <p class="text-sm text-text-secondary">WireGuard tunnels between agents for inter-site routing</p>
+    <div class="if-tools">
+      <div class="if-search" style="flex:1;max-width:none">
+        <h3 class="text-base font-semibold" style="color:var(--fg);margin:0">Site-to-Site Links</h3>
+        <p class="text-sm" style="color:var(--fg-3);margin:2px 0 0">WireGuard tunnels between agents for inter-site routing</p>
       </div>
-      <button @click="showWizard = true"
-        class="inline-flex items-center px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors shadow-sm">
-        <PlusIcon class="h-4 w-4 mr-2" />
+      <button @click="showWizard = true" class="btn btn-primary btn-sm">
+        <PlusIcon class="h-4 w-4" />
         New Link
       </button>
     </div>
 
     <!-- Empty State -->
-    <div v-if="!loading && links.length === 0" class="text-center py-12 card rounded-xl">
-      <LinkIcon class="h-12 w-12 text-text-tertiary mx-auto mb-3" />
-      <h4 class="text-base font-semibold text-text mb-1">No site-to-site links</h4>
-      <p class="text-sm text-text-secondary mb-4">Connect two agents with an encrypted tunnel in seconds.</p>
-      <button @click="showWizard = true"
-        class="inline-flex items-center px-3 py-1.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
-        <PlusIcon class="h-4 w-4 mr-1.5" />
-        Create First Link
-      </button>
+    <div v-if="!loading && links.length === 0" class="panel">
+      <div class="empty">
+        <div class="ic"><LinkIcon /></div>
+        <h3>No site-to-site links</h3>
+        <p>Connect two agents with an encrypted tunnel in seconds.</p>
+        <button @click="showWizard = true" class="btn btn-primary btn-sm">
+          <PlusIcon class="h-4 w-4" />
+          Create First Link
+        </button>
+      </div>
     </div>
 
     <!-- Links Cards -->
     <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div v-for="link in links" :key="link.id" class="card rounded-xl shadow-sm hover:shadow-md transition-shadow">
-        <div class="p-5">
-          <!-- Link Header -->
-          <div class="flex items-center justify-between mb-4">
-            <div class="flex items-center space-x-2">
-              <LinkIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
-              <span class="text-sm font-semibold text-text">{{ link.link_name }}</span>
-            </div>
-            <div class="flex items-center space-x-2">
-              <span :class="[
-                'inline-flex items-center space-x-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
-                link.status === 'connected' ? 'bg-success-50 text-success-700 dark:bg-success-900/20 dark:text-success-300' :
-                link.status === 'deploying' ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' :
-                link.status === 'error' ? 'bg-error-50 text-error-700 dark:bg-error-900/20 dark:text-error-300' :
-                'bg-surface-tertiary text-text-secondary'
-              ]">
-                <span :class="[
-                  'w-1.5 h-1.5 rounded-full',
-                  link.status === 'connected' ? 'bg-success-500 animate-pulse' :
-                  link.status === 'deploying' ? 'bg-primary-500 animate-pulse' :
-                  link.status === 'error' ? 'bg-error-500' : 'bg-text-tertiary'
-                ]"></span>
-                <span>{{ link.status }}</span>
-              </span>
-              <AppTooltip text="Edit link">
-                <button @click="openEdit(link)"
-                  class="inline-flex items-center text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 transition-colors p-1">
-                  <PencilIcon class="h-4 w-4" />
-                </button>
-              </AppTooltip>
-              <AppTooltip text="Delete link">
-                <button @click="confirmDelete(link)"
-                  class="inline-flex items-center text-error-500 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 transition-colors p-1">
-                  <TrashIcon class="h-4 w-4" />
-                </button>
-              </AppTooltip>
-            </div>
+      <div v-for="link in links" :key="link.id" class="panel" style="margin:0">
+        <!-- Link Header -->
+        <div class="ph">
+          <span class="hl"><span class="gi"><LinkIcon /></span> {{ link.link_name }}</span>
+          <div class="flex items-center" style="gap:8px">
+            <span :class="[
+              'pill',
+              link.status === 'connected' ? 'on' :
+              link.status === 'deploying' ? 'warn' :
+              link.status === 'error' ? 'err' : 'off'
+            ]">
+              <span class="pdot"></span>
+              <span>{{ link.status }}</span>
+            </span>
+            <AppTooltip text="Edit link">
+              <button @click="openEdit(link)" class="btn btn-ghost btn-sm" style="padding:6px">
+                <PencilIcon class="h-4 w-4" />
+              </button>
+            </AppTooltip>
+            <AppTooltip text="Delete link">
+              <button @click="confirmDelete(link)" class="btn btn-ghost btn-sm" style="padding:6px;color:var(--danger-fg)">
+                <TrashIcon class="h-4 w-4" />
+              </button>
+            </AppTooltip>
           </div>
+        </div>
 
+        <div class="pb">
           <!-- Visual Diagram -->
           <div class="flex items-center justify-between">
             <div class="text-center flex-1">
-              <ServerIcon class="h-6 w-6 text-text-secondary mx-auto mb-1" />
-              <p class="text-xs font-semibold text-text">{{ link.site_a_hostname }}</p>
-              <p class="text-xs text-text-tertiary font-mono">{{ link.site_a_subnet }}</p>
-              <span v-if="(link.server_side ?? 'a') === 'a'"
-                class="mt-0.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">
-                Server
-              </span>
-              <span v-else class="mt-0.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium bg-surface-tertiary text-text-tertiary">
-                Client
-              </span>
+              <ServerIcon class="h-6 w-6 mx-auto mb-1" style="color:var(--fg-3)" />
+              <p class="text-xs font-semibold" style="color:var(--fg)">{{ link.site_a_hostname }}</p>
+              <p class="ip" style="font-size:11px">{{ link.site_a_subnet }}</p>
+              <span v-if="(link.server_side ?? 'a') === 'a'" class="rb server" style="margin-top:2px">Server</span>
+              <span v-else class="rb clients" style="margin-top:2px">Client</span>
             </div>
             <div class="px-3">
-              <ArrowsRightLeftIcon class="h-5 w-5 text-primary-500" />
+              <ArrowsRightLeftIcon class="h-5 w-5" style="color:var(--teal)" />
             </div>
             <div class="text-center flex-1">
-              <ServerIcon class="h-6 w-6 text-text-secondary mx-auto mb-1" />
-              <p class="text-xs font-semibold text-text">{{ link.site_b_hostname }}</p>
-              <p class="text-xs text-text-tertiary font-mono">{{ link.site_b_subnet }}</p>
-              <span v-if="(link.server_side ?? 'a') === 'b'"
-                class="mt-0.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">
-                Server
-              </span>
-              <span v-else class="mt-0.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium bg-surface-tertiary text-text-tertiary">
-                Client
-              </span>
+              <ServerIcon class="h-6 w-6 mx-auto mb-1" style="color:var(--fg-3)" />
+              <p class="text-xs font-semibold" style="color:var(--fg)">{{ link.site_b_hostname }}</p>
+              <p class="ip" style="font-size:11px">{{ link.site_b_subnet }}</p>
+              <span v-if="(link.server_side ?? 'a') === 'b'" class="rb server" style="margin-top:2px">Server</span>
+              <span v-else class="rb clients" style="margin-top:2px">Client</span>
             </div>
           </div>
 
           <!-- Error -->
-          <div v-if="link.error_message" class="mt-3 p-2 bg-error-50 dark:bg-error-900/10 rounded text-xs text-error-600 dark:text-error-400">
+          <div v-if="link.error_message" class="mt-3 p-2 rounded text-xs"
+            style="background:rgba(238,66,61,.1);color:var(--danger-fg)">
             {{ link.error_message }}
           </div>
         </div>
@@ -116,91 +96,79 @@
     <div v-if="showEditModal" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-screen items-center justify-center p-4">
         <div class="fixed inset-0 bg-overlay" @click="closeEdit"></div>
-        <div class="relative card rounded-xl shadow-xl w-full max-w-4xl">
+        <div class="relative panel shadow-xl w-full max-w-4xl" style="margin:0">
           <!-- Modal Header -->
-          <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <PencilIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-              </div>
-              <div>
-                <h3 class="text-lg font-semibold text-text">Edit Link</h3>
-                <p class="text-xs text-text-secondary">Update tunnel addresses, LAN routes and tunnel role</p>
-              </div>
-            </div>
-            <button @click="closeEdit" class="text-text-secondary hover:text-text transition-colors">
+          <div class="ph">
+            <span class="hl"><span class="gi"><PencilIcon /></span> Edit Link</span>
+            <button @click="closeEdit" class="btn btn-ghost btn-sm" style="padding:6px">
               <XMarkIcon class="h-5 w-5" />
             </button>
           </div>
 
           <!-- Modal Body -->
-          <div class="p-6 space-y-5">
+          <div class="pb space-y-5">
+            <p class="hint" style="margin-top:0">Update tunnel addresses, LAN routes and tunnel role</p>
             <!-- Link Name -->
-            <div>
-              <label class="block text-sm font-medium text-text mb-1">Link Name</label>
-              <input v-model="editForm.link_name" type="text" placeholder="e.g. HQ-to-Branch"
-                class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 focus:border-primary-500" />
+            <div class="field">
+              <label>Link Name</label>
+              <input v-model="editForm.link_name" type="text" placeholder="e.g. HQ-to-Branch" />
             </div>
 
             <!-- Read-only Agent IDs -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-medium text-text-secondary mb-1">Site A Agent (read-only)</label>
-                <div class="px-3 py-2 bg-surface-secondary border border-border rounded-lg text-text-secondary text-sm font-mono select-all">
+              <div class="field">
+                <label>Site A Agent (read-only)</label>
+                <div class="ip select-all" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px">
                   {{ editTarget?.site_a_agent_id }}
                 </div>
               </div>
-              <div>
-                <label class="block text-xs font-medium text-text-secondary mb-1">Site B Agent (read-only)</label>
-                <div class="px-3 py-2 bg-surface-secondary border border-border rounded-lg text-text-secondary text-sm font-mono select-all">
+              <div class="field">
+                <label>Site B Agent (read-only)</label>
+                <div class="ip select-all" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px">
                   {{ editTarget?.site_b_agent_id }}
                 </div>
               </div>
             </div>
 
             <!-- Server/Client Selector -->
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">Tunnel Role</label>
-              <p class="text-xs text-text-secondary mb-3">
+            <div class="field">
+              <label>Tunnel Role</label>
+              <p class="hint" style="margin-top:0;margin-bottom:10px">
                 The server side listens; the client side dials out.
               </p>
               <div class="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   @click="editForm.server_side = 'a'"
-                  :class="[
-                    'flex flex-col items-center p-3 rounded-lg border-2 transition-colors text-left',
-                    editForm.server_side === 'a'
-                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                      : 'border-border bg-surface hover:bg-surface-tertiary'
-                  ]"
+                  class="flex flex-col items-start p-3 text-left"
+                  :style="editForm.server_side === 'a'
+                    ? 'border:2px solid var(--teal);background:rgba(0,205,171,.08);border-radius:12px;cursor:pointer'
+                    : 'border:2px solid var(--line-2);background:var(--surface-2);border-radius:12px;cursor:pointer'"
                 >
                   <div class="flex items-center space-x-2 mb-1">
-                    <ArrowDownTrayIcon :class="['h-4 w-4', editForm.server_side === 'a' ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary']" />
-                    <span :class="['text-sm font-semibold', editForm.server_side === 'a' ? 'text-primary-700 dark:text-primary-300' : 'text-text']">
+                    <ArrowDownTrayIcon class="h-4 w-4" :style="{ color: editForm.server_side === 'a' ? 'var(--teal)' : 'var(--fg-3)' }" />
+                    <span class="text-sm font-semibold" :style="{ color: editForm.server_side === 'a' ? 'var(--teal)' : 'var(--fg)' }">
                       Site A — Server
                     </span>
                   </div>
-                  <p class="text-xs text-text-secondary">{{ editTarget?.site_a_hostname || 'Site A' }} listens</p>
+                  <p class="text-xs" style="color:var(--fg-3)">{{ editTarget?.site_a_hostname || 'Site A' }} listens</p>
                 </button>
 
                 <button
                   type="button"
                   @click="editForm.server_side = 'b'"
-                  :class="[
-                    'flex flex-col items-center p-3 rounded-lg border-2 transition-colors text-left',
-                    editForm.server_side === 'b'
-                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                      : 'border-border bg-surface hover:bg-surface-tertiary'
-                  ]"
+                  class="flex flex-col items-start p-3 text-left"
+                  :style="editForm.server_side === 'b'
+                    ? 'border:2px solid var(--teal);background:rgba(0,205,171,.08);border-radius:12px;cursor:pointer'
+                    : 'border:2px solid var(--line-2);background:var(--surface-2);border-radius:12px;cursor:pointer'"
                 >
                   <div class="flex items-center space-x-2 mb-1">
-                    <ArrowDownTrayIcon :class="['h-4 w-4', editForm.server_side === 'b' ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary']" />
-                    <span :class="['text-sm font-semibold', editForm.server_side === 'b' ? 'text-primary-700 dark:text-primary-300' : 'text-text']">
+                    <ArrowDownTrayIcon class="h-4 w-4" :style="{ color: editForm.server_side === 'b' ? 'var(--teal)' : 'var(--fg-3)' }" />
+                    <span class="text-sm font-semibold" :style="{ color: editForm.server_side === 'b' ? 'var(--teal)' : 'var(--fg)' }">
                       Site B — Server
                     </span>
                   </div>
-                  <p class="text-xs text-text-secondary">{{ editTarget?.site_b_hostname || 'Site B' }} listens</p>
+                  <p class="text-xs" style="color:var(--fg-3)">{{ editTarget?.site_b_hostname || 'Site B' }} listens</p>
                 </button>
               </div>
             </div>
@@ -208,19 +176,18 @@
             <!-- Network Config per Site -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
               <!-- Site A -->
-              <div class="p-4 bg-surface-secondary rounded-lg space-y-3">
+              <div class="space-y-3" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:16px">
                 <div class="flex items-center space-x-2">
-                  <h4 class="text-sm font-semibold text-text">
+                  <h4 class="text-sm font-semibold" style="color:var(--fg)">
                     {{ editTarget?.site_a_hostname || 'Site A' }}
                   </h4>
-                  <span v-if="editForm.server_side === 'a'" class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">Server</span>
-                  <span v-else class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-tertiary text-text-secondary">Client</span>
+                  <span v-if="editForm.server_side === 'a'" class="rb server">Server</span>
+                  <span v-else class="rb clients">Client</span>
                 </div>
-                <div>
-                  <label class="block text-xs font-medium text-text-secondary mb-1">Tunnel Address (CIDR)</label>
-                  <input v-model="editForm.site_a.tunnel_address" type="text" placeholder="10.100.50.254/24"
-                    class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
-                  <p class="mt-1 text-xs text-text-tertiary">
+                <div class="field">
+                  <label>Tunnel Address (CIDR)</label>
+                  <input v-model="editForm.site_a.tunnel_address" type="text" placeholder="10.100.50.254/24" />
+                  <p class="hint">
                     This gateway's IP within the shared tunnel network. Both sides must share the same prefix.
                   </p>
                 </div>
@@ -234,19 +201,18 @@
               </div>
 
               <!-- Site B -->
-              <div class="p-4 bg-surface-secondary rounded-lg space-y-3">
+              <div class="space-y-3" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:16px">
                 <div class="flex items-center space-x-2">
-                  <h4 class="text-sm font-semibold text-text">
+                  <h4 class="text-sm font-semibold" style="color:var(--fg)">
                     {{ editTarget?.site_b_hostname || 'Site B' }}
                   </h4>
-                  <span v-if="editForm.server_side === 'b'" class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">Server</span>
-                  <span v-else class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-tertiary text-text-secondary">Client</span>
+                  <span v-if="editForm.server_side === 'b'" class="rb server">Server</span>
+                  <span v-else class="rb clients">Client</span>
                 </div>
-                <div>
-                  <label class="block text-xs font-medium text-text-secondary mb-1">Tunnel Address (CIDR)</label>
-                  <input v-model="editForm.site_b.tunnel_address" type="text" placeholder="10.100.50.253/24"
-                    class="w-full px-3 py-1.5 bg-surface border border-border rounded text-text text-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
-                  <p class="mt-1 text-xs text-text-tertiary">
+                <div class="field">
+                  <label>Tunnel Address (CIDR)</label>
+                  <input v-model="editForm.site_b.tunnel_address" type="text" placeholder="10.100.50.253/24" />
+                  <p class="hint">
                     Must be in the same network as Site A's tunnel address.
                   </p>
                 </div>
@@ -261,42 +227,37 @@
             </div>
 
             <!-- Tunnel address validation error -->
-            <div v-if="editTunnelAddressError" class="p-3 bg-error-50 dark:bg-error-900/10 border border-error-200 dark:border-error-800 rounded-lg">
-              <p class="text-sm text-error-700 dark:text-error-300">{{ editTunnelAddressError }}</p>
+            <div v-if="editTunnelAddressError" class="p-3 rounded-lg"
+              style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)">
+              <p class="text-sm" style="color:var(--danger-fg)">{{ editTunnelAddressError }}</p>
             </div>
 
             <!-- Advanced Options -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-medium text-text-secondary mb-1">Persistent Keepalive (seconds)</label>
+              <div class="field">
+                <label>Persistent Keepalive (seconds)</label>
                 <NumberInput v-model="editForm.persistent_keepalive" :min="0" :max="65535" input-class="w-full" />
               </div>
-              <div>
-                <label class="block text-xs font-medium text-text-secondary mb-1">MTU</label>
+              <div class="field">
+                <label>MTU</label>
                 <NumberInput v-model="editForm.mtu" :min="576" :max="9000" input-class="w-full" />
               </div>
             </div>
 
             <!-- Save Error -->
-            <div v-if="editError" class="p-3 bg-error-50 dark:bg-error-900/10 border border-error-200 dark:border-error-800 rounded-lg">
-              <p class="text-sm text-error-700 dark:text-error-300">{{ editError }}</p>
+            <div v-if="editError" class="p-3 rounded-lg"
+              style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)">
+              <p class="text-sm" style="color:var(--danger-fg)">{{ editError }}</p>
             </div>
           </div>
 
           <!-- Modal Footer -->
-          <div class="px-6 py-4 border-t border-border flex items-center justify-end space-x-3">
-            <button @click="closeEdit"
-              class="px-4 py-2 border border-border rounded-lg text-text text-sm hover:bg-surface-tertiary transition-colors">
+          <div class="flex items-center justify-end space-x-3" style="padding:14px 18px;border-top:1px solid var(--line)">
+            <button @click="closeEdit" class="btn btn-ghost btn-sm">
               Cancel
             </button>
-            <button @click="saveEdit" :disabled="editSaving || !editFormValid"
-              :class="[
-                'inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors',
-                editSaving || !editFormValid
-                  ? 'bg-surface-tertiary text-text-tertiary cursor-not-allowed'
-                  : 'bg-primary-600 text-white hover:bg-primary-700'
-              ]">
-              <ArrowPathIcon v-if="editSaving" class="h-4 w-4 mr-2 animate-spin" />
+            <button @click="saveEdit" :disabled="editSaving || !editFormValid" class="btn btn-primary btn-sm">
+              <ArrowPathIcon v-if="editSaving" class="h-4 w-4 animate-spin" />
               {{ editSaving ? 'Saving...' : 'Save Changes' }}
             </button>
           </div>

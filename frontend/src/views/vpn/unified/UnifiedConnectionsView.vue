@@ -13,15 +13,12 @@
             <button
               v-if="activeTab === 'connect'"
               @click="connectTabRef?.openCreateTokenModal()"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+              class="btn btn-primary btn-sm"
             >
-              <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              <PlusIcon class="h-4 w-4" aria-hidden="true" />
               Create Enrollment Token
             </button>
-            <div class="flex items-center space-x-2 text-sm text-text-secondary">
-              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
-              <span>Live</span>
-            </div>
+            <span class="dx-live"><span class="pdot"></span> Live</span>
           </div>
         </div>
       </div>
@@ -29,100 +26,59 @@
 
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Tab Navigation -->
-      <div class="border-b border-border mb-6">
-        <nav class="-mb-px flex space-x-8" aria-label="Tabs">
-          <button
-            @click="activeTab = 'connections'"
-            :class="[
-              activeTab === 'connections'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            All Connections
-            <span :class="[
-              activeTab === 'connections'
-                ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'
-                : 'bg-surface-tertiary text-text',
-              'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
-            ]">
-              {{ totalItems }}
-            </span>
-          </button>
-          <button
-            @click="activeTab = 'connect'"
-            :class="[
-              activeTab === 'connect'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Connect Clients
-            <span v-if="connectClientsCount > 0" :class="[
-              activeTab === 'connect'
-                ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'
-                : 'bg-surface-tertiary text-text',
-              'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
-            ]">
-              {{ connectClientsCount }}
-            </span>
-          </button>
-          <button
-            @click="activeTab = 'templates'"
-            :class="[
-              activeTab === 'templates'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Templates
-            <span v-if="totalTemplates > 0" class="ml-2 rounded-full bg-primary-100 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400">{{ totalTemplates }}</span>
-          </button>
-          <button
-            @click="activeTab = 'site-to-site'"
-            :class="[
-              activeTab === 'site-to-site'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Site-to-Site
-            <span v-if="s2sLinkCount > 0" :class="[
-              activeTab === 'site-to-site'
-                ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'
-                : 'bg-surface-tertiary text-text',
-              'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
-            ]">
-              {{ s2sLinkCount }}
-            </span>
-          </button>
-          <button
-            @click="activeTab = 'gap-analyzer'"
-            :class="[
-              activeTab === 'gap-analyzer'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Gap Analyzer
-          </button>
-          <button
-            @click="activeTab = 'migration-jobs'"
-            :class="[
-              activeTab === 'migration-jobs'
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-            ]"
-          >
-            Migration Jobs
-          </button>
-        </nav>
+      <div class="tabs">
+        <button
+          @click="activeTab = 'connections'"
+          class="tab inline-flex items-center gap-2"
+          :class="activeTab === 'connections' ? 'active' : ''"
+        >
+          <RectangleStackIcon style="width:15px;height:15px" aria-hidden="true" />
+          All Connections
+          <span class="c">{{ totalItems }}</span>
+        </button>
+        <button
+          @click="activeTab = 'connect'"
+          class="tab inline-flex items-center gap-2"
+          :class="activeTab === 'connect' ? 'active' : ''"
+        >
+          <LinkIcon style="width:15px;height:15px" aria-hidden="true" />
+          Connect Clients
+          <span v-if="connectClientsCount > 0" class="c">{{ connectClientsCount }}</span>
+        </button>
+        <button
+          @click="activeTab = 'templates'"
+          class="tab inline-flex items-center gap-2"
+          :class="activeTab === 'templates' ? 'active' : ''"
+        >
+          <DocumentDuplicateIcon style="width:15px;height:15px" aria-hidden="true" />
+          Templates
+          <span v-if="totalTemplates > 0" class="c">{{ totalTemplates }}</span>
+        </button>
+        <button
+          @click="activeTab = 'site-to-site'"
+          class="tab inline-flex items-center gap-2"
+          :class="activeTab === 'site-to-site' ? 'active' : ''"
+        >
+          <ArrowsRightLeftIcon style="width:15px;height:15px" aria-hidden="true" />
+          Site-to-Site
+          <span v-if="s2sLinkCount > 0" class="c">{{ s2sLinkCount }}</span>
+        </button>
+        <button
+          @click="activeTab = 'gap-analyzer'"
+          class="tab inline-flex items-center gap-2"
+          :class="activeTab === 'gap-analyzer' ? 'active' : ''"
+        >
+          <ScaleIcon style="width:15px;height:15px" aria-hidden="true" />
+          Gap Analyzer
+        </button>
+        <button
+          @click="activeTab = 'migration-jobs'"
+          class="tab inline-flex items-center gap-2"
+          :class="activeTab === 'migration-jobs' ? 'active' : ''"
+        >
+          <ArrowPathRoundedSquareIcon style="width:15px;height:15px" aria-hidden="true" />
+          Migration Jobs
+        </button>
       </div>
 
       <!-- Gap Analyzer Tab Content -->
@@ -137,197 +93,132 @@
 
       <!-- Connections Tab Content -->
       <div v-show="activeTab === 'connections'">
-        <!-- Stats Overview Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
+        <!-- KPI STRIP -->
+        <div class="if-kpis" style="grid-template-columns:repeat(6,1fr)">
           <!-- Total Connections -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Connections</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalItems }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Total Connections</span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <UsersIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
-              <p class="text-xs text-text-secondary truncate">All VPN connections</p>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">{{ totalItems }}</div>
+            <div class="d">All VPN connections</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
           </div>
 
           <!-- Connected -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected</p>
-                  <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ connectedCount }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Connected</span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <CheckCircleIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
-              <p class="text-xs text-text-secondary truncate">Currently active</p>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v" style="color:var(--teal)">{{ connectedCount }}</div>
+            <div class="d">Currently active</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
           </div>
 
           <!-- Disconnected -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Disconnected</p>
-                  <p class="mt-3 text-4xl font-bold text-text-secondary tabular-nums leading-tight">{{ totalItems - connectedCount }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-surface-tertiary rounded-lg">
-                    <XCircleIcon class="h-7 w-7 text-text-secondary" />
-                  </div>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Disconnected</span>
+              <div class="mk" style="background:rgba(120,130,140,.14)">
+                <XCircleIcon style="width:20px;height:20px;color:var(--fg-4)" />
               </div>
-              <p class="text-xs text-text-secondary truncate">Currently inactive</p>
             </div>
-            <div class="h-1 bg-text-tertiary"></div>
+            <div class="v">{{ totalItems - connectedCount }}</div>
+            <div class="d">Currently inactive</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--fg-4),transparent)"></div>
           </div>
 
-          <!-- WireGuard Connections -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">WireGuard</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ wireguardCount }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                    <!-- WireGuard Official Logo -->
-                    <svg class="h-7 w-7 fill-proto-wireguard" viewBox="0 0 24 24" >
-                      <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
-                    </svg>
-                  </div>
-                </div>
+          <!-- WireGuard -->
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">WireGuard</span>
+              <div class="mk" style="background:rgba(136,23,26,.14)">
+                <ProtocolLogo protocol="wireguard" size="md" />
               </div>
-              <p class="text-xs text-text-secondary truncate">WireGuard peers</p>
             </div>
-            <div class="h-1 bg-error-500"></div>
+            <div class="v">{{ wireguardCount }}</div>
+            <div class="d">WireGuard peers</div>
+            <div class="accent" style="background:linear-gradient(90deg,#88171A,transparent)"></div>
           </div>
 
-          <!-- OpenVPN Connections -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">OpenVPN</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ openvpnCount }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                    <!-- OpenVPN Official Logo -->
-                    <svg class="h-7 w-7 fill-proto-openvpn" viewBox="0 0 24 24" >
-                      <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                    </svg>
-                  </div>
-                </div>
+          <!-- OpenVPN -->
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">OpenVPN</span>
+              <div class="mk" style="background:rgba(234,126,32,.14)">
+                <ProtocolLogo protocol="openvpn" size="md" />
               </div>
-              <p class="text-xs text-text-secondary truncate">OpenVPN clients</p>
             </div>
-            <div class="h-1 bg-warning-500"></div>
+            <div class="v">{{ openvpnCount }}</div>
+            <div class="d">OpenVPN clients</div>
+            <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
           </div>
 
-          <!-- IPSec Connections -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">IPSec</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ ipsecCount }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                    <!-- Official strongSwan Swan Logo -->
-                    <svg class="h-7 w-7 fill-proto-ipsec" viewBox="0 0 80 50" >
-                      <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
-                    </svg>
-                  </div>
-                </div>
+          <!-- IPSec -->
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">IPSec</span>
+              <div class="mk" style="background:rgba(37,99,235,.14)">
+                <ProtocolLogo protocol="ipsec" size="md" />
               </div>
-              <p class="text-xs text-text-secondary truncate">IPSec/IKEv2 connections</p>
             </div>
-            <div class="h-1 bg-info-500"></div>
+            <div class="v">{{ ipsecCount }}</div>
+            <div class="d">IPSec/IKEv2 connections</div>
+            <div class="accent" style="background:linear-gradient(90deg,#2563EB,transparent)"></div>
           </div>
         </div>
 
-        <!-- View Toggle and Filter Bar -->
-        <div class="flex items-center justify-between mb-6">
-          <div class="flex items-center space-x-2 flex-wrap gap-2">
-            <!-- View Toggle -->
-            <nav class="flex space-x-1" aria-label="View toggle">
-              <AppTooltip text="Table View">
+        <!-- TOOLBAR -->
+        <div class="if-tools">
+          <!-- View Toggle -->
+          <div class="if-vtog">
+            <AppTooltip text="Table View">
               <button
                 @click="viewMode = 'table'"
-                :class="[
-                  viewMode === 'table'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-               
+                :class="viewMode === 'table' ? 'on' : ''"
               >
-                <TableCellsIcon class="h-5 w-5" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></svg>
               </button>
-              </AppTooltip>
-              <AppTooltip text="Card View">
+            </AppTooltip>
+            <AppTooltip text="Card View">
               <button
                 @click="viewMode = 'cards'"
-                :class="[
-                  viewMode === 'cards'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-               
+                :class="viewMode === 'cards' ? 'on' : ''"
               >
-                <Squares2X2Icon class="h-5 w-5" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
               </button>
-              </AppTooltip>
-              <AppTooltip text="Geo View">
+            </AppTooltip>
+            <AppTooltip text="Geo View">
               <button
                 @click="viewMode = 'geo'"
-                :class="[
-                  viewMode === 'geo'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-               
+                :class="viewMode === 'geo' ? 'on' : ''"
               >
-                <GlobeAltIcon class="h-5 w-5" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 4 5.5 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.5-4-9s1.5-6.5 4-9z"/></svg>
               </button>
-              </AppTooltip>
-            </nav>
+            </AppTooltip>
+          </div>
 
-            <!-- Search -->
-            <div class="relative">
-              <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
-              <input
-                type="text"
-                v-model="filters.search"
-                placeholder="Search connections..."
-                class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
-              />
-            </div>
+          <!-- Search -->
+          <div class="if-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+            <input
+              type="text"
+              v-model="filters.search"
+              placeholder="Search connections..."
+            />
+          </div>
 
             <!-- Protocol Filter -->
             <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+              <MenuButton class="if-sel">
                 {{ protocolLabel }}
-                <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+                <ChevronDownIcon aria-hidden="true" />
               </MenuButton>
               <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                 <MenuItems class="absolute left-0 z-10 mt-2 w-48 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
@@ -363,9 +254,9 @@
 
             <!-- Interface Filter -->
             <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+              <MenuButton class="if-sel">
                 {{ interfaceLabel }}
-                <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+                <ChevronDownIcon aria-hidden="true" />
               </MenuButton>
               <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                 <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg max-h-64 overflow-y-auto">
@@ -389,9 +280,9 @@
 
             <!-- Status Filter -->
             <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+              <MenuButton class="if-sel">
                 {{ statusLabel }}
-                <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+                <ChevronDownIcon aria-hidden="true" />
               </MenuButton>
               <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                 <MenuItems class="absolute left-0 z-10 mt-2 w-48 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
@@ -418,15 +309,14 @@
                 </MenuItems>
               </transition>
             </Menu>
-          </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2" style="margin-left:auto">
             <!-- Add Connection Dropdown -->
             <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex items-center px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors">
-                <PlusIcon class="h-4 w-4 mr-2" />
+              <MenuButton class="btn btn-primary btn-sm">
+                <PlusIcon class="h-4 w-4" />
                 Add Connection
-                <ChevronDownIcon class="h-4 w-4 ml-2" />
+                <ChevronDownIcon class="h-4 w-4" />
               </MenuButton>
               <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                 <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
@@ -476,9 +366,9 @@
             <button
               @click="fetchConnections"
               :disabled="loading"
-              class="inline-flex items-center px-3 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
+              class="btn btn-ghost btn-sm"
             >
-              <ArrowPathIcon :class="['h-4 w-4 mr-2', loading && 'animate-spin']" />
+              <ArrowPathIcon :class="['h-4 w-4', loading && 'animate-spin']" />
               Refresh
             </button>
           </div>
@@ -512,38 +402,36 @@
 
         <!-- Table View -->
         <div v-else-if="viewMode === 'table' && sortedConnections.length > 0" class="pb-12">
-          <div class="card rounded-xl shadow-sm">
-            <div class="p-6 border-b border-border">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h3 class="text-lg font-semibold text-text">VPN Connections</h3>
-                  <p class="mt-1 text-sm text-text-secondary">{{ sortedConnections.length }} connection(s) total</p>
-                </div>
+          <div class="if-table panel" style="margin:18px 0 0">
+            <div class="ph">
+              <span class="hl"><span class="gi"><UsersIcon /></span> Connections</span>
+              <div class="flex items-center" style="gap:12px">
+                <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ sortedConnections.length }} total</span>
                 <!-- Pagination Controls -->
-                <div class="flex items-center space-x-1">
-                  <button
-                    @click="currentPage = Math.max(1, currentPage - 1)"
-                    :disabled="currentPage === 1"
-                    class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                  >
-                    <ChevronLeftIcon class="h-5 w-5" />
-                  </button>
-                  <span class="text-sm text-text-secondary px-2">
-                    {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, sortedConnections.length) }} of {{ sortedConnections.length }}
-                  </span>
-                  <button
-                    @click="currentPage = Math.min(totalPages, currentPage + 1)"
-                    :disabled="currentPage === totalPages"
-                    class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                  >
-                    <ChevronRightIcon class="h-5 w-5" />
-                  </button>
-                </div>
+                <button
+                  @click="currentPage = Math.max(1, currentPage - 1)"
+                  :disabled="currentPage === 1"
+                  class="btn btn-ghost btn-sm"
+                  :class="{ 'opacity-40 cursor-not-allowed': currentPage === 1 }"
+                >
+                  <ChevronLeftIcon class="h-4 w-4" />
+                </button>
+                <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+                  {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, sortedConnections.length) }} of {{ sortedConnections.length }}
+                </span>
+                <button
+                  @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                  :disabled="currentPage === totalPages"
+                  class="btn btn-ghost btn-sm"
+                  :class="{ 'opacity-40 cursor-not-allowed': currentPage === totalPages }"
+                >
+                  <ChevronRightIcon class="h-4 w-4" />
+                </button>
               </div>
             </div>
             <!-- Bulk Action Bar -->
-            <div v-if="selectedConnections.length > 0" class="mb-4 p-3 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg flex items-center justify-between">
-              <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
+            <div v-if="selectedConnections.length > 0" class="p-3 flex items-center justify-between" style="background:rgba(0,205,171,.08);border-bottom:1px solid var(--line)">
+              <span class="text-sm font-medium" style="color:var(--teal)">
                 {{ selectedConnections.length }} connection{{ selectedConnections.length !== 1 ? 's' : '' }} selected
               </span>
               <div class="flex items-center space-x-2">
@@ -558,95 +446,91 @@
             </div>
 
             <div class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-border">
-                <thead class="bg-surface-secondary">
+              <table class="tbl">
+                <thead>
                   <tr>
-                    <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
-                      <input type="checkbox" :checked="allConnectionsSelected" @change="toggleSelectAll" class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
+                    <th style="width:30px">
+                      <input type="checkbox" :checked="allConnectionsSelected" @change="toggleSelectAll" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
                     </th>
-                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortBy('connection_name')" class="group inline-flex items-center">
+                    <th>
+                      <button @click="sortBy('connection_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Connection Name
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                        <span class="ml-1 flex-none">
                           <ChevronDownIcon v-if="sortColumn === 'connection_name' && sortOrder === 'desc'" class="h-4 w-4" />
                           <ChevronUpIcon v-else-if="sortColumn === 'connection_name' && sortOrder === 'asc'" class="h-4 w-4" />
                           <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortBy('protocol')" class="group inline-flex items-center">
+                    <th>
+                      <button @click="sortBy('protocol')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Protocol
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                        <span class="ml-1 flex-none">
                           <ChevronDownIcon v-if="sortColumn === 'protocol' && sortOrder === 'desc'" class="h-4 w-4" />
                           <ChevronUpIcon v-else-if="sortColumn === 'protocol' && sortOrder === 'asc'" class="h-4 w-4" />
                           <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortBy('interface_name')" class="group inline-flex items-center">
+                    <th>
+                      <button @click="sortBy('interface_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Interface
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                        <span class="ml-1 flex-none">
                           <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-4 w-4" />
                           <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-4 w-4" />
                           <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Endpoint</th>
-                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortBy('is_connected')" class="group inline-flex items-center">
+                    <th>Endpoint</th>
+                    <th>
+                      <button @click="sortBy('is_connected')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                         Status
-                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                        <span class="ml-1 flex-none">
                           <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-4 w-4" />
                           <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-4 w-4" />
                           <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+                    <th style="text-align:right">Actions</th>
                   </tr>
                 </thead>
                 <tbody class="bg-surface divide-y divide-border">
                   <tr v-for="conn in paginatedConnections" :key="`${conn.protocol}-${conn.id}`" class="hover:bg-surface-secondary transition-colors" :class="isConnectionSelected(conn) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
-                    <td class="relative px-7 sm:w-12 sm:px-6">
-                      <input type="checkbox" :checked="isConnectionSelected(conn)" @change="toggleConnectionSelection(conn)" class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
+                    <td style="width:30px">
+                      <input type="checkbox" :checked="isConnectionSelected(conn)" @change="toggleConnectionSelection(conn)" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
                     </td>
-                    <td class="px-6 py-3">
+                    <td>
                       <div class="flex items-center space-x-3">
                         <PeerAvatar :peer-type="getConnectionType(conn)" size="md" />
                         <div class="min-w-0">
                           <div class="text-sm font-medium text-text truncate">{{ conn.connection_name }}</div>
-                          <div class="text-[11px] text-text-secondary font-mono">
+                          <div class="ip" style="font-size:11px">
                             {{ conn.identifier ? truncateKey(conn.identifier) : conn.certificate_cn || '-' }}
                           </div>
-                          <div v-if="extractConnectionIP(conn)" class="text-[11px] text-text-secondary font-mono truncate" :title="extractConnectionIP(conn)">
+                          <div v-if="extractConnectionIP(conn)" class="ip truncate" style="font-size:11px" :title="extractConnectionIP(conn)">
                             {{ truncateIP(extractConnectionIP(conn)) }}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td>
                       <div class="flex items-center" :title="getProtocolDisplayName(conn.protocol, conn.obfuscation_enabled)">
                         <!-- AmneziaWG (when parent interface has obfuscation enabled) -->
-                        <AmneziaWGIcon v-if="conn.protocol === 'wireguard' && conn.obfuscation_enabled" size-class="h-5 w-5" />
-                        <!-- WireGuard Official Logo (brand color: rgb(var(--color-proto-wireguard))) -->
-                        <svg v-else-if="conn.protocol === 'wireguard'" class="h-5 w-5 fill-proto-wireguard" viewBox="0 0 24 24" >
-                          <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
-                        </svg>
-                        <!-- OpenVPN Official Logo (brand color: rgb(var(--color-proto-openvpn))) -->
-                        <svg v-else-if="conn.protocol === 'openvpn'" class="h-5 w-5 fill-proto-openvpn" viewBox="0 0 24 24" >
-                          <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                        </svg>
+                        <ProtocolLogo v-if="conn.protocol === 'wireguard' && conn.obfuscation_enabled" protocol="amneziawg" size="md" />
+                        <!-- WireGuard Official Logo -->
+                        <ProtocolLogo v-else-if="conn.protocol === 'wireguard'" protocol="wireguard" size="md" />
+                        <!-- OpenVPN Official Logo -->
+                        <ProtocolLogo v-else-if="conn.protocol === 'openvpn'" protocol="openvpn" size="md" />
                         <!-- IPSec Icon -->
-                        <StrongSwanIcon v-else class="h-5 w-5 text-proto-ipsec" />
+                        <ProtocolLogo v-else protocol="ipsec" size="md" />
                       </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="text-sm text-text">{{ conn.interface_name }}</div>
+                    <td class="ip">
+                      {{ conn.interface_name }}
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td>
                       <div v-if="conn.endpoint" class="flex items-center space-x-2">
                         <div
                           v-if="geolocationAvailable && getGeoData(conn.endpoint)"
@@ -661,14 +545,15 @@
                             size="md"
                           />
                         </div>
-                        <span class="text-sm text-text-secondary font-mono" :title="conn.endpoint">{{ formatEndpoint(conn.endpoint) }}</span>
+                        <span class="ip" :title="conn.endpoint">{{ formatEndpoint(conn.endpoint) }}</span>
                       </div>
                       <span v-else class="text-sm text-text-tertiary">-</span>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td>
                       <div class="flex flex-col gap-1">
                         <div class="flex items-center gap-1.5">
-                          <span :class="getStatusBadge(conn.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset w-fit">
+                          <span class="pill" :class="conn.is_connected ? 'on' : 'off'">
+                            <span class="pdot"></span>
                             {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
                           </span>
                           <span
@@ -681,7 +566,7 @@
                           <span
                             v-if="conn.mtu_warning"
                             :title="`MTU ${conn.mtu_warning.interface_mtu} exceeds recommended ${conn.mtu_warning.recommended_mtu}. ${conn.mtu_warning.tx_dropped || 0} packets dropped.`"
-                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
+                            class="pill warn cursor-help"
                           >
                             <ExclamationTriangleIcon class="h-3 w-3" />
                             MTU
@@ -692,73 +577,51 @@
                         </div>
                       </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                      <!-- Download/View Config -->
-                      <button
-                        @click="downloadConfig(conn)"
-                        class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
-                        :title="conn.protocol === 'wireguard' ? 'Download Config' : 'View/Download Config'"
-                      >
-                        <ArrowDownTrayIcon class="h-4 w-4" />
-                      </button>
-                      <!-- VPN Exit Routing (if overlay client) -->
-                      <button
-                        v-if="isOverlayConnection(conn)"
-                        @click="openRoutingConfig(conn)"
-                        class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                        title="Configure VPN Exit Routing"
-                      >
-                        <GlobeAltIcon class="h-4 w-4" />
-                      </button>
-                      <!-- Clone / Move -->
-                      <AppTooltip text="Clone / Move to another interface">
-                      <button
-                        @click="openCloneMoveDialog(conn)"
-                        class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
-                       
-                      >
-                        <ArrowsRightLeftIcon class="h-4 w-4" />
-                      </button>
-                      </AppTooltip>
-                      <!-- Edit -->
-                      <AppTooltip text="Edit">
-                      <button
-                        @click="editConnection(conn)"
-                        class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                       
-                      >
-                        <PencilIcon class="h-4 w-4" />
-                      </button>
-                      </AppTooltip>
-                      <!-- Regenerate Certificate (OpenVPN only) -->
-                      <button
-                        v-if="conn.protocol === 'openvpn'"
-                        @click="regenerateCertificate(conn)"
-                        :disabled="regeneratingCert"
-                        class="inline-flex items-center text-proto-ipsec-600 hover:text-proto-ipsec-900-400 dark:hover:text-proto-ipsec-300 transition-colors disabled:opacity-50"
-                        title="Regenerate Certificate"
-                      >
-                        <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': regeneratingCert }" />
-                      </button>
-                      <!-- Disconnect (OpenVPN only when connected) -->
-                      <button
-                        v-if="conn.is_connected && conn.protocol === 'openvpn'"
-                        @click="disconnectConnection(conn)"
-                        class="inline-flex items-center text-warning-600 hover:text-warning-900 dark:text-warning-400 dark:hover:text-warning-300 transition-colors"
-                        title="Disconnect"
-                      >
-                        <XMarkIcon class="h-4 w-4" />
-                      </button>
-                      <!-- Delete -->
-                      <AppTooltip text="Delete">
-                      <button
-                        @click="confirmDelete(conn)"
-                        class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                       
-                      >
-                        <TrashIcon class="h-4 w-4" />
-                      </button>
-                      </AppTooltip>
+                    <td>
+                      <div class="if-acts">
+                        <!-- Download/View Config -->
+                        <AppTooltip :text="conn.protocol === 'wireguard' ? 'Download Config' : 'View/Download Config'">
+                          <button @click="downloadConfig(conn)">
+                            <ArrowDownTrayIcon class="h-5 w-5" />
+                          </button>
+                        </AppTooltip>
+                        <!-- VPN Exit Routing (if overlay client) -->
+                        <AppTooltip v-if="isOverlayConnection(conn)" text="Configure VPN Exit Routing">
+                          <button @click="openRoutingConfig(conn)">
+                            <GlobeAltIcon class="h-5 w-5" />
+                          </button>
+                        </AppTooltip>
+                        <!-- Clone / Move -->
+                        <AppTooltip text="Clone / Move to another interface">
+                          <button @click="openCloneMoveDialog(conn)">
+                            <ArrowsRightLeftIcon class="h-5 w-5" />
+                          </button>
+                        </AppTooltip>
+                        <!-- Edit -->
+                        <AppTooltip text="Edit">
+                          <button @click="editConnection(conn)">
+                            <PencilIcon class="h-5 w-5" />
+                          </button>
+                        </AppTooltip>
+                        <!-- Regenerate Certificate (OpenVPN only) -->
+                        <AppTooltip v-if="conn.protocol === 'openvpn'" text="Regenerate Certificate">
+                          <button @click="regenerateCertificate(conn)" :disabled="regeneratingCert" :class="regeneratingCert ? 'opacity-50' : ''">
+                            <ArrowPathIcon class="h-5 w-5" :class="{ 'animate-spin': regeneratingCert }" />
+                          </button>
+                        </AppTooltip>
+                        <!-- Disconnect (OpenVPN only when connected) -->
+                        <AppTooltip v-if="conn.is_connected && conn.protocol === 'openvpn'" text="Disconnect">
+                          <button @click="disconnectConnection(conn)">
+                            <XMarkIcon class="h-5 w-5" />
+                          </button>
+                        </AppTooltip>
+                        <!-- Delete -->
+                        <AppTooltip text="Delete">
+                          <button class="del" @click="confirmDelete(conn)">
+                            <TrashIcon class="h-5 w-5" />
+                          </button>
+                        </AppTooltip>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -766,196 +629,154 @@
             </div>
 
             <!-- Bottom Pagination Info -->
-            <div v-if="sortedConnections.length > 0" class="px-6 py-4 border-t border-border">
-              <div class="text-sm text-text-secondary">
+            <div v-if="sortedConnections.length > 0" class="flex items-center" style="padding:14px 18px;border-top:1px solid var(--line)">
+              <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
                 Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, sortedConnections.length) }} of {{ sortedConnections.length }} connection(s)
-              </div>
+              </p>
             </div>
           </div>
         </div>
 
         <!-- Card View -->
         <div v-else-if="viewMode === 'cards' && sortedConnections.length > 0" class="pb-12">
-          <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            <li
+          <div class="if-cards">
+            <div
               v-for="conn in paginatedConnections"
               :key="`card-${conn.protocol}-${conn.id}`"
-              class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
+              class="if-card"
             >
-              <div class="flex flex-1 flex-col p-6">
-                <!-- Icon -->
-                <div class="mx-auto flex-shrink-0">
-                  <PeerAvatar :peer-type="getConnectionType(conn)" size="xl" />
+              <div class="flex flex-1 flex-col w-full items-center">
+                <!-- Protocol roundel -->
+                <div class="if-ring" :style="{ background: conn.protocol === 'wireguard' && conn.obfuscation_enabled ? 'rgba(99,102,241,.16)' : conn.protocol === 'wireguard' ? 'rgba(136,23,26,.14)' : conn.protocol === 'openvpn' ? 'rgba(234,126,32,.14)' : 'rgba(37,99,235,.14)' }">
+                  <ProtocolLogo :protocol="conn.protocol === 'wireguard' && conn.obfuscation_enabled ? 'amneziawg' : conn.protocol" size="lg" />
                 </div>
 
                 <!-- Connection Name -->
-                <h3 class="mt-6 text-sm font-semibold text-text">{{ conn.connection_name }}</h3>
+                <div class="nm">{{ conn.connection_name }}</div>
 
-                <dl class="mt-1 flex grow flex-col justify-between">
-                  <!-- Protocol -->
-                  <dt class="sr-only">Protocol</dt>
-                  <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
-                    <span>{{ getProtocolDisplayName(conn.protocol, conn.obfuscation_enabled) }}</span>
-                  </dd>
+                <!-- Interface -->
+                <div class="agent">
+                  <ServerIcon class="h-3 w-3" />
+                  {{ conn.interface_name }}
+                </div>
 
-                  <!-- Interface -->
-                  <dt class="sr-only">Interface</dt>
-                  <dd class="mt-3 text-xs text-text-secondary flex items-center justify-center space-x-1">
-                    <GlobeAltIcon class="h-3 w-3" />
-                    <span>{{ conn.interface_name }}</span>
-                  </dd>
+                <!-- Protocol Tag -->
+                <span class="ptag" :style="{
+                  color: conn.protocol === 'wireguard' && conn.obfuscation_enabled ? '#6366F1' : conn.protocol === 'wireguard' ? '#88171A' : conn.protocol === 'openvpn' ? '#EA7E20' : '#2563EB',
+                  background: conn.protocol === 'wireguard' && conn.obfuscation_enabled ? 'rgba(99,102,241,.16)' : conn.protocol === 'wireguard' ? 'rgba(136,23,26,.14)' : conn.protocol === 'openvpn' ? 'rgba(234,126,32,.14)' : 'rgba(37,99,235,.14)'
+                }">
+                  {{ getProtocolDisplayName(conn.protocol, conn.obfuscation_enabled) }}
+                </span>
 
-                  <!-- Identifier / Public Key -->
-                  <dt class="sr-only">Identifier</dt>
-                  <dd class="mt-3 text-xs text-text-secondary font-mono">
-                    {{ conn.identifier ? truncateKey(conn.identifier) : conn.certificate_cn || '-' }}
-                  </dd>
+                <!-- Status -->
+                <div class="stat">
+                  <span :class="conn.is_connected ? 'a' : ''">{{ conn.is_connected ? 'Connected' : 'Disconnected' }}</span>
+                  <span
+                    v-if="conn.connection_method && getConnectionMethodBadge(conn.connection_method)"
+                    class="c"
+                  >
+                    {{ getConnectionMethodBadge(conn.connection_method).label }}
+                  </span>
+                  <span
+                    v-if="conn.mtu_warning"
+                    :title="`MTU ${conn.mtu_warning.interface_mtu} > recommended ${conn.mtu_warning.recommended_mtu}`"
+                    class="pill warn cursor-help"
+                  >
+                    <ExclamationTriangleIcon class="h-3 w-3" />
+                    MTU
+                  </span>
+                </div>
 
-                  <!-- Status -->
-                  <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
-                    <span :class="getStatusBadge(conn.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                      {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
-                    </span>
-                    <span
-                      v-if="conn.connection_method && getConnectionMethodBadge(conn.connection_method)"
-                      :class="getConnectionMethodBadge(conn.connection_method).classes"
-                      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset"
-                    >
-                      {{ getConnectionMethodBadge(conn.connection_method).label }}
-                    </span>
-                    <span
-                      v-if="conn.mtu_warning"
-                      :title="`MTU ${conn.mtu_warning.interface_mtu} > recommended ${conn.mtu_warning.recommended_mtu}`"
-                      :class="conn.mtu_warning.severity === 'critical'
-                        ? 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30'
-                        : 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30'"
-                      class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset cursor-help"
-                    >
-                      <ExclamationTriangleIcon class="h-3 w-3" />
-                      MTU
-                    </span>
-                  </dd>
+                <!-- Identifier / Public Key -->
+                <div class="agent" style="margin-top:8px">
+                  {{ conn.identifier ? truncateKey(conn.identifier) : conn.certificate_cn || '-' }}
+                </div>
 
-                  <!-- Endpoint with Flag -->
-                  <dd class="mt-3 text-xs text-text-secondary">
-                    <div
-                      v-if="conn.endpoint && geolocationAvailable && getGeoData(conn.endpoint)"
-                      class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-surface-tertiary"
-                      @mouseenter="showTooltip($event, conn.endpoint)"
-                      @mouseleave="hideTooltip"
-                    >
-                      <FlagIcon
-                        :country-code="getGeoData(conn.endpoint)?.country_code"
-                        :show-tooltip="false"
-                        size="md"
-                      />
-                      <code class="font-mono">{{ formatEndpoint(conn.endpoint) }}</code>
-                    </div>
-                    <div v-else-if="conn.endpoint" class="font-mono" :title="conn.endpoint">{{ formatEndpoint(conn.endpoint) }}</div>
-                    <div v-else class="text-text-secondary">No endpoint</div>
-                  </dd>
+                <!-- Endpoint with Flag -->
+                <div class="agent" style="margin-top:8px">
+                  <div
+                    v-if="conn.endpoint && geolocationAvailable && getGeoData(conn.endpoint)"
+                    class="flex items-center justify-center space-x-2 cursor-pointer"
+                    @mouseenter="showTooltip($event, conn.endpoint)"
+                    @mouseleave="hideTooltip"
+                  >
+                    <FlagIcon
+                      :country-code="getGeoData(conn.endpoint)?.country_code"
+                      :show-tooltip="false"
+                      size="md"
+                    />
+                    <span>{{ formatEndpoint(conn.endpoint) }}</span>
+                  </div>
+                  <span v-else-if="conn.endpoint" :title="conn.endpoint">{{ formatEndpoint(conn.endpoint) }}</span>
+                  <span v-else>No endpoint</span>
+                </div>
 
-                  <!-- Last Seen -->
-                  <dd v-if="conn.last_handshake" class="mt-3 text-xs text-text-secondary">
-                    Last seen: {{ formatDate(conn.last_handshake) }}
-                  </dd>
-                </dl>
+                <!-- Last Seen -->
+                <div v-if="conn.last_handshake" class="agent" style="margin-top:8px">
+                  Last seen: {{ formatDate(conn.last_handshake) }}
+                </div>
               </div>
 
               <!-- Card Actions -->
-              <div>
-                <div class="-mt-px flex divide-x divide-border/20">
-                  <!-- Download/View Config -->
-                  <div class="flex w-0 flex-1">
-                    <button
-                      type="button"
-                      @click="downloadConfig(conn)"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"
-                      :title="conn.protocol === 'wireguard' ? 'Download Config' : 'View/Download Config'"
-                    >
-                      <ArrowDownTrayIcon class="h-5 w-5" aria-hidden="true" />
-                    </button>
-                  </div>
+              <div class="if-acts" style="margin-top:14px;width:100%;justify-content:center">
+                <!-- Download/View Config -->
+                <AppTooltip :text="conn.protocol === 'wireguard' ? 'Download Config' : 'View/Download Config'">
+                  <button type="button" @click="downloadConfig(conn)">
+                    <ArrowDownTrayIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
 
-                  <!-- VPN Exit Routing (if overlay client) -->
-                  <div v-if="isOverlayConnection(conn)" class="-ml-px flex w-0 flex-1">
-                    <AppTooltip text="VPN Exit Routing">
-                    <button
-                      type="button"
-                      @click="openRoutingConfig(conn)"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
-                     
-                    >
-                      <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
-                    </button>
-                    </AppTooltip>
-                  </div>
+                <!-- VPN Exit Routing (if overlay client) -->
+                <AppTooltip v-if="isOverlayConnection(conn)" text="VPN Exit Routing">
+                  <button type="button" @click="openRoutingConfig(conn)">
+                    <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
 
-                  <!-- Regenerate Certificate (OpenVPN only) -->
-                  <div v-if="conn.protocol === 'openvpn'" class="-ml-px flex w-0 flex-1">
-                    <AppTooltip text="Regenerate Certificate">
-                    <button
-                      type="button"
-                      @click="regenerateCertificate(conn)"
-                      :disabled="regeneratingCert"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-proto-ipsec-600-400 hover:bg-proto-ipsec-50 dark:hover:bg-proto-ipsec-900/20 transition-colors disabled:opacity-50"
-                     
-                    >
-                      <ArrowPathIcon class="h-5 w-5" :class="{ 'animate-spin': regeneratingCert }" aria-hidden="true" />
-                    </button>
-                    </AppTooltip>
-                  </div>
+                <!-- Regenerate Certificate (OpenVPN only) -->
+                <AppTooltip v-if="conn.protocol === 'openvpn'" text="Regenerate Certificate">
+                  <button type="button" @click="regenerateCertificate(conn)" :disabled="regeneratingCert" :class="regeneratingCert ? 'opacity-50' : ''">
+                    <ArrowPathIcon class="h-5 w-5" :class="{ 'animate-spin': regeneratingCert }" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
 
-                  <!-- Edit -->
-                  <div class="-ml-px flex w-0 flex-1">
-                    <AppTooltip text="Edit">
-                    <button
-                      type="button"
-                      @click="editConnection(conn)"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
-                     
-                    >
-                      <PencilIcon class="h-5 w-5" aria-hidden="true" />
-                    </button>
-                    </AppTooltip>
-                  </div>
+                <!-- Edit -->
+                <AppTooltip text="Edit">
+                  <button type="button" @click="editConnection(conn)">
+                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
 
-                  <!-- Delete -->
-                  <div class="-ml-px flex w-0 flex-1">
-                    <AppTooltip text="Delete">
-                    <button
-                      type="button"
-                      @click="confirmDelete(conn)"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                     
-                    >
-                      <TrashIcon class="h-5 w-5" aria-hidden="true" />
-                    </button>
-                    </AppTooltip>
-                  </div>
-                </div>
+                <!-- Delete -->
+                <AppTooltip text="Delete">
+                  <button type="button" class="del" @click="confirmDelete(conn)">
+                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
               </div>
-            </li>
-          </ul>
+            </div>
+          </div>
 
           <!-- Pagination for Cards -->
-          <div class="mt-6 flex items-center justify-center space-x-1">
+          <div class="mt-6 flex items-center justify-center" style="gap:10px">
             <button
               @click="currentPage = Math.max(1, currentPage - 1)"
               :disabled="currentPage <= 1"
-              class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage <= 1 }"
             >
-              <ChevronLeftIcon class="h-5 w-5" />
+              <ChevronLeftIcon class="h-4 w-4" />
             </button>
-            <span class="text-sm text-text-secondary px-2">
+            <span style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
               {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, sortedConnections.length) }} of {{ sortedConnections.length }}
             </span>
             <button
               @click="currentPage = Math.min(totalPages, currentPage + 1)"
               :disabled="currentPage >= totalPages"
-              class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              class="btn btn-ghost btn-sm"
+              :class="{ 'opacity-40 cursor-not-allowed': currentPage >= totalPages }"
             >
-              <ChevronRightIcon class="h-5 w-5" />
+              <ChevronRightIcon class="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -1002,133 +823,95 @@
 
       <!-- Templates Tab Content -->
       <div v-if="activeTab === 'templates'" class="space-y-6">
-        <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- KPI STRIP -->
+        <div class="if-kpis" style="grid-template-columns:repeat(4,1fr)">
           <!-- Total Templates -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm">
-            <div class="p-6 h-[120px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Templates</p>
-                  <p class="mt-2 text-3xl font-bold text-text">{{ templateStats.total }}</p>
-                </div>
-                <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <DocumentDuplicateIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">Total Templates</span>
+              <div class="mk" style="background:rgba(0,205,171,.1)">
+                <DocumentDuplicateIcon style="width:20px;height:20px;color:var(--teal)" />
               </div>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">{{ templateStats.total }}</div>
+            <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
           </div>
 
           <!-- WireGuard Templates -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm">
-            <div class="p-6 h-[120px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">WireGuard</p>
-                  <p class="mt-2 text-3xl font-bold text-text">{{ templateStats.wireguard }}</p>
-                </div>
-                <div class="p-2 bg-proto-wireguard/10 rounded-lg">
-                  <svg class="h-6 w-6 flex-shrink-0 fill-proto-wireguard" viewBox="0 0 24 24"  style="shape-rendering: geometricPrecision;">
-                    <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
-                  </svg>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">WireGuard</span>
+              <div class="mk" style="background:rgba(136,23,26,.14)">
+                <ProtocolLogo protocol="wireguard" size="md" />
               </div>
             </div>
-            <div class="h-1 bg-proto-wireguard"></div>
+            <div class="v">{{ templateStats.wireguard }}</div>
+            <div class="accent" style="background:linear-gradient(90deg,#88171A,transparent)"></div>
           </div>
 
           <!-- OpenVPN Templates -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm">
-            <div class="p-6 h-[120px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">OpenVPN</p>
-                  <p class="mt-2 text-3xl font-bold text-text">{{ templateStats.openvpn }}</p>
-                </div>
-                <div class="p-2 bg-proto-openvpn/10 rounded-lg">
-                  <svg class="h-6 w-6 flex-shrink-0 fill-proto-openvpn" viewBox="0 0 24 24"  style="shape-rendering: geometricPrecision;">
-                    <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                  </svg>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">OpenVPN</span>
+              <div class="mk" style="background:rgba(234,126,32,.14)">
+                <ProtocolLogo protocol="openvpn" size="md" />
               </div>
             </div>
-            <div class="h-1 bg-proto-openvpn"></div>
+            <div class="v">{{ templateStats.openvpn }}</div>
+            <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
           </div>
 
           <!-- IPSec Templates -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm">
-            <div class="p-6 h-[120px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">IPSec</p>
-                  <p class="mt-2 text-3xl font-bold text-text">{{ templateStats.ipsec }}</p>
-                </div>
-                <div class="p-2 bg-proto-ipsec/10 rounded-lg">
-                  <svg class="h-6 w-6 flex-shrink-0 fill-proto-ipsec" viewBox="0 0 80 50" >
-                    <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
-                  </svg>
-                </div>
+          <div class="if-kpi">
+            <div class="top">
+              <span class="l">IPSec</span>
+              <div class="mk" style="background:rgba(37,99,235,.14)">
+                <ProtocolLogo protocol="ipsec" size="md" />
               </div>
             </div>
-            <div class="h-1 bg-proto-ipsec"></div>
+            <div class="v">{{ templateStats.ipsec }}</div>
+            <div class="accent" style="background:linear-gradient(90deg,#2563EB,transparent)"></div>
           </div>
 
         </div>
 
-        <!-- Toolbar -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div class="flex items-center gap-3">
+        <!-- TOOLBAR -->
+        <div class="if-tools">
             <!-- View Toggle -->
-            <nav class="flex space-x-1" aria-label="View toggle">
+            <div class="if-vtog">
               <AppTooltip text="Table View">
-              <button
-                @click="templateViewMode = 'table'"
-                :class="[
-                  templateViewMode === 'table'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-               
-              >
-                <TableCellsIcon class="h-5 w-5" />
-              </button>
+                <button
+                  @click="templateViewMode = 'table'"
+                  :class="templateViewMode === 'table' ? 'on' : ''"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></svg>
+                </button>
               </AppTooltip>
               <AppTooltip text="Card View">
-              <button
-                @click="templateViewMode = 'cards'"
-                :class="[
-                  templateViewMode === 'cards'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-               
-              >
-                <Squares2X2Icon class="h-5 w-5" />
-              </button>
+                <button
+                  @click="templateViewMode = 'cards'"
+                  :class="templateViewMode === 'cards' ? 'on' : ''"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                </button>
               </AppTooltip>
-            </nav>
+            </div>
 
             <!-- Search -->
-            <div class="relative">
+            <div class="if-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
               <input
                 type="text"
                 v-model="templateSearch"
                 placeholder="Search templates..."
-                class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
               />
-              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
-              </div>
             </div>
 
             <!-- Protocol Filter -->
             <Menu as="div" class="relative">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+              <MenuButton class="if-sel">
                 {{ templateProtocolLabel }}
-                <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-secondary" />
+                <ChevronDownIcon />
               </MenuButton>
               <transition
                 enter-active-class="transition ease-out duration-100"
@@ -1185,14 +968,14 @@
                 </MenuItems>
               </transition>
             </Menu>
-          </div>
 
           <!-- Create Button -->
           <button
             @click="openTemplateCreationDialog"
-            class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
+            class="btn btn-primary btn-sm"
+            style="margin-left:auto"
           >
-            <PlusIcon class="-ml-0.5 h-5 w-5" />
+            <PlusIcon class="h-4 w-4" />
             Create Template
           </button>
         </div>
@@ -1207,88 +990,74 @@
         </div>
 
         <!-- Table View -->
-        <div v-else-if="templateViewMode === 'table'" class="card rounded-xl shadow-sm overflow-hidden">
-          <div class="p-6 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-lg font-semibold text-text">Templates</h3>
-                <p class="mt-1 text-sm text-text-secondary">{{ filteredUnifiedTemplates.length }} template(s)</p>
-              </div>
-            </div>
+        <div v-else-if="templateViewMode === 'table'" class="if-table panel" style="margin:18px 0 0">
+          <div class="ph">
+            <span class="hl"><span class="gi"><DocumentDuplicateIcon /></span> Templates</span>
+            <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ filteredUnifiedTemplates.length }} total</span>
           </div>
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
-              <thead class="bg-surface-secondary">
+            <table class="tbl">
+              <thead>
                 <tr>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortTemplatesBy('protocol')" class="group inline-flex items-center">
+                  <th>
+                    <button @click="sortTemplatesBy('protocol')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Protocol
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <span class="ml-1 flex-none">
                         <ChevronDownIcon v-if="templateSortColumn === 'protocol' && templateSortOrder === 'desc'" class="h-4 w-4" />
                         <ChevronUpIcon v-else-if="templateSortColumn === 'protocol' && templateSortOrder === 'asc'" class="h-4 w-4" />
                         <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortTemplatesBy('template_name')" class="group inline-flex items-center">
+                  <th>
+                    <button @click="sortTemplatesBy('template_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Template Name
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <span class="ml-1 flex-none">
                         <ChevronDownIcon v-if="templateSortColumn === 'template_name' && templateSortOrder === 'desc'" class="h-4 w-4" />
                         <ChevronUpIcon v-else-if="templateSortColumn === 'template_name' && templateSortOrder === 'asc'" class="h-4 w-4" />
                         <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortTemplatesBy('interface_name')" class="group inline-flex items-center">
+                  <th>
+                    <button @click="sortTemplatesBy('interface_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Interface
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <span class="ml-1 flex-none">
                         <ChevronDownIcon v-if="templateSortColumn === 'interface_name' && templateSortOrder === 'desc'" class="h-4 w-4" />
                         <ChevronUpIcon v-else-if="templateSortColumn === 'interface_name' && templateSortOrder === 'asc'" class="h-4 w-4" />
                         <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortTemplatesBy('tunnel_type')" class="group inline-flex items-center">
+                  <th>
+                    <button @click="sortTemplatesBy('tunnel_type')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                       Tunnel Type
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <span class="ml-1 flex-none">
                         <ChevronDownIcon v-if="templateSortColumn === 'tunnel_type' && templateSortOrder === 'desc'" class="h-4 w-4" />
                         <ChevronUpIcon v-else-if="templateSortColumn === 'tunnel_type' && templateSortOrder === 'asc'" class="h-4 w-4" />
                         <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    Networks
-                  </th>
-                  <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    Actions
-                  </th>
+                  <th>Networks</th>
+                  <th style="text-align:right">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
                 <tr v-for="template in sortedTemplates" :key="`${template.protocol}-${template.id}`" class="hover:bg-surface-secondary">
                   <!-- Protocol -->
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td>
                     <div class="flex items-center gap-2">
                       <!-- WireGuard -->
-                      <svg v-if="template.protocol === 'wireguard'" class="h-5 w-5 flex-shrink-0 fill-proto-wireguard" viewBox="0 0 24 24"  style="shape-rendering: geometricPrecision;">
-                        <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
-                      </svg>
+                      <ProtocolLogo v-if="template.protocol === 'wireguard'" protocol="wireguard" size="md" />
                       <!-- IPSec/IKEv2 (strongSwan) -->
-                      <svg v-else-if="template.protocol === 'ipsec'" class="h-5 w-5 flex-shrink-0 fill-proto-ipsec" viewBox="0 0 80 50" >
-                        <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
-                      </svg>
+                      <ProtocolLogo v-else-if="template.protocol === 'ipsec'" protocol="ipsec" size="md" />
                       <!-- OpenVPN -->
-                      <svg v-else class="h-5 w-5 flex-shrink-0 fill-proto-openvpn" viewBox="0 0 24 24"  style="shape-rendering: geometricPrecision;">
-                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                      </svg>
+                      <ProtocolLogo v-else protocol="openvpn" size="md" />
                     </div>
                   </td>
                   <!-- Template Name -->
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td>
                     <div class="flex items-center">
                       <div>
                         <div class="text-sm font-medium text-text">{{ template.template_name }}</div>
@@ -1297,17 +1066,12 @@
                     </div>
                   </td>
                   <!-- Interface -->
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
+                  <td class="ip">
                     {{ template.interface_name || 'N/A' }}
                   </td>
                   <!-- Tunnel Type -->
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <span :class="[
-                      template.tunnel_type === 'full'
-                        ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400'
-                        : 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400',
-                      'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
-                    ]">
+                  <td>
+                    <span class="pill" :class="template.tunnel_type === 'full' ? 'used' : 'off'">
                       {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
                     </span>
                   </td>
@@ -1345,25 +1109,17 @@
                     <span v-else class="text-xs text-text-secondary">All traffic (0.0.0.0/0)</span>
                   </td>
                   <!-- Actions -->
-                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div class="flex items-center justify-end gap-2">
+                  <td>
+                    <div class="if-acts">
                       <AppTooltip text="Edit template">
-                      <button
-                        @click="openEditTemplateModal(template)"
-                        class="text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300"
-                       
-                      >
-                        <PencilIcon class="h-5 w-5" />
-                      </button>
+                        <button @click="openEditTemplateModal(template)">
+                          <PencilIcon class="h-5 w-5" />
+                        </button>
                       </AppTooltip>
                       <AppTooltip text="Delete template">
-                      <button
-                        @click="confirmDeleteTemplate(template)"
-                        class="text-primary-600 dark:text-primary-400 hover:text-error-900 dark:hover:text-error-300"
-                       
-                      >
-                        <TrashIcon class="h-5 w-5" />
-                      </button>
+                        <button class="del" @click="confirmDeleteTemplate(template)">
+                          <TrashIcon class="h-5 w-5" />
+                        </button>
                       </AppTooltip>
                     </div>
                   </td>
@@ -1375,114 +1131,72 @@
 
         <!-- Card View -->
         <div v-else class="pb-12">
-          <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            <li
+          <div class="if-cards">
+            <div
               v-for="template in filteredUnifiedTemplates"
               :key="`card-${template.protocol}-${template.id}`"
-              class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
+              class="if-card"
             >
-              <div class="flex flex-1 flex-col p-6">
-                <!-- Protocol Icon -->
-                <div class="mx-auto flex-shrink-0">
-                  <div :class="[
-                    template.protocol === 'wireguard' ? 'bg-proto-wireguard/10' :
-                    template.protocol === 'ipsec' ? 'bg-proto-ipsec/10' : 'bg-proto-openvpn/10',
-                    'w-16 h-16 rounded-full flex items-center justify-center'
-                  ]">
-                    <!-- WireGuard -->
-                    <svg v-if="template.protocol === 'wireguard'" class="h-8 w-8 fill-proto-wireguard" viewBox="0 0 24 24"  style="shape-rendering: geometricPrecision;">
-                      <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
-                    </svg>
-                    <!-- IPSec/IKEv2 -->
-                    <svg v-else-if="template.protocol === 'ipsec'" class="h-8 w-8 fill-proto-ipsec" viewBox="0 0 80 50" >
-                      <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
-                    </svg>
-                    <!-- OpenVPN -->
-                    <svg v-else class="h-8 w-8 fill-proto-openvpn" viewBox="0 0 24 24"  style="shape-rendering: geometricPrecision;">
-                      <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                    </svg>
-                  </div>
+              <div class="flex flex-1 flex-col w-full items-center">
+                <!-- Protocol roundel -->
+                <div class="if-ring" :style="{ background: template.protocol === 'wireguard' ? 'rgba(136,23,26,.14)' : template.protocol === 'openvpn' ? 'rgba(234,126,32,.14)' : 'rgba(37,99,235,.14)' }">
+                  <ProtocolLogo :protocol="template.protocol === 'wireguard' ? 'wireguard' : template.protocol === 'openvpn' ? 'openvpn' : 'ipsec'" size="lg" />
                 </div>
 
                 <!-- Template Name -->
-                <h3 class="mt-4 text-sm font-semibold text-text">{{ template.template_name }}</h3>
+                <div class="nm">{{ template.template_name }}</div>
 
-                <dl class="mt-1 flex grow flex-col justify-between">
-                  <!-- Protocol -->
-                  <dd class="text-xs text-text-secondary">
-                    {{ template.protocol === 'wireguard' ? 'WireGuard' : template.protocol === 'ipsec' ? 'IPSec/IKEv2' : 'OpenVPN' }}
-                  </dd>
+                <!-- Interface -->
+                <div class="agent">
+                  <ServerIcon class="h-3 w-3" />
+                  {{ template.interface_name || 'No interface' }}
+                </div>
 
-                  <!-- Interface -->
-                  <dd class="mt-2 text-xs text-text-secondary flex items-center justify-center gap-1">
-                    <GlobeAltIcon class="h-3 w-3" />
-                    <span>{{ template.interface_name || 'No interface' }}</span>
-                  </dd>
+                <!-- Protocol Tag -->
+                <span class="ptag" :style="{
+                  color: template.protocol === 'wireguard' ? '#88171A' : template.protocol === 'openvpn' ? '#EA7E20' : '#2563EB',
+                  background: template.protocol === 'wireguard' ? 'rgba(136,23,26,.14)' : template.protocol === 'openvpn' ? 'rgba(234,126,32,.14)' : 'rgba(37,99,235,.14)'
+                }">
+                  {{ template.protocol === 'wireguard' ? 'WireGuard' : template.protocol === 'ipsec' ? 'IPSec/IKEv2' : 'OpenVPN' }}
+                </span>
 
-                  <!-- Tunnel Type & Client Type Badges -->
-                  <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
-                    <span :class="[
-                      template.tunnel_type === 'full'
-                        ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400'
-                        : 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400',
-                      'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium'
-                    ]">
-                      {{ template.tunnel_type === 'full' ? 'Full' : 'Split' }}
-                    </span>
-                    <span :class="[getTemplateTypeBadgeClass(template), 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset']">
-                      {{ formatTemplateType(template) }}
-                    </span>
-                  </dd>
+                <!-- Tunnel Type + Networks Count -->
+                <div class="stat">
+                  <span :class="template.tunnel_type === 'full' ? 'a' : ''">{{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}</span>
+                  <span v-if="template.tunnel_type === 'split'" class="c">
+                    <UsersIcon class="h-3 w-3" />
+                    <template v-if="template.protocol === 'wireguard'">{{ (template.server_networks?.length || 0) + (template.peer_networks?.length || 0) }}</template>
+                    <template v-else-if="template.protocol === 'ipsec'">{{ (template.local_ts?.length || 0) + (template.remote_ts?.length || 0) }}</template>
+                    <template v-else>{{ (template.push_routes?.length || 0) + (template.iroute?.length || 0) }}</template>
+                  </span>
+                </div>
 
-                  <!-- Networks Count (for Split Tunnel) -->
-                  <dd v-if="template.tunnel_type === 'split'" class="mt-3 text-xs text-text-tertiary">
-                    <template v-if="template.protocol === 'wireguard'">
-                      {{ (template.server_networks?.length || 0) + (template.peer_networks?.length || 0) }} networks
-                    </template>
-                    <template v-else-if="template.protocol === 'ipsec'">
-                      {{ (template.local_ts?.length || 0) + (template.remote_ts?.length || 0) }} selectors
-                    </template>
-                    <template v-else>
-                      {{ (template.push_routes?.length || 0) + (template.iroute?.length || 0) }} routes
-                    </template>
-                  </dd>
-                </dl>
+                <!-- Client Type Badge -->
+                <div class="agent" style="margin-top:8px">
+                  <span :class="[getTemplateTypeBadgeClass(template), 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset']">
+                    {{ formatTemplateType(template) }}
+                  </span>
+                </div>
               </div>
 
               <!-- Card Actions -->
-              <div>
-                <div class="-mt-px flex divide-x divide-border/20">
-                  <!-- Edit -->
-                  <div class="flex w-0 flex-1">
-                    <AppTooltip text="Edit Template">
-                    <button
-                      type="button"
-                      @click="openEditTemplateModal(template)"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
-                     
-                    >
-                      <PencilIcon class="h-5 w-5" />
-                    </button>
-                    </AppTooltip>
-                  </div>
+              <div class="if-acts" style="margin-top:14px;width:100%;justify-content:center">
+                <!-- Edit -->
+                <AppTooltip text="Edit Template">
+                  <button type="button" @click="openEditTemplateModal(template)">
+                    <PencilIcon class="h-5 w-5" />
+                  </button>
+                </AppTooltip>
 
-                  <!-- Delete -->
-                  <div class="-ml-px flex w-0 flex-1">
-                    <AppTooltip text="Delete Template">
-                    <button
-                      type="button"
-                      @click="confirmDeleteTemplate(template)"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
-                     
-                    >
-                      <TrashIcon class="h-5 w-5" />
-                    </button>
-                    </AppTooltip>
-                  </div>
-                </div>
+                <!-- Delete -->
+                <AppTooltip text="Delete Template">
+                  <button type="button" class="del" @click="confirmDeleteTemplate(template)">
+                    <TrashIcon class="h-5 w-5" />
+                  </button>
+                </AppTooltip>
               </div>
-            </li>
-          </ul>
+            </div>
+          </div>
         </div>
       </div>
       <!-- End Templates Tab Content -->
@@ -2040,6 +1754,7 @@ import { useGeolocation } from '@/composables/useGeolocation'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import GapAnalyzer from '@/components/vpn/unified/GapAnalyzer.vue'
 import MigrationJobs from '@/components/vpn/unified/MigrationJobs.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
@@ -2091,12 +1806,17 @@ import {
   GlobeAltIcon,
   CheckCircleIcon,
   XCircleIcon,
+  ServerIcon,
   DocumentDuplicateIcon,
   PlusIcon,
   BoltIcon,
   Cog6ToothIcon,
   ExclamationTriangleIcon,
-  ArrowsRightLeftIcon
+  ArrowsRightLeftIcon,
+  RectangleStackIcon,
+  LinkIcon,
+  ScaleIcon,
+  ArrowPathRoundedSquareIcon
 } from '@heroicons/vue/24/outline'
 import PeerCloneMoveDialog from '@/components/peers/PeerCloneMoveDialog.vue'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
