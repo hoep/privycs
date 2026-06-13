@@ -4,7 +4,30 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.59 (2026-06-12) -- Current Release
+## v0.9.3.68 (2026-06-13) -- Current Release
+
+### VPN Interfaces, dialogs, and a unified card-header style
+
+The VPN Interfaces page was rebuilt on the console design system in both table and
+card view -- sortable headers and digital-twin clusters preserved, Headless-UI
+filters, and the correct violet AmneziaWG mark throughout. The Add Interface and
+Add Digital Twin dialogs were restyled to match. Across the Dashboard, Sites and
+VPN overview, all card headers now share one style (a teal icon chip + mono label,
+via `.ph .hl`/`.gi`). Inter and Fira Code are now self-hosted under `/fonts/`, so
+the typography renders identically regardless of the font CDN.
+
+### Smaller fixes
+
+- The Dashboard "System Health" card shows a healthy/degraded status chip (matching
+  Site Health) instead of a static label.
+- Site Health ranking: removed a duplicate header; the hint text moved into the
+  panel header.
+- Per-agent connected-clients charts start at a sensible baseline (not zero) and
+  downsample to ~5-minute spacing, so differences between bars are visible.
+
+---
+
+## v0.9.3.59 (2026-06-12)
 
 ### Major UI overhaul: one console design system across the app
 

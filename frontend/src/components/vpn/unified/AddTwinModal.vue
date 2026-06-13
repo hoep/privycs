@@ -2,39 +2,41 @@
   <TransitionRoot :show="open" as="template">
     <Dialog as="div" class="relative z-50" @close="close">
       <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0" enter-to="opacity-100" leave="duration-100 ease-in" leave-from="opacity-100" leave-to="opacity-0">
-        <div class="fixed inset-0 bg-black/40" />
+        <div class="fixed inset-0 bg-overlay" />
       </TransitionChild>
       <div class="fixed inset-0 flex items-center justify-center p-4">
         <TransitionChild as="template" enter="duration-150 ease-out" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="duration-100 ease-in" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-          <DialogPanel class="w-full max-w-xl rounded-lg bg-surface border border-border shadow-xl">
-            <div class="p-6 space-y-5">
-              <div>
-                <DialogTitle class="text-base font-semibold text-text">Add Digital Twin</DialogTitle>
-                <p class="mt-1 text-sm text-text-secondary">
-                  Clone an existing interface (incl. all peers) onto another agent. Addresses
-                  are re-homed into the target subnet; the clone becomes a managed read-only
-                  mirror of the source.
-                </p>
-              </div>
+          <DialogPanel class="w-full max-w-xl rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-border">
+              <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DIGITAL TWIN ]</div>
+              <DialogTitle class="text-lg font-semibold text-text">Add Digital Twin</DialogTitle>
+              <p class="mt-1 text-sm" style="color:var(--fg-3)">
+                Clone an existing interface (incl. all peers) onto another agent. Addresses
+                are re-homed into the target subnet; the clone becomes a managed read-only
+                mirror of the source.
+              </p>
+            </div>
+            <div class="px-6 py-5 space-y-5">
 
               <!-- Source interface -->
-              <div>
-                <label class="block text-sm font-medium text-text mb-2">Source interface</label>
+              <div class="field">
+                <label>Source interface</label>
                 <Listbox v-model="sourceId">
                   <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface-secondary border border-border py-2.5 pl-3 pr-10 text-left text-text shadow-sm hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500">
+                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
                       <span class="block truncate">{{ sourceLabel || 'Select source interface…' }}</span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5 text-text-secondary" /></span>
+                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3)" /></span>
                     </ListboxButton>
                     <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
+                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-[10px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
                         <ListboxOption v-for="i in sourceOptions" :key="i.key" :value="i.key" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                             <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ i.label }}</span>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600"><CheckIcon class="h-5 w-5" /></span>
+                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
                           </li>
                         </ListboxOption>
-                        <li v-if="sourceOptions.length === 0" class="py-2 pl-4 text-text-secondary text-sm">No interfaces available.</li>
+                        <li v-if="sourceOptions.length === 0" class="py-2 pl-4 text-sm" style="color:var(--fg-3)">No interfaces available.</li>
                       </ListboxOptions>
                     </transition>
                   </div>
@@ -42,23 +44,23 @@
               </div>
 
               <!-- Target agent -->
-              <div>
-                <label class="block text-sm font-medium text-text mb-2">Target agent</label>
+              <div class="field">
+                <label>Target agent</label>
                 <Listbox v-model="targetAgentId" :disabled="!sourceId">
                   <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface-secondary border border-border py-2.5 pl-3 pr-10 text-left text-text shadow-sm hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50">
+                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)] disabled:opacity-50">
                       <span class="block truncate">{{ targetAgentId || (sourceId ? 'Select target agent…' : 'Pick a source first') }}</span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5 text-text-secondary" /></span>
+                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3)" /></span>
                     </ListboxButton>
                     <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
+                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-[10px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
                         <ListboxOption v-for="a in targetAgentOptions" :key="a" :value="a" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                             <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ a }}</span>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600"><CheckIcon class="h-5 w-5" /></span>
+                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
                           </li>
                         </ListboxOption>
-                        <li v-if="targetAgentOptions.length === 0" class="py-2 pl-4 text-text-secondary text-sm">No other agent available.</li>
+                        <li v-if="targetAgentOptions.length === 0" class="py-2 pl-4 text-sm" style="color:var(--fg-3)">No other agent available.</li>
                       </ListboxOptions>
                     </transition>
                   </div>
@@ -66,51 +68,48 @@
               </div>
 
               <!-- New interface name -->
-              <div>
-                <label class="block text-sm font-medium text-text mb-2">New interface name</label>
-                <input v-model="nameOverride" type="text" placeholder="Leave empty to keep the source name"
-                  class="w-full rounded-md bg-surface-secondary border border-border py-2.5 px-3 text-text shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
-                <p class="mt-1 text-xs text-text-secondary">The cloned interface is created with this name on the target agent.</p>
+              <div class="field">
+                <label>New interface name</label>
+                <input v-model="nameOverride" type="text" placeholder="Leave empty to keep the source name" />
+                <p class="hint">The cloned interface is created with this name on the target agent.</p>
               </div>
 
               <!-- Optional subnet overrides -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs font-medium text-text-secondary mb-1">IPv4 subnet override</label>
-                  <input v-model="addressOverride" type="text" placeholder="e.g. 10.101.114.0/24"
-                    class="w-full rounded-md bg-surface-secondary border border-border px-2 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                <div class="field">
+                  <label>IPv4 subnet override</label>
+                  <input v-model="addressOverride" type="text" placeholder="e.g. 10.101.114.0/24" />
                 </div>
-                <div>
-                  <label class="block text-xs font-medium text-text-secondary mb-1">IPv6 subnet override</label>
-                  <input v-model="ipv6Override" type="text" placeholder="e.g. fd55:43:45::/64"
-                    class="w-full rounded-md bg-surface-secondary border border-border px-2 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                <div class="field">
+                  <label>IPv6 subnet override</label>
+                  <input v-model="ipv6Override" type="text" placeholder="e.g. fd55:43:45::/64" />
                 </div>
               </div>
 
               <!-- Overlay-provider override (only when target has 2+ candidates) -->
-              <div v-if="overlayProviderOptions.length > 0">
-                <label class="block text-sm font-medium text-text mb-2">
+              <div v-if="overlayProviderOptions.length > 0" class="field">
+                <label>
                   Overlay provider on target
-                  <span class="text-xs font-normal text-text-secondary">(auto-detected — override only if ambiguous)</span>
+                  <span class="text-xs font-normal" style="color:var(--fg-3)">(auto-detected — override only if ambiguous)</span>
                 </label>
                 <Listbox v-model="overlayProviderId">
                   <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface-secondary border border-border py-2.5 pl-3 pr-10 text-left text-text shadow-sm hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500">
+                    <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
                       <span class="block truncate">{{ overlayProviderLabel || 'Auto-detect (recommended)' }}</span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5 text-text-secondary" /></span>
+                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2"><ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-3)" /></span>
                     </ListboxButton>
                     <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
+                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-[10px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
                         <ListboxOption :value="0" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                             <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">Auto-detect (recommended)</span>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600"><CheckIcon class="h-5 w-5" /></span>
+                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
                           </li>
                         </ListboxOption>
                         <ListboxOption v-for="p in overlayProviderOptions" :key="p.id" :value="p.id" v-slot="{ active, selected }">
-                          <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                          <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                             <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ p.label }}</span>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600"><CheckIcon class="h-5 w-5" /></span>
+                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]"><CheckIcon class="h-5 w-5" /></span>
                           </li>
                         </ListboxOption>
                       </ListboxOptions>
@@ -119,27 +118,29 @@
                 </Listbox>
               </div>
 
-              <div class="flex items-center gap-2">
-                <Switch v-model="autosync" :class="[autosync ? 'bg-primary-600' : 'bg-surface-tertiary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2']">
-                  <span :class="[autosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white transition']" />
+              <div class="flex items-center gap-3">
+                <Switch v-model="autosync" :class="[autosync ? 'bg-[var(--teal)]' : 'bg-[var(--surface-2)] border border-[var(--line-2)]', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--teal)] focus:ring-offset-2']">
+                  <span :class="[autosync ? 'translate-x-6' : 'translate-x-1', 'inline-block h-4 w-4 transform rounded-full bg-white shadow transition']" />
                 </Switch>
                 <span class="text-sm text-text">Autosync (keep the clone continuously matching the source)</span>
               </div>
 
-              <p v-if="errorMessage" class="text-sm text-error-600 dark:text-error-400">{{ errorMessage }}</p>
+              <p v-if="errorMessage" class="text-sm" style="color:var(--danger-fg)">{{ errorMessage }}</p>
+            </div>
 
-              <div class="flex justify-end gap-3 pt-1">
-                <button type="button" :disabled="busy" @click="close"
-                  class="px-4 py-2 rounded-md text-sm font-medium bg-surface-tertiary text-text hover:bg-surface-secondary disabled:opacity-50 transition-colors">
-                  Cancel
-                </button>
-                <button type="button" :disabled="busy || !canSubmit" @click="submit" :class="[
-                  busy || !canSubmit ? 'bg-surface-tertiary text-text-secondary cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700 text-white',
-                  'inline-flex items-center px-4 py-2 rounded-md text-sm font-medium transition-colors']">
-                  <ArrowPathIcon v-if="busy" class="h-4 w-4 mr-2 animate-spin" />
-                  {{ busy ? 'Starting clone…' : 'Create twin' }}
-                </button>
-              </div>
+            <!-- Footer -->
+            <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
+              <button type="button" :disabled="busy" @click="close"
+                class="btn btn-ghost btn-sm"
+                :style="busy ? 'opacity:.5;cursor:not-allowed' : ''">
+                Cancel
+              </button>
+              <button type="button" :disabled="busy || !canSubmit" @click="submit"
+                class="btn btn-primary btn-sm"
+                :style="(busy || !canSubmit) ? 'opacity:.5;cursor:not-allowed' : ''">
+                <ArrowPathIcon v-if="busy" class="h-4 w-4 mr-1 animate-spin" />
+                {{ busy ? 'Starting clone…' : 'Create twin' }}
+              </button>
             </div>
           </DialogPanel>
         </TransitionChild>

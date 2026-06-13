@@ -77,7 +77,16 @@ const latestPoint = computed(() => {
 defineExpose({ latestPoint, COLORS })
 
 const chartOption = computed(() => {
-  const data = chartData.value
+  // Downsample to ~5-minute spacing (raw history is ~2 min) -- keep the last
+  // point per 5-min bucket, then the most recent ~20 buckets, so bars stay wide
+  // and readable like the top Connected Clients bar chart.
+  const bucketMs = 5 * 60 * 1000
+  const buckets = new Map()
+  for (const p of chartData.value) {
+    if (!p?.timestamp) continue
+    buckets.set(Math.floor(new Date(p.timestamp).getTime() / bucketMs), p)
+  }
+  const data = Array.from(buckets.values()).slice(-20)
 
   return {
     grid: {
@@ -96,7 +105,10 @@ const chartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      show: false
+      show: false,
+      // Start at a sensible baseline (not 0) so small differences between bars
+      // are visible -- same zoom logic as the top Connected Clients chart.
+      min: (value) => Math.max(0, Math.floor(value.min - (value.max - value.min) * 0.6) - 1)
     },
     tooltip: {
       trigger: 'axis',

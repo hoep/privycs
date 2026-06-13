@@ -1,7 +1,7 @@
 <template>
   <div class="panel">
     <div class="ph">
-      <h3>Certificates</h3>
+      <span class="hl"><span class="gi"><LockClosedIcon /></span> Certificates</span>
     </div>
 
     <div v-if="loading" class="flex items-center justify-center py-12">

@@ -1,3 +1,15 @@
+/* Self-hosted Inter + Fira Code (identical woff2 to the design pack), so the
+   console typography renders exactly like the mockup regardless of whether the
+   Google Fonts CDN is reachable. Default theme already sets --font-sans:'Inter'
+   and --font-mono:'Fira Code'. */
+@font-face{font-family:'Inter';font-weight:300;font-display:swap;src:url('/fonts/inter-300.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url('/fonts/inter-400.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:500;font-display:swap;src:url('/fonts/inter-500.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url('/fonts/inter-600.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:700;font-display:swap;src:url('/fonts/inter-700.woff2') format('woff2')}
+@font-face{font-family:'Fira Code';font-weight:400;font-display:swap;src:url('/fonts/fira-code-400.woff2') format('woff2')}
+@font-face{font-family:'Fira Code';font-weight:500;font-display:swap;src:url('/fonts/fira-code-500.woff2') format('woff2')}
+
 /* ===========================================================================
    Privycs Console Admin Kit -- page-level component recipes, ported from the
    redesign pack's admin-kit2.css onto the app's design tokens.
@@ -811,3 +823,108 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .dx-act .tr .up{color:var(--fg-3)}
 
 @media(max-width:1100px){.vpn-protos{grid-template-columns:1fr 1fr}.vpn-2,.vpn-2.b{grid-template-columns:1fr}}
+
+/* Unified card header line -- teal icon-chip + mono uppercase label (the
+   ".dx-kpi" look), applied to .panel .ph headers. Using .hl auto-removes the
+   header divider so every card shares one header style. */
+.ph .hl{display:flex;align-items:center;gap:9px;margin:0;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3)}
+.ph .hl .gi{width:30px;height:30px;border-radius:9px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.ph .hl .gi svg{width:16px;height:16px}
+.panel .ph:has(.hl){border-bottom:0}
+
+/* ============================================================================
+   VPN Interfaces design pack -- table + card view (shared across list pages:
+   unified interfaces, exits, certificates, WG/OpenVPN/IPSec interfaces+clients)
+   ============================================================================ */
+/* KPI strip with bottom accent */
+.if-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:22px}
+.if-kpi{position:relative;border:1px solid var(--line);border-radius:16px;background:radial-gradient(120% 140% at 100% 0%,rgba(0,205,171,.06),transparent 55%),var(--card);padding:18px 18px 22px;overflow:hidden;transition:.3s}
+body.light .if-kpi{background:radial-gradient(120% 140% at 100% 0%,rgba(0,205,171,.08),transparent 55%),#fff}
+.if-kpi:hover{border-color:var(--line-teal);transform:translateY(-2px)}
+.if-kpi .top{display:flex;align-items:flex-start;justify-content:space-between}
+.if-kpi .l{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);line-height:1.4;max-width:8em}
+.if-kpi .mk{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none}
+.if-kpi .mk svg{width:20px;height:20px}
+.if-kpi .mk img{width:74%;height:74%;object-fit:contain}
+.if-kpi .v{font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px}
+.if-kpi .d{font-size:11.5px;color:var(--fg-4)}
+.if-kpi .accent{position:absolute;left:0;right:0;bottom:0;height:3px}
+
+/* toolbar: view toggle + search + filter selects */
+.if-tools{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.if-vtog{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.if-vtog button{width:42px;height:42px;background:transparent;border:0;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s}
+.if-vtog button svg{width:18px;height:18px}
+.if-vtog button.on{background:rgba(0,205,171,.12);color:var(--teal)}
+.if-search{position:relative;flex:1;min-width:200px;max-width:380px}
+.if-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--fg-4)}
+.if-search input{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 14px 11px 40px;outline:none}
+.if-search input::placeholder{color:var(--fg-4)}
+.if-search input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.15)}
+.if-sel{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 15px;cursor:pointer;transition:.2s;white-space:nowrap}
+.if-sel:hover{border-color:var(--line-teal)}
+.if-sel svg{width:14px;height:14px;color:var(--fg-4)}
+
+/* protocol roundel for rows/cards */
+.pmk{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none}
+.pmk svg{display:block}
+.pround{display:inline-flex;align-items:center;justify-content:center;border-radius:9px;flex:none}
+.pround svg{width:62%;height:62%;display:block}
+.pround img{width:74%;height:74%;object-fit:contain;display:block}
+.if-card .ring img{width:74%;height:74%;object-fit:contain}
+
+/* TABLE view */
+.if-table .tbl td{vertical-align:middle}
+.if-name{display:flex;align-items:center;gap:13px}
+.if-name .exp{width:18px;height:18px;flex:none;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .2s}
+.if-name .exp.open{transform:rotate(90deg);color:var(--teal)}
+.if-name .exp.spacer{visibility:hidden}
+.if-nmeta b{font-size:13.5px;font-weight:600;color:var(--fg);display:block}
+.if-twins{display:inline-flex;align-items:center;gap:5px;margin-top:5px;font-family:var(--mono);font-size:10px;color:var(--teal);background:rgba(0,205,171,.08);border:1px solid var(--line-teal);border-radius:7px;padding:2px 7px}
+.if-twins .lk{opacity:.6}
+.role{display:inline-flex;align-items:center;gap:8px}
+.role .sh{width:16px;height:16px;color:var(--ok-fg)}
+.rb{font-family:var(--mono);font-size:10.5px;font-weight:600;padding:4px 9px;border-radius:8px;line-height:1.25;text-align:center;display:inline-block;white-space:nowrap}
+.rb.clients{color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal)}
+.rb.server{color:#9b9df5;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.3)}
+.rb.providers{color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.32)}
+.if-conn{font-family:var(--mono);font-size:13px;color:var(--fg-2)}
+.if-conn b{color:var(--fg)}
+.st-active{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ok-fg)}
+.tog{width:42px;height:24px;border-radius:9999px;background:var(--teal);position:relative;display:inline-block;cursor:pointer;flex:none}
+.tog::after{content:"";position:absolute;top:3px;left:21px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.tog.off{background:var(--line-2)}.tog.off::after{left:3px}
+.if-acts{display:flex;align-items:center;gap:3px;justify-content:flex-end}
+.if-acts button{width:28px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.if-acts button svg{width:15px;height:15px}
+.if-acts button:hover{background:rgba(255,255,255,.06);color:var(--fg)}
+body.light .if-acts button:hover{background:rgba(12,44,42,.06)}
+.if-acts button.play:hover{color:var(--ok-fg)}.if-acts button.del:hover{color:var(--danger-fg)}
+.trow-twin td{background:rgba(0,205,171,.02)}
+.trow-twin .if-name{padding-left:6px;position:relative}
+.if-elbow{color:var(--fg-4);margin-right:2px}
+
+/* CARD view -- uniform equal-height grid */
+.if-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:16px;grid-auto-rows:1fr;align-items:stretch}
+.if-card{display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:24px 20px 22px;transition:border-color .3s,box-shadow .3s,transform .3s}
+body.light .if-card{background:#fff}
+.if-card:hover{border-color:var(--line-teal);box-shadow:0 18px 40px -22px rgba(0,205,171,.4);transform:translateY(-2px)}
+.if-card.twin{border-style:dashed;border-color:var(--line-teal)}
+.if-card .twinbadge{position:absolute;top:12px;right:12px;font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal);border-radius:6px;padding:2px 7px}
+.if-card .ring{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line-2)}
+.if-card .ring svg{width:32px;height:32px}
+.if-card .nm{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.if-card .twins.ghost{color:var(--fg-4);background:transparent;border-color:transparent}
+.if-card .twins{display:inline-flex;align-items:center;gap:6px;margin-top:9px;font-family:var(--mono);font-size:10px;color:var(--teal);background:rgba(0,205,171,.08);border:1px solid var(--line-teal);border-radius:8px;padding:3px 9px}
+.if-card .agent{font-family:var(--mono);font-size:11px;color:var(--fg-4);margin-top:10px;display:flex;align-items:center;justify-content:center;gap:5px}
+.if-card .agent svg{width:11px;height:11px}
+.if-card .ptag{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:600;padding:4px 12px;border-radius:8px;margin-top:14px}
+.if-card .stat{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;font-family:var(--mono);font-size:12px}
+.if-card .stat .a{color:var(--ok-fg);font-weight:600}
+.if-card .stat .c{color:var(--fg-3);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;padding:2px 8px;display:inline-flex;align-items:center;gap:5px}
+.if-card .auto{display:flex;align-items:center;justify-content:center;gap:11px;margin-top:16px;font-size:12.5px;color:var(--fg-3)}
+.if-card .role2{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px}
+.if-card .port{font-family:var(--mono);font-size:11px;color:var(--fg-4);margin-top:auto;padding-top:13px;border-top:1px solid var(--line);width:100%}
+.if-card .port b{color:var(--fg-2);font-weight:500}
+@media(max-width:1200px){.if-kpis{grid-template-columns:1fr 1fr 1fr}}
+@media(max-width:760px){.if-kpis{grid-template-columns:1fr 1fr}}

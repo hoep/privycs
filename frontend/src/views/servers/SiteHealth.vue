@@ -78,8 +78,10 @@
     <!-- Health Ranking panel -->
     <div class="panel">
       <div class="ph">
-        <h3>All Agents Health Ranking</h3>
-        <span class="more" style="cursor:default">weighted score · lower is better</span>
+        <div>
+          <span class="hl"><span class="gi"><ChartBarIcon /></span> All Agents Health Ranking</span>
+          <div style="font-size:12px;color:var(--fg-3);margin-top:3px">VPN agents ranked by weighted health score (lower is better)</div>
+        </div>
       </div>
       <SiteHealthRanking :rankings="allAgentsRanking" :is-loading="isLoading" />
       <div class="dx-hscore">
@@ -96,7 +98,7 @@
     <!-- Latency chart panel — single agent only -->
     <div v-if="selectedAgent && selectedAgent !== 'all'" class="panel">
       <div class="ph">
-        <h3>{{ selectedAgent || 'Agent' }} &rarr; Gateway Latency Over Time</h3>
+        <span class="hl"><span class="gi"><BoltIcon /></span> {{ selectedAgent || 'Agent' }} &rarr; Gateway Latency Over Time</span>
         <span class="more mono" style="cursor:default">{{ timeRange }}</span>
       </div>
       <div class="pb">

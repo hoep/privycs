@@ -9,10 +9,7 @@
         <!-- System (CPU, Memory, Disk) -->
         <div class="panel">
           <div class="ph">
-            <h3 class="flex items-center gap-2">
-              <CpuChipIcon class="w-4 h-4" style="color:var(--teal)" />
-              System
-            </h3>
+            <span class="hl"><span class="gi"><CpuChipIcon /></span> System</span>
           </div>
           <div class="pb">
             <!-- CPU, Memory & Disk as console check rows -->
@@ -77,10 +74,7 @@
         <!-- Updates -->
         <div class="panel">
           <div class="ph">
-            <h3 class="flex items-center gap-2">
-              <ArrowPathIcon class="w-4 h-4" :style="hasPendingUpdates ? 'color:var(--warn-fg)' : 'color:var(--teal)'" />
-              Updates
-            </h3>
+            <span class="hl"><span class="gi"><ArrowPathIcon /></span> Updates</span>
             <button
               v-if="!updatesLoading"
               @click="fetchUpdatesSummary(true)"
@@ -142,10 +136,7 @@
         <!-- Network Activity -->
         <div class="panel">
           <div class="ph">
-            <h3 class="flex items-center gap-2">
-              <GlobeAltIcon class="w-4 h-4" style="color:var(--teal)" />
-              Network
-            </h3>
+            <span class="hl"><span class="gi"><GlobeAltIcon /></span> Network</span>
             <!-- Network Trend Badge -->
             <span v-if="networkTrendBadge"
               :class="['pill', networkTrendBadge.type === 'increase' ? 'on' : 'err']"
@@ -180,10 +171,7 @@
         <!-- VPN Status -->
         <div class="panel">
           <div class="ph">
-            <h3 class="flex items-center gap-2">
-              <ShieldCheckIcon class="w-4 h-4" style="color:var(--teal)" />
-              VPN Status
-            </h3>
+            <span class="hl"><span class="gi"><ShieldCheckIcon /></span> VPN Status</span>
             <!-- CONSOLIDATED: WireGuard peers + OpenVPN clients + IPSec connections -->
             <span
               v-if="(agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) + (agentSummary?.ipsec_connections_connected || 0) > 0"
@@ -237,10 +225,7 @@
       <!-- Network Interfaces - Only show if available -->
       <div v-if="metrics?.system?.network?.interfaces?.length > 0" class="panel">
         <div class="ph">
-          <h3 class="flex items-center gap-2">
-            <GlobeAltIcon class="w-4 h-4" style="color:var(--teal)" />
-            Network Interfaces
-          </h3>
+          <span class="hl"><span class="gi"><GlobeAltIcon /></span> Network Interfaces</span>
         </div>
         <div class="pb">
           <div class="dx-checks">
@@ -270,10 +255,7 @@
       <!-- VPN Interfaces - Only show if available -->
       <div v-if="metrics?.system?.vpn?.interfaces?.length > 0" class="panel">
         <div class="ph">
-          <h3 class="flex items-center gap-2">
-            <ShieldCheckIcon class="w-4 h-4" style="color:var(--teal)" />
-            VPN Interfaces
-          </h3>
+          <span class="hl"><span class="gi"><ShieldCheckIcon /></span> VPN Interfaces</span>
         </div>
         <div class="pb">
           <div class="dx-checks">

@@ -54,7 +54,7 @@
 
       <div class="dx-proto">
         <div class="dx-proto-h">
-          <div class="dx-proto-mk" style="background:rgba(99,102,241,.14)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#6366F1" /><text x="12" y="16.7" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff" font-family="Inter,sans-serif">A</text></svg></div>
+          <div class="dx-proto-mk" style="background:rgba(99,102,241,.14)"><ProtocolLogo protocol="amneziawg" /></div>
           <div class="dx-proto-id"><b>AmneziaWG</b><div class="d">Obfuscated WireGuard</div></div>
         </div>
         <div class="dx-proto-b">
@@ -92,7 +92,7 @@
     <!-- PROTOCOL MIX + QUICK LINKS -->
     <div class="vpn-2 b">
       <div class="panel">
-        <div class="ph"><h3>Protocol Mix</h3><span class="more">{{ protocolMixTotal }} clients</span></div>
+        <div class="ph"><span class="hl"><span class="gi"><ChartPieIcon /></span> Protocol Mix</span><span class="more">{{ protocolMixTotal }} clients</span></div>
         <div class="pb">
           <div class="dx-donut">
             <div class="dx-ring">
@@ -137,7 +137,7 @@
       </div>
 
       <div class="panel">
-        <div class="ph"><h3>Manage</h3><span class="more">go to &rarr;</span></div>
+        <div class="ph"><span class="hl"><span class="gi"><Squares2X2Icon /></span> Manage</span><span class="more">go to &rarr;</span></div>
         <div class="pb">
           <div class="qa-grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
             <a class="qa" @click="router.push('/vpn/unified/interfaces')"><span class="ic"><GlobeAltIcon /></span><div><div class="t">All Interfaces</div><div class="d">Unified view</div></div></a>
@@ -152,13 +152,12 @@
     <!-- MOST ACTIVE CLIENTS + INTERFACES (real data, top by traffic) -->
     <div class="vpn-2">
       <div class="panel">
-        <div class="ph"><h3>Most Active Clients</h3><span class="more">Today</span></div>
+        <div class="ph"><span class="hl"><span class="gi"><UsersIcon /></span> Most Active Clients</span><span class="more">Today</span></div>
         <div class="pb">
           <div v-if="!mostActiveClients.length" class="sub" style="color:var(--fg-4);padding:10px 0">No client traffic today</div>
           <div v-for="c in mostActiveClients" :key="'c-' + c.name" class="dx-act">
             <span class="dx-pico">
-              <svg v-if="c.proto === 'amneziawg'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#6366F1" /><text x="12" y="16.7" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff" font-family="Inter,sans-serif">A</text></svg>
-              <ProtocolLogo v-else :protocol="c.proto" size="md" />
+              <ProtocolLogo :protocol="c.proto" size="md" />
             </span>
             <span class="nm">{{ c.name }}</span>
             <span class="tr">
@@ -170,13 +169,12 @@
       </div>
 
       <div class="panel">
-        <div class="ph"><h3>Most Active Interfaces</h3><span class="more">Today</span></div>
+        <div class="ph"><span class="hl"><span class="gi"><GlobeAltIcon /></span> Most Active Interfaces</span><span class="more">Today</span></div>
         <div class="pb">
           <div v-if="!mostActiveInterfaces.length" class="sub" style="color:var(--fg-4);padding:10px 0">No interface traffic today</div>
           <div v-for="i in mostActiveInterfaces" :key="'i-' + i.name" class="dx-act">
             <span class="dx-pico">
-              <svg v-if="i.proto === 'amneziawg'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#6366F1" /><text x="12" y="16.7" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff" font-family="Inter,sans-serif">A</text></svg>
-              <ProtocolLogo v-else :protocol="i.proto" size="md" />
+              <ProtocolLogo :protocol="i.proto" size="md" />
             </span>
             <span class="nm">{{ i.name }}</span>
             <span class="ct">{{ i.clients }} {{ i.clients === 1 ? 'client' : 'clients' }}</span>
@@ -193,7 +191,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { GlobeAltIcon, UsersIcon, ShieldCheckIcon, CheckCircleIcon, ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, UsersIcon, ShieldCheckIcon, CheckCircleIcon, ArrowsRightLeftIcon, ChartPieIcon, Squares2X2Icon } from '@heroicons/vue/24/outline'
 import { getInterfaceStats, listInterfaces, listConnections, getTopTalkers } from '@/services/unifiedVpnApi'
 import { getIPSecInterfaces, getIPSecConnections } from '@/services/ipsecApi'
 import { useHybridMetrics } from '@/composables/useHybridMetrics'

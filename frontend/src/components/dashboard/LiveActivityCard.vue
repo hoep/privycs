@@ -2,7 +2,7 @@
   <div class="panel">
     <!-- Header -->
     <div class="ph">
-      <h3>Live Activity</h3>
+      <span class="hl"><span class="gi"><SignalIcon /></span> Live Activity</span>
       <!-- Time Range Filters -->
       <div class="seg">
         <button

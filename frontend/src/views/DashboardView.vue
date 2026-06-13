@@ -103,7 +103,7 @@
         <div class="dx-kpi cursor-pointer" @click="handleStatCardClick(stats[2], 2)">
           <div class="top">
             <span class="lab"><span class="gi"><CpuChipIcon /></span> System Health</span>
-            <span class="chip tl">live</span>
+            <span class="chip" :class="(systemHealth?.score ?? 100) < 70 ? 'warn' : 'up'">{{ (systemHealth?.score ?? 100) < 70 ? 'degraded' : 'healthy' }}</span>
           </div>
           <div class="row">
             <div class="dx-ring">

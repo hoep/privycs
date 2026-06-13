@@ -45,12 +45,14 @@
     <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
   </svg>
 
-  <!-- AmneziaWG official mark (fixed indigo), via bundled asset mask -->
-  <span
+  <!-- AmneziaWG: the canonical violet stylized silhouette (brand AmneziaWgIndigo
+       #6366F1), shared with AmneziaWGIcon. The full-colour mascot SVG is the wrong
+       mark; this renders the tinted brand silhouette the rest of the app uses. -->
+  <AmneziaWGIcon
     v-else-if="protocol === 'amneziawg' || protocol === 'awg'"
-    :class="sizeClass"
-    :style="amneziaStyle"
-  ></span>
+    :size-class="sizeClass"
+    :tint="color || '#6366F1'"
+  />
 
   <!-- Default / unknown: globe outline -->
   <svg v-else :class="sizeClass" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -61,23 +63,13 @@
 
 <script setup>
 import { computed } from 'vue'
-import amneziaLogo from '@/assets/logos/amneziawg.svg'
+import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
 
 const props = defineProps({
   protocol: { type: String, default: 'default' },
   size: { type: String, default: 'md' },
   color: { type: String, default: null }
 })
-
-const amneziaStyle = computed(() => ({
-  display: 'inline-block',
-  backgroundColor: props.color || '#6366F1',
-  WebkitMaskImage: `url("${amneziaLogo}")`,
-  maskImage: `url("${amneziaLogo}")`,
-  WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
-  WebkitMaskPosition: 'center', maskPosition: 'center',
-  WebkitMaskSize: 'contain', maskSize: 'contain'
-}))
 
 const sizeClass = computed(() => {
   switch (props.size) {

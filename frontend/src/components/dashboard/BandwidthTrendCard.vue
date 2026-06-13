@@ -1,7 +1,7 @@
 <template>
   <div class="panel">
     <div class="ph">
-      <h3>Bandwidth</h3>
+      <span class="hl"><span class="gi"><ArrowsRightLeftIcon /></span> Bandwidth</span>
       <div class="seg">
         <button v-for="r in ranges" :key="r" @click="timeRange = r; loadData()"
           :class="timeRange === r ? 'on' : ''">

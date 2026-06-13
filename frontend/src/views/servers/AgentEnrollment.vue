@@ -51,7 +51,7 @@
     <div class="panel">
       <div class="ph">
         <div>
-          <h3>Enrollment Tokens</h3>
+          <span class="hl"><span class="gi"><KeyIcon /></span> Enrollment Tokens</span>
           <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Manage agent enrollment tokens</div>
         </div>
         <button class="btn btn-primary btn-sm" @click="showCreateModal = true">

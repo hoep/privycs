@@ -1,12 +1,5 @@
 <template>
-  <div class="card overflow-hidden">
-    <div class="px-4 py-3 border-b border-border">
-      <h3 class="text-lg font-semibold text-text">Agent Health Ranking</h3>
-      <p class="mt-1 text-sm text-text-secondary">
-        VPN Agents ranked by weighted health score (lower is better)
-      </p>
-    </div>
-
+  <div class="overflow-hidden">
     <div class="overflow-x-auto">
       <table class="w-full divide-y divide-border">
         <thead class="bg-surface-secondary/50">

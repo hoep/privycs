@@ -2,7 +2,7 @@
   <div class="panel">
     <!-- Header -->
     <div class="ph">
-      <h3>Security Events</h3>
+      <span class="hl"><span class="gi"><ShieldExclamationIcon /></span> Security Events</span>
       <div class="seg">
         <button
           v-for="range in timeRanges"
