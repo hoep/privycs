@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.103 (2026-06-13) -- Current Release
+## v0.9.3.114 (2026-06-14) -- Current Release
+
+### Add-client/peer dialogs paginated and rebuilt on the console design
+
+The add-connection flow now mirrors the add-interface experience end to end:
+
+- **Protocol picker** -- the Add Client/Peer entry uses the same
+  `ProtocolSelectorModal` as Add Interface (mono kicker, `ProtocolLogo` cards,
+  teal hover), and all eight add dialogs (WireGuard simple/extended/from-template,
+  OpenVPN simple/extended/from-template, IPSec simple/extended) were reskinned to
+  the console design -- not just the chrome but every form field (rounded-10px
+  surface-2 inputs, teal focus ring), dropdown, label and hint.
+- **Multi-page layout** -- every add dialog is now split across `.tabs2` pill
+  pages (minimum three) with Back/Continue/Create navigation and a step counter,
+  so no single page needs to scroll. Tall pages were split finely: WireGuard
+  simple now separates Keys from Network; OpenVPN simple is a three-page
+  Basics/Configuration/Options flow; the empty OpenVPN-extended routing page was
+  removed (Identity/Network/Connectivity).
+- **Connectivity tab** -- bypass networks, excluded networks and
+  networks-behind-peer/client moved into a dedicated **Connectivity** page, and
+  the `BypassNetworkSelector`, `ExcludedNetworkSelector` and `NetworkSelector`
+  components were restyled to the console design (teal chips and accents). The
+  WireGuard-extended routing tab was renamed to **Network**.
+- **Device-type and obfuscation controls** -- the `PeerTypeSelector` dropdown and
+  the AmneziaWG `PeerObfuscationOverrideSection` (per-peer Jc/Jmin/Jmax override)
+  were brought onto the console design; the override section continues to render
+  only for AmneziaWG-enabled interfaces.
+
+### Connected-clients geo map
+
+- The Connections-overview and Exit Points geo maps now aggregate all three
+  protocol endpoints (WireGuard, OpenVPN, IPSec) instead of WireGuard only, so
+  live OpenVPN and IPSec connections appear on the map.
+- The map shows only **connected** peers/clients, and interface and client
+  markers/routes are coloured by their protocol's brand colour. The stray
+  "Other" bucket was removed. The map panel honours light/dark mode.
+
+---
+
+## v0.9.3.103 (2026-06-13)
 
 ### VPN setup dialogs and geo maps rebuilt on the console design
 

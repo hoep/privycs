@@ -1,11 +1,11 @@
 <template>
   <div class="space-y-2">
-    <label v-if="label" class="block text-sm font-medium text-text">
+    <label v-if="label" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
       {{ label }}
     </label>
 
     <Menu as="div" class="relative" @click.stop>
-      <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-secondary" @click.stop>
+      <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]" @click.stop>
         <span class="flex items-center space-x-2">
           <component :is="selectedType.icon" class="h-5 w-5" :class="`text-${selectedType.color}-600 dark:text-${selectedType.color}-400`" />
           <span>{{ selectedType.label }}</span>
@@ -31,7 +31,7 @@
                 @mouseup.stop
                 :class="[
                   active ? 'bg-surface-secondary text-text' : 'text-text',
-                  modelValue === type.value ? 'bg-surface-tertiary' : '',
+                  modelValue === type.value ? 'bg-[rgba(0,205,171,0.08)]' : '',
                   'flex items-center px-4 py-2 text-sm w-full text-left space-x-3'
                 ]"
               >
@@ -40,7 +40,7 @@
                   <p class="font-medium">{{ type.label }}</p>
                   <p class="text-xs text-text-secondary truncate">{{ type.description }}</p>
                 </div>
-                <CheckIcon v-if="modelValue === type.value" class="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0" />
+                <CheckIcon v-if="modelValue === type.value" class="h-5 w-5 text-[var(--teal)] flex-shrink-0" />
               </button>
             </MenuItem>
           </div>

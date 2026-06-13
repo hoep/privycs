@@ -105,6 +105,28 @@ const statusColors = computed(() => ({
   inactive: '#6b7280'                                        // Gray for inactive
 }))
 
+// Protocol brand colors. The ECharts canvas needs concrete hex (CSS vars
+// don't resolve there), so these mirror --color-proto-* exactly. Obfuscated
+// WireGuard renders in the AmneziaWG violet.
+const protocolColors = {
+  wireguard: '#88171A',
+  amneziawg: '#6366F1',
+  openvpn: '#EA7E20',
+  ipsec: '#2563EB',
+  unknown: '#6b7280'
+}
+const protoLabels = { wireguard: 'WireGuard', amneziawg: 'AmneziaWG', openvpn: 'OpenVPN', ipsec: 'IPSec' }
+// The /api/v1/peers/geo-graph data source is WireGuard (interfaces + peers
+// have NO `protocol` field), so resolve to a concrete protocol rather than
+// ever surfacing an "Other" bucket. Obfuscated WireGuard renders as AmneziaWG.
+const protoKey = (node) => {
+  let p = (node?.protocol || node?.vpn_type || '').toLowerCase()
+  if (!protocolColors[p]) p = 'wireguard'
+  if (p === 'wireguard' && (node?.obfuscation_enabled || node?.interface_type === 'amneziawg')) p = 'amneziawg'
+  return p
+}
+const protoColor = (node, opacity = 'DD') => protocolColors[protoKey(node)] + opacity
+
 // Helper function to mix two hex colors (50/50 blend)
 const mixColors = (color1, color2) => {
   const r1 = parseInt(color1.substring(1, 3), 16)
@@ -165,19 +187,46 @@ const fetchGeoData = async () => {
     loading.value = true
     error.value = null
 
-    const response = await apiRequest('/api/v1/peers/geo-graph', {
-      method: 'GET'
+    // The connections geo aggregates ALL THREE protocols — each has its own
+    // geo endpoint (the WireGuard one carries no `protocol` field, OpenVPN and
+    // IPSec live on separate routes). We tag every node with its protocol and
+    // namespace node IDs (+ link source/target) per protocol so nothing
+    // collides. A single endpoint failing still renders the others.
+    const sources = [
+      { key: 'wireguard', prefix: 'wg:', url: '/api/v1/peers/geo-graph' },
+      { key: 'openvpn', prefix: 'ov:', url: '/api/v1/openvpn/clients/geo-graph' },
+      { key: 'ipsec', prefix: 'ip:', url: '/api/v1/ipsec/clients/geo-graph' }
+    ]
+
+    const results = await Promise.allSettled(
+      sources.map(s => apiRequest(s.url, { method: 'GET' }))
+    )
+
+    const merged = { nodes: [], links: [], categories: [] }
+    results.forEach((res, i) => {
+      const s = sources[i]
+      if (res.status !== 'fulfilled' || !res.value || !Array.isArray(res.value.nodes)) {
+        if (res.status === 'rejected') console.warn(`[PeersGeoGraph] ${s.key} geo failed:`, res.reason)
+        return
+      }
+      res.value.nodes.forEach(node => {
+        node.protocol = s.key
+        node.id = s.prefix + node.id
+        merged.nodes.push(node)
+      })
+      ;(res.value.links || []).forEach(link => {
+        merged.links.push({ ...link, source: s.prefix + link.source, target: s.prefix + link.target })
+      })
     })
 
-    if (!response || !response.nodes) {
+    if (merged.nodes.length === 0 && results.every(r => r.status === 'rejected')) {
       throw new Error('Invalid response format')
     }
 
-
-    await enrichNodesWithGeolocation(response)
+    await enrichNodesWithGeolocation(merged)
     // Cache the graph data for re-rendering with search filter
-    cachedGraphData.value = response
-    renderChart(response)
+    cachedGraphData.value = merged
+    renderChart(merged)
   } catch (err) {
     console.error('[PeersGeoGraph] Failed to fetch geo data:', err)
     error.value = 'Failed to load geo-location data'
@@ -270,6 +319,8 @@ const renderChart = (graphData) => {
       if (node.type === 'interface') return matchingInterfaceIds.has(node.id)
       if (node.type === 'peer') {
         if (!matchingPeerIds.has(node.id)) return false
+        // Connected-clients views show ONLY currently-connected peers
+        if ((props.filter === 'clients' || props.filter === 'connect_clients') && !node.is_connected) return false
         // For connect_clients filter, additionally filter by peer_type
         if (props.filter === 'connect_clients') return node.peer_type === 'connect_client'
         return true
@@ -443,8 +494,14 @@ const renderChart = (graphData) => {
       { name: 'Inactive', color: statusColors.value.inactive }
     ]
   } else {
-    // For clients or all, show interface type legend
-    legendItems.value = Array.from(uniqueInterfaces.values()).sort((a, b) => a.name.localeCompare(b.name))
+    // For clients or all, show a PROTOCOL legend whose colors match the markers
+    const present = new Map()
+    filteredNodes.forEach(node => {
+      if (node.type !== 'interface' && node.type !== 'peer') return
+      const k = protoKey(node)
+      if (!present.has(k)) present.set(k, { name: protoLabels[k] || k, color: protocolColors[k] })
+    })
+    legendItems.value = Array.from(present.values()).sort((a, b) => a.name.localeCompare(b.name))
   }
 
   // Create peer data points with grouped peers
@@ -514,9 +571,8 @@ const renderChart = (graphData) => {
           lineWidth = 0.8
           lineOpacity = 0.7
         } else {
-          // Healthy: Interface color (from theme)
-          const role = sourceNode.interface_role || sourceNode.interface_type || 'unknown'
-          lineColor = interfaceColors.value[role] || interfaceColors.value.unknown
+          // Healthy: protocol color (matches the markers + legend)
+          lineColor = protoColor(targetNode, '')
           lineWidth = 0.8
           lineOpacity = 0.8
         }
@@ -869,29 +925,13 @@ const renderChart = (graphData) => {
           return Math.min(18 + (count - 1) * 8, 50) // Base 18, +8 per additional interface, max 50
         },
         itemStyle: {
-          color: (params) => {
-            if (!params || !params.data || !params.data.node) return interfaceColors.value.unknown + 'DD'
-            const node = params.data.node
-            const role = node.interface_role || node.interface_type || 'unknown'
-            const baseColor = interfaceColors.value[role] || interfaceColors.value.unknown
-            // Add transparency like Security Map
-            return baseColor + 'DD' // ~87% opacity
-          },
+          color: (params) => protoColor(params?.data?.node, 'DD'),
           shadowBlur: 8,
-          shadowColor: (params) => {
-            const node = params.data.node
-            const role = node.interface_role || node.interface_type || 'unknown'
-            const baseColor = interfaceColors.value[role] || interfaceColors.value.unknown
-            return baseColor + '66' // ~40% opacity for shadow
-          }
+          shadowColor: (params) => protoColor(params?.data?.node, '66')
         },
         emphasis: {
           itemStyle: {
-            color: (params) => {
-              const node = params.data.node
-              const role = node.interface_role || node.interface_type || 'unknown'
-              return interfaceColors.value[role] || interfaceColors.value.unknown
-            },
+            color: (params) => protoColor(params?.data?.node, ''),
             shadowBlur: 16
           }
         }
@@ -920,66 +960,28 @@ const renderChart = (graphData) => {
           return node && node.is_connected ? 14 : 8
         },
         itemStyle: {
+          // Color clients by their PROTOCOL (matches the legend + interfaces)
           color: (params) => {
-            // Grouped peers
-            if (params.data.peers && params.data.peers.length > 0) {
-              const peers = params.data.peers
-              const connectedPeers = peers.filter(p => p.is_connected)
-              const healthyPeers = peers.filter(p => p.is_connected && p.health_status === 'healthy')
-
-              // All disconnected: RED (from theme)
-              if (connectedPeers.length === 0) {
-                return statusColors.value.disconnected + 'DD'
-              }
-
-              // Mixed or all unhealthy: Use first peer's color
-              const firstPeer = connectedPeers[0]
-              return getPeerColor(firstPeer, 'DD')
-            }
-
-            // Single peer
-            const node = params.data.node
-            return getPeerColor(node, 'DD')
+            const ref = (params.data.peers && params.data.peers.length > 0)
+              ? (params.data.peers.find(p => p.is_connected) || params.data.peers[0])
+              : params.data.node
+            return protoColor(ref, 'DD')
           },
           shadowBlur: 6,
           shadowColor: (params) => {
-            // Grouped peers
-            if (params.data.peers && params.data.peers.length > 0) {
-              const peers = params.data.peers
-              const connectedPeers = peers.filter(p => p.is_connected)
-
-              if (connectedPeers.length === 0) {
-                return statusColors.value.disconnected + '40'
-              }
-
-              const firstPeer = connectedPeers[0]
-              return getPeerColor(firstPeer, '40')
-            }
-
-            // Single peer
-            const node = params.data.node
-            return getPeerColor(node, '40')
+            const ref = (params.data.peers && params.data.peers.length > 0)
+              ? (params.data.peers.find(p => p.is_connected) || params.data.peers[0])
+              : params.data.node
+            return protoColor(ref, '40')
           }
         },
         emphasis: {
           itemStyle: {
             color: (params) => {
-              // Grouped peers
-              if (params.data.peers && params.data.peers.length > 0) {
-                const peers = params.data.peers
-                const connectedPeers = peers.filter(p => p.is_connected)
-
-                if (connectedPeers.length === 0) {
-                  return statusColors.value.disconnected
-                }
-
-                const firstPeer = connectedPeers[0]
-                return getPeerColor(firstPeer, '')
-              }
-
-              // Single peer
-              const node = params.data.node
-              return getPeerColor(node, '')
+              const ref = (params.data.peers && params.data.peers.length > 0)
+                ? (params.data.peers.find(p => p.is_connected) || params.data.peers[0])
+                : params.data.node
+              return protoColor(ref, '')
             },
             shadowBlur: 12
           }

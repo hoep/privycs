@@ -20,7 +20,7 @@
       - Theme tokens only
   -->
   <Disclosure v-slot="{ open }">
-    <DisclosureButton class="flex w-full items-center justify-between rounded-md border border-border bg-surface px-3 py-2 text-left text-sm font-medium text-text hover:bg-surface-tertiary">
+    <DisclosureButton class="flex w-full items-center justify-between rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-left text-sm font-medium text-text hover:border-[var(--line-teal)]">
       <span class="flex items-center gap-2">
         <ShieldExclamationIcon class="h-4 w-4 text-warning-600" aria-hidden="true" />
         Override Junk Settings (Mobile-Roaming)
@@ -30,7 +30,7 @@
       </span>
       <ChevronUpIcon :class="[open ? 'rotate-180 transform' : '', 'h-4 w-4 text-text-secondary']" />
     </DisclosureButton>
-    <DisclosurePanel class="mt-2 rounded-md border border-border bg-surface-secondary p-3">
+    <DisclosurePanel class="mt-2 rounded-[10px] border border-[var(--line-2)] bg-[rgba(127,127,127,0.06)] p-3">
       <p class="text-xs text-text-secondary mb-3">
         Per AmneziaWG specification, only <code class="font-mono">Jc</code>/<code class="font-mono">Jmin</code>/<code class="font-mono">Jmax</code>
         can vary per peer. Useful when this peer roams between networks
@@ -48,7 +48,7 @@
             :value="local.jc ?? ''"
             :placeholder="parentPlaceholder('jc')"
             @input="updateField('jc', $event.target.value)"
-            class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm px-2 py-1.5"
+            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
           />
           <span class="block mt-0.5 text-[10px] text-text-secondary">Count (0–128)</span>
         </label>
@@ -61,7 +61,7 @@
             :value="local.jmin ?? ''"
             :placeholder="parentPlaceholder('jmin')"
             @input="updateField('jmin', $event.target.value)"
-            class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm px-2 py-1.5"
+            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
           />
           <span class="block mt-0.5 text-[10px] text-text-secondary">Bytes (0–1280)</span>
         </label>
@@ -74,7 +74,7 @@
             :value="local.jmax ?? ''"
             :placeholder="parentPlaceholder('jmax')"
             @input="updateField('jmax', $event.target.value)"
-            class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm px-2 py-1.5"
+            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
           />
           <span class="block mt-0.5 text-[10px] text-text-secondary">Bytes (0–1280)</span>
         </label>

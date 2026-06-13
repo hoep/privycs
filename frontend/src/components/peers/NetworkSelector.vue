@@ -2,10 +2,10 @@
   <div class="space-y-4">
     <!-- Server Networks Selector -->
     <div>
-      <label class="block text-sm font-medium text-text mb-2" :title="serverHelpText">
+      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5" :title="serverHelpText">
         {{ serverLabel }} <span v-if="required" class="text-error-500">*</span>
       </label>
-      <div class="border border-border rounded-lg bg-background">
+      <div class="border border-[var(--line-2)] rounded-[10px] bg-[var(--surface-2)]">
         <!-- Selected Networks Display -->
         <div class="p-3 min-h-[60px]">
           <div v-if="selectedServerNetworks.length === 0" class="text-sm text-text-tertiary">
@@ -15,10 +15,10 @@
             <span
               v-for="network in selectedServerNetworks"
               :key="network.id"
-              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 rounded-md"
+              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-[rgba(0,205,171,0.12)] text-[var(--teal)] rounded-md"
             >
               <span>{{ network.network_name }}</span>
-              <span class="text-primary-600 dark:text-primary-400 font-mono">{{ network.network_cidr }}</span>
+              <span class="text-[var(--teal)] font-mono">{{ network.network_cidr }}</span>
               <button
                 @click="removeServerNetwork(network)"
                 class="ml-1 hover:text-error-600 dark:hover:text-error-400"
@@ -35,7 +35,7 @@
           <button
             @click="showServerSelector = !showServerSelector"
             type="button"
-            class="text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 flex items-center gap-1"
+            class="text-sm text-[var(--teal)] hover:opacity-80 flex items-center gap-1"
           >
             <PlusIcon class="h-4 w-4" />
             <span>{{ showServerSelector ? 'Hide' : 'Add' }} Networks</span>
@@ -43,9 +43,9 @@
         </div>
 
         <!-- Network Picker -->
-        <div v-if="showServerSelector" class="border-t border-border p-3 bg-surface-secondary max-h-64 overflow-y-auto">
+        <div v-if="showServerSelector" class="border-t border-border p-3 bg-[rgba(127,127,127,0.06)] max-h-64 overflow-y-auto">
           <div v-if="loading" class="text-center py-4">
-            <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600 mx-auto"></div>
+            <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-[var(--teal)] mx-auto"></div>
           </div>
           <div v-else-if="availableServerNetworks.length === 0" class="text-sm text-text-tertiary text-center py-4">
             All networks selected
@@ -65,22 +65,22 @@
                   <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
                 </div>
               </div>
-              <PlusCircleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+              <PlusCircleIcon class="h-5 w-5 text-[var(--teal)]" />
             </button>
           </div>
         </div>
       </div>
-      <p class="mt-1 text-xs text-text-tertiary">{{ serverHelpText }}</p>
+      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">{{ serverHelpText }}</p>
     </div>
 
     <!-- Peer Networks Selector (hidden for site-to-site: each side's networks are
          already captured by the OTHER side's server list, so a separate peer list
          would be redundant) -->
     <div v-if="!hidePeerSection">
-      <label class="block text-sm font-medium text-text mb-2" :title="peerHelpText">
+      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5" :title="peerHelpText">
         {{ peerLabel }} <span v-if="required" class="text-error-500">*</span>
       </label>
-      <div class="border border-border rounded-lg bg-background">
+      <div class="border border-[var(--line-2)] rounded-[10px] bg-[var(--surface-2)]">
         <!-- Selected Networks Display -->
         <div class="p-3 min-h-[60px]">
           <div v-if="selectedPeerNetworks.length === 0" class="text-sm text-text-tertiary">
@@ -90,10 +90,10 @@
             <span
               v-for="network in selectedPeerNetworks"
               :key="network.id"
-              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 rounded-md"
+              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-[rgba(0,205,171,0.12)] text-[var(--teal)] rounded-md"
             >
               <span>{{ network.network_name }}</span>
-              <span class="text-primary-600 dark:text-primary-400 font-mono">{{ network.network_cidr }}</span>
+              <span class="text-[var(--teal)] font-mono">{{ network.network_cidr }}</span>
               <button
                 @click="removePeerNetwork(network)"
                 class="ml-1 hover:text-error-600 dark:hover:text-error-400"
@@ -110,7 +110,7 @@
           <button
             @click="showPeerSelector = !showPeerSelector"
             type="button"
-            class="text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 flex items-center gap-1"
+            class="text-sm text-[var(--teal)] hover:opacity-80 flex items-center gap-1"
           >
             <PlusIcon class="h-4 w-4" />
             <span>{{ showPeerSelector ? 'Hide' : 'Add' }} Networks</span>
@@ -118,9 +118,9 @@
         </div>
 
         <!-- Network Picker -->
-        <div v-if="showPeerSelector" class="border-t border-border p-3 bg-surface-secondary max-h-64 overflow-y-auto">
+        <div v-if="showPeerSelector" class="border-t border-border p-3 bg-[rgba(127,127,127,0.06)] max-h-64 overflow-y-auto">
           <div v-if="loading" class="text-center py-4">
-            <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600 mx-auto"></div>
+            <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-[var(--teal)] mx-auto"></div>
           </div>
           <div v-else-if="availablePeerNetworks.length === 0" class="text-sm text-text-tertiary text-center py-4">
             All networks selected
@@ -140,12 +140,12 @@
                   <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
                 </div>
               </div>
-              <PlusCircleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+              <PlusCircleIcon class="h-5 w-5 text-[var(--teal)]" />
             </button>
           </div>
         </div>
       </div>
-      <p class="mt-1 text-xs text-text-tertiary">{{ peerHelpText }}</p>
+      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">{{ peerHelpText }}</p>
     </div>
   </div>
 </template>

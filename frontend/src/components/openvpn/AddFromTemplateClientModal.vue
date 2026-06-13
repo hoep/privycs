@@ -24,32 +24,32 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
+            <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
+              <!-- Header -->
               <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-proto-openvpn/10 flex items-center justify-center">
-                      <svg class="h-6 w-6 fill-proto-openvpn" viewBox="0 0 24 24" >
-                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                      </svg>
-                    </div>
-                    <div>
-                      <DialogTitle class="text-lg font-medium text-text">
-                        Add OpenVPN Client from Template
-                      </DialogTitle>
-                      <p class="text-sm text-text-secondary">Select a template to create a new client</p>
-                    </div>
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ OPENVPN CLIENT ]</div>
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                      Add OpenVPN Client from Template
+                    </DialogTitle>
+                    <p class="mt-1 text-sm" style="color:var(--fg-3)">Select a template to create a new client</p>
                   </div>
-                  <button @click="$emit('close')" class="text-text-secondary hover:text-text">
+                  <button
+                    type="button"
+                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+                    style="color:var(--fg-3)"
+                    @click="$emit('close')"
+                  >
                     <XMarkIcon class="h-6 w-6" />
                   </button>
                 </div>
               </div>
 
               <!-- Step 1: Template Selection -->
-              <div v-if="!selectedTemplate" class="p-6">
+              <div v-if="!selectedTemplate" class="px-6 py-5 max-h-[70vh] overflow-y-auto">
                 <div v-if="loading" class="flex items-center justify-center py-12">
-                  <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-t-transparent"></div>
+                  <div class="h-8 w-8 animate-spin rounded-full border-4 border-[var(--teal)] border-t-transparent"></div>
                 </div>
 
                 <div v-else-if="templates.length === 0" class="text-center py-12">
@@ -58,7 +58,7 @@
                   <p class="mt-1 text-sm text-text-secondary">Create a template first to use this feature.</p>
                   <button
                     @click="$emit('close')"
-                    class="mt-4 px-4 py-2 text-sm font-medium text-primary-600 hover:text-primary-700"
+                    class="mt-4 px-4 py-2 text-sm font-medium text-[var(--teal)] hover:text-[var(--line-teal)]"
                   >
                     Close
                   </button>
@@ -71,13 +71,13 @@
                     v-for="template in templates"
                     :key="template.id"
                     @click="selectTemplate(template)"
-                    class="w-full p-4 rounded-lg border-2 border-border hover:border-proto-openvpn hover:bg-proto-openvpn/5 transition-all text-left group"
+                    class="w-full p-4 rounded-lg border-2 border-border hover:border-[var(--line-teal)] hover:bg-[rgba(0,205,171,0.08)] transition-all text-left group"
                   >
                     <div class="flex items-start justify-between">
                       <div class="flex-1">
                         <div class="flex items-center gap-2">
-                          <span class="font-medium text-text group-hover:text-proto-openvpn">{{ template.template_name }}</span>
-                          <span class="px-2 py-0.5 text-xs rounded-full" :class="template.tunnel_type === 'full' ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400' : 'bg-info-100 text-info-700 dark:bg-info-900/30 dark:text-info-400'">
+                          <span class="font-medium text-text group-hover:text-[var(--teal)]">{{ template.template_name }}</span>
+                          <span class="px-2 py-0.5 text-xs rounded-full" :class="template.tunnel_type === 'full' ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'bg-info-100 text-info-700 dark:bg-info-900/30 dark:text-info-400'">
                             {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
                           </span>
                         </div>
@@ -87,27 +87,35 @@
                           <span v-if="template.client_type">Type: {{ template.client_type }}</span>
                         </div>
                       </div>
-                      <ChevronRightIcon class="h-5 w-5 text-text-tertiary group-hover:text-proto-openvpn" />
+                      <ChevronRightIcon class="h-5 w-5 text-text-tertiary group-hover:text-[var(--teal)]" />
                     </div>
                   </button>
                 </div>
               </div>
 
               <!-- Step 2: Client Creation Form -->
-              <form v-else @submit.prevent="createClient" class="p-6 space-y-4">
-                <div class="flex items-center gap-2 mb-4 p-3 rounded-lg bg-proto-openvpn/10 border border-proto-openvpn/30">
-                  <DocumentDuplicateIcon class="h-5 w-5 text-proto-openvpn" />
-                  <span class="text-sm text-proto-openvpn">
+              <form v-else @submit.prevent="createClient">
+                <div class="px-6 pt-5">
+                  <div class="tabs2">
+                    <button type="button" :class="{ active: page === 0 }" @click="page = 0">Basics</button>
+                    <button type="button" :class="{ active: page === 1 }" @click="page = 1">Options</button>
+                  </div>
+                </div>
+                <div class="px-6 pb-5 max-h-[64vh] overflow-y-auto">
+                  <div v-show="page===0" class="space-y-4">
+                <div class="flex items-center gap-2 mb-4 p-3 rounded-lg bg-[rgba(0,205,171,0.08)] border border-[var(--line-teal)]">
+                  <DocumentDuplicateIcon class="h-5 w-5 text-[var(--teal)]" />
+                  <span class="text-sm text-[var(--teal)]">
                     Using template: <strong>{{ selectedTemplate.template_name }}</strong>
                   </span>
-                  <button type="button" @click="selectedTemplate = null" class="ml-auto text-xs text-proto-openvpn hover:text-proto-openvpn/80">
+                  <button type="button" @click="selectedTemplate = null" class="ml-auto text-xs text-[var(--teal)] hover:opacity-80">
                     Change
                   </button>
                 </div>
 
                 <!-- Client Name -->
                 <div>
-                  <label class="block text-sm font-medium text-text">
+                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                     Client Name <span class="text-error-500">*</span>
                   </label>
                   <div class="mt-1">
@@ -115,7 +123,7 @@
                       v-model="formData.client_name"
                       type="text"
                       required
-                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
                       placeholder="John's Laptop"
                     />
                   </div>
@@ -123,12 +131,12 @@
 
                 <!-- Interface (from template or select) -->
                 <div>
-                  <label class="block text-sm font-medium text-text">
+                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                     Interface <span class="text-error-500">*</span>
                   </label>
                   <div class="mt-1">
                     <Menu as="div" class="relative">
-                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                      <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
                         <span class="block truncate">{{ selectedInterfaceName || 'Select Interface' }}</span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                           <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
@@ -140,7 +148,7 @@
                             <button
                               type="button"
                               @click="formData.interface_id = iface.id"
-                              :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
+                              :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
                             >
                               {{ iface.interface_name }}
                             </button>
@@ -150,7 +158,9 @@
                     </Menu>
                   </div>
                 </div>
+                  </div>
 
+                  <div v-show="page===1" class="space-y-4">
                 <!-- Summary of template settings -->
                 <div class="rounded-lg bg-surface-secondary p-4 space-y-2">
                   <h4 class="text-sm font-medium text-text">Template Configuration</h4>
@@ -171,7 +181,7 @@
 
                 <!-- Access Duration -->
                 <div>
-                  <label class="block text-sm font-medium text-text">
+                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                     Access Duration <span class="text-xs text-text-tertiary">(Optional)</span>
                   </label>
                   <AppListbox
@@ -180,26 +190,29 @@
                     placeholder="Select duration..."
                     button-class="mt-1"
                   />
-                  <p class="mt-1 text-xs text-text-tertiary">Client will be automatically disconnected after this duration</p>
+                  <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Client will be automatically disconnected after this duration</p>
+                </div>
+                  </div>
                 </div>
 
-                <!-- Actions -->
-                <div class="flex justify-end gap-3 pt-4 border-t border-border">
-                  <button
-                    type="button"
-                    @click="selectedTemplate = null"
-                    class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border rounded-lg hover:bg-surface-secondary transition-colors"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="submit"
-                    :disabled="creating || !formData.interface_id || !formData.client_name"
-                    class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-                  >
-                    <span v-if="creating" class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
-                    {{ creating ? 'Creating...' : 'Create Client' }}
-                  </button>
+                <!-- Footer -->
+                <div class="px-6 py-4 border-t border-border flex items-center justify-between gap-3">
+                  <span class="text-[11.5px] font-mono text-[var(--fg-4)]">step {{ page + 1 }} of 2</span>
+                  <div class="flex gap-3">
+                    <button v-if="page === 0" type="button" @click="selectedTemplate = null" class="btn btn-ghost btn-sm">Back</button>
+                    <button v-else type="button" @click="page--" class="btn btn-ghost btn-sm">Back</button>
+                    <button v-if="page < 1" type="button" @click="page++" class="btn btn-primary btn-sm">Continue</button>
+                    <button
+                      v-else
+                      type="submit"
+                      :disabled="creating || !formData.interface_id || !formData.client_name"
+                      class="btn btn-primary btn-sm flex items-center gap-2"
+                      :style="(creating || !formData.interface_id || !formData.client_name) ? 'opacity:.5;cursor:not-allowed' : ''"
+                    >
+                      <span v-if="creating" class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                      {{ creating ? 'Creating...' : 'Create Client' }}
+                    </button>
+                  </div>
                 </div>
               </form>
             </DialogPanel>
@@ -244,6 +257,7 @@ const { showToast } = useToast()
 // State
 const loading = ref(false)
 const creating = ref(false)
+const page = ref(0)
 const templates = ref([])
 const interfaces = ref([])
 const selectedTemplate = ref(null)
@@ -330,6 +344,7 @@ const resetForm = () => {
 
 watch(() => props.open, (isOpen) => {
   if (isOpen) {
+    page.value = 0
     resetForm()
     loadData()
   }
@@ -337,8 +352,16 @@ watch(() => props.open, (isOpen) => {
 
 onMounted(() => {
   if (props.open) {
+    page.value = 0
     resetForm()
     loadData()
   }
 })
 </script>
+
+<style scoped>
+.tabs2 { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); margin-bottom: 18px; flex-wrap: wrap; }
+.tabs2 button { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--fg-3); background: transparent; border: 0; border-radius: 9px; padding: 8px 16px; cursor: pointer; transition: .2s; }
+.tabs2 button:hover { color: var(--fg); }
+.tabs2 button.active { color: #04231d; background: var(--teal); }
+</style>

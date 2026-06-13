@@ -52,7 +52,7 @@
                 <div class="px-6 py-5 max-h-[70vh] overflow-y-auto space-y-4">
                   <!-- Template Name -->
                   <div>
-                    <label class="block text-sm font-medium text-text">
+                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                       Template Name <span class="text-error-500">*</span>
                     </label>
                     <div class="mt-1">
@@ -60,23 +60,23 @@
                         v-model="formData.template_name"
                         type="text"
                         required
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
+                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
                         placeholder="Remote Access Template"
                       />
                     </div>
-                    <p class="mt-1 text-xs text-text-tertiary">A descriptive name for this template</p>
+                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">A descriptive name for this template</p>
                   </div>
 
                   <!-- Description -->
                   <div>
-                    <label class="block text-sm font-medium text-text">
+                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                       Description <span class="text-xs text-text-tertiary">(Optional)</span>
                     </label>
                     <div class="mt-1">
                       <textarea
                         v-model="formData.description"
                         rows="2"
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
+                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
                         placeholder="Template for remote access clients with full tunnel routing"
                       ></textarea>
                     </div>
@@ -84,12 +84,12 @@
 
                   <!-- Interface Selection -->
                   <div>
-                    <label class="block text-sm font-medium text-text">
+                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                       Interface <span class="text-error-500">*</span>
                     </label>
                     <div class="mt-1">
                       <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-[var(--teal)] sm:text-sm">
+                        <MenuButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
                           <span class="block truncate">{{ selectedInterfaceName || 'Select Interface' }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                             <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
@@ -120,7 +120,7 @@
 
                   <!-- Tunnel Type Selector -->
                   <div>
-                    <label class="block text-sm font-medium text-text mb-2">
+                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-2">
                       Tunnel Type <span class="text-error-500">*</span>
                     </label>
                     <div class="grid grid-cols-2 gap-4">
@@ -166,40 +166,40 @@
 
                   <!-- Push Routes (for split tunnel) -->
                   <div v-if="formData.tunnel_type === 'split'">
-                    <label class="block text-sm font-medium text-text">
+                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                       Push Routes <span class="text-xs text-text-tertiary">(Comma-separated CIDR)</span>
                     </label>
                     <div class="mt-1">
                       <input
                         v-model="formData.push_routes"
                         type="text"
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
+                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
                         placeholder="10.0.0.0/8, 192.168.0.0/16"
                       />
                     </div>
-                    <p class="mt-1 text-xs text-text-tertiary">Networks to push to clients (routed through VPN)</p>
+                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Networks to push to clients (routed through VPN)</p>
                   </div>
 
                   <!-- DNS Settings -->
                   <div>
-                    <label class="block text-sm font-medium text-text">
+                    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                       Push DNS Servers <span class="text-xs text-text-tertiary">(Optional, comma-separated)</span>
                     </label>
                     <div class="mt-1">
                       <input
                         v-model="formData.push_dns"
                         type="text"
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
+                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
                         placeholder="8.8.8.8, 1.1.1.1"
                       />
                     </div>
-                    <p class="mt-1 text-xs text-text-tertiary">DNS servers to push to clients</p>
+                    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">DNS servers to push to clients</p>
                   </div>
 
                   <!-- Keepalive Settings -->
                   <div class="grid grid-cols-2 gap-4">
                     <div>
-                      <label class="block text-sm font-medium text-text">
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                         Keepalive Ping <span class="text-xs text-text-tertiary">(seconds)</span>
                       </label>
                       <div class="mt-1">
@@ -213,7 +213,7 @@
                       </div>
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-text">
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                         Keepalive Timeout <span class="text-xs text-text-tertiary">(seconds)</span>
                       </label>
                       <div class="mt-1">

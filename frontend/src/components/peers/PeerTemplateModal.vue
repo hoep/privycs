@@ -55,7 +55,7 @@
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- Template Name -->
                     <div>
-                      <label for="template-name" class="block text-sm font-medium text-text">
+                      <label for="template-name" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                         Template Name
                         <span class="text-error-500">*</span>
                       </label>
@@ -66,7 +66,7 @@
                         required
                         maxlength="100"
                         placeholder="e.g., Mobile Device Template"
-                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-[var(--teal)] focus:outline-none focus:ring-1 focus:ring-[var(--teal)]"
+                        class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
                       />
                       <p class="mt-1 text-xs text-text-secondary">
                         Descriptive name for this template (max 100 characters)
@@ -75,12 +75,12 @@
 
                     <!-- Interface Selection (Headless UI Menu) -->
                     <div>
-                      <label class="block text-sm font-medium text-text mb-1">
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-1">
                         Interface
                         <span class="text-error-500">*</span>
                       </label>
                       <Menu as="div" class="relative">
-                        <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed">
+                        <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] disabled:opacity-50 disabled:cursor-not-allowed">
                           <span class="truncate">{{ selectedInterfaceName || 'Select an interface' }}</span>
                           <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" aria-hidden="true" />
                         </MenuButton>
@@ -154,7 +154,7 @@
 
                   <!-- Persistent Keepalive -->
                   <div>
-                    <label for="keepalive" class="block text-sm font-medium text-text">
+                    <label for="keepalive" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                       Persistent Keepalive (seconds)
                     </label>
                     <div class="mt-2 flex items-center gap-4">
@@ -198,14 +198,14 @@
                     <!-- Round Robin Settings (only shown when round_robin is selected) -->
                     <div v-if="formData.routing_policy === 'round_robin'" class="grid grid-cols-2 gap-4">
                       <div>
-                        <label class="block text-sm font-medium text-text mb-1">Region</label>
+                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-1">Region</label>
                         <ThemedSelect
                           v-model="formData.round_robin_region"
                           :options="regionOptions"
                         />
                       </div>
                       <div>
-                        <label class="block text-sm font-medium text-text mb-1">Rotation Interval</label>
+                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-1">Rotation Interval</label>
                         <ThemedSelect
                           v-model="formData.round_robin_interval"
                           :options="rotationIntervalOptions"
@@ -230,7 +230,7 @@
 
                   <!-- Description -->
                   <div>
-                    <label for="description" class="block text-sm font-medium text-text">
+                    <label for="description" class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                       Description
                     </label>
                     <textarea

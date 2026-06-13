@@ -1,11 +1,11 @@
 <template>
   <div>
-    <label class="block text-sm font-medium text-text mb-2" :title="helpText">
+    <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5" :title="helpText">
       {{ label }}
       <span v-if="required" class="text-error-500">*</span>
       <span v-else class="text-xs text-text-tertiary ml-1">(Optional)</span>
     </label>
-    <div class="border border-border rounded-lg bg-background">
+    <div class="border border-[var(--line-2)] rounded-[10px] bg-[var(--surface-2)]">
       <!-- Selected Networks Display -->
       <div class="p-3 min-h-[60px]">
         <div v-if="selectedNetworks.length === 0" class="text-sm text-text-tertiary">
@@ -36,7 +36,7 @@
         <button
           @click="showSelector = !showSelector"
           type="button"
-          class="text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 flex items-center gap-1"
+          class="text-sm text-[var(--teal)] hover:opacity-80 flex items-center gap-1"
         >
           <PlusIcon class="h-4 w-4" />
           <span>{{ showSelector ? 'Hide' : 'Add' }} Excluded Networks</span>
@@ -44,9 +44,9 @@
       </div>
 
       <!-- Network Picker -->
-      <div v-if="showSelector" class="border-t border-border p-3 bg-surface-secondary max-h-64 overflow-y-auto">
+      <div v-if="showSelector" class="border-t border-border p-3 bg-[rgba(127,127,127,0.06)] max-h-64 overflow-y-auto">
         <div v-if="loading" class="text-center py-4">
-          <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600 mx-auto"></div>
+          <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-[var(--teal)] mx-auto"></div>
         </div>
         <div v-else-if="availableNetworks.length === 0" class="text-sm text-text-tertiary text-center py-4">
           All networks selected or no networks defined
@@ -66,12 +66,12 @@
                 <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
               </div>
             </div>
-            <PlusCircleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+            <PlusCircleIcon class="h-5 w-5 text-[var(--teal)]" />
           </button>
         </div>
       </div>
     </div>
-    <p class="mt-1 text-xs text-text-tertiary">{{ helpText }}</p>
+    <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">{{ helpText }}</p>
   </div>
 </template>
 

@@ -50,11 +50,11 @@
                 <!-- Interface Selection (Required) -->
                 <div>
                   <Listbox v-model="selectedInterface" @update:model-value="onInterfaceSelected">
-                    <ListboxLabel class="block text-sm font-medium text-text">
+                    <ListboxLabel class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                       IPSec Interface <span class="text-error-500">*</span>
                     </ListboxLabel>
                     <div class="relative mt-1">
-                      <ListboxButton class="relative w-full cursor-default rounded-md bg-background py-2.5 pl-3 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-[var(--teal)] sm:text-sm">
+                      <ListboxButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
                         <span v-if="selectedInterface" class="flex items-center">
                           <span class="block truncate">{{ selectedInterface.interface_name }}</span>
                           <span class="ml-2 text-text-tertiary text-xs">({{ selectedInterface.agent_id }})</span>
@@ -90,7 +90,7 @@
                       </transition>
                     </div>
                   </Listbox>
-                  <p class="mt-1 text-xs text-text-tertiary">The interface this template will create connections for</p>
+                  <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">The interface this template will create connections for</p>
                 </div>
 
                 <!-- Inherited Settings Info -->
@@ -104,7 +104,7 @@
 
                 <!-- Template Name -->
                 <div>
-                  <label class="block text-sm font-medium text-text">
+                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
                     Template Name <span class="text-error-500">*</span>
                   </label>
                   <input
@@ -113,13 +113,13 @@
                     required
                     maxlength="100"
                     placeholder="My IPSec Template"
-                    class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
+                    class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
                   />
                 </div>
 
                 <!-- Template Type -->
                 <div>
-                  <label class="block text-sm font-medium text-text mb-2">Template Type</label>
+                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-2">Template Type</label>
                   <div class="grid grid-cols-2 gap-3">
                     <button
                       v-for="type in quickTypes"
@@ -141,7 +141,7 @@
 
                 <!-- Traffic Selector Mode -->
                 <div>
-                  <label class="block text-sm font-medium text-text mb-2">Tunnel Mode</label>
+                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5 mb-2">Tunnel Mode</label>
                   <RadioGroup v-model="tunnelMode">
                     <div class="flex gap-4">
                       <RadioGroupOption v-slot="{ checked }" value="full">
@@ -199,21 +199,21 @@
                 <!-- Split Tunnel Networks (conditional) -->
                 <div v-if="tunnelMode === 'split'" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-sm font-medium text-text">Traffic Selectors (Local)</label></AppTooltip>
+                    <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Traffic Selectors (Local)</label></AppTooltip>
                     <input
                       v-model="localTsInput"
                       type="text"
                       placeholder="10.0.0.0/24"
-                      class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
+                      class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
                     />
                   </div>
                   <div>
-                    <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-sm font-medium text-text">Traffic Selectors (Remote)</label></AppTooltip>
+                    <AppTooltip text="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8)."><label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Traffic Selectors (Remote)</label></AppTooltip>
                     <input
                       v-model="remoteTsInput"
                       type="text"
                       placeholder="10.1.0.0/24"
-                      class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
+                      class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
                     />
                   </div>
                 </div>
@@ -225,12 +225,12 @@
 
                 <!-- Description (optional) -->
                 <div>
-                  <label class="block text-sm font-medium text-text">Description</label>
+                  <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Description</label>
                   <input
                     v-model="formData.description"
                     type="text"
                     placeholder="Optional description..."
-                    class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-[var(--teal)] focus:ring-1 focus:ring-[var(--teal)]"
+                    class="mt-1 w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
                   />
                 </div>
 
