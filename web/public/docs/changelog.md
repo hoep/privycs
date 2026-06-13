@@ -4,7 +4,22 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.70 (2026-06-13) -- Current Release
+## v0.9.3.72 (2026-06-13) -- Current Release
+
+### Add Interface: redesigned advanced WireGuard/AmneziaWG dialog
+
+The expert (advanced) Add-Interface dialog for WireGuard/AmneziaWG was rebuilt on the
+console design system as a two-column layout: the form (Identity, Behavior, Network
+Addresses, Advanced Options) alongside a live config-preview sidebar that renders the
+generated interface `.conf` as you type, with a copy button and a summary of role,
+mode, NAT and autostart. All existing functionality is preserved -- role/mode selection
+with per-role NAT behaviour, overlay-provider routing, NAT toggles, hook scripts,
+firewall mark, routing table, and AmneziaWG/DPI-bypass with kernel-module availability
+checks.
+
+---
+
+## v0.9.3.70 (2026-06-13)
 
 ### Fixed: interface autostart toggle now persists
 
