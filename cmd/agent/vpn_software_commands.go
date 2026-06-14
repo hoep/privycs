@@ -806,14 +806,29 @@ func installAmneziaWGDebian(output *strings.Builder, wantKernelModule, tools, in
 		} else {
 			headersPkg = "linux-headers-" + kernel
 		}
-		if out, err := runCommand("apt-get", "install", "-y", "--no-install-recommends",
-			"build-essential", "dkms", "dwarves", headersPkg); err != nil {
+		buildPkgs := []string{"build-essential", "dkms", "dwarves", headersPkg}
+		out, err := runCommand("apt-get", append([]string{"install", "-y", "--no-install-recommends"}, buildPkgs...)...)
+		if err != nil {
+			// Headers for the RUNNING kernel can be missing from the configured
+			// repos (common on cloud images where the booted kernel is older than
+			// the current mirror). Refresh the index once and retry the EXACT
+			// package. We deliberately never fall back to a meta headers package
+			// (linux-headers-amd64 / -cloud-amd64): DKMS must build against headers
+			// matching the running kernel, not the latest one — a meta fallback
+			// would only move the failure into the module build.
 			output.WriteString(out)
-			return &CommandResult{
-				Success: false,
-				Error:   "Failed to install build prerequisites (" + headersPkg + " not available?): " + err.Error(),
-				Result:  map[string]interface{}{"output": output.String()},
+			_, _ = runCommand("apt-get", "update")
+			out2, err2 := runCommand("apt-get", append([]string{"install", "-y", "--no-install-recommends"}, buildPkgs...)...)
+			output.WriteString(out2)
+			if err2 != nil {
+				return &CommandResult{
+					Success: false,
+					Error:   kernelHeadersErrorHint(kernel, headersPkg, err2),
+					Result:  map[string]interface{}{"output": output.String()},
+				}
 			}
+		} else {
+			output.WriteString(out)
 		}
 		output.WriteString("[ok] build prerequisites installed (" + headersPkg + ")\n")
 	}
@@ -896,4 +911,32 @@ func runtimeUname() string {
 		return out
 	}
 	return ""
+}
+
+// kernelHeadersErrorHint builds an actionable error message when the kernel
+// headers matching the RUNNING kernel cannot be installed (apt exit 100 =
+// package not found). The correct fix is always to align the running kernel
+// with what the configured repos provide and reboot — never to install a
+// mismatched meta headers package, which would only defer the failure to the
+// DKMS module build.
+func kernelHeadersErrorHint(kernel, headersPkg string, cause error) string {
+	// Derive the architecture (last segment, e.g. amd64 / arm64).
+	parts := strings.Split(kernel, "-")
+	arch := parts[len(parts)-1]
+	switch {
+	case strings.HasSuffix(kernel, "-pve"):
+		return fmt.Sprintf("Proxmox kernel headers %q are not available for the running kernel %s. "+
+			"On the Proxmox HOST install the matching headers (and make sure the host kernel matches), then retry: "+
+			"apt-get install -y proxmox-headers-%s. [apt: %v]", headersPkg, kernel, kernel, cause)
+	case strings.Contains(kernel, "-cloud-"):
+		return fmt.Sprintf("Kernel headers %q are not available in the configured apt repositories. "+
+			"This usually means the running kernel (%s) is older than the current repo kernel — common on cloud images. "+
+			"Fix on the host, then retry the install: sudo apt-get install -y linux-image-cloud-%s linux-headers-cloud-%s && sudo reboot. "+
+			"(Do not install meta headers alone — DKMS needs headers matching the running kernel.) [apt: %v]",
+			headersPkg, kernel, arch, arch, cause)
+	default:
+		return fmt.Sprintf("Kernel headers %q are not available in the configured apt repositories for the running kernel %s. "+
+			"Align the running kernel with the repo and reboot, then retry: sudo apt-get install -y linux-image-%s linux-headers-%s && sudo reboot. [apt: %v]",
+			headersPkg, kernel, arch, arch, cause)
+	}
 }

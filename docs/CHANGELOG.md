@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.133 (2026-06-14) -- Current Release
+## v0.9.3.134 (2026-06-14) -- Current Release
+
+### AmneziaWG install: actionable kernel-headers error
+
+When installing AmneziaWG (which builds a DKMS kernel module), the agent installs
+the headers matching the running kernel. On cloud images the booted kernel can be
+older than the current repo kernel, so the exact `linux-headers-<kernel>` package
+is missing and `apt` exits 100. The agent now:
+
+- retries the exact headers package once after a fresh `apt-get update` (handles a
+  stale index), and
+- on persistent failure returns an actionable message (cloud / Proxmox / generic)
+  with the exact fix command (e.g. `apt-get install -y linux-image-cloud-amd64
+  linux-headers-cloud-amd64 && reboot`) instead of the generic "not available?".
+
+It deliberately does NOT fall back to a meta headers package: DKMS must build
+against headers matching the running kernel, not the latest one.
+
+---
+
+## v0.9.3.133 (2026-06-14)
 
 ### Protocol list views aligned to the unified console design
 
