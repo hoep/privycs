@@ -56,8 +56,11 @@
             <label v-for="peer in iface.peers" :key="peer.id"
               class="flex items-center gap-2 py-1.5 px-2 hover:bg-surface-hover rounded cursor-pointer"
               :class="search && !matchesSearch(peer) ? 'hidden' : ''">
-              <input type="checkbox" :value="makePeerTarget(iface, peer)" v-model="selectedTargets"
-                class="rounded border-border text-primary-600 focus:ring-primary-500" />
+              <AppCheckbox
+                :model-value="isTargetSelected(makePeerTarget(iface, peer))"
+                @update:model-value="toggleTarget(makePeerTarget(iface, peer))"
+                @click.stop
+              />
               <span class="w-2 h-2 rounded-full flex-shrink-0" :class="peer.is_connected ? 'bg-success-500' : 'bg-border-secondary'" />
               <span class="text-sm text-text truncate">{{ peer.name }}</span>
             </label>
@@ -214,6 +217,7 @@ import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { ServerIcon, ChevronUpDownIcon, CheckIcon, MagnifyingGlassIcon, SignalIcon, LightBulbIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useWebSocket } from '@/composables/useWebSocket'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 
 const { on } = useWebSocket()
 
@@ -306,6 +310,17 @@ function matchesSearch(peer) {
   return peer.name.toLowerCase().includes(q) || (peer.allowed_ips || '').includes(q)
 }
 
+function isTargetSelected(target) {
+  return selectedTargets.value.some(t => t.id === target.id)
+}
+function toggleTarget(target) {
+  const idx = selectedTargets.value.findIndex(t => t.id === target.id)
+  if (idx === -1) {
+    selectedTargets.value.push(target)
+  } else {
+    selectedTargets.value.splice(idx, 1)
+  }
+}
 function makePeerTarget(iface, peer) {
   const ip = peer.ping_target || (peer.allowed_ips || '').split(',')[0].split('/')[0].trim()
   const proto = iface.protocol || 'wireguard'

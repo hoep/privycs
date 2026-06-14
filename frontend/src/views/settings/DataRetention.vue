@@ -467,13 +467,11 @@
                       {{ cleanupIntervalHours }} hours
                     </span>
                   </div>
-                  <input
-                    type="range"
+                  <AppSlider
                     v-model.number="cleanupIntervalHours"
                     @change="updateCleanupInterval"
-                    min="1"
-                    max="168"
-                    class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer"
+                    :min="1"
+                    :max="168"
                   />
                   <div class="flex justify-between text-xs text-text-tertiary mt-1">
                     <span>1h</span>
@@ -686,6 +684,7 @@ import {
   getRetentionPolicies
 } from '../../services/dataRetentionApi'
 import { useToast } from '../../composables/useToast'
+import AppSlider from '@/components/ui/AppSlider.vue'
 import RetentionConfigModal from '../../components/settings/RetentionConfigModal.vue'
 import AggregationModal from '../../components/settings/AggregationModal.vue'
 import StorageHistoryChart from '../../components/settings/StorageHistoryChart.vue'

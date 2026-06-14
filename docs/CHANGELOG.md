@@ -4,7 +4,40 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.119 (2026-06-14) -- Current Release
+## v0.9.3.124 (2026-06-14) -- Current Release
+
+### Edit dialogs on the console design + native "system" controls eliminated
+
+- **All edit dialogs rebuilt on the console design** -- the WireGuard peer,
+  OpenVPN client/interface and IPSec connection/interface edit modals were
+  reskinned to match their create-dialog counterparts (paged `.tabs2` layout,
+  console fields, mono-kicker headers). These modals are shared by the unified
+  and protocol-specific views, so both views update at once. Every input was
+  preserved (verified field-set-diff: zero fields dropped).
+- **No more native browser controls** -- a codebase-wide sweep replaced the
+  browser "system" form widgets with on-brand, theme-aware (dark/light)
+  components:
+  - native number-spinners suppressed app-wide (one global rule);
+  - native checkboxes -> new `AppCheckbox` (`role=checkbox`, indeterminate
+    support for select-all headers);
+  - native range sliders -> new `AppSlider` (teal-fill, fully re-skinned track/thumb);
+  - native colour inputs -> new `AppColorPicker` (swatch + Headless-UI popover
+    with hex field and preset swatches, no OS colour dialog);
+  - visible native file buttons -> new `AppFileButton` (styled trigger + hidden input);
+  - native `<details>` -> Headless-UI `Disclosure`; datetime fields console-skinned.
+
+### Dialog sizing and the peers card
+
+- Paged add/edit dialogs now have a capped, scrollable body (`max-h`) so the
+  footer stays reachable on small screens, and are wider (`max-w-3xl`) so the
+  Connectivity network chips wrap horizontally instead of stacking tall.
+- The WireGuard clients card view dropped the overflowing AllowedIPs/networks
+  line (matching the unified connections card); long split-tunnel lists no
+  longer stretch the card across the screen.
+
+---
+
+## v0.9.3.119 (2026-06-14)
 
 ### WireGuard interfaces page, calculator and per-client IPv6 on the console design
 

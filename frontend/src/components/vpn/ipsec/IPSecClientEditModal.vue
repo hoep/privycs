@@ -13,7 +13,7 @@
         <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
       </TransitionChild>
 
-      <div class="fixed inset-0 overflow-y-auto">
+      <div class="fixed inset-0 z-10 overflow-y-auto">
         <div class="flex min-h-full items-center justify-center p-4">
           <TransitionChild
             as="template"
@@ -24,13 +24,23 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
+            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-3xl">
+              <!-- Header -->
               <div class="px-6 py-4 border-b border-border">
-                <div class="flex items-center justify-between">
-                  <DialogTitle class="text-lg font-medium text-text">
-                    Edit IPSec Client: {{ client?.connection_name }}
-                  </DialogTitle>
-                  <button @click="handleClose" class="text-text-secondary hover:text-text">
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ EDIT IPSEC CONNECTION ]</div>
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                      Edit IPSec Client: {{ client?.connection_name }}
+                    </DialogTitle>
+                    <p class="mt-1 text-sm" style="color:var(--fg-3)">Update identity, certificate and routing for this IPSec connection</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+                    style="color:var(--fg-3)"
+                    @click="handleClose"
+                  >
                     <XMarkIcon class="h-6 w-6" />
                   </button>
                 </div>
@@ -38,118 +48,156 @@
 
               <!-- Loading State -->
               <div v-if="loading" class="flex items-center justify-center py-12">
-                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-proto-ipsec-600"></div>
-                <span class="ml-3 text-text-secondary">Loading client data...</span>
+                <ArrowPathIcon class="h-8 w-8 animate-spin text-[var(--teal)]" />
+                <span class="ml-3" style="color:var(--fg-3)">Loading client data...</span>
               </div>
 
-              <form v-else @submit.prevent="handleSubmit" class="p-6 space-y-4">
-                <!-- Error Message -->
-                <div v-if="formError" class="rounded-md bg-danger-50 dark:bg-danger-900/20 p-4">
-                  <div class="flex">
-                    <ExclamationCircleIcon class="h-5 w-5 text-danger-400 flex-shrink-0" />
-                    <p class="ml-3 text-sm text-danger-700 dark:text-danger-400">{{ formError }}</p>
+              <form v-else @submit.prevent="handleSubmit">
+                <div class="px-6 pt-5">
+                  <div class="tabs2">
+                    <button type="button" :class="{ active: page === 0 }" @click="page = 0">Basic &amp; Identity</button>
+                    <button type="button" :class="{ active: page === 1 }" @click="page = 1">Certificate</button>
+                    <button type="button" :class="{ active: page === 2 }" @click="page = 2">Networks</button>
                   </div>
                 </div>
 
-                <!-- Connection Name -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-1">Connection Name</label>
-                  <input
-                    v-model="formData.connection_name"
-                    type="text"
-                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background sm:text-sm"
-                    placeholder="e.g., Alices-iPhone"
-                  />
+                <div class="px-6 pb-5 max-h-[75vh] overflow-y-auto">
+                  <!-- PAGE 1: Basic & Identity -->
+                  <div v-show="page === 0" class="space-y-4">
+                    <!-- Connection Name -->
+                    <div>
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Connection Name</label>
+                      <div class="mt-1">
+                        <input
+                          v-model="formData.connection_name"
+                          type="text"
+                          placeholder="e.g., Alices-iPhone"
+                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Device Type -->
+                    <PeerTypeSelector
+                      v-model="formData.device_type"
+                      label="Device Type"
+                      :show-preview="false"
+                    />
+
+                    <!-- Remote Address -->
+                    <div>
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Remote Address</label>
+                      <div class="mt-1">
+                        <input
+                          v-model="formData.remote_address"
+                          type="text"
+                          placeholder="%any (dynamic IP)"
+                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        />
+                      </div>
+                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Use %any for mobile clients with dynamic IPs.</p>
+                    </div>
+
+                    <!-- Remote ID (Client Identity) -->
+                    <div>
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Remote ID (Client Identity)</label>
+                      <div class="mt-1">
+                        <input
+                          v-model="formData.remote_id"
+                          type="text"
+                          placeholder="e.g., client@vpn.example.com or CN from certificate"
+                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        />
+                      </div>
+                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">The identity the client uses to authenticate (often the certificate CN).</p>
+                    </div>
+                  </div>
+
+                  <!-- PAGE 2: Certificate -->
+                  <div v-show="page === 1" class="space-y-4">
+                    <!-- Client Certificate -->
+                    <div>
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Client Certificate</label>
+                      <div class="mt-1">
+                        <AppListbox
+                          v-model="formData.remote_cert_id"
+                          :options="[
+                            { value: null, label: 'Auto-detect (latest client cert)' },
+                            ...availableCerts.map(c => ({ value: c.id, label: `${c.common_name} (${c.certificate_type})` })),
+                          ]"
+                          placeholder="Auto-detect"
+                        />
+                      </div>
+                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Assign a specific client certificate for mobile profile generation.</p>
+                    </div>
+                  </div>
+
+                  <!-- PAGE 3: Networks -->
+                  <div v-show="page === 2" class="space-y-4">
+                    <!-- Network Selection (routing, server, client roles only) -->
+                    <NetworkSelector
+                      v-if="isRoutingLike"
+                      v-model:serverNetworks="formData.server_networks_string"
+                      v-model:peerNetworks="formData.peer_networks_string"
+                      serverLabel="Networks Behind Server"
+                      peerLabel="Networks Behind Peer"
+                      serverHelpText="Networks this client can reach through the VPN tunnel. Leave empty for full tunnel."
+                      peerHelpText="Networks reachable behind this client (for site-to-site routing)."
+                    />
+
+                    <!-- Bypass Networks (overlay_clients only) -->
+                    <BypassNetworkSelector
+                      v-if="isOverlayClient"
+                      v-model="formData.bypass_networks_string"
+                      label="Bypass Networks"
+                      helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP."
+                    />
+
+                    <!-- Excluded Networks (overlay_clients only) -->
+                    <ExcludedNetworkSelector
+                      v-if="isOverlayClient"
+                      v-model="formData.excluded_networks_string"
+                      label="Excluded Networks"
+                      helpText="Networks that bypass the VPN tunnel entirely. The client routes these via its local network instead of through the VPN."
+                    />
+
+                    <p v-if="!isRoutingLike && !isOverlayClient" class="text-[11.5px] text-[var(--fg-4)] py-2">No network options for this configuration.</p>
+                  </div>
+
+                  <!-- Error Message (always visible) -->
+                  <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4 mt-4">
+                    <div class="flex">
+                      <ExclamationCircleIcon class="h-5 w-5 text-error-400 flex-shrink-0" />
+                      <p class="ml-3 text-sm text-error-700 dark:text-error-400">{{ formError }}</p>
+                    </div>
+                  </div>
                 </div>
 
-                <!-- Device Type -->
-                <PeerTypeSelector
-                  v-model="formData.device_type"
-                  label="Device Type"
-                  :show-preview="false"
-                />
-
-                <!-- Remote Address -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-1">Remote Address</label>
-                  <input
-                    v-model="formData.remote_address"
-                    type="text"
-                    placeholder="%any (dynamic IP)"
-                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background font-mono sm:text-sm"
-                  />
-                  <p class="mt-1 text-xs text-text-secondary">Use %any for mobile clients with dynamic IPs.</p>
-                </div>
-
-                <!-- Remote ID (Client Identity) -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-1">Remote ID (Client Identity)</label>
-                  <input
-                    v-model="formData.remote_id"
-                    type="text"
-                    placeholder="e.g., client@vpn.example.com or CN from certificate"
-                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background sm:text-sm"
-                  />
-                  <p class="mt-1 text-xs text-text-secondary">The identity the client uses to authenticate (often the certificate CN).</p>
-                </div>
-
-                <!-- Client Certificate -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-1">Client Certificate</label>
-                  <AppListbox
-                    v-model="formData.remote_cert_id"
-                    :options="[
-                      { value: null, label: 'Auto-detect (latest client cert)' },
-                      ...availableCerts.map(c => ({ value: c.id, label: `${c.common_name} (${c.certificate_type})` })),
-                    ]"
-                    placeholder="Auto-detect"
-                  />
-                  <p class="mt-1 text-xs text-text-secondary">Assign a specific client certificate for mobile profile generation.</p>
-                </div>
-
-                <!-- Network Selection (routing, server, client roles only) -->
-                <NetworkSelector
-                  v-if="isRoutingLike"
-                  v-model:serverNetworks="formData.server_networks_string"
-                  v-model:peerNetworks="formData.peer_networks_string"
-                  serverLabel="Networks Behind Server"
-                  peerLabel="Networks Behind Peer"
-                  serverHelpText="Networks this client can reach through the VPN tunnel. Leave empty for full tunnel."
-                  peerHelpText="Networks reachable behind this client (for site-to-site routing)."
-                />
-
-                <!-- Bypass Networks (overlay_clients only) -->
-                <BypassNetworkSelector
-                  v-if="isOverlayClient"
-                  v-model="formData.bypass_networks_string"
-                  label="Bypass Networks"
-                  helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP."
-                />
-
-                <!-- Excluded Networks (overlay_clients only) -->
-                <ExcludedNetworkSelector
-                  v-if="isOverlayClient"
-                  v-model="formData.excluded_networks_string"
-                  label="Excluded Networks"
-                  helpText="Networks that bypass the VPN tunnel entirely. The client routes these via its local network instead of through the VPN."
-                />
-
-                <!-- Actions -->
-                <div class="flex justify-end space-x-3 pt-4 border-t border-border">
-                  <button
-                    type="button"
-                    @click="handleClose"
-                    class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    :disabled="saving"
-                    class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
-                    {{ saving ? 'Saving...' : 'Save Changes' }}
-                  </button>
+                <!-- Action Buttons -->
+                <div class="px-6 py-4 border-t border-border flex items-center justify-between gap-3">
+                  <span class="text-[11.5px] font-mono text-[var(--fg-4)]">step {{ page + 1 }} of 3</span>
+                  <div class="flex gap-3">
+                    <button v-if="page === 0" type="button" @click="handleClose" class="btn btn-ghost btn-sm">Cancel</button>
+                    <button v-else type="button" @click="page--" class="btn btn-ghost btn-sm">Back</button>
+                    <button
+                      v-if="page < 2"
+                      type="button"
+                      @click="page++"
+                      class="btn btn-primary btn-sm"
+                    >
+                      Continue
+                    </button>
+                    <button
+                      v-else
+                      type="submit"
+                      :disabled="saving"
+                      class="btn btn-primary btn-sm"
+                      :style="saving ? 'opacity:.5;cursor:not-allowed' : ''"
+                    >
+                      <ArrowPathIcon v-if="saving" class="h-4 w-4 mr-2 animate-spin" />
+                      {{ saving ? 'Saving...' : 'Save Changes' }}
+                    </button>
+                  </div>
                 </div>
               </form>
             </DialogPanel>
@@ -163,7 +211,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
-import { XMarkIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon, ExclamationCircleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
@@ -189,6 +237,8 @@ const props = defineProps({
 const emit = defineEmits(['close', 'updated'])
 
 const { showToast } = useToast()
+// Multi-page layout: 0 = Basic & Identity, 1 = Certificate, 2 = Networks.
+const page = ref(0)
 const loading = ref(false)
 const saving = ref(false)
 const formError = ref('')
@@ -219,6 +269,7 @@ const formData = ref({
 
 watch(() => props.open, async (isOpen) => {
   if (isOpen && props.client) {
+    page.value = 0
     loading.value = true
     formError.value = ''
     try {
@@ -414,3 +465,10 @@ async function handleSubmit() {
   }
 }
 </script>
+
+<style scoped>
+.tabs2 { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); margin-bottom: 18px; flex-wrap: wrap; }
+.tabs2 button { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--fg-3); background: transparent; border: 0; border-radius: 9px; padding: 8px 16px; cursor: pointer; transition: .2s; }
+.tabs2 button:hover { color: var(--fg); }
+.tabs2 button.active { color: #04231d; background: var(--teal); }
+</style>

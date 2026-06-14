@@ -202,17 +202,10 @@
                       CA Certificate ({{ analysis.config.ca.file }}) <span class="text-error-500">*</span>
                     </label>
                     <div class="mt-1 flex items-center gap-2">
-                      <input
-                        type="file"
+                      <AppFileButton
                         accept=".crt,.pem,.cer"
                         @change="handleCaFileSelect"
-                        class="block w-full text-sm text-text-secondary
-                          file:mr-4 file:py-2 file:px-4
-                          file:rounded-md file:border-0
-                          file:text-sm file:font-semibold
-                          file:bg-primary-50 file:text-primary-700
-                          dark:file:bg-primary-900/30 dark:file:text-primary-400
-                          hover:file:bg-primary-100 dark:hover:file:bg-primary-900/50"
+                        label="Choose CA certificate"
                       />
                       <CheckCircleIcon v-if="form.caCertificate" class="h-5 w-5 text-success-500 flex-shrink-0" />
                     </div>
@@ -224,17 +217,10 @@
                       TLS Auth Key ({{ analysis.config.tlsAuth.file }})
                     </label>
                     <div class="mt-1 flex items-center gap-2">
-                      <input
-                        type="file"
+                      <AppFileButton
                         accept=".key,.pem"
                         @change="handleTlsAuthFileSelect"
-                        class="block w-full text-sm text-text-secondary
-                          file:mr-4 file:py-2 file:px-4
-                          file:rounded-md file:border-0
-                          file:text-sm file:font-semibold
-                          file:bg-primary-50 file:text-primary-700
-                          dark:file:bg-primary-900/30 dark:file:text-primary-400
-                          hover:file:bg-primary-100 dark:hover:file:bg-primary-900/50"
+                        label="Choose TLS auth key"
                       />
                       <CheckCircleIcon v-if="form.tlsAuthKey" class="h-5 w-5 text-success-500 flex-shrink-0" />
                     </div>
@@ -480,6 +466,7 @@ import {
 import { apiRequest } from '@/config/api'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppFileButton from '@/components/ui/AppFileButton.vue'
 
 const props = defineProps({
   show: {

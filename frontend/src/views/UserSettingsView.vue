@@ -1606,51 +1606,27 @@
                       <div class="grid grid-cols-3 gap-3">
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Sidebar</label>
-                          <input
-                            type="color"
-                            v-model="newUIThemeColors.sidebar"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="newUIThemeColors.sidebar" />
                         </div>
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Content</label>
-                          <input
-                            type="color"
-                            v-model="newUIThemeColors.content"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="newUIThemeColors.content" />
                         </div>
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Header</label>
-                          <input
-                            type="color"
-                            v-model="newUIThemeColors.header"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="newUIThemeColors.header" />
                         </div>
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Card</label>
-                          <input
-                            type="color"
-                            v-model="newUIThemeColors.card"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="newUIThemeColors.card" />
                         </div>
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Stat Card</label>
-                          <input
-                            type="color"
-                            v-model="newUIThemeColors.statCard"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="newUIThemeColors.statCard" />
                         </div>
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Subcard</label>
-                          <input
-                            type="color"
-                            v-model="newUIThemeColors.subcard"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="newUIThemeColors.subcard" />
                         </div>
                       </div>
                     </div>
@@ -1853,51 +1829,27 @@
                       <div class="grid grid-cols-3 gap-3">
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Sidebar</label>
-                          <input
-                            type="color"
-                            v-model="editUIThemeColors.sidebar"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="editUIThemeColors.sidebar" />
                         </div>
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Content</label>
-                          <input
-                            type="color"
-                            v-model="editUIThemeColors.content"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="editUIThemeColors.content" />
                         </div>
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Header</label>
-                          <input
-                            type="color"
-                            v-model="editUIThemeColors.header"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="editUIThemeColors.header" />
                         </div>
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Card</label>
-                          <input
-                            type="color"
-                            v-model="editUIThemeColors.card"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="editUIThemeColors.card" />
                         </div>
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Stat Card</label>
-                          <input
-                            type="color"
-                            v-model="editUIThemeColors.statCard"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="editUIThemeColors.statCard" />
                         </div>
                         <div>
                           <label class="block text-xs text-text-tertiary mb-1">Subcard</label>
-                          <input
-                            type="color"
-                            v-model="editUIThemeColors.subcard"
-                            class="w-full h-8 rounded border border-border cursor-pointer"
-                          />
+                          <AppColorPicker v-model="editUIThemeColors.subcard" />
                         </div>
                       </div>
                     </div>
@@ -1974,6 +1926,7 @@ import UserAvatar from '@/components/ui/UserAvatar.vue'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import TimezoneModal from '@/components/ui/TimezoneModal.vue'
 import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
+import AppColorPicker from '@/components/ui/AppColorPicker.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import PasskeyManager from '@/components/auth/PasskeyManager.vue'
 import NotificationThresholds from '@/components/settings/NotificationThresholds.vue'

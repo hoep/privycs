@@ -615,27 +615,29 @@
 
       <!-- How It Works - Compact -->
       <div class="rounded-lg border border-border bg-surface p-5">
-        <details class="group">
-          <summary class="text-sm font-semibold text-text flex items-center gap-2 cursor-pointer list-none">
+        <Disclosure v-slot="{ open }">
+          <DisclosureButton class="w-full text-sm font-semibold text-text flex items-center gap-2 cursor-pointer focus:outline-none">
             <InformationCircleIcon class="h-4 w-4 text-primary-500" />
             How It Works
-            <ChevronDownIcon class="h-4 w-4 text-text-tertiary ml-auto transition-transform group-open:rotate-180" />
-          </summary>
-          <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-text-secondary">
-            <div>
-              <h4 class="font-medium text-text mb-1">CIDR Arithmetic</h4>
-              <p class="text-xs">Binary subnet arithmetic splits networks when excluding ranges, creating smaller subnets that cover the remainder.</p>
+            <ChevronDownIcon class="h-4 w-4 text-text-tertiary ml-auto transition-transform" :class="open ? 'rotate-180' : ''" />
+          </DisclosureButton>
+          <DisclosurePanel>
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-text-secondary">
+              <div>
+                <h4 class="font-medium text-text mb-1">CIDR Arithmetic</h4>
+                <p class="text-xs">Binary subnet arithmetic splits networks when excluding ranges, creating smaller subnets that cover the remainder.</p>
+              </div>
+              <div>
+                <h4 class="font-medium text-text mb-1">Dual-Stack</h4>
+                <p class="text-xs">Supports IPv4 (32-bit) and IPv6 (128-bit) with BigInt arithmetic. Networks are processed independently by version.</p>
+              </div>
+              <div>
+                <h4 class="font-medium text-text mb-1">Split Tunneling</h4>
+                <p class="text-xs">Start with 0.0.0.0/0 + ::/0, exclude local networks to route only internet traffic through VPN.</p>
+              </div>
             </div>
-            <div>
-              <h4 class="font-medium text-text mb-1">Dual-Stack</h4>
-              <p class="text-xs">Supports IPv4 (32-bit) and IPv6 (128-bit) with BigInt arithmetic. Networks are processed independently by version.</p>
-            </div>
-            <div>
-              <h4 class="font-medium text-text mb-1">Split Tunneling</h4>
-              <p class="text-xs">Start with 0.0.0.0/0 + ::/0, exclude local networks to route only internet traffic through VPN.</p>
-            </div>
-          </div>
-        </details>
+          </DisclosurePanel>
+        </Disclosure>
       </div>
   </div>
 </template>
@@ -654,7 +656,7 @@ import {
   ServerStackIcon,
   CloudIcon
 } from '@heroicons/vue/24/outline'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import {

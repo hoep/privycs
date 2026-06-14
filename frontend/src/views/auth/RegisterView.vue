@@ -284,20 +284,12 @@
         </div>
 
         <div>
-          <label class="flex items-center">
-            <input
-              v-model="form.terms"
-              type="checkbox"
-              required
-              class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded"
-            />
-            <span class="ml-2 block text-sm text-text-secondary">
-              I agree to the
-              <a href="#" class="text-primary-600 hover:text-primary-500">Terms of Service</a>
-              and
-              <a href="#" class="text-primary-600 hover:text-primary-500">Privacy Policy</a>
-            </span>
-          </label>
+          <AppCheckbox v-model="form.terms">
+            I agree to the
+            <a href="#" class="text-primary-600 hover:text-primary-500">Terms of Service</a>
+            and
+            <a href="#" class="text-primary-600 hover:text-primary-500">Privacy Policy</a>
+          </AppCheckbox>
         </div>
 
         <div v-if="error" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-3">
@@ -336,6 +328,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 
 const router = useRouter()
 

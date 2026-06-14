@@ -24,7 +24,7 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
+            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-3xl">
               <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-start justify-between">
                   <div>
@@ -100,7 +100,7 @@
                     <button type="button" :class="{ active: page === 1 }" @click="page = 1">Options</button>
                   </div>
                 </div>
-                <div class="px-6 pb-5">
+                <div class="px-6 pb-5 max-h-[75vh] overflow-y-auto">
                 <div v-show="page === 0" class="space-y-4">
                 <div class="flex items-center gap-2 mb-4 p-3 rounded-lg bg-[rgba(0,205,171,0.08)] border border-[var(--line-teal)]">
                   <DocumentDuplicateIcon class="h-5 w-5 text-[var(--teal)]" />

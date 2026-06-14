@@ -114,11 +114,10 @@
             >
               <div class="flex items-start">
                 <div class="flex items-center h-5">
-                  <input
-                    type="checkbox"
-                    :checked="selectedInterfaces.includes(iface.id)"
-                    @click.stop="toggleSelection(iface.id)"
-                    class="focus:ring-primary-500 h-4 w-4 text-primary-600 border-border rounded"
+                  <AppCheckbox
+                    :model-value="selectedInterfaces.includes(iface.id)"
+                    @update:model-value="toggleSelection(iface.id)"
+                    @click.stop
                   />
                 </div>
                 <div class="ml-3 flex-1">
@@ -237,6 +236,7 @@ import { ref, onMounted } from 'vue';
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue';
 import { TransitionRoot } from '@headlessui/vue';
 import { listRoutingInterfaces, linkRoutingInterfaces } from '@/services/overlayRoutingApi';
+import AppCheckbox from '@/components/ui/AppCheckbox.vue';
 
 export default {
   name: 'RoutingInterfaceManager',

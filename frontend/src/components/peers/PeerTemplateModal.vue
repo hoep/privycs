@@ -158,14 +158,13 @@
                       Persistent Keepalive (seconds)
                     </label>
                     <div class="mt-2 flex items-center gap-4">
-                      <input
+                      <AppSlider
                         id="keepalive"
                         v-model.number="formData.persistent_keepalive"
-                        type="range"
-                        min="0"
-                        max="300"
-                        step="5"
-                        class="flex-1 h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-[var(--teal)]"
+                        :min="0"
+                        :max="300"
+                        :step="5"
+                        class="flex-1"
                       />
                       <NumberInput
                         v-model="formData.persistent_keepalive"
@@ -283,6 +282,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
+import AppSlider from '@/components/ui/AppSlider.vue'
 import {
   Dialog,
   DialogPanel,

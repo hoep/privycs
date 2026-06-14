@@ -704,7 +704,7 @@
                 <ClockIcon class="h-4 w-4 inline-block mr-1" />
                 Expires At (Optional)
               </label>
-              <input type="datetime-local" v-model="grantForm.expires_at" class="w-full rounded-md border-border bg-surface px-3 py-2 text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600">
+              <input type="datetime-local" v-model="grantForm.expires_at" class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
             </div>
 
             <div class="flex space-x-3 mt-6">

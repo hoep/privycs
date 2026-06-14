@@ -186,12 +186,10 @@
           <div>
             <label class="block text-sm font-medium text-text mb-2">Cache TTL (Hours)</label>
             <div class="flex items-center space-x-4">
-              <input
-                type="range"
+              <AppSlider
                 v-model="config.cache_ttl_hours"
-                min="1"
-                max="168"
-                class="w-64 h-2 bg-surface-secondary rounded-lg appearance-none cursor-pointer"
+                :min="1"
+                :max="168"
               />
               <span class="text-sm font-mono text-text w-16">{{ config.cache_ttl_hours }}h</span>
             </div>
@@ -301,6 +299,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useThreatIntel, type ThreatIntelStatus, type ThreatIntelSettings } from '@/composables/useThreatIntel'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppSlider from '@/components/ui/AppSlider.vue'
 
 const {
   getSettings,

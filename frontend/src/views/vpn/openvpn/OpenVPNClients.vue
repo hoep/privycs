@@ -326,7 +326,7 @@
             <thead>
               <tr>
                 <th style="width:40px">
-                  <input type="checkbox" :checked="allClientsSelected" @change="toggleSelectAllClients" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
+                  <AppCheckbox :model-value="allClientsSelected" size="sm" @update:model-value="toggleSelectAllClients" />
                 </th>
                 <th>
                   <button @click="sortBy('client_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
@@ -367,7 +367,7 @@
             <tbody>
               <tr v-for="client in paginatedClients" :key="client.id" :class="isClientSelected(client) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
                 <td style="width:40px">
-                  <input type="checkbox" :checked="isClientSelected(client)" @change="toggleClientSelection(client)" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
+                  <AppCheckbox :model-value="isClientSelected(client)" size="sm" @update:model-value="toggleClientSelection(client)" />
                 </td>
                 <!-- Client Name with Avatar -->
                 <td>
@@ -783,12 +783,11 @@
                   <tr>
                     <!-- Checkbox Column for Multi-Select -->
                     <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
-                      <input
-                        type="checkbox"
-                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
-                        :checked="selectedExitPoints.length === sortedExitPoints.length && sortedExitPoints.length > 0"
+                      <AppCheckbox
+                        size="sm"
+                        :model-value="selectedExitPoints.length === sortedExitPoints.length && sortedExitPoints.length > 0"
                         :indeterminate="selectedExitPoints.length > 0 && selectedExitPoints.length < sortedExitPoints.length"
-                        @change="selectedExitPoints.length === sortedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
+                        @update:model-value="selectedExitPoints.length === sortedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
                       />
                     </th>
                     <th>
@@ -849,11 +848,10 @@
                   <tr v-for="exit in paginatedExitPoints" :key="exit.id" class="hover:bg-surface-secondary transition-colors">
                     <!-- Checkbox Cell for Multi-Select -->
                     <td class="relative px-7 sm:w-12 sm:px-6">
-                      <input
-                        type="checkbox"
-                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
-                        :checked="isExitPointSelected(exit)"
-                        @change="toggleExitPointSelection(exit)"
+                      <AppCheckbox
+                        size="sm"
+                        :model-value="isExitPointSelected(exit)"
+                        @update:model-value="toggleExitPointSelection(exit)"
                       />
                     </td>
                     <!-- Exit Point Name -->
@@ -2456,6 +2454,7 @@ import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'

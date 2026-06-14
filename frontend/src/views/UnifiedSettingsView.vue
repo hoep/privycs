@@ -1182,12 +1182,7 @@
               </div>
               <div>
                 <label for="button_color" class="block text-sm font-medium text-text">Button Color</label>
-                <input
-                  type="color"
-                  id="button_color"
-                  v-model="providerForm.button_color"
-                  class="mt-1 h-10 w-full border border-border rounded-md cursor-pointer"
-                />
+                <AppColorPicker id="button_color" v-model="providerForm.button_color" />
               </div>
             </div>
 
@@ -1312,6 +1307,7 @@ import AutoUpdateSettings from './settings/AutoUpdateSettings.vue'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppColorPicker from '@/components/ui/AppColorPicker.vue'
 import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
 import { useAuthStore } from '@/stores/auth'

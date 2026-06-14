@@ -302,7 +302,7 @@
               <thead>
                 <tr>
                   <th style="width:40px">
-                    <input type="checkbox" :checked="allClientsSelected" @change="toggleSelectAllClients" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
+                    <AppCheckbox :model-value="allClientsSelected" size="sm" @update:model-value="toggleSelectAllClients" />
                   </th>
                   <th>
                     <button @click="sortByColumn('connection_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
@@ -342,7 +342,7 @@
               <tbody class="bg-surface divide-y divide-border">
                 <tr v-for="conn in paginatedClients" :key="conn.id" class="hover:bg-surface-secondary transition-colors" :class="isClientSelected(conn) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
                   <td style="width:40px">
-                    <input type="checkbox" :checked="isClientSelected(conn)" @change="toggleClientSelection(conn)" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
+                    <AppCheckbox :model-value="isClientSelected(conn)" size="sm" @update:model-value="toggleClientSelection(conn)" />
                   </td>
                   <!-- Client Name with Avatar -->
                   <td>
@@ -933,6 +933,7 @@ import { getIPSecConnections, terminateIPSecConnection, getIPSecInterfaces, down
 import IPSecClientsGeoGraph from '@/components/ipsec/IPSecClientsGeoGraph.vue'
 import IPSecTemplatesTab from '@/components/ipsec/IPSecTemplatesTab.vue'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'

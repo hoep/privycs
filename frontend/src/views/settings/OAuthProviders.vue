@@ -442,26 +442,20 @@
                                 <label for="button-color" class="block text-sm font-medium leading-6 text-text">
                                   Button Color
                                 </label>
-                                <input
-                                  id="button-color"
-                                  v-model="providerForm.button_color"
-                                  type="color"
-                                  class="mt-2 block w-full h-10 rounded-md border-0 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border"
-                                />
+                                <AppColorPicker id="button-color" v-model="providerForm.button_color" class="mt-2" />
                               </div>
 
                               <div>
                                 <label for="button-opacity" class="block text-sm font-medium leading-6 text-text">
                                   Button Opacity ({{ providerForm.button_opacity }}%)
                                 </label>
-                                <input
+                                <AppSlider
                                   id="button-opacity"
                                   v-model.number="providerForm.button_opacity"
-                                  type="range"
-                                  min="0"
-                                  max="100"
-                                  step="5"
-                                  class="mt-2 block w-full h-10 rounded-md"
+                                  :min="0"
+                                  :max="100"
+                                  :step="5"
+                                  class="mt-2"
                                 />
                                 <p class="mt-1 text-xs text-text-tertiary">Transparency: 0% = transparent, 100% = opaque</p>
                               </div>
@@ -472,12 +466,7 @@
                                 <label for="button-text-color" class="block text-sm font-medium leading-6 text-text">
                                   Text Color (Light Mode)
                                 </label>
-                                <input
-                                  id="button-text-color"
-                                  v-model="providerForm.button_text_color"
-                                  type="color"
-                                  class="mt-2 block w-full h-10 rounded-md border-0 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border"
-                                />
+                                <AppColorPicker id="button-text-color" v-model="providerForm.button_text_color" class="mt-2" />
                                 <p class="mt-1 text-xs text-text-tertiary">Text color for light theme</p>
                               </div>
 
@@ -485,12 +474,7 @@
                                 <label for="button-text-color-dark" class="block text-sm font-medium leading-6 text-text">
                                   Text Color (Dark Mode)
                                 </label>
-                                <input
-                                  id="button-text-color-dark"
-                                  v-model="providerForm.button_text_color_dark"
-                                  type="color"
-                                  class="mt-2 block w-full h-10 rounded-md border-0 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border"
-                                />
+                                <AppColorPicker id="button-text-color-dark" v-model="providerForm.button_text_color_dark" class="mt-2" />
                                 <p class="mt-1 text-xs text-text-tertiary">Text color for dark theme</p>
                               </div>
                             </div>
@@ -654,6 +638,8 @@ import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppSlider from '@/components/ui/AppSlider.vue'
+import AppColorPicker from '@/components/ui/AppColorPicker.vue'
 import {
   PlusIcon,
   PencilIcon,

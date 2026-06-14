@@ -210,24 +210,11 @@
                 {{ colorDef.label }}
               </label>
               <div class="flex items-center gap-2">
-                <div class="relative">
-                  <input
-                    type="color"
-                    :value="customColors[colorDef.name]"
-                    @input="(e) => handleColorChange(colorDef.name, e.target.value)"
-                    class="w-10 h-10 rounded-lg border-2 border-border cursor-pointer appearance-none bg-transparent"
-                    :style="{ backgroundColor: customColors[colorDef.name] }"
-                  />
-                </div>
+                <AppColorPicker
+                  :model-value="customColors[colorDef.name]"
+                  @update:model-value="(val) => handleColorChange(colorDef.name, val)"
+                />
                 <div class="flex-1">
-                  <input
-                    type="text"
-                    :value="customColors[colorDef.name]"
-                    @change="(e) => handleColorChange(colorDef.name, e.target.value)"
-                    maxlength="7"
-                    class="w-full px-2 py-1.5 text-xs font-mono rounded border border-border bg-surface text-text focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                    placeholder="#000000"
-                  />
                   <p class="text-[10px] text-text-secondary mt-0.5">
                     {{ colorDef.hint }}
                   </p>
@@ -322,11 +309,7 @@
                   :key="colorDef.name"
                   class="flex items-center gap-3"
                 >
-                  <input
-                    type="color"
-                    v-model="newThemeColors[colorDef.name]"
-                    class="w-10 h-10 rounded-lg border-2 border-border cursor-pointer"
-                  />
+                  <AppColorPicker v-model="newThemeColors[colorDef.name]" />
                   <div class="flex-1">
                     <p class="text-sm font-medium text-text">{{ colorDef.label }}</p>
                     <p class="text-xs text-text-secondary">{{ colorDef.hint }}</p>
@@ -424,6 +407,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppColorPicker from '@/components/ui/AppColorPicker.vue'
 
 const props = defineProps({
   compact: {
@@ -612,20 +596,5 @@ onUnmounted(() => {
 <style scoped>
 .chart-theme-selector {
   /* Container styles if needed */
-}
-
-/* Custom color input styling */
-input[type="color"] {
-  -webkit-appearance: none;
-  padding: 0;
-}
-
-input[type="color"]::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-input[type="color"]::-webkit-color-swatch {
-  border: none;
-  border-radius: 0.375rem;
 }
 </style>

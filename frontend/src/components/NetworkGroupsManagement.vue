@@ -141,11 +141,7 @@
                           <label class="block text-sm font-medium text-text mb-1">
                             Color
                           </label>
-                          <input
-                            v-model="newGroup.color"
-                            type="color"
-                            class="w-full h-10 rounded-lg cursor-pointer"
-                          />
+                          <AppColorPicker v-model="newGroup.color" />
                         </div>
 
                         <div>
@@ -275,6 +271,7 @@ import { apiRequest, buildApiUrl } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import AppColorPicker from '@/components/ui/AppColorPicker.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const { showConfirm } = useDialog()

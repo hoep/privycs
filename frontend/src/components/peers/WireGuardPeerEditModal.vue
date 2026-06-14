@@ -1,7 +1,7 @@
 <template>
-  <!-- WireGuard Peer Edit Modal — Headless UI Dialog for consistency with
-       the Add* peer modals. Focus trap, ESC handler, ARIA wiring all from
-       @headlessui/vue. Visual layout preserved verbatim. -->
+  <!-- WireGuard Peer Edit Modal — Headless UI Dialog reskinned to the
+       console design system (paged .tabs2 layout). Focus trap, ESC handler,
+       ARIA wiring all from @headlessui/vue. -->
   <TransitionRoot as="template" :show="open">
     <Dialog as="div" class="relative z-50" aria-labelledby="modal-title" @close="handleClose">
       <TransitionChild
@@ -17,8 +17,7 @@
       </TransitionChild>
 
       <div class="fixed inset-0 z-50 overflow-y-auto">
-        <div class="flex min-h-full items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
-          <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
           <TransitionChild
             as="template"
             enter="ease-out duration-300"
@@ -28,425 +27,447 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 sm:align-middle" style="overflow: visible;">
-        <!-- Header - EXACT match to PeersView.vue centered style -->
-        <div>
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-info-500/10">
-            <UsersIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
-          </div>
-          <div class="mt-3 text-center sm:mt-5">
-            <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text" id="modal-title">
-              Edit Peer
-            </DialogTitle>
-            <div class="mt-2">
-              <p class="text-sm text-text-secondary">
-                Update peer configuration for {{ peer?.peer_name || peer?.connection_name || 'peer' }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Loading State -->
-        <div v-if="loading" class="flex items-center justify-center py-12">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-          <span class="ml-3 text-text-secondary">Loading peer data...</span>
-        </div>
-
-        <!-- Form - EXACT match to PeersView.vue -->
-        <form v-else @submit.prevent="handleSubmit" class="mt-5 sm:mt-6">
-          <div class="space-y-4">
-          <!-- Quick-glance status pill (Connected/Disconnected) + country
-               chip. Restored from the old minimal unified modal so users
-               can confirm at a glance which exit they're editing without
-               leaving the dialog. Only shown when we actually have a
-               connection state (i.e. callers fed us a peer with these
-               fields populated). -->
-          <div
-            v-if="peer?.is_connected !== undefined || peer?.country_code"
-            class="flex items-center gap-2 p-3 rounded-md"
-            :class="peer?.is_connected ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20'"
-          >
-            <span class="flex h-2 w-2 rounded-full" :class="peer?.is_connected ? 'bg-success-500' : 'bg-error-500'"></span>
-            <span class="text-sm font-medium" :class="peer?.is_connected ? 'text-success-700 dark:text-success-300' : 'text-error-700 dark:text-error-300'">
-              {{ peer?.is_connected ? 'Connected' : 'Disconnected' }}
-            </span>
-            <span v-if="peer?.country_code" class="ml-auto inline-flex items-center gap-1.5 text-xs text-text-secondary">
-              <FlagIcon :country-code="peer.country_code" :show-tooltip="false" size="sm" />
-              <span class="font-mono uppercase">{{ peer.country_code }}</span>
-            </span>
-          </div>
-
-          <!-- Error Message -->
-          <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
-            <div class="flex">
-              <div class="flex-shrink-0">
-                <ExclamationCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
+            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-3xl">
+              <!-- Header -->
+              <div class="px-6 py-4 border-b border-border">
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ EDIT PEER ]</div>
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text" id="modal-title">
+                      Edit Peer
+                    </DialogTitle>
+                    <p class="mt-1 text-sm" style="color:var(--fg-3)">
+                      Update peer configuration for {{ peer?.peer_name || peer?.connection_name || 'peer' }}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+                    style="color:var(--fg-3)"
+                    @click="handleClose"
+                  >
+                    <XMarkIcon class="h-6 w-6" />
+                  </button>
+                </div>
               </div>
-              <div class="ml-3">
-                <p class="text-sm text-error-700 dark:text-error-400">{{ formError }}</p>
+
+              <!-- Loading State -->
+              <div v-if="loading" class="flex items-center justify-center py-12">
+                <div class="inline-block h-8 w-8 animate-spin rounded-full border-2 border-solid border-[var(--teal)] border-r-transparent"></div>
+                <span class="ml-3" style="color:var(--fg-3)">Loading peer data...</span>
               </div>
-            </div>
-          </div>
 
-          <!-- Peer Name & Peer Type -->
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label class="block text-sm font-medium text-text">
-                Peer Name <span class="text-xs text-text-tertiary">(Optional)</span>
-              </label>
-              <div class="mt-1">
-                <input
-                  v-model="formData.peer_name"
-                  type="text"
-                  class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                  placeholder="e.g. John's Laptop"
-                />
-              </div>
-              <p v-if="isProviderInterface && peerNameByteCount > 0" class="mt-1 text-xs text-text-tertiary">
-                {{ peerNameByteCount }}/15 bytes
-              </p>
-              <p v-if="peerNameValidation.error" class="mt-1 text-xs text-error-500">
-                {{ peerNameValidation.error }}
-              </p>
-            </div>
-
-            <div>
-              <PeerTypeSelector
-                v-model="formData.peer_type"
-                label="Device Type"
-                :show-preview="false"
-              />
-            </div>
-          </div>
-
-          <!-- User Assignment (hide for provider interfaces) -->
-          <div v-if="!isProviderInterface">
-            <label class="block text-sm font-medium text-text mb-2">
-              Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
-            </label>
-            <Listbox v-model="formData.user_id" as="div">
-              <div class="relative">
-                <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-background py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm">
-                  <span :class="[formData.user_id ? 'text-text' : 'text-text-secondary']">
-                    {{ selectedUserLabel }}
-                  </span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                  </span>
-                </ListboxButton>
-                <transition
-                  enter-active-class="transition ease-out duration-100"
-                  enter-from-class="transform opacity-0 scale-95"
-                  enter-to-class="transform opacity-100 scale-100"
-                  leave-active-class="transition ease-in duration-75"
-                  leave-from-class="transform opacity-100 scale-100"
-                  leave-to-class="transform opacity-0 scale-95"
-                >
-                  <ListboxOptions class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
-                    <ListboxOption :value="''" v-slot="{ active, selected }" as="template">
-                      <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
-                        <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate italic']">
-                          No user assigned
-                        </span>
-                        <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                          <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                        </span>
-                      </li>
-                    </ListboxOption>
-                    <ListboxOption v-for="user in users" :key="user.id" :value="user.id" v-slot="{ active, selected }" as="template">
-                      <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
-                        <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
-                          {{ user.display_name || user.email }}
-                        </span>
-                        <span :class="[active ? 'text-primary-200' : 'text-text-secondary']" class="block text-xs truncate">
-                          {{ user.email }} - {{ user.role }}
-                        </span>
-                        <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                          <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                        </span>
-                      </li>
-                    </ListboxOption>
-                  </ListboxOptions>
-                </transition>
-              </div>
-            </Listbox>
-          </div>
-
-          <!-- Tunnel Type Selector -->
-          <div v-if="!isProviderInterface">
-            <label class="block text-sm font-medium text-text mb-2">
-              Tunnel Type
-            </label>
-            <div class="grid grid-cols-2 gap-4">
-              <button
-                type="button"
-                @click="formData.tunnel_type = 'full'"
-                :class="[
-                  formData.tunnel_type === 'full'
-                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
-                    : 'border-border hover:border-primary-300 dark:hover:border-primary-600 text-text-secondary',
-                  'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
-                ]"
-              >
-                <div class="flex items-center justify-between">
-                  <h4 class="text-sm font-semibold">Full Tunnel</h4>
-                  <div v-if="formData.tunnel_type === 'full'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
-                    <CheckIcon class="h-3 w-3 text-white" />
+              <!-- Form -->
+              <form v-else @submit.prevent="handleSubmit">
+                <div class="px-6 pt-5">
+                  <div class="tabs2">
+                    <button type="button" :class="{ active: page === 0 }" @click="page = 0">Identity</button>
+                    <button type="button" :class="{ active: page === 1 }" @click="page = 1">Keys</button>
+                    <button type="button" :class="{ active: page === 2 }" @click="page = 2">Network</button>
+                    <button type="button" :class="{ active: page === 3 }" @click="page = 3">Connectivity</button>
                   </div>
                 </div>
-                <p class="mt-1 text-xs text-left">Route all traffic through VPN (0.0.0.0/0)</p>
-              </button>
 
-              <button
-                type="button"
-                @click="formData.tunnel_type = 'split'"
-                :class="[
-                  formData.tunnel_type === 'split'
-                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
-                    : 'border-border hover:border-primary-300 dark:hover:border-primary-600 text-text-secondary',
-                  'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
-                ]"
-              >
-                <div class="flex items-center justify-between">
-                  <h4 class="text-sm font-semibold">Split Tunnel</h4>
-                  <div v-if="formData.tunnel_type === 'split'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
-                    <CheckIcon class="h-3 w-3" />
+                <div class="px-6 py-5 max-h-[75vh] overflow-y-auto">
+                  <!-- Quick-glance status pill (Connected/Disconnected) + country chip. -->
+                  <div
+                    v-if="peer?.is_connected !== undefined || peer?.country_code"
+                    class="flex items-center gap-2 p-3 rounded-md mb-4"
+                    :class="peer?.is_connected ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20'"
+                  >
+                    <span class="flex h-2 w-2 rounded-full" :class="peer?.is_connected ? 'bg-success-500' : 'bg-error-500'"></span>
+                    <span class="text-sm font-medium" :class="peer?.is_connected ? 'text-success-700 dark:text-success-300' : 'text-error-700 dark:text-error-300'">
+                      {{ peer?.is_connected ? 'Connected' : 'Disconnected' }}
+                    </span>
+                    <span v-if="peer?.country_code" class="ml-auto inline-flex items-center gap-1.5 text-xs" style="color:var(--fg-3)">
+                      <FlagIcon :country-code="peer.country_code" :show-tooltip="false" size="sm" />
+                      <span class="font-mono uppercase">{{ peer.country_code }}</span>
+                    </span>
+                  </div>
+
+                  <!-- PAGE 1: Identity & Access -->
+                  <div v-show="page === 0" class="space-y-4">
+                    <!-- Peer Name & Peer Type -->
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
+                          Peer Name <span class="text-xs text-text-tertiary">(Optional)</span>
+                        </label>
+                        <input
+                          v-model="formData.peer_name"
+                          type="text"
+                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                          placeholder="John's Laptop"
+                        />
+                        <p v-if="isProviderInterface && peerNameByteCount > 0" class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">
+                          {{ peerNameByteCount }}/15 bytes
+                        </p>
+                        <p v-if="peerNameValidation.error" class="mt-1.5 text-[11.5px] text-error-500">
+                          {{ peerNameValidation.error }}
+                        </p>
+                      </div>
+
+                      <div>
+                        <PeerTypeSelector
+                          v-model="formData.peer_type"
+                          label="Device Type"
+                          :show-preview="false"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- User Assignment (hide for provider interfaces) -->
+                    <div v-if="!isProviderInterface">
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
+                        Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
+                      </label>
+                      <Listbox v-model="formData.user_id" as="div">
+                        <div class="relative">
+                          <ListboxButton class="relative w-full cursor-pointer rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] py-2.5 pl-3.5 pr-10 text-left text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]">
+                            <span :class="[formData.user_id ? 'text-text' : 'text-[var(--fg-4)]']" class="block truncate">
+                              {{ selectedUserLabel }}
+                            </span>
+                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                              <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
+                            </span>
+                          </ListboxButton>
+                          <transition
+                            enter-active-class="transition ease-out duration-100"
+                            enter-from-class="transform opacity-0 scale-95"
+                            enter-to-class="transform opacity-100 scale-100"
+                            leave-active-class="transition ease-in duration-75"
+                            leave-from-class="transform opacity-100 scale-100"
+                            leave-to-class="transform opacity-0 scale-95"
+                          >
+                            <ListboxOptions class="absolute z-[9999] mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
+                              <ListboxOption :value="''" v-slot="{ active, selected }" as="template">
+                                <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                                  <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate italic']">
+                                    No user assigned
+                                  </span>
+                                  <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]">
+                                    <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                  </span>
+                                </li>
+                              </ListboxOption>
+                              <ListboxOption v-for="user in users" :key="user.id" :value="user.id" v-slot="{ active, selected }" as="template">
+                                <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                                  <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
+                                    {{ user.display_name || user.email }}
+                                  </span>
+                                  <span class="block text-xs truncate" :class="active ? 'text-[var(--teal)] opacity-70' : 'text-text-secondary'">
+                                    {{ user.email }} - {{ user.role }}
+                                  </span>
+                                  <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]">
+                                    <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                  </span>
+                                </li>
+                              </ListboxOption>
+                            </ListboxOptions>
+                          </transition>
+                        </div>
+                      </Listbox>
+                    </div>
+
+                    <!-- Tunnel Type Selector -->
+                    <div v-if="!isProviderInterface">
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
+                        Tunnel Type
+                      </label>
+                      <div class="grid grid-cols-2 gap-4">
+                        <button
+                          type="button"
+                          @click="formData.tunnel_type = 'full'"
+                          :class="[
+                            formData.tunnel_type === 'full'
+                              ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)] text-[var(--teal)]'
+                              : 'border-[var(--line-2)] hover:border-[var(--teal)] text-text-secondary',
+                            'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
+                          ]"
+                        >
+                          <div class="flex items-center justify-between">
+                            <h4 class="text-sm font-semibold">Full Tunnel</h4>
+                            <div v-if="formData.tunnel_type === 'full'" class="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--teal)]">
+                              <CheckIcon class="h-3 w-3 text-white" />
+                            </div>
+                          </div>
+                          <p class="mt-1 text-xs text-left">Route all traffic through VPN (0.0.0.0/0)</p>
+                        </button>
+
+                        <button
+                          type="button"
+                          @click="formData.tunnel_type = 'split'"
+                          :class="[
+                            formData.tunnel_type === 'split'
+                              ? 'border-[var(--teal)] bg-[rgba(0,205,171,0.08)] text-[var(--teal)]'
+                              : 'border-[var(--line-2)] hover:border-[var(--teal)] text-text-secondary',
+                            'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
+                          ]"
+                        >
+                          <div class="flex items-center justify-between">
+                            <h4 class="text-sm font-semibold">Split Tunnel</h4>
+                            <div v-if="formData.tunnel_type === 'split'" class="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--teal)]">
+                              <CheckIcon class="h-3 w-3 text-white" />
+                            </div>
+                          </div>
+                          <p class="mt-1 text-xs text-left">Route specific networks only</p>
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Overlay Client Info (for overlay_clients interfaces) -->
+                    <div v-if="isOverlayClientInterface" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
+                      <div class="flex items-start">
+                        <GlobeAltIcon class="h-5 w-5 text-info-500 mt-0.5" />
+                        <div class="ml-3">
+                          <h4 class="text-sm font-medium text-info-800 dark:text-info-400">VPN Exit Routing Client</h4>
+                          <p class="mt-1 text-xs text-info-700 dark:text-info-300">
+                            This peer is on an overlay clients interface and will be routed through VPN exit points.
+                            Traffic routing is managed via the VPN Exit Routing configuration.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- PAGE 2: Keys -->
+                  <div v-show="page === 1" class="space-y-4">
+                    <!-- Keys Section (Read-only for edit mode) -->
+                    <div>
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Public Key</label>
+                      <div class="flex items-center gap-2">
+                        <input
+                          :value="peer?.public_key || peer?.identifier"
+                          type="text"
+                          readonly
+                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text opacity-70 cursor-not-allowed focus:outline-none"
+                        />
+                        <AppTooltip text="Copy public key">
+                          <button
+                            type="button"
+                            @click="copyPublicKey"
+                            class="inline-flex items-center rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3 py-2.5 text-sm font-medium text-text-secondary hover:text-text transition-colors"
+                          >
+                            <ClipboardDocumentIcon class="h-4 w-4" />
+                          </button>
+                        </AppTooltip>
+                      </div>
+                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Public key cannot be changed after creation</p>
+                    </div>
+
+                    <!-- WireGuard Interface IPs -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Interface IP (IPv4)</label>
+                        <input
+                          v-model="formData.wg_interface_ip"
+                          type="text"
+                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                          placeholder="10.0.0.2/32"
+                        />
+                      </div>
+                      <div>
+                        <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Interface IP (IPv6)</label>
+                        <input
+                          v-model="formData.wg_interface_ipv6"
+                          type="text"
+                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                          placeholder="fd00::2/128"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Endpoint (for provider interfaces) -->
+                    <div v-if="isProviderInterface">
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Endpoint</label>
+                      <input
+                        v-model="formData.endpoint"
+                        type="text"
+                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        placeholder="vpn.example.com:51820"
+                      />
+                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">VPN provider server endpoint (hostname:port or IP:port)</p>
+                    </div>
+                  </div>
+
+                  <!-- PAGE 3: Network -->
+                  <div v-show="page === 2" class="space-y-4">
+                    <!-- Network Selector for Split Tunnel (routing interfaces) -->
+                    <NetworkSelector
+                      v-if="formData.tunnel_type === 'split' && isRoutingInterface"
+                      v-model:serverNetworks="formData.server_networks"
+                      v-model:peerNetworks="formData.peer_networks"
+                      serverLabel="Server Networks"
+                      peerLabel="Networks Behind Peer"
+                      serverHelpText="Networks accessible through the VPN server. Added to the peer's AllowedIPs so traffic for these networks is routed through the WireGuard tunnel."
+                      peerHelpText="Networks that exist behind this peer (e.g., a branch office LAN). Added to the server's routing table so traffic for these networks is sent through this peer's tunnel."
+                    />
+
+                    <!-- Allowed IPs — editable in BOTH full and split tunnel modes. -->
+                    <div v-if="(isServerOrStandardInterface || isOverlayClientInterface) && !isProviderInterface">
+                      <div class="flex items-center justify-between mb-1.5">
+                        <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf file contains — what the client routes through the tunnel. Edit to change which networks are tunneled. Saved to peer.server_networks; the runtime config generator combines this with the v0.8.1.185 ::/0 default-claim to produce the final .conf value.">
+                          <label class="block text-[12.5px] font-medium text-[var(--fg-2)]">
+                            Allowed IPs (in client .conf)
+                          </label>
+                        </AppTooltip>
+                        <button
+                          type="button"
+                          @click="showAllowedIpsGenerator = true"
+                          class="inline-flex items-center gap-2 rounded-md bg-[var(--teal)] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90 transition-colors"
+                        >
+                          Generate
+                        </button>
+                      </div>
+                      <textarea
+                        v-model="formData.allowed_ips"
+                        rows="3"
+                        class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        placeholder="0.0.0.0/0, ::/0"
+                      ></textarea>
+                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">
+                        Edit to change which networks the client routes through the tunnel.
+                        An empty value or "0.0.0.0/0, ::/0" yields full tunnel; specific
+                        networks switch the peer to split tunnel automatically.
+                        Cryptokey routing IPs (peer's own host IPs) come from the IPv4/IPv6 fields on the Keys page.
+                      </p>
+                    </div>
+
+                    <!-- Full Tunnel Info -->
+                    <div v-if="formData.tunnel_type === 'full' && !isProviderInterface" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
+                      <div class="flex items-start">
+                        <GlobeAltIcon class="h-5 w-5 text-info-500 mt-0.5" />
+                        <div class="ml-3">
+                          <h4 class="text-sm font-medium text-info-800 dark:text-info-400">Full Tunnel Mode</h4>
+                          <p class="mt-1 text-xs text-info-700 dark:text-info-300">
+                            {{ isOverlayClientInterface
+                              ? 'All traffic from this peer will be routed through the VPN overlay exit provider (0.0.0.0/0, ::/0). Switch to Split Tunnel to define specific networks.'
+                              : 'All traffic from this peer will be routed through the VPN server (0.0.0.0/0, ::/0).'
+                            }}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- AmneziaWG per-peer Jc/Jmin/Jmax override -->
+                    <PeerObfuscationOverrideSection
+                      v-if="interfaceData?.obfuscation_enabled"
+                      v-model="formData.obfuscation_overrides"
+                      :parent-defaults="interfaceData?.obfuscation_config || {}"
+                    />
+                  </div>
+
+                  <!-- PAGE 4: Connectivity -->
+                  <div v-show="page === 3" class="space-y-4">
+                    <!-- Bypass Networks (only for overlay_clients interfaces, hidden when split tunnel shows AllowedIPs) -->
+                    <BypassNetworkSelector
+                      v-if="isOverlayClientInterface && formData.tunnel_type === 'full'"
+                      v-model="formData.bypass_networks"
+                    />
+
+                    <!-- Excluded Networks (overlay_clients interfaces only) -->
+                    <ExcludedNetworkSelector
+                      v-if="isOverlayClientInterface"
+                      v-model="formData.excluded_networks"
+                      label="Excluded Networks"
+                      helpText="Networks excluded from the VPN tunnel via CIDR subtraction. Traffic for these networks uses the client's local gateway instead of the VPN."
+                    />
+
+                    <!-- DNS Only flag (overlay routing exclusion) -->
+                    <div v-if="isProviderInterface" class="flex items-start gap-3 p-3 rounded-md bg-surface-secondary">
+                      <AppSwitch
+                        v-model="formData.dns_only"
+                        label="DNS Only"
+                        description="Exclude this exit from standard overlay routing (geo, latency, round-robin, failover). It will still be available for DNS routing policies."
+                      />
+                    </div>
+
+                    <!-- Persistent Keepalive -->
+                    <div>
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Persistent Keepalive (seconds)</label>
+                      <div class="flex items-center gap-3">
+                        <input
+                          v-model.number="formData.persistent_keepalive"
+                          type="number"
+                          min="0"
+                          max="65535"
+                          class="w-32 rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                          placeholder="25"
+                        />
+                        <button
+                          type="button"
+                          @click="formData.persistent_keepalive = 25"
+                          class="text-xs text-[var(--teal)] hover:opacity-80"
+                        >
+                          Set recommended (25s)
+                        </button>
+                      </div>
+                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">0 to disable, 25 recommended for NAT traversal</p>
+                    </div>
+
+                    <p
+                      v-if="!isOverlayClientInterface && !isProviderInterface"
+                      class="text-[11.5px] text-[var(--fg-4)] py-2"
+                    >
+                      No additional connectivity options for this interface type. Persistent keepalive applies to all peers.
+                    </p>
+                  </div>
+
+                  <!-- Error Message (always visible) -->
+                  <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4 mt-4">
+                    <div class="flex">
+                      <ExclamationCircleIcon class="h-5 w-5 text-error-400 flex-shrink-0" aria-hidden="true" />
+                      <div class="ml-3">
+                        <p class="text-sm text-error-700 dark:text-error-400">{{ formError }}</p>
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <p class="mt-1 text-xs text-left">Route specific networks only</p>
-              </button>
-            </div>
-          </div>
 
-          <!-- Overlay Client Info (for overlay_clients interfaces) -->
-          <div v-if="isOverlayClientInterface" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
-            <div class="flex items-start">
-              <GlobeAltIcon class="h-5 w-5 text-info-500 mt-0.5" />
-              <div class="ml-3">
-                <h4 class="text-sm font-medium text-info-800 dark:text-info-400">VPN Exit Routing Client</h4>
-                <p class="mt-1 text-xs text-info-700 dark:text-info-300">
-                  This peer is on an overlay clients interface and will be routed through VPN exit points.
-                  Traffic routing is managed via the VPN Exit Routing configuration.
-                </p>
-              </div>
-            </div>
-          </div>
+                <!-- Action Buttons -->
+                <div class="px-6 py-4 border-t border-border flex items-center justify-between gap-3">
+                  <span class="text-[11.5px] font-mono text-[var(--fg-4)]">step {{ page + 1 }} of 4</span>
+                  <div class="flex gap-3">
+                    <button v-if="page === 0" type="button" @click="handleClose" class="btn btn-ghost btn-sm">Cancel</button>
+                    <button v-else type="button" @click="page--" class="btn btn-ghost btn-sm">Back</button>
+                    <button
+                      v-if="page < 3"
+                      type="button"
+                      @click="page++"
+                      class="btn btn-primary btn-sm"
+                    >
+                      Continue
+                    </button>
+                    <button
+                      v-else
+                      type="submit"
+                      :disabled="saving || !peerNameValidation.valid"
+                      class="btn btn-primary btn-sm inline-flex items-center gap-2"
+                      :style="(saving || !peerNameValidation.valid) ? 'opacity:.5;cursor:not-allowed' : ''"
+                    >
+                      <span v-if="saving" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
+                      {{ saving ? 'Saving...' : 'Save Changes' }}
+                    </button>
+                  </div>
+                </div>
+              </form>
 
-          <!-- Keys Section (Read-only for edit mode) -->
-          <div class="space-y-4">
-            <div>
-              <label class="block text-sm font-medium text-text mb-1.5">Public Key</label>
-              <div class="flex items-center space-x-2">
-                <input
-                  :value="peer?.public_key || peer?.identifier"
-                  type="text"
-                  readonly
-                  class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface-secondary ring-1 ring-inset ring-border font-mono text-sm cursor-not-allowed"
-                />
-                <AppTooltip text="Copy public key">
-                <button
-                  type="button"
-                  @click="copyPublicKey"
-                  class="inline-flex items-center px-3 py-2 text-sm font-medium rounded-md border border-border text-text-secondary hover:text-text hover:bg-surface-tertiary transition-colors"
-                 
-                >
-                  <ClipboardDocumentIcon class="h-4 w-4" />
-                </button>
-                </AppTooltip>
-              </div>
-              <p class="mt-1 text-xs text-text-tertiary">Public key cannot be changed after creation</p>
-            </div>
-          </div>
-
-          <!-- WireGuard Interface IPs -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-text mb-1.5">Interface IP (IPv4)</label>
-              <input
-                v-model="formData.wg_interface_ip"
-                type="text"
-                class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm font-mono"
-                placeholder="e.g. 10.0.0.2/32"
+              <!-- Allowed IPs Generator Modal — rendered as a CHILD of this
+                   DialogPanel so HeadlessUI's outside-click check treats
+                   clicks inside the generator as inside this panel. -->
+              <AllowedIpsGeneratorModal
+                :open="showAllowedIpsGenerator"
+                :initial-allowed-ips="formData.allowed_ips"
+                :tunnel-type="formData.tunnel_type"
+                @close="showAllowedIpsGenerator = false"
+                @apply="handleAllowedIpsGenerated"
               />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-text mb-1.5">Interface IP (IPv6)</label>
-              <input
-                v-model="formData.wg_interface_ipv6"
-                type="text"
-                class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm font-mono"
-                placeholder="e.g. fd00::2/128"
-              />
-            </div>
-          </div>
-
-          <!-- Network Selector for Split Tunnel (routing interfaces) -->
-          <NetworkSelector
-            v-if="formData.tunnel_type === 'split' && isRoutingInterface"
-            v-model:serverNetworks="formData.server_networks"
-            v-model:peerNetworks="formData.peer_networks"
-            serverLabel="Server Networks"
-            peerLabel="Networks Behind Peer"
-            serverHelpText="Networks accessible through the VPN server. Added to the peer's AllowedIPs so traffic for these networks is routed through the WireGuard tunnel."
-            peerHelpText="Networks that exist behind this peer (e.g., a branch office LAN). Added to the server's routing table so traffic for these networks is sent through this peer's tunnel."
-          />
-
-          <!-- Allowed IPs — editable in BOTH full and split tunnel modes.
-               Editing here changes which networks the client routes through
-               the tunnel. Saved to peer.server_networks; if the value is
-               non-empty (other than the auto-default 0.0.0.0/0 + ::/0), the
-               peer is implicitly split-tunnel on next config generation. -->
-          <div v-if="(isServerOrStandardInterface || isOverlayClientInterface) && !isProviderInterface">
-            <div class="flex items-center justify-between mb-1.5">
-              <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf file contains — what the client routes through the tunnel. Edit to change which networks are tunneled. Saved to peer.server_networks; the runtime config generator combines this with the v0.8.1.185 ::/0 default-claim to produce the final .conf value.">
-              <label
-                class="block text-sm font-medium text-text"
-               
-              >
-                Allowed IPs (in client .conf)
-              </label>
-              </AppTooltip>
-              <button
-                type="button"
-                @click="showAllowedIpsGenerator = true"
-                class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
-              >
-                Generate
-              </button>
-            </div>
-            <textarea
-              v-model="formData.allowed_ips"
-              rows="3"
-              class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm font-mono"
-              placeholder="0.0.0.0/0, ::/0"
-            ></textarea>
-            <p class="mt-1 text-xs text-text-secondary">
-              Edit to change which networks the client routes through the tunnel.
-              An empty value or "0.0.0.0/0, ::/0" yields full tunnel; specific
-              networks switch the peer to split tunnel automatically.
-              Cryptokey routing IPs (peer's own host IPs) come from the IPv4/IPv6 fields above.
-            </p>
-          </div>
-
-          <!-- Full Tunnel Info -->
-          <div v-if="formData.tunnel_type === 'full' && !isProviderInterface" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
-            <div class="flex items-start">
-              <GlobeAltIcon class="h-5 w-5 text-info-500 mt-0.5" />
-              <div class="ml-3">
-                <h4 class="text-sm font-medium text-info-800 dark:text-info-400">Full Tunnel Mode</h4>
-                <p class="mt-1 text-xs text-info-700 dark:text-info-300">
-                  {{ isOverlayClientInterface
-                    ? 'All traffic from this peer will be routed through the VPN overlay exit provider (0.0.0.0/0, ::/0). Switch to Split Tunnel to define specific networks.'
-                    : 'All traffic from this peer will be routed through the VPN server (0.0.0.0/0, ::/0).'
-                  }}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Bypass Networks (only for overlay_clients interfaces, hidden when split tunnel shows AllowedIPs) -->
-          <BypassNetworkSelector
-            v-if="isOverlayClientInterface && formData.tunnel_type === 'full'"
-            v-model="formData.bypass_networks"
-          />
-
-          <!-- Excluded Networks (overlay_clients interfaces only) -->
-          <ExcludedNetworkSelector
-            v-if="isOverlayClientInterface"
-            v-model="formData.excluded_networks"
-            label="Excluded Networks"
-            helpText="Networks excluded from the VPN tunnel via CIDR subtraction. Traffic for these networks uses the client's local gateway instead of the VPN."
-          />
-
-          <!-- AmneziaWG per-peer Jc/Jmin/Jmax override (only when parent
-               interface has obfuscation enabled). -->
-          <PeerObfuscationOverrideSection
-            v-if="interfaceData?.obfuscation_enabled"
-            v-model="formData.obfuscation_overrides"
-            :parent-defaults="interfaceData?.obfuscation_config || {}"
-          />
-
-          <!-- Endpoint (for provider interfaces) -->
-          <div v-if="isProviderInterface">
-            <label class="block text-sm font-medium text-text mb-1.5">Endpoint</label>
-            <input
-              v-model="formData.endpoint"
-              type="text"
-              class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm font-mono"
-              placeholder="vpn.example.com:51820"
-            />
-            <p class="mt-1 text-xs text-text-secondary">VPN provider server endpoint (hostname:port or IP:port)</p>
-          </div>
-
-          <!-- DNS Only flag (overlay routing exclusion) -->
-          <!-- Only relevant for VPN exit points, i.e. when the parent is a
-               VPN provider interface (overlay_providers). The DNS-routing
-               exclusion has no meaning for ordinary peer interfaces. -->
-          <div v-if="isProviderInterface" class="flex items-start gap-3 p-3 rounded-md bg-surface-secondary">
-            <AppSwitch
-              v-model="formData.dns_only"
-              label="DNS Only"
-              description="Exclude this exit from standard overlay routing (geo, latency, round-robin, failover). It will still be available for DNS routing policies."
-            />
-          </div>
-
-          <!-- Persistent Keepalive -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-1.5">Persistent Keepalive (seconds)</label>
-            <div class="flex items-center space-x-3">
-              <input
-                v-model.number="formData.persistent_keepalive"
-                type="number"
-                min="0"
-                max="65535"
-                class="block w-32 rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm"
-                placeholder="25"
-              />
-              <button
-                type="button"
-                @click="formData.persistent_keepalive = 25"
-                class="text-xs text-primary-600 hover:text-primary-500"
-              >
-                Set recommended (25s)
-              </button>
-            </div>
-            <p class="mt-1 text-xs text-text-secondary">0 to disable, 25 recommended for NAT traversal</p>
-          </div>
-          </div>
-
-          <!-- Actions -->
-          <div class="flex justify-end space-x-3 pt-4 border-t border-border">
-            <button
-              type="button"
-              @click="handleClose"
-              class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              :disabled="saving || !peerNameValidation.valid"
-              class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {{ saving ? 'Saving...' : 'Save Changes' }}
-            </button>
-          </div>
-        </form>
             </DialogPanel>
           </TransitionChild>
         </div>
       </div>
     </Dialog>
   </TransitionRoot>
-
-  <!-- Allowed IPs Generator Modal — separate top-level Dialog -->
-  <AllowedIpsGeneratorModal
-    :open="showAllowedIpsGenerator"
-    :initial-allowed-ips="formData.allowed_ips"
-    :tunnel-type="formData.tunnel_type"
-    @close="showAllowedIpsGenerator = false"
-    @apply="handleAllowedIpsGenerated"
-  />
 </template>
 
 <script setup>
@@ -506,6 +527,8 @@ const { showToast } = useToast()
 const loading = ref(false)
 const saving = ref(false)
 const formError = ref('')
+// Paged (.tabs2) layout: 0 = Identity, 1 = Keys, 2 = Network, 3 = Connectivity.
+const page = ref(0)
 const showAllowedIpsGenerator = ref(false)
 const handleAllowedIpsGenerated = (generatedIPs) => {
   formData.value.allowed_ips = generatedIPs
@@ -606,6 +629,7 @@ const peerNameByteCount = computed(() => {
 // Load data when modal opens
 watch(() => props.open, async (isOpen) => {
   if (isOpen && props.peer) {
+    page.value = 0
     loading.value = true
     formError.value = ''
     try {
@@ -929,3 +953,11 @@ const handleSubmit = async () => {
   }
 }
 </script>
+
+<style scoped>
+/* Page tab bar — pill segmented control, matches the interface expert dialogs */
+.tabs2 { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); margin-bottom: 18px; flex-wrap: wrap; }
+.tabs2 button { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--fg-3); background: transparent; border: 0; border-radius: 9px; padding: 8px 16px; cursor: pointer; transition: .2s; }
+.tabs2 button:hover { color: var(--fg); }
+.tabs2 button.active { color: #04231d; background: var(--teal); }
+</style>

@@ -47,7 +47,7 @@
       </div>
 
       <div class="row">
-        <label class="remember"><input type="checkbox" v-model="form.rememberMe" /> Remember me</label>
+        <AppCheckbox v-model="form.rememberMe" label="Remember me" />
         <router-link to="/forgot-password" class="link">Forgot your password?</router-link>
       </div>
 
@@ -157,6 +157,7 @@ import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } fro
 import { useAuthStore } from '@/stores/auth'
 import type { LoginCredentials } from '@/types/auth'
 import MFAChallenge from '@/components/auth/MFAChallenge.vue'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import { apiRequest } from '@/config/api.js'
 
 // Router

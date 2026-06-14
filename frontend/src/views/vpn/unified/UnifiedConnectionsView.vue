@@ -450,7 +450,7 @@
                 <thead>
                   <tr>
                     <th style="width:30px">
-                      <input type="checkbox" :checked="allConnectionsSelected" @change="toggleSelectAll" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
+                      <AppCheckbox :model-value="allConnectionsSelected" size="sm" @update:model-value="toggleSelectAll" />
                     </th>
                     <th>
                       <button @click="sortBy('connection_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
@@ -499,7 +499,7 @@
                 <tbody class="bg-surface divide-y divide-border">
                   <tr v-for="conn in paginatedConnections" :key="`${conn.protocol}-${conn.id}`" class="hover:bg-surface-secondary transition-colors" :class="isConnectionSelected(conn) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
                     <td style="width:30px">
-                      <input type="checkbox" :checked="isConnectionSelected(conn)" @change="toggleConnectionSelection(conn)" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
+                      <AppCheckbox :model-value="isConnectionSelected(conn)" size="sm" @update:model-value="toggleConnectionSelection(conn)" />
                     </td>
                     <td>
                       <div class="flex items-center space-x-3">
@@ -1754,6 +1754,7 @@ import { useGeolocation } from '@/composables/useGeolocation'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import GapAnalyzer from '@/components/vpn/unified/GapAnalyzer.vue'
 import MigrationJobs from '@/components/vpn/unified/MigrationJobs.vue'

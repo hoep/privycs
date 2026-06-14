@@ -70,13 +70,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Disconnect Threshold</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.agent_disconnect_threshold_seconds"
-                      min="10"
-                      max="600"
-                      step="10"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="10"
+                      :max="600"
+                      :step="10"
                     />
                     <span class="text-sm text-text-secondary w-16 text-right">{{ thresholds.agent_disconnect_threshold_seconds }}s</span>
                   </div>
@@ -84,13 +82,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Reconnect Cooldown</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.agent_reconnect_cooldown_seconds"
-                      min="60"
-                      max="3600"
-                      step="60"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="60"
+                      :max="3600"
+                      :step="60"
                     />
                     <span class="text-sm text-text-secondary w-16 text-right">{{ formatDuration(thresholds.agent_reconnect_cooldown_seconds) }}</span>
                   </div>
@@ -121,13 +117,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Flap Window</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.agent_flap_window_seconds"
-                      min="60"
-                      max="1800"
-                      step="60"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="60"
+                      :max="1800"
+                      :step="60"
                     />
                     <span class="text-sm text-text-secondary w-16 text-right">{{ formatDuration(thresholds.agent_flap_window_seconds) }}</span>
                   </div>
@@ -135,13 +129,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Flap Threshold</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.agent_flap_threshold_count"
-                      min="2"
-                      max="20"
-                      step="1"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="2"
+                      :max="20"
+                      :step="1"
                     />
                     <span class="text-sm text-text-secondary w-20 text-right">{{ thresholds.agent_flap_threshold_count }} changes</span>
                   </div>
@@ -170,13 +162,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Stale Metrics Threshold</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.vpn_metrics_stale_threshold_seconds"
-                      min="10"
-                      max="600"
-                      step="10"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="10"
+                      :max="600"
+                      :step="10"
                     />
                     <span class="text-sm text-text-secondary w-16 text-right">{{ thresholds.vpn_metrics_stale_threshold_seconds }}s</span>
                   </div>
@@ -184,13 +174,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Failure Count</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.vpn_metrics_failure_count"
-                      min="1"
-                      max="20"
-                      step="1"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="1"
+                      :max="20"
+                      :step="1"
                     />
                     <span class="text-sm text-text-secondary w-20 text-right">{{ thresholds.vpn_metrics_failure_count }} fails</span>
                   </div>
@@ -198,13 +186,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">High Latency Threshold</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.vpn_high_latency_threshold_ms"
-                      min="10"
-                      max="1000"
-                      step="10"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="10"
+                      :max="1000"
+                      :step="10"
                     />
                     <span class="text-sm text-text-secondary w-16 text-right">{{ thresholds.vpn_high_latency_threshold_ms }}ms</span>
                   </div>
@@ -212,13 +198,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Packet Loss Threshold</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.vpn_packet_loss_threshold_percent"
-                      min="1"
-                      max="50"
-                      step="1"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="1"
+                      :max="50"
+                      :step="1"
                     />
                     <span class="text-sm text-text-secondary w-12 text-right">{{ thresholds.vpn_packet_loss_threshold_percent }}%</span>
                   </div>
@@ -247,13 +231,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Warning (days before expiry)</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.cert_warning_days"
-                      min="1"
-                      max="365"
-                      step="1"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="1"
+                      :max="365"
+                      :step="1"
                     />
                     <span class="text-sm text-text-secondary w-16 text-right">{{ thresholds.cert_warning_days }}d</span>
                   </div>
@@ -261,13 +243,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Critical (days before expiry)</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.cert_critical_days"
-                      min="1"
-                      max="90"
-                      step="1"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="1"
+                      :max="90"
+                      :step="1"
                     />
                     <span class="text-sm text-text-secondary w-16 text-right">{{ thresholds.cert_critical_days }}d</span>
                   </div>
@@ -296,13 +276,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">CPU Warning</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.cpu_warning_threshold_percent"
-                      min="50"
-                      max="99"
-                      step="1"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="50"
+                      :max="99"
+                      :step="1"
                     />
                     <span class="text-sm text-text-secondary w-12 text-right">{{ thresholds.cpu_warning_threshold_percent }}%</span>
                   </div>
@@ -310,13 +288,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Memory Warning</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.memory_warning_threshold_percent"
-                      min="50"
-                      max="99"
-                      step="1"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="50"
+                      :max="99"
+                      :step="1"
                     />
                     <span class="text-sm text-text-secondary w-12 text-right">{{ thresholds.memory_warning_threshold_percent }}%</span>
                   </div>
@@ -324,13 +300,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Disk Warning</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.disk_warning_threshold_percent"
-                      min="50"
-                      max="99"
-                      step="1"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="50"
+                      :max="99"
+                      :step="1"
                     />
                     <span class="text-sm text-text-secondary w-12 text-right">{{ thresholds.disk_warning_threshold_percent }}%</span>
                   </div>
@@ -359,13 +333,11 @@
                 <div>
                   <label class="block text-sm text-text mb-1">Notification Cooldown</label>
                   <div class="flex items-center space-x-2">
-                    <input
-                      type="range"
+                    <AppSlider
                       v-model.number="thresholds.notification_cooldown_minutes"
-                      min="1"
-                      max="120"
-                      step="1"
-                      class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
+                      :min="1"
+                      :max="120"
+                      :step="1"
                     />
                     <span class="text-sm text-text-secondary w-16 text-right">{{ thresholds.notification_cooldown_minutes }}m</span>
                   </div>
@@ -488,6 +460,7 @@ import {
   ExclamationTriangleIcon,
   ExclamationCircleIcon
 } from '@heroicons/vue/24/outline'
+import AppSlider from '@/components/ui/AppSlider.vue'
 import { useToast } from '@/composables/useToast'
 
 // Severity options for dropdown

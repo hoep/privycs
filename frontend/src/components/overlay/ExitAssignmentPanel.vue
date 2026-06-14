@@ -264,11 +264,10 @@
                     >
                       <div class="flex items-center justify-between">
                         <div class="flex items-center space-x-3">
-                          <input
-                            type="checkbox"
-                            :checked="isExitSelected(exit)"
-                            class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
-                            @click.stop="toggleExitSelection(exit)"
+                          <AppCheckbox
+                            :model-value="isExitSelected(exit)"
+                            @update:model-value="toggleExitSelection(exit)"
+                            @click.stop
                           />
                           <div
                             :class="[
@@ -389,6 +388,7 @@ import {
 } from '@/services/exitAssignmentApi'
 
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 const props = defineProps({
   interfaceId: {
     type: Number,

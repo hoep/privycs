@@ -354,12 +354,11 @@
               <tr>
                 <!-- Checkbox Column -->
                 <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
-                  <input
-                    type="checkbox"
-                    class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
-                    :checked="selectedPeers.length === paginatedPeers.length && paginatedPeers.length > 0"
+                  <AppCheckbox
+                    size="sm"
+                    :model-value="selectedPeers.length === paginatedPeers.length && paginatedPeers.length > 0"
                     :indeterminate="selectedPeers.length > 0 && selectedPeers.length < paginatedPeers.length"
-                    @change="selectedPeers.length === paginatedPeers.length ? clearSelection() : selectAllPeers()"
+                    @update:model-value="selectedPeers.length === paginatedPeers.length ? clearSelection() : selectAllPeers()"
                   />
                 </th>
                 <th>
@@ -400,11 +399,10 @@
               <tr v-for="peer in paginatedPeers" :key="peer.id" class="hover:bg-surface-secondary transition-colors">
                 <!-- Checkbox Cell -->
                 <td class="relative px-7 sm:w-12 sm:px-6">
-                  <input
-                    type="checkbox"
-                    class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
-                    :checked="isPeerSelected(peer)"
-                    @change="togglePeerSelection(peer)"
+                  <AppCheckbox
+                    size="sm"
+                    :model-value="isPeerSelected(peer)"
+                    @update:model-value="togglePeerSelection(peer)"
                   />
                 </td>
                 <td>
@@ -557,15 +555,8 @@
               </span>
             </div>
 
-            <!-- Client AllowedIPs (what the .conf actually contains) -->
-            <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column and are not what the client routes through the tunnel.">
-              <div class="agent" style="margin-top:12px">
-                {{ peer.client_allowed_ips || (peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs') }}
-              </div>
-            </AppTooltip>
-
             <!-- Endpoint -->
-            <div class="agent" style="margin-top:10px">
+            <div class="agent" style="margin-top:12px">
               <div
                 v-if="peer.endpoint"
                 class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-surface-tertiary"
@@ -838,12 +829,11 @@
                 <tr>
                   <!-- Checkbox Column -->
                   <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
-                    <input
-                      type="checkbox"
-                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
-                      :checked="selectedExitPoints.length === paginatedExitPoints.length && paginatedExitPoints.length > 0"
+                    <AppCheckbox
+                      size="sm"
+                      :model-value="selectedExitPoints.length === paginatedExitPoints.length && paginatedExitPoints.length > 0"
                       :indeterminate="selectedExitPoints.length > 0 && selectedExitPoints.length < paginatedExitPoints.length"
-                      @change="selectedExitPoints.length === paginatedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
+                      @update:model-value="selectedExitPoints.length === paginatedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
                     />
                   </th>
                   <th>
@@ -904,11 +894,10 @@
                 <tr v-for="peer in paginatedExitPoints" :key="peer.id" class="hover:bg-surface-secondary transition-colors">
                   <!-- Checkbox Cell -->
                   <td class="relative px-7 sm:w-12 sm:px-6">
-                    <input
-                      type="checkbox"
-                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
-                      :checked="isExitPointSelected(peer)"
-                      @change="toggleExitPointSelection(peer)"
+                    <AppCheckbox
+                      size="sm"
+                      :model-value="isExitPointSelected(peer)"
+                      @update:model-value="toggleExitPointSelection(peer)"
                     />
                   </td>
                   <td>
@@ -2437,6 +2426,7 @@ import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'

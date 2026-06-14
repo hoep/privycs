@@ -99,9 +99,8 @@
           <thead>
             <tr>
               <th style="width:30px">
-                <input
-                  type="checkbox" :checked="allVisibleSelected" @change="toggleSelectAll"
-                  class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
+                <AppCheckbox
+                  :model-value="allVisibleSelected" size="sm" @update:model-value="toggleSelectAll"
                   aria-label="Select all jobs"
                 />
               </th>
@@ -120,9 +119,8 @@
               :class="isSelected(job.id) ? 'bg-primary-50 dark:bg-primary-900/20' : ''"
             >
               <td>
-                <input
-                  type="checkbox" :checked="isSelected(job.id)" @change="toggleSelect(job.id)"
-                  class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
+                <AppCheckbox
+                  :model-value="isSelected(job.id)" size="sm" @update:model-value="toggleSelect(job.id)"
                   :aria-label="`Select job ${job.id}`"
                 />
               </td>
@@ -283,6 +281,7 @@ import {
 import { getMigrationJobs, rollbackMigration, cancelMigration } from '@/services/migrationApi'
 import { useToast } from '@/composables/useToast'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
+import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 
 const { showToast } = useToast()
 

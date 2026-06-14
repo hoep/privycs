@@ -423,11 +423,7 @@
                           <label class="block text-sm font-medium text-text mb-1">
                             Color
                           </label>
-                          <input
-                            v-model="newGroup.color"
-                            type="color"
-                            class="w-full h-10 rounded-lg cursor-pointer"
-                          />
+                          <AppColorPicker v-model="newGroup.color" />
                         </div>
 
                         <div>
@@ -681,6 +677,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppColorPicker from '@/components/ui/AppColorPicker.vue'
 
 const { showConfirm } = useDialog()
 const { showToast } = useToast()

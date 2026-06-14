@@ -56,7 +56,7 @@
                     <button type="button" :class="{ active: page === 2 }" @click="page = 2">Connectivity</button>
                   </div>
                 </div>
-                <div class="px-6 pb-5">
+                <div class="px-6 pb-5 max-h-[75vh] overflow-y-auto">
                   <div v-show="page === 0" class="space-y-4">
                   <!-- Template-First Mode: Select Template First -->
                   <div v-if="isTemplateFirstMode && templates.length > 0" class="p-4 rounded-lg bg-[rgba(0,205,171,0.08)] border border-[var(--line-teal)]">
