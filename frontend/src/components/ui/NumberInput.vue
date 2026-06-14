@@ -6,8 +6,6 @@
       :value="modelValue"
       @input="handleInput"
       @change="handleChange"
-      :min="min"
-      :max="max"
       :step="step"
       :disabled="disabled"
       :placeholder="placeholder"

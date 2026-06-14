@@ -272,6 +272,15 @@ func handleGetNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRepos
 	})
 }
 
+// normalizeNetworkVlan coalesces a VLAN id of 0 to NULL. A subnet without a
+// VLAN tag is represented as NULL in the DB (the CHECK constraint requires
+// 1-4094); clients that send 0 for "untagged" must not trip that constraint.
+func normalizeNetworkVlan(network *Network) {
+	if network.VlanID != nil && *network.VlanID == 0 {
+		network.VlanID = nil
+	}
+}
+
 func handleCreateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRepository) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
@@ -281,6 +290,10 @@ func handleCreateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
+
+	// Treat VLAN 0 as "no VLAN tag" - the DB CHECK constraint requires 1-4094,
+	// so coalesce a stray 0 to NULL rather than failing the insert.
+	normalizeNetworkVlan(&network)
 
 	// TODO: Extract user ID from JWT for created_by
 	// network.CreatedBy = &userID
@@ -318,6 +331,8 @@ func handleUpdateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 	}
 
 	network.ID = id
+	// Treat VLAN 0 as "no VLAN tag" so an existing tag can be cleared on update.
+	normalizeNetworkVlan(&network)
 	// TODO: Extract user ID from JWT for updated_by
 	// network.UpdatedBy = &userID
 

@@ -350,12 +350,29 @@ func classifyEligibility(agent *AgentConnection, localVersion, localBuild, gatew
 	if agent.Version == localVersion && agent.BuildNumber == localBuild {
 		return "already at target version"
 	}
-	// Update already in flight?
-	binaryUpdateStatesMu.RLock()
+	// Update already in flight? Auto-expire a stale pending/in-progress state
+	// after 5 minutes first — mirrors handleAllAgentsBinaryUpdateStatus. Without
+	// this, an agent that dropped mid-update (so its status callback never
+	// arrived) would leave a "pending" entry that blocks every future rollout
+	// forever, until someone happens to call the status HTTP endpoint.
+	binaryUpdateStatesMu.Lock()
 	st, hasState := binaryUpdateStates[agent.ID]
-	binaryUpdateStatesMu.RUnlock()
-	if hasState && st.State != "complete" && st.State != "failed" {
-		return "update in flight (state=" + st.State + ")"
+	if hasState && st.State != "complete" && st.State != "failed" &&
+		st.State != "awaiting_health" && st.State != "completed_no_health_check" &&
+		st.State != "rollback" &&
+		time.Since(st.UpdatedAt) > 5*time.Minute {
+		st.State = "failed"
+		st.Error = "timeout: no status update received"
+		st.UpdatedAt = time.Now()
+	}
+	blocking := hasState && st.State != "complete" && st.State != "failed"
+	inFlightState := ""
+	if blocking {
+		inFlightState = st.State
+	}
+	binaryUpdateStatesMu.Unlock()
+	if blocking {
+		return "update in flight (state=" + inFlightState + ")"
 	}
 	// Pubkey drift?
 	pinned := agent.PinnedAgentSigningPubKeyHex

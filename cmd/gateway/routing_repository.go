@@ -488,8 +488,8 @@ func (r *RoutingRepository) CreateNetwork(ctx context.Context, network *Network)
 	query := `
 		INSERT INTO networks (
 			id, network_name, network_cidr, network_type, location, description,
-			tags, is_active, created_at, updated_at, created_by, metadata
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			tags, is_active, created_at, updated_at, created_by, metadata, vlan_id
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		RETURNING id, created_at, updated_at;
 	`
 
@@ -497,7 +497,7 @@ func (r *RoutingRepository) CreateNetwork(ctx context.Context, network *Network)
 		ctx, query,
 		network.ID, network.NetworkName, network.NetworkCIDR, network.NetworkType,
 		network.Location, network.Description, pq.Array(network.Tags), network.IsActive,
-		network.CreatedAt, network.UpdatedAt, network.CreatedBy, metadataJSON,
+		network.CreatedAt, network.UpdatedAt, network.CreatedBy, metadataJSON, network.VlanID,
 	).Scan(&network.ID, &network.CreatedAt, &network.UpdatedAt)
 
 	if err != nil {
@@ -686,7 +686,8 @@ func (r *RoutingRepository) UpdateNetwork(ctx context.Context, network *Network)
 			is_active = $8,
 			updated_at = $9,
 			updated_by = $10,
-			metadata = $11
+			metadata = $11,
+			vlan_id = $12
 		WHERE id = $1
 		RETURNING updated_at;
 	`
@@ -695,7 +696,7 @@ func (r *RoutingRepository) UpdateNetwork(ctx context.Context, network *Network)
 		ctx, query,
 		network.ID, network.NetworkName, network.NetworkCIDR, network.NetworkType,
 		network.Location, network.Description, pq.Array(network.Tags), network.IsActive,
-		network.UpdatedAt, network.UpdatedBy, metadataJSON,
+		network.UpdatedAt, network.UpdatedBy, metadataJSON, network.VlanID,
 	).Scan(&network.UpdatedAt)
 
 	if err == sql.ErrNoRows {

@@ -4,7 +4,36 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.134 (2026-06-14) -- Current Release
+## v0.9.3.135 (2026-06-14) -- Current Release
+
+### Network catalog: VLAN tag could not be saved or cleared
+
+Editing a network in Connectivity > Networks raised a native browser validation
+popup ("value must be greater than or equal to 1") and silently failed to persist
+the VLAN tag. Two backend bugs and one frontend cause were fixed:
+
+- `CreateNetwork` never listed `vlan_id` in its INSERT and `UpdateNetwork` never
+  listed it in its UPDATE, so a VLAN tag was silently dropped (the API returned
+  success while the DB stored NULL). Both statements now persist `vlan_id`, so a
+  tag can be set, changed, and cleared.
+- A VLAN id of `0` is now coalesced to NULL ("no VLAN tag") before persistence, so
+  an untagged subnet no longer trips the `vlan_id >= 1` check constraint.
+- The shared number input no longer emits native HTML5 `min`/`max` attributes, so
+  optional numeric fields (such as the VLAN id) no longer raise the browser's
+  native validation bubble. Range is still enforced in the form's own validation
+  and the stepper buttons still clamp to the configured bounds.
+
+### Auto-update: a stuck pending state no longer blocks re-triggering
+
+An agent whose binary update stalled in a non-terminal state (e.g. `pending`)
+could be blocked from ever being re-triggered, because the 5-minute staleness
+expiry existed only in the status endpoint, not in the worker's eligibility
+check. `classifyEligibility` now applies the same 5-minute expiry, so a stale
+in-flight state is marked failed and the agent becomes eligible again.
+
+---
+
+## v0.9.3.134 (2026-06-14)
 
 ### AmneziaWG install: actionable kernel-headers error
 
