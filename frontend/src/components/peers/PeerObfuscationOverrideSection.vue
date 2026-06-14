@@ -48,7 +48,7 @@
             :value="local.jc ?? ''"
             :placeholder="parentPlaceholder('jc')"
             @input="updateField('jc', $event.target.value)"
-            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           />
           <span class="block mt-0.5 text-[10px] text-text-secondary">Count (0–128)</span>
         </label>
@@ -61,7 +61,7 @@
             :value="local.jmin ?? ''"
             :placeholder="parentPlaceholder('jmin')"
             @input="updateField('jmin', $event.target.value)"
-            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           />
           <span class="block mt-0.5 text-[10px] text-text-secondary">Bytes (0–1280)</span>
         </label>
@@ -74,7 +74,7 @@
             :value="local.jmax ?? ''"
             :placeholder="parentPlaceholder('jmax')"
             @input="updateField('jmax', $event.target.value)"
-            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           />
           <span class="block mt-0.5 text-[10px] text-text-secondary">Bytes (0–1280)</span>
         </label>

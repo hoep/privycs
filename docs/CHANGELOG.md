@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.114 (2026-06-14) -- Current Release
+## v0.9.3.119 (2026-06-14) -- Current Release
+
+### WireGuard interfaces page, calculator and per-client IPv6 on the console design
+
+- **WireGuard Interfaces page** (`/vpn/wireguard/interfaces`) -- both the table
+  and card views were rebuilt on the console design system, matching
+  `/vpn/unified/interfaces` exactly (shared global `.if-*` classes: KPI strip,
+  view toggle, `table.tbl` rows with twin-cluster connectors, and `.if-card`
+  roundels coloured by protocol/obfuscation). All actions preserved.
+- **Network calculator** (`AllowedIpsGeneratorModal`, shared by WireGuard Allowed
+  IPs and OpenVPN push routes) -- reskinned to the console design: mono kicker
+  header, teal preset/exclusion chips, rounded-10px surface fields, and teal/
+  danger/warn token result panels. All calculation logic unchanged.
+- **Dropdown clipping fix** -- removed the `overflow-hidden` panel + inner
+  `max-h/overflow-y-auto` body clipping from all paginated add/template dialogs,
+  so dropdowns on lower fields no longer get cut off (the outer dialog scroll is
+  the fallback). z-index cannot escape an `overflow` ancestor; removing the clip
+  is the fix.
+
+### Per-client IPv6 and interface DNS exposed (backend was always ready)
+
+- **OpenVPN simple client** -- added the per-client IPv4/IPv6 address section with
+  the same client-side next-free auto-suggest as the extended dialog (the
+  interface is the key: used IPs come from the interface's clients, IPv6 derived
+  from the matching octet). Blank fields keep the existing server auto-assign.
+- **IPSec setup wizard + expert** -- exposed the IPv6 virtual IP pool (with the
+  auto-derived ULA `/112` shown as a placeholder) and the DNS-servers push list.
+  Blank IPv6 pool still auto-derives server-side. IPSec clients continue to lease
+  their VIPs from the interface pool at connect (unchanged, by design).
+
+### Smaller fixes
+
+- The WireGuard "DNS Only" toggle now renders only for VPN-provider (exit-point)
+  interfaces, matching the Endpoint field's gating.
+- The AmneziaWG per-peer junk override (Jc/Jmin/Jmax) fields drop the native
+  number-spinner chrome for a clean console look.
+
+---
+
+## v0.9.3.114 (2026-06-14)
 
 ### Add-client/peer dialogs paginated and rebuilt on the console design
 

@@ -24,7 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
               <!-- Header -->
               <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-start justify-between">
@@ -49,7 +49,7 @@
               </div>
 
               <form @submit.prevent="saveTemplate">
-                <div class="px-6 py-5 max-h-[70vh] overflow-y-auto space-y-4">
+                <div class="px-6 py-5 space-y-4">
                   <!-- Template Name -->
                   <div>
                     <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">

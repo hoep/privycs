@@ -200,6 +200,19 @@
                       <div class="fhint">Server's IP in CIDR notation. Defines gateway and client pool network.</div>
                     </div>
 
+                    <div v-if="formData.interface_type === 'roadwarrior' || formData.interface_type === 'overlay_clients'" class="nf2">
+                      <div class="nf">
+                        <label class="flabel">IPv6 Virtual IP Pool</label>
+                        <input v-model="formData.virtual_ip_pool_ipv6" type="text" class="inp mono" :placeholder="suggestedV6Pool || 'fd00::/112 (auto-derived)'" />
+                        <div class="fhint">Clients lease a v6 address from this pool at connect. Blank = auto-derive from the IPv4 pool.</div>
+                      </div>
+                      <div class="nf">
+                        <label class="flabel">DNS Servers <span class="opt">(pushed to clients)</span></label>
+                        <input v-model="formData.push_dns" type="text" class="inp mono" placeholder="e.g., 10.100.10.150, 2001:db8::1" />
+                        <div class="fhint">Comma-separated. Blank = agent default DNS.</div>
+                      </div>
+                    </div>
+
                     <div class="nf">
                       <label class="flabel">
                         Remote Address
@@ -555,6 +568,8 @@ const formData = ref({
   interface_type: 'roadwarrior',
   ike_version: 2,
   address: '', // Server VPN address in CIDR (e.g., 10.100.125.254/24)
+  virtual_ip_pool_ipv6: '', // optional; blank => backend auto-derives ULA /112
+  push_dns: '', // optional comma-separated DNS servers pushed to clients
   local_addrs: '',
   remote_addrs: '',
   // For roadwarrior interfaces (the wizard's default), remote_ts='0.0.0.0/0'
@@ -581,6 +596,18 @@ const formData = ref({
   // Overlay client specific
   overlay_provider_interface_id: null,
   overlay_provider_vpn_type: null
+})
+
+// Suggested IPv6 ULA pool derived from the IPv4 server address, mirroring the
+// gateway's GenerateIPv6PoolFromIPv4 (hex octets):
+//   10.100.126.0/24 -> fd0a:647e:0000::/112
+// Shown as the placeholder so the operator sees what the backend will derive
+// when the IPv6 pool field is left blank.
+const suggestedV6Pool = computed(() => {
+  const m = (formData.value.address || '').match(/^(\d+)\.(\d+)\.(\d+)\.\d+\/\d+$/)
+  if (!m) return ''
+  const hx = n => parseInt(n).toString(16).padStart(2, '0')
+  return `fd${hx(m[1])}:${hx(m[2])}${hx(m[3])}:0000::/112`
 })
 
 // Interface types
@@ -891,6 +918,8 @@ const closeWizard = () => {
     interface_type: 'roadwarrior',
     ike_version: 2,
     address: '',
+    virtual_ip_pool_ipv6: '',
+    push_dns: '',
     local_addrs: '',
     remote_addrs: '',
     local_ts: '0.0.0.0/0',
@@ -953,6 +982,15 @@ const createInterface = async () => {
     // Add optional fields
     if (formData.value.address) {
       payload.address = formData.value.address
+    }
+    // IPv6 virtual IP pool (optional). Blank => backend auto-derives a ULA /112
+    // from the IPv4 pool, preserving the existing dual-stack behaviour.
+    if (formData.value.virtual_ip_pool_ipv6 && formData.value.virtual_ip_pool_ipv6.trim()) {
+      payload.virtual_ip_pool_ipv6 = formData.value.virtual_ip_pool_ipv6.trim()
+    }
+    // DNS servers pushed to connecting clients (interface-level push_dns []string).
+    if (formData.value.push_dns && formData.value.push_dns.trim()) {
+      payload.push_dns = formData.value.push_dns.split(/[\s,]+/).map(s => s.trim()).filter(Boolean)
     }
     if (formData.value.local_addrs) {
       payload.local_addrs = formData.value.local_addrs.split(',').map(s => s.trim())

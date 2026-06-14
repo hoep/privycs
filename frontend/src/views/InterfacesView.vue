@@ -64,137 +64,101 @@
     </div>
 
     <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Enhanced Stats Overview Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <!-- KPI STRIP -->
+      <div class="if-kpis">
         <!-- Total Interfaces -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Interfaces</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Total Interfaces</span>
+            <div class="mk" style="background:rgba(0,205,171,.1)">
+              <GlobeAltIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
-            <p class="text-xs text-text-secondary truncate">All configured interfaces</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ stats.total }}</div>
+          <div class="d">All configured interfaces</div>
+          <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
 
         <!-- Active Interfaces -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Interfaces</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.active }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Active Interfaces</span>
+            <div class="mk" style="background:rgba(0,205,171,.1)">
+              <CheckCircleIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
-            <p class="text-xs text-text-secondary truncate">Currently running</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ stats.active }}</div>
+          <div class="d">Currently running</div>
+          <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
 
         <!-- Total Peers -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Peers</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.totalPeers }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Total Peers</span>
+            <div class="mk" style="background:rgba(136,23,26,.14)">
+              <UsersIcon style="width:20px;height:20px;color:#88171A" />
             </div>
-            <p class="text-xs text-text-secondary truncate">Across all interfaces</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ stats.totalPeers }}</div>
+          <div class="d">Across all interfaces</div>
+          <div class="accent" style="background:linear-gradient(90deg,#88171A,transparent)"></div>
         </div>
 
         <!-- Connected Peers -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected Peers</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.connectedPeers }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <SignalIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
+        <div class="if-kpi">
+          <div class="top">
+            <span class="l">Connected Peers</span>
+            <div class="mk" style="background:rgba(0,205,171,.1)">
+              <SignalIcon style="width:20px;height:20px;color:var(--teal)" />
             </div>
-            <p class="text-xs text-text-secondary truncate">Active connections</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ stats.connectedPeers }}</div>
+          <div class="d">Active connections</div>
+          <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
         </div>
       </div>
 
-      <!-- View Toggle and Filter Bar -->
-      <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div class="flex items-center space-x-2 flex-wrap gap-2">
-          <!-- View Toggle -->
-          <nav class="flex space-x-1" aria-label="View toggle">
-            <AppTooltip text="Table View">
-              <button
-                @click="viewMode = 'table'"
-                :class="[
-                  viewMode === 'table'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-              >
-                <TableCellsIcon class="h-5 w-5" />
-              </button>
-            </AppTooltip>
-            <AppTooltip text="Card View">
-              <button
-                @click="viewMode = 'cards'"
-                :class="[
-                  viewMode === 'cards'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-              >
-                <Squares2X2Icon class="h-5 w-5" />
-              </button>
-            </AppTooltip>
-          </nav>
+      <!-- TOOLBAR -->
+      <div class="if-tools">
+        <!-- View Toggle (FIRST) -->
+        <div class="if-vtog">
+          <AppTooltip text="Table View">
+            <button
+              @click="viewMode = 'table'"
+              :class="viewMode === 'table' ? 'on' : ''"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></svg>
+            </button>
+          </AppTooltip>
+          <AppTooltip text="Card View">
+            <button
+              @click="viewMode = 'cards'"
+              :class="viewMode === 'cards' ? 'on' : ''"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            </button>
+          </AppTooltip>
+        </div>
 
-          <!-- Search -->
-          <div class="relative">
-            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
-            <input
-              type="text"
-              v-model="filters.search"
-              placeholder="Search interfaces..."
-              class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
-            />
-          </div>
+        <!-- Search -->
+        <div class="if-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+          <input
+            type="text"
+            v-model="filters.search"
+            placeholder="Search interfaces..."
+          />
+        </div>
 
-          <!-- Agent Filter -->
+        <!-- Agent Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+            <MenuButton class="if-sel">
               {{ filters.agent !== 'all' ? filters.agent : 'All Agents' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
+              <ChevronDownIcon aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.agent = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -215,12 +179,12 @@
 
           <!-- Role Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+            <MenuButton class="if-sel">
               {{ filters.role !== 'all' ? (filters.role.charAt(0).toUpperCase() + filters.role.slice(1)) : 'All Roles' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
+              <ChevronDownIcon aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.role = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -253,12 +217,12 @@
 
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+            <MenuButton class="if-sel">
               {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
+              <ChevronDownIcon aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.status = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -282,7 +246,6 @@
               </MenuItems>
             </transition>
           </Menu>
-        </div>
       </div>
 
       <!-- Loading State -->
@@ -312,156 +275,148 @@
       </div>
 
       <!-- Table View -->
-      <div v-else-if="viewMode === 'table' && filteredInterfaces.length > 0" class="mt-8 pb-12">
-        <div class="bg-surface rounded-xl shadow-sm border border-border">
-          <div class="p-6 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-lg font-semibold text-text">Interfaces</h3>
-                <p class="mt-1 text-sm text-text-secondary">{{ filteredInterfaces.length }} interface(s) total</p>
-              </div>
-            </div>
+      <div v-else-if="viewMode === 'table' && filteredInterfaces.length > 0" class="if-table panel" style="margin:0">
+        <div class="ph">
+          <span class="hl"><span class="gi"><GlobeAltIcon /></span> Interfaces</span>
+          <div class="flex items-center" style="gap:12px">
+            <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ filteredInterfaces.length }} total</span>
           </div>
-          <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
+        </div>
+        <div class="overflow-x-auto">
+          <table class="tbl">
+            <thead>
               <tr>
-                <!-- Twin connector gutter -->
-                <th scope="col" class="w-6 py-3 pl-1 pr-0" aria-label="Twin cluster"></th>
-                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('interface_name')" class="group inline-flex">
+                <th style="width:30px"></th>
+                <th>
+                  <button @click="sortBy('interface_name')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                     Name
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                      <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    <span class="ml-1 flex-none">
+                      <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('agent_id')" class="group inline-flex">
+                <th>
+                  <button @click="sortBy('agent_id')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                     Agent
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                      <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    <span class="ml-1 flex-none">
+                      <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('interface_role')" class="group inline-flex">
+                <th>
+                  <button @click="sortBy('interface_role')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                     Role
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                      <ChevronDownIcon v-if="sortColumn === 'interface_role' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'interface_role' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    <span class="ml-1 flex-none">
+                      <ChevronDownIcon v-if="sortColumn === 'interface_role' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_role' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Port</th>
-                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('peer_count')" class="group inline-flex">
+                <th>Port</th>
+                <th>
+                  <button @click="sortBy('peer_count')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                     Connections
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                      <ChevronDownIcon v-if="sortColumn === 'peer_count' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'peer_count' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    <span class="ml-1 flex-none">
+                      <ChevronDownIcon v-if="sortColumn === 'peer_count' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'peer_count' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('status')" class="group inline-flex">
+                <th>
+                  <button @click="sortBy('status')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                     Status
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                      <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    <span class="ml-1 flex-none">
+                      <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Autostart
-                </th>
-                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('interface_mode')" class="group inline-flex">
+                <th>Autostart</th>
+                <th>
+                  <button @click="sortBy('interface_mode')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                     Mode
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                      <ChevronDownIcon v-if="sortColumn === 'interface_mode' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'interface_mode' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    <span class="ml-1 flex-none">
+                      <ChevronDownIcon v-if="sortColumn === 'interface_mode' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_mode' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Address</th>
-                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Actions
-                </th>
+                <th>Address</th>
+                <th style="text-align:right">Actions</th>
               </tr>
             </thead>
             <tbody class="bg-surface divide-y divide-border">
               <template v-for="cluster in tableClusters" :key="cluster.key">
-                <!-- MASTER ROW -->
-                <tr class="hover:bg-surface-hover">
-                  <!-- Connector gutter cell -->
-                  <td class="w-6 py-4 pl-1 pr-0 whitespace-nowrap align-middle text-center">
-                    <button
-                      v-if="cluster.twins.length > 0"
-                      type="button"
-                      @click="toggleCollapsed(cluster.key)"
-                      :title="isCollapsed(cluster.key) ? 'Expand twins' : 'Collapse twins'"
-                      class="inline-flex items-center justify-center w-5 h-5 rounded hover:bg-surface-tertiary transition-colors"
-                      :aria-expanded="!isCollapsed(cluster.key)"
-                    >
-                      <ChevronDownIcon v-if="!isCollapsed(cluster.key)" class="h-3 w-3 text-text-tertiary" aria-hidden="true" />
-                      <ChevronRightIcon v-else class="h-3 w-3 text-text-tertiary" aria-hidden="true" />
-                    </button>
-                    <span v-else class="inline-block w-5 h-5" aria-hidden="true" />
+
+                <!-- MASTER ROW (or standalone) -->
+                <tr
+                  :class="[
+                    'hover:bg-surface-secondary transition-colors',
+                    cluster.twins.length > 0 ? 'border-b-0' : ''
+                  ]"
+                >
+                  <!-- Expand toggle cell -->
+                  <td style="width:30px">
+                    <span v-if="cluster.twins.length > 0" class="if-name">
+                      <span
+                        class="exp"
+                        :class="!isCollapsed(cluster.key) ? 'open' : ''"
+                        role="button"
+                        @click="toggleCollapsed(cluster.key)"
+                        :title="isCollapsed(cluster.key) ? 'Expand twin cluster' : 'Collapse twin cluster'"
+                        :aria-expanded="!isCollapsed(cluster.key)"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg>
+                      </span>
+                    </span>
+                    <span v-else class="if-name"><span class="exp spacer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></span></span>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
-                    <div class="flex flex-col items-start gap-1">
-                      <div class="flex items-center gap-1.5">
-                        <component :is="getRoleIcon(cluster.master)" class="h-4 w-4 flex-shrink-0" :class="getRoleIconColor(cluster.master)" />
-                        <span class="text-xs font-medium text-text">{{ cluster.master.interface_name }}</span>
+
+                  <!-- Name cell: protocol roundel + name + twin chip -->
+                  <td>
+                    <div class="if-name">
+                      <span class="pround" style="width:34px;height:34px" :style="{ background: cluster.master.obfuscation_enabled ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)' }">
+                        <ProtocolLogo :protocol="cluster.master.obfuscation_enabled ? 'amneziawg' : 'wireguard'" size="md" />
+                      </span>
+                      <div class="if-nmeta">
+                        <b>{{ cluster.master.interface_name }}</b>
+                        <TwinChipMenu v-if="twinFor('wireguard', cluster.master.id)" :link="twinFor('wireguard', cluster.master.id)"
+                          @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
                       </div>
-                      <TwinChipMenu v-if="twinFor('wireguard', cluster.master.id)" :link="twinFor('wireguard', cluster.master.id)"
-                        @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
                     </div>
                   </td>
-                  <td class="whitespace-nowrap py-3 pl-3 pr-2 text-xs font-medium text-text">
+                  <td class="ip">
                     {{ cluster.master.agent_id }}
                   </td>
-                  <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
-                    <div class="flex items-center gap-1.5">
-                      <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset whitespace-pre-line text-center leading-tight" :class="getRoleBadgeClass(cluster.master)">
+                  <td>
+                    <div class="role">
+                      <component :is="getRoleIcon(cluster.master)" class="sh" :class="getRoleIconColor(cluster.master)" />
+                      <span class="rb" :class="getRoleBadgeClass(cluster.master)">
                         {{ getRoleDisplay(cluster.master) }}
                       </span>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
+                  <td class="ip">
                     {{ cluster.master.listen_port || 'N/A' }}
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    <span class="inline-flex items-center gap-x-1.5">
-                      <span class="font-medium text-text">{{ cluster.master.connected_peers }}</span>
-                      <span class="text-text-secondary">/</span>
-                      <span>{{ cluster.master.peer_count }}</span>
-                    </span>
+                  <td class="if-conn">
+                    <b>{{ cluster.master.connected_peers }}</b> / {{ cluster.master.peer_count }}
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm">
-                    <span
-                      :class="[
-                        'inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium',
-                        cluster.master.status === 'active'
-                          ? 'bg-success-50 text-success-700 dark:bg-success-900/20 dark:text-success-400'
-                          : 'bg-surface-secondary text-text-secondary'
-                      ]"
-                    >
-                      <span :class="['h-1.5 w-1.5 rounded-full', cluster.master.status === 'active' ? 'bg-success-500' : 'bg-text-secondary']"></span>
+                  <td>
+                    <span :class="cluster.master.status === 'active' ? 'st-active' : ''">
                       {{ cluster.master.status }}
                     </span>
                   </td>
                   <!-- Autostart Toggle -->
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-center">
+                  <td class="px-6 py-4 whitespace-nowrap text-center">
                     <SwitchGroup>
                       <div class="flex items-center justify-center">
                         <Switch
@@ -481,13 +436,13 @@
                     </SwitchGroup>
                   </td>
                   <!-- Mode (WireGuard-specific) -->
-                  <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
-                    <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset" :class="getModeBadgeClass(cluster.master)">
+                  <td>
+                    <span class="rb" :class="getModeBadgeClass(cluster.master)">
                       {{ getModeDisplay(cluster.master) }}
                     </span>
                   </td>
                   <!-- Address (WireGuard-specific) -->
-                  <td class="px-3 py-3 text-xs text-text">
+                  <td class="ip">
                     <div class="flex flex-col gap-0.5" :title="cluster.master.address?.join(', ')">
                       <div v-for="(addr, idx) in cluster.master.address" :key="idx" :class="idx > 0 ? 'text-[11px] text-text-secondary' : ''">
                         {{ truncateIP(addr) }}
@@ -495,66 +450,34 @@
                       <div v-if="!cluster.master.address?.length">N/A</div>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm">
-                    <div class="flex items-center gap-0.5">
-                      <!-- Start Button -->
+                  <!-- Actions -->
+                  <td>
+                    <div class="if-acts">
                       <AppTooltip text="Start Interface">
-                        <button type="button"
-                          @click="startInterface(cluster.master)"
-                          :disabled="cluster.master.status === 'active'"
-                          :class="[
-                            'p-1 rounded-md transition-colors',
-                            cluster.master.status === 'active'
-                              ? 'text-text-muted cursor-not-allowed'
-                              : 'text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-900/20'
-                          ]">
+                        <button type="button" class="play" @click="startInterface(cluster.master)" :disabled="cluster.master.status === 'active'" :class="cluster.master.status === 'active' ? 'cursor-not-allowed opacity-50' : ''">
                           <PlayIcon class="h-5 w-5" />
                         </button>
                       </AppTooltip>
-                      <!-- Stop Button -->
                       <AppTooltip text="Stop Interface">
-                        <button type="button"
-                          @click="stopInterface(cluster.master)"
-                          :disabled="cluster.master.status === 'inactive'"
-                          :class="[
-                            'p-1 rounded-md transition-colors',
-                            cluster.master.status === 'inactive'
-                              ? 'text-text-muted cursor-not-allowed'
-                              : 'text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20'
-                          ]">
+                        <button type="button" @click="stopInterface(cluster.master)" :disabled="cluster.master.status === 'inactive'" :class="cluster.master.status === 'inactive' ? 'cursor-not-allowed opacity-50' : ''">
                           <StopIcon class="h-5 w-5" />
                         </button>
                       </AppTooltip>
-                      <!-- Restart Button -->
                       <AppTooltip text="Restart Interface">
-                        <button type="button"
-                          @click="restartInterface(cluster.master)"
-                          class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors">
+                        <button type="button" @click="restartInterface(cluster.master)">
                           <ArrowPathIcon class="h-5 w-5" />
                         </button>
                       </AppTooltip>
-                      <!-- Exit Pool Button (only for overlay_clients) -->
-                      <AppTooltip text="Manage Exit Pool">
-                        <button v-if="cluster.master.interface_role === 'overlay_clients'"
-                          type="button"
-                          @click="viewInterfaceDetails(cluster.master)"
-                          class="p-1 rounded-md text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-900/20 transition-colors">
-                          <EyeIcon class="h-5 w-5" />
-                        </button>
-                      </AppTooltip>
-                      <!-- Edit Button -->
+                      <button v-if="cluster.master.interface_role === 'overlay_clients'" type="button" @click="viewInterfaceDetails(cluster.master)" title="Manage Exit Pool">
+                        <EyeIcon class="h-5 w-5" />
+                      </button>
                       <AppTooltip text="Edit Interface">
-                        <button type="button"
-                          @click="openEditModal(cluster.master)"
-                          class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors">
+                        <button type="button" @click="openEditModal(cluster.master)">
                           <PencilIcon class="h-5 w-5" />
                         </button>
                       </AppTooltip>
-                      <!-- Delete Button -->
                       <AppTooltip text="Delete Interface">
-                        <button type="button"
-                          @click="confirmDeleteInterface(cluster.master)"
-                          class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors">
+                        <button type="button" class="del" @click="confirmDeleteInterface(cluster.master)">
                           <TrashIcon class="h-5 w-5" />
                         </button>
                       </AppTooltip>
@@ -562,43 +485,55 @@
                   </td>
                 </tr>
 
-                <!-- TWIN ROWS -->
+                <!-- TWIN ROWS (hidden when cluster is collapsed) -->
                 <template v-if="cluster.twins.length > 0 && !isCollapsed(cluster.key)">
-                  <tr v-for="(twin, twinIdx) in cluster.twins" :key="`wg-twin-${twin.id}`" class="hover:bg-surface-hover bg-surface-secondary/40">
-                    <td class="w-6 py-4 pl-1 pr-0 whitespace-nowrap text-border-secondary align-top">
-                      <TwinClusterConnector :variant="twinIdx === cluster.twins.length - 1 ? 'elbow-last' : 'elbow-mid'" class="text-border-secondary" />
+                  <tr
+                    v-for="(twin, twinIdx) in cluster.twins"
+                    :key="`wg-twin-${twin.id}`"
+                    class="trow-twin hover:bg-surface-secondary transition-colors"
+                  >
+                    <!-- Connector cell with SVG elbow -->
+                    <td style="width:30px" class="text-border-secondary align-top">
+                      <TwinClusterConnector
+                        :variant="twinIdx === cluster.twins.length - 1 ? 'elbow-last' : 'elbow-mid'"
+                        class="text-border-secondary"
+                      />
                     </td>
-                    <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
-                      <div class="flex flex-col items-start gap-1">
-                        <div class="flex items-center gap-1.5">
-                          <component :is="getRoleIcon(twin)" class="h-4 w-4 flex-shrink-0" :class="getRoleIconColor(twin)" />
-                          <span class="text-xs font-medium text-text">{{ twin.interface_name }}</span>
+                    <!-- Name cell -->
+                    <td>
+                      <div class="if-name">
+                        <span class="if-elbow">&#x2514;</span>
+                        <span class="pround" style="width:30px;height:30px" :style="{ background: twin.obfuscation_enabled ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)' }">
+                          <ProtocolLogo :protocol="twin.obfuscation_enabled ? 'amneziawg' : 'wireguard'" size="sm" />
+                        </span>
+                        <div class="if-nmeta">
+                          <b>{{ twin.interface_name }}</b>
+                          <TwinChipMenu v-if="twinFor('wireguard', twin.id)" :link="twinFor('wireguard', twin.id)"
+                            @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
                         </div>
-                        <TwinChipMenu v-if="twinFor('wireguard', twin.id)" :link="twinFor('wireguard', twin.id)"
-                          @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
                       </div>
                     </td>
-                    <td class="whitespace-nowrap py-3 pl-3 pr-2 text-xs font-medium text-text">
+                    <td class="ip">
                       {{ twin.agent_id }}
                     </td>
-                    <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
-                      <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset whitespace-pre-line text-center leading-tight" :class="getRoleBadgeClass(twin)">{{ getRoleDisplay(twin) }}</span>
+                    <td>
+                      <div class="role">
+                        <component :is="getRoleIcon(twin)" class="sh" :class="getRoleIconColor(twin)" />
+                        <span class="rb" :class="getRoleBadgeClass(twin)">
+                          {{ getRoleDisplay(twin) }}
+                        </span>
+                      </div>
                     </td>
-                    <td class="whitespace-nowrap px-3 py-3 text-xs text-text">{{ twin.listen_port || 'N/A' }}</td>
-                    <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                      <span class="inline-flex items-center gap-x-1.5">
-                        <span class="font-medium">{{ twin.connected_peers }}</span>
-                        <span class="text-text-secondary">/</span>
-                        <span>{{ twin.peer_count }}</span>
-                      </span>
+                    <td class="ip">
+                      {{ twin.listen_port || 'N/A' }}
                     </td>
-                    <td class="whitespace-nowrap px-3 py-4 text-sm">
-                      <span :class="['inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium', twin.status === 'active' ? 'bg-success-50 text-success-700 dark:bg-success-900/20 dark:text-success-400' : 'bg-surface-secondary text-text-secondary']">
-                        <span :class="['h-1.5 w-1.5 rounded-full', twin.status === 'active' ? 'bg-success-500' : 'bg-text-secondary']"></span>
-                        {{ twin.status }}
-                      </span>
+                    <td class="if-conn">
+                      <b>{{ twin.connected_peers }}</b> / {{ twin.peer_count }}
                     </td>
-                    <td class="whitespace-nowrap px-3 py-4 text-sm text-center">
+                    <td>
+                      <span :class="twin.status === 'active' ? 'st-active' : ''">{{ twin.status }}</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-center">
                       <SwitchGroup>
                         <div class="flex items-center justify-center">
                           <Switch
@@ -614,40 +549,41 @@
                       </SwitchGroup>
                     </td>
                     <!-- Mode (WireGuard-specific) -->
-                    <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
-                      <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset" :class="getModeBadgeClass(twin)">{{ getModeDisplay(twin) }}</span>
+                    <td>
+                      <span class="rb" :class="getModeBadgeClass(twin)">{{ getModeDisplay(twin) }}</span>
                     </td>
                     <!-- Address (WireGuard-specific) -->
-                    <td class="px-3 py-3 text-xs text-text">
+                    <td class="ip">
                       <div class="flex flex-col gap-0.5" :title="twin.address?.join(', ')">
                         <div v-for="(addr, idx) in twin.address" :key="idx" :class="idx > 0 ? 'text-[11px] text-text-secondary' : ''">{{ truncateIP(addr) }}</div>
                         <div v-if="!twin.address?.length">N/A</div>
                       </div>
                     </td>
-                    <td class="whitespace-nowrap px-3 py-4 text-sm">
-                      <div class="flex items-center gap-0.5">
+                    <!-- Actions (same set as master) -->
+                    <td>
+                      <div class="if-acts">
                         <AppTooltip text="Start Interface">
-                          <button type="button" @click="startInterface(twin)" :disabled="twin.status === 'active'" :class="['p-1 rounded-md transition-colors', twin.status === 'active' ? 'text-text-muted cursor-not-allowed' : 'text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-900/20']">
+                          <button type="button" class="play" @click="startInterface(twin)" :disabled="twin.status === 'active'" :class="twin.status === 'active' ? 'cursor-not-allowed opacity-50' : ''">
                             <PlayIcon class="h-5 w-5" />
                           </button>
                         </AppTooltip>
                         <AppTooltip text="Stop Interface">
-                          <button type="button" @click="stopInterface(twin)" :disabled="twin.status === 'inactive'" :class="['p-1 rounded-md transition-colors', twin.status === 'inactive' ? 'text-text-muted cursor-not-allowed' : 'text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20']">
+                          <button type="button" @click="stopInterface(twin)" :disabled="twin.status === 'inactive'" :class="twin.status === 'inactive' ? 'cursor-not-allowed opacity-50' : ''">
                             <StopIcon class="h-5 w-5" />
                           </button>
                         </AppTooltip>
                         <AppTooltip text="Restart Interface">
-                          <button type="button" @click="restartInterface(twin)" class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors">
+                          <button type="button" @click="restartInterface(twin)">
                             <ArrowPathIcon class="h-5 w-5" />
                           </button>
                         </AppTooltip>
                         <AppTooltip text="Edit Interface">
-                          <button type="button" @click="openEditModal(twin)" class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors">
+                          <button type="button" @click="openEditModal(twin)">
                             <PencilIcon class="h-5 w-5" />
                           </button>
                         </AppTooltip>
                         <AppTooltip text="Delete Interface">
-                          <button type="button" @click="confirmDeleteInterface(twin)" class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors">
+                          <button type="button" class="del" @click="confirmDeleteInterface(twin)">
                             <TrashIcon class="h-5 w-5" />
                           </button>
                         </AppTooltip>
@@ -655,177 +591,236 @@
                     </td>
                   </tr>
                 </template>
+
               </template>
-              </tbody>
-            </table>
-          </div>
-          <!-- Table Footer -->
-          <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-            <p class="text-sm text-text-secondary">
-              Showing {{ filteredInterfaces.length }} of {{ interfaces.length }} interface(s)
-            </p>
-          </div>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Table Footer -->
+        <div class="flex items-center justify-between" style="padding:14px 18px;border-top:1px solid var(--line)">
+          <p style="font-size:12px;color:var(--fg-3);font-family:var(--mono)">
+            Showing {{ filteredInterfaces.length }} of {{ interfaces.length }} interface(s)
+          </p>
         </div>
       </div>
 
       <!-- Card View -->
-      <div v-else-if="viewMode === 'cards' && filteredInterfaces.length > 0" class="mt-8 pb-12">
-        <!-- Outer loop over clusters. Master card renders normally; twin cards
-             indent with a left border + elbow connector. -->
+      <div v-else-if="viewMode === 'cards' && filteredInterfaces.length > 0">
+        <div class="if-cards">
+        <!-- Outer loop over clusters; each cluster renders a master card then
+             indented twin cards below it in the same grid flow. -->
         <template v-for="cluster in tableClusters" :key="`cg-${cluster.key}`">
           <!-- Master card (or standalone) -->
-          <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 mb-0">
-            <li class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all">
-              <div class="flex flex-1 flex-col p-6">
-                <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full bg-primary-600 flex items-center justify-center ring-2 ring-border/10">
-                  <GlobeAltIcon class="h-8 w-8 text-white" />
-                </div>
-                <h3 class="mt-6 text-sm font-semibold text-text flex items-center justify-center gap-1.5">
-                  {{ cluster.master.interface_name }}
-                </h3>
-                <div v-if="twinFor('wireguard', cluster.master.id)" class="mt-1 flex min-w-0 justify-center">
-                  <TwinChipMenu :link="twinFor('wireguard', cluster.master.id)"
-                    @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
-                </div>
-                <dl class="mt-1 flex grow flex-col justify-between">
-                  <dt class="sr-only">Agent</dt>
-                  <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
-                    <ServerIcon class="h-3 w-3" />
-                    <span>{{ cluster.master.agent_id }}</span>
-                  </dd>
-                  <dt class="sr-only">Type</dt>
-                  <dd class="mt-3">
-                    <span :class="getInterfaceTypeBadge(cluster.master.interface_type)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                      {{ cluster.master.interface_type }}
-                    </span>
-                  </dd>
-                  <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
-                    <span :class="getStatusBadge(cluster.master.status)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                      {{ cluster.master.status }}
-                    </span>
-                    <span class="inline-flex items-center rounded-full bg-info-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400 ring-1 ring-inset ring-primary-500/20">
-                      <UsersIcon class="h-3 w-3 mr-1" />
-                      {{ cluster.master.peer_count || 0 }} peers
-                    </span>
-                  </dd>
-                  <dd class="mt-3">
-                    <SwitchGroup>
-                      <div class="flex items-center justify-center gap-2">
-                        <SwitchLabel class="text-xs text-text-secondary">Autostart</SwitchLabel>
-                        <Switch :model-value="cluster.master.autostart" @update:model-value="toggleAutostart(cluster.master)" :disabled="autostartLoading[cluster.master.id]" :class="[cluster.master.autostart ? 'bg-primary-600' : 'bg-surface-tertiary', autostartLoading[cluster.master.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer', 'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface']">
-                          <span class="sr-only">Autostart</span>
-                          <span :class="[cluster.master.autostart ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                        </Switch>
-                      </div>
-                    </SwitchGroup>
-                  </dd>
-                  <dd class="mt-3 text-xs text-text-secondary space-y-1">
-                    <div class="flex items-center justify-center space-x-1">
-                      <span class="font-mono">{{ cluster.master.address && cluster.master.address.length > 0 ? cluster.master.address[0] : 'N/A' }}</span>
-                    </div>
-                    <div v-if="cluster.master.listen_port" class="flex items-center justify-center space-x-1">
-                      <span class="text-text-secondary">Port:</span>
-                      <span class="font-mono">{{ cluster.master.listen_port }}</span>
-                    </div>
-                  </dd>
-                </dl>
+          <div class="if-card">
+            <!-- Alias cluster.master as 'iface' so the card body reads cleanly. -->
+            <template v-for="iface in [cluster.master]" :key="`cm-${iface.id}`">
+            <!-- Collapse button for master with twins -->
+            <button
+              v-if="cluster.twins.length > 0"
+              type="button"
+              @click="toggleCollapsed(cluster.key)"
+              :title="isCollapsed(cluster.key) ? 'Expand twins' : 'Collapse twins'"
+              class="twinbadge"
+              style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;border:0"
+            >
+              <span>{{ cluster.twins.length }} twin{{ cluster.twins.length === 1 ? '' : 's' }}</span>
+              <ChevronDownIcon v-if="!isCollapsed(cluster.key)" class="h-3 w-3" />
+              <ChevronUpIcon v-else class="h-3 w-3" />
+            </button>
+            <div class="flex flex-1 flex-col w-full items-center">
+              <!-- Protocol roundel -->
+              <div class="if-ring" :style="{ background: iface.obfuscation_enabled ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)' }">
+                <ProtocolLogo :protocol="iface.obfuscation_enabled ? 'amneziawg' : 'wireguard'" size="lg" />
               </div>
-              <div class="-mt-px flex divide-x divide-border/20">
-                <div class="flex w-0 flex-1">
-                  <AppTooltip text="Start Interface"><button type="button" @click="startInterface(cluster.master)" :disabled="cluster.master.status === 'active'" :class="['relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 rounded-bl-lg transition-colors', cluster.master.status === 'active' ? 'text-text-muted cursor-not-allowed' : 'text-primary-600 dark:text-primary-400 hover:bg-success-50 dark:hover:bg-success-900/20']"><PlayIcon class="h-5 w-5" /></button></AppTooltip>
-                </div>
-                <div class="-ml-px flex w-0 flex-1">
-                  <AppTooltip text="Stop Interface"><button type="button" @click="stopInterface(cluster.master)" :disabled="cluster.master.status === 'inactive'" :class="['relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 transition-colors', cluster.master.status === 'inactive' ? 'text-text-muted cursor-not-allowed' : 'text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20']"><StopIcon class="h-5 w-5" /></button></AppTooltip>
-                </div>
-                <div class="-ml-px flex w-0 flex-1">
-                  <AppTooltip text="Restart Interface"><button type="button" @click="restartInterface(cluster.master)" class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"><ArrowPathIcon class="h-5 w-5" /></button></AppTooltip>
-                </div>
-                <div class="-ml-px flex w-0 flex-1">
-                  <AppTooltip text="Edit Interface"><button type="button" @click="openEditModal(cluster.master)" class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"><PencilIcon class="h-5 w-5" /></button></AppTooltip>
-                </div>
-                <div class="-ml-px flex w-0 flex-1">
-                  <AppTooltip text="Delete Interface"><button type="button" @click="confirmDeleteInterface(cluster.master)" class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"><TrashIcon class="h-5 w-5" /></button></AppTooltip>
-                </div>
-              </div>
-            </li>
-          </ul>
 
-          <!-- Twin cards — indented with left border + elbow connector -->
+              <!-- Interface Name -->
+              <div class="nm">{{ iface.interface_name }}</div>
+              <div v-if="twinFor('wireguard', iface.id)" class="mt-1 flex min-w-0 justify-center">
+                <TwinChipMenu :link="twinFor('wireguard', iface.id)"
+                  @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
+              </div>
+
+              <!-- Agent ID -->
+              <div class="agent">
+                <ServerIcon class="h-3 w-3" />
+                {{ iface.agent_id }}
+              </div>
+
+              <!-- Protocol Tag -->
+              <span class="ptag" :style="{
+                color: iface.obfuscation_enabled ? '#6366F1' : '#88171A',
+                background: iface.obfuscation_enabled ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)'
+              }">
+                {{ iface.obfuscation_enabled ? 'AmneziaWG' : 'WireGuard' }}
+              </span>
+
+              <!-- Status and Connections -->
+              <div class="stat">
+                <span :class="iface.status === 'active' ? 'a' : ''">{{ iface.status }}</span>
+                <span class="c">
+                  <UsersIcon class="h-3 w-3" />
+                  {{ iface.connected_peers || 0 }}/{{ iface.peer_count || 0 }}
+                </span>
+              </div>
+
+              <!-- Autostart Toggle -->
+              <div class="auto">
+                <span>Autostart</span>
+                <SwitchGroup>
+                  <Switch
+                    :model-value="iface.autostart"
+                    @update:model-value="toggleAutostart(iface)"
+                    :disabled="autostartLoading[iface.id]"
+                    :class="[
+                      iface.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
+                      autostartLoading[iface.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
+                      'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
+                    ]"
+                  >
+                    <span class="sr-only">Autostart</span>
+                    <span :class="[iface.autostart ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
+                  </Switch>
+                </SwitchGroup>
+              </div>
+
+              <!-- Role Badge with Icon -->
+              <div class="role2">
+                <component :is="getRoleIcon(iface)" class="h-4 w-4" :class="getRoleIconColor(iface)" />
+                <span class="rb" :class="getRoleBadgeClass(iface)">
+                  {{ getRoleDisplay(iface) }}
+                </span>
+              </div>
+
+              <!-- Address + Port -->
+              <div class="port">
+                <span class="font-mono">{{ iface.address && iface.address.length > 0 ? iface.address[0] : 'N/A' }}</span>
+                <template v-if="iface.listen_port"> · Port: <b>{{ iface.listen_port }}</b></template>
+              </div>
+            </div>
+
+            <!-- Card Actions -->
+            <div class="if-acts" style="margin-top:14px;width:100%;justify-content:center">
+              <AppTooltip text="Start Interface">
+                <button type="button" class="play" @click="startInterface(iface)" :disabled="iface.status === 'active'" :class="iface.status === 'active' ? 'cursor-not-allowed opacity-50' : ''">
+                  <PlayIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </AppTooltip>
+              <AppTooltip text="Stop Interface">
+                <button type="button" @click="stopInterface(iface)" :disabled="iface.status === 'inactive'" :class="iface.status === 'inactive' ? 'cursor-not-allowed opacity-50' : ''">
+                  <StopIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </AppTooltip>
+              <AppTooltip text="Restart Interface">
+                <button type="button" @click="restartInterface(iface)">
+                  <ArrowPathIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </AppTooltip>
+              <AppTooltip text="Edit Interface">
+                <button type="button" @click="openEditModal(iface)">
+                  <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </AppTooltip>
+              <AppTooltip text="Delete Interface">
+                <button type="button" class="del" @click="confirmDeleteInterface(iface)">
+                  <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </AppTooltip>
+            </div>
+            </template><!-- end cluster.master alias template -->
+          </div>
+
+          <!-- Twin cards: dashed-border twin variant, shown when not collapsed -->
           <template v-if="cluster.twins.length > 0 && !isCollapsed(cluster.key)">
             <div
-              v-for="(twin, twinIdx) in cluster.twins"
+              v-for="twin in cluster.twins"
               :key="`wg-card-twin-${twin.id}`"
-              class="relative pl-6 sm:pl-8 border-l-2 border-border-secondary mt-3"
+              class="if-card twin"
             >
-              <!-- Elbow connector SVG at top-left of indented area -->
-              <div class="absolute -left-px top-0 text-border-secondary">
-                <TwinClusterConnector
-                  :variant="twinIdx === cluster.twins.length - 1 ? 'elbow-last' : 'elbow-mid'"
-                  class="text-border-secondary"
-                />
+              <div class="twinbadge">Digital Twin</div>
+              <div class="flex flex-1 flex-col w-full items-center">
+                <div class="if-ring" :style="{ background: twin.obfuscation_enabled ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)' }">
+                  <ProtocolLogo :protocol="twin.obfuscation_enabled ? 'amneziawg' : 'wireguard'" size="lg" />
+                </div>
+                <div class="nm">{{ twin.interface_name }}</div>
+                <div v-if="twinFor('wireguard', twin.id)" class="mt-1 flex min-w-0 justify-center">
+                  <TwinChipMenu :link="twinFor('wireguard', twin.id)"
+                    @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
+                </div>
+                <div class="agent">
+                  <ServerIcon class="h-3 w-3" />
+                  {{ twin.agent_id }}
+                </div>
+                <span class="ptag" :style="{
+                  color: twin.obfuscation_enabled ? '#6366F1' : '#88171A',
+                  background: twin.obfuscation_enabled ? 'rgba(99,102,241,.16)' : 'rgba(136,23,26,.14)'
+                }">
+                  {{ twin.obfuscation_enabled ? 'AmneziaWG' : 'WireGuard' }}
+                </span>
+                <div class="stat">
+                  <span :class="twin.status === 'active' ? 'a' : ''">{{ twin.status }}</span>
+                  <span class="c">
+                    <UsersIcon class="h-3 w-3" />
+                    {{ twin.connected_peers || 0 }}/{{ twin.peer_count || 0 }}
+                  </span>
+                </div>
+                <div class="auto">
+                  <span>Autostart</span>
+                  <SwitchGroup>
+                    <Switch
+                      :model-value="twin.autostart"
+                      @update:model-value="toggleAutostart(twin)"
+                      :disabled="autostartLoading[twin.id]"
+                      :class="[twin.autostart ? 'bg-primary-600' : 'bg-surface-tertiary', autostartLoading[twin.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer', 'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface']"
+                    >
+                      <span class="sr-only">Autostart</span>
+                      <span :class="[twin.autostart ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
+                    </Switch>
+                  </SwitchGroup>
+                </div>
+                <div class="role2">
+                  <component :is="getRoleIcon(twin)" class="h-4 w-4" :class="getRoleIconColor(twin)" />
+                  <span class="rb" :class="getRoleBadgeClass(twin)">
+                    {{ getRoleDisplay(twin) }}
+                  </span>
+                </div>
+                <div class="port">
+                  <span class="font-mono">{{ twin.address && twin.address.length > 0 ? twin.address[0] : 'N/A' }}</span>
+                  <template v-if="twin.listen_port"> · Port: <b>{{ twin.listen_port }}</b></template>
+                </div>
               </div>
-              <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                <li class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all">
-                  <div class="flex flex-1 flex-col p-6">
-                    <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full bg-primary-600/70 flex items-center justify-center ring-2 ring-border/10">
-                      <GlobeAltIcon class="h-8 w-8 text-white" />
-                    </div>
-                    <h3 class="mt-6 text-sm font-semibold text-text flex items-center justify-center gap-1.5">
-                      {{ twin.interface_name }}
-                    </h3>
-                    <div v-if="twinFor('wireguard', twin.id)" class="mt-1 flex min-w-0 justify-center">
-                      <TwinChipMenu :link="twinFor('wireguard', twin.id)"
-                        @open="openTwinGap" @toggle-autosync="toggleTwinAutosync" @unlink="unlinkTwin" />
-                    </div>
-                    <dl class="mt-1 flex grow flex-col justify-between">
-                      <dt class="sr-only">Agent</dt>
-                      <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
-                        <ServerIcon class="h-3 w-3" />
-                        {{ twin.agent_id }}
-                      </dd>
-                      <dd class="mt-3">
-                        <span :class="getInterfaceTypeBadge(twin.interface_type)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">{{ twin.interface_type }}</span>
-                      </dd>
-                      <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
-                        <span :class="getStatusBadge(twin.status)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">{{ twin.status }}</span>
-                        <span class="inline-flex items-center rounded-full bg-info-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400 ring-1 ring-inset ring-primary-500/20">
-                          <UsersIcon class="h-3 w-3 mr-1" />{{ twin.peer_count || 0 }} peers
-                        </span>
-                      </dd>
-                      <dd class="mt-3">
-                        <SwitchGroup>
-                          <div class="flex items-center justify-center gap-2">
-                            <SwitchLabel class="text-xs text-text-secondary">Autostart</SwitchLabel>
-                            <Switch :model-value="twin.autostart" @update:model-value="toggleAutostart(twin)" :disabled="autostartLoading[twin.id]" :class="[twin.autostart ? 'bg-primary-600' : 'bg-surface-tertiary', autostartLoading[twin.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer', 'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface']">
-                              <span class="sr-only">Autostart</span>
-                              <span :class="[twin.autostart ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                            </Switch>
-                          </div>
-                        </SwitchGroup>
-                      </dd>
-                      <dd class="mt-3 text-xs text-text-secondary space-y-1">
-                        <div class="flex items-center justify-center space-x-1">
-                          <span class="font-mono">{{ twin.address && twin.address.length > 0 ? twin.address[0] : 'N/A' }}</span>
-                        </div>
-                        <div v-if="twin.listen_port" class="flex items-center justify-center space-x-1">
-                          <span class="text-text-secondary">Port:</span>
-                          <span class="font-mono">{{ twin.listen_port }}</span>
-                        </div>
-                      </dd>
-                    </dl>
-                  </div>
-                  <div class="-mt-px flex divide-x divide-border/20">
-                    <div class="flex w-0 flex-1"><AppTooltip text="Start Interface"><button type="button" @click="startInterface(twin)" :disabled="twin.status === 'active'" :class="['relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 rounded-bl-lg transition-colors', twin.status === 'active' ? 'text-text-muted cursor-not-allowed' : 'text-primary-600 dark:text-primary-400 hover:bg-success-50 dark:hover:bg-success-900/20']"><PlayIcon class="h-5 w-5" /></button></AppTooltip></div>
-                    <div class="-ml-px flex w-0 flex-1"><AppTooltip text="Stop Interface"><button type="button" @click="stopInterface(twin)" :disabled="twin.status === 'inactive'" :class="['relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 transition-colors', twin.status === 'inactive' ? 'text-text-muted cursor-not-allowed' : 'text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20']"><StopIcon class="h-5 w-5" /></button></AppTooltip></div>
-                    <div class="-ml-px flex w-0 flex-1"><AppTooltip text="Restart Interface"><button type="button" @click="restartInterface(twin)" class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"><ArrowPathIcon class="h-5 w-5" /></button></AppTooltip></div>
-                    <div class="-ml-px flex w-0 flex-1"><AppTooltip text="Edit Interface"><button type="button" @click="openEditModal(twin)" class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"><PencilIcon class="h-5 w-5" /></button></AppTooltip></div>
-                    <div class="-ml-px flex w-0 flex-1"><AppTooltip text="Delete Interface"><button type="button" @click="confirmDeleteInterface(twin)" class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"><TrashIcon class="h-5 w-5" /></button></AppTooltip></div>
-                  </div>
-                </li>
-              </ul>
+              <!-- Card Actions -->
+              <div class="if-acts" style="margin-top:14px;width:100%;justify-content:center">
+                <AppTooltip text="Start Interface">
+                  <button type="button" class="play" @click="startInterface(twin)" :disabled="twin.status === 'active'" :class="twin.status === 'active' ? 'cursor-not-allowed opacity-50' : ''">
+                    <PlayIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Stop Interface">
+                  <button type="button" @click="stopInterface(twin)" :disabled="twin.status === 'inactive'" :class="twin.status === 'inactive' ? 'cursor-not-allowed opacity-50' : ''">
+                    <StopIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Restart Interface">
+                  <button type="button" @click="restartInterface(twin)">
+                    <ArrowPathIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Edit Interface">
+                  <button type="button" @click="openEditModal(twin)">
+                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Delete Interface">
+                  <button type="button" class="del" @click="confirmDeleteInterface(twin)">
+                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </AppTooltip>
+              </div>
             </div>
           </template>
         </template>
+        </div><!-- .if-cards -->
       </div>
 
       <!-- Empty State -->
@@ -1056,19 +1051,17 @@ import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 import { useToast } from '@/composables/useToast.js'
-import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Switch, SwitchGroup } from '@headlessui/vue'
 import {
   GlobeAltIcon,
   CheckCircleIcon,
   UsersIcon,
   SignalIcon,
   PlusIcon,
-  MagnifyingGlassIcon,
   ArrowPathIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
-  ChevronRightIcon,
   ServerIcon,
   ComputerDesktopIcon,
   XCircleIcon,
@@ -1077,8 +1070,6 @@ import {
   PencilIcon,
   TrashIcon,
   EyeIcon,
-  TableCellsIcon,
-  Squares2X2Icon,
   ArrowsRightLeftIcon,
   ShareIcon,
   MapIcon,
@@ -1095,6 +1086,7 @@ import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import TwinChipMenu from '@/components/vpn/unified/TwinChipMenu.vue'
 import TwinClusterConnector from '@/components/vpn/unified/TwinClusterConnector.vue'
+import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import { useTwinLinks, groupTwinsAdjacent } from '@/composables/useTwinLinks'
 import { useClusterGrouping } from '@/composables/useClusterGrouping'
 
@@ -1120,6 +1112,7 @@ interface WireGuardInterface {
   updated_at: string
   autostart: boolean
   systemd_enabled: boolean
+  obfuscation_enabled?: boolean
 }
 
 // Interface type configuration (can be modified later)

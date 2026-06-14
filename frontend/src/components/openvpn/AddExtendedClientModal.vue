@@ -24,7 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-3xl">
+            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-3xl">
               <!-- Header -->
               <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-start justify-between">
@@ -56,7 +56,7 @@
                     <button type="button" :class="{ active: page === 2 }" @click="page = 2">Connectivity</button>
                   </div>
                 </div>
-                <div class="px-6 pb-5 max-h-[64vh] overflow-y-auto">
+                <div class="px-6 pb-5">
                   <div v-show="page === 0" class="space-y-4">
                   <!-- Template-First Mode: Select Template First -->
                   <div v-if="isTemplateFirstMode && templates.length > 0" class="p-4 rounded-lg bg-[rgba(0,205,171,0.08)] border border-[var(--line-teal)]">

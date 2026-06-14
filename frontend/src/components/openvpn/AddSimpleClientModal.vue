@@ -24,7 +24,7 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
+            <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
               <!-- Header -->
               <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-start justify-between">
@@ -54,7 +54,7 @@
                   <button type="button" :class="{ active: page === 2 }" @click="page = 2">Options</button>
                 </div>
               </div>
-              <div class="px-6 pb-5 max-h-[64vh] overflow-y-auto">
+              <div class="px-6 pb-5">
                 <div v-show="page === 0" class="space-y-4">
                 <!-- Row 1: Client Name + Device Type -->
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -203,6 +203,46 @@
                     {{ formData.tunnel_type === 'full' ? 'All traffic routed through VPN' : 'Only specific networks routed through VPN' }}
                   </p>
                 </div>
+
+                <!-- Client IP Address (next-free auto-suggested from the selected interface) -->
+                <div class="space-y-4 rounded-lg bg-surface-secondary p-4">
+                  <h4 class="text-sm font-semibold text-text">Client IP Address</h4>
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
+                        IP Address (IPv4) <span class="text-xs text-text-tertiary">(Optional)</span>
+                      </label>
+                      <div class="mt-1">
+                        <input
+                          v-model="formData.static_ip"
+                          type="text"
+                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                          :placeholder="suggestedIP || '10.8.0.50'"
+                        />
+                      </div>
+                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Leave blank to auto-assign the next free address</p>
+                    </div>
+
+                    <div v-if="selectedInterfaceHasIPv6">
+                      <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">
+                        IP Address (IPv6) <span class="text-xs text-text-tertiary">(Optional)</span>
+                      </label>
+                      <div class="mt-1">
+                        <input
+                          v-model="formData.static_ip_ipv6"
+                          type="text"
+                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                          :placeholder="suggestedIPv6 || 'fd00::2'"
+                        />
+                      </div>
+                      <p class="mt-1.5 text-[11.5px] text-[var(--fg-4)]">Client's IPv6 address in the VPN tunnel</p>
+                    </div>
+                  </div>
+
+                  <div v-if="selectedInterfaceNetwork" class="text-xs text-[var(--teal)] bg-[rgba(0,205,171,0.08)] p-2 rounded">
+                    <p><span class="font-medium">Network:</span> {{ selectedInterfaceNetwork }} | <span class="font-medium">Next Free:</span> {{ suggestedIP }}</p>
+                  </div>
+                </div>
                 </div>
 
                 <div v-show="page === 2" class="space-y-4">
@@ -258,6 +298,7 @@ import { XMarkIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import { useToast } from '@/composables/useToast'
 import { getOpenVPNInterfaces, createOpenVPNClient } from '@/services/openvpnApi'
+import { apiRequest } from '@/config/api.js'
 import { listClientTemplates } from '@/services/openvpnClientTemplatesApi'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
@@ -291,12 +332,17 @@ const page = ref(0)
 const interfaces = ref([])
 const templates = ref([])
 const selectedTemplate = ref(null)
+// Next-free IP suggestions, derived from the selected interface (the key).
+const suggestedIP = ref('')
+const suggestedIPv6 = ref('')
 
 const formData = ref({
   client_name: '',
   client_type: 'standard',
   interface_id: null,
   tunnel_type: 'full',
+  static_ip: '',
+  static_ip_ipv6: '',
   expires_in_hours: 0,
 })
 
@@ -316,6 +362,72 @@ const getClientTypeLabel = (type) => {
 const selectedInterface = computed(() => {
   return interfaces.value.find(i => i.id === formData.value.interface_id)
 })
+
+const selectedInterfaceNetwork = computed(() => {
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return iface?.server_network || ''
+})
+
+const selectedInterfaceHasIPv6 = computed(() => {
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return Boolean(iface?.server_network_ipv6)
+})
+
+// Suggest the next free IPv4 (and a matching IPv6) for the selected interface.
+// Mirrors AddExtendedClientModal: the interface is the key — used IPs come from
+// the interface's existing clients, and the IPv6 is derived from the same last
+// octet so v4/v6 line up 1:1 with what the gateway derives server-side.
+const suggestNextAvailableIP = async (interfaceId) => {
+  try {
+    const iface = interfaces.value.find(i => i.id === interfaceId)
+    if (!iface?.server_network || typeof iface.server_network !== 'string') return
+
+    const networkMatch = iface.server_network.match(/^(\d+\.\d+\.\d+)\.(\d+)\/(\d+)$/)
+    if (!networkMatch) return
+
+    const networkPrefix = networkMatch[1]
+    const usedIPs = new Set()
+    usedIPs.add(1) // .1 is typically the server
+
+    try {
+      const clients = await apiRequest(`/api/v1/openvpn/interfaces/${interfaceId}/clients`)
+      if (clients) {
+        const clientList = Array.isArray(clients) ? clients : (clients?.clients || [])
+        clientList.forEach((client) => {
+          const ip = client.assigned_ip || client.virtual_address || client.static_ip || ''
+          const m = ip.match(new RegExp(`^${networkPrefix.replace(/\./g, '\\.')}\\.(\\d+)`))
+          if (m) usedIPs.add(parseInt(m[1]))
+        })
+      }
+    } catch (e) {
+      // Fallback: leave the suggestion at the first free octet below.
+    }
+
+    let chosenLastOctet = 0
+    for (let i = 2; i <= 254; i++) {
+      if (!usedIPs.has(i)) {
+        suggestedIP.value = `${networkPrefix}.${i}`
+        formData.value.static_ip = suggestedIP.value
+        chosenLastOctet = i
+        break
+      }
+    }
+
+    suggestedIPv6.value = ''
+    if (chosenLastOctet > 0 && iface.server_network_ipv6) {
+      const [v6Addr] = iface.server_network_ipv6.split('/')
+      const colonIdx = v6Addr.indexOf('::')
+      if (colonIdx >= 0) {
+        const v6Prefix = v6Addr.substring(0, colonIdx)
+        const candidate = `${v6Prefix}::${chosenLastOctet.toString(16)}`
+        suggestedIPv6.value = candidate
+        formData.value.static_ip_ipv6 = candidate
+      }
+    }
+  } catch (error) {
+    console.error('Failed to suggest IP:', error)
+  }
+}
 
 const availableTemplates = computed(() => {
   if (!formData.value.interface_id) return templates.value
@@ -345,11 +457,20 @@ const resetForm = () => {
     client_type: 'standard',
     interface_id: null,
     tunnel_type: 'full',
+    static_ip: '',
+    static_ip_ipv6: '',
     expires_in_hours: 0,
   }
   selectedTemplate.value = null
+  suggestedIP.value = ''
+  suggestedIPv6.value = ''
   creating.value = false
 }
+
+// On interface select, suggest the next free IPv4/IPv6 (interface is the key).
+watch(() => formData.value.interface_id, async (newInterfaceId) => {
+  if (newInterfaceId) await suggestNextAvailableIP(newInterfaceId)
+})
 
 const loadData = async () => {
   try {
@@ -383,6 +504,8 @@ const submitCreate = async () => {
       client_name: formData.value.client_name,
       client_type: formData.value.client_type,
       tunnel_type: formData.value.tunnel_type,
+      static_ip: formData.value.static_ip || undefined,
+      static_ip_ipv6: formData.value.static_ip_ipv6 || undefined,
       template_id: selectedTemplate.value?.id,
       expires_at: formData.value.expires_in_hours > 0
         ? new Date(Date.now() + formData.value.expires_in_hours * 3600000).toISOString()

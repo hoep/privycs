@@ -379,10 +379,10 @@
           </div>
 
           <!-- DNS Only flag (overlay routing exclusion) -->
-          <!-- Visible everywhere so the unified exit-point modal and the
-               protocol-specific peer modal stay in lockstep. The toggle
-               must mirror the DNS badge rendered in exit-point lists. -->
-          <div class="flex items-start gap-3 p-3 rounded-md bg-surface-secondary">
+          <!-- Only relevant for VPN exit points, i.e. when the parent is a
+               VPN provider interface (overlay_providers). The DNS-routing
+               exclusion has no meaning for ordinary peer interfaces. -->
+          <div v-if="isProviderInterface" class="flex items-start gap-3 p-3 rounded-md bg-surface-secondary">
             <AppSwitch
               v-model="formData.dns_only"
               label="DNS Only"
