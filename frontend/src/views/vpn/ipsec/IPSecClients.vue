@@ -336,7 +336,7 @@
                       </span>
                     </button>
                   </th>
-                  <th style="text-align:right">Actions</th>
+                  <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
@@ -401,7 +401,7 @@
                     </div>
                   </td>
                   <!-- Actions -->
-                  <td>
+                  <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
                     <div class="if-acts">
                       <!-- Download Profile -->
                       <AppTooltip text="Download profile">
@@ -461,22 +461,26 @@
               <!-- Protocol Tag -->
               <span class="ptag" style="color:#2563EB;background:rgba(37,99,235,.14)">IPSec</span>
 
-              <!-- IP / Endpoint -->
-              <div class="mt-3 space-y-1 text-sm w-full">
-                <div class="flex items-center justify-center gap-2">
-                  <span class="text-xs text-text-secondary">IP:</span>
-                  <code class="ip">{{ conn.virtual_ip || '-' }}</code>
-                </div>
-                <div v-if="conn.remote_address" class="flex items-center justify-center gap-2">
+              <!-- IP Address -->
+              <div class="agent" style="margin-top:10px">
+                {{ conn.virtual_ip || 'No IP' }}
+              </div>
+
+              <!-- Endpoint with Flag -->
+              <div class="agent" style="margin-top:12px">
+                <div
+                  v-if="conn.remote_address"
+                  class="flex items-center justify-center space-x-2"
+                >
                   <FlagIcon
                     v-if="getGeoData(conn.remote_address)"
                     :country-code="getGeoData(conn.remote_address)?.country_code || 'XX'"
                     :show-tooltip="false"
-                    size="sm"
+                    size="md"
                   />
-                  <span class="text-xs text-text-secondary">Endpoint:</span>
-                  <code class="ip">{{ formatEndpoint(conn.remote_address) }}</code>
+                  <code>{{ formatEndpoint(conn.remote_address) }}</code>
                 </div>
+                <div v-else>No endpoint</div>
               </div>
 
               <!-- RX / TX -->
@@ -607,7 +611,7 @@
                   <th scope="col">Remote</th>
                   <th scope="col">Data</th>
                   <th scope="col">State</th>
-                  <th scope="col" style="text-align:right">Actions</th>
+                  <th scope="col" style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
@@ -637,7 +641,7 @@
                   <td>
                     <span :class="conn.is_connected ? 'pill on' : 'pill off'"><span class="pdot"></span>{{ conn.is_connected ? 'Connected' : 'Disconnected' }}</span>
                   </td>
-                  <td>
+                  <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
                     <div class="if-acts">
                       <AppTooltip text="Details">
                         <router-link :to="`/vpn/unified/connections/ipsec/${conn.id}`" style="width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--fg-4)">

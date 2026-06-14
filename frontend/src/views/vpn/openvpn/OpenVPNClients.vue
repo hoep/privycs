@@ -264,7 +264,7 @@
       <!-- Table View -->
       <div v-else-if="clientsView === 'table'" class="if-table panel" style="margin:0">
         <div class="ph">
-          <span class="hl"><span class="gi"><UsersIcon /></span> OpenVPN Clients</span>
+          <span class="hl"><span class="gi"><ProtocolLogo protocol="openvpn" size="md" /></span> OpenVPN Clients</span>
           <div class="flex items-center" style="gap:12px">
             <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ sortedClients.length }} total</span>
             <!-- Pagination -->
@@ -361,7 +361,7 @@
                   </button>
                 </th>
                 <th>Certificate</th>
-                <th style="text-align:right">Actions</th>
+                <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -435,7 +435,7 @@
                   <span v-else class="pill on">Valid</span>
                 </td>
                 <!-- Actions -->
-                <td>
+                <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
                   <div class="if-acts">
                     <!-- Regenerate Certificate Button (only if no certificate) -->
                     <AppTooltip text="Generate Certificate">

@@ -322,7 +322,7 @@
       <!-- Table View -->
       <div v-else-if="viewMode === 'table' && filteredPeers.length > 0" class="if-table panel" style="margin:0">
         <div class="ph">
-          <span class="hl"><span class="gi"><UsersIcon /></span> VPN Peers</span>
+          <span class="hl"><span class="gi"><ProtocolLogo protocol="wireguard" size="md" /></span> WireGuard/AmneziaWG Peers</span>
           <div class="flex items-center" style="gap:12px">
             <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ sortedPeers.length }} total</span>
             <!-- Pagination Controls -->
@@ -392,7 +392,7 @@
                     </span>
                   </button>
                 </th>
-                <th style="text-align:right">Actions</th>
+                <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
               </tr>
             </thead>
             <tbody class="bg-surface divide-y divide-border">
@@ -456,7 +456,7 @@
                     </span>
                   </div>
                 </td>
-                <td>
+                <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
                   <div class="if-acts">
                     <AppTooltip text="Download client config with kill switch">
                       <button @click="openConfigDownloadModal(peer)">
@@ -887,7 +887,7 @@
                       </span>
                     </button>
                   </th>
-                  <th style="text-align:right">Actions</th>
+                  <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
@@ -952,7 +952,7 @@
                     </span>
                     <span v-else class="text-sm text-text-tertiary">-</span>
                   </td>
-                  <td>
+                  <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
                     <div class="if-acts">
                       <AppTooltip text="Edit Peer">
                         <button @click="openEditModal(peer)">

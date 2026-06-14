@@ -272,8 +272,7 @@
                     </span>
                   </button>
                 </th>
-                <th>Address</th>
-                <th style="text-align:right">Actions</th>
+                <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
               </tr>
             </thead>
             <tbody class="bg-surface divide-y divide-border">
@@ -361,16 +360,7 @@
                     {{ getModeDisplay(cluster.master) }}
                   </span>
                 </td>
-                <!-- Address (OpenVPN-specific) -->
-                <td class="ip">
-                  <div class="flex flex-col gap-0.5">
-                    <div>{{ cluster.master.server_network || 'N/A' }}</div>
-                    <div v-if="cluster.master.server_network_ipv6" style="color:var(--fg-4)" :title="cluster.master.server_network_ipv6">
-                      {{ shortenIPv6(cluster.master.server_network_ipv6) }}
-                    </div>
-                  </div>
-                </td>
-                <td>
+                <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
                   <div class="if-acts">
                     <AppTooltip text="Start Interface">
                       <button type="button" class="play" @click="startInterface(cluster.master)" :disabled="cluster.master.status === 'active' || cluster.master.status === 'running'" :class="cluster.master.status === 'active' || cluster.master.status === 'running' ? 'cursor-not-allowed opacity-50' : ''">
@@ -453,14 +443,7 @@
                   <td>
                     <span class="rb" :class="getModeBadgeClass(twin)">{{ getModeDisplay(twin) }}</span>
                   </td>
-                  <!-- Address (OpenVPN-specific) -->
-                  <td class="ip">
-                    <div class="flex flex-col gap-0.5">
-                      <div>{{ twin.server_network || 'N/A' }}</div>
-                      <div v-if="twin.server_network_ipv6" style="color:var(--fg-4)" :title="twin.server_network_ipv6">{{ shortenIPv6(twin.server_network_ipv6) }}</div>
-                    </div>
-                  </td>
-                  <td>
+                  <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
                     <div class="if-acts">
                       <AppTooltip text="Start"><button type="button" class="play" @click="startInterface(twin)" :disabled="twin.status === 'active' || twin.status === 'running'" :class="twin.status === 'active' || twin.status === 'running' ? 'cursor-not-allowed opacity-50' : ''"><PlayIcon class="h-5 w-5" /></button></AppTooltip>
                       <AppTooltip text="Stop"><button type="button" @click="stopInterface(twin)" :disabled="twin.status === 'inactive' || twin.status === 'stopped'" :class="twin.status === 'inactive' || twin.status === 'stopped' ? 'cursor-not-allowed opacity-50' : ''"><StopIcon class="h-5 w-5" /></button></AppTooltip>

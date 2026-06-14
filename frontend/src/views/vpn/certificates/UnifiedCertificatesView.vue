@@ -835,57 +835,50 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-4xl flex flex-col border border-border max-h-[85vh]">
+              <DialogPanel class="relative transform rounded-2xl bg-surface border border-border text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-2xl flex flex-col max-h-[85vh]">
                 <!-- Header -->
-                <div class="px-6 py-4 border-b border-border flex items-center justify-between flex-shrink-0">
-                  <div class="flex items-center space-x-3">
-                    <div :class="[
-                      'w-10 h-10 rounded-lg flex items-center justify-center',
-                      detailCA?.protocol === 'openvpn' ? 'bg-proto-openvpn-100-900/30' : 'bg-info-100 dark:bg-info-900/30'
-                    ]">
-                      <svg v-if="detailCA?.protocol === 'openvpn'" class="w-6 h-6 fill-proto-openvpn" viewBox="0 0 24 24" >
-                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                      </svg>
-                      <StrongSwanIcon v-else class="w-6 h-6 text-info-600 dark:text-info-400" />
-                    </div>
+                <div class="px-6 py-4 border-b border-border flex-shrink-0">
+                  <div class="flex items-start justify-between">
                     <div>
+                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ CERTIFICATE AUTHORITY ]</div>
                       <DialogTitle as="h3" class="text-lg font-semibold text-text">
                         {{ detailCA?.name || 'Certificate Authority' }}
                       </DialogTitle>
-                      <p class="text-sm text-text-secondary">
+                      <p class="mt-1 text-sm" style="color:var(--fg-3)">
                         {{ detailCA?.protocol === 'openvpn' ? 'OpenVPN' : 'IPSec/IKEv2' }} PKI
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+                      style="color:var(--fg-3)"
+                      @click="closeCADetailModal"
+                    >
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    class="rounded-md text-text-tertiary hover:text-text-secondary transition-colors"
-                    @click="closeCADetailModal"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
                 </div>
 
                 <!-- Loading -->
                 <div v-if="detailLoading" class="flex items-center justify-center py-16">
-                  <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-                  <p class="ml-4 text-sm text-text-secondary">Loading CA details...</p>
+                  <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-[var(--teal)] border-r-transparent"></div>
+                  <p class="ml-4 text-sm" style="color:var(--fg-3)">Loading CA details...</p>
                 </div>
 
                 <!-- Content -->
                 <div v-else class="flex-1 overflow-y-auto">
                   <!-- Stats Row -->
                   <div class="grid grid-cols-3 gap-4 px-6 pt-5 pb-3">
-                    <div class="bg-surface-secondary rounded-lg p-4 border border-border text-center">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Issued</p>
+                    <div class="bg-[var(--surface-2)] border border-[var(--line-2)] rounded-[10px] p-4 text-center">
+                      <p class="text-[11.5px] font-medium uppercase tracking-wider" style="color:var(--fg-4)">Issued</p>
                       <p class="mt-1 text-2xl font-bold text-text tabular-nums">{{ detailStats.totalIssued }}</p>
                     </div>
-                    <div class="bg-surface-secondary rounded-lg p-4 border border-border text-center">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
+                    <div class="bg-[var(--surface-2)] border border-[var(--line-2)] rounded-[10px] p-4 text-center">
+                      <p class="text-[11.5px] font-medium uppercase tracking-wider" style="color:var(--fg-4)">Active</p>
                       <p class="mt-1 text-2xl font-bold text-success-600 dark:text-success-400 tabular-nums">{{ detailStats.active }}</p>
                     </div>
-                    <div class="bg-surface-secondary rounded-lg p-4 border border-border text-center">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Revoked</p>
+                    <div class="bg-[var(--surface-2)] border border-[var(--line-2)] rounded-[10px] p-4 text-center">
+                      <p class="text-[11.5px] font-medium uppercase tracking-wider" style="color:var(--fg-4)">Revoked</p>
                       <p class="mt-1 text-2xl font-bold text-error-600 dark:text-error-400 tabular-nums">{{ detailStats.revoked }}</p>
                     </div>
                   </div>
@@ -899,7 +892,7 @@
                         @click="detailActiveTab = tab.id"
                         :class="[
                           detailActiveTab === tab.id
-                            ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                            ? 'border-[var(--teal)] text-[var(--teal)]'
                             : 'border-transparent text-text-secondary hover:text-text hover:border-border',
                           'py-3 border-b-2 font-medium text-sm transition-colors whitespace-nowrap'
                         ]"
@@ -910,50 +903,50 @@
                   </div>
 
                   <!-- Tab Content -->
-                  <div class="p-6">
+                  <div class="px-6 py-5">
                     <!-- Overview Tab -->
                     <div v-if="detailActiveTab === 'overview'" class="space-y-6">
                       <div>
                         <h4 class="text-sm font-semibold text-text mb-4">CA Information</h4>
                         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                           <div>
-                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">CA Name</dt>
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">CA Name</dt>
                             <dd class="mt-1 text-sm text-text">{{ detailCAData?.name || '-' }}</dd>
                           </div>
                           <div>
-                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Common Name</dt>
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Common Name</dt>
                             <dd class="mt-1 text-sm text-text">{{ detailCAData?.common_name || detailCAData?.commonName || '-' }}</dd>
                           </div>
                           <div>
-                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Agent ID</dt>
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Agent ID</dt>
                             <dd class="mt-1 text-sm text-text">{{ detailCAData?.agent_id || '-' }}</dd>
                           </div>
                           <div>
-                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Key</dt>
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Key</dt>
                             <dd class="mt-1 text-sm text-text">{{ (detailCAData?.key_type || 'RSA').toUpperCase() }} {{ detailCAData?.key_size || 4096 }} bit</dd>
                           </div>
                           <div>
-                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Digest</dt>
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Digest</dt>
                             <dd class="mt-1 text-sm text-text">{{ detailCAData?.digest || detailCAData?.digest_algorithm || 'SHA256' }}</dd>
                           </div>
                           <div>
-                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Serial</dt>
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Serial</dt>
                             <dd class="mt-1 text-sm font-mono text-text">{{ detailCAData?.ca_serial || detailCAData?.serial_number || '-' }}</dd>
                           </div>
                           <div>
-                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Validity</dt>
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Validity</dt>
                             <dd class="mt-1 text-sm text-text">{{ detailCAData?.days_valid || detailCAData?.validity_days || '-' }} days</dd>
                           </div>
                           <div>
-                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Created</dt>
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Created</dt>
                             <dd class="mt-1 text-sm text-text">{{ formatDate(detailCAData?.created_at) }}</dd>
                           </div>
                           <div v-if="detailCAData?.organization">
-                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Organization</dt>
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Organization</dt>
                             <dd class="mt-1 text-sm text-text">{{ detailCAData.organization }}</dd>
                           </div>
                           <div v-if="detailCAData?.country">
-                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Country</dt>
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Country</dt>
                             <dd class="mt-1 text-sm text-text">{{ detailCAData.country }}</dd>
                           </div>
                         </dl>
@@ -962,8 +955,8 @@
                       <!-- Certificate PEM Preview -->
                       <div v-if="detailCAData?.ca_cert || detailCACertPEM">
                         <h4 class="text-sm font-semibold text-text mb-3">CA Certificate</h4>
-                        <div class="bg-surface-secondary rounded-lg p-4 border border-border">
-                          <pre class="text-xs text-text-secondary overflow-x-auto font-mono leading-relaxed">{{ formatCertificate(detailCAData?.ca_cert || detailCACertPEM) }}</pre>
+                        <div class="bg-[var(--surface-2)] border border-[var(--line-2)] rounded-[10px] p-4">
+                          <pre class="text-xs text-text overflow-x-auto font-mono leading-relaxed">{{ formatCertificate(detailCAData?.ca_cert || detailCACertPEM) }}</pre>
                         </div>
                       </div>
                     </div>
@@ -971,18 +964,18 @@
                     <!-- Certificates Tab -->
                     <div v-else-if="detailActiveTab === 'certificates'">
                       <div v-if="detailCerts.length === 0" class="text-center py-10">
-                        <DocumentIcon class="mx-auto h-10 w-10 text-text-secondary" />
-                        <p class="mt-2 text-sm text-text-secondary">No certificates issued by this CA yet.</p>
+                        <DocumentIcon class="mx-auto h-10 w-10" style="color:var(--fg-4)" />
+                        <p class="mt-2 text-[11.5px]" style="color:var(--fg-4)">No certificates issued by this CA yet.</p>
                       </div>
-                      <div v-else class="overflow-hidden rounded-lg border border-border">
+                      <div v-else class="overflow-hidden rounded-[10px] border border-[var(--line-2)]">
                         <table class="min-w-full divide-y divide-border">
-                          <thead class="bg-surface-secondary">
+                          <thead class="bg-[var(--surface-2)]">
                             <tr>
-                              <th class="py-3 pl-4 pr-3 text-left text-xs font-medium text-text-secondary uppercase">Common Name</th>
-                              <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Type</th>
-                              <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Serial</th>
-                              <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Expires</th>
-                              <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Status</th>
+                              <th class="py-3 pl-4 pr-3 text-left text-[11.5px] font-medium uppercase tracking-wider" style="color:var(--fg-4)">Common Name</th>
+                              <th class="px-3 py-3 text-left text-[11.5px] font-medium uppercase tracking-wider" style="color:var(--fg-4)">Type</th>
+                              <th class="px-3 py-3 text-left text-[11.5px] font-medium uppercase tracking-wider" style="color:var(--fg-4)">Serial</th>
+                              <th class="px-3 py-3 text-left text-[11.5px] font-medium uppercase tracking-wider" style="color:var(--fg-4)">Expires</th>
+                              <th class="px-3 py-3 text-left text-[11.5px] font-medium uppercase tracking-wider" style="color:var(--fg-4)">Status</th>
                             </tr>
                           </thead>
                           <tbody class="divide-y divide-border">
@@ -1005,7 +998,7 @@
                                     (cert.revoked || cert.revoked_at)
                                       ? 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-300'
                                       : 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300',
-                                    'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium'
+                                    'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium'
                                   ]"
                                 >
                                   {{ (cert.revoked || cert.revoked_at) ? 'Revoked' : 'Valid' }}
@@ -1021,19 +1014,19 @@
                     <div v-else-if="detailActiveTab === 'security'" class="space-y-6">
                       <div>
                         <h4 class="text-sm font-semibold text-text mb-3">Certificate Revocation List (CRL)</h4>
-                        <div v-if="detailCRL" class="bg-surface-secondary rounded-lg p-4 border border-border">
-                          <pre class="text-xs text-text-secondary overflow-x-auto max-h-64 font-mono">{{ detailCRL }}</pre>
+                        <div v-if="detailCRL" class="bg-[var(--surface-2)] border border-[var(--line-2)] rounded-[10px] p-4">
+                          <pre class="text-xs text-text overflow-x-auto max-h-64 font-mono">{{ detailCRL }}</pre>
                         </div>
-                        <div v-else class="text-center py-6 bg-surface-secondary rounded-lg border border-border">
-                          <p class="text-sm text-text-secondary">No CRL data available.</p>
+                        <div v-else class="text-center py-6 bg-[var(--surface-2)] border border-[var(--line-2)] rounded-[10px]">
+                          <p class="text-[11.5px]" style="color:var(--fg-4)">No CRL data available.</p>
                         </div>
                       </div>
 
                       <!-- OpenVPN-specific: DH & TLS-Auth -->
                       <div v-if="detailCA?.protocol === 'openvpn'">
                         <h4 class="text-sm font-semibold text-text mb-3">Diffie-Hellman Parameters</h4>
-                        <div class="bg-surface-secondary rounded-lg p-4 border border-border">
-                          <p class="text-sm text-text-secondary">
+                        <div class="bg-[var(--surface-2)] border border-[var(--line-2)] rounded-[10px] p-4">
+                          <p class="text-[11.5px]" style="color:var(--fg-4)">
                             Key Size: {{ detailCAData?.key_size || 4096 }} bit. DH parameters enhance Perfect Forward Secrecy (PFS).
                           </p>
                         </div>
@@ -1041,8 +1034,8 @@
 
                       <div v-if="detailCA?.protocol === 'openvpn'">
                         <h4 class="text-sm font-semibold text-text mb-3">TLS-Auth Key</h4>
-                        <div class="bg-surface-secondary rounded-lg p-4 border border-border">
-                          <p class="text-sm text-text-secondary">
+                        <div class="bg-[var(--surface-2)] border border-[var(--line-2)] rounded-[10px] p-4">
+                          <p class="text-[11.5px]" style="color:var(--fg-4)">
                             TLS-Auth adds an additional HMAC layer to SSL/TLS handshake packets for extra security.
                           </p>
                         </div>
@@ -1052,27 +1045,27 @@
                 </div>
 
                 <!-- Footer Actions -->
-                <div class="flex items-center justify-between px-6 py-4 border-t border-border flex-shrink-0 bg-surface-secondary">
-                  <div class="flex items-center space-x-2">
+                <div class="flex items-center justify-between px-6 py-4 border-t border-border flex-shrink-0">
+                  <div class="flex items-center gap-2">
                     <button
                       @click="downloadCADetailCert"
-                      class="btn btn-secondary text-sm"
+                      class="btn btn-ghost btn-sm inline-flex items-center gap-1.5"
                     >
-                      <ArrowDownTrayIcon class="h-4 w-4 mr-1.5" />
+                      <ArrowDownTrayIcon class="h-4 w-4" />
                       Download CA Cert
                     </button>
                     <button
                       v-if="detailCA?.protocol === 'openvpn'"
                       @click="generateDetailDH"
-                      class="btn btn-secondary text-sm"
+                      class="btn btn-ghost btn-sm inline-flex items-center gap-1.5"
                     >
-                      <KeyIcon class="h-4 w-4 mr-1.5" />
+                      <KeyIcon class="h-4 w-4" />
                       Generate DH
                     </button>
                   </div>
                   <button
                     @click="closeCADetailModal"
-                    class="btn btn-secondary text-sm"
+                    class="btn btn-primary btn-sm"
                   >
                     Close
                   </button>

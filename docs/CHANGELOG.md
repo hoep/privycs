@@ -4,7 +4,33 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.126 (2026-06-14) -- Current Release
+## v0.9.3.133 (2026-06-14) -- Current Release
+
+### Protocol list views aligned to the unified console design
+
+- **Interface and client tables** (WireGuard / OpenVPN / IPSec) aligned to the
+  unified views: the IP/Address column was dropped from the interface tables (it
+  is not in the unified table), and every table's Actions column is now
+  sticky-right so action buttons (download, edit, delete, …) are never clipped on
+  wide tables.
+- **Geo views** -- the OpenVPN and IPSec client geo maps were rebuilt on the
+  console design (dark/light `mappanel`, `effectScatter` ripple markers, animated
+  routes, glow-dot legend), matching the WireGuard geo view, each with its brand
+  colour (OpenVPN `#EA7E20`, IPSec `#2563EB`).
+- **Templates tabs** -- the WireGuard, OpenVPN and IPSec Templates tabs were made
+  consistent with the unified templates page: KPI stat-card strip, a toolbar with
+  a table/cards view-toggle + search + create, and both table and card views.
+  Fixed the table sticking against the toolbar (an inline `margin:0` was
+  overriding the `space-y` top gap).
+- **Certificate CA detail modal** rebuilt on the console design (mono-kicker
+  header, token fields, teal tabs).
+- **Table header icons** -- the WireGuard and OpenVPN client-table headers now
+  show the protocol logo (matching IPSec) instead of a generic user icon, and the
+  WireGuard table header reads "WireGuard/AmneziaWG Peers".
+
+---
+
+## v0.9.3.126 (2026-06-14)
 
 ### Console design consistency: number steppers, hovers and dropdowns
 

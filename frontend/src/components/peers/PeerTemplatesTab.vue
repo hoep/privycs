@@ -145,7 +145,7 @@
     </div>
 
     <!-- Table View -->
-    <div v-else-if="viewMode === 'table'" class="panel" style="margin:0">
+    <div v-else-if="viewMode === 'table'" class="panel" style="margin-bottom:0">
       <div class="ph">
         <span class="hl"><span class="gi"><DocumentDuplicateIcon /></span> Peer Templates</span>
         <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ filteredTemplates.length }} total</span>

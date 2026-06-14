@@ -1,38 +1,57 @@
 <template>
   <div class="space-y-6">
-    <!-- Stat Tiles -->
-    <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
+    <!-- KPI Strip -->
+    <div class="if-kpis" style="grid-template-columns:repeat(4,1fr)">
       <!-- Total Templates -->
-      <div class="dx-kpi">
-        <div class="lab">
-          <span class="gi"><DocumentDuplicateIcon /></span>
-          Total Templates
+      <div class="if-kpi">
+        <div class="top">
+          <span class="l">Total Templates</span>
+          <div class="mk" style="background:rgba(0,205,171,.1)">
+            <DocumentDuplicateIcon style="width:20px;height:20px;color:var(--teal)" />
+          </div>
         </div>
-        <div class="row">
-          <div class="big">{{ templates.length }}</div>
-        </div>
+        <div class="v">{{ templates.length }}</div>
+        <div class="d">All client templates</div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
       </div>
 
       <!-- System Templates -->
-      <div class="dx-kpi">
-        <div class="lab">
-          <span class="gi"><ShieldCheckIcon /></span>
-          System Templates
+      <div class="if-kpi">
+        <div class="top">
+          <span class="l">System Templates</span>
+          <div class="mk" style="background:rgba(0,205,171,.1)">
+            <ShieldCheckIcon style="width:20px;height:20px;color:var(--teal)" />
+          </div>
         </div>
-        <div class="row">
-          <div class="big">{{ stats.system }}</div>
-        </div>
+        <div class="v">{{ stats.system }}</div>
+        <div class="d">Built-in defaults</div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
       </div>
 
       <!-- User Templates -->
-      <div class="dx-kpi">
-        <div class="lab">
-          <span class="gi"><UserGroupIcon /></span>
-          User Templates
+      <div class="if-kpi">
+        <div class="top">
+          <span class="l">User Templates</span>
+          <div class="mk" style="background:rgba(0,205,171,.1)">
+            <UserGroupIcon style="width:20px;height:20px;color:var(--teal)" />
+          </div>
         </div>
-        <div class="row">
-          <div class="big">{{ stats.user }}</div>
+        <div class="v">{{ stats.user }}</div>
+        <div class="d">Custom templates</div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
+      </div>
+
+      <!-- Interfaces with Templates -->
+      <div class="if-kpi">
+        <div class="top">
+          <span class="l">Interfaces</span>
+          <div class="mk" style="background:rgba(234,126,32,.14)">
+            <ProtocolLogo protocol="openvpn" size="md" />
+          </div>
         </div>
+        <div class="v">{{ stats.interfaces }}</div>
+        <div class="d">With templates</div>
+        <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
       </div>
     </div>
 
@@ -405,7 +424,12 @@ const ccdContent = ref('')
 // Computed
 const stats = computed(() => ({
   system: templates.value.filter(t => t.created_by === 'system').length,
-  user: templates.value.filter(t => t.created_by !== 'system').length
+  user: templates.value.filter(t => t.created_by !== 'system').length,
+  interfaces: new Set(
+    templates.value
+      .map(t => t.interface_name)
+      .filter(Boolean)
+  ).size
 }))
 
 const filteredTemplates = computed(() => {

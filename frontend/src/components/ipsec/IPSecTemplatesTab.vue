@@ -44,6 +44,26 @@
 
     <!-- TOOLBAR -->
     <div class="if-tools">
+      <!-- View Toggle -->
+      <div class="if-vtog">
+        <AppTooltip text="Table View">
+          <button
+            @click="viewMode = 'table'"
+            :class="viewMode === 'table' ? 'on' : ''"
+          >
+            <TableCellsIcon />
+          </button>
+        </AppTooltip>
+        <AppTooltip text="Card View">
+          <button
+            @click="viewMode = 'cards'"
+            :class="viewMode === 'cards' ? 'on' : ''"
+          >
+            <Squares2X2Icon />
+          </button>
+        </AppTooltip>
+      </div>
+
       <!-- Search -->
       <div class="if-search">
         <MagnifyingGlassIcon />
@@ -89,7 +109,7 @@
     </div>
 
     <!-- Table View -->
-    <div v-else class="panel" style="margin:0">
+    <div v-else-if="viewMode === 'table'" class="panel" style="margin-bottom:0">
       <div class="ph">
         <span class="hl"><span class="gi"><DocumentDuplicateIcon /></span> Templates</span>
         <span style="font-size:11px;color:var(--fg-4);font-family:var(--mono)">{{ filteredTemplates.length }} total</span>
@@ -165,6 +185,78 @@
       </div>
     </div>
 
+    <!-- Card View -->
+    <div v-else-if="viewMode === 'cards'">
+      <div class="if-cards">
+        <div
+          v-for="template in filteredTemplates"
+          :key="template.id"
+          class="if-card"
+        >
+          <div class="flex flex-1 flex-col w-full items-center">
+            <!-- Icon roundel -->
+            <div class="if-ring" style="background:rgba(37,99,235,.14)">
+              <DocumentDuplicateIcon style="color:#2563EB" />
+            </div>
+
+            <!-- Template Name -->
+            <div class="nm">{{ template.template_name }}</div>
+
+            <!-- Interface -->
+            <div class="agent">
+              <ProtocolLogo protocol="ipsec" size="sm" />
+              <span>{{ template.interface_name || 'Global' }}</span>
+            </div>
+
+            <!-- Description -->
+            <div v-if="template.description" class="mt-3 text-xs text-text-secondary line-clamp-2 text-center">
+              {{ template.description }}
+            </div>
+
+            <!-- Status Badges -->
+            <div class="mt-3 flex justify-center items-center gap-2 flex-wrap">
+              <span class="pill" :class="typePillClass(template.template_type)">
+                {{ formatType(template.template_type) }}
+              </span>
+              <span class="pill off">
+                {{ formatAuth(template.auth_method) }}
+              </span>
+            </div>
+
+            <!-- IKE / ESP -->
+            <div v-if="template.ike_proposals?.length" class="stat">
+              <span>IKE:</span>
+              <span class="c">{{ template.ike_proposals[0] }}</span>
+            </div>
+            <div v-if="template.esp_proposals?.length" class="stat">
+              <span>ESP:</span>
+              <span class="c">{{ template.esp_proposals[0] }}</span>
+            </div>
+
+            <!-- Mode -->
+            <div class="stat">
+              <span>Mode:</span>
+              <span class="c">{{ template.mode || 'tunnel' }}</span>
+            </div>
+          </div>
+
+          <!-- Card Actions -->
+          <div class="if-acts" style="margin-top:14px;width:100%;justify-content:center">
+            <AppTooltip text="Edit template">
+              <button type="button" @click="openEditModal(template)">
+                <PencilIcon class="h-5 w-5" aria-hidden="true" />
+              </button>
+            </AppTooltip>
+            <AppTooltip text="Delete template">
+              <button type="button" class="del" @click="confirmDelete(template)">
+                <TrashIcon class="h-5 w-5" aria-hidden="true" />
+              </button>
+            </AppTooltip>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Full Template Modal -->
     <IPSecTemplateModal
       v-if="showModal"
@@ -202,6 +294,8 @@ import {
   DocumentDuplicateIcon,
   ShieldCheckIcon,
   GlobeAltIcon,
+  TableCellsIcon,
+  Squares2X2Icon,
   MagnifyingGlassIcon,
   PlusIcon,
   PencilIcon,
@@ -228,6 +322,7 @@ const toast = useToast()
 // State
 const templates = ref([])
 const loading = ref(false)
+const viewMode = ref('table')
 const searchQuery = ref('')
 const showModal = ref(false)
 const showSimpleModal = ref(false)

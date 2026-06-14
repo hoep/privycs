@@ -349,8 +349,7 @@
                     </span>
                   </button>
                 </th>
-                <th>Address</th>
-                <th style="text-align:right">Actions</th>
+                <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
               </tr>
             </thead>
             <tbody class="bg-surface divide-y divide-border">
@@ -441,17 +440,8 @@
                       {{ getModeDisplay(cluster.master) }}
                     </span>
                   </td>
-                  <!-- Address (WireGuard-specific) -->
-                  <td class="ip">
-                    <div class="flex flex-col gap-0.5" :title="cluster.master.address?.join(', ')">
-                      <div v-for="(addr, idx) in cluster.master.address" :key="idx" :class="idx > 0 ? 'text-[11px] text-text-secondary' : ''">
-                        {{ truncateIP(addr) }}
-                      </div>
-                      <div v-if="!cluster.master.address?.length">N/A</div>
-                    </div>
-                  </td>
                   <!-- Actions -->
-                  <td>
+                  <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
                     <div class="if-acts">
                       <AppTooltip text="Start Interface">
                         <button type="button" class="play" @click="startInterface(cluster.master)" :disabled="cluster.master.status === 'active'" :class="cluster.master.status === 'active' ? 'cursor-not-allowed opacity-50' : ''">
@@ -552,15 +542,8 @@
                     <td>
                       <span class="rb" :class="getModeBadgeClass(twin)">{{ getModeDisplay(twin) }}</span>
                     </td>
-                    <!-- Address (WireGuard-specific) -->
-                    <td class="ip">
-                      <div class="flex flex-col gap-0.5" :title="twin.address?.join(', ')">
-                        <div v-for="(addr, idx) in twin.address" :key="idx" :class="idx > 0 ? 'text-[11px] text-text-secondary' : ''">{{ truncateIP(addr) }}</div>
-                        <div v-if="!twin.address?.length">N/A</div>
-                      </div>
-                    </td>
                     <!-- Actions (same set as master) -->
-                    <td>
+                    <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
                       <div class="if-acts">
                         <AppTooltip text="Start Interface">
                           <button type="button" class="play" @click="startInterface(twin)" :disabled="twin.status === 'active'" :class="twin.status === 'active' ? 'cursor-not-allowed opacity-50' : ''">
