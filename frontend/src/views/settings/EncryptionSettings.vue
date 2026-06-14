@@ -59,7 +59,7 @@
               class="flex-1 rounded-lg border-0 py-2.5 px-3 text-sm font-mono text-text ring-1 ring-inset ring-border bg-background focus:ring-2 focus:ring-primary-600"
               placeholder="Enter or generate a new master key..." />
             <button @click="generateKey" :disabled="generating"
-              class="px-4 py-2.5 text-sm font-medium text-primary-600 border border-primary-300 dark:border-primary-700 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors whitespace-nowrap">
+              class="px-4 py-2.5 text-sm font-medium text-primary-600 border border-primary-300 dark:border-primary-700 rounded-lg hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] transition-colors whitespace-nowrap">
               {{ generating ? 'Generating...' : 'Generate' }}
             </button>
           </div>

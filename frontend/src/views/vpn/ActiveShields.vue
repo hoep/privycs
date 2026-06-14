@@ -326,7 +326,7 @@
                           <AppTooltip text="Manage VPN Exit Routing">
                           <button
                             @click="handleManageRouting(conn)"
-                            class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded"
+                            class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-[var(--teal)] hover:text-[var(--teal)] hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded"
                            
                           >
                             <GlobeAltIcon class="h-4 w-4" />
@@ -497,7 +497,7 @@
                         <AppTooltip text="Manage VPN Exit Routing">
                         <button
                           @click="handleManageRouting(conn)"
-                          class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded"
+                          class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-[var(--teal)] hover:text-[var(--teal)] hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded"
                          
                         >
                           <GlobeAltIcon class="h-4 w-4" />

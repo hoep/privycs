@@ -315,7 +315,7 @@
                 {{ network.location || '-' }}
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="network.is_active ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'" class="inline-flex items-center text-sm font-medium">
+                <span :class="network.is_active ? 'text-[var(--teal)]' : 'text-primary-600 dark:text-primary-400'" class="inline-flex items-center text-sm font-medium">
                   <span :class="network.is_active ? 'bg-success-400' : 'bg-error-400'" class="w-2 h-2 rounded-full mr-2"></span>
                   {{ network.is_active ? 'Active' : 'Inactive' }}
                 </span>
@@ -503,12 +503,10 @@
                     <label class="block text-sm font-medium text-text mb-1">
                       VLAN ID <span class="text-text-tertiary">(optional)</span>
                     </label>
-                    <input
-                      v-model.number="formData.vlan_id"
-                      type="number"
-                      min="1"
-                      max="4094"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    <NumberInput
+                      v-model="formData.vlan_id"
+                      :min="1"
+                      :max="4094"
                       placeholder="Leave empty for no VLAN"
                     />
                     <p class="mt-1 text-xs text-text-secondary">Valid range: 1-4094 (leave empty if not using VLAN)</p>

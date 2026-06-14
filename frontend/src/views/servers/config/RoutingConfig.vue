@@ -282,13 +282,11 @@
                           Priority <span class="text-error-500">*</span>
                           <span class="text-xs text-text-tertiary font-normal ml-1">(1–32765, lower = higher precedence)</span>
                         </label>
-                        <input
-                          v-model.number="form.priority"
-                          type="number"
-                          min="1"
-                          max="32765"
-                          required
-                          class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
+                        <NumberInput
+                          v-model="form.priority"
+                          :min="1"
+                          :max="32765"
+                          input-class="font-mono"
                         />
                       </div>
                       <div>
@@ -321,13 +319,11 @@
                         Routing Table ID <span class="text-error-500">*</span>
                         <span class="text-xs text-text-tertiary font-normal ml-1">(0–252)</span>
                       </label>
-                      <input
-                        v-model.number="form.table_id"
-                        type="number"
-                        min="0"
-                        max="252"
-                        required
-                        class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text font-mono focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
+                      <NumberInput
+                        v-model="form.table_id"
+                        :min="0"
+                        :max="252"
+                        input-class="font-mono"
                       />
                     </div>
 
@@ -432,6 +428,7 @@ import {
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const props = defineProps<{
   serverId: string

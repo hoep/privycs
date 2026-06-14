@@ -93,7 +93,7 @@
                   'p-6 rounded-lg border-2 transition-all text-left',
                   formData.interface_role === role.id
                     ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-border hover:border-primary-400 dark:hover:border-primary-500'
+                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)]'
                 ]"
               >
                 <div class="flex items-start space-x-4">
@@ -122,7 +122,7 @@
                   'p-6 rounded-lg border-2 transition-all text-left',
                   formData.interface_mode === mode.id
                     ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-border hover:border-primary-400 dark:hover:border-primary-500'
+                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)]'
                 ]"
               >
                 <h3 class="font-semibold text-text">{{ mode.name }}</h3>

@@ -185,7 +185,7 @@
                 <td class="px-6 py-4 whitespace-nowrap">
                   <router-link
                     :to="`/vpn/openvpn/pki/cas/${ca.id}`"
-                    class="text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-900 hover:underline"
+                    class="text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-[var(--teal)] hover:underline"
                   >
                     {{ ca.name }}
                   </router-link>
@@ -206,7 +206,7 @@
                   <AppTooltip text="Quick View">
                   <button
                     @click="openCADetail(ca)"
-                    class="p-1.5 text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-hover rounded-md transition-colors"
+                    class="p-1.5 text-text-secondary hover:text-[var(--teal)] hover:text-[var(--teal)] hover:bg-surface-hover rounded-md transition-colors"
                    
                   >
                     <EyeIcon class="h-5 w-5" />

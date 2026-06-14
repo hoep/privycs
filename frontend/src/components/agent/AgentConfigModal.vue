@@ -213,7 +213,7 @@
                                 'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                                 selectedProfile === 'small_scale'
                                   ? 'border-primary-500 bg-info-50 dark:bg-info-900/40 shadow-md'
-                                  : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
+                                  : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
                               ]"
                             >
                               <div class="flex flex-col space-y-2">
@@ -284,7 +284,7 @@
                                 'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                                 selectedProfile === 'medium_scale'
                                   ? 'border-secondary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
-                                  : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
+                                  : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
                               ]"
                             >
                               <div class="flex flex-col space-y-2">
@@ -355,7 +355,7 @@
                                 'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                                 selectedProfile === 'large_scale'
                                   ? 'border-secondary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
-                                  : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
+                                  : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
                               ]"
                             >
                               <div class="flex flex-col space-y-2">
@@ -490,7 +490,7 @@
                           <button
                             @click="addSysctlParam"
                             type="button"
-                            class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                            class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
                           >
                             <span class="mr-1">+</span> Add Parameter
                           </button>
@@ -537,7 +537,7 @@
                         <button
                           @click="addPackage"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
                         >
                           <span class="mr-1">+</span> Add Package
                         </button>
@@ -583,7 +583,7 @@
                         <button
                           @click="addKernelModule"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
                         >
                           <span class="mr-1">+</span> Add Module
                         </button>
@@ -632,7 +632,7 @@
                         <button
                           @click="addWireGuardInterface"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
                         >
                           <span class="mr-1">+</span> Add Interface
                         </button>
@@ -708,7 +708,7 @@
                         <button
                           @click="addOpenVPNInstance"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
                         >
                           <span class="mr-1">+</span> Add Instance
                         </button>
@@ -786,7 +786,7 @@
                         <button
                           @click="addIPv4Rule"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
                         >
                           <span class="mr-1">+</span> Add Rule
                         </button>
@@ -844,7 +844,7 @@
                         <button
                           @click="addStaticRoute"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
                         >
                           <span class="mr-1">+</span> Add Route
                         </button>

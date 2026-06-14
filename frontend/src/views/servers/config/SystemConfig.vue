@@ -78,7 +78,7 @@
                   'p-3 rounded-lg border-2 transition-all duration-200 text-left',
                   securityMetricsConfig.interval_sec === 5
                     ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
-                    : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
+                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
                 ]"
               >
                 <div class="flex flex-col space-y-1">
@@ -102,7 +102,7 @@
                   'p-3 rounded-lg border-2 transition-all duration-200 text-left',
                   securityMetricsConfig.interval_sec === 10
                     ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
-                    : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
+                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
                 ]"
               >
                 <div class="flex flex-col space-y-1">
@@ -126,7 +126,7 @@
                   'p-3 rounded-lg border-2 transition-all duration-200 text-left',
                   securityMetricsConfig.interval_sec === 30
                     ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
-                    : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
+                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
                 ]"
               >
                 <div class="flex flex-col space-y-1">
@@ -150,7 +150,7 @@
                   'p-3 rounded-lg border-2 transition-all duration-200 text-left',
                   securityMetricsConfig.interval_sec === 60
                     ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
-                    : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
+                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
                 ]"
               >
                 <div class="flex flex-col space-y-1">
@@ -259,7 +259,7 @@
                   'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                   selectedProfile === 'small_scale'
                     ? 'border-primary-500 bg-info-50 dark:bg-info-900/40 shadow-md'
-                    : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
+                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
                 ]"
               >
                 <div class="flex flex-col space-y-2">
@@ -328,7 +328,7 @@
                   'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                   selectedProfile === 'medium_scale'
                     ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
-                    : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
+                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
                 ]"
               >
                 <div class="flex flex-col space-y-2">
@@ -397,7 +397,7 @@
                   'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                   selectedProfile === 'large_scale'
                     ? 'border-secondary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
-                    : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
+                    : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
                 ]"
               >
                 <div class="flex flex-col space-y-2">

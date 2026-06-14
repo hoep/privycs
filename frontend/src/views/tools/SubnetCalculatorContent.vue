@@ -179,7 +179,7 @@
                     'inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono transition-colors',
                     selectedDefinedNetworks.includes(net.network_cidr)
                       ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-200 ring-1 ring-primary-500/30'
-                      : 'bg-surface text-text-secondary ring-1 ring-border hover:ring-primary-400 hover:text-text'
+                      : 'bg-surface text-text-secondary ring-1 ring-border hover:ring-[rgba(0,205,171,0.35)] hover:text-text'
                   ]"
                   :title="net.network_name + ' — click to ' + (selectedDefinedNetworks.includes(net.network_cidr) ? 'remove' : 'add as exclusion')"
                 >

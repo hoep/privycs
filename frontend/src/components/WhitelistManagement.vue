@@ -160,7 +160,7 @@
                 <AppTooltip text="Edit entry">
                 <button
                   @click="openEditModal(entry)"
-                  class="inline-flex items-center p-2 text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors mr-2"
+                  class="inline-flex items-center p-2 text-primary-600 hover:text-[var(--teal)] dark:text-primary-400 hover:text-[var(--teal)] hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-lg transition-colors mr-2"
                  
                 >
                   <PencilIcon class="h-4 w-4" />

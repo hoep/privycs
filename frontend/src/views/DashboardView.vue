@@ -93,9 +93,21 @@
             <span class="dx-pc cursor-pointer" @click="router.push('/vpn/openvpn/interfaces')"><span class="pm"><ProtocolLogo protocol="openvpn" size="sm" /></span><b>{{ vpnBreakdown.openvpn }}</b></span>
             <span class="dx-pc cursor-pointer" @click="router.push('/vpn/ipsec/interfaces')"><span class="pm"><ProtocolLogo protocol="ipsec" size="sm" /></span><b>{{ vpnBreakdown.ipsec }}</b></span>
           </div>
-          <div class="sub" style="margin-top:12px;display:flex;justify-content:space-between;gap:12px">
-            <span class="cursor-pointer" @click="router.push('/vpn/wireguard/peers/clients')">peers <b>{{ (vpnProviderStats?.users || 0) + (openvpnProviderStats?.clients || 0) }}/{{ (vpnProviderStats?.totalUsers || 0) + (openvpnProviderStats?.totalClients || 0) }}</b></span>
-            <span class="cursor-pointer" @click="router.push('/vpn/wireguard/peers/exitpoints')">exits <b>{{ (vpnProviderStats?.connected || 0) + (openvpnProviderStats?.connected || 0) + (ipsecProviderStats?.connected || 0) }}/{{ (vpnProviderStats?.total || 0) + (openvpnProviderStats?.total || 0) + (ipsecProviderStats?.total || 0) }}</b></span>
+          <div class="sub" style="margin-top:12px;display:flex;flex-direction:column;gap:7px">
+            <!-- Peers per protocol: WireGuard users / OpenVPN clients / IPSec connections (connected/total) -->
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-4);min-width:30px">peers</span>
+              <span class="dx-pc cursor-pointer" title="WireGuard peers (connected / total)" @click="router.push('/vpn/wireguard/peers/clients')"><span class="pm"><ProtocolLogo protocol="wireguard" size="sm" /></span><b>{{ vpnProviderStats?.users || 0 }}/{{ vpnProviderStats?.totalUsers || 0 }}</b></span>
+              <span class="dx-pc cursor-pointer" title="OpenVPN clients (connected / total)" @click="router.push('/vpn/openvpn/clients')"><span class="pm"><ProtocolLogo protocol="openvpn" size="sm" /></span><b>{{ openvpnProviderStats?.clients || 0 }}/{{ openvpnProviderStats?.totalClients || 0 }}</b></span>
+              <span class="dx-pc cursor-pointer" title="IPSec connections (connected / total)" @click="router.push('/vpn/ipsec/clients')"><span class="pm"><ProtocolLogo protocol="ipsec" size="sm" /></span><b>{{ ipsecProviderStats?.connections || 0 }}/{{ ipsecProviderStats?.totalConnections || 0 }}</b></span>
+            </div>
+            <!-- Exit points per protocol: connected-and-healthy / total -->
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-4);min-width:30px">exits</span>
+              <span class="dx-pc cursor-pointer" title="WireGuard exit points (connected &amp; healthy / total)" @click="router.push('/vpn/unified/exits')"><span class="pm"><ProtocolLogo protocol="wireguard" size="sm" /></span><b>{{ vpnProviderStats?.healthy || 0 }}/{{ vpnProviderStats?.total || 0 }}</b></span>
+              <span class="dx-pc cursor-pointer" title="OpenVPN exit points (connected &amp; healthy / total)" @click="router.push('/vpn/unified/exits')"><span class="pm"><ProtocolLogo protocol="openvpn" size="sm" /></span><b>{{ openvpnProviderStats?.healthy || 0 }}/{{ openvpnProviderStats?.total || 0 }}</b></span>
+              <span class="dx-pc cursor-pointer" title="IPSec exit points (connected &amp; healthy / total)" @click="router.push('/vpn/unified/exits')"><span class="pm"><ProtocolLogo protocol="ipsec" size="sm" /></span><b>{{ ipsecProviderStats?.healthy || 0 }}/{{ ipsecProviderStats?.total || 0 }}</b></span>
+            </div>
           </div>
         </div>
 

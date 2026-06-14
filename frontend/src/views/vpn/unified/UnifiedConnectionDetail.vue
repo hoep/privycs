@@ -208,7 +208,7 @@ watch([protocol, connectionId], () => {
                 </span>
                 <button
                   @click="viewInterface"
-                  class="text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300"
+                  class="text-sm text-primary-600 dark:text-primary-400 hover:text-[var(--teal)] hover:text-[var(--teal)]"
                 >
                   {{ connection.interface_name }}
                 </button>

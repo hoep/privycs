@@ -57,7 +57,7 @@
             Rotation Frequency
           </label>
           <Menu as="div" class="relative">
-            <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border hover:ring-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all">
+            <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border hover:ring-[rgba(0,205,171,0.35)] focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all">
               <span class="flex items-center">
                 <CalendarDaysIcon class="h-5 w-5 flex-shrink-0 text-text-secondary mr-2" />
                 <span class="block truncate capitalize">{{ config.frequency }}</span>
@@ -205,7 +205,7 @@
           </div>
           <button
             @click="addPath"
-            class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 rounded-lg transition-colors"
+            class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-lg transition-colors"
           >
             <PlusIcon class="h-4 w-4 mr-1" />
             Add Path

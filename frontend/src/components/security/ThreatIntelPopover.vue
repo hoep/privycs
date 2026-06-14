@@ -6,7 +6,7 @@
       @click="handleClickWithPosition"
     >
       <!-- IP Address Display -->
-      <span class="font-mono text-sm text-text hover:text-primary-600 dark:hover:text-primary-400 cursor-pointer">
+      <span class="font-mono text-sm text-text hover:text-[var(--teal)] hover:text-[var(--teal)] cursor-pointer">
         {{ ip }}
       </span>
 

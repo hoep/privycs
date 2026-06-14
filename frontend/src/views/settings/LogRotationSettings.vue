@@ -99,12 +99,11 @@
               Retention (number of old log files to keep)
             </label>
             <div class="flex items-center space-x-3">
-              <input
-                v-model.number="form.retention_days"
-                type="number"
-                min="1"
-                max="365"
-                class="w-24 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+              <NumberInput
+                v-model="form.retention_days"
+                :min="1"
+                :max="365"
+                class="w-24"
               />
               <span class="text-sm text-text-secondary">rotated files</span>
             </div>
@@ -119,12 +118,11 @@
               Maximum File Size (before forced rotation)
             </label>
             <div class="flex items-center space-x-3">
-              <input
-                v-model.number="form.max_size_mb"
-                type="number"
-                min="1"
-                max="10240"
-                class="w-24 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+              <NumberInput
+                v-model="form.max_size_mb"
+                :min="1"
+                :max="10240"
+                class="w-24"
               />
               <span class="text-sm text-text-secondary">MB</span>
             </div>
@@ -176,6 +174,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import {
   ArrowPathIcon,
   CheckIcon,

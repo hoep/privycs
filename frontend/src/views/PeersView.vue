@@ -1118,7 +1118,7 @@
             <div v-if="historyFilters.eventType" class="flex items-center gap-2">
               <span class="inline-flex items-center gap-x-1.5 rounded-full px-3 py-1.5 text-sm font-medium bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300">
                 <span>Filtered: {{ historyEventTypeLabels[historyFilters.eventType] }}</span>
-                <button @click="filterByEventType(historyFilters.eventType)" class="hover:text-primary-900 dark:hover:text-primary-100">
+                <button @click="filterByEventType(historyFilters.eventType)" class="hover:text-[var(--teal)] hover:text-[var(--teal)]">
                   <XMarkIcon class="h-4 w-4" />
                 </button>
               </span>
@@ -1230,7 +1230,7 @@
             <AppTooltip text="Clients rerouted to different exit (when old exit became unhealthy)">
             <button
               @click="filterByEventType('client_reroute')"
-              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-info-300 dark:hover:border-primary-600 cursor-pointer group"
+              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-info-300 hover:border-[var(--line-teal)] cursor-pointer group"
               :class="{ 'ring-2 ring-primary-500 border-primary-500': historyFilters.eventType === 'client_reroute' }"
              
             >
@@ -1859,7 +1859,7 @@
                     :class="[
                       formData.tunnel_type === 'full'
                         ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
-                        : 'border-border hover:border-primary-300 dark:hover:border-primary-600 text-text-secondary',
+                        : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] text-text-secondary',
                       'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
                     ]"
                   >
@@ -1879,7 +1879,7 @@
                     :class="[
                       formData.tunnel_type === 'split'
                         ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
-                        : 'border-border hover:border-primary-300 dark:hover:border-primary-600 text-text-secondary',
+                        : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] text-text-secondary',
                       'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
                     ]"
                   >

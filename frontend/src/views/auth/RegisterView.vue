@@ -286,9 +286,9 @@
         <div>
           <AppCheckbox v-model="form.terms">
             I agree to the
-            <a href="#" class="text-primary-600 hover:text-primary-500">Terms of Service</a>
+            <a href="#" class="text-primary-600 hover:text-[var(--teal)]">Terms of Service</a>
             and
-            <a href="#" class="text-primary-600 hover:text-primary-500">Privacy Policy</a>
+            <a href="#" class="text-primary-600 hover:text-[var(--teal)]">Privacy Policy</a>
           </AppCheckbox>
         </div>
 
@@ -313,7 +313,7 @@
             Already have an account?
             <router-link
               to="/login"
-              class="font-medium text-primary-600 hover:text-primary-500"
+              class="font-medium text-primary-600 hover:text-[var(--teal)]"
             >
               Sign in
             </router-link>

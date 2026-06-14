@@ -177,11 +177,11 @@
                       </div>
                       <div class="nf">
                         <label class="flabel">Local IKE Port</label>
-                        <input v-model.number="formData.local_port" type="number" class="inp mono" placeholder="500" />
+                        <NumberInput v-model="formData.local_port" input-class="mono" placeholder="500" />
                       </div>
                       <div class="nf">
                         <label class="flabel">Remote IKE Port</label>
-                        <input v-model.number="formData.remote_port" type="number" class="inp mono" placeholder="500" />
+                        <NumberInput v-model="formData.remote_port" input-class="mono" placeholder="500" />
                       </div>
                       <div class="nf" style="margin:0">
                         <label class="flabel">Local Traffic Selector</label>
@@ -393,6 +393,7 @@ import {
   ChevronRightIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { createIPSecInterface, getIPSecCAs, getIPSecCertificates, issueIPSecCertificate } from '@/services/ipsecApi'
 import { getProviderInterfaces } from '@/services/overlayApi'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'

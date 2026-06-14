@@ -60,7 +60,7 @@
           <!-- Settings Link -->
           <router-link
             to="/settings/threat-intel"
-            class="inline-flex items-center text-xs text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300"
+            class="inline-flex items-center text-xs text-primary-600 dark:text-primary-400 hover:text-[var(--teal)] hover:text-[var(--teal)]"
           >
             <Cog6ToothIcon class="h-4 w-4" />
           </router-link>

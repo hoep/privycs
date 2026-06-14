@@ -193,11 +193,9 @@
                   Local IKE Port
                   <HelpTooltip :text="helpTexts.localPort" />
                 </label>
-                <input
-                  v-model.number="formData.local_port"
-                  type="number"
+                <NumberInput
+                  v-model="formData.local_port"
                   placeholder="500"
-                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
                 />
               </div>
               <div>
@@ -205,11 +203,9 @@
                   Remote IKE Port
                   <HelpTooltip :text="helpTexts.remotePort" />
                 </label>
-                <input
-                  v-model.number="formData.remote_port"
-                  type="number"
+                <NumberInput
+                  v-model="formData.remote_port"
                   placeholder="500"
-                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
                 />
               </div>
             </div>
@@ -698,6 +694,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import {

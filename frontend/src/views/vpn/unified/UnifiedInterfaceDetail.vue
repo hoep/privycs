@@ -491,7 +491,7 @@ watch([protocol, interfaceId], () => {
                 <td class="px-6 py-4 whitespace-nowrap text-right">
                   <button
                     @click="viewConnection(conn)"
-                    class="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 text-sm font-medium"
+                    class="text-primary-600 dark:text-primary-400 hover:text-[var(--teal)] hover:text-[var(--teal)] text-sm font-medium"
                   >
                     View
                   </button>

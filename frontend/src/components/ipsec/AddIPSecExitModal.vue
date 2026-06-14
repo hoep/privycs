@@ -174,13 +174,12 @@
                       <label class="block text-sm font-medium text-text">
                         Server Port
                       </label>
-                      <input
-                        v-model.number="form.server_port"
-                        type="number"
-                        min="1"
-                        max="65535"
-                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
+                      <NumberInput
+                        v-model="form.server_port"
+                        :min="1"
+                        :max="65535"
                         placeholder="500"
+                        class="mt-1"
                       />
                     </div>
                   </div>
@@ -217,12 +216,11 @@
                     <label class="block text-sm font-medium text-text">
                       Weight
                     </label>
-                    <input
-                      v-model.number="form.weight"
-                      type="number"
-                      min="0"
-                      max="1000"
-                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
+                    <NumberInput
+                      v-model="form.weight"
+                      :min="0"
+                      :max="1000"
+                      class="mt-1"
                     />
                     <p class="mt-1 text-xs text-text-tertiary">Higher weight = more traffic (0-1000)</p>
                   </div>
@@ -258,6 +256,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { XMarkIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import { getIPSecOverlayProviders, createIPSecOverlayExit, getIPSecInterfaces } from '@/services/ipsecApi'
 

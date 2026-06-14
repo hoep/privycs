@@ -75,13 +75,11 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-text mb-1">Port *</label>
-              <input
-                v-model.number="form.port"
-                type="number"
-                min="1"
-                max="65535"
-                required
-                class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm sm:leading-6 font-mono"
+              <NumberInput
+                v-model="form.port"
+                :min="1"
+                :max="65535"
+                input-class="font-mono"
               />
             </div>
           </div>
@@ -227,7 +225,7 @@
               v-if="service?.health_check_type !== 'none'"
               @click="triggerHealthCheck"
               :disabled="checking"
-              class="px-3 py-1.5 text-sm font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors disabled:opacity-50"
+              class="px-3 py-1.5 text-sm font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 rounded-lg hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors disabled:opacity-50"
             >
               {{ checking ? 'Checking...' : 'Check Now' }}
             </button>
@@ -276,6 +274,7 @@ import { ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/20/solid'
 import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },

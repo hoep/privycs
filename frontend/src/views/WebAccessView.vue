@@ -201,7 +201,7 @@
                         <span :class="getHealthDotClass(resource.health_status)" class="relative inline-flex w-2.5 h-2.5 rounded-full"></span>
                       </span>
                       <div class="ml-3 cursor-pointer" @click="openEditDialog(resource)">
-                        <div class="text-sm font-medium text-text hover:text-primary-600 dark:hover:text-primary-400 transition-colors">{{ resource.name }}</div>
+                        <div class="text-sm font-medium text-text hover:text-[var(--teal)] hover:text-[var(--teal)] transition-colors">{{ resource.name }}</div>
                         <div v-if="resource.description" class="text-xs text-text-secondary mt-0.5">{{ resource.description }}</div>
                       </div>
                     </div>
@@ -210,7 +210,7 @@
                     <a
                       :href="`https://${resource.subdomain}.${resource.base_domain}`"
                       target="_blank"
-                      class="text-sm text-primary-600 hover:text-primary-700 dark:text-primary-400 font-medium"
+                      class="text-sm text-primary-600 hover:text-[var(--teal)] dark:text-primary-400 font-medium"
                     >
                       {{ resource.subdomain }}.{{ resource.base_domain }}
                     </a>
@@ -225,7 +225,7 @@
                   <td class="px-6 py-4 whitespace-nowrap text-right">
                     <div class="flex items-center justify-end space-x-1">
                       <AppTooltip text="Edit">
-                      <button @click="openEditDialog(resource)" class="p-1.5 rounded-md text-primary-600 hover:text-primary-700 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors">
+                      <button @click="openEditDialog(resource)" class="p-1.5 rounded-md text-primary-600 hover:text-[var(--teal)] hover:bg-[rgba(0,205,171,0.08)] dark:text-primary-400 hover:bg-[rgba(0,205,171,0.12)] transition-colors">
                         <PencilIcon class="h-4 w-4" />
                       </button>
                       </AppTooltip>

@@ -494,12 +494,10 @@
                         Persistent Keepalive <span class="text-xs text-text-tertiary">(seconds)</span>
                       </label>
                       <div class="mt-1">
-                        <input
-                          v-model.number="formData.persistent_keepalive"
-                          type="number"
-                          min="0"
-                          max="65535"
-                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        <NumberInput
+                          v-model="formData.persistent_keepalive"
+                          :min="0"
+                          :max="65535"
                           placeholder="25"
                         />
                       </div>
@@ -663,6 +661,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon, ShieldCheckIcon, ExclamationTriangleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'

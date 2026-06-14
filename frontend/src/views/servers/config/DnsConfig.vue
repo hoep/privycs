@@ -110,7 +110,7 @@
               class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors"
               :class="isTesting
                 ? 'border-border text-text-tertiary cursor-not-allowed'
-                : 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20'"
+                : 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)]'"
             >
               <div v-if="isTesting" class="animate-spin rounded-full h-4 w-4 border-2 border-primary-500 border-t-transparent mr-1.5"></div>
               <SignalIcon v-else class="h-4 w-4 mr-1.5" />

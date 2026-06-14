@@ -241,14 +241,11 @@
                       <label for="keepalive-value" class="block text-sm font-medium text-text text-left mb-1">
                         Keep-Alive Interval (seconds)
                       </label>
-                      <input
-                        id="keepalive-value"
-                        v-model.number="keepAliveValue"
-                        type="number"
-                        min="0"
-                        max="65535"
+                      <NumberInput
+                        v-model="keepAliveValue"
+                        :min="0"
+                        :max="65535"
                         placeholder="25"
-                        class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                       />
                       <p class="mt-1 text-xs text-text-tertiary text-left">
                         Set to 0 to disable. Recommended: 25 seconds for NAT traversal.
@@ -357,6 +354,7 @@ import {
   XCircleIcon
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { buildApiUrl } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import { useMassDeleteStore } from '@/stores/massDelete'

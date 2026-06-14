@@ -29,7 +29,7 @@
             <div class="flex items-center gap-3">
               <DevicePhoneMobileIcon class="w-8 h-8 text-primary-600" />
               <div>
-                <p class="font-semibold text-text group-hover:text-primary-600">My Devices</p>
+                <p class="font-semibold text-text group-hover:text-[var(--teal)]">My Devices</p>
                 <p class="text-sm text-text-tertiary">View and manage your VPN connections</p>
               </div>
             </div>
@@ -38,7 +38,7 @@
             <div class="flex items-center gap-3">
               <ShieldCheckIcon class="w-8 h-8 text-primary-600" />
               <div>
-                <p class="font-semibold text-text group-hover:text-primary-600">Security</p>
+                <p class="font-semibold text-text group-hover:text-[var(--teal)]">Security</p>
                 <p class="text-sm text-text-tertiary">Password, passkeys, and sessions</p>
               </div>
             </div>

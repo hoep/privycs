@@ -149,7 +149,7 @@
                     <button
                       @click="handleGenerateCert(domain)"
                       :disabled="generatingCert === domain.id"
-                      class="p-1.5 rounded-md text-primary-600 hover:text-primary-700 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors disabled:opacity-50"
+                      class="p-1.5 rounded-md text-primary-600 hover:text-[var(--teal)] hover:bg-[rgba(0,205,171,0.08)] dark:text-primary-400 hover:bg-[rgba(0,205,171,0.12)] transition-colors disabled:opacity-50"
                       :title="generatingCert === domain.id ? 'Generating...' : 'Generate Certificate'"
                     >
                       <ArrowPathIcon v-if="generatingCert === domain.id" class="h-4 w-4 animate-spin" />

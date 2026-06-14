@@ -54,11 +54,11 @@
             <button
               @click="() => { handleLogout(); close(); }"
               :class="[
-                active ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300' : 'text-primary-600 dark:text-primary-400',
+                active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-primary-600 dark:text-primary-400',
                 'flex items-center w-full px-4 py-2 text-sm text-left'
               ]"
             >
-              <ArrowLeftOnRectangleIcon :class="[active ? 'text-primary-700 dark:text-primary-300' : 'text-primary-600 dark:text-primary-400', 'mr-3 h-4 w-4']" />
+              <ArrowLeftOnRectangleIcon :class="[active ? 'text-[var(--teal)]' : 'text-primary-600 dark:text-primary-400', 'mr-3 h-4 w-4']" />
               Sign out
             </button>
           </MenuItem>

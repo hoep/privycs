@@ -18,7 +18,7 @@
               <div class="py-1.5">
                 <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
                   <button @click="selectedAgent = agent.id; loadInterfaces()"
-                    :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', selectedAgent === agent.id ? 'font-semibold' : '', 'flex items-center px-4 py-3 text-sm w-full text-left text-text']">
+                    :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', selectedAgent === agent.id ? 'font-semibold' : '', 'flex items-center px-4 py-3 text-sm w-full text-left text-text']">
                     <ServerIcon class="mr-3 size-5 text-primary-600 dark:text-primary-400" />
                     {{ agent.id }}
                     <CheckIcon v-if="selectedAgent === agent.id" class="ml-auto size-4 text-primary-600" />
@@ -38,8 +38,8 @@
 
         <!-- Quick Actions -->
         <div class="flex gap-3 mb-3">
-          <button @click="selectAll" class="text-xs text-primary-600 hover:text-primary-700 font-medium">Select All</button>
-          <button @click="selectConnected" class="text-xs text-primary-600 hover:text-primary-700 font-medium">Connected Only</button>
+          <button @click="selectAll" class="text-xs text-primary-600 hover:text-[var(--teal)] font-medium">Select All</button>
+          <button @click="selectConnected" class="text-xs text-primary-600 hover:text-[var(--teal)] font-medium">Connected Only</button>
           <button @click="selectedTargets = []" class="text-xs text-text-tertiary hover:text-text-secondary font-medium">Clear</button>
         </div>
 

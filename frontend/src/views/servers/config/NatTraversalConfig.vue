@@ -32,7 +32,7 @@
     <!-- Error State -->
     <div v-else-if="loadError" class="bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 rounded-lg p-4">
       <p class="text-sm text-error-700 dark:text-error-300">{{ loadError }}</p>
-      <button @click="loadData" class="mt-2 text-sm font-medium text-primary-600 hover:text-primary-700">Retry</button>
+      <button @click="loadData" class="mt-2 text-sm font-medium text-primary-600 hover:text-[var(--teal)]">Retry</button>
     </div>
 
     <!-- Content -->
@@ -93,12 +93,13 @@
                           </div>
                           <div class="flex items-center gap-2">
                             <label class="text-[10px] text-text-tertiary">TCP:</label>
-                            <input
-                              type="number"
-                              v-model.number="newTunnelPorts[iface.id]"
-                              min="1"
-                              max="65535"
-                              class="w-20 px-2 py-1 text-xs font-mono bg-surface border border-border rounded text-text focus:ring-1 focus:ring-primary-500 focus:border-primary-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            <NumberInput
+                              v-model="newTunnelPorts[iface.id]"
+                              :min="1"
+                              :max="65535"
+                              size="sm"
+                              class="w-24"
+                              input-class="font-mono"
                               @click.stop
                               @keydown.stop
                             />
@@ -171,15 +172,14 @@
               <div class="flex items-center gap-3">
                 <div class="flex items-center gap-2">
                   <label class="text-xs text-text-tertiary">TCP Port</label>
-                  <input
-                    type="number"
-                    :value="editPorts[tunnel.id] ?? tunnel.tcp_port"
-                    @input="editPorts[tunnel.id] = parseInt($event.target.value)"
-                    @blur="savePort(tunnel)"
-                    @keydown.enter="$event.target.blur()"
-                    min="1"
-                    max="65535"
-                    class="w-24 px-2.5 py-1.5 text-sm font-mono bg-surface border border-border rounded-lg text-text text-center focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  <NumberInput
+                    :model-value="editPorts[tunnel.id] ?? tunnel.tcp_port"
+                    @update:model-value="editPorts[tunnel.id] = $event"
+                    @change="savePort(tunnel)"
+                    :min="1"
+                    :max="65535"
+                    class="w-28"
+                    input-class="font-mono text-center"
                   />
                 </div>
 
@@ -251,6 +251,7 @@ import { useToast } from '@/composables/useToast'
 import { getTCPTunnels, createTCPTunnel, updateTCPTunnel, deleteTCPTunnel } from '@/services/natTraversalApi'
 import { getInterfaces } from '@/services/interfacesApi'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const props = defineProps({
   serverId: {

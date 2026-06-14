@@ -143,7 +143,7 @@
                     v-for="action in alert.actions"
                     :key="action.action"
                     @click="handleAlertAction(action, alert)"
-                    class="text-xs px-2 py-1 bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300 rounded hover:bg-primary-100 dark:hover:bg-primary-900/30"
+                    class="text-xs px-2 py-1 bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300 rounded hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)]"
                   >
                     {{ action.label }}
                   </button>

@@ -88,7 +88,7 @@
                           <button
                             @click="targetInterfaceId = iface.id"
                             class="w-full text-left relative select-none py-2.5 pl-10 pr-4 transition-colors"
-                            :class="active ? 'bg-primary-50 dark:bg-primary-900/20 text-text' : 'text-text'"
+                            :class="active ? 'bg-[rgba(0,205,171,0.12)] text-text' : 'text-text'"
                           >
                             <div class="flex items-center gap-2">
                               <span class="w-2 h-2 rounded-full bg-success-500 flex-shrink-0" />

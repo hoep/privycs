@@ -1264,7 +1264,7 @@
                             :value="option.value"
                             as="template"
                           >
-                            <li :class="[active ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-900 dark:text-primary-100' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                            <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                               <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ option.name }}</span>
                               <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600 dark:text-primary-400">
                                 <CheckIcon class="h-5 w-5" aria-hidden="true" />
@@ -1416,8 +1416,7 @@
                   />
                   <div>
                     <label class="block text-sm font-medium text-text-secondary mb-1">Expires in (days)</label>
-                    <input v-model.number="newKeyExpiry" type="number" min="1" max="365"
-                      class="w-32 rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+                    <NumberInput v-model="newKeyExpiry" :min="1" :max="365" class="w-32" />
                   </div>
                 </div>
                 <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
@@ -1928,6 +1927,7 @@ import TimezoneModal from '@/components/ui/TimezoneModal.vue'
 import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
 import AppColorPicker from '@/components/ui/AppColorPicker.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import PasskeyManager from '@/components/auth/PasskeyManager.vue'
 import NotificationThresholds from '@/components/settings/NotificationThresholds.vue'
 import ChartThemeSelector from '@/components/analytics/ChartThemeSelector.vue'

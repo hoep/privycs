@@ -39,7 +39,7 @@
       <div class="text-center">
         <router-link
           to="/login"
-          class="text-sm text-primary-600 hover:text-primary-500 font-medium"
+          class="text-sm text-primary-600 hover:text-[var(--teal)] font-medium"
         >
           ← Back to login
         </router-link>

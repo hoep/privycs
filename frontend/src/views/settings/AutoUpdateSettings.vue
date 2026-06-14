@@ -115,10 +115,11 @@
           <label class="block text-sm font-medium text-text mb-2">
             Canary timeout (seconds)
           </label>
-          <input
-            v-model.number="form.canary_timeout_seconds"
-            type="number" min="10" max="600"
-            class="w-32 px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
+          <NumberInput
+            v-model="form.canary_timeout_seconds"
+            :min="10"
+            :max="600"
+            class="w-32"
           />
           <p class="text-xs text-text-tertiary mt-1">
             How long to wait for the canary's <code class="px-1 bg-surface-tertiary rounded">state=installed</code> before declaring it failed. Default 90.
@@ -129,10 +130,11 @@
           <label class="block text-sm font-medium text-text mb-2">
             Stagger between pushes (seconds)
           </label>
-          <input
-            v-model.number="form.stagger_seconds"
-            type="number" min="0" max="600"
-            class="w-32 px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
+          <NumberInput
+            v-model="form.stagger_seconds"
+            :min="0"
+            :max="600"
+            class="w-32"
           />
           <p class="text-xs text-text-tertiary mt-1">
             Delay between successive pushes. 0 = parallel. 30 s is a sensible default (each agent downloads ~19 MB).
@@ -143,10 +145,12 @@
           <label class="block text-sm font-medium text-text mb-2">
             Interview interval (seconds)
           </label>
-          <input
-            v-model.number="form.interval_seconds"
-            type="number" min="60" max="3600" step="30"
-            class="w-32 px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
+          <NumberInput
+            v-model="form.interval_seconds"
+            :min="60"
+            :max="3600"
+            :step="30"
+            class="w-32"
           />
           <p class="text-xs text-text-tertiary mt-1">
             How often the gateway re-interviews every connected agent and pushes to those still behind. Catches late-connecting remote agents. Range 60..3600 (1 min .. 1 h). Default 300 (5 min).
@@ -230,6 +234,7 @@ import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import {
   ArrowPathIcon, CheckIcon, PlayIcon, ExclamationTriangleIcon, ShieldCheckIcon
 } from '@heroicons/vue/24/outline'

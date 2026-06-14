@@ -23,7 +23,7 @@
               <pre class="bg-surface-tertiary border border-border rounded-lg p-4 text-sm text-text font-mono overflow-x-auto whitespace-pre-wrap break-all">{{ installCommand }}</pre>
               <button
                 @click="copyToClipboard(installCommand)"
-                class="absolute top-2 right-2 px-3 py-1 text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 rounded-md hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors"
+                class="absolute top-2 right-2 px-3 py-1 text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 rounded-md hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors"
               >
                 {{ copied ? 'Copied' : 'Copy' }}
               </button>

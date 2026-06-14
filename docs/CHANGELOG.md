@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.124 (2026-06-14) -- Current Release
+## v0.9.3.126 (2026-06-14) -- Current Release
+
+### Console design consistency: number steppers, hovers and dropdowns
+
+- **Number inputs unified on the console stepper** -- the global rule that
+  suppressed native number-spinner chrome had left some fields as plain inputs
+  (no increment control). All bare `<input type="number">` were replaced with
+  the `NumberInput` component (restyled to the console design: rounded-10px,
+  surface-2, teal focus, teal up/down chevron buttons), so every numeric field
+  keeps its up/down control in the right style. Fields that already had a custom
+  stepper were left as-is.
+- **Hovers and dropdown menus normalised** -- across 61 files the hover/active
+  states that used the Tailwind `primary` scale (`hover:bg-primary-50/100`,
+  `hover:text/border/ring-primary-*`, and dropdown `active ? 'bg-primary-50
+  text-primary-700'`) were converted to the console tokens (translucent
+  `rgba(0,205,171,…)` backgrounds, `var(--teal)` text, `var(--line-teal)`
+  borders). Solid teal button hovers (`bg-primary-600 hover:bg-primary-700`) and
+  neutral surface row-hovers were deliberately preserved.
+
+### Dashboard VPN Tunnels card
+
+- The "VPN Tunnels" card (top-left) now breaks the **peers** and **exits**
+  figures down **per protocol** with small protocol icons (matching the
+  interfaces breakdown in the same card): WireGuard / OpenVPN / IPSec, each as
+  connected-and-healthy / total, instead of a single summed `exits N/M`.
+
+---
+
+## v0.9.3.124 (2026-06-14)
 
 ### Edit dialogs on the console design + native "system" controls eliminated
 

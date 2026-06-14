@@ -259,7 +259,7 @@
                         'p-3 rounded-lg border cursor-pointer transition-all',
                         isExitSelected(exit)
                           ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-border hover:border-primary-300 hover:bg-surface-secondary'
+                          : 'border-border hover:border-[var(--line-teal)] hover:bg-surface-secondary'
                       ]"
                     >
                       <div class="flex items-center justify-between">

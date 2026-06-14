@@ -73,7 +73,7 @@
             v-for="iface in interfaces"
             :key="iface.id"
             :to="{ name: 'settings-routing-interfaces', params: { interfaceId: iface.id } }"
-            class="relative rounded-lg border border-border bg-surface px-6 py-5 shadow-sm hover:border-primary-500 dark:hover:border-primary-400 hover:shadow-md transition-all duration-200"
+            class="relative rounded-lg border border-border bg-surface px-6 py-5 shadow-sm hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] hover:shadow-md transition-all duration-200"
           >
             <div class="flex items-center space-x-3">
               <div class="flex-shrink-0">

@@ -17,7 +17,7 @@
           <input :value="token" readonly
             class="flex-1 font-mono text-xs bg-transparent text-text border-0 focus:ring-0 p-0 truncate" />
           <button @click="copyToken"
-            class="px-3 py-1.5 text-xs font-medium text-primary-600 border border-primary-300 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/20 flex-shrink-0">
+            class="px-3 py-1.5 text-xs font-medium text-primary-600 border border-primary-300 rounded-lg hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] flex-shrink-0">
             {{ copied ? 'Copied' : 'Copy' }}
           </button>
         </div>

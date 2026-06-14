@@ -58,7 +58,7 @@
                         <div class="py-1">
                           <MenuItem v-for="iface in availableInterfaces" :key="iface.name" v-slot="{ active }">
                             <button @click="selectInterface(iface)" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'group flex items-center px-4 py-2 text-sm w-full text-left']">
-                              <component :is="iface.icon === 'GlobeAltIcon' ? GlobeAltIcon : ServerIcon" :class="[active ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                              <component :is="iface.icon === 'GlobeAltIcon' ? GlobeAltIcon : ServerIcon" :class="[active ? 'text-[var(--teal)]' : 'text-text-secondary', 'mr-3 h-5 w-5']" aria-hidden="true" />
                               <div class="flex-1">
                                 <div class="font-medium">{{ iface.label }}</div>
                                 <div class="text-xs text-text-secondary">{{ iface.description }}</div>

@@ -126,14 +126,14 @@
                       </div>
                       <div class="nf">
                         <label class="flabel">Listen Port</label>
-                        <input
-                          v-model.number="formData.listen_port"
-                          type="number"
-                          min="1"
-                          max="65535"
+                        <NumberInput
+                          v-model="formData.listen_port"
+                          :min="1"
+                          :max="65535"
                           placeholder="500"
-                          @blur="checkPortConflict"
-                          :class="['inp mono', portError ? 'bad' : '']"
+                          :error="!!portError"
+                          input-class="mono"
+                          @change="checkPortConflict"
                         />
                         <div v-if="portError" class="fhint err-text">{{ portError }}</div>
                       </div>
@@ -347,6 +347,7 @@ import {
   ChevronRightIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { updateIPSecInterface } from '@/services/ipsecApi'
 import { useToast } from '@/composables/useToast'
 import { cidrOverlap } from '@/composables/useInterfaceValidation.js'

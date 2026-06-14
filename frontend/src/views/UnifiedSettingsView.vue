@@ -1156,7 +1156,7 @@
                     <button
                       type="button"
                       @click="removeScope(index)"
-                      class="flex-shrink-0 ml-1.5 h-4 w-4 rounded-full inline-flex items-center justify-center text-primary-400 hover:bg-primary-200 hover:text-primary-500 focus:outline-none focus:bg-primary-500 focus:text-white"
+                      class="flex-shrink-0 ml-1.5 h-4 w-4 rounded-full inline-flex items-center justify-center text-primary-400 hover:bg-primary-200 hover:text-[var(--teal)] focus:outline-none focus:bg-primary-500 focus:text-white"
                     >
                       <span class="sr-only">Remove scope</span>
                       <svg class="h-2 w-2" stroke="currentColor" fill="none" viewBox="0 0 8 8">

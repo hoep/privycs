@@ -116,7 +116,7 @@
                           </div>
                           <button
                             @click="navigateToProvider"
-                            class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-50 dark:bg-primary-900/20 px-3 py-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors"
+                            class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-50 dark:bg-primary-900/20 px-3 py-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors"
                           >
                             <ArrowTopRightOnSquareIcon class="h-4 w-4" />
                             View Provider

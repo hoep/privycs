@@ -145,14 +145,14 @@
           <button
             v-if="selectedMethod === 'totp' && availableMethods.includes('backup-code')"
             @click="selectedMethod = 'backup-code'"
-            class="text-sm text-primary-600 hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
+            class="text-sm text-primary-600 hover:text-[var(--teal)] dark:text-primary-400 hover:text-[var(--teal)]"
           >
             Use a backup code instead
           </button>
           <button
             v-else-if="selectedMethod === 'backup-code' && availableMethods.includes('totp')"
             @click="selectedMethod = 'totp'"
-            class="text-sm text-primary-600 hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
+            class="text-sm text-primary-600 hover:text-[var(--teal)] dark:text-primary-400 hover:text-[var(--teal)]"
           >
             Use authenticator app instead
           </button>

@@ -711,7 +711,7 @@
                   'p-6 rounded-lg border-2 transition-all text-left',
                   formData.interface_role === 'server'
                     ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-border hover:border-primary-400'
+                    : 'border-border hover:border-[var(--line-teal)]'
                 ]"
               >
                 <div class="flex flex-col items-start space-y-3">
@@ -735,7 +735,7 @@
                   'p-6 rounded-lg border-2 transition-all text-left',
                   formData.interface_role === 'routing'
                     ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-border hover:border-primary-400'
+                    : 'border-border hover:border-[var(--line-teal)]'
                 ]"
               >
                 <div class="flex flex-col items-start space-y-3">
@@ -759,7 +759,7 @@
                   'p-6 rounded-lg border-2 transition-all text-left',
                   formData.interface_role === 'overlay'
                     ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-border hover:border-primary-400'
+                    : 'border-border hover:border-[var(--line-teal)]'
                 ]"
               >
                 <div class="flex flex-col items-start space-y-3">

@@ -170,7 +170,7 @@
                               <button
                                 @click="deletePeer(peer)"
                                 :class="[
-                                  active ? 'bg-primary-50 dark:bg-primary-900/20 text-error-700 dark:text-error-400' : 'text-primary-600 dark:text-primary-400',
+                                  active ? 'bg-[rgba(0,205,171,0.12)] text-error-700 dark:text-error-400' : 'text-primary-600 dark:text-primary-400',
                                   'group flex items-center px-4 py-2 text-sm w-full'
                                 ]"
                               >

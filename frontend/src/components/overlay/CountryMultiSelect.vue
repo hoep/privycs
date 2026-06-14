@@ -32,7 +32,7 @@
           @dragstart="handleDragStart(index)"
           @dragover.prevent
           @drop="handleDrop(index)"
-          class="flex items-center justify-between rounded-lg bg-primary-50 dark:bg-primary-900/20 px-4 py-3 cursor-move hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors border-2 border-transparent hover:border-primary-200 dark:hover:border-primary-800"
+          class="flex items-center justify-between rounded-lg bg-primary-50 dark:bg-primary-900/20 px-4 py-3 cursor-move hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors border-2 border-transparent hover:border-[var(--line-teal)] hover:border-[var(--line-teal)]"
         >
           <div class="flex items-center gap-3">
             <div class="flex items-center gap-2">

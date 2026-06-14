@@ -27,7 +27,7 @@
             <input v-model="telegram.bot_token" type="password" placeholder="123456:ABC-DEF..."
               class="flex-1 rounded-lg border-0 py-2.5 px-3 text-sm text-text ring-1 ring-inset ring-border bg-background focus:ring-2 focus:ring-primary-600 font-mono" />
             <button @click="validateBot" :disabled="!telegram.bot_token || validating"
-              class="px-3 py-2 text-sm font-medium text-primary-600 border border-primary-300 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/20 whitespace-nowrap disabled:opacity-50">
+              class="px-3 py-2 text-sm font-medium text-primary-600 border border-primary-300 rounded-lg hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] whitespace-nowrap disabled:opacity-50">
               {{ validating ? 'Validating...' : 'Validate' }}
             </button>
           </div>

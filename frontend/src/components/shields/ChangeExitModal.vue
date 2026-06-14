@@ -101,7 +101,7 @@
                               : 'border-border',
                           active ? 'ring-2 ring-info-600 dark:ring-info-400' : '',
                           exitPoint.id === connection?.exit_peer_id ? 'ring-2 ring-success-500 dark:ring-success-400' : '',
-                          'relative flex flex-col cursor-pointer rounded-lg border p-2 focus:outline-none transition-colors hover:border-info-400 dark:hover:border-primary-500'
+                          'relative flex flex-col cursor-pointer rounded-lg border p-2 focus:outline-none transition-colors hover:border-info-400 hover:border-[var(--line-teal)]'
                         ]">
                           <!-- Header: Exit Point Name with Status and Current Badge -->
                           <div class="text-center mb-2 flex items-center justify-center gap-1.5">

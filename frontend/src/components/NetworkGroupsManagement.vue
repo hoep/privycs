@@ -56,7 +56,7 @@
                 <AppTooltip text="View members">
                 <button
                   @click="viewGroup(group)"
-                  class="p-1 text-text-tertiary hover:text-primary-600 dark:hover:text-primary-400"
+                  class="p-1 text-text-tertiary hover:text-[var(--teal)] hover:text-[var(--teal)]"
                  
                 >
                   <EyeIcon class="h-4 w-4" />

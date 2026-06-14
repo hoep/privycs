@@ -286,7 +286,7 @@
               <td class="px-6 py-4 text-sm text-text-secondary">{{ report.violations?.length || 0 }}</td>
               <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3 text-right">
                 <button @click="triggerCheck(report.agent_id)"
-                  class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
+                  class="inline-flex items-center text-primary-600 hover:text-[var(--teal)] dark:text-primary-400 hover:text-[var(--teal)] transition-colors"
                   :title="'Trigger manual posture check for ' + report.hostname">
                   <ArrowPathIcon class="h-4 w-4" :class="checkingAgents.has(report.agent_id) && 'animate-spin'" />
                 </button>
@@ -397,7 +397,7 @@
             <div>
               <div class="flex items-center justify-between mb-2">
                 <label class="block text-sm font-medium text-text-secondary">Rules</label>
-                <button @click="addRule" class="text-primary-600 hover:text-primary-800 text-xs font-medium">+ Add Rule</button>
+                <button @click="addRule" class="text-primary-600 hover:text-[var(--teal)] text-xs font-medium">+ Add Rule</button>
               </div>
               <div v-for="(rule, idx) in policyForm.rules" :key="idx" class="flex items-start space-x-2 mb-3">
                 <!-- Check Type Dropdown (Users Menu pattern) -->

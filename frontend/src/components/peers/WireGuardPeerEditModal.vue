@@ -386,13 +386,12 @@
                     <div>
                       <label class="block text-[12.5px] font-medium text-[var(--fg-2)] mb-1.5">Persistent Keepalive (seconds)</label>
                       <div class="flex items-center gap-3">
-                        <input
-                          v-model.number="formData.persistent_keepalive"
-                          type="number"
-                          min="0"
-                          max="65535"
-                          class="w-32 rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text placeholder:text-[var(--fg-4)] focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        <NumberInput
+                          v-model="formData.persistent_keepalive"
+                          :min="0"
+                          :max="65535"
                           placeholder="25"
+                          class="w-32"
                         />
                         <button
                           type="button"
@@ -473,6 +472,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import {
   Dialog,
   DialogPanel,

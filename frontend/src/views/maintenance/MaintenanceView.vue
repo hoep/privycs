@@ -919,7 +919,7 @@
                           <button
                             @click="runQuickVacuum(table.full_table_name)"
                             :disabled="operationLoading[`vacuum-${table.full_table_name}`]"
-                            class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors disabled:opacity-50"
+                            class="inline-flex items-center text-primary-600 hover:text-[var(--teal)] dark:text-primary-400 hover:text-[var(--teal)] transition-colors disabled:opacity-50"
                           >
                             <ArrowPathIcon :class="['h-4 w-4', operationLoading[`vacuum-${table.full_table_name}`] && 'animate-spin']" />
                           </button>

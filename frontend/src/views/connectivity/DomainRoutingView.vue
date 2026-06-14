@@ -388,7 +388,7 @@
                         <td class="px-6 py-4 text-right">
                           <div class="flex items-center justify-end space-x-1">
                             <AppTooltip text="Edit">
-                            <button @click="openEditRuleModal(group)" class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors">
+                            <button @click="openEditRuleModal(group)" class="p-1.5 rounded-md text-primary-600 hover:bg-[rgba(0,205,171,0.08)] dark:text-primary-400 hover:bg-[rgba(0,205,171,0.12)] transition-colors">
                               <PencilIcon class="w-4 h-4" />
                             </button>
                             </AppTooltip>
@@ -576,7 +576,7 @@
                         <td class="px-6 py-4 whitespace-nowrap text-right">
                           <div class="flex items-center justify-end space-x-1">
                             <AppTooltip text="Edit">
-                            <button @click="openEditTemplateModal(tmpl)" class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors">
+                            <button @click="openEditTemplateModal(tmpl)" class="p-1.5 rounded-md text-primary-600 hover:bg-[rgba(0,205,171,0.08)] dark:text-primary-400 hover:bg-[rgba(0,205,171,0.12)] transition-colors">
                               <PencilIcon class="w-4 h-4" />
                             </button>
                             </AppTooltip>

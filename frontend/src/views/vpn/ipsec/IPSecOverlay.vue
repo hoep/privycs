@@ -465,7 +465,7 @@
                     <div class="flex items-center gap-2">
                       <h4 class="text-lg font-semibold text-text">{{ conn.connection_name }}</h4>
                       <AppTooltip text="Edit client">
-                      <button @click="openEditClientModal(conn)" class="text-text-tertiary hover:text-primary-600 transition-colors">
+                      <button @click="openEditClientModal(conn)" class="text-text-tertiary hover:text-[var(--teal)] transition-colors">
                         <PencilIcon class="h-4 w-4" />
                       </button>
                       </AppTooltip>

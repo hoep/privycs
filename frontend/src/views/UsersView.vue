@@ -325,7 +325,7 @@
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'admin')"
-                                :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', user.role === 'admin' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
+                                :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', user.role === 'admin' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
                               >
                                 <ShieldCheckIcon class="mr-3 size-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                                 Admin
@@ -335,7 +335,7 @@
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'user')"
-                                :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', user.role === 'user' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
+                                :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', user.role === 'user' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
                               >
                                 <UsersIcon class="mr-3 size-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                                 User
@@ -345,7 +345,7 @@
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'api')"
-                                :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', user.role === 'api' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
+                                :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', user.role === 'api' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
                               >
                                 <CommandLineIcon class="mr-3 size-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                                 API
@@ -489,7 +489,7 @@
                       <ListboxOptions class="absolute z-[9999] mt-1 left-1/2 -translate-x-1/2 w-44 overflow-auto rounded-lg bg-surface border border-border py-1.5 shadow-lg">
                         <ListboxOption v-for="role in roleOptions" :key="role.value" :value="role.value" v-slot="{ active, selected }">
                           <div class="relative cursor-pointer select-none py-2.5 pl-10 pr-4 transition-colors"
-                            :class="active ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
+                            :class="active ? 'bg-[rgba(0,205,171,0.12)]' : ''">
                             <div class="flex items-center">
                               <component :is="role.icon" class="h-4 w-4 flex-shrink-0 text-primary-600 dark:text-primary-400" />
                               <span class="ml-2.5 block truncate text-sm" :class="selected ? 'font-semibold text-text' : 'font-normal text-text'">
@@ -677,7 +677,7 @@
                     <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto rounded-lg bg-surface border border-border py-1.5 shadow-lg">
                       <MenuItem v-for="role in roleOptions" :key="role.value" v-slot="{ active }">
                         <button @click="editForm.role = role.value"
-                          :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', editForm.role === role.value ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']">
+                          :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', editForm.role === role.value ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']">
                           <component :is="role.icon" class="mr-3 h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
                           {{ role.label }}
                           <CheckIcon v-if="editForm.role === role.value" class="ml-auto h-4 w-4 text-primary-600" />
@@ -861,7 +861,7 @@
                   <td class="px-6 py-4 whitespace-nowrap">
                     <span :class="[
                       'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-                      group.is_active ? 'bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-400' : 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary'
+                      group.is_active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary'
                     ]">
                       {{ group.is_active ? 'Active' : 'Inactive' }}
                     </span>
@@ -1504,7 +1504,7 @@
                     <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto rounded-lg bg-surface border border-border py-1.5 shadow-lg">
                       <MenuItem v-for="role in roleOptions" :key="role.value" v-slot="{ active }">
                         <button @click="addForm.role = role.value"
-                          :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', addForm.role === role.value ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']">
+                          :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', addForm.role === role.value ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']">
                           <component :is="role.icon" class="mr-3 h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
                           {{ role.label }}
                           <CheckIcon v-if="addForm.role === role.value" class="ml-auto h-4 w-4 text-primary-600" />

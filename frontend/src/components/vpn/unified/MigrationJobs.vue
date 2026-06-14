@@ -46,7 +46,7 @@
               <ListboxOption
                 v-for="opt in filterOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }"
               >
-                <li :class="[active ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300' : 'text-text', 'relative cursor-pointer select-none py-2 pl-9 pr-4']">
+                <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-9 pr-4']">
                   <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ opt.label }}</span>
                   <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
                     <CheckIcon class="h-4 w-4" />

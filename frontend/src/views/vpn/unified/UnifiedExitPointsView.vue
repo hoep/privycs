@@ -690,7 +690,7 @@
           <div v-if="historyFilters.eventType" class="flex items-center gap-2">
             <span class="inline-flex items-center gap-x-1.5 rounded-full px-3 py-1.5 text-sm font-medium bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300">
               <span>Filtered: {{ historyEventTypeLabels[historyFilters.eventType] }}</span>
-              <button @click="filterByEventType(historyFilters.eventType)" class="hover:text-primary-900 dark:hover:text-primary-100">
+              <button @click="filterByEventType(historyFilters.eventType)" class="hover:text-[var(--teal)] hover:text-[var(--teal)]">
                 <XMarkIcon class="h-4 w-4" />
               </button>
             </span>

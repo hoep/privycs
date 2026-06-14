@@ -1146,7 +1146,7 @@
             <div v-if="historyFilters.eventType" class="flex items-center gap-2">
               <span class="inline-flex items-center gap-x-1.5 rounded-full px-3 py-1.5 text-sm font-medium bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300">
                 <span>Filtered: {{ historyEventTypeLabels[historyFilters.eventType] }}</span>
-                <button @click="filterHistoryByEventType(historyFilters.eventType)" class="hover:text-primary-900 dark:hover:text-primary-100">
+                <button @click="filterHistoryByEventType(historyFilters.eventType)" class="hover:text-[var(--teal)] hover:text-[var(--teal)]">
                   <XMarkIcon class="h-4 w-4" />
                 </button>
               </span>
@@ -1665,7 +1665,7 @@
                           @click="providerConfigFileInput?.click()"
                           :class="[
                             'flex-1 flex items-center justify-center px-4 py-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors',
-                            providerDragOver ? 'border-primary-500 bg-primary-500/10' : 'border-border hover:border-primary-400 hover:bg-primary-700/5'
+                            providerDragOver ? 'border-primary-500 bg-primary-500/10' : 'border-border hover:border-[var(--line-teal)] hover:bg-primary-700/5'
                           ]"
                         >
                           <div class="text-center">
@@ -2165,7 +2165,7 @@
                       <button
                         type="button"
                         @click.stop="showClientPushRoutesCalculator = true"
-                        class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500"
+                        class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-[var(--teal)]"
                       >
                         <CalculatorIcon class="h-4 w-4" />
                         Calculator

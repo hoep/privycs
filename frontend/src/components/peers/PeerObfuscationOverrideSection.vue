@@ -41,40 +41,37 @@
       <div class="grid grid-cols-3 gap-3">
         <label class="block">
           <span class="block text-xs font-medium text-text-secondary">Jc</span>
-          <input
-            type="number"
-            min="0"
-            max="128"
-            :value="local.jc ?? ''"
+          <NumberInput
+            :min="0"
+            :max="128"
+            :model-value="local.jc ?? undefined"
             :placeholder="parentPlaceholder('jc')"
-            @input="updateField('jc', $event.target.value)"
-            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            class="mt-1"
+            @update:model-value="updateField('jc', $event)"
           />
           <span class="block mt-0.5 text-[10px] text-text-secondary">Count (0–128)</span>
         </label>
         <label class="block">
           <span class="block text-xs font-medium text-text-secondary">Jmin</span>
-          <input
-            type="number"
-            min="0"
-            max="1280"
-            :value="local.jmin ?? ''"
+          <NumberInput
+            :min="0"
+            :max="1280"
+            :model-value="local.jmin ?? undefined"
             :placeholder="parentPlaceholder('jmin')"
-            @input="updateField('jmin', $event.target.value)"
-            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            class="mt-1"
+            @update:model-value="updateField('jmin', $event)"
           />
           <span class="block mt-0.5 text-[10px] text-text-secondary">Bytes (0–1280)</span>
         </label>
         <label class="block">
           <span class="block text-xs font-medium text-text-secondary">Jmax</span>
-          <input
-            type="number"
-            min="0"
-            max="1280"
-            :value="local.jmax ?? ''"
+          <NumberInput
+            :min="0"
+            :max="1280"
+            :model-value="local.jmax ?? undefined"
             :placeholder="parentPlaceholder('jmax')"
-            @input="updateField('jmax', $event.target.value)"
-            class="mt-1 block w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] text-sm text-text px-3 py-2 focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            class="mt-1"
+            @update:model-value="updateField('jmax', $event)"
           />
           <span class="block mt-0.5 text-[10px] text-text-secondary">Bytes (0–1280)</span>
         </label>
@@ -100,6 +97,7 @@
 <script setup>
 import { computed, reactive, watch } from 'vue'
 import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { ShieldExclamationIcon, ChevronUpIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({

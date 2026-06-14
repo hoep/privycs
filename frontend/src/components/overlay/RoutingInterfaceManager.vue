@@ -5,7 +5,7 @@
       <div class="mb-8">
         <router-link
           to="/settings/routing-interfaces"
-          class="inline-flex items-center text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-500 dark:hover:text-primary-300 mb-4"
+          class="inline-flex items-center text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-[var(--teal)] hover:text-[var(--teal)] mb-4"
         >
           <svg class="mr-2 h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -110,7 +110,7 @@
               class="relative rounded-lg border-2 bg-surface p-4 cursor-pointer transition-all duration-200"
               :class="selectedInterfaces.includes(iface.id)
                 ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20'
-                : 'border-border hover:border-primary-300 dark:hover:border-primary-600'"
+                : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)]'"
             >
               <div class="flex items-start">
                 <div class="flex items-center h-5">

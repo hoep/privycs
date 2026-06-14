@@ -232,7 +232,7 @@
                   </div>
 
                   <button @click="addLocation"
-                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors">
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors">
                     <PlusIcon class="h-4 w-4" />
                     Add Location
                   </button>
@@ -277,7 +277,7 @@
                       </button>
                     </div>
                     <button @click="addCustomHeader"
-                      class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors">
+                      class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors">
                       <PlusIcon class="h-4 w-4" />
                       Add Header
                     </button>
@@ -297,7 +297,7 @@
                       </button>
                     </div>
                     <button @click="addResponseHeader"
-                      class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors">
+                      class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors">
                       <PlusIcon class="h-4 w-4" />
                       Add Response Header
                     </button>
@@ -478,7 +478,7 @@
               <div class="px-5 py-4 border-t border-border flex-shrink-0 flex items-center justify-between">
                 <div class="flex items-center gap-2">
                   <button v-if="resource" @click="$emit('health-check')" :disabled="healthChecking"
-                    class="px-3 py-1.5 text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors disabled:opacity-50">
+                    class="px-3 py-1.5 text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 rounded-lg hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors disabled:opacity-50">
                     {{ healthChecking ? 'Checking...' : 'Check Now' }}
                   </button>
                   <button v-if="resource" @click="$emit('delete')"

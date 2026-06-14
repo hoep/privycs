@@ -11,7 +11,7 @@
   <Menu as="span" class="relative inline-block max-w-full align-middle">
     <MenuButton
       :title="pillTitle"
-      class="inline-flex max-w-full items-center gap-1 rounded-full border border-primary-600/20 bg-primary-50 px-2 py-0.5 text-xs font-medium transition-colors hover:bg-primary-100 dark:border-primary-400/25 dark:bg-primary-900/20 dark:hover:bg-primary-900/40"
+      class="inline-flex max-w-full items-center gap-1 rounded-full border border-primary-600/20 bg-primary-50 px-2 py-0.5 text-xs font-medium transition-colors hover:bg-[rgba(0,205,171,0.12)] dark:border-primary-400/25 dark:bg-primary-900/20 hover:bg-[rgba(0,205,171,0.12)]"
     >
       <span
         :title="leftLabel"

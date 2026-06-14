@@ -34,7 +34,7 @@
             </div>
             <div class="flex items-center gap-2">
               <button v-if="device.type === 'wireguard'" @click="downloadConfig(device)"
-                class="p-2 text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors"
+                class="p-2 text-primary-600 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-lg transition-colors"
                 title="Download config">
                 <ArrowDownTrayIcon class="w-5 h-5" />
               </button>

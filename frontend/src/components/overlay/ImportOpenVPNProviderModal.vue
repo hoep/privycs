@@ -94,7 +94,7 @@
               <!-- Step 1: File Upload -->
               <div v-if="step === 1" class="mt-8">
                 <div
-                  class="relative rounded-lg border-2 border-dashed border-border p-6 hover:border-primary-400 dark:hover:border-primary-500 transition-colors"
+                  class="relative rounded-lg border-2 border-dashed border-border p-6 hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] transition-colors"
                   :class="{ 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20': isDragging }"
                   @drop.prevent="handleDrop"
                   @dragover.prevent="isDragging = true"
@@ -105,7 +105,7 @@
                     <div class="mt-4 flex text-sm leading-6 text-text-secondary justify-center">
                       <label
                         for="ovpn-file-upload"
-                        class="relative cursor-pointer rounded-md font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-500"
+                        class="relative cursor-pointer rounded-md font-semibold text-primary-600 dark:text-primary-400 hover:text-[var(--teal)]"
                       >
                         <span>Upload .ovpn file</span>
                         <input

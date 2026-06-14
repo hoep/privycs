@@ -656,12 +656,10 @@
                   <!-- Validity -->
                   <div>
                     <label class="block text-sm font-medium text-text mb-2">Validity (days)</label>
-                    <input
-                      v-model.number="caForm.validity_days"
-                      type="number"
-                      min="1"
-                      max="7300"
-                      class="input"
+                    <NumberInput
+                      v-model="caForm.validity_days"
+                      :min="1"
+                      :max="7300"
                     />
                     <p class="mt-1 text-xs text-text-secondary">Default: 3650 days (10 years)</p>
                   </div>
@@ -758,7 +756,7 @@
                         :class="[
                           certForm.certificate_type === 'client'
                             ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border hover:border-primary-300 dark:hover:border-primary-700',
+                            : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)]',
                           'relative flex items-center justify-center p-3 rounded-lg border-2 transition-colors'
                         ]"
                       >
@@ -770,7 +768,7 @@
                         :class="[
                           certForm.certificate_type === 'server'
                             ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border hover:border-primary-300 dark:hover:border-primary-700',
+                            : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)]',
                           'relative flex items-center justify-center p-3 rounded-lg border-2 transition-colors'
                         ]"
                       >
@@ -781,12 +779,10 @@
 
                   <div>
                     <label class="block text-sm font-medium text-text mb-2">Validity (days)</label>
-                    <input
-                      v-model.number="certForm.validity_days"
-                      type="number"
-                      min="1"
-                      max="3650"
-                      class="input"
+                    <NumberInput
+                      v-model="certForm.validity_days"
+                      :min="1"
+                      :max="3650"
                     />
                     <p class="mt-1 text-xs text-text-secondary">Default: 365 days (1 year)</p>
                   </div>
@@ -1187,6 +1183,7 @@ import { Menu, MenuButton, MenuItems, MenuItem, Dialog, DialogPanel, DialogTitle
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 // OpenVPN API
 import {
