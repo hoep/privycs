@@ -4,7 +4,24 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.135 (2026-06-14) -- Current Release
+## v0.9.3.136 (2026-06-14) -- Current Release
+
+### Dashboard cards: scroll affordance + Updates summary in the title
+
+- The **Updates** and **Certificates** dashboard cards now show a small bobbing
+  down-chevron (with a soft fade) in the bottom-right corner while more content
+  sits below the fold. It only appears when the list actually overflows and hides
+  once scrolled to the bottom, so short lists stay uncluttered. Backed by a
+  reusable `useScrollHint` composable that tracks overflow via scroll, subtree
+  mutation, and resize, batched per animation frame.
+- The **Updates** card moves its summary (pending package total and security
+  count) into the card title; the redundant totals row was removed from the
+  scrollable body. The full breakdown (systems / packages / security) is shown in
+  the title's tooltip.
+
+---
+
+## v0.9.3.135 (2026-06-14)
 
 ### Network catalog: VLAN tag could not be saved or cleared
 

@@ -72,22 +72,33 @@
         </div>
 
         <!-- Updates -->
-        <div class="panel">
+        <div class="panel" style="position:relative">
           <div class="ph">
             <span class="hl"><span class="gi"><ArrowPathIcon /></span> Updates</span>
-            <button
-              v-if="!updatesLoading"
-              @click="fetchUpdatesSummary(true)"
-              class="p-1.5 rounded-lg hover:bg-surface-hover transition-colors"
-              title="Refresh"
-              aria-label="Refresh updates"
-            >
-              <ArrowPathIcon class="w-4 h-4" style="color:var(--fg-3)" />
-            </button>
-            <span v-else class="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin inline-block" style="border-color:var(--warn-fg);border-top-color:transparent"></span>
+            <div style="display:flex;align-items:center;gap:10px;min-width:0">
+              <!-- Summary moved into the title: pending packages + security count -->
+              <span
+                v-if="updatesSummary"
+                style="display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;font-weight:600;white-space:nowrap"
+                :title="`${updatesSummary.total_systems} systems · ${updatesSummary.total_system} package updates${updatesSummary.total_security > 0 ? ' · ' + updatesSummary.total_security + ' security' : ''}`"
+              >
+                <span :style="updatesSummary.total_system > 0 ? 'color:var(--warn-fg)' : 'color:var(--ok-fg)'">{{ updatesSummary.total_system > 0 ? updatesSummary.total_system + ' pkg' : 'up to date' }}</span>
+                <span v-if="updatesSummary.total_security > 0" style="display:flex;align-items:center;gap:4px;color:var(--danger-fg)"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--danger-fg)"></span>{{ updatesSummary.total_security }}</span>
+              </span>
+              <button
+                v-if="!updatesLoading"
+                @click="fetchUpdatesSummary(true)"
+                class="p-1.5 rounded-lg hover:bg-surface-hover transition-colors"
+                title="Refresh"
+                aria-label="Refresh updates"
+              >
+                <ArrowPathIcon class="w-4 h-4" style="color:var(--fg-3)" />
+              </button>
+              <span v-else class="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin inline-block" style="border-color:var(--warn-fg);border-top-color:transparent"></span>
+            </div>
           </div>
           <div class="pb">
-            <div class="dx-agents" style="max-height:200px;overflow-y:auto">
+            <div ref="updatesScrollEl" class="dx-agents" style="max-height:200px;overflow-y:auto">
               <template v-if="updatesSummary">
                 <!-- Per-system clickable rows -->
                 <router-link
@@ -116,14 +127,6 @@
                     ></span>
                   </span>
                 </router-link>
-                <!-- Totals row -->
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 4px 2px;font-family:var(--mono);font-size:11px">
-                  <span style="color:var(--fg-3)">{{ updatesSummary.total_systems }} systems</span>
-                  <span style="display:flex;align-items:center;gap:10px">
-                    <span :style="updatesSummary.total_system > 0 ? 'color:var(--warn-fg);font-weight:600' : 'color:var(--ok-fg);font-weight:600'">{{ updatesSummary.total_system }} pkg</span>
-                    <span v-if="updatesSummary.total_security > 0" style="display:flex;align-items:center;gap:5px;color:var(--danger-fg);font-weight:600"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--danger-fg)"></span>{{ updatesSummary.total_security }}</span>
-                  </span>
-                </div>
               </template>
               <div v-else class="empty" style="padding:24px 12px">
                 <div class="ic"><ArrowPathIcon /></div>
@@ -131,6 +134,12 @@
               </div>
             </div>
           </div>
+
+          <!-- Scrollable affordance -->
+          <template v-if="updatesShowHint">
+            <div class="scroll-hint-fade"></div>
+            <div class="scroll-hint" aria-hidden="true"><ChevronDownIcon /></div>
+          </template>
         </div>
 
         <!-- Network Activity -->
@@ -300,7 +309,8 @@ import {
   ClockIcon,
   ArrowUpIcon,
   ArrowDownIcon,
-  ArrowPathIcon
+  ArrowPathIcon,
+  ChevronDownIcon
 } from '@heroicons/vue/24/outline'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -318,6 +328,7 @@ import {
 } from '@/services/metricsHistoryApi'
 import { apiRequest } from '@/config/api'
 import { useChartTheme } from '@/composables/useChartTheme'
+import { useScrollHint } from '@/composables/useScrollHint'
 
 // Register ECharts components
 use([GaugeChart, CanvasRenderer])
@@ -1011,6 +1022,8 @@ watch(isConnected, (connected) => {
 
 const updatesSummary = ref<any>(null)
 const updatesLoading = ref(false)
+const updatesScrollEl = ref<HTMLElement | null>(null)
+const { showHint: updatesShowHint } = useScrollHint(updatesScrollEl)
 
 const hasPendingUpdates = computed(() => {
   const s = updatesSummary.value
