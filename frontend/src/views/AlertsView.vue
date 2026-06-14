@@ -184,7 +184,7 @@
               </button>
             </div>
           </div>
-          <div class="divide-y divide-border max-h-[600px] overflow-y-auto">
+          <div v-scroll-hint class="divide-y divide-border max-h-[600px] overflow-y-auto">
             <!-- Empty State -->
             <div v-if="filteredAlerts.length === 0" class="px-6 py-12 text-center">
               <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-secondary" />

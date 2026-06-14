@@ -23,6 +23,10 @@ app.use(pinia)
 // Initialize router
 app.use(router)
 
+// Global directives
+import { scrollHint } from './directives/scrollHint'
+app.directive('scroll-hint', scrollHint)
+
 // Mount application
 app.mount('#app')
 

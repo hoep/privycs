@@ -129,7 +129,7 @@
       <div class="px-4 py-3 border-b border-border">
         <h3 class="text-sm font-medium text-text">Upgradable Packages</h3>
       </div>
-      <div class="divide-y divide-border max-h-96 overflow-y-auto">
+      <div v-scroll-hint class="divide-y divide-border max-h-96 overflow-y-auto">
         <div
           v-for="pkg in upgradablePackages"
           :key="pkg.name"

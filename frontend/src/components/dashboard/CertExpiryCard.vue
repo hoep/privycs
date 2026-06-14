@@ -8,7 +8,7 @@
       <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-r-transparent"></div>
     </div>
 
-    <div v-else ref="scrollEl" class="pb" style="overflow-y:auto;max-height:300px">
+    <div v-else v-scroll-hint class="pb" style="overflow-y:auto;max-height:300px">
       <template v-if="certs.length">
         <div v-for="cert in sortedCerts" :key="cert.domain" class="dx-cert">
           <div class="r1">
@@ -34,26 +34,16 @@
         <p>Configure SSL under Settings</p>
       </div>
     </div>
-
-    <!-- Scrollable affordance -->
-    <template v-if="showHint">
-      <div class="scroll-hint-fade"></div>
-      <div class="scroll-hint" aria-hidden="true"><ChevronDownIcon /></div>
-    </template>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { LockClosedIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
+import { LockClosedIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
-import { useScrollHint } from '@/composables/useScrollHint'
 
 const certs = ref([])
 const loading = ref(true)
-
-const scrollEl = ref(null)
-const { showHint } = useScrollHint(scrollEl)
 
 const sortedCerts = computed(() => {
   return [...certs.value].sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry)

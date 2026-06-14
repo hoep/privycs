@@ -35,7 +35,7 @@
       </div>
 
       <!-- Feed -->
-      <div v-else class="dx-feed" style="max-height:384px;overflow-y:auto">
+      <div v-else v-scroll-hint class="dx-feed" style="max-height:384px;overflow-y:auto">
         <div
           v-for="event in filteredEvents"
           :key="event.id"

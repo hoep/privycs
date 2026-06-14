@@ -32,7 +32,7 @@
       </div>
 
       <!-- Feed -->
-      <div v-else class="dx-feed max-h-96 overflow-y-auto scrollbar-hide">
+      <div v-else v-scroll-hint class="dx-feed max-h-96 overflow-y-auto scrollbar-hide">
         <div
           v-for="activity in activities"
           :key="activity.id"

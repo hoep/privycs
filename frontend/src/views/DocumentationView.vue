@@ -68,7 +68,7 @@
             </div>
 
             <!-- Document list -->
-            <nav class="p-2 max-h-[calc(100vh-280px)] overflow-y-auto">
+            <nav v-scroll-hint class="p-2 max-h-[calc(100vh-280px)] overflow-y-auto">
               <div v-for="doc in filteredDocuments" :key="doc.file" class="mb-1">
                 <button
                   @click="selectDocument(doc)"

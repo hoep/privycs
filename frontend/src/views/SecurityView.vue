@@ -814,7 +814,7 @@
               </div>
             </div>
             <!-- Alert Cards with Pagination -->
-            <div class="divide-y divide-border max-h-[600px] overflow-y-auto">
+            <div v-scroll-hint class="divide-y divide-border max-h-[600px] overflow-y-auto">
               <SuricataAlertCard
                 v-for="alert in displaySuricataAlerts"
                 :key="alert.alert_id || alert.timestamp"

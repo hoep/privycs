@@ -98,7 +98,7 @@
             </div>
           </div>
           <div class="pb">
-            <div ref="updatesScrollEl" class="dx-agents" style="max-height:200px;overflow-y:auto">
+            <div v-scroll-hint class="dx-agents" style="max-height:200px;overflow-y:auto">
               <template v-if="updatesSummary">
                 <!-- Per-system clickable rows -->
                 <router-link
@@ -134,12 +134,6 @@
               </div>
             </div>
           </div>
-
-          <!-- Scrollable affordance -->
-          <template v-if="updatesShowHint">
-            <div class="scroll-hint-fade"></div>
-            <div class="scroll-hint" aria-hidden="true"><ChevronDownIcon /></div>
-          </template>
         </div>
 
         <!-- Network Activity -->
@@ -309,8 +303,7 @@ import {
   ClockIcon,
   ArrowUpIcon,
   ArrowDownIcon,
-  ArrowPathIcon,
-  ChevronDownIcon
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -328,7 +321,6 @@ import {
 } from '@/services/metricsHistoryApi'
 import { apiRequest } from '@/config/api'
 import { useChartTheme } from '@/composables/useChartTheme'
-import { useScrollHint } from '@/composables/useScrollHint'
 
 // Register ECharts components
 use([GaugeChart, CanvasRenderer])
@@ -1022,8 +1014,6 @@ watch(isConnected, (connected) => {
 
 const updatesSummary = ref<any>(null)
 const updatesLoading = ref(false)
-const updatesScrollEl = ref<HTMLElement | null>(null)
-const { showHint: updatesShowHint } = useScrollHint(updatesScrollEl)
 
 const hasPendingUpdates = computed(() => {
   const s = updatesSummary.value

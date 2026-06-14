@@ -47,7 +47,7 @@
         <div v-if="loadingInterfaces" class="py-8 text-center">
           <div class="animate-spin w-6 h-6 border-2 border-primary-600 border-t-transparent rounded-full mx-auto" />
         </div>
-        <div v-else class="space-y-1 max-h-[400px] overflow-y-auto">
+        <div v-else v-scroll-hint class="space-y-1 max-h-[400px] overflow-y-auto">
           <div v-for="iface in filteredInterfaces" :key="iface.id">
             <div class="flex items-center gap-2 py-1.5 px-2 rounded bg-surface-secondary text-xs font-semibold text-text-secondary uppercase tracking-wider">
               <span>{{ iface.name }}</span>

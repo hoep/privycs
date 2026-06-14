@@ -4,7 +4,28 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.136 (2026-06-14) -- Current Release
+## v0.9.3.137 (2026-06-14) -- Current Release
+
+### Scroll affordance standardised as a global directive
+
+The dashboard scroll-hint introduced in v0.9.3.136 is now a reusable global Vue
+directive, `v-scroll-hint`, so any card can opt in with a single attribute (no
+import, no markup). It injects a bobbing down-chevron and a soft fade pinned to
+the card's bottom-right, shown only while content overflows and hidden once
+scrolled to the bottom.
+
+- Core logic extracted to a framework-agnostic tracker (scroll + subtree
+  mutation + resize, batched per animation frame); the directive pins the chevron
+  to the nearest card panel, including Tailwind-utility cards.
+- The four dashboard cards were migrated from the per-card composable to the
+  directive, and the affordance was rolled out to the genuine card scroll areas
+  across the app (alerts streams, the documentation list, the upgradable-package
+  lists, and the MTU target list). Modals, dropdowns, listboxes, table scrollers
+  and log viewers are deliberately excluded -- they are not cards.
+
+---
+
+## v0.9.3.136 (2026-06-14)
 
 ### Dashboard cards: scroll affordance + Updates summary in the title
 
