@@ -3,218 +3,92 @@
     <!-- Connectivity Header with Tabs -->
     <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <GlobeAltIcon class="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <span class="ekg">// CONNECTIVITY</span>
-              <h1 class="text-2xl font-semibold text-text">Connectivity</h1>
-              <p class="text-sm text-text-secondary">Manage networks, routing templates, and agent assignments</p>
-            </div>
+        <div class="phead">
+          <div>
+            <span class="k">[ CONNECTIVITY ]</span>
+            <h1>Connectivity</h1>
+            <p class="sub">Manage networks, routing templates, and agent assignments</p>
           </div>
-          <div class="flex items-center space-x-3">
+          <div class="phact">
+            <button v-if="activeSubTab === 0" @click="openCreateRuleModal()" class="btn btn-primary btn-sm">
+              <PlusIcon aria-hidden="true" />
+              Add Routing Rule
+            </button>
+            <button v-else @click="openCreateTemplateModal()" class="btn btn-primary btn-sm">
+              <PlusIcon aria-hidden="true" />
+              Create Template
+            </button>
           </div>
         </div>
 
         <!-- Tabs -->
-        <div class="mt-6">
-          <nav class="tabs">
-            <router-link
-              to="/connectivity/networks"
-              :class="[
-                $route.path === '/connectivity/networks'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <GlobeAltIcon class="h-4 w-4" />
-              <span>Networks</span>
-            </router-link>
-            <router-link
-              to="/connectivity/network-groups"
-              :class="[
-                $route.path === '/connectivity/network-groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <Square3Stack3DIcon class="h-4 w-4" />
-              <span>Network Groups</span>
-            </router-link>
-            <router-link
-              to="/connectivity/templates"
-              :class="[
-                $route.path === '/connectivity/templates'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <MapIcon class="h-4 w-4" />
-              <span>Route Templates</span>
-            </router-link>
-            <router-link
-              to="/connectivity/groups"
-              :class="[
-                $route.path === '/connectivity/groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <ServerIcon class="h-4 w-4" />
-              <span>Agent Groups</span>
-            </router-link>
-            <router-link
-              to="/connectivity/assignments"
-              :class="[
-                $route.path === '/connectivity/assignments'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <ArrowsRightLeftIcon class="h-4 w-4" />
-              <span>Assignments</span>
-            </router-link>
-            <router-link
-              to="/connectivity/domain-routing"
-              :class="[
-                $route.path === '/connectivity/domain-routing'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <GlobeAltIcon class="h-4 w-4" />
-              <span>Domain Routing</span>
-            </router-link>
-            <router-link
-              to="/connectivity/services"
-              :class="[
-                $route.path === '/connectivity/services'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <CircleStackIcon class="h-4 w-4" />
-              <span>Services</span>
-            </router-link>
-          </nav>
-        </div>
+        <nav data-tabs="conn" class="tabs">
+          <router-link to="/connectivity/networks" class="tab" :class="{ active: $route.path === '/connectivity/networks' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            Networks
+          </router-link>
+          <router-link to="/connectivity/network-groups" class="tab" :class="{ active: $route.path === '/connectivity/network-groups' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>
+            Network Groups
+          </router-link>
+          <router-link to="/connectivity/templates" class="tab" :class="{ active: $route.path === '/connectivity/templates' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4v16M15 4v16M3 9h18M3 15h18"/></svg>
+            Route Templates
+          </router-link>
+          <router-link to="/connectivity/groups" class="tab" :class="{ active: $route.path === '/connectivity/groups' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg>
+            Agent Groups
+          </router-link>
+          <router-link to="/connectivity/assignments" class="tab" :class="{ active: $route.path === '/connectivity/assignments' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>
+            Assignments
+          </router-link>
+          <router-link to="/connectivity/domain-routing" class="tab" :class="{ active: $route.path === '/connectivity/domain-routing' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18"/></svg>
+            Domain Routing
+          </router-link>
+          <router-link to="/connectivity/services" class="tab" :class="{ active: $route.path === '/connectivity/services' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+            Services
+          </router-link>
+        </nav>
       </div>
     </div>
 
     <!-- Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
-        <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Groups</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ groups.length }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <RectangleGroupIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Domain routing groups configured</p>
-            </div>
-            <div class="h-1 bg-primary-500"></div>
+        <!-- KPI strip -->
+        <div class="dx-kpis" style="grid-template-columns:repeat(4,1fr)">
+          <div class="dx-kpi">
+            <div class="top"><span class="l">Total Groups</span><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg></span></div>
+            <div class="v">{{ groups.length }}</div>
+            <div class="d">Domain routing groups configured</div>
           </div>
-
-          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Groups</p>
-                  <p class="mt-3 text-4xl font-bold text-success-600 tabular-nums leading-tight">{{ activeGroups }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                    <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Currently routing traffic</p>
-            </div>
-            <div class="h-1 bg-success-500"></div>
+          <div class="dx-kpi">
+            <div class="top"><span class="l">Active Groups</span><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></span></div>
+            <div class="v">{{ activeGroups }}</div>
+            <div class="d">Currently routing traffic</div>
           </div>
-
-          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Domains</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalDomains }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                    <GlobeAltIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Domain patterns configured</p>
-            </div>
-            <div class="h-1 bg-info-500"></div>
+          <div class="dx-kpi">
+            <div class="top"><span class="l">Total Domains</span><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18"/></svg></span></div>
+            <div class="v">{{ totalDomains }}</div>
+            <div class="d">Domain patterns configured</div>
           </div>
-
-          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Exits</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeExits }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-proto-ipsec-100-900/30 rounded-lg">
-                    <ArrowsRightLeftIcon class="h-7 w-7 text-proto-ipsec-600-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Unique exit points in use</p>
-            </div>
-            <div class="h-1 bg-proto-ipsec-500"></div>
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,#7fd0ff,transparent)">
+            <div class="top"><span class="l">Active Exits</span><span class="mk" style="background:rgba(59,130,246,.12);color:#7fd0ff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></span></div>
+            <div class="v">{{ activeExits }}</div>
+            <div class="d">Unique exit points in use</div>
           </div>
         </div>
 
         <!-- Sub-tabs: Routing Rules / Service Templates -->
-        <div class="mb-6">
-          <div class="flex items-center justify-between">
-            <nav class="-mb-px flex space-x-8" aria-label="Tabs">
-              <button @click="activeSubTab = 0"
-                :class="[activeSubTab === 0 ? 'border-primary-500 text-primary-600 dark:text-primary-400' : 'border-transparent text-text-secondary hover:border-border hover:text-text', 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors']">
-                Routing Rules
-                <span class="ml-2 rounded-full bg-surface-tertiary px-2 py-0.5 text-xs font-medium text-text-secondary">{{ groups.length }}</span>
-              </button>
-              <button @click="activeSubTab = 1"
-                :class="[activeSubTab === 1 ? 'border-primary-500 text-primary-600 dark:text-primary-400' : 'border-transparent text-text-secondary hover:border-border hover:text-text', 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors']">
-                Service Templates
-                <span class="ml-2 rounded-full bg-surface-tertiary px-2 py-0.5 text-xs font-medium text-text-secondary">{{ templates.length }}</span>
-              </button>
-            </nav>
-
-            <!-- Action Button -->
-            <div class="flex items-center gap-2">
-              <button v-if="activeSubTab === 0" @click="openCreateRuleModal()" class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500">
-                <PlusIcon class="w-4 h-4" />
-                Add Routing Rule
-              </button>
-              <button v-else-if="activeSubTab === 1" @click="openCreateTemplateModal()" class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500">
-                <PlusIcon class="w-4 h-4" />
-                Create Template
-              </button>
-            </div>
-          </div>
+        <div class="subtabs">
+          <button @click="activeSubTab = 0" class="subtab" :class="{ on: activeSubTab === 0 }">
+            Routing Rules <span class="c">{{ groups.length }}</span>
+          </button>
+          <button @click="activeSubTab = 1" class="subtab" :class="{ on: activeSubTab === 1 }">
+            Service Templates <span class="c">{{ templates.length }}</span>
+          </button>
         </div>
 
             <!-- ============================================================ -->
@@ -222,136 +96,130 @@
             <!-- ============================================================ -->
             <div v-show="activeSubTab === 0">
               <!-- Loading -->
-              <div v-if="loading" class="flex items-center justify-center py-16">
-                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
-                <span class="ml-3 text-text-secondary">Loading groups...</span>
+              <div v-if="loading" class="panel" style="margin:0">
+                <div class="px-4 py-12 text-center">
+                  <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-r-transparent" style="border-color:var(--teal);border-right-color:transparent"></div>
+                  <p class="mt-2 text-sm" style="color:var(--fg-3)">Loading groups...</p>
+                </div>
               </div>
 
               <!-- Empty State -->
-              <div v-else-if="groups.length === 0" class="text-center py-16">
-                <GlobeAltIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-                <h3 class="mt-4 text-lg font-medium text-text">No Routing Rules</h3>
-                <p class="mt-2 text-sm text-text-secondary max-w-md mx-auto">
-                  Add a routing rule to start directing domain traffic through VPN exits or the default gateway.
-                </p>
-                <button @click="openCreateRuleModal()" class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500">
-                  <PlusIcon class="w-4 h-4" />
-                  Add Routing Rule
-                </button>
+              <div v-else-if="groups.length === 0" class="panel" style="margin:0">
+                <div class="px-4 py-12 text-center">
+                  <GlobeAltIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
+                  <h3 class="mt-2 text-sm font-semibold text-text">No Routing Rules</h3>
+                  <p class="mt-1 text-sm" style="color:var(--fg-3)">Add a routing rule to start directing domain traffic through VPN exits or the default gateway.</p>
+                  <div class="mt-6">
+                    <button @click="openCreateRuleModal()" class="btn btn-sm btn-primary">
+                      <PlusIcon aria-hidden="true" />
+                      Add Routing Rule
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <!-- Groups Table -->
-              <div v-else class="bg-surface rounded-xl shadow-sm border border-border overflow-hidden">
-                <div class="p-6 border-b border-border">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <h3 class="text-lg font-semibold text-text">Routing Rules</h3>
-                      <p class="mt-1 text-sm text-text-secondary">{{ groups.length }} routing rule(s)</p>
-                    </div>
+              <div v-else class="panel" style="margin:0">
+                <div class="ph">
+                  <div>
+                    <h3>Routing Rules</h3>
+                    <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ groups.length }} routing rule(s)</div>
                   </div>
                 </div>
-                <table class="w-full table-fixed divide-y divide-border">
-                  <colgroup>
-                    <col class="w-[18%]" />
-                    <col class="w-[12%]" />
-                    <col class="w-[14%]" />
-                    <col class="w-[12%]" />
-                    <col class="w-[22%]" />
-                    <col class="w-[8%]" />
-                    <col class="w-[14%]" />
-                  </colgroup>
-                  <thead class="bg-surface-secondary">
-                    <tr>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortBy('name')" class="group inline-flex">
-                          Service
-                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="sortColumn === 'name' && sortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="sortColumn === 'name' && sortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortBy('agent')" class="group inline-flex">
-                          Agent
-                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="sortColumn === 'agent' && sortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="sortColumn === 'agent' && sortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortBy('description')" class="group inline-flex">
-                          Description
-                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="sortColumn === 'description' && sortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="sortColumn === 'description' && sortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Layers</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortBy('route')" class="group inline-flex">
-                          Route Through
-                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="sortColumn === 'route' && sortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="sortColumn === 'route' && sortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortBy('status')" class="group inline-flex">
-                          Status
-                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody class="bg-surface divide-y divide-border">
-                    <template v-for="group in paginatedGroups" :key="group.id">
-                      <!-- Main Row -->
-                      <tr class="hover:bg-surface-hover transition-colors">
-                        <td class="px-6 py-4">
-                          <div class="flex items-center space-x-3">
-                            <button @click="toggleExpand(group.id)" class="flex-shrink-0">
-                              <ChevronRightIcon :class="['w-4 h-4 text-text-tertiary transition-transform', expandedGroups[group.id] ? 'rotate-90' : '']" />
+                <div class="overflow-x-auto">
+                  <table class="tbl" style="table-layout:fixed;width:100%">
+                    <colgroup>
+                      <col style="width:40px" />
+                      <col style="width:17%" />
+                      <col style="width:12%" />
+                      <col style="width:18%" />
+                      <col style="width:9%" />
+                      <col style="width:20%" />
+                      <col style="width:72px" />
+                      <col style="width:128px" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th></th>
+                        <th>
+                          <button @click="sortBy('name')" class="sorthead">
+                            Service
+                            <ChevronDownIcon v-if="sortColumn === 'name' && sortOrder === 'desc'" class="sorticon" />
+                            <ChevronUpIcon v-else-if="sortColumn === 'name' && sortOrder === 'asc'" class="sorticon" />
+                            <ChevronUpDownIcon v-else class="sorticon sortable" />
+                          </button>
+                        </th>
+                        <th>
+                          <button @click="sortBy('agent')" class="sorthead">
+                            Agent
+                            <ChevronDownIcon v-if="sortColumn === 'agent' && sortOrder === 'desc'" class="sorticon" />
+                            <ChevronUpIcon v-else-if="sortColumn === 'agent' && sortOrder === 'asc'" class="sorticon" />
+                            <ChevronUpDownIcon v-else class="sorticon sortable" />
+                          </button>
+                        </th>
+                        <th>
+                          <button @click="sortBy('description')" class="sorthead">
+                            Description
+                            <ChevronDownIcon v-if="sortColumn === 'description' && sortOrder === 'desc'" class="sorticon" />
+                            <ChevronUpIcon v-else-if="sortColumn === 'description' && sortOrder === 'asc'" class="sorticon" />
+                            <ChevronUpDownIcon v-else class="sorticon sortable" />
+                          </button>
+                        </th>
+                        <th>Layers</th>
+                        <th>
+                          <button @click="sortBy('route')" class="sorthead">
+                            Route Through
+                            <ChevronDownIcon v-if="sortColumn === 'route' && sortOrder === 'desc'" class="sorticon" />
+                            <ChevronUpIcon v-else-if="sortColumn === 'route' && sortOrder === 'asc'" class="sorticon" />
+                            <ChevronUpDownIcon v-else class="sorticon sortable" />
+                          </button>
+                        </th>
+                        <th>
+                          <button @click="sortBy('status')" class="sorthead">
+                            Status
+                            <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="sorticon" />
+                            <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="sorticon" />
+                            <ChevronUpDownIcon v-else class="sorticon sortable" />
+                          </button>
+                        </th>
+                        <th style="text-align:right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <template v-for="group in paginatedGroups" :key="group.id">
+                        <!-- Main Row -->
+                        <tr>
+                          <td>
+                            <button class="exptog" @click="toggleExpand(group.id)">
+                              <ChevronRightIcon :class="['transition-transform', expandedGroups[group.id] ? 'rotate-90' : '']" />
                             </button>
-                            <div :class="['w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0', group.enabled ? 'bg-primary-100 dark:bg-primary-900/30' : 'bg-surface-tertiary dark:bg-surface-tertiary']">
-                              <component :is="getServiceIcon(group)" :class="['w-5 h-5', group.enabled ? 'text-primary-600 dark:text-primary-400' : 'text-text-tertiary']" />
+                          </td>
+                          <td>
+                            <div class="ent">
+                              <span class="svc-ico"><component :is="getServiceIcon(group)" /></span>
+                              <b>{{ group.group_name }}</b>
                             </div>
-                            <span class="text-sm font-medium text-text truncate">{{ group.group_name }}</span>
-                          </div>
-                        </td>
-                        <td class="px-6 py-4">
-                          <span class="text-sm text-text-secondary truncate block">{{ agentName(group.agent_id) }}</span>
-                        </td>
-                        <td class="px-6 py-4">
-                          <span class="text-sm text-text-secondary truncate block">{{ group.description || '-' }}</span>
-                        </td>
-                        <td class="px-6 py-4">
-                          <div class="flex items-center gap-1 flex-wrap">
-                            <span v-if="group.dns_intercept_enabled !== false" class="inline-flex items-center rounded-full bg-info-50 dark:bg-info-900/20 px-2 py-0.5 text-xs font-medium text-info-700 dark:text-info-300" title="DNS Interception">DNS</span>
-                            <span v-if="group.auto_resolve_enabled !== false" class="inline-flex items-center rounded-full bg-success-50 dark:bg-success-900/20 px-2 py-0.5 text-xs font-medium text-success-700 dark:text-success-300" title="Auto DNS Resolution">Resolve</span>
-                            <span v-if="group.conntrack_discovery_enabled" class="inline-flex items-center rounded-full bg-warning-50 dark:bg-warning-900/20 px-2 py-0.5 text-xs font-medium text-warning-700 dark:text-warning-300" title="Conntrack Discovery">CT</span>
-                          </div>
-                        </td>
-                        <td class="px-6 py-4">
-                          <div class="flex items-start gap-x-2 min-w-0">
-                            <ProtocolLogo :protocol="group.exit_protocol" size="sm" :class="protocolLogoColor(group.exit_protocol)" :title="group.exit_protocol" class="flex-shrink-0 mt-0.5" />
-                            <div class="min-w-0">
-                              <div class="flex items-center gap-x-1.5">
-                                <span class="text-sm text-text font-medium truncate" :title="formatRouteThrough(group)">
-                                  {{ formatRouteThrough(group) }}
-                                </span>
+                          </td>
+                          <td>
+                            <span class="mono-cell">{{ agentName(group.agent_id) }}</span>
+                          </td>
+                          <td>
+                            <span class="mono-cell desc-2">{{ group.description || '-' }}</span>
+                          </td>
+                          <td>
+                            <div class="layers">
+                              <span v-if="group.dns_intercept_enabled !== false" class="lg" title="DNS Interception">DNS</span>
+                              <span v-if="group.auto_resolve_enabled !== false || group.conntrack_discovery_enabled" class="lg">
+                                <template v-if="group.auto_resolve_enabled !== false">Resolve</template>
+                                <span v-if="group.conntrack_discovery_enabled" class="ct" title="Conntrack Discovery">CT</span>
+                              </span>
+                            </div>
+                          </td>
+                          <td>
+                            <div class="rthru">
+                              <span class="ex" :title="formatRouteThrough(group)">
+                                <ProtocolLogo :protocol="group.exit_protocol" size="sm" :class="protocolLogoColor(group.exit_protocol)" :title="group.exit_protocol" class="flex-shrink-0" />
+                                <span class="truncate">{{ formatRouteThrough(group) }}</span>
                                 <template v-if="resolveExit(group)">
                                   <!-- Live connected/disconnected dot.
                                        Uses is_connected from the new
@@ -360,8 +228,8 @@
                                        connection state is not reported. -->
                                   <span :class="['inline-block w-1.5 h-1.5 rounded-full flex-shrink-0', exitDotClass(resolveExit(group))]" :title="exitDotTitle(resolveExit(group))"></span>
                                 </template>
-                              </div>
-                              <div v-if="resolveExit(group)" class="flex items-center gap-1 mt-0.5 text-xs text-text-tertiary">
+                              </span>
+                              <span v-if="resolveExit(group)" class="loc">
                                 <FlagIcon
                                   v-if="resolveExit(group).country_code"
                                   :country-code="resolveExit(group).country_code"
@@ -372,85 +240,83 @@
                                 <span v-if="resolveExit(group).endpoint" class="truncate">{{ resolveExit(group).endpoint }}</span>
                                 <span v-else-if="resolveExit(group).city" class="truncate">{{ resolveExit(group).city }}<span v-if="resolveExit(group).country_code">, {{ resolveExit(group).country_code }}</span></span>
                                 <span v-if="resolveExit(group).latency_ms > 0" class="tabular-nums flex-shrink-0">{{ resolveExit(group).latency_ms.toFixed(1) }}ms</span>
+                              </span>
+                            </div>
+                          </td>
+                          <td>
+                            <Switch
+                              :model-value="group.enabled"
+                              @update:model-value="toggleGroup(group)"
+                              :class="['tog', group.enabled ? '' : 'off']"
+                            >
+                              <span class="sr-only">Toggle</span>
+                            </Switch>
+                          </td>
+                          <td style="text-align:right">
+                            <div class="rowacts">
+                              <AppTooltip text="Edit">
+                                <button @click="openEditRuleModal(group)" title="Edit">
+                                  <PencilIcon />
+                                </button>
+                              </AppTooltip>
+                              <AppTooltip text="Sync">
+                                <button @click="syncGroupToAgent(group.id)" title="Sync">
+                                  <ArrowPathIcon />
+                                </button>
+                              </AppTooltip>
+                              <AppTooltip text="Test routing rules">
+                                <button @click="runTestGroup(group)" :disabled="testingGroupId === group.id" title="Test">
+                                  <BeakerIcon v-if="testingGroupId !== group.id" />
+                                  <ArrowPathIcon v-else class="animate-spin" />
+                                </button>
+                              </AppTooltip>
+                              <AppTooltip text="Delete">
+                                <button class="del" @click="confirmDeleteGroup(group)" title="Delete">
+                                  <TrashIcon />
+                                </button>
+                              </AppTooltip>
+                            </div>
+                          </td>
+                        </tr>
+
+                        <!-- Expanded Row: Domain List -->
+                        <tr v-if="expandedGroups[group.id]">
+                          <td colspan="8" style="background:var(--surface-2)">
+                            <div class="ml-7">
+                              <div class="flex flex-wrap gap-1.5 mb-2">
+                                <span v-for="rule in (group.rules || [])" :key="rule.id" class="inline-flex items-center gap-x-1 rounded-full bg-background px-2.5 py-1 text-xs font-mono text-text ring-1 ring-inset ring-border group/chip">
+                                  {{ rule.domain_pattern }}
+                                  <button @click="removeDomainRule(rule.id)" class="opacity-0 group-hover/chip:opacity-100 -mr-0.5 ml-0.5 text-error-400 hover:text-error-600 transition-opacity">
+                                    <XMarkIcon class="w-3 h-3" />
+                                  </button>
+                                </span>
+                                <span v-if="(group.rules || []).length === 0" class="text-xs text-text-tertiary">No domains configured</span>
+                              </div>
+                              <div class="flex items-center space-x-2 mt-2">
+                                <input
+                                  v-model="newDomainInputs[group.id]"
+                                  @keyup.enter="addDomainToGroup(group.id)"
+                                  type="text"
+                                  placeholder="Add domain (e.g., example.com)"
+                                  class="linp"
+                                  style="width:16rem"
+                                />
+                                <button @click="addDomainToGroup(group.id)" class="btn btn-primary" style="padding:11px 18px">
+                                  Add
+                                </button>
                               </div>
                             </div>
-                          </div>
-                        </td>
-                        <td class="px-6 py-4">
-                          <Switch
-                            :model-value="group.enabled"
-                            @update:model-value="toggleGroup(group)"
-                            :class="[group.enabled ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
-                          >
-                            <span :class="[group.enabled ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                          </Switch>
-                        </td>
-                        <td class="px-6 py-4 text-right">
-                          <div class="flex items-center justify-end space-x-1">
-                            <AppTooltip text="Edit">
-                            <button @click="openEditRuleModal(group)" class="p-1.5 rounded-md text-primary-600 hover:bg-[rgba(0,205,171,0.08)] dark:text-primary-400 hover:bg-[rgba(0,205,171,0.12)] transition-colors">
-                              <PencilIcon class="w-4 h-4" />
-                            </button>
-                            </AppTooltip>
-                            <AppTooltip text="Sync">
-                            <button @click="syncGroupToAgent(group.id)" class="p-1.5 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors">
-                              <ArrowPathIcon class="w-4 h-4" />
-                            </button>
-                            </AppTooltip>
-                            <AppTooltip text="Test routing rules">
-                            <button @click="runTestGroup(group)"
-                              :disabled="testingGroupId === group.id"
-                              class="p-1.5 rounded-md text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-900/20 transition-colors"
-                             >
-                              <BeakerIcon v-if="testingGroupId !== group.id" class="w-4 h-4" />
-                              <ArrowPathIcon v-else class="w-4 h-4 animate-spin" />
-                            </button>
-                            </AppTooltip>
-                            <AppTooltip text="Delete">
-                            <button @click="confirmDeleteGroup(group)" class="p-1.5 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors">
-                              <TrashIcon class="w-4 h-4" />
-                            </button>
-                            </AppTooltip>
-                          </div>
-                        </td>
-                      </tr>
-
-                      <!-- Expanded Row: Domain List -->
-                      <tr v-if="expandedGroups[group.id]">
-                        <td colspan="7" class="px-6 py-3 bg-surface-secondary/50">
-                          <div class="ml-7">
-                            <div class="flex flex-wrap gap-1.5 mb-2">
-                              <span v-for="rule in (group.rules || [])" :key="rule.id" class="inline-flex items-center gap-x-1 rounded-full bg-background px-2.5 py-1 text-xs font-mono text-text ring-1 ring-inset ring-border group/chip">
-                                {{ rule.domain_pattern }}
-                                <button @click="removeDomainRule(rule.id)" class="opacity-0 group-hover/chip:opacity-100 -mr-0.5 ml-0.5 text-error-400 hover:text-error-600 transition-opacity">
-                                  <XMarkIcon class="w-3 h-3" />
-                                </button>
-                              </span>
-                              <span v-if="(group.rules || []).length === 0" class="text-xs text-text-tertiary">No domains configured</span>
-                            </div>
-                            <div class="flex items-center space-x-2 mt-2">
-                              <input
-                                v-model="newDomainInputs[group.id]"
-                                @keyup.enter="addDomainToGroup(group.id)"
-                                type="text"
-                                placeholder="Add domain (e.g., example.com)"
-                                class="w-64 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-text placeholder-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary-500"
-                              />
-                              <button @click="addDomainToGroup(group.id)" class="rounded-md bg-primary-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-primary-500">
-                                Add
-                              </button>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    </template>
-                  </tbody>
-                </table>
-                <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-                  <p class="text-sm text-text-secondary">Showing {{ rulesShowingFrom }} to {{ rulesShowingTo }} of {{ sortedGroups.length }} rule(s)</p>
+                          </td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0;display:flex;align-items:center;justify-content:space-between">
+                  <span class="mono" style="font-size:11px;color:var(--fg-4)">Showing {{ rulesShowingFrom }} to {{ rulesShowingTo }} of {{ sortedGroups.length }} rule(s)</span>
                   <div v-if="rulesTotalPages > 1" class="flex items-center space-x-2">
-                    <button @click="rulesPage--" :disabled="rulesPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
-                    <button @click="rulesPage++" :disabled="rulesPage >= rulesTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+                    <button @click="rulesPage--" :disabled="rulesPage <= 1" class="btn btn-sm btn-ghost">Previous</button>
+                    <button @click="rulesPage++" :disabled="rulesPage >= rulesTotalPages" class="btn btn-sm btn-ghost">Next</button>
                   </div>
                 </div>
               </div>
@@ -461,168 +327,151 @@
             <!-- ============================================================ -->
             <div v-show="activeSubTab === 1">
               <!-- Loading -->
-              <div v-if="templatesLoading" class="flex items-center justify-center py-16">
-                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
-                <span class="ml-3 text-text-secondary">Loading templates...</span>
+              <div v-if="templatesLoading" class="panel" style="margin:0">
+                <div class="px-4 py-12 text-center">
+                  <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-r-transparent" style="border-color:var(--teal);border-right-color:transparent"></div>
+                  <p class="mt-2 text-sm" style="color:var(--fg-3)">Loading templates...</p>
+                </div>
               </div>
 
               <!-- Empty State -->
-              <div v-else-if="templates.length === 0" class="text-center py-16">
-                <Square3Stack3DIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-                <h3 class="mt-4 text-lg font-medium text-text">No Service Templates</h3>
-                <p class="mt-2 text-sm text-text-secondary max-w-md mx-auto">
-                  Service templates are domain pools that can be used when creating routing rules. Run migration 108 to seed built-in templates.
-                </p>
+              <div v-else-if="templates.length === 0" class="empty">
+                <div class="ic"><Square3Stack3DIcon /></div>
+                <h3>No Service Templates</h3>
+                <p>Service templates are domain pools that can be used when creating routing rules. Run migration 108 to seed built-in templates.</p>
               </div>
 
               <!-- Templates Table -->
-              <div v-else class="bg-surface rounded-xl shadow-sm border border-border overflow-hidden">
-                <div class="p-6 border-b border-border">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <h3 class="text-lg font-semibold text-text">Service Templates</h3>
-                      <p class="mt-1 text-sm text-text-secondary">{{ templates.length }} template(s)</p>
-                    </div>
+              <div v-else class="panel" style="margin:0">
+                <div class="ph">
+                  <div>
+                    <h3>Service Templates</h3>
+                    <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ templates.length }} template(s)</div>
                   </div>
                 </div>
-                <table class="w-full table-fixed divide-y divide-border">
-                  <colgroup>
-                    <col class="w-[30%]" />
-                    <col class="w-[18%]" />
-                    <col class="w-[17%]" />
-                    <col class="w-[17%]" />
-                    <col class="w-[18%]" />
-                  </colgroup>
-                  <thead class="bg-surface-secondary">
-                    <tr>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="templateSortBy('name')" class="group inline-flex">
-                          Service
-                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="templateSortColumn === 'name' && templateSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="templateSortColumn === 'name' && templateSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="templateSortBy('category')" class="group inline-flex">
-                          Category
-                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="templateSortColumn === 'category' && templateSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="templateSortColumn === 'category' && templateSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="templateSortBy('domains')" class="group inline-flex">
-                          Domains
-                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="templateSortColumn === 'domains' && templateSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="templateSortColumn === 'domains' && templateSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="templateSortBy('type')" class="group inline-flex">
-                          Type
-                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="templateSortColumn === 'type' && templateSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="templateSortColumn === 'type' && templateSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody class="bg-surface divide-y divide-border">
-                    <template v-for="tmpl in paginatedTemplates" :key="tmpl.id">
-                      <tr class="hover:bg-surface-hover transition-colors">
-                        <td class="px-6 py-4">
-                          <div class="flex items-center space-x-3 min-w-0">
-                            <button @click="toggleTemplateExpand(tmpl.id)" class="flex-shrink-0">
-                              <ChevronRightIcon :class="['w-4 h-4 text-text-tertiary transition-transform', expandedTemplates[tmpl.id] ? 'rotate-90' : '']" />
-                            </button>
-                            <div class="w-8 h-8 rounded-lg bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center flex-shrink-0">
-                              <component :is="getTemplateIcon(tmpl)" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
-                            </div>
-                            <div class="min-w-0">
-                              <p class="text-sm font-medium text-text truncate">{{ tmpl.display_name }}</p>
-                              <p class="text-xs text-text-secondary line-clamp-2">{{ tmpl.description || '-' }}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                          <span class="inline-flex items-center rounded-full bg-surface-secondary px-2.5 py-0.5 text-xs font-medium text-text-secondary ring-1 ring-inset ring-border">
-                            {{ tmpl.category }}
-                          </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                          <span class="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/20 px-2.5 py-0.5 text-xs font-medium text-primary-700 dark:text-primary-300">
-                            {{ (tmpl.domains || []).length }} domains
-                          </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                          <span v-if="tmpl.is_builtin" class="inline-flex items-center rounded-full bg-info-50 dark:bg-info-900/20 px-2.5 py-0.5 text-xs font-medium text-info-700 dark:text-info-300 ring-1 ring-inset ring-info-200 dark:ring-info-800">
-                            Built-in
-                          </span>
-                          <span v-else class="inline-flex items-center rounded-full bg-surface-secondary dark:bg-surface-tertiary px-2.5 py-0.5 text-xs font-medium text-text-secondary ring-1 ring-inset ring-border">
-                            Custom
-                          </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-right">
-                          <div class="flex items-center justify-end space-x-1">
-                            <AppTooltip text="Edit">
-                            <button @click="openEditTemplateModal(tmpl)" class="p-1.5 rounded-md text-primary-600 hover:bg-[rgba(0,205,171,0.08)] dark:text-primary-400 hover:bg-[rgba(0,205,171,0.12)] transition-colors">
-                              <PencilIcon class="w-4 h-4" />
-                            </button>
-                            </AppTooltip>
-                            <button v-if="!tmpl.is_builtin" @click="confirmDeleteTemplate(tmpl)" class="p-1.5 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors" title="Delete">
-                              <TrashIcon class="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
+                <div class="overflow-x-auto">
+                  <table class="tbl" style="table-layout:fixed;width:100%">
+                    <colgroup>
+                      <col style="width:42%" />
+                      <col style="width:16%" />
+                      <col style="width:16%" />
+                      <col style="width:14%" />
+                      <col style="width:128px" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th>
+                          <button @click="templateSortBy('name')" class="sorthead">
+                            Service
+                            <ChevronDownIcon v-if="templateSortColumn === 'name' && templateSortOrder === 'desc'" class="sorticon" />
+                            <ChevronUpIcon v-else-if="templateSortColumn === 'name' && templateSortOrder === 'asc'" class="sorticon" />
+                            <ChevronUpDownIcon v-else class="sorticon sortable" />
+                          </button>
+                        </th>
+                        <th>
+                          <button @click="templateSortBy('category')" class="sorthead">
+                            Category
+                            <ChevronDownIcon v-if="templateSortColumn === 'category' && templateSortOrder === 'desc'" class="sorticon" />
+                            <ChevronUpIcon v-else-if="templateSortColumn === 'category' && templateSortOrder === 'asc'" class="sorticon" />
+                            <ChevronUpDownIcon v-else class="sorticon sortable" />
+                          </button>
+                        </th>
+                        <th>
+                          <button @click="templateSortBy('domains')" class="sorthead">
+                            Domains
+                            <ChevronDownIcon v-if="templateSortColumn === 'domains' && templateSortOrder === 'desc'" class="sorticon" />
+                            <ChevronUpIcon v-else-if="templateSortColumn === 'domains' && templateSortOrder === 'asc'" class="sorticon" />
+                            <ChevronUpDownIcon v-else class="sorticon sortable" />
+                          </button>
+                        </th>
+                        <th>
+                          <button @click="templateSortBy('type')" class="sorthead">
+                            Type
+                            <ChevronDownIcon v-if="templateSortColumn === 'type' && templateSortOrder === 'desc'" class="sorticon" />
+                            <ChevronUpIcon v-else-if="templateSortColumn === 'type' && templateSortOrder === 'asc'" class="sorticon" />
+                            <ChevronUpDownIcon v-else class="sorticon sortable" />
+                          </button>
+                        </th>
+                        <th style="text-align:right">Actions</th>
                       </tr>
-
-                      <!-- Expanded Row: Template Domains -->
-                      <tr v-if="expandedTemplates[tmpl.id]">
-                        <td colspan="5" class="px-6 py-3 bg-surface-secondary/50">
-                          <div class="ml-7">
-                            <div class="flex flex-wrap gap-1.5 mb-2">
-                              <span v-for="domain in (tmpl.domains || [])" :key="domain.id" class="inline-flex items-center gap-x-1 rounded-full bg-background px-2.5 py-1 text-xs font-mono text-text ring-1 ring-inset ring-border group/chip">
-                                {{ domain.domain_pattern }}
-                                <button @click="removeTemplateDomainEntry(domain.id)" class="opacity-0 group-hover/chip:opacity-100 -mr-0.5 ml-0.5 text-error-400 hover:text-error-600 transition-opacity">
-                                  <XMarkIcon class="w-3 h-3" />
-                                </button>
-                              </span>
-                              <span v-if="(tmpl.domains || []).length === 0" class="text-xs text-text-tertiary">No domains configured</span>
+                    </thead>
+                    <tbody>
+                      <template v-for="tmpl in paginatedTemplates" :key="tmpl.id">
+                        <tr>
+                          <td>
+                            <div class="ent">
+                              <button class="exptog" @click="toggleTemplateExpand(tmpl.id)">
+                                <ChevronRightIcon :class="['transition-transform', expandedTemplates[tmpl.id] ? 'rotate-90' : '']" />
+                              </button>
+                              <span class="svc-ico"><component :is="getTemplateIcon(tmpl)" /></span>
+                              <div>
+                                <b>{{ tmpl.display_name }}</b>
+                                <small>{{ tmpl.description || '-' }}</small>
+                              </div>
                             </div>
-                            <div class="flex items-center space-x-2 mt-2">
-                              <input
-                                v-model="newTemplateDomainInputs[tmpl.id]"
-                                @keyup.enter="addDomainToTemplate(tmpl.id)"
-                                type="text"
-                                placeholder="Add domain (e.g., example.com)"
-                                class="w-64 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-text placeholder-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary-500"
-                              />
-                              <button @click="addDomainToTemplate(tmpl.id)" class="rounded-md bg-primary-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-primary-500">
-                                Add
+                          </td>
+                          <td>
+                            <span class="cnt-pill">{{ tmpl.category }}</span>
+                          </td>
+                          <td>
+                            <span class="badge-on">{{ (tmpl.domains || []).length }} domains</span>
+                          </td>
+                          <td>
+                            <span v-if="tmpl.is_builtin" class="typ remote">Built-in</span>
+                            <span v-else class="cnt-pill">Custom</span>
+                          </td>
+                          <td style="text-align:right">
+                            <div class="rowacts">
+                              <AppTooltip text="Edit">
+                                <button @click="openEditTemplateModal(tmpl)" title="Edit">
+                                  <PencilIcon />
+                                </button>
+                              </AppTooltip>
+                              <button v-if="!tmpl.is_builtin" class="del" @click="confirmDeleteTemplate(tmpl)" title="Delete">
+                                <TrashIcon />
                               </button>
                             </div>
-                          </div>
-                        </td>
-                      </tr>
-                    </template>
-                  </tbody>
-                </table>
-                <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-                  <p class="text-sm text-text-secondary">Showing {{ templatesShowingFrom }} to {{ templatesShowingTo }} of {{ sortedTemplates.length }} template(s)</p>
+                          </td>
+                        </tr>
+
+                        <!-- Expanded Row: Template Domains -->
+                        <tr v-if="expandedTemplates[tmpl.id]">
+                          <td colspan="5" style="background:var(--surface-2)">
+                            <div class="ml-7">
+                              <div class="flex flex-wrap gap-1.5 mb-2">
+                                <span v-for="domain in (tmpl.domains || [])" :key="domain.id" class="inline-flex items-center gap-x-1 rounded-full bg-background px-2.5 py-1 text-xs font-mono text-text ring-1 ring-inset ring-border group/chip">
+                                  {{ domain.domain_pattern }}
+                                  <button @click="removeTemplateDomainEntry(domain.id)" class="opacity-0 group-hover/chip:opacity-100 -mr-0.5 ml-0.5 text-error-400 hover:text-error-600 transition-opacity">
+                                    <XMarkIcon class="w-3 h-3" />
+                                  </button>
+                                </span>
+                                <span v-if="(tmpl.domains || []).length === 0" class="text-xs text-text-tertiary">No domains configured</span>
+                              </div>
+                              <div class="flex items-center space-x-2 mt-2">
+                                <input
+                                  v-model="newTemplateDomainInputs[tmpl.id]"
+                                  @keyup.enter="addDomainToTemplate(tmpl.id)"
+                                  type="text"
+                                  placeholder="Add domain (e.g., example.com)"
+                                  class="linp"
+                                  style="width:16rem"
+                                />
+                                <button @click="addDomainToTemplate(tmpl.id)" class="btn btn-sm btn-primary">
+                                  Add
+                                </button>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0;display:flex;align-items:center;justify-content:space-between">
+                  <span class="mono" style="font-size:11px;color:var(--fg-4)">Showing {{ templatesShowingFrom }} to {{ templatesShowingTo }} of {{ sortedTemplates.length }} template(s)</span>
                   <div v-if="templatesTotalPages > 1" class="flex items-center space-x-2">
-                    <button @click="templatesPage--" :disabled="templatesPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
-                    <button @click="templatesPage++" :disabled="templatesPage >= templatesTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+                    <button @click="templatesPage--" :disabled="templatesPage <= 1" class="btn btn-sm btn-ghost">Previous</button>
+                    <button @click="templatesPage++" :disabled="templatesPage >= templatesTotalPages" class="btn btn-sm btn-ghost">Next</button>
                   </div>
                 </div>
               </div>
@@ -641,80 +490,80 @@
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="modal relative transform overflow-hidden rounded-lg bg-surface border border-border shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
-                <div class="p-6">
-                  <DialogTitle class="text-lg font-semibold text-text">
-                    {{ editingGroupId ? 'Edit Routing Rule' : 'Add Routing Rule' }}
-                  </DialogTitle>
-                  <p class="mt-1 text-sm text-text-secondary">
-                    {{ editingGroupId ? 'Update the routing rule configuration.' : 'Route domain traffic through a VPN exit or the default gateway.' }}
-                  </p>
+              <DialogPanel class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
+                <div class="px-6 py-4 border-b border-border">
+                  <div class="flex items-start justify-between">
+                    <div>
+                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DOMAIN ROUTING ]</div>
+                      <DialogTitle class="text-lg font-semibold text-text">{{ editingGroupId ? 'Edit Routing Rule' : 'Add Routing Rule' }}</DialogTitle>
+                      <p class="mt-1 text-sm" style="color:var(--fg-3)">{{ editingGroupId ? 'Update the routing rule configuration.' : 'Route domain traffic through a VPN exit or the default gateway.' }}</p>
+                    </div>
+                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @click="showRuleModal = false">
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
+                  </div>
+                </div>
 
-                  <div class="mt-4 space-y-4">
+                <div class="px-6 py-6">
                     <!-- Agent Selector (create only) -->
-                    <div v-if="!editingGroupId">
-                      <label class="block text-sm font-medium text-text mb-1">Agent</label>
+                    <div v-if="!editingGroupId" class="lf">
+                      <label>Agent</label>
                       <Menu as="div" class="relative">
-                        <MenuButton class="w-full inline-flex items-center justify-between rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                          <span>{{ ruleForm.agentId || 'Select agent...' }}</span>
-                          <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
+                        <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                          <span :class="ruleForm.agentId ? '' : 'text-text-secondary'">{{ ruleForm.agentId || 'Select agent...' }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                          <MenuItems class="absolute left-0 z-10 mt-1 w-full max-h-60 overflow-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                            <div class="py-1">
-                              <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
-                                <button @click="ruleForm.agentId = agent.id"
-                                  :class="[active ? 'bg-surface-hover' : '', ruleForm.agentId === agent.id ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
-                                  {{ agent.id }}
-                                </button>
-                              </MenuItem>
-                            </div>
+                          <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                            <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                              <button @click="ruleForm.agentId = agent.id" :class="[{ active }, ruleForm.agentId === agent.id ? 'font-semibold' : '']">
+                                {{ agent.id }}
+                              </button>
+                            </MenuItem>
                           </MenuItems>
                         </transition>
                       </Menu>
                     </div>
 
                     <!-- Template Selector (create only) -->
-                    <div v-if="!editingGroupId">
-                      <label class="block text-sm font-medium text-text mb-1">Service Template</label>
+                    <div v-if="!editingGroupId" class="lf">
+                      <label>Service Template</label>
                       <Menu as="div" class="relative">
-                        <MenuButton class="w-full inline-flex items-center justify-between rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+                        <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
                           <span>{{ ruleForm.templateId ? (templates.find(t => t.id === ruleForm.templateId)?.display_name || 'Select...') : 'None (custom)' }}</span>
-                          <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                          <MenuItems class="absolute left-0 z-10 mt-1 w-full max-h-60 overflow-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                            <div class="py-1">
-                              <MenuItem v-slot="{ active }">
-                                <button @click="ruleForm.templateId = 0; onTemplateSelect()"
-                                  :class="[active ? 'bg-surface-hover' : '', ruleForm.templateId === 0 ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
-                                  None (custom)
-                                </button>
-                              </MenuItem>
-                              <MenuItem v-for="tmpl in templates" :key="tmpl.id" v-slot="{ active }" :disabled="usedTemplateIdsForAgent.has(tmpl.id)">
-                                <button @click="ruleForm.templateId = tmpl.id; onTemplateSelect()"
-                                  :class="[active ? 'bg-surface-hover' : '', usedTemplateIdsForAgent.has(tmpl.id) ? 'opacity-50 cursor-not-allowed' : '', ruleForm.templateId === tmpl.id ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
-                                  {{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains){{ usedTemplateIdsForAgent.has(tmpl.id) ? ' (already assigned)' : '' }}
-                                </button>
-                              </MenuItem>
-                            </div>
+                          <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                            <MenuItem v-slot="{ active }">
+                              <button @click="ruleForm.templateId = 0; onTemplateSelect()" :class="[{ active }, ruleForm.templateId === 0 ? 'font-semibold' : '']">
+                                None (custom)
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-for="tmpl in templates" :key="tmpl.id" v-slot="{ active }" :disabled="usedTemplateIdsForAgent.has(tmpl.id)">
+                              <button @click="ruleForm.templateId = tmpl.id; onTemplateSelect()"
+                                :class="[{ active }, usedTemplateIdsForAgent.has(tmpl.id) ? 'opacity-50 cursor-not-allowed' : '', ruleForm.templateId === tmpl.id ? 'font-semibold' : '']">
+                                {{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains){{ usedTemplateIdsForAgent.has(tmpl.id) ? ' (already assigned)' : '' }}
+                              </button>
+                            </MenuItem>
                           </MenuItems>
                         </transition>
                       </Menu>
                     </div>
 
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-1">Name</label>
-                      <input v-model="ruleForm.groupName" type="text" placeholder="e.g., Netflix US" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary-500" />
-                    </div>
-
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-1">Description</label>
-                      <input v-model="ruleForm.description" type="text" placeholder="Optional description" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary-500" />
+                    <div class="grid grid-cols-2 gap-4">
+                      <div class="lf">
+                        <label>Name</label>
+                        <input v-model="ruleForm.groupName" type="text" placeholder="e.g., Netflix US" class="linp" />
+                      </div>
+                      <div class="lf">
+                        <label>Description</label>
+                        <input v-model="ruleForm.description" type="text" placeholder="Optional description" class="linp" />
+                      </div>
                     </div>
 
                     <!-- Route Target -->
-                    <div>
+                    <div class="lf">
                       <AppRadioGroup
                         v-model="ruleForm.exitProtocol"
                         label="Route Through"
@@ -727,21 +576,19 @@
                       <!-- VPN Exit Selector (shown when VPN selected) -->
                       <div v-if="ruleForm.exitProtocol === 'vpn'" class="mt-2 ml-8">
                         <Menu as="div" class="relative">
-                          <MenuButton class="w-full inline-flex items-center justify-between rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                            <span>{{ ruleForm.exitSelection ? formatExitLabel(availableExits.find(e => `${e.protocol}:${e.exit_id}` === ruleForm.exitSelection) || {}) || ruleForm.exitSelection : 'Select VPN exit...' }}</span>
-                            <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
+                          <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                            <span class="truncate">{{ ruleForm.exitSelection ? formatExitLabel(availableExits.find(e => `${e.protocol}:${e.exit_id}` === ruleForm.exitSelection) || {}) || ruleForm.exitSelection : 'Select VPN exit...' }}</span>
+                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
                           </MenuButton>
                           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                            <MenuItems class="absolute left-0 z-10 mt-1 w-full max-h-60 overflow-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                              <div class="py-1">
-                                <MenuItem v-for="exit in availableExits" :key="`${exit.protocol}-${exit.exit_id}`" v-slot="{ active }">
-                                  <button @click="ruleForm.exitSelection = `${exit.protocol}:${exit.exit_id}`"
-                                    :class="[active ? 'bg-surface-hover' : '', ruleForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'text-primary-600 font-medium' : 'text-text', 'flex items-center gap-x-2 w-full px-3 py-2 text-sm text-left']">
-                                    <span :class="['inline-block w-2 h-2 rounded-full flex-shrink-0', exitDotClass(exit)]" :title="exitDotTitle(exit)"></span>
-                                    <span class="truncate">{{ formatExitLabel(exit) }}</span>
-                                  </button>
-                                </MenuItem>
-                              </div>
+                            <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                              <MenuItem v-for="exit in availableExits" :key="`${exit.protocol}-${exit.exit_id}`" v-slot="{ active }">
+                                <button @click="ruleForm.exitSelection = `${exit.protocol}:${exit.exit_id}`"
+                                  :class="[{ active }, ruleForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'font-semibold' : '']">
+                                  <span :class="['inline-block w-2 h-2 rounded-full flex-shrink-0', exitDotClass(exit)]" :title="exitDotTitle(exit)"></span>
+                                  <span class="truncate">{{ formatExitLabel(exit) }}</span>
+                                </button>
+                              </MenuItem>
                             </MenuItems>
                           </transition>
                         </Menu>
@@ -749,9 +596,9 @@
                     </div>
 
                     <!-- Domains Preview (when template selected) -->
-                    <div v-if="ruleForm.templateId > 0 && selectedTemplateDomains.length > 0 && !editingGroupId">
-                      <label class="block text-sm font-medium text-text mb-1">Domains from template</label>
-                      <div class="rounded-md bg-surface-secondary p-3 max-h-32 overflow-y-auto">
+                    <div v-if="ruleForm.templateId > 0 && selectedTemplateDomains.length > 0 && !editingGroupId" class="lf">
+                      <label>Domains from template</label>
+                      <div class="rounded-md p-3 max-h-32 overflow-y-auto" style="background:var(--surface-2)">
                         <div class="flex flex-wrap gap-1.5">
                           <span v-for="d in selectedTemplateDomains" :key="d" class="inline-flex items-center rounded-full bg-background px-2 py-0.5 text-xs font-mono text-text ring-1 ring-inset ring-border">
                             {{ d }}
@@ -761,57 +608,56 @@
                     </div>
 
                     <!-- Resolution Methods -->
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-2">Resolution Methods</label>
-                      <p class="text-xs text-text-tertiary mb-3">Configure which IP discovery mechanisms are active for this group.</p>
+                    <div class="lf" style="margin-bottom:0">
+                      <label>Resolution Methods</label>
+                      <p class="text-xs mb-3" style="color:var(--fg-4)">Configure which IP discovery mechanisms are active for this group.</p>
                       <div class="space-y-3">
-                        <label class="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-surface-secondary cursor-pointer transition-colors">
+                        <label class="flex items-center justify-between p-3 rounded-lg border border-border cursor-pointer transition-colors" style="background:var(--surface-2)">
                           <div class="flex-1 mr-3">
                             <span class="text-sm font-medium text-text">DNS Interception</span>
-                            <p class="text-xs text-text-secondary">Capture DNS queries via dnsmasq for real-time IP discovery</p>
+                            <p class="text-xs" style="color:var(--fg-3)">Capture DNS queries via dnsmasq for real-time IP discovery</p>
                           </div>
                           <Switch
                             :model-value="ruleForm.dnsInterceptEnabled"
                             @update:model-value="ruleForm.dnsInterceptEnabled = $event"
-                            :class="[ruleForm.dnsInterceptEnabled ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
+                            :class="['tog', ruleForm.dnsInterceptEnabled ? '' : 'off']"
                           >
-                            <span :class="[ruleForm.dnsInterceptEnabled ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
+                            <span class="sr-only">Toggle</span>
                           </Switch>
                         </label>
-                        <label class="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-surface-secondary cursor-pointer transition-colors">
+                        <label class="flex items-center justify-between p-3 rounded-lg border border-border cursor-pointer transition-colors" style="background:var(--surface-2)">
                           <div class="flex-1 mr-3">
                             <span class="text-sm font-medium text-text">Auto DNS Resolution</span>
-                            <p class="text-xs text-text-secondary">Periodically resolve domains server-side (60s interval)</p>
+                            <p class="text-xs" style="color:var(--fg-3)">Periodically resolve domains server-side (60s interval)</p>
                           </div>
                           <Switch
                             :model-value="ruleForm.autoResolveEnabled"
                             @update:model-value="ruleForm.autoResolveEnabled = $event"
-                            :class="[ruleForm.autoResolveEnabled ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
+                            :class="['tog', ruleForm.autoResolveEnabled ? '' : 'off']"
                           >
-                            <span :class="[ruleForm.autoResolveEnabled ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
+                            <span class="sr-only">Toggle</span>
                           </Switch>
                         </label>
-                        <label class="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-surface-secondary cursor-pointer transition-colors">
+                        <label class="flex items-center justify-between p-3 rounded-lg border border-border cursor-pointer transition-colors" style="background:var(--surface-2)">
                           <div class="flex-1 mr-3">
                             <span class="text-sm font-medium text-text">Conntrack Discovery</span>
-                            <p class="text-xs text-text-secondary">Scan active connections for CDN/OCA IPs via reverse DNS (CPU-intensive)</p>
+                            <p class="text-xs" style="color:var(--fg-3)">Scan active connections for CDN/OCA IPs via reverse DNS (CPU-intensive)</p>
                           </div>
                           <Switch
                             :model-value="ruleForm.conntrackDiscoveryEnabled"
                             @update:model-value="ruleForm.conntrackDiscoveryEnabled = $event"
-                            :class="[ruleForm.conntrackDiscoveryEnabled ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
+                            :class="['tog', ruleForm.conntrackDiscoveryEnabled ? '' : 'off']"
                           >
-                            <span :class="[ruleForm.conntrackDiscoveryEnabled ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
+                            <span class="sr-only">Toggle</span>
                           </Switch>
                         </label>
                       </div>
                     </div>
-                  </div>
                 </div>
 
-                <div class="bg-surface-secondary px-6 py-3 flex justify-end space-x-3 border-t border-border">
-                  <button @click="showRuleModal = false" class="rounded-md px-3 py-2 text-sm font-medium text-text-secondary hover:text-text">Cancel</button>
-                  <button @click="saveRule()" :disabled="!canSaveRule || savingRule" class="rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button type="button" @click="showRuleModal = false" class="btn btn-sm btn-ghost">Cancel</button>
+                  <button type="button" @click="saveRule()" :disabled="!canSaveRule || savingRule" class="btn btn-sm btn-primary">
                     {{ savingRule ? 'Saving...' : (editingGroupId ? 'Update' : 'Create') }}
                   </button>
                 </div>
@@ -833,74 +679,76 @@
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="modal relative transform overflow-hidden rounded-lg bg-surface border border-border shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
-                <div class="p-6">
-                  <DialogTitle class="text-lg font-semibold text-text">
-                    {{ editingTemplateId ? 'Edit Template' : 'Create Service Template' }}
-                  </DialogTitle>
-                  <div class="mt-4 space-y-4">
+              <DialogPanel class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
+                <div class="px-6 py-4 border-b border-border">
+                  <div class="flex items-start justify-between">
                     <div>
-                      <label class="block text-sm font-medium text-text mb-1">Name</label>
-                      <input v-model="templateForm.name" type="text" placeholder="e.g., HBO Max" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary-500" />
+                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DOMAIN ROUTING ]</div>
+                      <DialogTitle class="text-lg font-semibold text-text">{{ editingTemplateId ? 'Edit Template' : 'Create Service Template' }}</DialogTitle>
+                      <p class="mt-1 text-sm" style="color:var(--fg-3)">Define a domain pattern set for routing rules</p>
                     </div>
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-1">Display Name</label>
-                      <input v-model="templateForm.displayName" type="text" placeholder="e.g., HBO Max" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary-500" />
-                    </div>
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-1">Description</label>
-                      <input v-model="templateForm.description" type="text" placeholder="Optional description" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:outline-none focus:ring-1 focus:ring-primary-500" />
-                    </div>
-                    <div class="grid grid-cols-2 gap-4">
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-1">Icon</label>
-                        <Menu as="div" class="relative">
-                          <MenuButton class="w-full inline-flex items-center justify-between rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                            <span>{{ { globe: 'Globe', film: 'Film', play: 'Play', 'musical-note': 'Music' }[templateForm.icon] || 'Globe' }}</span>
-                            <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
-                          </MenuButton>
-                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                            <MenuItems class="absolute left-0 z-10 mt-1 w-full max-h-60 overflow-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                              <div class="py-1">
-                                <MenuItem v-for="opt in [{value:'globe',label:'Globe'},{value:'film',label:'Film'},{value:'play',label:'Play'},{value:'musical-note',label:'Music'}]" :key="opt.value" v-slot="{ active }">
-                                  <button @click="templateForm.icon = opt.value"
-                                    :class="[active ? 'bg-surface-hover' : '', templateForm.icon === opt.value ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
-                                    {{ opt.label }}
-                                  </button>
-                                </MenuItem>
-                              </div>
-                            </MenuItems>
-                          </transition>
-                        </Menu>
-                      </div>
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-1">Category</label>
-                        <Menu as="div" class="relative">
-                          <MenuButton class="w-full inline-flex items-center justify-between rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                            <span>{{ { streaming: 'Streaming', social: 'Social', gaming: 'Gaming', custom: 'Custom' }[templateForm.category] || 'Custom' }}</span>
-                            <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
-                          </MenuButton>
-                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                            <MenuItems class="absolute left-0 z-10 mt-1 w-full max-h-60 overflow-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                              <div class="py-1">
-                                <MenuItem v-for="opt in [{value:'streaming',label:'Streaming'},{value:'social',label:'Social'},{value:'gaming',label:'Gaming'},{value:'custom',label:'Custom'}]" :key="opt.value" v-slot="{ active }">
-                                  <button @click="templateForm.category = opt.value"
-                                    :class="[active ? 'bg-surface-hover' : '', templateForm.category === opt.value ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
-                                    {{ opt.label }}
-                                  </button>
-                                </MenuItem>
-                              </div>
-                            </MenuItems>
-                          </transition>
-                        </Menu>
-                      </div>
-                    </div>
+                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @click="showTemplateModal = false">
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
                   </div>
                 </div>
 
-                <div class="bg-surface-secondary px-6 py-3 flex justify-end space-x-3 border-t border-border">
-                  <button @click="showTemplateModal = false" class="rounded-md px-3 py-2 text-sm font-medium text-text-secondary hover:text-text">Cancel</button>
-                  <button @click="saveTemplate()" :disabled="!templateForm.name || savingTemplate" class="rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                <div class="px-6 py-6">
+                    <div class="lf">
+                      <label>Name</label>
+                      <input v-model="templateForm.name" type="text" placeholder="e.g., HBO Max" class="linp" />
+                    </div>
+                    <div class="lf">
+                      <label>Display Name</label>
+                      <input v-model="templateForm.displayName" type="text" placeholder="e.g., HBO Max" class="linp" />
+                    </div>
+                    <div class="lf">
+                      <label>Description</label>
+                      <input v-model="templateForm.description" type="text" placeholder="Optional description" class="linp" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                      <div class="lf" style="margin-bottom:0">
+                        <label>Icon</label>
+                        <Menu as="div" class="relative">
+                          <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                            <span>{{ { globe: 'Globe', film: 'Film', play: 'Play', 'musical-note': 'Music' }[templateForm.icon] || 'Globe' }}</span>
+                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
+                          </MenuButton>
+                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                            <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                              <MenuItem v-for="opt in [{value:'globe',label:'Globe'},{value:'film',label:'Film'},{value:'play',label:'Play'},{value:'musical-note',label:'Music'}]" :key="opt.value" v-slot="{ active }">
+                                <button @click="templateForm.icon = opt.value" :class="[{ active }, templateForm.icon === opt.value ? 'font-semibold' : '']">
+                                  {{ opt.label }}
+                                </button>
+                              </MenuItem>
+                            </MenuItems>
+                          </transition>
+                        </Menu>
+                      </div>
+                      <div class="lf" style="margin-bottom:0">
+                        <label>Category</label>
+                        <Menu as="div" class="relative">
+                          <MenuButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                            <span>{{ { streaming: 'Streaming', social: 'Social', gaming: 'Gaming', custom: 'Custom' }[templateForm.category] || 'Custom' }}</span>
+                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3"><ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" /></span>
+                          </MenuButton>
+                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                            <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
+                              <MenuItem v-for="opt in [{value:'streaming',label:'Streaming'},{value:'social',label:'Social'},{value:'gaming',label:'Gaming'},{value:'custom',label:'Custom'}]" :key="opt.value" v-slot="{ active }">
+                                <button @click="templateForm.category = opt.value" :class="[{ active }, templateForm.category === opt.value ? 'font-semibold' : '']">
+                                  {{ opt.label }}
+                                </button>
+                              </MenuItem>
+                            </MenuItems>
+                          </transition>
+                        </Menu>
+                      </div>
+                    </div>
+                </div>
+
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button type="button" @click="showTemplateModal = false" class="btn btn-sm btn-ghost">Cancel</button>
+                  <button type="button" @click="saveTemplate()" :disabled="!templateForm.name || savingTemplate" class="btn btn-sm btn-primary">
                     {{ savingTemplate ? 'Saving...' : (editingTemplateId ? 'Update' : 'Create') }}
                   </button>
                 </div>
@@ -922,25 +770,31 @@
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="modal relative transform overflow-hidden rounded-lg bg-surface border border-border shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md">
-                <div class="p-6">
-                  <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-full bg-error-100 dark:bg-error-900/30 flex items-center justify-center">
-                      <ExclamationTriangleIcon class="w-6 h-6 text-error-600" />
-                    </div>
+              <DialogPanel class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-md sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl">
+                <div class="px-6 py-4 border-b border-border">
+                  <div class="flex items-start justify-between">
                     <div>
+                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ DOMAIN ROUTING ]</div>
                       <DialogTitle class="text-lg font-semibold text-text">{{ deleteType === 'group' ? 'Delete Routing Rule' : 'Delete Template' }}</DialogTitle>
-                      <p class="text-sm text-text-secondary">
-                        {{ deleteType === 'group'
-                          ? `This will remove "${deleteTargetName}" and all its routing rules from the agent.`
-                          : `This will permanently delete the "${deleteTargetName}" template.` }}
-                      </p>
                     </div>
+                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @click="showDeleteModal = false">
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
                   </div>
                 </div>
-                <div class="bg-surface-secondary px-6 py-3 flex justify-end space-x-3 border-t border-border">
-                  <button @click="showDeleteModal = false" class="rounded-md px-3 py-2 text-sm font-medium text-text-secondary hover:text-text">Cancel</button>
-                  <button @click="executeDelete()" class="rounded-md bg-error-600 px-4 py-2 text-sm font-semibold text-white hover:bg-error-500">Delete</button>
+                <div class="px-6 py-6">
+                  <div class="flex items-start gap-3">
+                    <ExclamationTriangleIcon class="h-6 w-6 flex-shrink-0" style="color:var(--danger-fg)" />
+                    <p class="text-sm" style="color:var(--fg-2)">
+                      {{ deleteType === 'group'
+                        ? `This will remove "${deleteTargetName}" and all its routing rules from the agent.`
+                        : `This will permanently delete the "${deleteTargetName}" template.` }}
+                    </p>
+                  </div>
+                </div>
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button type="button" @click="showDeleteModal = false" class="btn btn-sm btn-ghost">Cancel</button>
+                  <button type="button" @click="executeDelete()" class="btn btn-sm btn-danger">Delete</button>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -959,7 +813,7 @@
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="modal relative transform overflow-hidden rounded-lg bg-surface border border-border shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+              <DialogPanel class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden">
                 <div class="p-6">
                   <!-- Header -->
                   <div class="flex items-center justify-between mb-5">
@@ -1040,8 +894,8 @@
                     </div>
                   </div>
                 </div>
-                <div class="bg-surface-secondary px-6 py-3 flex justify-end border-t border-border">
-                  <button @click="showTestModal = false" class="rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-500">Close</button>
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button type="button" @click="showTestModal = false" class="btn btn-sm btn-primary">Close</button>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -1954,3 +1808,112 @@ onMounted(async () => {
   await Promise.all([loadGroups(), loadTemplates(), loadAllExits()])
 })
 </script>
+
+<style scoped>
+/* ===== Tabs nav (console-kit .tabs/.tab is global; ensure router-link tabs render inline with icon) ===== */
+.tabs{margin-top:24px}
+.tab{text-decoration:none}
+.tab svg{width:15px;height:15px;vertical-align:-3px}
+
+/* ===== KPI strip children (verbatim from mockup inline style; .dx-kpis/.dx-kpi shell is global) ===== */
+.dx-kpis{margin-bottom:22px}
+.dx-kpi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc,linear-gradient(90deg,var(--teal),transparent))}
+.dx-kpi .top{display:flex;align-items:flex-start;justify-content:space-between}
+.dx-kpi .l{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk svg{width:18px;height:18px}
+.dx-kpi .v{font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px;color:var(--fg)}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
+
+/* ===== sub-tabs (domain routing) — verbatim from mockup ===== */
+.subtabs{display:flex;gap:24px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.subtab{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--fg-3);background:transparent;border:0;border-bottom:2px solid transparent;padding:12px 2px;cursor:pointer;transition:.2s;margin-bottom:-1px}
+.subtab.on{color:var(--teal);border-bottom-color:var(--teal)}
+.subtab .c{font-family:var(--mono);font-size:11px;color:var(--fg-4);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;padding:1px 7px}
+.subtab.on .c{color:var(--teal);background:rgba(0,205,171,.1);border-color:var(--line-teal)}
+
+/* ===== sortable column header buttons (copied from NetworkAccessMatrix) ===== */
+.sorthead{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4);font-weight:500;background:transparent;border:0;cursor:pointer;padding:0}
+.sorthead:hover{color:var(--fg-2)}
+.sorticon{width:14px;height:14px;color:var(--fg-4)}
+.sorticon.sortable{visibility:hidden}
+.sorthead:hover .sorticon.sortable{visibility:visible}
+
+/* ===== entity name cell (verbatim from mockup) ===== */
+.ent{display:flex;align-items:center;gap:13px;min-width:0}
+.ent b{font-size:13.5px;font-weight:600;color:var(--fg);display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent small{font-size:11.5px;color:var(--fg-4);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+
+/* fixed table-layout: bound the cells so the table never exceeds its container
+   (the "abgeschnitten" cause). Service name = single line + ellipsis after the
+   full column width; description = max 2 lines then ellipsis. */
+.ent > div{min-width:0}
+table.tbl td .mono-cell{display:block;white-space:normal;overflow-wrap:anywhere}
+table.tbl td .mono-cell.desc-2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ===== service icon chip (verbatim from mockup) ===== */
+.svc-ico{width:30px;height:30px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none;color:var(--fg-2)}
+:global(body.light) .svc-ico{background:#f4f8f7}
+.svc-ico svg{width:16px;height:16px}
+
+/* ===== expand toggle (verbatim from mockup) ===== */
+.exptog{width:18px;height:18px;color:var(--fg-4);cursor:pointer;flex:none;background:transparent;border:0;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.exptog svg{width:14px;height:14px}
+
+/* ===== domain routing layers (verbatim from mockup) ===== */
+.layers{display:flex;flex-direction:column;gap:5px}
+.layers .lg{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--fg-2)}
+.layers .ct{font-family:var(--mono);font-size:9px;font-weight:700;color:var(--warn-fg);background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.3);border-radius:5px;padding:1px 5px}
+
+/* ===== route-through cell (verbatim from mockup) ===== */
+.rthru{display:flex;flex-direction:column;gap:3px}
+.rthru .ex{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;color:var(--fg);font-weight:500;min-width:0}
+.rthru .ex .dot{width:6px;height:6px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 6px var(--ok-fg)}
+.rthru .loc{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;color:var(--fg-4);min-width:0}
+.rthru .flag{font-size:12px}
+
+/* ===== cell utilities (verbatim from mockup) ===== */
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.mono-cell.fg{color:var(--fg)}
+.cnt-pill{font-family:var(--mono);font-size:12px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+:global(body.light) .cnt-pill{background:#f4f8f7}
+.badge-on{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ok-fg);background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);border-radius:7px;padding:4px 10px}
+.typ{font-family:var(--mono);font-size:11px;font-weight:600;padding:5px 10px;border-radius:8px;border:1px solid;display:inline-block;white-space:nowrap}
+.typ.remote{color:#7fd0ff;background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.28)}
+
+/* ===== row actions (verbatim from mockup) ===== */
+.rowacts{display:flex;align-items:center;gap:3px;justify-content:flex-end}
+.rowacts :deep(button){width:28px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.rowacts :deep(button svg){width:15px;height:15px}
+.rowacts :deep(button:hover){background:rgba(0,205,171,.1);color:var(--teal)}
+.rowacts :deep(button.del:hover){background:rgba(238,66,61,.12);color:var(--danger-fg)}
+.rowacts :deep(button:disabled){opacity:.5;cursor:not-allowed}
+
+/* ===== buttons (mockup admin-kit: inline, auto-width — overrides console-kit full-width .btn) ===== */
+.btn{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:var(--sans);font-weight:600;font-size:13.5px;border:0;cursor:pointer;border-radius:11px;padding:10px 17px;transition:.2s;white-space:nowrap}
+.btn :deep(svg),.btn svg{width:16px;height:16px;margin:0}
+.btn-sm{padding:7px 13px;font-size:12.5px;border-radius:9px}
+.btn-primary{background:var(--teal);color:#04231d;box-shadow:0 10px 24px -10px rgba(0,205,171,.6)}
+.btn-primary:hover{background:var(--teal-2);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
+.btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
+.btn-ghost:disabled{opacity:.6;cursor:not-allowed}
+.btn-danger{background:var(--danger-fg);color:#fff}
+.btn-danger:hover{filter:brightness(1.08);transform:translateY(-1px)}
+
+/* ===== form fields (modals) — mockup .lf / .linp ===== */
+.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
+.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
+:global(body.light) .linp{background:#fff}
+.linp::placeholder{color:var(--fg-4)}
+.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.lf{margin-bottom:18px}
+
+/* ===== Headless-UI dropdown panels — console look ===== */
+.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
+.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(svg){width:16px;height:16px;flex:none}
+</style>

@@ -21,6 +21,7 @@ type HealthCheckRequest struct {
 	CheckPath      string `json:"check_path,omitempty"`
 	TimeoutSeconds int    `json:"timeout_seconds"`
 	Protocol       string `json:"protocol"`
+	SkipTLS        bool   `json:"skip_tls,omitempty"`
 }
 
 // HealthCheckResult represents the result of a health check
@@ -90,11 +91,11 @@ func performHealthCheck(check HealthCheckRequest) HealthCheckResult {
 	case "tcp_port":
 		err = checkTCP(check.InternalIP, check.Port, timeout)
 	case "http_get":
-		err = checkHTTP("GET", check.InternalIP, check.Port, check.CheckPath, check.Protocol, timeout)
+		err = checkHTTP("GET", check.InternalIP, check.Port, check.CheckPath, check.Protocol, timeout, check.SkipTLS)
 	case "https_get":
-		err = checkHTTP("GET", check.InternalIP, check.Port, check.CheckPath, "https", timeout)
+		err = checkHTTP("GET", check.InternalIP, check.Port, check.CheckPath, "https", timeout, check.SkipTLS)
 	case "http_head":
-		err = checkHTTP("HEAD", check.InternalIP, check.Port, check.CheckPath, check.Protocol, timeout)
+		err = checkHTTP("HEAD", check.InternalIP, check.Port, check.CheckPath, check.Protocol, timeout, check.SkipTLS)
 	case "icmp_ping":
 		err = checkICMP(check.InternalIP, timeout)
 	default:
@@ -136,7 +137,7 @@ func checkTCP(ip string, port int, timeout time.Duration) error {
 }
 
 // checkHTTP performs an HTTP(S) health check
-func checkHTTP(method, ip string, port int, path, protocol string, timeout time.Duration) error {
+func checkHTTP(method, ip string, port int, path, protocol string, timeout time.Duration, skipTLSPerService bool) error {
 	scheme := "http"
 	if protocol == "https" || port == 443 {
 		scheme = "https"
@@ -148,8 +149,10 @@ func checkHTTP(method, ip string, port int, path, protocol string, timeout time.
 
 	url := fmt.Sprintf("%s://%s:%d%s", scheme, ip, port, path)
 
-	// TLS verification: skip only for internal services when explicitly configured
-	skipTLS := os.Getenv("PRIVYCS_SKIP_TLS_VERIFY") == "true"
+	// TLS verification: skip per-service when the service opts in, or globally via env.
+	// Per-service toggle (skipTLSPerService) covers internal hosts with self-signed certs
+	// without weakening verification for every other service.
+	skipTLS := skipTLSPerService || os.Getenv("PRIVYCS_SKIP_TLS_VERIFY") == "true"
 	client := &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{

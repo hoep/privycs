@@ -24,6 +24,7 @@ type Service struct {
 	InternalIP                string     `json:"internal_ip"`
 	HealthCheckType           string     `json:"health_check_type"`
 	HealthCheckPath           string     `json:"health_check_path,omitempty"`
+	HealthCheckSkipTLS        bool       `json:"health_check_skip_tls"`
 	HealthCheckIntervalSecs   int        `json:"health_check_interval_seconds"`
 	HealthCheckTimeoutSecs    int        `json:"health_check_timeout_seconds"`
 	HealthStatus              string     `json:"health_status"`
@@ -92,12 +93,12 @@ func (r *ServiceDiscoveryRepository) CreateService(ctx context.Context, svc *Ser
 	err := r.db.QueryRowContext(ctx, `
 		INSERT INTO services (
 			network_id, service_name, description, protocol, port, internal_ip,
-			health_check_type, health_check_path, health_check_interval_seconds,
+			health_check_type, health_check_path, health_check_skip_tls, health_check_interval_seconds,
 			health_check_timeout_seconds, dns_name, is_active, tags, created_by
-		) VALUES ($1, $2, $3, $4, $5, $6::inet, $7, $8, $9, $10, $11, $12, $13, $14)
+		) VALUES ($1, $2, $3, $4, $5, $6::inet, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		RETURNING id
 	`, svc.NetworkID, svc.ServiceName, svc.Description, svc.Protocol,
-		svc.Port, svc.InternalIP, svc.HealthCheckType, svc.HealthCheckPath,
+		svc.Port, svc.InternalIP, svc.HealthCheckType, svc.HealthCheckPath, svc.HealthCheckSkipTLS,
 		svc.HealthCheckIntervalSecs, svc.HealthCheckTimeoutSecs,
 		svc.DNSName, svc.IsActive, pq.Array(svc.Tags), svc.CreatedBy,
 	).Scan(&id)
@@ -121,6 +122,7 @@ func (r *ServiceDiscoveryRepository) GetService(ctx context.Context, id int) (*S
 	err := r.db.QueryRowContext(ctx, `
 		SELECT s.id, s.network_id, s.service_name, s.description, s.protocol, s.port,
 		       host(s.internal_ip), s.health_check_type, COALESCE(s.health_check_path, ''),
+		       COALESCE(s.health_check_skip_tls, false),
 		       s.health_check_interval_seconds, s.health_check_timeout_seconds,
 		       s.health_status, s.health_last_checked_at, s.health_last_error,
 		       s.health_consecutive_failures, s.dns_name, s.is_active, s.tags,
@@ -132,7 +134,7 @@ func (r *ServiceDiscoveryRepository) GetService(ctx context.Context, id int) (*S
 	`, id).Scan(
 		&svc.ID, &svc.NetworkID, &svc.ServiceName, &svc.Description,
 		&svc.Protocol, &svc.Port, &svc.InternalIP, &svc.HealthCheckType,
-		&svc.HealthCheckPath, &svc.HealthCheckIntervalSecs, &svc.HealthCheckTimeoutSecs,
+		&svc.HealthCheckPath, &svc.HealthCheckSkipTLS, &svc.HealthCheckIntervalSecs, &svc.HealthCheckTimeoutSecs,
 		&svc.HealthStatus, &healthLastCheckedAt, &healthLastError,
 		&svc.HealthConsecutiveFailures, &svc.DNSName, &svc.IsActive, pq.Array(&tags),
 		&svc.CreatedAt, &svc.UpdatedAt, &createdBy,
@@ -175,6 +177,7 @@ func (r *ServiceDiscoveryRepository) ListServices(ctx context.Context, networkID
 	query := `
 		SELECT s.id, s.network_id, s.service_name, s.description, s.protocol, s.port,
 		       host(s.internal_ip), s.health_check_type, COALESCE(s.health_check_path, ''),
+		       COALESCE(s.health_check_skip_tls, false),
 		       s.health_check_interval_seconds, s.health_check_timeout_seconds,
 		       s.health_status, s.health_last_checked_at, s.health_last_error,
 		       s.health_consecutive_failures, s.dns_name, s.is_active, s.tags,
@@ -223,7 +226,7 @@ func (r *ServiceDiscoveryRepository) ListServices(ctx context.Context, networkID
 		err := rows.Scan(
 			&svc.ID, &svc.NetworkID, &svc.ServiceName, &svc.Description,
 			&svc.Protocol, &svc.Port, &svc.InternalIP, &svc.HealthCheckType,
-			&svc.HealthCheckPath, &svc.HealthCheckIntervalSecs, &svc.HealthCheckTimeoutSecs,
+			&svc.HealthCheckPath, &svc.HealthCheckSkipTLS, &svc.HealthCheckIntervalSecs, &svc.HealthCheckTimeoutSecs,
 			&svc.HealthStatus, &healthLastCheckedAt, &healthLastError,
 			&svc.HealthConsecutiveFailures, &svc.DNSName, &svc.IsActive, pq.Array(&tags),
 			&svc.CreatedAt, &svc.UpdatedAt, &createdBy,
@@ -276,12 +279,12 @@ func (r *ServiceDiscoveryRepository) UpdateService(ctx context.Context, id int, 
 			service_name = $2, description = $3, protocol = $4, port = $5,
 			internal_ip = $6::inet, health_check_type = $7, health_check_path = $8,
 			health_check_interval_seconds = $9, health_check_timeout_seconds = $10,
-			tags = $11, dns_name = $12, updated_at = NOW()
+			tags = $11, dns_name = $12, health_check_skip_tls = $13, updated_at = NOW()
 		WHERE id = $1
 	`, id, svc.ServiceName, svc.Description, svc.Protocol, svc.Port,
 		svc.InternalIP, svc.HealthCheckType, svc.HealthCheckPath,
 		svc.HealthCheckIntervalSecs, svc.HealthCheckTimeoutSecs,
-		pq.Array(svc.Tags), svc.DNSName,
+		pq.Array(svc.Tags), svc.DNSName, svc.HealthCheckSkipTLS,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to update service: %w", err)
@@ -500,7 +503,8 @@ func (r *ServiceDiscoveryRepository) GetAllActiveServicesForNginx(ctx context.Co
 func (r *ServiceDiscoveryRepository) GetServicesForHealthCheck(ctx context.Context) ([]Service, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT s.id, host(s.internal_ip), s.port, s.health_check_type,
-		       COALESCE(s.health_check_path, ''), s.health_check_timeout_seconds, s.protocol
+		       COALESCE(s.health_check_path, ''), s.health_check_timeout_seconds, s.protocol,
+		       COALESCE(s.health_check_skip_tls, false)
 		FROM services s
 		WHERE s.is_active = true AND s.health_check_type != 'none'
 		ORDER BY s.id
@@ -514,7 +518,8 @@ func (r *ServiceDiscoveryRepository) GetServicesForHealthCheck(ctx context.Conte
 	for rows.Next() {
 		var svc Service
 		err := rows.Scan(&svc.ID, &svc.InternalIP, &svc.Port, &svc.HealthCheckType,
-			&svc.HealthCheckPath, &svc.HealthCheckTimeoutSecs, &svc.Protocol)
+			&svc.HealthCheckPath, &svc.HealthCheckTimeoutSecs, &svc.Protocol,
+			&svc.HealthCheckSkipTLS)
 		if err != nil {
 			continue
 		}

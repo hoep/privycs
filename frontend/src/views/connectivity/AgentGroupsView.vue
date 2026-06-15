@@ -9,11 +9,8 @@
             <h1>Connectivity</h1>
             <p class="sub">Manage networks, routing templates, and agent assignments</p>
           </div>
-          <button
-            @click="openCreateModal"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
-          >
-            <PlusIcon class="h-5 w-5 mr-2" />
+          <button @click="openCreateModal" class="btn btn-sm btn-primary">
+            <PlusIcon class="h-5 w-5" />
             Create Group
           </button>
         </div>
@@ -112,75 +109,44 @@
 
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Stat Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Groups</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ groups.length }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <UserGroupIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Agent groups defined</p>
+      <!-- KPI Strip -->
+      <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Total Groups</span>
+            <span class="mk"><UserGroupIcon /></span>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ groups.length }}</div>
+          <div class="d">Agent groups defined</div>
         </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Agents</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalAgentsInGroups }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <ServerIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Agents assigned across all groups</p>
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Total Agents</span>
+            <span class="mk"><ServerIcon /></span>
           </div>
-          <div class="h-1 bg-secondary-500"></div>
+          <div class="v">{{ totalAgentsInGroups }}</div>
+          <div class="d">Agents assigned across all groups</div>
         </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Avg Agents/Group</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ avgAgentsPerGroup }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <ChartBarIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Average agents per group</p>
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Avg Agents/Group</span>
+            <span class="mk"><ChartBarIcon /></span>
           </div>
-          <div class="h-1 bg-success-500"></div>
+          <div class="v">{{ avgAgentsPerGroup }}</div>
+          <div class="d">Average agents per group</div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="p-6 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-lg font-semibold text-text">Groups</h3>
-              <p class="mt-1 text-sm text-text-secondary">{{ groups.length }} group(s)</p>
-            </div>
-            <button @click="loadGroups" :disabled="loading" class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-text bg-surface hover:bg-surface-tertiary disabled:opacity-50">
-              <ArrowPathIcon :class="['h-4 w-4 mr-2', loading ? 'animate-spin' : '']" />
-              Refresh
-            </button>
+      <div class="panel" style="margin:0">
+        <div class="ph">
+          <div>
+            <h3>Groups</h3>
+            <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ groups.length }} group(s)</div>
           </div>
+          <button @click="loadGroups" :disabled="loading" class="btn btn-ghost btn-sm">
+            <ArrowPathIcon :class="['h-4 w-4', loading ? 'animate-spin' : '']" />
+            Refresh
+          </button>
         </div>
 
         <!-- Loading -->
@@ -195,62 +161,52 @@
           <h3 class="mt-2 text-sm font-semibold text-text">No agent groups</h3>
           <p class="mt-1 text-sm text-text-secondary">Create groups to organize agents for bulk assignments.</p>
           <div class="mt-6">
-            <button @click="openCreateModal" class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700">
-              <PlusIcon class="h-4 w-4 mr-2" />
+            <button @click="openCreateModal" class="btn btn-sm btn-primary">
+              <PlusIcon class="h-4 w-4" />
               Create First Group
             </button>
           </div>
         </div>
 
         <!-- Groups Table -->
-        <div v-else class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
+        <template v-else>
+          <table class="tbl">
+            <thead>
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Group Name</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Description</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Agents</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Assignments</th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase">Actions</th>
+                <th>Group Name</th>
+                <th>Description</th>
+                <th>Agents</th>
+                <th>Assignments</th>
+                <th style="text-align:right">Actions</th>
               </tr>
             </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="group in groups" :key="group.id" class="hover:bg-surface-tertiary transition-colors">
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm font-medium text-text">{{ group.group_name }}</div>
+            <tbody>
+              <tr v-for="group in groups" :key="group.id">
+                <td>
+                  <b style="font-size:13.5px;font-weight:600;color:var(--fg)">{{ group.group_name }}</b>
                 </td>
-                <td class="px-6 py-4">
-                  <div class="text-sm text-text">{{ group.description || '-' }}</div>
+                <td class="mono-cell">{{ group.description || '-' }}</td>
+                <td>
+                  <span class="cnt-pill">{{ group.member_count || 0 }} agents</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-300">
-                    {{ group.member_count || 0 }} agents
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text dark:bg-surface-tertiary dark:text-text-secondary">
-                    {{ group.assignment_count || 0 }} routes
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                  <button @click="openEditModal(group)" class="text-info-600 hover:text-info-900 dark:text-info-400">
-                    <PencilIcon class="h-5 w-5" />
-                  </button>
-                  <button @click="confirmDelete(group)" class="text-error-600 hover:text-error-900 dark:text-error-400">
-                    <TrashIcon class="h-5 w-5" />
-                  </button>
+                <td class="mono-cell">{{ group.assignment_count || 0 }} routes</td>
+                <td>
+                  <div class="rowacts">
+                    <button title="Edit" @click="openEditModal(group)">
+                      <PencilIcon />
+                    </button>
+                    <button class="del" title="Delete" @click="confirmDelete(group)">
+                      <TrashIcon />
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
           </table>
-          <div class="px-6 py-4 border-t border-border">
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-text-secondary">
-                {{ groups.length }} item(s)
-              </span>
-            </div>
+          <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+            <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ groups.length }} item(s)</span>
           </div>
-        </div>
+        </template>
       </div>
     </div>
 
@@ -280,51 +236,65 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
-                <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                  {{ isEditMode ? 'Edit Agent Group' : 'Create Agent Group' }}
-                </DialogTitle>
+              <DialogPanel class="w-full max-w-2xl transform rounded-2xl bg-surface border border-border shadow-2xl text-left align-middle transition-all" style="overflow:visible">
+                <div class="px-6 py-4 border-b border-border">
+                  <div class="flex items-start justify-between">
+                    <div>
+                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ AGENT GROUP ]</div>
+                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                        {{ isEditMode ? 'Edit Agent Group' : 'Create Agent Group' }}
+                      </DialogTitle>
+                      <p class="mt-1 text-sm" style="color:var(--fg-3)">Organize agents into a group for bulk route assignments</p>
+                    </div>
+                    <button
+                      type="button"
+                      class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+                      style="color:var(--fg-3)"
+                      @mouseover="$event.currentTarget.style.color='var(--fg)'"
+                      @mouseout="$event.currentTarget.style.color='var(--fg-3)'"
+                      @click="closeModal"
+                    >
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
+                  </div>
+                </div>
 
-                <form @submit.prevent="handleSubmit" class="mt-6 space-y-4">
+                <form @submit.prevent="handleSubmit" class="px-6 py-6">
                   <!-- Group Name -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Group Name <span class="text-error-500">*</span>
-                    </label>
+                  <div class="lf">
+                    <label>Group Name <span class="text-error-500">*</span></label>
                     <input
                       v-model="formData.group_name"
                       type="text"
                       required
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      class="linp"
                       placeholder="e.g., Production Servers"
                     />
                   </div>
 
                   <!-- Description -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Description
-                    </label>
+                  <div class="lf">
+                    <label>Description</label>
                     <textarea
                       v-model="formData.description"
                       rows="2"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      class="linp"
                       placeholder="Optional description for this group"
                     ></textarea>
                   </div>
 
                   <!-- Agents Selection -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Agents
-                    </label>
+                  <div class="lf" style="margin-bottom:0">
+                    <label>Agents</label>
                     <Listbox v-model="formData.agent_ids" multiple>
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
+                        <ListboxButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
                           <span :class="formData.agent_ids.length > 0 ? '' : 'text-text-secondary'">
                             {{ getAgentsLabel }}
                           </span>
-                          <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                            <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" aria-hidden="true" />
+                          </span>
                         </ListboxButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -334,45 +304,32 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md card shadow-lg max-h-60 overflow-auto focus:outline-none">
+                          <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 w-full overflow-auto dx-menu">
                             <ListboxOption v-for="agent in availableAgents" :key="agent.id" :value="agent.id" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-10 pr-4']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                  {{ agent.name }}
-                                </span>
-                                <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <CheckIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                                </span>
-                              </div>
+                              <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                                <span class="block truncate flex-1">{{ agent.name }}</span>
+                                <CheckIcon v-if="selected" class="ml-auto" />
+                              </button>
                             </ListboxOption>
                           </ListboxOptions>
                         </transition>
                       </div>
                     </Listbox>
-                    <p class="mt-1 text-xs text-text-secondary">
+                    <p class="mt-2 text-xs" style="color:var(--fg-4)">
                       {{ formData.agent_ids.length }} agent(s) selected
                     </p>
                   </div>
-
-                  <!-- Form Actions -->
-                  <div class="mt-6 flex justify-end space-x-3">
-                    <button
-                      type="button"
-                      @click="closeModal"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      :disabled="isSaving"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <ArrowPathIcon v-if="isSaving" class="h-4 w-4 mr-2 animate-spin" />
-                      {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Group' : 'Create Group') }}
-                    </button>
-                  </div>
                 </form>
+
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button type="button" @click="closeModal" class="btn btn-sm btn-ghost">
+                    Cancel
+                  </button>
+                  <button type="button" @click="handleSubmit" :disabled="isSaving" class="btn btn-sm btn-primary">
+                    <ArrowPathIcon v-if="isSaving" class="h-4 w-4 animate-spin" />
+                    {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Group' : 'Create Group') }}
+                  </button>
+                </div>
               </DialogPanel>
             </TransitionChild>
           </div>
@@ -406,18 +363,37 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
-                <div class="flex items-start space-x-3">
-                  <div class="flex-shrink-0">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-                      <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-surface border border-border shadow-2xl text-left align-middle transition-all">
+                <div class="px-6 py-4 border-b border-border">
+                  <div class="flex items-start justify-between">
+                    <div>
+                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ AGENT GROUP ]</div>
+                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                        Delete Agent Group
+                      </DialogTitle>
+                      <p class="mt-1 text-sm" style="color:var(--fg-3)">This action cannot be undone</p>
                     </div>
+                    <button
+                      type="button"
+                      class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+                      style="color:var(--fg-3)"
+                      @mouseover="$event.currentTarget.style.color='var(--fg)'"
+                      @mouseout="$event.currentTarget.style.color='var(--fg-3)'"
+                      @click="cancelDelete"
+                    >
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
                   </div>
-                  <div class="flex-1">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                      Delete Agent Group
-                    </DialogTitle>
-                    <div class="mt-2">
+                </div>
+
+                <div class="px-6 py-6">
+                  <div class="flex items-start space-x-3">
+                    <div class="flex-shrink-0">
+                      <div class="flex h-12 w-12 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30">
+                        <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
+                      </div>
+                    </div>
+                    <div class="flex-1">
                       <p class="text-sm text-text">
                         Are you sure you want to delete the group <span class="font-semibold">"{{ groupToDelete?.group_name }}"</span>?
                       </p>
@@ -428,20 +404,12 @@
                   </div>
                 </div>
 
-                <div class="mt-6 flex justify-end space-x-3">
-                  <button
-                    type="button"
-                    @click="cancelDelete"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-                  >
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button type="button" @click="cancelDelete" class="btn btn-sm btn-ghost">
                     Cancel
                   </button>
-                  <button
-                    type="button"
-                    @click="handleDelete"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-error-600 border border-transparent rounded-lg hover:bg-error-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-error-500"
-                  >
-                    <TrashIcon class="h-4 w-4 mr-2" />
+                  <button type="button" @click="handleDelete" class="btn btn-sm btn-danger">
+                    <TrashIcon class="h-4 w-4" />
                     Delete Group
                   </button>
                 </div>
@@ -478,7 +446,7 @@ import {
   ListboxOptions,
   ListboxOption
 } from '@headlessui/vue'
-import { PlusIcon, ArrowPathIcon, PencilIcon, TrashIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, ExclamationTriangleIcon, Square3Stack3DIcon, CircleStackIcon, UserGroupIcon, ChartBarIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, ArrowPathIcon, PencilIcon, TrashIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, ExclamationTriangleIcon, Square3Stack3DIcon, CircleStackIcon, UserGroupIcon, ChartBarIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 
 const { showToast } = useToast()
@@ -672,3 +640,24 @@ onMounted(() => {
   loadAvailableAgents()
 })
 </script>
+
+<style scoped>
+/* entity name cell (copied from mockup) */
+.ent{display:flex;align-items:center;gap:13px}
+.ent .ei{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.ent .ei svg{width:18px;height:18px}
+.ent b{font-size:13.5px;font-weight:600;color:var(--fg);display:block}
+.ent small{font-size:11.5px;color:var(--fg-4)}
+.ent small.mono{font-family:var(--mono);font-size:11px}
+
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.mono-cell.fg{color:var(--fg)}
+.cnt-pill{font-family:var(--mono);font-size:12px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+:global(body.light) .cnt-pill{background:#f4f8f7}
+
+.rowacts{display:flex;align-items:center;gap:3px;justify-content:flex-end}
+.rowacts button{width:28px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.rowacts button svg{width:15px;height:15px}
+.rowacts button:hover{background:rgba(0,205,171,.1);color:var(--teal)}
+.rowacts button.del:hover{background:rgba(238,66,61,.12);color:var(--danger-fg)}
+</style>

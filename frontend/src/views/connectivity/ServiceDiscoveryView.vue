@@ -1,415 +1,243 @@
 <template>
   <div class="min-h-screen">
-    <!-- Connectivity Header with Tabs -->
+    <!-- Page Header -->
     <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <GlobeAltIcon class="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <span class="ekg">// CONNECTIVITY</span>
-              <h1 class="text-2xl font-semibold text-text">Connectivity</h1>
-              <p class="text-sm text-text-secondary">Manage networks, routing templates, and agent assignments</p>
-            </div>
+        <div class="phead">
+          <div>
+            <span class="k">[ CONNECTIVITY ]</span>
+            <h1>Connectivity</h1>
+            <p class="sub">Manage networks, routing templates, and agent assignments</p>
           </div>
         </div>
 
         <!-- Tabs -->
-        <div class="mt-6">
-          <nav class="tabs">
-            <router-link
-              to="/connectivity/networks"
-              :class="[
-                $route.path === '/connectivity/networks'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <GlobeAltIcon class="h-4 w-4" />
-              <span>Networks</span>
-            </router-link>
-            <router-link
-              to="/connectivity/network-groups"
-              :class="[
-                $route.path === '/connectivity/network-groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <Square3Stack3DIcon class="h-4 w-4" />
-              <span>Network Groups</span>
-            </router-link>
-            <router-link
-              to="/connectivity/templates"
-              :class="[
-                $route.path === '/connectivity/templates'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <MapIcon class="h-4 w-4" />
-              <span>Route Templates</span>
-            </router-link>
-            <router-link
-              to="/connectivity/groups"
-              :class="[
-                $route.path === '/connectivity/groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <ServerIcon class="h-4 w-4" />
-              <span>Agent Groups</span>
-            </router-link>
-            <router-link
-              to="/connectivity/assignments"
-              :class="[
-                $route.path === '/connectivity/assignments'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <ArrowsRightLeftIcon class="h-4 w-4" />
-              <span>Assignments</span>
-            </router-link>
-            <router-link
-              to="/connectivity/domain-routing"
-              :class="[
-                $route.path === '/connectivity/domain-routing'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <GlobeAltIcon class="h-4 w-4" />
-              <span>Domain Routing</span>
-            </router-link>
-            <router-link
-              to="/connectivity/services"
-              :class="[
-                $route.path === '/connectivity/services'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <CircleStackIcon class="h-4 w-4" />
-              <span>Services</span>
-            </router-link>
-          </nav>
-        </div>
+        <nav class="tabs">
+          <router-link to="/connectivity/networks" class="tab" :class="{ active: $route.path === '/connectivity/networks' }">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            <span>Networks</span>
+          </router-link>
+          <router-link to="/connectivity/network-groups" class="tab" :class="{ active: $route.path === '/connectivity/network-groups' }">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>
+            <span>Network Groups</span>
+          </router-link>
+          <router-link to="/connectivity/templates" class="tab" :class="{ active: $route.path === '/connectivity/templates' }">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4v16M15 4v16M3 9h18M3 15h18"/></svg>
+            <span>Route Templates</span>
+          </router-link>
+          <router-link to="/connectivity/groups" class="tab" :class="{ active: $route.path === '/connectivity/groups' }">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg>
+            <span>Agent Groups</span>
+          </router-link>
+          <router-link to="/connectivity/assignments" class="tab" :class="{ active: $route.path === '/connectivity/assignments' }">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>
+            <span>Assignments</span>
+          </router-link>
+          <router-link to="/connectivity/domain-routing" class="tab" :class="{ active: $route.path === '/connectivity/domain-routing' }">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18"/></svg>
+            <span>Domain Routing</span>
+          </router-link>
+          <router-link to="/connectivity/services" class="tab" :class="{ active: $route.path === '/connectivity/services' }">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+            <span>Services</span>
+          </router-link>
+        </nav>
       </div>
     </div>
 
     <!-- Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Stats Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Services</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ dashboardStats.total_services }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <CircleStackIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">{{ dashboardStats.network_count }} networks</p>
+      <!-- KPI strip -->
+      <div class="dx-kpis" style="grid-template-columns:repeat(4,1fr)">
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Total Services</span>
+            <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg></span>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ dashboardStats.total_services }}</div>
+          <div class="d">{{ dashboardStats.network_count }} networks</div>
         </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Healthy</p>
-                <p class="mt-3 text-4xl font-bold text-success-600 tabular-nums leading-tight">{{ dashboardStats.healthy_count }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">All checks passing</p>
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Healthy</span>
+            <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></span>
           </div>
-          <div class="h-1 bg-success-500"></div>
+          <div class="v">{{ dashboardStats.healthy_count }}</div>
+          <div class="d">All checks passing</div>
         </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Unhealthy</p>
-                <p class="mt-3 text-4xl font-bold text-error-600 tabular-nums leading-tight">{{ dashboardStats.unhealthy_count }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                  <ExclamationCircleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Health checks failing</p>
+        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+          <div class="top">
+            <span class="l">Unhealthy</span>
+            <span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg></span>
           </div>
-          <div class="h-1 bg-error-500"></div>
+          <div class="v">{{ dashboardStats.unhealthy_count }}</div>
+          <div class="d">Health checks failing</div>
         </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Unknown</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ dashboardStats.unknown_count + dashboardStats.degraded_count }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-surface-tertiary rounded-lg">
-                  <QuestionMarkCircleIcon class="h-7 w-7 text-text-tertiary" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">No check configured or degraded</p>
+        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)">
+          <div class="top">
+            <span class="l">Unknown</span>
+            <span class="mk" style="background:rgba(120,130,140,.14);color:var(--fg-3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 .8-1 1.7M12 17h.01"/></svg></span>
           </div>
-          <div class="h-1 bg-surface-tertiary"></div>
+          <div class="v">{{ dashboardStats.unknown_count + dashboardStats.degraded_count }}</div>
+          <div class="d">No check configured or degraded</div>
         </div>
       </div>
 
-      <!-- Filters & Table -->
-      <div class="bg-surface rounded-xl shadow-sm border border-border">
-        <div class="p-6 border-b border-border">
-          <div class="flex items-center justify-between flex-wrap gap-4">
-            <div class="flex items-center space-x-4">
-              <!-- Network Filter Dropdown -->
-              <Menu as="div" class="relative inline-block">
-                <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                  {{ filterNetwork ? networkLabel(filterNetwork) : 'All Networks' }}
-                  <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" />
-                </MenuButton>
-                <transition
-                  enter-active-class="transition ease-out duration-100"
-                  enter-from-class="transform opacity-0 scale-95"
-                  enter-to-class="transform opacity-100 scale-100"
-                  leave-active-class="transition ease-in duration-75"
-                  leave-from-class="transform opacity-100 scale-100"
-                  leave-to-class="transform opacity-0 scale-95"
-                >
-                  <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg focus:outline-none">
-                    <div class="py-1">
-                      <MenuItem v-slot="{ active }">
-                        <button
-                          @click="filterNetwork = ''"
-                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                        >
-                          All Networks
-                        </button>
-                      </MenuItem>
-                      <MenuItem v-for="net in networks" :key="net.id" v-slot="{ active }">
-                        <button
-                          @click="filterNetwork = net.id"
-                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                        >
-                          {{ net.name }}
-                        </button>
-                      </MenuItem>
-                    </div>
-                  </MenuItems>
-                </transition>
-              </Menu>
+      <!-- Toolbar -->
+      <div class="dx-tools">
+        <!-- Network Filter Dropdown -->
+        <Menu as="div" class="relative inline-block">
+          <MenuButton class="dx-sel">
+            {{ filterNetwork ? networkLabel(filterNetwork) : 'All Networks' }}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
+          </MenuButton>
+          <transition
+            enter-active-class="transition ease-out duration-100"
+            enter-from-class="transform opacity-0 scale-95"
+            enter-to-class="transform opacity-100 scale-100"
+            leave-active-class="transition ease-in duration-75"
+            leave-from-class="transform opacity-100 scale-100"
+            leave-to-class="transform opacity-0 scale-95"
+          >
+            <MenuItems class="absolute left-0 z-20 mt-2 w-56 origin-top-left dx-menu max-h-64 overflow-y-auto">
+              <MenuItem v-slot="{ active }">
+                <button @click="filterNetwork = ''" :class="{ active }">All Networks</button>
+              </MenuItem>
+              <MenuItem v-for="net in networks" :key="net.id" v-slot="{ active }">
+                <button @click="filterNetwork = net.id" :class="{ active }">{{ net.name }}</button>
+              </MenuItem>
+            </MenuItems>
+          </transition>
+        </Menu>
 
-              <!-- Status Filter Dropdown -->
-              <Menu as="div" class="relative inline-block">
-                <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                  {{ filterStatus ? statusLabel(filterStatus) : 'All Status' }}
-                  <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" />
-                </MenuButton>
-                <transition
-                  enter-active-class="transition ease-out duration-100"
-                  enter-from-class="transform opacity-0 scale-95"
-                  enter-to-class="transform opacity-100 scale-100"
-                  leave-active-class="transition ease-in duration-75"
-                  leave-from-class="transform opacity-100 scale-100"
-                  leave-to-class="transform opacity-0 scale-95"
-                >
-                  <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg focus:outline-none">
-                    <div class="py-1">
-                      <MenuItem v-slot="{ active }">
-                        <button
-                          @click="filterStatus = ''"
-                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                        >
-                          All Status
-                        </button>
-                      </MenuItem>
-                      <MenuItem v-for="st in statusOptions" :key="st.value" v-slot="{ active }">
-                        <button
-                          @click="filterStatus = st.value"
-                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                        >
-                          {{ st.label }}
-                        </button>
-                      </MenuItem>
-                    </div>
-                  </MenuItems>
-                </transition>
-              </Menu>
+        <!-- Status Filter Dropdown -->
+        <Menu as="div" class="relative inline-block">
+          <MenuButton class="dx-sel">
+            {{ filterStatus ? statusLabel(filterStatus) : 'All Status' }}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
+          </MenuButton>
+          <transition
+            enter-active-class="transition ease-out duration-100"
+            enter-from-class="transform opacity-0 scale-95"
+            enter-to-class="transform opacity-100 scale-100"
+            leave-active-class="transition ease-in duration-75"
+            leave-from-class="transform opacity-100 scale-100"
+            leave-to-class="transform opacity-0 scale-95"
+          >
+            <MenuItems class="absolute left-0 z-20 mt-2 w-56 origin-top-left dx-menu max-h-64 overflow-y-auto">
+              <MenuItem v-slot="{ active }">
+                <button @click="filterStatus = ''" :class="{ active }">All Status</button>
+              </MenuItem>
+              <MenuItem v-for="st in statusOptions" :key="st.value" v-slot="{ active }">
+                <button @click="filterStatus = st.value" :class="{ active }">{{ st.label }}</button>
+              </MenuItem>
+            </MenuItems>
+          </transition>
+        </Menu>
 
-              <!-- Search -->
-              <div class="relative">
-                <input
-                  type="text"
-                  v-model="searchQuery"
-                  placeholder="Search services..."
-                  class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
-                />
-                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                  <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
-                </div>
-              </div>
-            </div>
-            <button
-              @click="showCreateModal = true"
-              class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
-            >
-              <PlusIcon class="h-5 w-5 mr-2" />
-              Add Service
-            </button>
-          </div>
+        <!-- Search -->
+        <div class="dx-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+          <input type="text" v-model="searchQuery" placeholder="Search services..." />
         </div>
 
-        <!-- Service Table -->
+        <div class="dx-spacer"></div>
+
+        <button @click="showCreateModal = true" class="btn btn-primary btn-sm">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Add Service
+        </button>
+      </div>
+
+      <!-- Service Table -->
+      <div class="panel" style="margin:0">
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
+          <table class="tbl">
+            <thead>
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortByColumn('service_name')" class="group inline-flex">
+                <th>
+                  <button @click="sortByColumn('service_name')" class="sort-th">
                     Service
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'service_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'service_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
+                    <ChevronDownIcon v-if="sortColumn === 'service_name' && sortOrder === 'desc'" class="h-3.5 w-3.5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'service_name' && sortOrder === 'asc'" class="h-3.5 w-3.5" />
+                    <ChevronUpDownIcon v-else class="h-3.5 w-3.5" />
                   </button>
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortByColumn('network_name')" class="group inline-flex">
+                <th>
+                  <button @click="sortByColumn('network_name')" class="sort-th">
                     Network
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'network_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'network_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
+                    <ChevronDownIcon v-if="sortColumn === 'network_name' && sortOrder === 'desc'" class="h-3.5 w-3.5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'network_name' && sortOrder === 'asc'" class="h-3.5 w-3.5" />
+                    <ChevronUpDownIcon v-else class="h-3.5 w-3.5" />
                   </button>
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortByColumn('protocol')" class="group inline-flex">
+                <th>
+                  <button @click="sortByColumn('protocol')" class="sort-th">
                     Protocol
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'protocol' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'protocol' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
+                    <ChevronDownIcon v-if="sortColumn === 'protocol' && sortOrder === 'desc'" class="h-3.5 w-3.5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'protocol' && sortOrder === 'asc'" class="h-3.5 w-3.5" />
+                    <ChevronUpDownIcon v-else class="h-3.5 w-3.5" />
                   </button>
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortByColumn('port')" class="group inline-flex">
+                <th>
+                  <button @click="sortByColumn('port')" class="sort-th">
                     Port
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'port' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'port' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
+                    <ChevronDownIcon v-if="sortColumn === 'port' && sortOrder === 'desc'" class="h-3.5 w-3.5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'port' && sortOrder === 'asc'" class="h-3.5 w-3.5" />
+                    <ChevronUpDownIcon v-else class="h-3.5 w-3.5" />
                   </button>
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortByColumn('dns_name')" class="group inline-flex">
+                <th>
+                  <button @click="sortByColumn('dns_name')" class="sort-th">
                     DNS Name
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'dns_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'dns_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
+                    <ChevronDownIcon v-if="sortColumn === 'dns_name' && sortOrder === 'desc'" class="h-3.5 w-3.5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'dns_name' && sortOrder === 'asc'" class="h-3.5 w-3.5" />
+                    <ChevronUpDownIcon v-else class="h-3.5 w-3.5" />
                   </button>
                 </th>
               </tr>
             </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr v-if="loading" class="text-center">
-                <td colspan="5" class="px-6 py-8 text-text-secondary">Loading services...</td>
+            <tbody>
+              <tr v-if="loading">
+                <td colspan="5" style="text-align:center;color:var(--fg-3)">Loading services...</td>
               </tr>
-              <tr v-else-if="paginatedServices.length === 0" class="text-center">
-                <td colspan="5" class="px-6 py-8 text-text-secondary">No services found. Add one to get started.</td>
+              <tr v-else-if="paginatedServices.length === 0">
+                <td colspan="5" style="text-align:center;color:var(--fg-3)">No services found. Add one to get started.</td>
               </tr>
               <tr
                 v-for="svc in paginatedServices"
                 :key="svc.id"
                 @click="openDetail(svc)"
-                class="hover:bg-surface-hover transition-colors cursor-pointer"
+                class="svc-row"
               >
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="flex items-center">
-                    <span class="relative flex-shrink-0 w-2.5 h-2.5">
-                      <span
-                        v-if="svc.health_status === 'healthy'"
-                        class="animate-ping absolute inline-flex h-full w-full rounded-full bg-success-400 opacity-75"
-                        style="animation-duration: 3s"
-                      ></span>
-                      <span :class="getHealthDotClass(svc.health_status)" class="relative inline-flex w-2.5 h-2.5 rounded-full"></span>
-                    </span>
-                    <div class="ml-3">
-                      <div class="text-sm font-medium text-text">{{ svc.service_name }}</div>
-                      <div class="text-text-secondary text-xs">{{ svc.description || svc.internal_ip }}</div>
+                <td>
+                  <div class="svc-name">
+                    <span class="hd" :class="healthDotKind(svc.health_status)"></span>
+                    <div>
+                      <b>{{ svc.service_name }}</b>
+                      <div class="svc-sub">{{ svc.description || svc.internal_ip }}</div>
                     </div>
                   </div>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ svc.network_name || '--' }}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary uppercase">{{ svc.protocol }}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary font-mono">{{ svc.port }}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary font-mono truncate max-w-[250px]">{{ svc.dns_name }}</td>
+                <td class="mono-cell">{{ svc.network_name || '--' }}</td>
+                <td><span class="proto-pill">{{ (svc.protocol || '').toUpperCase() }}</span></td>
+                <td class="mono-cell fg">{{ svc.port }}</td>
+                <td class="mono-cell" style="color:var(--teal)">{{ svc.dns_name }}</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <div class="px-6 py-4 border-t border-border">
-          <div class="flex items-center justify-between">
-            <span class="text-sm text-text-secondary">
-              {{ sortedServices.length }} item(s)
-            </span>
-          </div>
-        </div>
-
-        <!-- Pagination -->
-        <div v-if="totalPages > 1" class="px-6 py-4 border-t border-border flex items-center justify-between">
-          <p class="text-sm text-text-secondary">
-            Showing {{ (currentPage - 1) * pageSize + 1 }} to {{ Math.min(currentPage * pageSize, sortedServices.length) }} of {{ sortedServices.length }} services
-          </p>
-          <div class="flex items-center space-x-2">
-            <button
-              @click="currentPage = currentPage - 1"
-              :disabled="currentPage === 1"
-              class="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-text-secondary hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              Previous
+        <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+          <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ sortedServices.length }} item(s)</span>
+          <!-- Pagination -->
+          <div v-if="totalPages > 1" class="pager">
+            <button @click="currentPage = currentPage - 1" :disabled="currentPage === 1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 6l-6 6 6 6"/></svg>
             </button>
-            <span class="text-sm text-text-secondary">Page {{ currentPage }} of {{ totalPages }}</span>
-            <button
-              @click="currentPage = currentPage + 1"
-              :disabled="currentPage === totalPages"
-              class="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-text-secondary hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              Next
+            <span class="pinfo">Page {{ currentPage }} of {{ totalPages }}</span>
+            <button @click="currentPage = currentPage + 1" :disabled="currentPage === totalPages">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
             </button>
           </div>
         </div>
@@ -436,17 +264,6 @@
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
-  GlobeAltIcon,
-  Square3Stack3DIcon,
-  MapIcon,
-  ServerIcon,
-  ArrowsRightLeftIcon,
-  CircleStackIcon,
-  CheckCircleIcon,
-  ExclamationCircleIcon,
-  QuestionMarkCircleIcon,
-  PlusIcon,
-  MagnifyingGlassIcon,
   ChevronUpIcon,
   ChevronDownIcon,
   ChevronUpDownIcon
@@ -608,6 +425,16 @@ const getHealthDotClass = (status) => {
   }
 }
 
+// Maps health status to the mockup .hd health-dot modifier class (.ok / .bad)
+const healthDotKind = (status) => {
+  switch (status) {
+    case 'healthy': return 'ok'
+    case 'unhealthy': return 'bad'
+    case 'degraded': return 'warn'
+    default: return 'unknown'
+  }
+}
+
 // WebSocket real-time health updates
 const { connect, on } = useWebSocket()
 let unsubscribe = null
@@ -666,3 +493,64 @@ onUnmounted(() => {
   if (unsubscribe) unsubscribe()
 })
 </script>
+
+<style scoped>
+/* ===== toolbar (mockup .dx-tools / .dx-search / .dx-sel) ===== */
+.dx-tools{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.dx-search{position:relative;flex:1;min-width:200px;max-width:320px}
+.dx-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--fg-4)}
+.dx-search input{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 14px 11px 40px;outline:none}
+:global(body.light) .dx-search input{background:#fff}
+.dx-search input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.15)}
+.dx-sel{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 15px;cursor:pointer;transition:.2s;white-space:nowrap}
+:global(body.light) .dx-sel{background:#fff}
+.dx-sel:hover{border-color:var(--line-teal)}
+.dx-sel svg{width:14px;height:14px;color:var(--fg-4)}
+.dx-spacer{flex:1}
+
+/* ===== service rows (mockup .svc-name / .hd / .proto-pill / .svc-ico / .mono-cell) ===== */
+.svc-row{cursor:pointer;transition:.15s}
+.svc-row:hover{background:rgba(0,205,171,.04)}
+.svc-name{display:flex;align-items:center;gap:13px}
+.svc-name .hd{width:9px;height:9px;border-radius:50%;flex:none}
+.svc-name .hd.ok{background:var(--ok-fg);box-shadow:0 0 7px var(--ok-fg)}
+.svc-name .hd.bad{background:var(--danger-fg);box-shadow:0 0 7px var(--danger-fg)}
+.svc-name .hd.warn{background:var(--warn-fg);box-shadow:0 0 7px var(--warn-fg)}
+.svc-name .hd.unknown{background:var(--fg-4)}
+.svc-name b{font-size:13.5px;font-weight:600;color:var(--fg);display:block}
+.svc-sub{font-size:11.5px;color:var(--fg-4);margin-top:2px}
+.proto-pill{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;padding:4px 9px}
+:global(body.light) .proto-pill{background:#f4f8f7}
+.svc-ico{width:30px;height:30px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none;color:var(--fg-2)}
+:global(body.light) .svc-ico{background:#f4f8f7}
+.svc-ico svg{width:16px;height:16px}
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.mono-cell.fg{color:var(--fg)}
+.rowacts{display:flex;align-items:center;gap:3px;justify-content:flex-end}
+.rowacts button{width:28px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.rowacts button svg{width:15px;height:15px}
+.rowacts button:hover{background:rgba(0,205,171,.1);color:var(--teal)}
+.rowacts button.del:hover{background:rgba(238,66,61,.12);color:var(--danger-fg)}
+
+/* ===== sortable table headers ===== */
+.sort-th{display:inline-flex;align-items:center;gap:5px;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;background:transparent;border:0;cursor:pointer;padding:0}
+.sort-th:hover{color:var(--fg-2)}
+
+/* ===== dropdown menu (mockup .dx-menu — copied from NetworkAccessMatrix) ===== */
+.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
+.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(svg){width:16px;height:16px;flex:none}
+
+/* ===== pager (mockup .pager) ===== */
+.pager{display:flex;align-items:center;gap:10px}
+.pager .pinfo{font-family:var(--mono);font-size:12px;color:var(--fg-3)}
+.pager button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s}
+.pager button:hover:not(:disabled){border-color:var(--line-teal);color:var(--teal)}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+.pager button svg{width:16px;height:16px}
+
+@media(max-width:1100px){.dx-kpis{grid-template-columns:1fr 1fr !important}}
+@media(max-width:680px){.dx-kpis{grid-template-columns:1fr !important}}
+</style>

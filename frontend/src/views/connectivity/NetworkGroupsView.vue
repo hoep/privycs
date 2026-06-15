@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen">
-    <!-- Modern Clean Header -->
+    <!-- Console Header -->
     <div class="pt-2">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="phead">
@@ -9,156 +9,72 @@
             <h1>Network Groups</h1>
             <p class="sub">Organize networks into logical groups for access control</p>
           </div>
+          <button class="btn btn-primary btn-sm" @click="openCreateModal">
+            <PlusIcon /> Create Group
+          </button>
         </div>
 
         <!-- Tabs -->
-        <div class="mt-6">
-          <nav class="tabs">
-            <router-link
-              to="/connectivity/networks"
-              :class="[
-                $route.path === '/connectivity/networks'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <GlobeAltIcon class="h-4 w-4" />
-              <span>Networks</span>
-            </router-link>
-            <router-link
-              to="/connectivity/network-groups"
-              :class="[
-                $route.path === '/connectivity/network-groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <Square3Stack3DIcon class="h-4 w-4" />
-              <span>Network Groups</span>
-            </router-link>
-            <router-link
-              to="/connectivity/templates"
-              :class="[
-                $route.path === '/connectivity/templates'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <MapIcon class="h-4 w-4" />
-              <span>Route Templates</span>
-            </router-link>
-            <router-link
-              to="/connectivity/groups"
-              :class="[
-                $route.path === '/connectivity/groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <ServerIcon class="h-4 w-4" />
-              <span>Agent Groups</span>
-            </router-link>
-            <router-link
-              to="/connectivity/assignments"
-              :class="[
-                $route.path === '/connectivity/assignments'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <ArrowsRightLeftIcon class="h-4 w-4" />
-              <span>Assignments</span>
-            </router-link>
-            <router-link
-              to="/connectivity/domain-routing"
-              :class="[
-                $route.path === '/connectivity/domain-routing'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <GlobeAltIcon class="h-4 w-4" />
-              <span>Domain Routing</span>
-            </router-link>
-            <router-link
-              to="/connectivity/services"
-              :class="[
-                $route.path === '/connectivity/services'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <CircleStackIcon class="h-4 w-4" />
-              <span>Services</span>
-            </router-link>
-          </nav>
-        </div>
+        <nav class="tabs">
+          <router-link to="/connectivity/networks" class="tab" :class="{ active: $route.path === '/connectivity/networks' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            Networks
+          </router-link>
+          <router-link to="/connectivity/network-groups" class="tab" :class="{ active: $route.path === '/connectivity/network-groups' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>
+            Network Groups
+          </router-link>
+          <router-link to="/connectivity/templates" class="tab" :class="{ active: $route.path === '/connectivity/templates' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4v16M15 4v16M3 9h18M3 15h18"/></svg>
+            Route Templates
+          </router-link>
+          <router-link to="/connectivity/groups" class="tab" :class="{ active: $route.path === '/connectivity/groups' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg>
+            Agent Groups
+          </router-link>
+          <router-link to="/connectivity/assignments" class="tab" :class="{ active: $route.path === '/connectivity/assignments' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>
+            Assignments
+          </router-link>
+          <router-link to="/connectivity/domain-routing" class="tab" :class="{ active: $route.path === '/connectivity/domain-routing' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18"/></svg>
+            Domain Routing
+          </router-link>
+          <router-link to="/connectivity/services" class="tab" :class="{ active: $route.path === '/connectivity/services' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+            Services
+          </router-link>
+        </nav>
       </div>
     </div>
 
     <!-- Main Content -->
-    <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Stat Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Groups</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ networkGroups.length }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <FolderIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Network groups defined</p>
+    <div class="max-w-7xl mx-auto px-6 pb-10">
+      <!-- KPI strip -->
+      <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Total Groups</span>
+            <span class="mk"><FolderIcon /></span>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ networkGroups.length }}</div>
+          <div class="d">Network groups defined</div>
         </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Networks</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalNetworksInGroups }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Networks assigned across all groups</p>
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Total Networks</span>
+            <span class="mk"><GlobeAltIcon /></span>
           </div>
-          <div class="h-1 bg-secondary-500"></div>
+          <div class="v">{{ totalNetworksInGroups }}</div>
+          <div class="d">Networks assigned across all groups</div>
         </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Avg Networks/Group</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ avgNetworksPerGroup }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <ChartBarIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Average networks per group</p>
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Avg Networks/Group</span>
+            <span class="mk"><ChartBarIcon /></span>
           </div>
-          <div class="h-1 bg-success-500"></div>
+          <div class="v">{{ avgNetworksPerGroup }}</div>
+          <div class="d">Average networks per group</div>
         </div>
       </div>
 
@@ -168,194 +84,123 @@
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="networkGroups.length === 0" class="bg-surface rounded-xl shadow-sm border border-border">
-        <div class="px-4 py-12 text-center">
-          <Square3Stack3DIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-          <h3 class="mt-2 text-sm font-semibold text-text">No network groups</h3>
-          <p class="mt-1 text-sm text-text-secondary">Get started by creating a network group.</p>
-          <div class="mt-6">
-            <button
-              @click="openCreateModal"
-              class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
-            >
-              <PlusIcon class="-ml-0.5 mr-1.5 h-5 w-5" />
-              Create Network Group
-            </button>
-          </div>
+      <div v-else-if="networkGroups.length === 0" class="panel" style="margin:0">
+        <div class="empty">
+          <div class="ic"><Square3Stack3DIcon /></div>
+          <h3>No network groups</h3>
+          <p>Get started by creating a network group.</p>
+          <button class="btn btn-primary btn-sm" style="margin-top:18px" @click="openCreateModal">
+            <PlusIcon /> Create Network Group
+          </button>
         </div>
       </div>
 
       <!-- Network Groups Table -->
-      <div v-else class="bg-surface rounded-xl shadow-sm border border-border">
-        <div class="p-6 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-lg font-semibold text-text">Network Groups</h3>
-              <p class="mt-1 text-sm text-text-secondary">{{ sortedGroups.length }} group(s)</p>
-            </div>
-            <div class="flex items-center space-x-4">
-              <div v-if="totalPages > 1" class="flex items-center space-x-2">
-                <button
-                  @click="currentPage = Math.max(1, currentPage - 1)"
-                  :disabled="currentPage === 1"
-                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronLeftIcon class="h-5 w-5" />
-                </button>
-                <span class="text-sm text-text-secondary">
-                  Page {{ currentPage }} of {{ totalPages }}
-                </span>
-                <button
-                  @click="currentPage = Math.min(totalPages, currentPage + 1)"
-                  :disabled="currentPage === totalPages"
-                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronRightIcon class="h-5 w-5" />
-                </button>
-              </div>
-              <button
-                @click="openCreateModal"
-                class="inline-flex items-center px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium rounded-lg transition-colors"
-              >
-                <PlusIcon class="h-3.5 w-3.5 mr-1.5" />
-                Create Group
+      <div v-else class="panel" style="margin:0">
+        <div class="ph">
+          <div>
+            <h3>Network Groups</h3>
+            <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ sortedGroups.length }} group(s)</div>
+          </div>
+          <div class="ph-tools">
+            <div v-if="totalPages > 1" class="pager">
+              <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage === 1">
+                <ChevronLeftIcon />
+              </button>
+              <span class="pinfo">Page {{ currentPage }} of {{ totalPages }}</span>
+              <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages">
+                <ChevronRightIcon />
               </button>
             </div>
           </div>
         </div>
 
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
-              <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('group_name')" class="group inline-flex">
-                    Group Name
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'group_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'group_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Description
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Color
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="sortBy('member_count')" class="group inline-flex">
-                    Members
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="sortColumn === 'member_count' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'member_count' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Status
-                </th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="group in paginatedGroups" :key="group.id" class="hover:bg-surface-hover">
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="flex items-center">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>
+                <button @click="sortBy('group_name')" class="sorthead">
+                  Group Name
+                  <ChevronDownIcon v-if="sortColumn === 'group_name' && sortOrder === 'desc'" class="sorticon" />
+                  <ChevronUpIcon v-else-if="sortColumn === 'group_name' && sortOrder === 'asc'" class="sorticon" />
+                  <ChevronUpDownIcon v-else class="sorticon sortable" />
+                </button>
+              </th>
+              <th>Description</th>
+              <th>Color</th>
+              <th>
+                <button @click="sortBy('member_count')" class="sorthead">
+                  Members
+                  <ChevronDownIcon v-if="sortColumn === 'member_count' && sortOrder === 'desc'" class="sorticon" />
+                  <ChevronUpIcon v-else-if="sortColumn === 'member_count' && sortOrder === 'asc'" class="sorticon" />
+                  <ChevronUpDownIcon v-else class="sorticon sortable" />
+                </button>
+              </th>
+              <th>Status</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="group in paginatedGroups" :key="group.id">
+              <td>
+                <div class="ent">
+                  <span class="ei" style="background:transparent">
                     <component
                       :is="getIcon(group.icon)"
                       :style="{ color: group.color || '#3B82F6' }"
-                      class="flex-shrink-0 h-6 w-6"
                     />
-                    <div class="ml-3">
-                      <div class="text-sm font-medium text-text">{{ group.group_name }}</div>
-                    </div>
-                  </div>
-                </td>
-                <td class="px-6 py-4">
-                  <div class="text-sm text-text-secondary">
-                    {{ group.description || '-' }}
-                  </div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="flex items-center space-x-2">
-                    <div
-                      :style="{ backgroundColor: group.color || '#3B82F6' }"
-                      class="w-6 h-6 rounded border border-border"
-                    ></div>
-                    <span class="text-sm text-text-secondary">{{ group.color || '#3B82F6' }}</span>
-                  </div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="text-sm text-text">{{ group.member_count || 0 }} networks</span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300">
-                    Active
                   </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                  <b>{{ group.group_name }}</b>
+                </div>
+              </td>
+              <td class="mono-cell">{{ group.description || '-' }}</td>
+              <td>
+                <span class="colorchip">
+                  <span class="sw" :style="{ background: group.color || '#3B82F6' }"></span>
+                  {{ group.color || '#3B82F6' }}
+                </span>
+              </td>
+              <td>
+                <span class="cnt-pill">{{ group.member_count || 0 }} networks</span>
+              </td>
+              <td>
+                <span class="badge-on">Active</span>
+              </td>
+              <td>
+                <div class="rowacts">
                   <AppTooltip text="Edit group">
-                  <button
-                    @click="editGroup(group)"
-                    class="text-info-600 hover:text-info-900 dark:text-info-400"
-                   
-                  >
-                    <PencilIcon class="h-5 w-5" />
-                  </button>
+                    <button @click="editGroup(group)">
+                      <PencilIcon />
+                    </button>
                   </AppTooltip>
                   <AppTooltip text="Manage members">
-                  <button
-                    @click="openManageModal(group)"
-                    class="text-secondary-600 hover:text-secondary-900 dark:text-secondary-400"
-                   
-                  >
-                    <UsersIcon class="h-5 w-5" />
-                  </button>
+                    <button @click="openManageModal(group)">
+                      <UsersIcon />
+                    </button>
                   </AppTooltip>
                   <AppTooltip text="Delete group">
-                  <button
-                    @click="deleteGroup(group)"
-                    class="text-error-600 hover:text-error-900 dark:text-error-400"
-                   
-                  >
-                    <TrashIcon class="h-5 w-5" />
-                  </button>
+                    <button class="del" @click="deleteGroup(group)">
+                      <TrashIcon />
+                    </button>
                   </AppTooltip>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
-        <div v-if="sortedGroups.length > 0" class="px-6 py-4 border-t border-border rounded-b-xl">
-          <div class="flex items-center justify-between">
-            <span class="text-sm text-text-secondary">
-              Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedGroups.length) }} of {{ sortedGroups.length }} group(s)
-            </span>
-            <div v-if="totalPages > 1" class="flex items-center space-x-2">
-              <button
-                @click="currentPage = Math.max(1, currentPage - 1)"
-                :disabled="currentPage === 1"
-                class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <ChevronLeftIcon class="h-5 w-5" />
-              </button>
-              <span class="text-sm text-text-secondary">
-                Page {{ currentPage }} of {{ totalPages }}
-              </span>
-              <button
-                @click="currentPage = Math.min(totalPages, currentPage + 1)"
-                :disabled="currentPage === totalPages"
-                class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <ChevronRightIcon class="h-5 w-5" />
-              </button>
-            </div>
+        <div v-if="sortedGroups.length > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+          <span class="mono" style="font-size:11px;color:var(--fg-4)">
+            Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedGroups.length) }} of {{ sortedGroups.length }} group(s)
+          </span>
+          <div v-if="totalPages > 1" class="pager">
+            <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage === 1">
+              <ChevronLeftIcon />
+            </button>
+            <span class="pinfo">Page {{ currentPage }} of {{ totalPages }}</span>
+            <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages">
+              <ChevronRightIcon />
+            </button>
           </div>
         </div>
       </div>
@@ -387,114 +232,114 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-visible rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-                <div>
-                  <div class="mt-3 text-center sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                      {{ isEditMode ? 'Edit Network Group' : 'Create Network Group' }}
-                    </DialogTitle>
-                    <div class="mt-4 space-y-4">
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-1">
-                          Group Name *
-                        </label>
-                        <input
-                          v-model="newGroup.group_name"
-                          type="text"
-                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                          placeholder="e.g., Cloud Networks"
-                        />
-                      </div>
+              <DialogPanel class="relative w-full max-w-lg transform rounded-2xl bg-surface border border-border shadow-2xl transition-all" style="overflow:visible">
+                <!-- Header -->
+                <div class="px-6 py-4 border-b border-border">
+                  <div class="flex items-start justify-between">
+                    <div>
+                      <div class="eyebrow">[ NETWORK GROUP ]</div>
+                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                        {{ isEditMode ? 'Edit Network Group' : 'Create Network Group' }}
+                      </DialogTitle>
+                      <p class="mt-1 text-sm" style="color:var(--fg-3)">
+                        {{ isEditMode ? 'Update this network group definition' : 'Group networks together for access control' }}
+                      </p>
+                    </div>
+                    <button type="button" class="modal-x" @click="showCreateModal = false">
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
+                  </div>
+                </div>
 
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-1">
-                          Description
-                        </label>
-                        <textarea
-                          v-model="newGroup.description"
-                          rows="3"
-                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                          placeholder="Optional description"
-                        ></textarea>
-                      </div>
+                <!-- Body -->
+                <div class="px-6 py-6">
+                  <div class="lf">
+                    <label>Group Name *</label>
+                    <input
+                      v-model="newGroup.group_name"
+                      type="text"
+                      class="linp"
+                      placeholder="e.g., Cloud Networks"
+                    />
+                  </div>
 
-                      <div class="grid grid-cols-2 gap-4">
-                        <div>
-                          <label class="block text-sm font-medium text-text mb-1">
-                            Color
-                          </label>
-                          <AppColorPicker v-model="newGroup.color" />
-                        </div>
+                  <div class="lf">
+                    <label>Description</label>
+                    <textarea
+                      v-model="newGroup.description"
+                      rows="3"
+                      class="linp"
+                      placeholder="Optional description"
+                    ></textarea>
+                  </div>
 
-                        <div>
-                          <label class="block text-sm font-medium text-text mb-1">
-                            Icon
-                          </label>
-                          <Menu as="div" class="relative inline-block w-full">
-                            <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                              <span class="flex items-center">
-                                <component :is="getIconComponent(newGroup.icon)" class="mr-2 h-5 w-5 text-text-tertiary" />
-                                {{ getIconLabel(newGroup.icon) }}
-                              </span>
-                              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
-                            </MenuButton>
-                            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                              <MenuItems class="absolute right-0 z-[100] mt-2 w-full origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
-                                <div class="py-1">
-                                  <MenuItem v-slot="{ active }">
-                                    <button @click="newGroup.icon = 'CloudIcon'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                                      <CloudIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                                      Cloud
-                                    </button>
-                                  </MenuItem>
-                                  <MenuItem v-slot="{ active }">
-                                    <button @click="newGroup.icon = 'ServerIcon'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                                      <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                                      Server
-                                    </button>
-                                  </MenuItem>
-                                  <MenuItem v-slot="{ active }">
-                                    <button @click="newGroup.icon = 'GlobeAltIcon'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                                      Globe
-                                    </button>
-                                  </MenuItem>
-                                  <MenuItem v-slot="{ active }">
-                                    <button @click="newGroup.icon = 'ShieldCheckIcon'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                                      <ShieldCheckIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                                      Shield
-                                    </button>
-                                  </MenuItem>
-                                  <MenuItem v-slot="{ active }">
-                                    <button @click="newGroup.icon = 'BuildingOfficeIcon'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                                      <BuildingOfficeIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                                      Office
-                                    </button>
-                                  </MenuItem>
-                                </div>
-                              </MenuItems>
-                            </transition>
-                          </Menu>
-                        </div>
-                      </div>
+                  <div class="grid grid-cols-2 gap-4">
+                    <div class="lf" style="margin-bottom:0">
+                      <label>Color</label>
+                      <AppColorPicker v-model="newGroup.color" />
+                    </div>
+
+                    <div class="lf" style="margin-bottom:0">
+                      <label>Icon</label>
+                      <Menu as="div" class="relative inline-block w-full">
+                        <MenuButton class="linp flex w-full items-center justify-between cursor-pointer text-left">
+                          <span class="flex items-center">
+                            <component :is="getIconComponent(newGroup.icon)" class="mr-2 h-5 w-5" style="color:var(--fg-3)" />
+                            {{ getIconLabel(newGroup.icon) }}
+                          </span>
+                          <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" aria-hidden="true" />
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="absolute right-0 z-[100] mt-2 w-full origin-top-right dx-menu">
+                            <MenuItem v-slot="{ active }">
+                              <button @click="newGroup.icon = 'CloudIcon'" :class="[{ active }]">
+                                <CloudIcon aria-hidden="true" />
+                                Cloud
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-slot="{ active }">
+                              <button @click="newGroup.icon = 'ServerIcon'" :class="[{ active }]">
+                                <ServerIcon aria-hidden="true" />
+                                Server
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-slot="{ active }">
+                              <button @click="newGroup.icon = 'GlobeAltIcon'" :class="[{ active }]">
+                                <GlobeAltIcon aria-hidden="true" />
+                                Globe
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-slot="{ active }">
+                              <button @click="newGroup.icon = 'ShieldCheckIcon'" :class="[{ active }]">
+                                <ShieldCheckIcon aria-hidden="true" />
+                                Shield
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-slot="{ active }">
+                              <button @click="newGroup.icon = 'BuildingOfficeIcon'" :class="[{ active }]">
+                                <BuildingOfficeIcon aria-hidden="true" />
+                                Office
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
                     </div>
                   </div>
                 </div>
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                  <button
-                    @click="createGroup"
-                    :disabled="!newGroup.group_name"
-                    type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {{ isEditMode ? 'Update Group' : 'Create Group' }}
+
+                <!-- Footer -->
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button type="button" @click="showCreateModal = false" class="btn btn-sm btn-ghost">
+                    Cancel
                   </button>
                   <button
-                    @click="showCreateModal = false"
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
+                    @click="createGroup"
+                    :disabled="!newGroup.group_name"
+                    class="btn btn-sm btn-primary"
                   >
-                    Cancel
+                    {{ isEditMode ? 'Update Group' : 'Create Group' }}
                   </button>
                 </div>
               </DialogPanel>
@@ -504,7 +349,7 @@
       </Dialog>
     </TransitionRoot>
 
-    <!-- Manage Networks Modal - Tailwind Plus Style -->
+    <!-- Manage Networks Modal -->
     <TransitionRoot :show="showManageModal" as="template">
       <Dialog as="div" class="relative z-50" @close="showManageModal = false">
         <TransitionChild
@@ -530,58 +375,59 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
-                <div>
-                  <div class="sm:flex sm:items-start">
-                    <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                      <Square3Stack3DIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-                    </div>
-                    <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                      <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
+              <DialogPanel class="relative w-full max-w-3xl transform rounded-2xl bg-surface border border-border shadow-2xl transition-all">
+                <!-- Header -->
+                <div class="px-6 py-4 border-b border-border">
+                  <div class="flex items-start justify-between">
+                    <div>
+                      <div class="eyebrow">[ NETWORK GROUP ]</div>
+                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
                         Manage Networks - {{ selectedGroup?.group_name }}
                       </DialogTitle>
-                      <p class="text-sm text-text-secondary mt-1">
+                      <p class="mt-1 text-sm" style="color:var(--fg-3)">
                         Assign and remove networks from this group
                       </p>
                     </div>
+                    <button type="button" class="modal-x" @click="showManageModal = false">
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
                   </div>
+                </div>
 
+                <!-- Body -->
+                <div class="px-6 py-6">
                   <!-- Two Column Layout: Available Networks (Left) and Assigned Networks (Right) -->
-                  <div class="mt-6 grid grid-cols-2 gap-6">
+                  <div class="grid grid-cols-2 gap-6">
                     <!-- Available Networks (LEFT) -->
                     <div>
-                      <h4 class="text-sm font-medium text-text mb-3">
+                      <h4 class="netcol-title">
                         Available Networks ({{ availableNetworks.length }})
                       </h4>
-                      <div class="border border-border rounded-lg max-h-96 overflow-y-auto">
-                        <div v-if="availableNetworks.length === 0" class="p-4 text-center text-sm text-text-secondary">
+                      <div class="netcol">
+                        <div v-if="availableNetworks.length === 0" class="netcol-empty">
                           All networks are assigned
                         </div>
                         <div
                           v-for="network in availableNetworks"
                           :key="network.id"
-                          class="p-3 border-b border-border last:border-b-0 hover:bg-surface-hover flex items-center justify-between"
+                          class="netrow"
                         >
                           <div class="flex items-center space-x-3">
-                            <GlobeAltIcon class="h-5 w-5 text-text-secondary" />
+                            <GlobeAltIcon class="h-5 w-5" style="color:var(--fg-3)" />
                             <div>
                               <div class="flex items-center space-x-2">
                                 <p class="text-sm font-medium text-text">{{ network.network_name || network.name }}</p>
-                                <span v-if="network.description && network.description.startsWith('Auto-discovered')" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400">
+                                <span v-if="network.description && network.description.startsWith('Auto-discovered')" class="disc-pill">
                                   discovered
                                 </span>
                               </div>
-                              <p class="text-xs text-text-secondary">{{ network.network_cidr || network.cidr }}</p>
+                              <p class="text-xs" style="color:var(--fg-4);font-family:var(--mono)">{{ network.network_cidr || network.cidr }}</p>
                             </div>
                           </div>
                           <AppTooltip text="Add to group">
-                          <button
-                            @click="addNetworkToGroup(network)"
-                            class="p-1 text-success-600 hover:text-success-700 dark:text-success-400 dark:hover:text-success-300"
-                           
-                          >
-                            <PlusCircleIcon class="h-5 w-5" />
-                          </button>
+                            <button @click="addNetworkToGroup(network)" class="netbtn add">
+                              <PlusCircleIcon class="h-5 w-5" />
+                            </button>
                           </AppTooltip>
                         </div>
                       </div>
@@ -589,50 +435,44 @@
 
                     <!-- Assigned Networks (RIGHT) -->
                     <div>
-                      <h4 class="text-sm font-medium text-text mb-3">
+                      <h4 class="netcol-title">
                         Assigned Networks ({{ assignedNetworks.length }})
                       </h4>
-                      <div class="border border-border rounded-lg max-h-96 overflow-y-auto">
-                        <div v-if="assignedNetworks.length === 0" class="p-4 text-center text-sm text-text-secondary">
+                      <div class="netcol">
+                        <div v-if="assignedNetworks.length === 0" class="netcol-empty">
                           No networks assigned
                         </div>
                         <div
                           v-for="network in assignedNetworks"
                           :key="network.id"
-                          class="p-3 border-b border-border last:border-b-0 hover:bg-surface-hover flex items-center justify-between"
+                          class="netrow"
                         >
                           <div class="flex items-center space-x-3">
-                            <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                            <GlobeAltIcon class="h-5 w-5" style="color:var(--teal)" />
                             <div>
                               <div class="flex items-center space-x-2">
                                 <p class="text-sm font-medium text-text">{{ network.network_name || network.name }}</p>
-                                <span v-if="network.description && network.description.startsWith('Auto-discovered')" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400">
+                                <span v-if="network.description && network.description.startsWith('Auto-discovered')" class="disc-pill">
                                   discovered
                                 </span>
                               </div>
-                              <p class="text-xs text-text-secondary">{{ network.network_cidr || network.cidr }}</p>
+                              <p class="text-xs" style="color:var(--fg-4);font-family:var(--mono)">{{ network.network_cidr || network.cidr }}</p>
                             </div>
                           </div>
                           <AppTooltip text="Remove from group">
-                          <button
-                            @click="removeNetworkFromGroup(network)"
-                            class="p-1 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300"
-                           
-                          >
-                            <MinusCircleIcon class="h-5 w-5" />
-                          </button>
+                            <button @click="removeNetworkFromGroup(network)" class="netbtn remove">
+                              <MinusCircleIcon class="h-5 w-5" />
+                            </button>
                           </AppTooltip>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                  <button
-                    @click="showManageModal = false"
-                    type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:ml-3 sm:w-auto"
-                  >
+
+                <!-- Footer -->
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button type="button" @click="showManageModal = false" class="btn btn-sm btn-primary">
                     Done
                   </button>
                 </div>
@@ -673,7 +513,8 @@ import {
   UsersIcon,
   CircleStackIcon,
   FolderIcon,
-  ChartBarIcon
+  ChartBarIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -927,3 +768,103 @@ onMounted(async () => {
   await Promise.all([loadNetworkGroups(), loadAllNetworks()])
 })
 </script>
+
+<style scoped>
+/* ===== KPI strip children (.dx-kpis / .dx-kpi shells are global) ===== */
+.dx-kpi .top{display:flex;align-items:flex-start;justify-content:space-between}
+.dx-kpi .l{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk svg{width:18px;height:18px}
+.dx-kpi .v{font-size:36px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px;color:var(--fg)}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
+
+/* ===== entity name cell (verbatim from mockup) ===== */
+.ent{display:flex;align-items:center;gap:13px}
+.ent .ei{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.ent .ei svg{width:18px;height:18px}
+.ent b{font-size:14px;font-weight:600;color:var(--fg);display:block}
+
+/* ===== color chip + members pill + status badge (verbatim from mockup) ===== */
+.colorchip{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.colorchip .sw{width:18px;height:18px;border-radius:5px;flex:none;border:1px solid rgba(255,255,255,.15)}
+.cnt-pill{font-family:var(--mono);font-size:12px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+:global(body.light) .cnt-pill{background:#f4f8f7}
+.badge-on{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ok-fg);background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);border-radius:7px;padding:4px 10px}
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+
+/* ===== row actions (verbatim from mockup) ===== */
+.rowacts{display:flex;align-items:center;gap:3px;justify-content:flex-end}
+.rowacts button{width:28px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.rowacts button svg{width:15px;height:15px}
+.rowacts button:hover{background:rgba(0,205,171,.1);color:var(--teal)}
+.rowacts button.del:hover{background:rgba(238,66,61,.12);color:var(--danger-fg)}
+
+/* ===== sortable column header buttons ===== */
+.sorthead{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4);font-weight:500;background:transparent;border:0;cursor:pointer;padding:0}
+.sorthead:hover{color:var(--fg-2)}
+.sorticon{width:14px;height:14px;color:var(--fg-4)}
+.sorticon.sortable{visibility:hidden}
+.sorthead:hover .sorticon.sortable{visibility:visible}
+
+/* ===== panel header tools + pager ===== */
+.ph-tools{display:flex;align-items:center;gap:12px}
+.pager{display:flex;align-items:center;gap:10px}
+.pager .pinfo{font-family:var(--mono);font-size:12px;color:var(--fg-3)}
+.pager button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s}
+.pager button:hover:not(:disabled){border-color:var(--line-teal);color:var(--teal)}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+.pager button svg{width:15px;height:15px}
+
+/* ===== empty state ===== */
+.empty{text-align:center;padding:56px 20px}
+.empty .ic{width:56px;height:56px;border-radius:16px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+.empty .ic svg{width:28px;height:28px}
+.empty h3{font-size:15px;font-weight:600;color:var(--fg);margin:0 0 6px}
+.empty p{font-size:13px;color:var(--fg-3);margin:0}
+.empty .btn{margin-left:auto;margin-right:auto}
+
+/* ===== buttons (mockup admin-kit: inline, auto-width — overrides console-kit full-width .btn) ===== */
+.btn{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:var(--sans);font-weight:600;font-size:13.5px;border:0;cursor:pointer;border-radius:11px;padding:10px 17px;transition:.2s;white-space:nowrap}
+.btn :deep(svg),.btn svg{width:16px;height:16px;margin:0}
+.btn-sm{padding:7px 13px;font-size:12.5px;border-radius:9px}
+.btn-primary{background:var(--teal);color:#04231d;box-shadow:0 10px 24px -10px rgba(0,205,171,.6)}
+.btn-primary:hover:not(:disabled){background:var(--teal-2);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+.btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
+.btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
+
+/* ===== modal header eyebrow + close ===== */
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
+.modal-x{color:var(--fg-3);border-radius:8px;transition:color .15s}
+.modal-x:hover{color:var(--fg)}
+
+/* ===== form fields (modals) — mockup .lf / .linp ===== */
+.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
+.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
+:global(body.light) .linp{background:#fff}
+.linp::placeholder{color:var(--fg-4)}
+.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.lf{margin-bottom:18px}
+
+/* ===== Headless-UI dropdown panels — console look ===== */
+.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
+.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(svg){width:16px;height:16px;flex:none}
+
+/* ===== manage-networks two-column lists ===== */
+.netcol-title{font-size:13px;font-weight:600;color:var(--fg-2);margin:0 0 12px}
+.netcol{border:1px solid var(--line);border-radius:12px;max-height:24rem;overflow-y:auto;background:var(--surface-2)}
+:global(body.light) .netcol{background:#fff}
+.netcol-empty{padding:16px;text-align:center;font-size:13px;color:var(--fg-3)}
+.netrow{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.netrow:last-child{border-bottom:0}
+.netrow:hover{background:rgba(127,140,150,.06)}
+.disc-pill{display:inline-flex;align-items:center;padding:1px 6px;border-radius:5px;font-size:10px;font-weight:600;color:#7fd0ff;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.28);font-family:var(--mono)}
+.netbtn{width:30px;height:30px;border-radius:8px;border:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.netbtn.add{color:var(--ok-fg)}
+.netbtn.add:hover{background:rgba(34,197,94,.12)}
+.netbtn.remove{color:var(--danger-fg)}
+.netbtn.remove:hover{background:rgba(238,66,61,.12)}
+</style>

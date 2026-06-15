@@ -4,7 +4,54 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.147 (2026-06-15) -- Current Release
+## v0.9.3.154 (2026-06-15) -- Current Release
+
+### Connectivity area redesigned on the console design system
+
+The whole Connectivity area (Networks, Network Groups, Route Templates, Agent
+Groups, Route Assignments, Domain Routing and Service Discovery) was rebuilt on
+the console design: page headers, KPI strips, console tables and per-tab
+toolbars. Presentation-only -- all data, sorting, pagination and management
+actions are preserved.
+
+- Every dialog in the area (Create Agent Group, Add Routing Rule, Create
+  Template, Add/Edit Service, service detail) uses the standard console dialog
+  header (kicker + title + subtitle + close) with a compact body/footer;
+  in-modal dropdowns no longer clip.
+- The Add Routing Rule and Add Service dialogs lay related fields out
+  side-by-side so the common cases fit without scrolling.
+- Domain Routing tables: the Routing Rules and Service Templates tables use a
+  fixed column layout so they no longer overrun their container; the service
+  name truncates to one line and the description clamps to two lines with an
+  ellipsis.
+
+### Per-service "Skip TLS verification" toggle for health checks
+
+HTTPS health checks can now skip TLS certificate verification per service, for
+internal hosts that present self-signed or internal-CA certificates (previously
+only a global agent-wide environment switch existed).
+
+- New `health_check_skip_tls` column on services (migration 007), threaded
+  through the gateway service catalog, the agent health dispatch and the agent
+  HTTPS checker (OR-combined with the existing global env switch). Default is
+  off, so every existing service keeps strict verification.
+- A "Skip TLS verification" toggle appears in the Create Service and Edit
+  Service dialogs when the check type is HTTPS, and round-trips through the API.
+
+### Web Access redesigned on the console design system
+
+The Web Access page (clientless reverse-proxy resources) was rebuilt on the
+console design: page header with live indicator, KPI cards, search/status
+toolbar and a console resource table with health dot, target and per-row
+actions. Presentation-only -- search, status filter, sorting, pagination,
+add/edit/delete, health-check and open-in-browser are all preserved.
+
+- The large Add/Edit Resource editor (nine tabs) was migrated to the design
+  system: console dialog header, the pill segmented tab control used by the
+  interface expert dialogs, console form fields across all tabs, and standard
+  footer buttons. Every tab, field and validation is preserved.
+
+## v0.9.3.147 (2026-06-15)
 
 ### Access Control redesigned on the console design system
 

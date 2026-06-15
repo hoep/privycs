@@ -1,25 +1,36 @@
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto" role="dialog">
-    <div class="fixed inset-0 bg-overlay" @click="$emit('close')"></div>
-    <div class="flex min-h-full items-center justify-center p-4">
-      <div class="relative w-full max-w-lg transform rounded-lg bg-surface shadow-xl border border-border">
+  <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+    <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow:visible">
+      <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="$emit('close')"></div>
+
+      <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+
+      <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
         <!-- Header -->
         <div class="px-6 py-4 border-b border-border">
-          <h3 class="text-lg font-semibold text-text">Add Service</h3>
-          <p class="mt-1 text-sm text-text-secondary">Register a service for health monitoring, split-DNS, and Nginx reverse proxy</p>
+          <div class="flex items-start justify-between">
+            <div>
+              <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ SERVICE ]</div>
+              <h3 class="text-lg font-semibold text-text">Add Service</h3>
+              <p class="mt-1 text-sm" style="color:var(--fg-3)">Register a service for health monitoring, split-DNS, and Nginx reverse proxy</p>
+            </div>
+            <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="$emit('close')">
+              <XMarkIcon class="h-6 w-6" />
+            </button>
+          </div>
         </div>
 
         <!-- Form -->
-        <form @submit.prevent="handleSubmit" class="px-6 py-4 space-y-4 max-h-[60vh] overflow-y-auto">
+        <form @submit.prevent="handleSubmit" class="px-6 py-6">
           <!-- Network Dropdown -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-1">Network *</label>
+          <div class="lf">
+            <label>Network *</label>
             <Listbox v-model="form.network_id" as="div">
-              <div class="relative mt-1">
-                <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+              <div class="relative">
+                <ListboxButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
                   <span class="block truncate">{{ selectedNetworkLabel }}</span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                    <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
                   </span>
                 </ListboxButton>
                 <transition
@@ -30,15 +41,11 @@
                   leave-from-class="transform opacity-100 scale-100"
                   leave-to-class="transform opacity-0 scale-95"
                 >
-                  <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
                     <ListboxOption v-for="net in networks" :key="net.id" :value="net.id" v-slot="{ active, selected }" as="template">
-                      <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
-                        <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                          {{ net.name }} ({{ net.cidr }})
-                        </span>
-                        <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 right-0 flex items-center pr-4">
-                          <CheckIcon class="h-5 w-5" />
-                        </span>
+                      <li :class="{ active }">
+                        <span class="flex-1 min-w-0 block truncate">{{ net.name }} ({{ net.cidr }})</span>
+                        <CheckIcon v-if="selected" class="ml-auto" />
                       </li>
                     </ListboxOption>
                   </ListboxOptions>
@@ -48,25 +55,25 @@
           </div>
 
           <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-text mb-1">Service Name *</label>
+            <div class="lf">
+              <label>Service Name *</label>
               <input
                 v-model="form.service_name"
                 type="text"
                 required
                 placeholder="e.g., GitLab"
-                class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm sm:leading-6 placeholder-text-tertiary"
+                class="linp"
               />
             </div>
             <!-- Protocol Dropdown -->
-            <div>
-              <label class="block text-sm font-medium text-text mb-1">Protocol *</label>
+            <div class="lf">
+              <label>Protocol *</label>
               <Listbox v-model="form.protocol" as="div">
                 <div class="relative">
-                  <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <ListboxButton class="linp relative cursor-pointer text-left flex items-center uppercase" style="padding-right:36px">
                     <span class="block truncate uppercase">{{ form.protocol }}</span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                      <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                      <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
                     </span>
                   </ListboxButton>
                   <transition
@@ -77,13 +84,11 @@
                     leave-from-class="transform opacity-100 scale-100"
                     leave-to-class="transform opacity-0 scale-95"
                   >
-                    <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
                       <ListboxOption v-for="opt in protocolOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }" as="template">
-                        <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
-                          <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ opt.label }}</span>
-                          <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 right-0 flex items-center pr-4">
-                            <CheckIcon class="h-5 w-5" />
-                          </span>
+                        <li :class="{ active }">
+                          <span class="flex-1 min-w-0 block truncate">{{ opt.label }}</span>
+                          <CheckIcon v-if="selected" class="ml-auto" />
                         </li>
                       </ListboxOption>
                     </ListboxOptions>
@@ -94,38 +99,39 @@
           </div>
 
           <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-text mb-1">Internal IP *</label>
+            <div class="lf">
+              <label>Internal IP *</label>
               <input
                 v-model="form.internal_ip"
                 type="text"
                 required
                 placeholder="e.g., 10.0.1.50"
-                class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm sm:leading-6 placeholder-text-tertiary font-mono"
+                class="linp font-mono"
               />
             </div>
-            <div>
-              <label class="block text-sm font-medium text-text mb-1">Port *</label>
+            <div class="lf">
+              <label>Port *</label>
               <div class="relative">
                 <input
                   type="text"
                   inputmode="numeric"
                   :value="form.port"
                   @input="onPortInput($event)"
-                  class="block w-full rounded-md border-0 py-1.5 pl-3 pr-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface font-mono text-sm sm:leading-6 [appearance:textfield]"
+                  class="linp font-mono [appearance:textfield]"
+                  style="padding-right:40px"
                 />
-                <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
+                <div class="absolute inset-y-0 right-0 flex flex-col">
                   <button
                     type="button"
                     @click="adjustPort(1)"
-                    class="flex-1 flex items-center justify-center px-1.5 text-text-tertiary hover:text-text hover:bg-surface-tertiary rounded-tr-md transition-colors"
+                    class="flex-1 flex items-center justify-center px-2 text-text-tertiary hover:text-text transition-colors"
                   >
                     <ChevronUpIcon class="h-3 w-3" />
                   </button>
                   <button
                     type="button"
                     @click="adjustPort(-1)"
-                    class="flex-1 flex items-center justify-center px-1.5 text-text-tertiary hover:text-text hover:bg-surface-tertiary rounded-br-md border-t border-border transition-colors"
+                    class="flex-1 flex items-center justify-center px-2 text-text-tertiary hover:text-text transition-colors"
                   >
                     <ChevronDownIcon class="h-3 w-3" />
                   </button>
@@ -135,23 +141,24 @@
           </div>
 
           <!-- DNS Name -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-1">DNS Name *</label>
-            <div class="flex items-center gap-0">
+          <div class="lf">
+            <label>DNS Name *</label>
+            <div class="flex items-stretch gap-0">
               <input
                 v-model="form.dns_hostname"
                 type="text"
                 required
                 placeholder="e.g., gitlab"
-                class="flex-1 min-w-0 rounded-l-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface font-mono text-sm sm:leading-6 placeholder-text-tertiary"
+                class="linp font-mono"
+                style="border-top-right-radius:0;border-bottom-right-radius:0;border-right:0"
               />
-              <span class="inline-flex items-center px-2 py-1.5 text-sm text-text-secondary bg-surface-secondary ring-1 ring-inset ring-border font-mono">.</span>
+              <span class="inline-flex items-center px-2 font-mono text-sm" style="color:var(--fg-3);background:var(--surface-2);border:1px solid var(--line-2);border-left:0;border-right:0">.</span>
               <div class="relative min-w-[180px]">
                 <Listbox v-model="form.dns_suffix" as="div">
-                  <ListboxButton class="relative w-full cursor-pointer rounded-r-md bg-surface py-1.5 pl-3 pr-8 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6 font-mono">
+                  <ListboxButton class="linp relative cursor-pointer text-left flex items-center font-mono h-full" style="padding-right:32px;border-top-left-radius:0;border-bottom-left-radius:0">
                     <span class="block truncate">{{ form.dns_suffix }}</span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1.5">
-                      <ChevronUpDownIcon class="h-4 w-4 text-text-secondary" />
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                      <ChevronUpDownIcon class="h-4 w-4" style="color:var(--fg-4)" />
                     </span>
                   </ListboxButton>
                   <transition
@@ -162,13 +169,11 @@
                     leave-from-class="transform opacity-100 scale-100"
                     leave-to-class="transform opacity-0 scale-95"
                   >
-                    <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
                       <ListboxOption v-for="suffix in domainSuffixes" :key="suffix" :value="suffix" v-slot="{ active, selected }" as="template">
-                        <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9 font-mono']">
-                          <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ suffix }}</span>
-                          <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 right-0 flex items-center pr-3">
-                            <CheckIcon class="h-4 w-4" />
-                          </span>
+                        <li :class="{ active }" class="font-mono">
+                          <span class="flex-1 min-w-0 block truncate">{{ suffix }}</span>
+                          <CheckIcon v-if="selected" class="ml-auto" />
                         </li>
                       </ListboxOption>
                     </ListboxOptions>
@@ -176,34 +181,34 @@
                 </Listbox>
               </div>
             </div>
-            <p v-if="computedDNSName" class="mt-1.5 text-xs text-text-tertiary font-mono">
+            <p v-if="computedDNSName" class="mt-1.5 text-xs font-mono" style="color:var(--fg-4)">
               FQDN: {{ computedDNSName }}
             </p>
           </div>
 
-          <div>
-            <label class="block text-sm font-medium text-text mb-1">Description</label>
+          <div class="lf">
+            <label>Description</label>
             <input
               v-model="form.description"
               type="text"
               placeholder="Optional description"
-              class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm sm:leading-6 placeholder-text-tertiary"
+              class="linp"
             />
           </div>
 
           <!-- Health Check Section -->
-          <div class="border-t border-border pt-4">
+          <div class="border-t border-border pt-4 mt-2">
             <p class="text-sm font-medium text-text mb-3">Health Check</p>
             <div class="grid grid-cols-2 gap-4">
               <!-- Check Type Dropdown -->
-              <div>
-                <label class="block text-xs font-medium text-text-secondary mb-1">Check Type</label>
+              <div class="lf">
+                <label>Check Type</label>
                 <Listbox v-model="form.health_check_type" as="div">
                   <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                    <ListboxButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
                       <span class="block truncate">{{ selectedCheckTypeLabel }}</span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                        <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                        <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
                       </span>
                     </ListboxButton>
                     <transition
@@ -214,13 +219,11 @@
                       leave-from-class="transform opacity-100 scale-100"
                       leave-to-class="transform opacity-0 scale-95"
                     >
-                      <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                      <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
                         <ListboxOption v-for="opt in checkTypeOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }" as="template">
-                          <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
-                            <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ opt.label }}</span>
-                            <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 right-0 flex items-center pr-4">
-                              <CheckIcon class="h-5 w-5" />
-                            </span>
+                          <li :class="{ active }">
+                            <span class="flex-1 min-w-0 block truncate">{{ opt.label }}</span>
+                            <CheckIcon v-if="selected" class="ml-auto" />
                           </li>
                         </ListboxOption>
                       </ListboxOptions>
@@ -230,14 +233,14 @@
               </div>
 
               <!-- Interval Dropdown -->
-              <div>
-                <label class="block text-xs font-medium text-text-secondary mb-1">Interval</label>
+              <div class="lf">
+                <label>Interval</label>
                 <Listbox v-model="form.health_check_interval_seconds" as="div">
                   <div class="relative">
-                    <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                    <ListboxButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
                       <span class="block truncate">{{ selectedIntervalLabel }}</span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                        <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                        <ChevronUpDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
                       </span>
                     </ListboxButton>
                     <transition
@@ -248,13 +251,11 @@
                       leave-from-class="transform opacity-100 scale-100"
                       leave-to-class="transform opacity-0 scale-95"
                     >
-                      <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                      <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
                         <ListboxOption v-for="opt in intervalOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }" as="template">
-                          <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
-                            <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ opt.label }}</span>
-                            <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 right-0 flex items-center pr-4">
-                              <CheckIcon class="h-5 w-5" />
-                            </span>
+                          <li :class="{ active }">
+                            <span class="flex-1 min-w-0 block truncate">{{ opt.label }}</span>
+                            <CheckIcon v-if="selected" class="ml-auto" />
                           </li>
                         </ListboxOption>
                       </ListboxOptions>
@@ -264,40 +265,68 @@
               </div>
             </div>
 
-            <div v-if="['http_get', 'https_get', 'http_head'].includes(form.health_check_type)" class="mt-3">
-              <label class="block text-xs font-medium text-text-secondary mb-1">Health Check Path</label>
+            <div v-if="['http_get', 'https_get', 'http_head'].includes(form.health_check_type)" class="lf">
+              <label>Health Check Path</label>
               <input
                 v-model="form.health_check_path"
                 type="text"
                 placeholder="/healthz"
-                class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm sm:leading-6 placeholder-text-tertiary"
+                class="linp"
               />
+            </div>
+
+            <div v-if="form.health_check_type === 'https_get'" class="lf" style="margin-bottom:0">
+              <button
+                type="button"
+                @click="form.health_check_skip_tls = !form.health_check_skip_tls"
+                style="display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;border:none;padding:0;cursor:pointer"
+              >
+                <span
+                  :style="{
+                    flex: 'none', width: '40px', height: '23px', borderRadius: '999px',
+                    background: form.health_check_skip_tls ? 'var(--teal)' : 'var(--line-2)',
+                    position: 'relative', transition: 'background .15s'
+                  }"
+                >
+                  <span
+                    :style="{
+                      position: 'absolute', top: '2px', left: form.health_check_skip_tls ? '19px' : '2px',
+                      width: '19px', height: '19px', borderRadius: '50%', background: '#fff',
+                      transition: 'left .15s', boxShadow: '0 1px 3px rgba(0,0,0,.35)'
+                    }"
+                  ></span>
+                </span>
+                <span>
+                  <span style="display:block;font-size:12.5px;font-weight:500;color:var(--fg-2)">Skip TLS verification</span>
+                  <small style="display:block;font-size:11.5px;color:var(--fg-4);margin-top:3px">Accept self-signed / internal-CA certificates for this service's HTTPS health check.</small>
+                </span>
+              </button>
             </div>
           </div>
 
-          <div>
-            <label class="block text-sm font-medium text-text mb-1">Tags (optional, comma-separated)</label>
+          <div class="lf" style="margin-bottom:0">
+            <label>Tags (optional, comma-separated)</label>
             <input
               v-model="form.tagsInput"
               type="text"
               placeholder="e.g., production, critical"
-              class="w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm sm:leading-6 placeholder-text-tertiary"
+              class="linp"
             />
           </div>
         </form>
 
         <!-- Footer -->
-        <div class="px-6 py-4 border-t border-border flex justify-end space-x-3">
+        <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
           <button
             @click="$emit('close')"
-            class="px-4 py-2 text-sm font-medium text-text-secondary bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
+            class="btn btn-sm btn-ghost"
           >
             Cancel
           </button>
           <button
             @click="handleSubmit"
             :disabled="!isValid || submitting"
-            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="btn btn-sm btn-primary"
           >
             {{ submitting ? 'Creating...' : 'Create Service' }}
           </button>
@@ -311,7 +340,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/vue'
 import { ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/20/solid'
-import { ChevronUpIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
+import { ChevronUpIcon, ChevronDownIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'
 
@@ -336,6 +365,7 @@ const form = reactive({
   description: '',
   health_check_type: 'none',
   health_check_path: '/healthz',
+  health_check_skip_tls: false,
   health_check_interval_seconds: 30,
   tagsInput: ''
 })
@@ -447,6 +477,7 @@ const handleSubmit = async () => {
         dns_name: computedDNSName.value,
         health_check_type: form.health_check_type,
         health_check_path: form.health_check_path,
+        health_check_skip_tls: form.health_check_skip_tls,
         health_check_interval_seconds: form.health_check_interval_seconds,
         health_check_timeout_seconds: 5,
         tags
@@ -465,6 +496,7 @@ const handleSubmit = async () => {
     form.port = 443
     form.tagsInput = ''
     form.health_check_type = 'none'
+    form.health_check_skip_tls = false
   } catch (err) {
     addToast(`Failed to create service: ${err.message}`, 'error')
   } finally {
@@ -477,3 +509,20 @@ onMounted(() => {
   loadDomainSuffixes()
 })
 </script>
+
+<style scoped>
+/* ===== form fields (mockup .lf / .linp) ===== */
+.lf{margin-bottom:18px}
+.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
+.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
+:global(body.light) .linp{background:#fff}
+.linp::placeholder{color:var(--fg-4)}
+.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+
+/* ===== dropdown menu (mockup .dx-menu) ===== */
+.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(li){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;cursor:pointer;text-align:left;transition:.15s;list-style:none}
+.dx-menu :deep(li.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(svg){width:16px;height:16px;flex:none}
+</style>

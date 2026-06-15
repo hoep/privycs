@@ -37,21 +37,25 @@
             enter="ease-out duration-300" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
             leave="ease-in duration-200" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-5xl transform rounded-xl bg-surface shadow-xl transition-all border border-border flex flex-col max-h-[90vh]">
+            <DialogPanel class="w-full max-w-5xl transform rounded-2xl bg-surface shadow-2xl transition-all border border-border flex flex-col max-h-[90vh]">
 
               <!-- ── Dialog Header ─────────────────────────────────────── -->
-              <div class="px-5 py-4 border-b border-border flex-shrink-0">
-                <div class="flex items-center justify-between">
+              <div class="px-6 py-4 border-b border-border flex-shrink-0">
+                <div class="flex items-start justify-between">
                   <div>
-                    <DialogTitle class="text-base font-semibold text-text">
+                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ WEB ACCESS ]</div>
+                    <DialogTitle class="text-lg font-semibold text-text">
                       {{ resource ? 'Edit Resource' : 'Add Resource' }}
                     </DialogTitle>
-                    <p v-if="resource && selectedDomain" class="mt-0.5 text-xs text-text-secondary font-mono">
-                      {{ form.subdomain }}.{{ selectedDomain.base_domain }}
+                    <p class="mt-1 text-sm" style="color:var(--fg-3)">
+                      <template v-if="resource && selectedDomain">
+                        <span style="font-family:var(--mono)">{{ form.subdomain }}.{{ selectedDomain.base_domain }}</span>
+                      </template>
+                      <template v-else>Clientless reverse-proxy access to an internal resource.</template>
                     </p>
                   </div>
-                  <div class="flex items-center gap-2">
-                    <!-- Health dot when editing -->
+                  <div class="flex items-center gap-3">
+                    <!-- Health indicator when editing -->
                     <template v-if="resource">
                       <span class="relative flex-shrink-0 w-2 h-2">
                         <span v-if="resource.health_status === 'healthy'"
@@ -60,37 +64,42 @@
                         <span :class="healthDotClass(resource.health_status)"
                           class="relative inline-flex w-2 h-2 rounded-full" />
                       </span>
-                      <span class="text-xs text-text-secondary capitalize">{{ resource.health_status || 'unknown' }}</span>
+                      <span class="text-xs capitalize" style="color:var(--fg-3)">{{ resource.health_status || 'unknown' }}</span>
                     </template>
-                    <button @click="$emit('close')" class="p-1 rounded-md text-text-secondary hover:text-text hover:bg-surface-tertiary transition-colors" aria-label="Close dialog">
-                      <XMarkIcon class="h-5 w-5" />
+                    <button
+                      type="button"
+                      class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+                      style="color:var(--fg-3)"
+                      @mouseover="$event.currentTarget.style.color='var(--fg)'"
+                      @mouseout="$event.currentTarget.style.color='var(--fg-3)'"
+                      @click="$emit('close')"
+                      aria-label="Close dialog"
+                    >
+                      <XMarkIcon class="h-6 w-6" />
                     </button>
                   </div>
                 </div>
               </div>
 
-              <!-- ── Tab Bar ─────────────────────────────────────────── -->
-              <div class="flex-shrink-0 border-b border-border">
-                <nav class="flex flex-wrap px-5 gap-0" aria-label="Resource settings tabs">
+              <!-- ── Tab Bar (pill segmented control — matches the expert dialogs) ── -->
+              <div class="flex-shrink-0 px-6 pt-5">
+                <div class="tabs2" role="tablist" aria-label="Resource settings tabs">
                   <button
                     v-for="(tab, i) in TABS"
                     :key="tab.id"
+                    type="button"
+                    role="tab"
                     @click="activeTab = i"
                     :aria-selected="activeTab === i"
-                    :class="[
-                      'px-3 py-3 text-xs font-medium whitespace-nowrap border-b-2 transition-colors',
-                      activeTab === i
-                        ? 'border-primary-600 text-primary-600'
-                        : 'border-transparent text-text-secondary hover:text-text hover:border-border',
-                    ]"
+                    :class="{ active: activeTab === i }"
                   >
                     {{ tab.label }}
                   </button>
-                </nav>
+                </div>
               </div>
 
               <!-- ── Tab Panels ──────────────────────────────────────── -->
-              <div class="flex-1 overflow-y-auto px-5 py-5">
+              <div class="flex-1 overflow-y-auto px-6 py-6">
 
                 <!-- TAB 0: Details -->
                 <div v-show="activeTab === 0" class="space-y-4">
@@ -475,23 +484,18 @@
               <!-- ── end tab panels ────────────────────────────────── -->
 
               <!-- ── Footer ──────────────────────────────────────────── -->
-              <div class="px-5 py-4 border-t border-border flex-shrink-0 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <button v-if="resource" @click="$emit('health-check')" :disabled="healthChecking"
-                    class="px-3 py-1.5 text-xs font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 rounded-lg hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors disabled:opacity-50">
+              <div class="px-6 py-4 border-t border-border flex-shrink-0 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <button v-if="resource" type="button" @click="$emit('health-check')" :disabled="healthChecking" class="btn btn-sm btn-ghost">
                     {{ healthChecking ? 'Checking...' : 'Check Now' }}
                   </button>
-                  <button v-if="resource" @click="$emit('delete')"
-                    class="px-3 py-1.5 text-xs font-medium text-error-600 bg-error-50 dark:bg-error-900/20 rounded-lg hover:bg-error-100 dark:hover:bg-error-900/30 transition-colors">
+                  <button v-if="resource" type="button" @click="$emit('delete')" class="btn btn-sm btn-danger">
                     Delete
                   </button>
                 </div>
                 <div class="flex items-center gap-3">
-                  <button @click="$emit('close')" class="px-4 py-2 text-sm font-medium text-text-secondary bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors">
-                    Cancel
-                  </button>
-                  <button @click="handleSave" :disabled="!isValid || saving"
-                    class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                  <button type="button" @click="$emit('close')" class="btn btn-sm btn-ghost">Cancel</button>
+                  <button type="button" @click="handleSave" :disabled="!isValid || saving" class="btn btn-sm btn-primary">
                     {{ saving ? 'Saving...' : (resource ? 'Save Changes' : 'Create') }}
                   </button>
                 </div>
@@ -926,12 +930,18 @@ defineExpose({
 </script>
 
 <style scoped>
-/* Field helpers — avoids repeating the same Tailwind string on 30+ inputs */
-.field-label {
-  @apply block text-xs font-medium text-text-secondary mb-1;
-}
-.field-input {
-  @apply w-full rounded-md border-0 py-1.5 px-3 text-text ring-1 ring-inset ring-border
-         focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface text-sm;
-}
+/* Console design-system field helpers — one definition restyles every input
+   across all 9 tabs (mirrors the global .lf>label / .linp tokens). */
+.field-label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
+.field-input{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;outline:none;transition:border-color .15s,box-shadow .15s}
+:global(body.light) .field-input{background:#fff}
+.field-input::placeholder{color:var(--fg-4)}
+.field-input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.field-input:disabled{opacity:.55;cursor:not-allowed}
+
+/* Tabbed editor — pill segmented control, matches the interface expert dialogs (.tabs2) */
+.tabs2{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface-2);margin-bottom:0;flex-wrap:wrap}
+.tabs2 button{font-family:var(--sans);font-size:13px;font-weight:600;color:var(--fg-3);background:transparent;border:0;border-radius:9px;padding:8px 16px;cursor:pointer;transition:.2s}
+.tabs2 button:hover{color:var(--fg)}
+.tabs2 button.active{color:#04231d;background:var(--teal)}
 </style>

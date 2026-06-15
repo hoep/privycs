@@ -9,630 +9,377 @@
             <h1>Connectivity</h1>
             <p class="sub">Manage networks, routing templates, and agent assignments</p>
           </div>
-          <button
-            @click="openCreateModal"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-          >
-            <PlusIcon class="h-5 w-5 mr-2" />
-            Create Template
-          </button>
+          <div class="phact">
+            <button @click="openCreateModal" class="btn btn-primary btn-sm">
+              <PlusIcon aria-hidden="true" />
+              Create Template
+            </button>
+          </div>
         </div>
 
         <!-- Tabs -->
-        <div class="mt-6">
-          <nav class="tabs">
-            <router-link
-              to="/connectivity/networks"
-              :class="[
-                $route.path === '/connectivity/networks'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <GlobeAltIcon class="h-4 w-4" />
-              <span>Networks</span>
-            </router-link>
-            <router-link
-              to="/connectivity/network-groups"
-              :class="[
-                $route.path === '/connectivity/network-groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <Square3Stack3DIcon class="h-4 w-4" />
-              <span>Network Groups</span>
-            </router-link>
-            <router-link
-              to="/connectivity/templates"
-              :class="[
-                $route.path === '/connectivity/templates'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <MapIcon class="h-4 w-4" />
-              <span>Route Templates</span>
-            </router-link>
-            <router-link
-              to="/connectivity/groups"
-              :class="[
-                $route.path === '/connectivity/groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <ServerIcon class="h-4 w-4" />
-              <span>Agent Groups</span>
-            </router-link>
-            <router-link
-              to="/connectivity/assignments"
-              :class="[
-                $route.path === '/connectivity/assignments'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <ArrowsRightLeftIcon class="h-4 w-4" />
-              <span>Assignments</span>
-            </router-link>
-            <router-link
-              to="/connectivity/domain-routing"
-              :class="[
-                $route.path === '/connectivity/domain-routing'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <GlobeAltIcon class="h-4 w-4" />
-              <span>Domain Routing</span>
-            </router-link>
-            <router-link
-              to="/connectivity/services"
-              :class="[
-                $route.path === '/connectivity/services'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <CircleStackIcon class="h-4 w-4" />
-              <span>Services</span>
-            </router-link>
-          </nav>
-        </div>
+        <nav data-tabs="conn" class="tabs">
+          <router-link to="/connectivity/networks" class="tab" :class="{ active: $route.path === '/connectivity/networks' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            Networks
+          </router-link>
+          <router-link to="/connectivity/network-groups" class="tab" :class="{ active: $route.path === '/connectivity/network-groups' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>
+            Network Groups
+          </router-link>
+          <router-link to="/connectivity/templates" class="tab" :class="{ active: $route.path === '/connectivity/templates' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4v16M15 4v16M3 9h18M3 15h18"/></svg>
+            Route Templates
+          </router-link>
+          <router-link to="/connectivity/groups" class="tab" :class="{ active: $route.path === '/connectivity/groups' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg>
+            Agent Groups
+          </router-link>
+          <router-link to="/connectivity/assignments" class="tab" :class="{ active: $route.path === '/connectivity/assignments' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>
+            Assignments
+          </router-link>
+          <router-link to="/connectivity/domain-routing" class="tab" :class="{ active: $route.path === '/connectivity/domain-routing' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18"/></svg>
+            Domain Routing
+          </router-link>
+          <router-link to="/connectivity/services" class="tab" :class="{ active: $route.path === '/connectivity/services' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+            Services
+          </router-link>
+        </nav>
       </div>
     </div>
 
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Stat Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Templates</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ templates.length }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <DocumentDuplicateIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Route templates defined</p>
-          </div>
-          <div class="h-1 bg-primary-500"></div>
+      <!-- KPI strip -->
+      <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
+        <!-- Total Templates -->
+        <div class="dx-kpi">
+          <div class="top"><span class="l">Total Templates</span><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></span></div>
+          <div class="v">{{ templates.length }}</div>
+          <div class="d">Route templates defined</div>
         </div>
 
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Templates</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeTemplateCount }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Templates currently active</p>
-          </div>
-          <div class="h-1 bg-secondary-500"></div>
+        <!-- Active Templates -->
+        <div class="dx-kpi">
+          <div class="top"><span class="l">Active Templates</span><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></span></div>
+          <div class="v">{{ activeTemplateCount }}</div>
+          <div class="d">Templates currently active</div>
         </div>
 
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Networks Covered</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ networksCoveredCount }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Unique networks referenced by templates</p>
-          </div>
-          <div class="h-1 bg-success-500"></div>
+        <!-- Networks Covered -->
+        <div class="dx-kpi">
+          <div class="top"><span class="l">Networks Covered</span><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18"/></svg></span></div>
+          <div class="v">{{ networksCoveredCount }}</div>
+          <div class="d">Unique networks referenced by templates</div>
         </div>
       </div>
 
       <!-- Persistence-behaviour info -->
-      <div class="card bg-surface-secondary border-l-4 border-primary-500 p-4 mb-4">
-        <div class="flex items-start space-x-2">
-          <InformationCircleIcon class="h-5 w-5 text-primary-500 flex-shrink-0 mt-0.5" />
-          <div class="text-xs text-text-secondary">
-            Route templates are applied by the connected agents via
-            <code class="px-1 bg-surface-tertiary rounded">ip route add</code>.
-            They live in the kernel routing table only -- there is no
-            <code class="px-1 bg-surface-tertiary rounded">/etc/network/interfaces</code>
-            persistence. On agent restart or reboot, the gateway re-pushes every
-            active assignment on the agent's re-authentication, so routes come
-            back automatically.
-            <strong class="text-text">Sync is add-only:</strong> a route deleted
-            from a template is removed from the agent only when you delete the
-            assignment via this UI (otherwise it stays until the next reboot).
-          </div>
-        </div>
+      <div class="infobar">
+        <span class="ii"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg></span>
+        <p>Route templates are applied by the connected agents via <code>ip route add</code>. They live in the kernel routing table only — there is no <code>/etc/network/interfaces</code> persistence. On agent restart or reboot, the gateway re-pushes every active assignment on the agent's re-authentication, so routes come back automatically. <b>Sync is add-only:</b> a route deleted from a template is removed from the agent only when you delete the assignment via this UI (otherwise it stays until the next reboot).</p>
       </div>
 
-      <!-- Route Templates Table -->
-      <div class="card">
-        <div class="p-6 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-lg font-semibold text-text">Templates</h3>
-              <p class="mt-1 text-sm text-text-secondary">
-                {{ templates.length }} template(s) defined
-              </p>
-            </div>
-            <button
-              @click="loadTemplates"
-              :disabled="loading"
-              class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-text bg-surface hover:bg-surface-tertiary disabled:opacity-50"
-            >
-              <ArrowPathIcon :class="['h-4 w-4 mr-2', loading ? 'animate-spin' : '']" />
-              Refresh
-            </button>
+      <!-- Route Templates Panel -->
+      <div class="panel" style="margin:0">
+        <div class="ph">
+          <div>
+            <h3>Templates</h3>
+            <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ templates.length }} template(s) defined</div>
           </div>
+          <button @click="loadTemplates" :disabled="loading" class="btn btn-ghost btn-sm">
+            <ArrowPathIcon :class="loading ? 'animate-spin' : ''" />
+            Refresh
+          </button>
         </div>
 
         <!-- Loading State -->
-        <div v-if="loading" class="p-12 text-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
-          <p class="mt-4 text-text-secondary">Loading templates...</p>
+        <div v-if="loading" class="px-4 py-12 text-center">
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-r-transparent" style="border-color:var(--teal);border-right-color:transparent"></div>
+          <p class="mt-2 text-sm" style="color:var(--fg-3)">Loading templates...</p>
         </div>
 
         <!-- Empty State -->
-        <div v-else-if="templates.length === 0" class="p-12 text-center">
-          <MapIcon class="mx-auto h-12 w-12 text-text-tertiary" />
+        <div v-else-if="templates.length === 0" class="px-4 py-12 text-center">
+          <MapIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
           <h3 class="mt-2 text-sm font-semibold text-text">No route templates</h3>
-          <p class="mt-1 text-sm text-text-secondary">
-            Get started by creating your first route template.
-          </p>
+          <p class="mt-1 text-sm" style="color:var(--fg-3)">Get started by creating your first route template.</p>
           <div class="mt-6">
-            <button
-              @click="openCreateModal"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
-            >
-              <PlusIcon class="h-4 w-4 mr-2" />
+            <button @click="openCreateModal" class="btn btn-sm btn-primary">
+              <PlusIcon aria-hidden="true" />
               Create First Template
             </button>
           </div>
         </div>
 
         <!-- Templates Table -->
-        <!-- table-fixed + colgroup gives deterministic column widths so the
-             body never overflows the header alignment, regardless of cell
-             content length. Body cells let long values wrap; the Actions
-             column is right-aligned and last so its buttons stay compact. -->
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full table-fixed divide-y divide-border">
-            <colgroup>
-              <col class="w-1/4" /><!-- Template Name + Description -->
-              <col class="w-32" /><!-- Destination CIDR -->
-              <col class="w-32" /><!-- Gateway -->
-              <col class="w-28" /><!-- Interface -->
-              <col class="w-16" /><!-- Metric -->
-              <col class="w-40" /><!-- Network -->
-              <col class="w-32" /><!-- Assignments -->
-              <col class="w-24" /><!-- Actions -->
-            </colgroup>
-            <thead class="bg-surface-secondary">
+          <table class="tbl">
+            <thead>
               <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
-                  Template Name
-                </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
-                  Destination
-                </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
-                  Gateway
-                </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
-                  Interface
-                </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
-                  Metric
-                </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
-                  Network
-                </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
-                  Assignments
-                </th>
-                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider whitespace-nowrap">
-                  Actions
-                </th>
+                <th>Template Name</th>
+                <th>Destination</th>
+                <th>Gateway</th>
+                <th>Interface</th>
+                <th>Metric</th>
+                <th>Network</th>
+                <th>Assignments</th>
+                <th style="text-align:right">Actions</th>
               </tr>
             </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr
-                v-for="template in templates"
-                :key="template.id"
-                class="hover:bg-surface-tertiary transition-colors align-top"
-              >
-                <td class="px-6 py-4">
-                  <div class="text-sm font-medium text-text break-words">
-                    {{ template.template_name }}
-                  </div>
-                  <div
-                    v-if="template.description"
-                    class="text-xs text-text-secondary whitespace-pre-line break-words mt-1"
-                  >
-                    {{ template.description }}
+            <tbody>
+              <tr v-for="template in templates" :key="template.id">
+                <td>
+                  <div class="ent">
+                    <div>
+                      <b>{{ template.template_name }}</b>
+                      <small v-if="template.description">{{ template.description }}</small>
+                    </div>
                   </div>
                 </td>
-                <td class="px-6 py-4">
-                  <code class="text-sm font-mono text-text break-all">
-                    {{ template.destination_cidr }}
-                  </code>
+                <td>
+                  <span class="mono-cell fg">{{ template.destination_cidr || '' }}</span>
                 </td>
-                <td class="px-6 py-4">
-                  <code v-if="template.gateway" class="text-sm font-mono text-text break-all">
-                    {{ template.gateway }}
-                  </code>
-                  <span v-else class="text-sm text-text-tertiary italic">N/A</span>
+                <td>
+                  <span v-if="template.gateway" class="mono-cell fg">{{ template.gateway }}</span>
+                  <span v-else class="mono-cell" style="font-style:italic;color:var(--fg-4)">N/A</span>
                 </td>
-                <td class="px-6 py-4">
-                  <span v-if="template.interface_name" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-surface-tertiary text-text border border-border break-all">
-                    {{ template.interface_name }}
-                  </span>
-                  <span v-else class="text-sm text-text-tertiary italic">N/A</span>
+                <td>
+                  <span v-if="template.interface_name" class="cnt-pill">{{ template.interface_name }}</span>
+                  <span v-else class="mono-cell" style="font-style:italic;color:var(--fg-4)">N/A</span>
                 </td>
-                <td class="px-6 py-4 text-sm text-text">
-                  {{ template.metric || '-' }}
-                </td>
-                <td class="px-6 py-4">
+                <td class="mono-cell">{{ template.metric || '-' }}</td>
+                <td>
                   <!-- v0.9.0.11: render the multi-network list. Prefer
                        template.network_ids (junction); fall back to the
                        legacy single destination_network_id when junction
-                       is empty. Stacks vertically, one network per line,
-                       so multi-network templates are immediately visible. -->
+                       is empty. -->
                   <template v-if="(template.network_ids?.length || 0) > 0">
-                    <div class="flex flex-col gap-0.5">
-                      <span
-                        v-for="nid in template.network_ids"
-                        :key="nid"
-                        class="text-sm text-text break-words"
-                      >
+                    <div class="netlist">
+                      <span v-for="nid in template.network_ids" :key="nid" class="mono-cell">
                         {{ getNetworkName(nid) || nid }}
                       </span>
                     </div>
                   </template>
-                  <span v-else-if="getNetworkName(template.destination_network_id)" class="text-sm text-text break-words">
+                  <span v-else-if="getNetworkName(template.destination_network_id)" class="mono-cell">
                     {{ getNetworkName(template.destination_network_id) }}
                   </span>
-                  <span v-else class="text-sm text-text-tertiary italic">-</span>
+                  <span v-else class="mono-cell">-</span>
                 </td>
-                <td class="px-6 py-4 text-sm text-text">
+                <td>
                   <!-- v0.9.0.11: column header already says "Assignments";
-                       the redundant " assignments" badge text is removed,
-                       just the count. Frees horizontal space + stops the
-                       badge from spilling into the Network column. -->
-                  {{ template.assignment_count || 0 }}
+                       just the count. -->
+                  <span class="mono-cell fg">{{ template.assignment_count || 0 }}</span>
                 </td>
-                <td class="px-6 py-4 text-right text-sm font-medium space-x-2 whitespace-nowrap">
-                  <button
-                    @click="openEditModal(template)"
-                    class="text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300"
-                  >
-                    <PencilIcon class="h-5 w-5" />
-                  </button>
-                  <button
-                    @click="confirmDelete(template)"
-                    class="text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300"
-                  >
-                    <TrashIcon class="h-5 w-5" />
-                  </button>
+                <td>
+                  <div class="rowacts">
+                    <button title="Edit" @click="openEditModal(template)">
+                      <PencilIcon />
+                    </button>
+                    <button title="Delete" class="del" @click="confirmDelete(template)">
+                      <TrashIcon />
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
           </table>
-          <div class="px-6 py-4 border-t border-border">
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-text-secondary">
-                {{ templates.length }} item(s)
-              </span>
-            </div>
+          <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+            <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ templates.length }} item(s)</span>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Validation Error Modal -->
-    <TransitionRoot appear :show="showValidationError" as="template">
-      <Dialog as="div" @close="showValidationError = false" class="relative z-50">
-        <TransitionChild
-          as="template"
-          enter="duration-300 ease-out"
-          enter-from="opacity-0"
-          enter-to="opacity-100"
-          leave="duration-200 ease-in"
-          leave-from="opacity-100"
-          leave-to="opacity-0"
-        >
-          <div class="fixed inset-0 bg-overlay" />
-        </TransitionChild>
-
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4 text-center">
-            <TransitionChild
-              as="template"
-              enter="duration-300 ease-out"
-              enter-from="opacity-0 scale-95"
-              enter-to="opacity-100 scale-100"
-              leave="duration-200 ease-in"
-              leave-from="opacity-100 scale-100"
-              leave-to="opacity-0 scale-95"
-            >
-              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
-                <div class="flex items-start space-x-3">
-                  <div class="flex-shrink-0">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-                  </div>
-                  <div class="flex-1">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                      Validation Error
-                    </DialogTitle>
-                    <div class="mt-2">
-                      <p class="text-sm text-text whitespace-pre-line">
-                        {{ validationErrorMessage }}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="mt-6 flex justify-end">
-                  <button
-                    type="button"
-                    @click="showValidationError = false"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-                  >
-                    OK
-                  </button>
-                </div>
-              </DialogPanel>
-            </TransitionChild>
+    <div v-if="showValidationError" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="validation-modal-title" role="dialog" aria-modal="true">
+      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0">
+        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="showValidationError = false"></div>
+        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+        <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-md sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl">
+          <div class="px-6 py-4 border-b border-border">
+            <div class="flex items-start justify-between">
+              <div>
+                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ ROUTE TEMPLATE ]</div>
+                <h3 class="text-lg font-semibold text-text" id="validation-modal-title">Validation Error</h3>
+                <p class="mt-1 text-sm" style="color:var(--fg-3)">Please review the details below</p>
+              </div>
+              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showValidationError = false">
+                <XMarkIcon class="h-6 w-6" />
+              </button>
+            </div>
+          </div>
+          <div class="px-6 py-6">
+            <div class="flex items-start gap-3">
+              <ExclamationTriangleIcon class="h-6 w-6 flex-shrink-0" style="color:var(--warn-fg)" />
+              <p class="text-sm whitespace-pre-line" style="color:var(--fg-2)">{{ validationErrorMessage }}</p>
+            </div>
+          </div>
+          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+            <button type="button" @click="showValidationError = false" class="btn btn-sm btn-primary">
+              OK
+            </button>
           </div>
         </div>
-      </Dialog>
-    </TransitionRoot>
+      </div>
+    </div>
 
     <!-- Create/Edit Modal -->
-    <TransitionRoot appear :show="isModalOpen" as="template">
-      <Dialog as="div" @close="closeModal" class="relative z-50">
-        <TransitionChild
-          as="template"
-          enter="duration-300 ease-out"
-          enter-from="opacity-0"
-          enter-to="opacity-100"
-          leave="duration-200 ease-in"
-          leave-from="opacity-100"
-          leave-to="opacity-0"
-        >
-          <div class="fixed inset-0 bg-overlay" />
-        </TransitionChild>
+    <div v-if="isModalOpen" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="template-modal-title" role="dialog" aria-modal="true">
+      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow:visible">
+        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="closeModal"></div>
+        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+        <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
+          <div class="px-6 py-4 border-b border-border">
+            <div class="flex items-start justify-between">
+              <div>
+                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ ROUTE TEMPLATE ]</div>
+                <h3 class="text-lg font-semibold text-text" id="template-modal-title">{{ isEditMode ? 'Edit Route Template' : 'Create Route Template' }}</h3>
+                <p class="mt-1 text-sm" style="color:var(--fg-3)">Define a kernel route pushed to assigned agents</p>
+              </div>
+              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="closeModal">
+                <XMarkIcon class="h-6 w-6" />
+              </button>
+            </div>
+          </div>
 
-        <div class="fixed inset-0 overflow-y-auto">
-          <div class="flex min-h-full items-center justify-center p-4 text-center">
-            <TransitionChild
-              as="template"
-              enter="duration-300 ease-out"
-              enter-from="opacity-0 scale-95"
-              enter-to="opacity-100 scale-100"
-              leave="duration-200 ease-in"
-              leave-from="opacity-100 scale-100"
-              leave-to="opacity-0 scale-95"
-            >
-              <!-- overflow-visible (not overflow-hidden) so the Network
-                   Listbox dropdown is not clipped by the panel. Rounded
-                   corners are unaffected. -->
-              <DialogPanel class="w-full max-w-2xl transform overflow-visible rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
-                <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                  {{ isEditMode ? 'Edit Route Template' : 'Create Route Template' }}
-                </DialogTitle>
+          <form @submit.prevent="handleSubmit" class="px-6 py-6">
+            <!-- Template Name -->
+            <div class="lf">
+              <label>Template Name <span style="color:var(--danger-fg)">*</span></label>
+              <input
+                v-model="formData.template_name"
+                type="text"
+                required
+                class="linp"
+                placeholder="e.g., Corporate Network Route"
+              />
+            </div>
 
-                <form @submit.prevent="handleSubmit" class="mt-6 space-y-4">
-                  <!-- Template Name -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Template Name <span class="text-error-500">*</span>
-                    </label>
-                    <input
-                      v-model="formData.template_name"
-                      type="text"
-                      required
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                      placeholder="e.g., Corporate Network Route"
-                    />
-                  </div>
+            <!-- Description -->
+            <div class="lf">
+              <label>Description</label>
+              <textarea
+                v-model="formData.description"
+                rows="2"
+                class="linp"
+                placeholder="Optional description for this route template"
+              ></textarea>
+            </div>
 
-                  <!-- Description -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Description
-                    </label>
-                    <textarea
-                      v-model="formData.description"
-                      rows="2"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                      placeholder="Optional description for this route template"
-                    ></textarea>
-                  </div>
+            <!-- Networks (multi-select) -- PRIMARY destination picker. -->
+            <div class="lf">
+              <label>Networks</label>
+              <Listbox v-model="formData.network_ids" multiple>
+                <div class="relative w-full">
+                  <ListboxButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                    <span :class="formData.network_ids?.length ? '' : 'text-text-secondary'">
+                      {{ getNetworksLabel }}
+                    </span>
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                      <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" aria-hidden="true" />
+                    </span>
+                  </ListboxButton>
+                  <transition
+                    enter-active-class="transition ease-out duration-100"
+                    enter-from-class="transform opacity-0 scale-95"
+                    enter-to-class="transform opacity-100 scale-100"
+                    leave-active-class="transition ease-in duration-75"
+                    leave-from-class="transform opacity-100 scale-100"
+                    leave-to-class="transform opacity-0 scale-95"
+                  >
+                    <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu max-h-60 overflow-auto focus:outline-none">
+                      <ListboxOption v-for="network in networks" :key="network.id" :value="network.id" v-slot="{ active, selected }">
+                        <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                          <span class="flex-1 min-w-0 block truncate">{{ network.network_name }} ({{ network.network_cidr }})</span>
+                          <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
+                        </button>
+                      </ListboxOption>
+                    </ListboxOptions>
+                  </transition>
+                </div>
+              </Listbox>
+              <p class="mt-1 text-xs" style="color:var(--fg-3)">
+                Pick one or more networks. The template will install one route per network on every assigned agent.
+              </p>
+            </div>
 
-                  <!-- Networks (multi-select) -- PRIMARY destination picker.
-                       When N networks chosen, the template expands to N
-                       kernel routes per agent (via route_template_networks
-                       junction + agent_routes_expanded view Path A). -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Networks
-                    </label>
-                    <Listbox v-model="formData.network_ids" multiple>
-                      <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
-                          <span :class="formData.network_ids?.length ? '' : 'text-text-secondary'">
-                            {{ getNetworksLabel }}
-                          </span>
-                          <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
-                        </ListboxButton>
-                        <transition
-                          enter-active-class="transition ease-out duration-100"
-                          enter-from-class="transform opacity-0 scale-95"
-                          enter-to-class="transform opacity-100 scale-100"
-                          leave-active-class="transition ease-in duration-75"
-                          leave-from-class="transform opacity-100 scale-100"
-                          leave-to-class="transform opacity-0 scale-95"
-                        >
-                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md card shadow-lg max-h-60 overflow-auto focus:outline-none">
-                            <ListboxOption v-for="network in networks" :key="network.id" :value="network.id" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                  {{ network.network_name }} ({{ network.network_cidr }})
-                                </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                              </div>
-                            </ListboxOption>
-                          </ListboxOptions>
-                        </transition>
-                      </div>
-                    </Listbox>
-                    <p class="mt-1 text-xs text-text-secondary">
-                      Pick one or more networks. The template will install one route per network on every assigned agent.
-                    </p>
-                  </div>
+            <!-- Custom Destination CIDR (FALLBACK, only when no Networks picked). -->
+            <div v-if="!formData.network_ids?.length" class="lf">
+              <label>
+                Custom Destination CIDR
+                <span style="font-size:11px;color:var(--fg-4);font-weight:400">(only used when no Networks selected)</span>
+              </label>
+              <input
+                v-model="formData.destination_cidr"
+                type="text"
+                class="linp"
+                style="font-family:var(--mono)"
+                placeholder="e.g., 10.0.0.0/8"
+              />
+              <p class="mt-1 text-xs" style="color:var(--fg-3)">
+                Use this for one-off routes (e.g. <code style="font-family:var(--mono)">192.168.1.0/24</code>) where none of the defined Networks fit.
+              </p>
+            </div>
 
-                  <!-- Custom Destination CIDR (FALLBACK, only when no Networks
-                       picked). Disambiguates the v0.9.0.10 "is it network or
-                       CIDR?" confusion: Networks is the primary mechanism;
-                       Custom CIDR exists only for one-off routes that don't
-                       fit a defined Network. -->
-                  <div v-if="!formData.network_ids?.length">
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Custom Destination CIDR
-                      <span class="text-xs text-text-tertiary font-normal">(only used when no Networks selected)</span>
-                    </label>
-                    <input
-                      v-model="formData.destination_cidr"
-                      type="text"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text font-mono focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                      placeholder="e.g., 10.0.0.0/8"
-                    />
-                    <p class="mt-1 text-xs text-text-secondary">
-                      Use this for one-off routes (e.g. <code class="px-1 bg-surface-tertiary rounded">192.168.1.0/24</code>) where none of the defined Networks fit.
-                    </p>
-                  </div>
+            <!-- Gateway IP -->
+            <div class="lf">
+              <label>Gateway IP</label>
+              <input
+                v-model="formData.gateway"
+                type="text"
+                class="linp"
+                :class="gatewayError ? 'linp-error' : ''"
+                style="font-family:var(--mono)"
+                placeholder="e.g., 192.168.1.1 or 2001:db8::1"
+              />
+              <p v-if="gatewayError" class="mt-1 text-xs" style="color:var(--danger-fg)">{{ gatewayError }}</p>
+              <p v-else class="mt-1 text-xs" style="color:var(--fg-3)">IPv4 or IPv6 address</p>
+            </div>
 
-                  <!-- Gateway IP -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Gateway IP
-                    </label>
-                    <input
-                      v-model="formData.gateway"
-                      type="text"
-                      :class="[
-                        'w-full px-3 py-2 border rounded-lg bg-surface text-text font-mono focus:ring-2 focus:border-transparent',
-                        gatewayError ? 'border-error-500 dark:border-error-500 focus:ring-error-500' : 'border-border focus:ring-primary-500'
-                      ]"
-                      placeholder="e.g., 192.168.1.1 or 2001:db8::1"
-                    />
-                    <p v-if="gatewayError" class="mt-1 text-xs text-primary-600 dark:text-primary-400">{{ gatewayError }}</p>
-                    <p v-else class="mt-1 text-xs text-text-secondary">IPv4 or IPv6 address</p>
-                  </div>
+            <!-- Interface Name -->
+            <div class="lf">
+              <label>Interface Name</label>
+              <input
+                v-model="formData.interface_name"
+                type="text"
+                class="linp"
+                placeholder="e.g., eth0, wg0"
+              />
+            </div>
 
-                  <!-- Interface Name -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Interface Name
-                    </label>
-                    <input
-                      v-model="formData.interface_name"
-                      type="text"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                      placeholder="e.g., eth0, wg0"
-                    />
-                  </div>
+            <!-- Metric -->
+            <div class="lf" style="margin-bottom:0">
+              <label>Metric</label>
+              <NumberInput
+                v-model="formData.metric"
+                :min="0"
+                :max="999"
+                placeholder="0"
+              />
+              <p class="mt-1 text-xs" style="color:var(--fg-3)">Lower values have higher priority (0-999)</p>
+            </div>
 
-                  <!-- Metric -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Metric
-                    </label>
-                    <NumberInput
-                      v-model="formData.metric"
-                      :min="0"
-                      :max="999"
-                      placeholder="0"
-                    />
-                    <p class="mt-1 text-xs text-text-secondary">Lower values have higher priority (0-999)</p>
-                  </div>
+            <!-- (v0.9.0.11) Network selection moved up to the Networks
+                 multi-select above; the old single-select Network listbox
+                 is removed. -->
+          </form>
 
-                  <!-- (v0.9.0.11) Network selection moved up to the
-                       Networks multi-select above; the old single-select
-                       Network listbox is removed. Existing templates with a
-                       single destination_network_id are backfilled into the
-                       multi-select on load. -->
-
-
-                  <!-- Form Actions -->
-                  <div class="mt-6 flex justify-end space-x-3">
-                    <button
-                      type="button"
-                      @click="closeModal"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      :disabled="isSaving"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <ArrowPathIcon v-if="isSaving" class="h-4 w-4 mr-2 animate-spin" />
-                      {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Template' : 'Create Template') }}
-                    </button>
-                  </div>
-                </form>
-              </DialogPanel>
-            </TransitionChild>
+          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+            <button type="button" @click="closeModal" class="btn btn-sm btn-ghost">
+              Cancel
+            </button>
+            <button type="button" @click="handleSubmit" :disabled="isSaving" class="btn btn-sm btn-primary">
+              <ArrowPathIcon v-if="isSaving" class="animate-spin" />
+              {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Template' : 'Create Template') }}
+            </button>
           </div>
         </div>
-      </Dialog>
-    </TransitionRoot>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -650,11 +397,6 @@ import {
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import {
-  Dialog,
-  DialogPanel,
-  DialogTitle,
-  TransitionRoot,
-  TransitionChild,
   Listbox,
   ListboxButton,
   ListboxOptions,
@@ -677,7 +419,8 @@ import {
   CircleStackIcon,
   DocumentDuplicateIcon,
   CheckCircleIcon,
-  InformationCircleIcon
+  InformationCircleIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { isValidIP } from '@/utils/ipValidation'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -958,3 +701,76 @@ onMounted(() => {
   loadNetworks()
 })
 </script>
+
+<style scoped>
+/* ===== Tabs nav (console-kit .tabs/.tab is global; ensure router-link tabs render inline with icon) ===== */
+.tabs{margin-top:24px}
+.tab{text-decoration:none}
+.tab svg{width:15px;height:15px;vertical-align:-3px}
+
+/* ===== KPI strip children (verbatim from mockup inline style; .dx-kpis/.dx-kpi shell is global) ===== */
+.dx-kpis{margin-bottom:20px}
+.dx-kpi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc,linear-gradient(90deg,var(--teal),transparent))}
+.dx-kpi .top{display:flex;align-items:flex-start;justify-content:space-between}
+.dx-kpi .l{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk svg{width:18px;height:18px}
+.dx-kpi .v{font-size:36px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px;color:var(--fg)}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
+
+/* ===== info banner (verbatim from mockup) ===== */
+.infobar{display:flex;align-items:flex-start;gap:13px;border:1px solid var(--line-teal);border-radius:14px;background:rgba(0,205,171,.05);padding:16px 18px;margin-bottom:20px}
+.infobar .ii{width:24px;height:24px;border-radius:7px;background:rgba(0,205,171,.14);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.infobar .ii svg{width:15px;height:15px}
+.infobar p{font-size:13px;line-height:1.6;color:var(--fg-2);margin:0}
+.infobar code{font-family:var(--mono);font-size:11.5px;color:var(--teal);background:rgba(0,205,171,.1);padding:1px 6px;border-radius:5px}
+.infobar b{color:var(--fg);font-weight:600}
+
+/* ===== entity name cell (verbatim from mockup) ===== */
+.ent{display:flex;align-items:center;gap:13px}
+.ent b{font-size:13.5px;font-weight:600;color:var(--fg);display:block}
+.ent small{font-size:11.5px;color:var(--fg-4);white-space:pre-line}
+
+/* ===== cell utilities (verbatim from mockup) ===== */
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.mono-cell.fg{color:var(--fg)}
+.cnt-pill{font-family:var(--mono);font-size:12px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+:global(body.light) .cnt-pill{background:#f4f8f7}
+.netlist{display:flex;flex-direction:column;gap:2px}
+
+/* ===== row actions (verbatim from mockup) ===== */
+.rowacts{display:flex;align-items:center;gap:3px;justify-content:flex-end}
+.rowacts button{width:28px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.rowacts button svg{width:15px;height:15px}
+.rowacts button:hover{background:rgba(0,205,171,.1);color:var(--teal)}
+.rowacts button.del:hover{background:rgba(238,66,61,.12);color:var(--danger-fg)}
+
+/* ===== buttons (mockup admin-kit: inline, auto-width — overrides console-kit full-width .btn) ===== */
+.btn{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:var(--sans);font-weight:600;font-size:13.5px;border:0;cursor:pointer;border-radius:11px;padding:10px 17px;transition:.2s;white-space:nowrap}
+.btn :deep(svg),.btn svg{width:16px;height:16px;margin:0}
+.btn-sm{padding:7px 13px;font-size:12.5px;border-radius:9px}
+.btn-primary{background:var(--teal);color:#04231d;box-shadow:0 10px 24px -10px rgba(0,205,171,.6)}
+.btn-primary:hover{background:var(--teal-2);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
+.btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
+.btn-ghost:disabled{opacity:.6;cursor:not-allowed}
+
+/* ===== form fields (modals) — mockup .lf / .linp ===== */
+.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
+.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
+:global(body.light) .linp{background:#fff}
+.linp::placeholder{color:var(--fg-4)}
+.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.linp-error{border-color:var(--danger-fg)}
+.linp-error:focus{border-color:var(--danger-fg);box-shadow:0 0 0 3px rgba(238,66,61,.16)}
+.lf{margin-bottom:18px}
+textarea.linp{resize:vertical}
+
+/* ===== Headless-UI dropdown panels — console look ===== */
+.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
+.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(svg){width:16px;height:16px;flex:none}
+</style>

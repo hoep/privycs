@@ -9,179 +9,87 @@
             <h1>Connectivity</h1>
             <p class="sub">Manage networks, routing templates, and agent assignments</p>
           </div>
-          <button
-            @click="openCreateModal"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
-          >
-            <PlusIcon class="h-5 w-5 mr-2" />
-            Create Assignment
-          </button>
+          <div class="phact">
+            <button @click="openCreateModal" class="btn btn-primary btn-sm">
+              <PlusIcon aria-hidden="true" />
+              Create Assignment
+            </button>
+          </div>
         </div>
 
         <!-- Tabs -->
-        <div class="mt-6">
-          <nav class="tabs">
-            <router-link
-              to="/connectivity/networks"
-              :class="[
-                $route.path === '/connectivity/networks'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <GlobeAltIcon class="h-4 w-4" />
-              <span>Networks</span>
-            </router-link>
-            <router-link
-              to="/connectivity/network-groups"
-              :class="[
-                $route.path === '/connectivity/network-groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <Square3Stack3DIcon class="h-4 w-4" />
-              <span>Network Groups</span>
-            </router-link>
-            <router-link
-              to="/connectivity/templates"
-              :class="[
-                $route.path === '/connectivity/templates'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <MapIcon class="h-4 w-4" />
-              <span>Route Templates</span>
-            </router-link>
-            <router-link
-              to="/connectivity/groups"
-              :class="[
-                $route.path === '/connectivity/groups'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <ServerIcon class="h-4 w-4" />
-              <span>Agent Groups</span>
-            </router-link>
-            <router-link
-              to="/connectivity/assignments"
-              :class="[
-                $route.path === '/connectivity/assignments'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <ArrowsRightLeftIcon class="h-4 w-4" />
-              <span>Assignments</span>
-            </router-link>
-            <router-link
-              to="/connectivity/domain-routing"
-              :class="[
-                $route.path === '/connectivity/domain-routing'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <GlobeAltIcon class="h-4 w-4" />
-              <span>Domain Routing</span>
-            </router-link>
-            <router-link
-              to="/connectivity/services"
-              :class="[
-                $route.path === '/connectivity/services'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
-              ]"
-            >
-              <CircleStackIcon class="h-4 w-4" />
-              <span>Services</span>
-            </router-link>
-          </nav>
-        </div>
+        <nav data-tabs="conn" class="tabs">
+          <router-link to="/connectivity/networks" class="tab" :class="{ active: $route.path === '/connectivity/networks' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            Networks
+          </router-link>
+          <router-link to="/connectivity/network-groups" class="tab" :class="{ active: $route.path === '/connectivity/network-groups' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>
+            Network Groups
+          </router-link>
+          <router-link to="/connectivity/templates" class="tab" :class="{ active: $route.path === '/connectivity/templates' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4v16M15 4v16M3 9h18M3 15h18"/></svg>
+            Route Templates
+          </router-link>
+          <router-link to="/connectivity/groups" class="tab" :class="{ active: $route.path === '/connectivity/groups' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg>
+            Agent Groups
+          </router-link>
+          <router-link to="/connectivity/assignments" class="tab" :class="{ active: $route.path === '/connectivity/assignments' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>
+            Assignments
+          </router-link>
+          <router-link to="/connectivity/domain-routing" class="tab" :class="{ active: $route.path === '/connectivity/domain-routing' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18"/></svg>
+            Domain Routing
+          </router-link>
+          <router-link to="/connectivity/services" class="tab" :class="{ active: $route.path === '/connectivity/services' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+            Services
+          </router-link>
+        </nav>
       </div>
     </div>
 
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Stat Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Assignments</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ assignments.length }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <ArrowsRightLeftIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">All route assignments</p>
-          </div>
-          <div class="h-1 bg-primary-500"></div>
+      <!-- KPI strip -->
+      <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
+        <!-- Total Assignments -->
+        <div class="dx-kpi">
+          <div class="top"><span class="l">Total Assignments</span><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></span></div>
+          <div class="v">{{ assignments.length }}</div>
+          <div class="d">All route assignments</div>
         </div>
 
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeAssignmentCount }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Enabled assignments</p>
-          </div>
-          <div class="h-1 bg-secondary-500"></div>
+        <!-- Active -->
+        <div class="dx-kpi">
+          <div class="top"><span class="l">Active</span><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></span></div>
+          <div class="v">{{ activeAssignmentCount }}</div>
+          <div class="d">Enabled assignments</div>
         </div>
 
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Pending</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ pendingAssignmentCount }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <ClockIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Disabled assignments</p>
-          </div>
-          <div class="h-1 bg-success-500"></div>
+        <!-- Pending -->
+        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)">
+          <div class="top"><span class="l">Pending</span><span class="mk" style="background:rgba(120,130,140,.14);color:var(--fg-3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span></div>
+          <div class="v">{{ pendingAssignmentCount }}</div>
+          <div class="d">Disabled assignments</div>
         </div>
       </div>
 
       <!-- Filters -->
-      <div class="card p-4 mb-6">
-        <div class="grid grid-cols-3 gap-4">
+      <div class="panel" style="margin:0 0 18px">
+        <div class="pb" style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap">
           <!-- Filter by Template -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-1">Filter by Template</label>
+          <div style="flex:1;min-width:200px">
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--fg);margin-bottom:8px">Filter by Template</label>
             <Listbox v-model="filters.templateId">
               <div class="relative w-full">
-                <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                  <span :class="filters.templateId ? '' : 'text-text-secondary'">
+                <ListboxButton class="dx-sel" style="width:100%;justify-content:space-between">
+                  <span :class="filters.templateId ? '' : 'fg-muted'">
                     {{ getTemplateFilterLabel }}
                   </span>
-                  <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" />
+                  <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
                 </ListboxButton>
                 <transition
                   enter-active-class="transition ease-out duration-100"
@@ -191,22 +99,18 @@
                   leave-from-class="transform opacity-100 scale-100"
                   leave-to-class="transform opacity-0 scale-95"
                 >
-                  <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md bg-surface border border-border shadow-lg max-h-60 overflow-auto focus:outline-none">
+                  <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu max-h-60 overflow-auto focus:outline-none">
                     <ListboxOption :value="null" v-slot="{ active, selected }">
-                      <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                        <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate text-text-secondary']">
-                          All Templates
-                        </span>
-                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                      </div>
+                      <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                        <span class="flex-1 min-w-0 block truncate">All Templates</span>
+                        <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
+                      </button>
                     </ListboxOption>
                     <ListboxOption v-for="template in templates" :key="template.id" :value="template.id" v-slot="{ active, selected }">
-                      <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                        <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                          {{ template.template_name }}
-                        </span>
-                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                      </div>
+                      <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                        <span class="flex-1 min-w-0 block truncate">{{ template.template_name }}</span>
+                        <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
+                      </button>
                     </ListboxOption>
                   </ListboxOptions>
                 </transition>
@@ -215,15 +119,15 @@
           </div>
 
           <!-- Filter by Group -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-1">Filter by Group</label>
+          <div style="flex:1;min-width:200px">
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--fg);margin-bottom:8px">Filter by Group</label>
             <Listbox v-model="filters.groupId">
               <div class="relative w-full">
-                <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                  <span :class="filters.groupId ? '' : 'text-text-secondary'">
+                <ListboxButton class="dx-sel" style="width:100%;justify-content:space-between">
+                  <span :class="filters.groupId ? '' : 'fg-muted'">
                     {{ getGroupFilterLabel }}
                   </span>
-                  <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" />
+                  <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" />
                 </ListboxButton>
                 <transition
                   enter-active-class="transition ease-out duration-100"
@@ -233,22 +137,18 @@
                   leave-from-class="transform opacity-100 scale-100"
                   leave-to-class="transform opacity-0 scale-95"
                 >
-                  <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md bg-surface border border-border shadow-lg max-h-60 overflow-auto focus:outline-none">
+                  <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu max-h-60 overflow-auto focus:outline-none">
                     <ListboxOption :value="null" v-slot="{ active, selected }">
-                      <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                        <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate text-text-secondary']">
-                          All Groups
-                        </span>
-                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                      </div>
+                      <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                        <span class="flex-1 min-w-0 block truncate">All Groups</span>
+                        <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
+                      </button>
                     </ListboxOption>
                     <ListboxOption v-for="group in groups" :key="group.id" :value="group.id" v-slot="{ active, selected }">
-                      <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                        <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                          {{ group.group_name }}
-                        </span>
-                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                      </div>
+                      <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                        <span class="flex-1 min-w-0 block truncate">{{ group.group_name }}</span>
+                        <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
+                      </button>
                     </ListboxOption>
                   </ListboxOptions>
                 </transition>
@@ -256,44 +156,40 @@
             </Listbox>
           </div>
 
-          <!-- Filter by Status -->
-          <div class="flex items-end">
-            <button @click="applyFilters" class="w-full px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
-              Apply Filters
-            </button>
-          </div>
+          <!-- Apply Filters -->
+          <button @click="applyFilters" class="btn btn-primary" style="height:42px">
+            Apply Filters
+          </button>
         </div>
       </div>
 
-      <!-- Assignments Table -->
-      <div class="card">
-        <div class="p-6 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-lg font-semibold text-text">Assignments</h3>
-              <p class="mt-1 text-sm text-text-secondary">{{ assignments.length }} assignment(s)</p>
-            </div>
-            <button @click="loadAssignments" :disabled="loading" class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-text bg-surface hover:bg-surface-tertiary disabled:opacity-50">
-              <ArrowPathIcon :class="['h-4 w-4 mr-2', loading ? 'animate-spin' : '']" />
-              Refresh
-            </button>
+      <!-- Assignments Panel -->
+      <div class="panel" style="margin:0">
+        <div class="ph">
+          <div>
+            <h3>Assignments</h3>
+            <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ assignments.length }} assignment(s)</div>
           </div>
+          <button @click="loadAssignments" :disabled="loading" class="btn btn-ghost btn-sm">
+            <ArrowPathIcon :class="loading ? 'animate-spin' : ''" />
+            Refresh
+          </button>
         </div>
 
         <!-- Loading -->
-        <div v-if="loading" class="p-12 text-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
-          <p class="mt-4 text-text-secondary">Loading assignments...</p>
+        <div v-if="loading" class="px-4 py-12 text-center">
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-r-transparent" style="border-color:var(--teal);border-right-color:transparent"></div>
+          <p class="mt-2 text-sm" style="color:var(--fg-3)">Loading assignments...</p>
         </div>
 
         <!-- Empty State -->
-        <div v-else-if="assignments.length === 0" class="p-12 text-center">
-          <ArrowsRightLeftIcon class="mx-auto h-12 w-12 text-text-tertiary" />
+        <div v-else-if="assignments.length === 0" class="px-4 py-12 text-center">
+          <ArrowsRightLeftIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
           <h3 class="mt-2 text-sm font-semibold text-text">No route assignments</h3>
-          <p class="mt-1 text-sm text-text-secondary">Assign route templates to agents or groups.</p>
+          <p class="mt-1 text-sm" style="color:var(--fg-3)">Assign route templates to agents or groups.</p>
           <div class="mt-6">
-            <button @click="openCreateModal" class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700">
-              <PlusIcon class="h-4 w-4 mr-2" />
+            <button @click="openCreateModal" class="btn btn-sm btn-primary">
+              <PlusIcon aria-hidden="true" />
               Create First Assignment
             </button>
           </div>
@@ -301,77 +197,67 @@
 
         <!-- Assignments Table -->
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
+          <table class="tbl">
+            <thead>
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Route Template</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Target Type</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Target</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Status</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Created</th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase">Actions</th>
+                <th>Route Template</th>
+                <th>Target Type</th>
+                <th>Target</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th style="text-align:right">Actions</th>
               </tr>
             </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="assignment in assignments" :key="assignment.id" class="hover:bg-surface-tertiary transition-colors">
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm font-medium text-text">{{ assignment.template_name }}</div>
+            <tbody>
+              <tr v-for="assignment in assignments" :key="assignment.id">
+                <td>
+                  <div class="ent">
+                    <b>{{ assignment.template_name }}</b>
+                  </div>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span :class="[
-                    'inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium',
-                    assignment.target_type === 'agent' ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-300' :
-                    'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-300'
-                  ]">
+                <td>
+                  <span :class="['typ', assignment.target_type === 'agent' ? 'dc' : 'vpn']">
                     {{ assignment.target_type === 'agent' ? 'Server/Agent' : 'Group' }}
                   </span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
-                  {{ assignment.target_name }}
+                <td>
+                  <span class="mono-cell fg">{{ assignment.target_name }}</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span :class="[
-                    'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-                    assignment.enabled ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300' : 'bg-surface-secondary text-text dark:bg-surface-tertiary dark:text-text-secondary'
-                  ]">
-                    <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', assignment.enabled ? 'bg-success-500' : 'bg-text-tertiary']"></span>
-                    {{ assignment.enabled ? 'Enabled' : 'Disabled' }}
-                  </span>
+                <td>
+                  <span v-if="assignment.enabled" class="badge-on">Enabled</span>
+                  <span v-else class="badge-off">Disabled</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-xs text-text-secondary">
-                  {{ formatDate(assignment.created_at) }}
+                <td>
+                  <span class="mono-cell">{{ formatDate(assignment.created_at) }}</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                  <button @click="openEditModal(assignment)" class="text-info-600 hover:text-info-900 dark:text-info-400">
-                    <PencilIcon class="h-5 w-5" />
-                  </button>
-                  <button
-                    @click="toggleAssignment(assignment.id, !assignment.enabled)"
-                    :class="assignment.enabled ? 'text-warning-600 hover:text-warning-900 dark:text-warning-400' : 'text-success-600 hover:text-success-900 dark:text-success-400'"
-                    :title="assignment.enabled ? 'Disable assignment' : 'Enable assignment'"
-                  >
-                    <PauseCircleIcon v-if="assignment.enabled" class="h-5 w-5" />
-                    <PlayCircleIcon v-else class="h-5 w-5" />
-                  </button>
-                  <button @click="confirmDelete(assignment)" class="text-error-600 hover:text-error-900 dark:text-error-400">
-                    <TrashIcon class="h-5 w-5" />
-                  </button>
+                <td>
+                  <div class="rowacts">
+                    <button title="Edit" @click="openEditModal(assignment)">
+                      <PencilIcon />
+                    </button>
+                    <button
+                      :title="assignment.enabled ? 'Disable assignment' : 'Enable assignment'"
+                      @click="toggleAssignment(assignment.id, !assignment.enabled)"
+                    >
+                      <PauseCircleIcon v-if="assignment.enabled" />
+                      <PlayCircleIcon v-else />
+                    </button>
+                    <button title="Delete" class="del" @click="confirmDelete(assignment)">
+                      <TrashIcon />
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
           </table>
-          <div class="px-6 py-4 border-t border-border">
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-text-secondary">
-                {{ assignments.length }} item(s)
-              </span>
-            </div>
+          <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+            <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ assignments.length }} item(s)</span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Create Modal -->
+    <!-- Create/Edit Modal -->
     <TransitionRoot appear :show="isModalOpen" as="template">
       <Dialog as="div" @close="closeModal" class="relative z-50">
         <TransitionChild
@@ -397,28 +283,35 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <!-- overflow-visible (not overflow-hidden) so the Agent / Agent-Group
-                   Listbox dropdowns inside this modal are not clipped by the
-                   panel. The rounded corners are unaffected because the panel
-                   itself has no content extending beyond its border-radius. -->
-              <DialogPanel class="w-full max-w-2xl transform overflow-visible rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
-                <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                  {{ isEditMode ? 'Edit Route Assignment' : 'Create Route Assignment' }}
-                </DialogTitle>
+              <!-- overflow-visible so the in-modal Listbox dropdowns are not
+                   clipped by the panel. -->
+              <DialogPanel class="w-full max-w-2xl transform text-left align-middle transition-all rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
+                <div class="px-6 py-4 border-b border-border">
+                  <div class="flex items-start justify-between">
+                    <div>
+                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ ROUTE ASSIGNMENT ]</div>
+                      <DialogTitle as="h3" class="text-lg font-semibold text-text">{{ isEditMode ? 'Edit Route Assignment' : 'Create Route Assignment' }}</DialogTitle>
+                      <p class="mt-1 text-sm" style="color:var(--fg-3)">Assign a route template to an agent or group</p>
+                    </div>
+                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="closeModal">
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
+                  </div>
+                </div>
 
-                <form @submit.prevent="handleSubmit" class="mt-6 space-y-4">
+                <form @submit.prevent="handleSubmit" class="px-6 py-6">
                   <!-- Route Template -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Route Template <span class="text-error-500">*</span>
-                    </label>
+                  <div class="lf">
+                    <label>Route Template <span style="color:var(--danger-fg)">*</span></label>
                     <Listbox v-model="formData.route_template_id">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
-                          <span :class="formData.route_template_id ? '' : 'text-text-secondary'">
+                        <ListboxButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                          <span :class="formData.route_template_id ? '' : 'fg-muted'">
                             {{ getTemplateLabel }}
                           </span>
-                          <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" />
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                            <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" aria-hidden="true" />
+                          </span>
                         </ListboxButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -428,14 +321,12 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md card shadow-lg max-h-60 overflow-auto focus:outline-none">
+                          <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu max-h-60 overflow-auto focus:outline-none">
                             <ListboxOption v-for="template in templates" :key="template.id" :value="template.id" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                  {{ template.template_name }}
-                                </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                              </div>
+                              <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                                <span class="flex-1 min-w-0 block truncate">{{ template.template_name }}</span>
+                                <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
+                              </button>
                             </ListboxOption>
                           </ListboxOptions>
                         </transition>
@@ -444,17 +335,17 @@
                   </div>
 
                   <!-- Assignment Type -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Assignment Type <span class="text-error-500">*</span>
-                    </label>
+                  <div class="lf">
+                    <label>Assignment Type <span style="color:var(--danger-fg)">*</span></label>
                     <Listbox v-model="formData.target_type">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
-                          <span :class="formData.target_type ? '' : 'text-text-secondary'">
+                        <ListboxButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                          <span :class="formData.target_type ? '' : 'fg-muted'">
                             {{ formData.target_type === 'agent' ? 'Single Server/Agent' : formData.target_type === 'agent_group' ? 'Agent Group' : 'Select type...' }}
                           </span>
-                          <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" />
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                            <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" aria-hidden="true" />
+                          </span>
                         </ListboxButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -464,22 +355,18 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md bg-surface border border-border shadow-lg focus:outline-none">
+                          <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu overflow-auto focus:outline-none">
                             <ListboxOption value="agent" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                  Single Server/Agent
-                                </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                              </div>
+                              <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                                <span class="flex-1 min-w-0 block truncate">Single Server/Agent</span>
+                                <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
+                              </button>
                             </ListboxOption>
                             <ListboxOption value="agent_group" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                  Agent Group
-                                </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                              </div>
+                              <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                                <span class="flex-1 min-w-0 block truncate">Agent Group</span>
+                                <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
+                              </button>
                             </ListboxOption>
                           </ListboxOptions>
                         </transition>
@@ -487,18 +374,18 @@
                     </Listbox>
                   </div>
 
-                  <!-- Agent/Group Selection -->
-                  <div v-if="formData.target_type === 'agent_group'">
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Agent Group <span class="text-error-500">*</span>
-                    </label>
+                  <!-- Agent Group Selection -->
+                  <div v-if="formData.target_type === 'agent_group'" class="lf">
+                    <label>Agent Group <span style="color:var(--danger-fg)">*</span></label>
                     <Listbox v-model="formData.target_agent_group_id">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
-                          <span :class="formData.target_agent_group_id ? '' : 'text-text-secondary'">
+                        <ListboxButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                          <span :class="formData.target_agent_group_id ? '' : 'fg-muted'">
                             {{ getGroupLabelForm }}
                           </span>
-                          <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" />
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                            <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" aria-hidden="true" />
+                          </span>
                         </ListboxButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -508,14 +395,12 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md card shadow-lg max-h-60 overflow-auto focus:outline-none">
+                          <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu max-h-60 overflow-auto focus:outline-none">
                             <ListboxOption v-for="group in groups" :key="group.id" :value="group.id" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                  {{ group.group_name }}
-                                </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                              </div>
+                              <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                                <span class="flex-1 min-w-0 block truncate">{{ group.group_name }}</span>
+                                <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
+                              </button>
                             </ListboxOption>
                           </ListboxOptions>
                         </transition>
@@ -523,17 +408,18 @@
                     </Listbox>
                   </div>
 
-                  <div v-else-if="formData.target_type === 'agent'">
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Server/Agent <span class="text-error-500">*</span>
-                    </label>
+                  <!-- Server/Agent Selection -->
+                  <div v-else-if="formData.target_type === 'agent'" class="lf">
+                    <label>Server/Agent <span style="color:var(--danger-fg)">*</span></label>
                     <Listbox v-model="formData.target_agent_id">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
-                          <span :class="formData.target_agent_id ? '' : 'text-text-secondary'">
+                        <ListboxButton class="linp relative cursor-pointer text-left flex items-center justify-between" style="padding-right:36px">
+                          <span :class="formData.target_agent_id ? '' : 'fg-muted'">
                             {{ getAgentLabel }}
                           </span>
-                          <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" />
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                            <ChevronDownIcon class="h-5 w-5" style="color:var(--fg-4)" aria-hidden="true" />
+                          </span>
                         </ListboxButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -543,14 +429,12 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md card shadow-lg max-h-60 overflow-auto focus:outline-none">
+                          <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu max-h-60 overflow-auto focus:outline-none">
                             <ListboxOption v-for="agent in availableAgents" :key="agent.id" :value="agent.id" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                  {{ agent.name }}
-                                </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
-                              </div>
+                              <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
+                                <span class="flex-1 min-w-0 block truncate">{{ agent.name }}</span>
+                                <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
+                              </button>
                             </ListboxOption>
                           </ListboxOptions>
                         </transition>
@@ -559,41 +443,32 @@
                   </div>
 
                   <!-- Priority -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-1">
-                      Priority
-                    </label>
+                  <div class="lf">
+                    <label>Priority</label>
                     <NumberInput
                       v-model="formData.priority"
                       :min="0"
                       :max="999"
                       placeholder="100"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">Lower values have higher priority</p>
+                    <p class="mt-1 text-xs" style="color:var(--fg-3)">Lower values have higher priority</p>
                   </div>
 
                   <!-- Enabled Toggle -->
-                  <AppSwitch v-model="formData.is_enabled" label="Assignment is enabled" />
-
-                  <!-- Form Actions -->
-                  <div class="mt-6 flex justify-end space-x-3">
-                    <button
-                      type="button"
-                      @click="closeModal"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      :disabled="isSaving || !isFormValid"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <ArrowPathIcon v-if="isSaving" class="h-4 w-4 mr-2 animate-spin" />
-                      {{ isSaving ? (isEditMode ? 'Updating...' : 'Creating...') : (isEditMode ? 'Update Assignment' : 'Create Assignment') }}
-                    </button>
+                  <div class="lf" style="margin-bottom:0">
+                    <AppSwitch v-model="formData.is_enabled" label="Assignment is enabled" />
                   </div>
                 </form>
+
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button type="button" @click="closeModal" class="btn btn-sm btn-ghost">
+                    Cancel
+                  </button>
+                  <button type="button" @click="handleSubmit" :disabled="isSaving || !isFormValid" class="btn btn-sm btn-primary">
+                    <ArrowPathIcon v-if="isSaving" class="animate-spin" />
+                    {{ isSaving ? (isEditMode ? 'Updating...' : 'Creating...') : (isEditMode ? 'Update Assignment' : 'Create Assignment') }}
+                  </button>
+                </div>
               </DialogPanel>
             </TransitionChild>
           </div>
@@ -631,7 +506,7 @@ import {
   ListboxOptions,
   ListboxOption
 } from '@headlessui/vue'
-import { PlusIcon, ArrowPathIcon, TrashIcon, PencilIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, PauseCircleIcon, PlayCircleIcon, Square3Stack3DIcon, CircleStackIcon, CheckCircleIcon, ClockIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, ArrowPathIcon, TrashIcon, PencilIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, PauseCircleIcon, PlayCircleIcon, Square3Stack3DIcon, CircleStackIcon, CheckCircleIcon, ClockIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
 const { showConfirm } = useDialog()
@@ -894,3 +769,79 @@ onMounted(async () => {
   await loadAssignments()
 })
 </script>
+
+<style scoped>
+/* ===== Tabs nav (console-kit .tabs/.tab is global; ensure router-link tabs render inline with icon) ===== */
+.tabs{margin-top:24px}
+.tab{text-decoration:none}
+.tab svg{width:15px;height:15px;vertical-align:-3px}
+
+/* ===== KPI strip children (verbatim from mockup; .dx-kpis/.dx-kpi shell is global) ===== */
+.dx-kpis{margin-bottom:22px}
+.dx-kpi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc,linear-gradient(90deg,var(--teal),transparent))}
+.dx-kpi .top{display:flex;align-items:flex-start;justify-content:space-between}
+.dx-kpi .l{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk svg{width:18px;height:18px}
+.dx-kpi .v{font-size:36px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px;color:var(--fg)}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
+
+/* ===== filter panel body + dx-sel select control (verbatim from mockup) ===== */
+.pb{padding:18px}
+.dx-sel{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 15px;cursor:pointer;transition:.2s;white-space:nowrap}
+:global(body.light) .dx-sel{background:#fff}
+.dx-sel:hover{border-color:var(--line-teal)}
+.dx-sel svg{width:14px;height:14px;color:var(--fg-4)}
+.fg-muted{color:var(--fg-4)}
+
+/* ===== entity name cell (verbatim from mockup) ===== */
+.ent{display:flex;align-items:center;gap:13px}
+.ent b{font-size:13.5px;font-weight:600;color:var(--fg);display:block}
+.ent small{font-size:11.5px;color:var(--fg-4)}
+
+/* ===== type pill (verbatim from mockup) ===== */
+.typ{font-family:var(--mono);font-size:11px;font-weight:600;padding:5px 10px;border-radius:8px;border:1px solid;display:inline-block;white-space:nowrap}
+.typ.vpn{color:var(--teal);background:rgba(0,205,171,.1);border-color:var(--line-teal)}
+.typ.dc{color:#c89bf5;background:rgba(168,85,247,.12);border-color:rgba(168,85,247,.3)}
+
+/* ===== status badges (verbatim from mockup) ===== */
+.badge-on{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ok-fg);background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);border-radius:7px;padding:4px 10px}
+.badge-off{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--fg-3);background:rgba(120,130,140,.12);border:1px solid var(--line);border-radius:7px;padding:4px 10px}
+
+/* ===== cell utilities (verbatim from mockup) ===== */
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.mono-cell.fg{color:var(--fg)}
+
+/* ===== row actions (verbatim from mockup) ===== */
+.rowacts{display:flex;align-items:center;gap:3px;justify-content:flex-end}
+.rowacts button{width:28px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.rowacts button svg{width:15px;height:15px}
+.rowacts button:hover{background:rgba(0,205,171,.1);color:var(--teal)}
+.rowacts button.del:hover{background:rgba(238,66,61,.12);color:var(--danger-fg)}
+
+/* ===== buttons (mockup admin-kit: inline, auto-width — overrides console-kit full-width .btn) ===== */
+.btn{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:var(--sans);font-weight:600;font-size:13.5px;border:0;cursor:pointer;border-radius:11px;padding:10px 17px;transition:.2s;white-space:nowrap}
+.btn :deep(svg),.btn svg{width:16px;height:16px;margin:0}
+.btn-sm{padding:7px 13px;font-size:12.5px;border-radius:9px}
+.btn-primary{background:var(--teal);color:#04231d;box-shadow:0 10px 24px -10px rgba(0,205,171,.6)}
+.btn-primary:hover{background:var(--teal-2);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
+.btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
+.btn-ghost:disabled{opacity:.6;cursor:not-allowed}
+
+/* ===== form fields (modals) — mockup .lf / .linp ===== */
+.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
+.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
+:global(body.light) .linp{background:#fff}
+.linp::placeholder{color:var(--fg-4)}
+.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.lf{margin-bottom:18px}
+
+/* ===== Headless-UI dropdown panels — console look ===== */
+.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
+.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(svg){width:16px;height:16px;flex:none}
+</style>

@@ -23,6 +23,7 @@ type CreateServiceRequest struct {
 	InternalIP              string   `json:"internal_ip"`
 	HealthCheckType         string   `json:"health_check_type"`
 	HealthCheckPath         string   `json:"health_check_path"`
+	HealthCheckSkipTLS      bool     `json:"health_check_skip_tls"`
 	HealthCheckIntervalSecs int      `json:"health_check_interval_seconds"`
 	HealthCheckTimeoutSecs  int      `json:"health_check_timeout_seconds"`
 	Tags                    []string `json:"tags"`
@@ -38,6 +39,7 @@ type UpdateServiceRequest struct {
 	InternalIP              string   `json:"internal_ip"`
 	HealthCheckType         string   `json:"health_check_type"`
 	HealthCheckPath         string   `json:"health_check_path"`
+	HealthCheckSkipTLS      bool     `json:"health_check_skip_tls"`
 	HealthCheckIntervalSecs int      `json:"health_check_interval_seconds"`
 	HealthCheckTimeoutSecs  int      `json:"health_check_timeout_seconds"`
 	Tags                    []string `json:"tags"`
@@ -116,6 +118,7 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		InternalIP:              req.InternalIP,
 		HealthCheckType:         req.HealthCheckType,
 		HealthCheckPath:         req.HealthCheckPath,
+		HealthCheckSkipTLS:      req.HealthCheckSkipTLS,
 		HealthCheckIntervalSecs: req.HealthCheckIntervalSecs,
 		HealthCheckTimeoutSecs:  req.HealthCheckTimeoutSecs,
 		IsActive:                true,
@@ -200,6 +203,7 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 		InternalIP:              req.InternalIP,
 		HealthCheckType:         req.HealthCheckType,
 		HealthCheckPath:         req.HealthCheckPath,
+		HealthCheckSkipTLS:      req.HealthCheckSkipTLS,
 		HealthCheckIntervalSecs: req.HealthCheckIntervalSecs,
 		HealthCheckTimeoutSecs:  req.HealthCheckTimeoutSecs,
 		Tags:                    req.Tags,

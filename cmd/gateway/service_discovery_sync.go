@@ -26,6 +26,7 @@ type ServiceHealthCheckEntry struct {
 	CheckPath      string `json:"check_path,omitempty"`
 	TimeoutSeconds int    `json:"timeout_seconds"`
 	Protocol       string `json:"protocol"`
+	SkipTLS        bool   `json:"skip_tls,omitempty"`
 }
 
 // syncServiceDNSToAllAgents sends DNS entries to all connected agents
@@ -179,6 +180,7 @@ func (g *Gateway) triggerHealthChecksForAgent(agentID string) {
 			CheckPath:      svc.HealthCheckPath,
 			TimeoutSeconds: svc.HealthCheckTimeoutSecs,
 			Protocol:       svc.Protocol,
+			SkipTLS:        svc.HealthCheckSkipTLS,
 		})
 	}
 
@@ -221,6 +223,7 @@ func (g *Gateway) triggerHealthCheckForService(svc *Service) {
 		CheckPath:      svc.HealthCheckPath,
 		TimeoutSeconds: svc.HealthCheckTimeoutSecs,
 		Protocol:       svc.Protocol,
+		SkipTLS:        svc.HealthCheckSkipTLS,
 	}
 
 	g.agentsMutex.RLock()

@@ -1,278 +1,199 @@
 <template>
   <div class="min-h-screen">
-    <!-- Header Section -->
-    <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="phead">
-          <div>
-            <span class="k">[ WEB ACCESS ]</span>
-            <h1>Web Access</h1>
-            <p class="sub">Browser-based access to internal resources without VPN client</p>
-          </div>
-          <button
-            @click="openAddDialog"
-            class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
-          >
-            <PlusIcon class="h-5 w-5 mr-2" />
+    <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Page header -->
+      <div class="phead">
+        <div>
+          <span class="k">[ WEB ACCESS ]</span>
+          <h1>Web Access</h1>
+          <p class="sub">Browser-based access to internal resources without VPN client.</p>
+        </div>
+        <div class="phact">
+          <span class="dx-live"><span class="pdot"></span> Live</span>
+          <button @click="openAddDialog" class="btn btn-primary btn-sm">
+            <PlusIcon class="h-4 w-4" />
             Add Resource
           </button>
         </div>
       </div>
-    </div>
 
-    <!-- Content -->
-    <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Stats Overview Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Resources</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <ComputerDesktopIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">All configured resources</p>
+      <!-- KPI cards -->
+      <div class="dx-kpis">
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Total Resources</span>
+            <span class="mk"><ComputerDesktopIcon /></span>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v tabular-nums">{{ stats.total }}</div>
+          <div class="d">All configured resources</div>
         </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.active }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Currently enabled</p>
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Active</span>
+            <span class="mk"><CheckCircleIcon /></span>
           </div>
-          <div class="h-1 bg-info-500"></div>
+          <div class="v tabular-nums">{{ stats.active }}</div>
+          <div class="d">Currently enabled</div>
         </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Healthy</p>
-                <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.healthy }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <HeartIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Passing health checks</p>
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Healthy</span>
+            <span class="mk"><HeartIcon /></span>
           </div>
-          <div class="h-1 bg-success-500"></div>
+          <div class="v tabular-nums">{{ stats.healthy }}</div>
+          <div class="d">Passing health checks</div>
         </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Unhealthy</p>
-                <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ stats.unhealthy }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                  <ExclamationTriangleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Failing health checks</p>
+        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+          <div class="top">
+            <span class="l">Unhealthy</span>
+            <span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span>
           </div>
-          <div class="h-1 bg-error-500"></div>
+          <div class="v tabular-nums">{{ stats.unhealthy }}</div>
+          <div class="d">Failing health checks</div>
         </div>
       </div>
 
-      <!-- Filter Bar -->
-      <div class="flex items-center space-x-4 mb-6">
-        <div class="flex-1">
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="Search resources..."
-            class="w-full max-w-md px-4 py-2 border border-border rounded-lg bg-surface text-text text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-          />
+      <!-- Toolbar -->
+      <div class="dx-tools">
+        <div class="dx-search">
+          <MagnifyingGlassIcon />
+          <input v-model="searchQuery" placeholder="Search resources..." />
         </div>
-        <AppListbox
-          v-model="statusFilter"
-          :options="[
-            { value: '', label: 'All Status' },
-            { value: 'active', label: 'Active' },
-            { value: 'inactive', label: 'Inactive' },
-            { value: 'healthy', label: 'Healthy' },
-            { value: 'unhealthy', label: 'Unhealthy' },
-          ]"
-          placeholder="All Status"
-          button-class="min-w-[10rem]"
-        />
-      </div>
-
-      <!-- Loading State -->
-      <div v-if="loading" class="flex justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-      </div>
-
-      <!-- Resources Table -->
-      <div v-else-if="filteredResources.length > 0">
-        <div class="card overflow-hidden">
-          <!-- Table Card Header -->
-          <div class="p-6 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-lg font-semibold text-text">Resources</h3>
-                <p class="mt-1 text-sm text-text-secondary">{{ filteredResources.length }} resource(s)</p>
-              </div>
-              <div v-if="totalPages > 1" class="flex items-center space-x-1">
-                <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage === 1"
-                  class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
-                  <ChevronLeftIcon class="h-5 w-5" />
+        <div class="dx-spacer"></div>
+        <Menu as="div" class="relative inline-block">
+          <MenuButton class="dx-sel">
+            {{ statusLabel }}
+            <ChevronDownIcon />
+          </MenuButton>
+          <transition
+            enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100"
+            leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95"
+          >
+            <MenuItems class="absolute right-0 z-20 mt-2 w-48 origin-top-right dx-menu">
+              <MenuItem v-for="opt in statusOptions" :key="opt.value" v-slot="{ active }">
+                <button :class="[{ active }, statusFilter === opt.value ? 'font-semibold' : '']" @click="statusFilter = opt.value">
+                  {{ opt.label }}
                 </button>
-                <span class="text-sm text-text-secondary px-2">{{ currentPage }} / {{ totalPages }}</span>
-                <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages"
-                  class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
-                  <ChevronRightIcon class="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-          </div>
+              </MenuItem>
+            </MenuItems>
+          </transition>
+        </Menu>
+      </div>
 
-          <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
-              <thead class="bg-surface-secondary">
-                <tr>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="toggleSort('name')" class="group inline-flex">
-                      Name
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="sortField === 'name' && !sortAsc" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="sortField === 'name' && sortAsc" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                      </span>
-                    </button>
-                  </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="toggleSort('subdomain')" class="group inline-flex">
-                      URL
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="sortField === 'subdomain' && !sortAsc" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="sortField === 'subdomain' && sortAsc" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                      </span>
-                    </button>
-                  </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Target</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="toggleSort('created_at')" class="group inline-flex">
-                      Created
-                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="sortField === 'created_at' && !sortAsc" class="h-5 w-5" />
-                        <ChevronUpIcon v-else-if="sortField === 'created_at' && sortAsc" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                      </span>
-                    </button>
-                  </th>
-                  <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-                </tr>
-              </thead>
-              <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="resource in paginatedResources" :key="resource.id" class="hover:bg-surface-hover transition-colors">
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="flex items-center">
-                      <span class="relative flex-shrink-0 w-2.5 h-2.5">
-                        <span
-                          v-if="resource.health_status === 'healthy'"
-                          class="animate-ping absolute inline-flex h-full w-full rounded-full bg-success-400 opacity-75"
-                          style="animation-duration: 3s"
-                        ></span>
-                        <span :class="getHealthDotClass(resource.health_status)" class="relative inline-flex w-2.5 h-2.5 rounded-full"></span>
-                      </span>
-                      <div class="ml-3 cursor-pointer" @click="openEditDialog(resource)">
-                        <div class="text-sm font-medium text-text hover:text-[var(--teal)] hover:text-[var(--teal)] transition-colors">{{ resource.name }}</div>
-                        <div v-if="resource.description" class="text-xs text-text-secondary mt-0.5">{{ resource.description }}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <a
-                      :href="`https://${resource.subdomain}.${resource.base_domain}`"
-                      target="_blank"
-                      class="text-sm text-primary-600 hover:text-[var(--teal)] dark:text-primary-400 font-medium"
-                    >
-                      {{ resource.subdomain }}.{{ resource.base_domain }}
-                    </a>
-                  </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
-                    {{ resource.target_protocol }}://{{ resource.target_host }}:{{ resource.target_port }}
-                  </td>
-                  <!-- Health column removed - dot is now in Name column -->
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
-                    {{ formatDate(resource.created_at) }}
-                  </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-right">
-                    <div class="flex items-center justify-end space-x-1">
-                      <AppTooltip text="Edit">
-                      <button @click="openEditDialog(resource)" class="p-1.5 rounded-md text-primary-600 hover:text-[var(--teal)] hover:bg-[rgba(0,205,171,0.08)] dark:text-primary-400 hover:bg-[rgba(0,205,171,0.12)] transition-colors">
-                        <PencilIcon class="h-4 w-4" />
-                      </button>
-                      </AppTooltip>
-                      <AppTooltip text="Open in browser">
-                      <a :href="`https://${resource.subdomain}.${resource.base_domain}`" target="_blank" class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-tertiary transition-colors">
-                        <ArrowTopRightOnSquareIcon class="h-4 w-4" />
-                      </a>
-                      </AppTooltip>
-                      <AppTooltip text="Health check">
-                      <button @click="handleHealthCheck(resource)" class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-tertiary transition-colors">
-                        <HeartIcon class="h-4 w-4" />
-                      </button>
-                      </AppTooltip>
-                      <AppTooltip text="Delete">
-                      <button @click="confirmDelete(resource)" class="p-1.5 rounded-md text-error-600 hover:text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors">
-                        <TrashIcon class="h-4 w-4" />
-                      </button>
-                      </AppTooltip>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+      <!-- Loading -->
+      <div v-if="loading" class="panel" style="margin:0">
+        <div class="px-4 py-12 text-center">
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-r-transparent" style="border-color:var(--teal);border-right-color:transparent"></div>
+          <p class="mt-2 text-sm" style="color:var(--fg-3)">Loading resources...</p>
+        </div>
+      </div>
+
+      <!-- Resources table -->
+      <div v-else-if="filteredResources.length > 0" class="panel" style="margin:0">
+        <div class="ph">
+          <div>
+            <h3>Resources</h3>
+            <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ filteredResources.length }} resource(s)</div>
           </div>
-          <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-            <p class="text-sm text-text-secondary">
-              Showing {{ (currentPage - 1) * pageSize + 1 }} to {{ Math.min(currentPage * pageSize, filteredResources.length) }} of {{ filteredResources.length }} resource(s)
-            </p>
-            <div v-if="totalPages > 1" class="flex items-center space-x-2">
-              <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage <= 1"
-                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
-              <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage >= totalPages"
-                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
-            </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>
+                  <button class="th-sort" @click="toggleSort('name')">
+                    Name
+                    <ChevronDownIcon v-if="sortField === 'name' && !sortAsc" />
+                    <ChevronUpIcon v-else-if="sortField === 'name' && sortAsc" />
+                  </button>
+                </th>
+                <th>
+                  <button class="th-sort" @click="toggleSort('subdomain')">
+                    URL
+                    <ChevronDownIcon v-if="sortField === 'subdomain' && !sortAsc" />
+                    <ChevronUpIcon v-else-if="sortField === 'subdomain' && sortAsc" />
+                  </button>
+                </th>
+                <th>Target</th>
+                <th>
+                  <button class="th-sort" @click="toggleSort('created_at')">
+                    Created
+                    <ChevronDownIcon v-if="sortField === 'created_at' && !sortAsc" />
+                    <ChevronUpIcon v-else-if="sortField === 'created_at' && sortAsc" />
+                  </button>
+                </th>
+                <th style="text-align:right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="resource in paginatedResources" :key="resource.id">
+                <td>
+                  <div class="res-name">
+                    <span class="hd" :class="healthDot(resource.health_status)"></span>
+                    <span class="ic"><GlobeAltIcon /></span>
+                    <div class="cursor-pointer" @click="openEditDialog(resource)">
+                      <b>{{ resource.name }}</b>
+                      <small v-if="resource.description">{{ resource.description }}</small>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <a class="url-link" :href="`https://${resource.subdomain}.${resource.base_domain}`" target="_blank">
+                    {{ resource.subdomain }}.{{ resource.base_domain }}
+                    <ArrowTopRightOnSquareIcon />
+                  </a>
+                </td>
+                <td class="mono-cell">{{ resource.target_protocol }}://{{ resource.target_host }}:{{ resource.target_port }}</td>
+                <td class="date-cell">{{ formatDate(resource.created_at) }}</td>
+                <td>
+                  <div class="rowacts">
+                    <AppTooltip text="Edit">
+                      <button title="Edit" @click="openEditDialog(resource)"><PencilIcon /></button>
+                    </AppTooltip>
+                    <AppTooltip text="Open in browser">
+                      <a :href="`https://${resource.subdomain}.${resource.base_domain}`" target="_blank" title="Open"><ArrowTopRightOnSquareIcon /></a>
+                    </AppTooltip>
+                    <AppTooltip text="Health check">
+                      <button title="Health check" @click="handleHealthCheck(resource)"><HeartIcon /></button>
+                    </AppTooltip>
+                    <AppTooltip text="Delete">
+                      <button class="del" title="Delete" @click="confirmDelete(resource)"><TrashIcon /></button>
+                    </AppTooltip>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+          <span class="mono" style="font-size:11px;color:var(--fg-4)">
+            Showing {{ filteredResources.length === 0 ? 0 : (currentPage - 1) * pageSize + 1 }} to {{ Math.min(currentPage * pageSize, filteredResources.length) }} of {{ filteredResources.length }} resource(s)
+          </span>
+          <div v-if="totalPages > 1" class="flex items-center gap-2">
+            <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage <= 1" class="btn btn-sm btn-ghost">
+              <ChevronLeftIcon class="h-4 w-4" /> Previous
+            </button>
+            <span style="font-size:12px;color:var(--fg-3)">{{ currentPage }} / {{ totalPages }}</span>
+            <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage >= totalPages" class="btn btn-sm btn-ghost">
+              Next <ChevronRightIcon class="h-4 w-4" />
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- Empty State -->
-      <div v-else class="card p-12 text-center">
-        <ComputerDesktopIcon class="mx-auto h-12 w-12 text-text-secondary" />
-        <h3 class="mt-2 text-sm font-semibold text-text">No resources configured</h3>
-        <p class="mt-1 text-sm text-text-secondary">Add a resource to enable browser-based access to internal services.</p>
-        <button @click="openAddDialog" class="mt-4 inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors">
-          <PlusIcon class="h-5 w-5 mr-2" />
-          Add Resource
-        </button>
+      <!-- Empty state -->
+      <div v-else class="panel" style="margin:0">
+        <div class="px-4 py-12 text-center">
+          <ComputerDesktopIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
+          <h3 class="mt-2 text-sm font-semibold" style="color:var(--fg)">No resources configured</h3>
+          <p class="mt-1 text-sm" style="color:var(--fg-3)">Add a resource to enable browser-based access to internal services.</p>
+          <div class="mt-6">
+            <button @click="openAddDialog" class="btn btn-sm btn-primary">
+              <PlusIcon class="h-4 w-4" />
+              Add Resource
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -304,22 +225,15 @@
               enter="ease-out duration-300" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
               leave="ease-in duration-200" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-xl bg-surface p-6 shadow-xl transition-all">
+              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-surface border border-border p-6 shadow-2xl transition-all">
                 <DialogTitle class="text-lg font-semibold text-text mb-2">Delete Resource</DialogTitle>
-                <p class="text-sm text-text-secondary">
+                <p class="text-sm" style="color:var(--fg-3)">
                   Are you sure you want to delete <strong>{{ resourceToDelete?.name }}</strong>?
                   Browser access to this resource will be immediately disabled.
                 </p>
-                <div class="mt-6 flex justify-end space-x-3">
-                  <button @click="showDeleteConfirm = false" class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text transition-colors">
-                    Cancel
-                  </button>
-                  <button
-                    @click="handleDeleteResource"
-                    class="px-4 py-2 bg-error-600 hover:bg-error-700 text-white text-sm font-medium rounded-lg transition-colors"
-                  >
-                    Delete
-                  </button>
+                <div class="mt-6 flex justify-end gap-3">
+                  <button @click="showDeleteConfirm = false" class="btn btn-sm btn-ghost">Cancel</button>
+                  <button @click="handleDeleteResource" class="btn btn-sm btn-danger">Delete</button>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -332,16 +246,17 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
   ComputerDesktopIcon,
+  GlobeAltIcon,
   PlusIcon,
   CheckCircleIcon,
   HeartIcon,
   ExclamationTriangleIcon,
+  MagnifyingGlassIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  ChevronUpDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   PencilIcon,
@@ -353,7 +268,6 @@ import {
   getDomains, triggerHealthCheck, getHealthHistory as fetchHealthHistory
 } from '@/services/webAccessApi'
 import type { WebAccessResource, WebAccessDomain, WebAccessStats } from '@/services/webAccessApi'
-import AppListbox from '@/components/ui/AppListbox.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import WebAccessResourceDialog from '@/components/web-access/WebAccessResourceDialog.vue'
 
@@ -370,6 +284,15 @@ const sortAsc = ref(false)
 const currentPage = ref(1)
 const pageSize = 20
 
+const statusOptions = [
+  { value: '', label: 'All Status' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+  { value: 'healthy', label: 'Healthy' },
+  { value: 'unhealthy', label: 'Unhealthy' },
+]
+const statusLabel = computed(() => statusOptions.find(o => o.value === statusFilter.value)?.label || 'All Status')
+
 // Dialogs
 const showResourceDialog = ref(false)
 const showDeleteConfirm = ref(false)
@@ -379,7 +302,6 @@ const editingResource = ref<WebAccessResource | null>(null)
 const resourceToDelete = ref<WebAccessResource | null>(null)
 
 // Computed
-
 const filteredResources = computed(() => {
   let result = [...resources.value]
 
@@ -533,31 +455,17 @@ const toggleSort = (field: string) => {
   currentPage.value = 1
 }
 
-const getHealthDotClass = (status: string) => {
+const healthDot = (status: string) => {
   switch (status) {
-    case 'healthy': return 'bg-success-500'
-    case 'unhealthy': return 'bg-error-500'
-    default: return 'bg-text-tertiary'
-  }
-}
-
-const healthBadgeClass = (status: string) => {
-  switch (status) {
-    case 'healthy': return 'bg-success-50 text-success-700 dark:bg-success-900/30 dark:text-success-400'
-    case 'unhealthy': return 'bg-error-50 text-error-700 dark:bg-error-900/30 dark:text-error-400'
-    default: return 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary'
+    case 'healthy': return 'ok'
+    case 'unhealthy': return 'bad'
+    default: return 'unknown'
   }
 }
 
 const formatDate = (dateStr: string) => {
   return new Date(dateStr).toLocaleDateString('en-US', {
     year: 'numeric', month: 'short', day: 'numeric'
-  })
-}
-
-const formatDateTime = (dateStr: string) => {
-  return new Date(dateStr).toLocaleString('de-DE', {
-    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'
   })
 }
 
@@ -576,3 +484,50 @@ watch(statusFilter, () => {
 
 onMounted(loadData)
 </script>
+
+<style scoped>
+/* ===== toolbar (mockup .dx-tools / .dx-search / .dx-sel) ===== */
+.dx-tools{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.dx-search{position:relative;flex:1;min-width:200px;max-width:420px}
+.dx-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--fg-4)}
+.dx-search input{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:12px 14px 12px 40px;outline:none}
+:global(body.light) .dx-search input{background:#fff}
+.dx-search input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.15)}
+.dx-spacer{flex:1}
+.dx-sel{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:12px 15px;cursor:pointer;transition:.2s;white-space:nowrap}
+:global(body.light) .dx-sel{background:#fff}
+.dx-sel:hover{border-color:var(--line-teal)}
+.dx-sel svg{width:14px;height:14px;color:var(--fg-4)}
+
+/* ===== dropdown menu (mockup .dx-menu) ===== */
+.dx-menu{min-width:200px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
+.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
+
+/* ===== sortable table headers ===== */
+.th-sort{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;padding:0}
+.th-sort:hover{color:var(--fg-2)}
+.th-sort svg{width:13px;height:13px;color:var(--fg-4)}
+
+/* ===== resource cells (verbatim from mockup) ===== */
+.res-name{display:flex;align-items:center;gap:13px}
+.res-name .hd{width:9px;height:9px;border-radius:50%;flex:none}
+.res-name .hd.ok{background:var(--ok-fg);box-shadow:0 0 7px var(--ok-fg)}
+.res-name .hd.bad{background:var(--danger-fg);box-shadow:0 0 7px var(--danger-fg)}
+.res-name .hd.unknown{background:var(--fg-4)}
+.res-name .ic{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.res-name .ic svg{width:18px;height:18px}
+.res-name b{font-size:13.5px;font-weight:600;color:var(--fg);display:block}
+.res-name small{font-size:11.5px;color:var(--fg-4)}
+.url-link{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12.5px;color:var(--teal);text-decoration:none}
+.url-link:hover{text-decoration:underline}
+.url-link svg{width:13px;height:13px;opacity:.7}
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.date-cell{font-size:13px;color:var(--fg-2)}
+.rowacts{display:flex;align-items:center;gap:3px;justify-content:flex-end}
+.rowacts button,.rowacts a{width:28px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.rowacts button svg,.rowacts a svg{width:15px;height:15px}
+.rowacts button:hover,.rowacts a:hover{background:rgba(0,205,171,.1);color:var(--teal)}
+.rowacts button.del:hover{background:rgba(238,66,61,.12);color:var(--danger-fg)}
+</style>
