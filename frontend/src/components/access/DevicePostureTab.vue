@@ -1,318 +1,227 @@
 <template>
-  <div class="space-y-8">
-    <!-- Section 1: Stat Cards (TOP) -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Compliant</p>
-              <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ summary.compliant }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Devices passing all policy checks</p>
+  <div>
+    <!-- Section 1: KPI strip (TOP) -->
+    <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Compliant</span>
+          <span class="mk"><CheckCircleIcon /></span>
         </div>
-        <div class="h-1 bg-success-500"></div>
+        <div class="v">{{ summary.compliant }}</div>
+        <div class="d">Devices passing all policy checks</div>
       </div>
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Non-compliant</p>
-              <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ summary.non_compliant }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                <XCircleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Devices with policy violations</p>
+      <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+        <div class="top">
+          <span class="l">Non-Compliant</span>
+          <span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><XCircleIcon /></span>
         </div>
-        <div class="h-1 bg-error-500"></div>
+        <div class="v">{{ summary.non_compliant }}</div>
+        <div class="d">Devices with policy violations</div>
       </div>
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Unknown</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ summary.unknown }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-surface-tertiary rounded-lg">
-                <QuestionMarkCircleIcon class="h-7 w-7 text-text-secondary" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Devices not yet reporting</p>
+      <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)">
+        <div class="top">
+          <span class="l">Unknown</span>
+          <span class="mk" style="background:rgba(120,130,140,.14);color:var(--fg-3)"><QuestionMarkCircleIcon /></span>
         </div>
-        <div class="h-1 bg-surface-tertiary"></div>
+        <div class="v">{{ summary.unknown }}</div>
+        <div class="d">Devices not yet reporting</div>
       </div>
     </div>
 
     <!-- Section 2: Posture Policies Table -->
-    <div class="card rounded-xl shadow-sm">
-      <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-        <div class="flex items-center space-x-3">
-          <ShieldExclamationIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-          <h3 class="text-lg font-semibold text-text">Posture Policies</h3>
-          <span class="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/20 px-2.5 py-0.5 text-xs font-medium text-primary-700 dark:text-primary-300">
-            {{ policies.length }}
-          </span>
+    <div class="panel" style="margin:0 0 18px">
+      <div class="section-head" style="padding:18px 22px 14px;border-bottom:1px solid var(--line)">
+        <div class="sl">
+          <span class="sgi"><ShieldExclamationIcon /></span>
+          <div>
+            <h3>Posture Policies <span style="color:var(--fg-4);font-weight:500">{{ policies.length }}</span></h3>
+          </div>
         </div>
-        <div class="flex items-center space-x-2">
+        <div style="display:flex;align-items:center;gap:14px">
           <!-- Pagination (top) -->
-          <div v-if="policiesTotalPages > 1" class="flex items-center space-x-1">
-            <button @click="policiesPage = Math.max(1, policiesPage - 1)" :disabled="policiesPage === 1"
-              class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
-              <ChevronLeftIcon class="h-5 w-5" />
+          <div v-if="policiesTotalPages > 1" class="pager">
+            <button @click="policiesPage = Math.max(1, policiesPage - 1)" :disabled="policiesPage === 1">
+              <ChevronLeftIcon />
             </button>
-            <span class="text-sm text-text-secondary px-2">
+            <span class="pinfo">
               {{ ((policiesPage - 1) * pageSize) + 1 }}-{{ Math.min(policiesPage * pageSize, sortedPolicies.length) }} of {{ sortedPolicies.length }}
             </span>
-            <button @click="policiesPage = Math.min(policiesTotalPages, policiesPage + 1)" :disabled="policiesPage === policiesTotalPages"
-              class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
-              <ChevronRightIcon class="h-5 w-5" />
+            <button @click="policiesPage = Math.min(policiesTotalPages, policiesPage + 1)" :disabled="policiesPage === policiesTotalPages">
+              <ChevronRightIcon />
             </button>
           </div>
-          <button @click="showPolicyModal = true; editingPolicy = null; resetPolicyForm()"
-            class="inline-flex items-center px-3 py-1.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
-            <PlusIcon class="h-4 w-4 mr-1.5" />
+          <button @click="showPolicyModal = true; editingPolicy = null; resetPolicyForm()" class="btn btn-primary btn-sm">
+            <PlusIcon />
             Add Policy
           </button>
         </div>
       </div>
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
-            <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="policySortBy('name')" class="group inline-flex">
-                  Name
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="policySortCol === 'name' && policySortDir === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="policySortCol === 'name' && policySortDir === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="policySortBy('action')" class="group inline-flex">
-                  Action
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="policySortCol === 'action' && policySortDir === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="policySortCol === 'action' && policySortDir === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="policySortBy('rule_count')" class="group inline-flex">
-                  Rules
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="policySortCol === 'rule_count' && policySortDir === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="policySortCol === 'rule_count' && policySortDir === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Enabled</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="policySortBy('priority')" class="group inline-flex">
-                  Priority
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="policySortCol === 'priority' && policySortDir === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="policySortCol === 'priority' && policySortDir === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr v-for="policy in paginatedPolicies" :key="policy.id" class="hover:bg-surface-hover transition-colors">
-              <td class="px-6 py-4">
-                <div>
-                  <div class="text-sm font-medium text-text">{{ policy.name }}</div>
-                  <div v-if="policy.description" class="text-xs text-text-secondary mt-0.5">{{ policy.description }}</div>
-                </div>
-              </td>
-              <td class="px-6 py-4">
-                <span :class="actionBadgeClass(policy.action)">
-                  {{ policy.action }}
-                </span>
-              </td>
-              <td class="px-6 py-4 text-sm text-text-secondary">{{ policy.rule_count || 0 }}</td>
-              <td class="px-6 py-4">
-                <button @click="togglePolicy(policy)" :class="[
-                  'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
-                  policy.enabled ? 'bg-primary-600' : 'bg-surface-tertiary'
-                ]">
-                  <span :class="[
-                    'inline-block h-4 w-4 transform rounded-full bg-white transition-transform',
-                    policy.enabled ? 'translate-x-6' : 'translate-x-1'
-                  ]" />
-                </button>
-              </td>
-              <td class="px-6 py-4 text-sm text-text-secondary">{{ policy.priority }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3 text-right">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>
+              <button @click="policySortBy('name')" class="sortbtn">
+                Name
+                <ChevronDownIcon v-if="policySortCol === 'name' && policySortDir === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="policySortCol === 'name' && policySortDir === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>
+              <button @click="policySortBy('action')" class="sortbtn">
+                Action
+                <ChevronDownIcon v-if="policySortCol === 'action' && policySortDir === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="policySortCol === 'action' && policySortDir === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>
+              <button @click="policySortBy('rule_count')" class="sortbtn">
+                Rules
+                <ChevronDownIcon v-if="policySortCol === 'rule_count' && policySortDir === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="policySortCol === 'rule_count' && policySortDir === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>Enabled</th>
+            <th>
+              <button @click="policySortBy('priority')" class="sortbtn">
+                Priority
+                <ChevronDownIcon v-if="policySortCol === 'priority' && policySortDir === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="policySortCol === 'priority' && policySortDir === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th style="text-align:right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="policy in paginatedPolicies" :key="policy.id">
+            <td>
+              <b style="font-size:14px;font-weight:600;color:var(--fg)">{{ policy.name }}</b>
+              <div v-if="policy.description" style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ policy.description }}</div>
+            </td>
+            <td>
+              <span :class="['atag', policy.action]">{{ policy.action }}</span>
+            </td>
+            <td class="mono-cell">{{ policy.rule_count || 0 }}</td>
+            <td>
+              <span class="tog" :class="{ off: !policy.enabled }" role="button" tabindex="0"
+                @click="togglePolicy(policy)" @keydown.enter="togglePolicy(policy)" @keydown.space.prevent="togglePolicy(policy)"></span>
+            </td>
+            <td class="mono-cell">{{ policy.priority }}</td>
+            <td>
+              <div class="rowacts">
                 <AppTooltip text="Edit policy">
-                <button @click="editPolicy(policy)"
-                  class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                 >
-                  <PencilIcon class="h-4 w-4" />
-                </button>
+                  <button @click="editPolicy(policy)"><PencilIcon /></button>
                 </AppTooltip>
                 <AppTooltip text="Delete policy">
-                <button @click="confirmDeletePolicy(policy)"
-                  class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                 >
-                  <TrashIcon class="h-4 w-4" />
-                </button>
+                  <button class="del" @click="confirmDeletePolicy(policy)"><TrashIcon /></button>
                 </AppTooltip>
-              </td>
-            </tr>
-            <tr v-if="policies.length === 0">
-              <td colspan="6" class="px-6 py-8 text-center text-text-secondary text-sm">
-                No posture policies defined. Create one to start enforcing device compliance.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="px-6 py-4 border-t border-border">
-        <div class="flex items-center justify-between">
-          <span class="text-sm text-text-secondary">
-            {{ sortedPolicies.length }} item(s)
-          </span>
-        </div>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="policies.length === 0">
+            <td colspan="6" style="text-align:center;color:var(--fg-3);padding:34px 18px">
+              No posture policies defined. Create one to start enforcing device compliance.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+        <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ sortedPolicies.length }} item(s)</span>
       </div>
     </div>
 
     <!-- Section 3: Device Compliance Status Table -->
-    <div class="card rounded-xl shadow-sm">
-      <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-        <h3 class="text-lg font-semibold text-text">Device Compliance Status</h3>
-        <div v-if="reportsTotalPages > 1" class="flex items-center space-x-1">
-          <button @click="reportsPage = Math.max(1, reportsPage - 1)" :disabled="reportsPage === 1"
-            class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
-            <ChevronLeftIcon class="h-5 w-5" />
+    <div class="panel" style="margin:0">
+      <div class="ph">
+        <h3>Device Compliance Status</h3>
+        <div v-if="reportsTotalPages > 1" class="pager">
+          <button @click="reportsPage = Math.max(1, reportsPage - 1)" :disabled="reportsPage === 1">
+            <ChevronLeftIcon />
           </button>
-          <span class="text-sm text-text-secondary px-2">
+          <span class="pinfo">
             {{ ((reportsPage - 1) * pageSize) + 1 }}-{{ Math.min(reportsPage * pageSize, sortedReports.length) }} of {{ sortedReports.length }}
           </span>
-          <button @click="reportsPage = Math.min(reportsTotalPages, reportsPage + 1)" :disabled="reportsPage === reportsTotalPages"
-            class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
-            <ChevronRightIcon class="h-5 w-5" />
+          <button @click="reportsPage = Math.min(reportsTotalPages, reportsPage + 1)" :disabled="reportsPage === reportsTotalPages">
+            <ChevronRightIcon />
           </button>
         </div>
       </div>
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
-            <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="reportSortBy('hostname')" class="group inline-flex">
-                  Agent / Hostname
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="reportSortCol === 'hostname' && reportSortDir === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="reportSortCol === 'hostname' && reportSortDir === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="reportSortBy('compliance_status')" class="group inline-flex">
-                  Status
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="reportSortCol === 'compliance_status' && reportSortDir === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="reportSortCol === 'compliance_status' && reportSortDir === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="reportSortBy('last_checked')" class="group inline-flex">
-                  Last Checked
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="reportSortCol === 'last_checked' && reportSortDir === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="reportSortCol === 'last_checked' && reportSortDir === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="reportSortBy('violations')" class="group inline-flex">
-                  Violations
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="reportSortCol === 'violations' && reportSortDir === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="reportSortCol === 'violations' && reportSortDir === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr v-for="report in paginatedReports" :key="report.agent_id" class="hover:bg-surface-hover transition-colors">
-              <td class="px-6 py-4">
-                <div class="text-sm font-medium text-text">{{ report.hostname }}</div>
-                <div class="text-xs text-text-secondary">{{ report.agent_id }}</div>
-              </td>
-              <td class="px-6 py-4">
-                <span class="flex items-center space-x-2">
-                  <span :class="[
-                    'inline-block h-2.5 w-2.5 rounded-full',
-                    report.compliance_status === 'compliant' ? 'bg-success-500 animate-pulse' :
-                    report.compliance_status === 'non_compliant' ? 'bg-error-500 animate-pulse' :
-                    'bg-surface-tertiary'
-                  ]"></span>
-                  <span :class="[
-                    'text-sm font-medium',
-                    report.compliance_status === 'compliant' ? 'text-success-600 dark:text-success-400' :
-                    report.compliance_status === 'non_compliant' ? 'text-error-600 dark:text-error-400' :
-                    'text-text-secondary'
-                  ]">{{ formatStatus(report.compliance_status) }}</span>
-                </span>
-              </td>
-              <td class="px-6 py-4 text-sm text-text-secondary">{{ formatTime(report.last_checked) }}</td>
-              <td class="px-6 py-4 text-sm text-text-secondary">{{ report.violations?.length || 0 }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3 text-right">
-                <button @click="triggerCheck(report.agent_id)"
-                  class="inline-flex items-center text-primary-600 hover:text-[var(--teal)] dark:text-primary-400 hover:text-[var(--teal)] transition-colors"
-                  :title="'Trigger manual posture check for ' + report.hostname">
-                  <ArrowPathIcon class="h-4 w-4" :class="checkingAgents.has(report.agent_id) && 'animate-spin'" />
-                </button>
-                <AppTooltip text="View posture report">
-                <button @click="showReportDetail(report)"
-                  class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
-                 >
-                  <EyeIcon class="h-4 w-4" />
-                </button>
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>
+              <button @click="reportSortBy('hostname')" class="sortbtn">
+                Agent / Hostname
+                <ChevronDownIcon v-if="reportSortCol === 'hostname' && reportSortDir === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="reportSortCol === 'hostname' && reportSortDir === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>
+              <button @click="reportSortBy('compliance_status')" class="sortbtn">
+                Status
+                <ChevronDownIcon v-if="reportSortCol === 'compliance_status' && reportSortDir === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="reportSortCol === 'compliance_status' && reportSortDir === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>
+              <button @click="reportSortBy('last_checked')" class="sortbtn">
+                Last Checked
+                <ChevronDownIcon v-if="reportSortCol === 'last_checked' && reportSortDir === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="reportSortCol === 'last_checked' && reportSortDir === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>
+              <button @click="reportSortBy('violations')" class="sortbtn">
+                Violations
+                <ChevronDownIcon v-if="reportSortCol === 'violations' && reportSortDir === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="reportSortCol === 'violations' && reportSortDir === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th style="text-align:right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="report in paginatedReports" :key="report.agent_id">
+            <td>
+              <b style="font-size:13.5px;font-weight:600;color:var(--fg)">{{ report.hostname }}</b>
+              <div style="font-family:var(--mono);font-size:11px;color:var(--fg-4);margin-top:2px">{{ report.agent_id }}</div>
+            </td>
+            <td>
+              <span v-if="report.compliance_status === 'compliant'" class="compliant">{{ formatStatus(report.compliance_status) }}</span>
+              <span v-else-if="report.compliance_status === 'non_compliant'" class="noncompliant">{{ formatStatus(report.compliance_status) }}</span>
+              <span v-else class="unknownstat">{{ formatStatus(report.compliance_status) }}</span>
+            </td>
+            <td class="mono-cell">{{ formatTime(report.last_checked) }}</td>
+            <td class="mono-cell">{{ report.violations?.length || 0 }}</td>
+            <td>
+              <div class="rowacts">
+                <AppTooltip :text="'Trigger manual posture check for ' + report.hostname">
+                  <button @click="triggerCheck(report.agent_id)">
+                    <ArrowPathIcon :class="checkingAgents.has(report.agent_id) && 'animate-spin'" />
+                  </button>
                 </AppTooltip>
-              </td>
-            </tr>
-            <tr v-if="reports.length === 0">
-              <td colspan="5" class="px-6 py-8 text-center text-text-secondary text-sm">
-                No posture reports received yet. Reports will appear after agents send their first posture check.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="px-6 py-4 border-t border-border">
-        <div class="flex items-center justify-between">
-          <span class="text-sm text-text-secondary">
-            {{ sortedReports.length }} item(s)
-          </span>
-        </div>
+                <AppTooltip text="View posture report">
+                  <button @click="showReportDetail(report)"><EyeIcon /></button>
+                </AppTooltip>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="reports.length === 0">
+            <td colspan="5" style="text-align:center;color:var(--fg-3);padding:34px 18px">
+              No posture reports received yet. Reports will appear after agents send their first posture check.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+        <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ sortedReports.length }} item(s)</span>
       </div>
     </div>
 
@@ -320,73 +229,68 @@
     <div v-if="showPolicyModal" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-screen items-center justify-center p-4">
         <div class="fixed inset-0 bg-overlay" @click="showPolicyModal = false"></div>
-        <div class="relative card rounded-xl shadow-xl w-full max-w-lg p-6">
-          <h3 class="text-lg font-semibold text-text mb-4">{{ editingPolicy ? 'Edit Policy' : 'Add Policy' }}</h3>
-
-          <div class="space-y-4">
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-1">Name</label>
-              <input v-model="policyForm.name" type="text" placeholder="e.g. Firewall Required"
-                class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500" />
+        <div class="relative inline-block transform text-left align-bottom transition-all w-full max-w-lg rounded-2xl bg-surface border border-border shadow-2xl">
+          <div class="px-6 py-4 border-b border-border">
+            <div class="flex items-start justify-between">
+              <div>
+                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ POSTURE POLICY ]</div>
+                <h3 class="text-lg font-semibold text-text">{{ editingPolicy ? 'Edit Policy' : 'Add Policy' }}</h3>
+                <p class="mt-1 text-sm" style="color:var(--fg-3)">Define device compliance checks and enforcement</p>
+              </div>
+              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showPolicyModal = false">
+                <XMarkIcon class="h-6 w-6" />
+              </button>
             </div>
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-1">Description</label>
-              <input v-model="policyForm.description" type="text" placeholder="Describe what this policy enforces"
-                class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500" />
+          </div>
+
+          <div class="px-6 py-6">
+            <div class="lf">
+              <label>Name</label>
+              <input v-model="policyForm.name" type="text" placeholder="e.g. Firewall Required" class="linp" />
+            </div>
+            <div class="lf">
+              <label>Description</label>
+              <input v-model="policyForm.description" type="text" placeholder="Describe what this policy enforces" class="linp" />
             </div>
 
             <!-- Action Dropdown (Users Menu pattern) -->
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-1">Action</label>
-              <Menu as="div" class="relative inline-block w-full">
-                <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                  <component :is="actionOptions.find(a => a.value === policyForm.action)?.icon" class="mr-2 size-5 text-text-secondary" />
-                  {{ actionOptions.find(a => a.value === policyForm.action)?.label || 'Select Action' }}
-                  <ChevronDownIcon class="-mr-1 ml-auto size-5 text-text-tertiary" />
+            <div class="lf">
+              <label>Action</label>
+              <Menu as="div" class="relative">
+                <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
+                  <component :is="actionOptions.find(a => a.value === policyForm.action)?.icon" class="h-5 w-5 flex-shrink-0" style="color:var(--teal)" />
+                  <span class="ml-3 block truncate">{{ actionOptions.find(a => a.value === policyForm.action)?.label || 'Select Action' }}</span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
+                  </span>
                 </MenuButton>
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left divide-y divide-border rounded-md bg-surface border border-border">
-                    <div class="py-1">
-                      <MenuItem v-for="opt in actionOptions" :key="opt.value" v-slot="{ active }">
-                        <button @click="policyForm.action = opt.value"
-                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                          <component :is="opt.icon" :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                          {{ opt.label }}
-                        </button>
-                      </MenuItem>
-                    </div>
+                  <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto dx-menu">
+                    <MenuItem v-for="opt in actionOptions" :key="opt.value" v-slot="{ active }">
+                      <button @click="policyForm.action = opt.value" :class="[{ active }, policyForm.action === opt.value ? 'font-semibold' : '']">
+                        <component :is="opt.icon" />
+                        {{ opt.label }}
+                      </button>
+                    </MenuItem>
                   </MenuItems>
                 </transition>
               </Menu>
             </div>
 
             <!-- Priority (stepper with chevrons) -->
-            <div>
-              <label class="block text-sm font-medium text-text-secondary mb-1">Priority</label>
-              <p class="text-xs text-text-tertiary mb-1">Higher priority policies are evaluated first. Highest-severity action wins.</p>
+            <div class="lf">
+              <label>Priority</label>
+              <p style="font-size:11.5px;color:var(--fg-4);margin:-2px 0 8px">Higher priority policies are evaluated first. Highest-severity action wins.</p>
               <div class="flex items-center">
-                <div class="relative flex items-center rounded-lg ring-1 ring-inset ring-border bg-surface">
-                  <button @click="policyForm.priority = Math.max(0, policyForm.priority - 1)" type="button"
-                    class="p-2 text-text-secondary hover:text-text hover:bg-surface-tertiary rounded-l-lg transition-colors">
-                    <ChevronDownIcon class="h-4 w-4" />
-                  </button>
-                  <span class="px-4 py-1.5 text-sm font-semibold text-text tabular-nums min-w-[3rem] text-center border-x border-border">
-                    {{ policyForm.priority }}
-                  </span>
-                  <button @click="policyForm.priority = Math.min(100, policyForm.priority + 1)" type="button"
-                    class="p-2 text-text-secondary hover:text-text hover:bg-surface-tertiary rounded-r-lg transition-colors">
-                    <ChevronUpIcon class="h-4 w-4" />
-                  </button>
+                <div class="stepper">
+                  <button @click="policyForm.priority = Math.max(0, policyForm.priority - 1)" type="button"><ChevronDownIcon /></button>
+                  <span class="stepval">{{ policyForm.priority }}</span>
+                  <button @click="policyForm.priority = Math.min(100, policyForm.priority + 1)" type="button"><ChevronUpIcon /></button>
                 </div>
                 <!-- Quick presets -->
-                <div class="flex items-center ml-3 space-x-1">
+                <div class="flex items-center ml-3" style="gap:5px">
                   <button v-for="p in [0, 5, 10, 50, 100]" :key="p" @click="policyForm.priority = p" type="button"
-                    :class="[
-                      'px-2 py-1 text-xs rounded font-medium transition-colors',
-                      policyForm.priority === p
-                        ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300'
-                        : 'text-text-secondary hover:bg-surface-tertiary hover:text-text'
-                    ]">
+                    class="preset" :class="{ on: policyForm.priority === p }">
                     {{ p }}
                   </button>
                 </div>
@@ -394,79 +298,66 @@
             </div>
 
             <!-- Rules -->
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <label class="block text-sm font-medium text-text-secondary">Rules</label>
-                <button @click="addRule" class="text-primary-600 hover:text-[var(--teal)] text-xs font-medium">+ Add Rule</button>
+            <div class="lf" style="margin-bottom:0">
+              <div class="flex items-center justify-between" style="margin-bottom:9px">
+                <label style="margin-bottom:0">Rules</label>
+                <button @click="addRule" class="addrule">+ Add Rule</button>
               </div>
               <div v-for="(rule, idx) in policyForm.rules" :key="idx" class="flex items-start space-x-2 mb-3">
                 <!-- Check Type Dropdown (Users Menu pattern) -->
                 <Menu as="div" class="relative inline-block flex-1">
-                  <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-xs font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                    {{ checkTypeLabel(rule.check_type) }}
-                    <ChevronDownIcon class="-mr-1 ml-auto size-4 text-text-tertiary" />
+                  <MenuButton class="linp cursor-pointer text-left flex items-center" style="font-size:12.5px;padding:9px 11px;padding-right:30px;position:relative">
+                    <span class="block truncate">{{ checkTypeLabel(rule.check_type) }}</span>
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                      <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
+                    </span>
                   </MenuButton>
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute left-0 z-20 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border max-h-60 overflow-y-auto">
-                      <div class="py-1">
-                        <MenuItem v-for="ct in checkTypeOptions" :key="ct.value" v-slot="{ active }">
-                          <button @click="rule.check_type = ct.value"
-                            :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                            <component :is="ct.icon" :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                            {{ ct.label }}
-                          </button>
-                        </MenuItem>
-                      </div>
+                    <MenuItems class="absolute left-0 z-[9999] mt-1 w-64 overflow-auto dx-menu max-h-60">
+                      <MenuItem v-for="ct in checkTypeOptions" :key="ct.value" v-slot="{ active }">
+                        <button @click="rule.check_type = ct.value" :class="[{ active }]">
+                          <component :is="ct.icon" />
+                          {{ ct.label }}
+                        </button>
+                      </MenuItem>
                     </MenuItems>
                   </transition>
                 </Menu>
 
                 <!-- Operator Dropdown (Users Menu pattern) -->
                 <Menu as="div" class="relative inline-block w-28">
-                  <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-xs font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                    {{ operatorLabel(rule.operator) }}
-                    <ChevronDownIcon class="-mr-1 ml-auto size-4 text-text-tertiary" />
+                  <MenuButton class="linp cursor-pointer text-left flex items-center" style="font-size:12.5px;padding:9px 11px;padding-right:28px;position:relative">
+                    <span class="block truncate">{{ operatorLabel(rule.operator) }}</span>
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                      <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
+                    </span>
                   </MenuButton>
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute right-0 z-20 mt-2 w-40 origin-top-right rounded-md bg-surface border border-border">
-                      <div class="py-1">
-                        <MenuItem v-for="op in operatorOptions" :key="op.value" v-slot="{ active }">
-                          <button @click="rule.operator = op.value"
-                            :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                            <span class="mr-3 text-xs font-mono text-text-secondary w-5">{{ op.symbol }}</span>
-                            {{ op.label }}
-                          </button>
-                        </MenuItem>
-                      </div>
+                    <MenuItems class="absolute right-0 z-[9999] mt-1 w-44 overflow-auto dx-menu">
+                      <MenuItem v-for="op in operatorOptions" :key="op.value" v-slot="{ active }">
+                        <button @click="rule.operator = op.value" :class="[{ active }]">
+                          <span class="opsym">{{ op.symbol }}</span>
+                          {{ op.label }}
+                        </button>
+                      </MenuItem>
                     </MenuItems>
                   </transition>
                 </Menu>
 
-                <input v-model="rule.expected_value" type="text" placeholder="Value"
-                  class="flex-1 px-3 py-2 bg-surface border border-border rounded-md text-text text-xs ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+                <input v-model="rule.expected_value" type="text" placeholder="Value" class="linp flex-1" style="font-size:12.5px;padding:9px 11px" />
                 <AppTooltip text="Remove rule">
-                <button @click="policyForm.rules.splice(idx, 1)"
-                  class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors p-2"
-                 >
-                  <TrashIcon class="h-4 w-4" />
-                </button>
+                  <button @click="policyForm.rules.splice(idx, 1)" class="rule-del"><TrashIcon /></button>
                 </AppTooltip>
               </div>
-              <div v-if="policyForm.rules.length === 0" class="text-xs text-text-secondary italic py-2">
+              <div v-if="policyForm.rules.length === 0" style="font-size:12px;color:var(--fg-4);font-style:italic;padding:6px 0">
                 No rules yet. Add rules to define compliance checks.
               </div>
             </div>
           </div>
 
-          <div class="flex justify-end space-x-3 mt-6">
-            <button @click="showPolicyModal = false"
-              class="px-4 py-2 border border-border rounded-lg text-text text-sm hover:bg-surface-tertiary transition-colors">
-              Cancel
-            </button>
-            <button @click="savePolicy"
-              class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
-              {{ editingPolicy ? 'Update' : 'Create' }}
-            </button>
+          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+            <button @click="showPolicyModal = false" class="btn btn-ghost btn-sm">Cancel</button>
+            <button @click="savePolicy" class="btn btn-primary btn-sm">{{ editingPolicy ? 'Update' : 'Create' }}</button>
           </div>
         </div>
       </div>
@@ -476,40 +367,46 @@
     <div v-if="showDetailModal && selectedReport" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-screen items-center justify-center p-4">
         <div class="fixed inset-0 bg-overlay" @click="showDetailModal = false"></div>
-        <div class="relative card rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[80vh] overflow-y-auto">
-          <h3 class="text-lg font-semibold text-text mb-4">
-            Posture Report: {{ selectedReport.hostname }}
-          </h3>
-
-          <div class="space-y-3">
-            <div v-for="(value, key) in selectedReport.report_data" :key="key"
-              class="flex items-center justify-between py-2 border-b border-border last:border-0">
-              <span class="text-sm text-text-secondary capitalize">{{ formatCheckType(key as string) }}</span>
-              <span class="flex items-center space-x-1.5">
-                <CheckCircleIcon v-if="isTruthyValue(value)" class="h-4 w-4 text-success-500" />
-                <XCircleIcon v-else class="h-4 w-4 text-error-500" />
-                <span class="text-sm text-text font-medium">{{ (key as string) === 'uptime' ? formatUptime(value) : formatValue(value) }}</span>
-              </span>
-            </div>
-          </div>
-
-          <!-- Violations -->
-          <div v-if="selectedReport.violations && selectedReport.violations.length > 0" class="mt-4">
-            <h4 class="text-sm font-medium text-error-600 dark:text-error-400 mb-2">Violations</h4>
-            <div v-for="v in selectedReport.violations" :key="v.check_type"
-              class="bg-error-50 dark:bg-error-900/10 border border-error-200 dark:border-error-800 rounded-lg p-3 mb-2">
-              <div class="text-sm text-error-700 dark:text-error-300">
-                <strong>{{ formatCheckType(v.check_type) }}</strong>: expected {{ v.operator }} "{{ v.expected_value }}", got "{{ v.actual_value }}"
+        <div class="relative inline-block transform text-left align-bottom transition-all w-full max-w-lg rounded-2xl bg-surface border border-border shadow-2xl">
+          <div class="px-6 py-4 border-b border-border">
+            <div class="flex items-start justify-between">
+              <div>
+                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ POSTURE REPORT ]</div>
+                <h3 class="text-lg font-semibold text-text">{{ selectedReport.hostname }}</h3>
+                <p class="mt-1 text-sm" style="color:var(--fg-3)">Latest device posture check details</p>
               </div>
-              <div class="text-xs text-error-500 mt-1">Policy: {{ v.policy_name }} ({{ v.policy_action }})</div>
+              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showDetailModal = false">
+                <XMarkIcon class="h-6 w-6" />
+              </button>
             </div>
           </div>
 
-          <div class="flex justify-end mt-6">
-            <button @click="showDetailModal = false"
-              class="px-4 py-2 border border-border rounded-lg text-text text-sm hover:bg-surface-tertiary transition-colors">
-              Close
-            </button>
+          <div class="px-6 py-6 max-h-[70vh] overflow-y-auto">
+            <div class="space-y-1">
+              <div v-for="(value, key) in selectedReport.report_data" :key="key" class="detail-row">
+                <span style="font-size:13px;color:var(--fg-3)">{{ formatCheckType(key as string) }}</span>
+                <span class="flex items-center space-x-1.5">
+                  <CheckCircleIcon v-if="isTruthyValue(value)" class="h-4 w-4" style="color:var(--ok-fg)" />
+                  <XCircleIcon v-else class="h-4 w-4" style="color:var(--danger-fg)" />
+                  <span style="font-size:13px;color:var(--fg);font-weight:500">{{ (key as string) === 'uptime' ? formatUptime(value) : formatValue(value) }}</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Violations -->
+            <div v-if="selectedReport.violations && selectedReport.violations.length > 0" class="mt-5">
+              <h4 style="font-size:12.5px;font-weight:600;color:var(--danger-fg);margin-bottom:10px">Violations</h4>
+              <div v-for="v in selectedReport.violations" :key="v.check_type" class="violation">
+                <div style="font-size:13px;color:var(--danger-fg)">
+                  <strong>{{ formatCheckType(v.check_type) }}</strong>: expected {{ v.operator }} "{{ v.expected_value }}", got "{{ v.actual_value }}"
+                </div>
+                <div style="font-size:11.5px;color:var(--danger-fg);opacity:.8;margin-top:3px">Policy: {{ v.policy_name }} ({{ v.policy_action }})</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+            <button @click="showDetailModal = false" class="btn btn-ghost btn-sm">Close</button>
           </div>
         </div>
       </div>
@@ -562,7 +459,8 @@ import {
   GlobeAltIcon,
   KeyIcon,
   DocumentMagnifyingGlassIcon,
-  ExclamationCircleIcon
+  ExclamationCircleIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import {
   listPolicies, createPolicy, updatePolicy, deletePolicy,
@@ -906,3 +804,112 @@ onMounted(fetchData)
 
 defineExpose({ refresh: fetchData })
 </script>
+
+<style scoped>
+/* ===== KPI sub-elements (mockup .dx-kpi .mk/.v/.d/::after — not in global console-kit) ===== */
+.dx-kpi{padding:20px 20px 22px}
+.dx-kpi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc,linear-gradient(90deg,var(--teal),transparent))}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk :deep(svg){width:18px;height:18px}
+.dx-kpi .v{font-size:36px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px;color:var(--fg)}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
+
+/* ===== section-head (mockup) ===== */
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.section-head .sl{display:flex;align-items:center;gap:13px}
+.section-head .sgi{width:40px;height:40px;border-radius:11px;background:var(--teal);color:#04231d;display:flex;align-items:center;justify-content:center;flex:none}
+.section-head .sgi :deep(svg){width:20px;height:20px}
+.section-head h3{font-size:17px;font-weight:700;margin:0;color:var(--fg)}
+
+/* ===== pager (mockup) ===== */
+.pager{display:flex;align-items:center;gap:10px}
+.pager button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s}
+.pager button:hover:not(:disabled){border-color:var(--line-teal);color:var(--teal)}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+.pager button :deep(svg){width:15px;height:15px}
+.pager .pinfo{font-family:var(--mono);font-size:12px;color:var(--fg-3)}
+
+/* ===== table sort headers ===== */
+.sortbtn{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;padding:0}
+.sortbtn .sortic{width:14px;height:14px;color:var(--fg-4)}
+.sortbtn .sortic.dim{visibility:hidden}
+.sortbtn:hover .sortic.dim{visibility:visible}
+
+/* ===== row cells (mockup) ===== */
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.compliant{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--ok-fg)}
+.compliant::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok-fg)}
+.noncompliant{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--danger-fg)}
+.noncompliant::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--danger-fg)}
+.unknownstat{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg-3)}
+.unknownstat::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--fg-3)}
+
+/* action tag (warn/block/quarantine) */
+.atag{font-family:var(--mono);font-size:11px;font-weight:600;padding:4px 9px;border-radius:7px;border:1px solid;text-transform:capitalize}
+.atag.warn{color:var(--warn-fg);background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.3)}
+.atag.block{color:var(--danger-fg);background:rgba(238,66,61,.12);border-color:rgba(238,66,61,.3)}
+.atag.quarantine{color:var(--teal);background:rgba(0,205,171,.12);border-color:var(--line-teal)}
+
+/* ===== row action buttons (mockup .rowacts) ===== */
+.rowacts{display:flex;align-items:center;gap:3px;justify-content:flex-end}
+.rowacts button{width:28px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.rowacts button :deep(svg){width:15px;height:15px}
+.rowacts button:hover{background:rgba(0,205,171,.1);color:var(--teal)}
+.rowacts button.del:hover{background:rgba(238,66,61,.12);color:var(--danger-fg)}
+
+/* ===== toggle (mockup .tog — reuse global; ensure svg-free render) ===== */
+.tog{outline:none}
+.tog:focus-visible{box-shadow:0 0 0 3px rgba(0,205,171,.25)}
+
+/* ===== buttons (mockup admin-kit: inline, auto-width) ===== */
+.btn{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:var(--sans);font-weight:600;font-size:13.5px;border:0;cursor:pointer;border-radius:11px;padding:10px 17px;transition:.2s;white-space:nowrap}
+.btn :deep(svg){width:16px;height:16px;margin:0}
+.btn-sm{padding:7px 13px;font-size:12.5px;border-radius:9px}
+.btn-primary{background:var(--teal);color:#04231d;box-shadow:0 10px 24px -10px rgba(0,205,171,.6)}
+.btn-primary:hover{background:var(--teal-2);transform:translateY(-1px)}
+.btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
+.btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
+.btn-danger{background:rgba(238,66,61,.12);color:var(--danger-fg);border:1px solid rgba(238,66,61,.3)}
+.btn-danger:hover{background:rgba(238,66,61,.2)}
+
+/* ===== form fields (mockup .lf / .linp) ===== */
+.lf{margin-bottom:18px}
+.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
+.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
+:global(body.light) .linp{background:#fff}
+.linp::placeholder{color:var(--fg-4)}
+.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+
+/* ===== Headless-UI dropdown panels — console look ===== */
+.dx-menu{min-width:200px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:auto;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s}
+.dx-menu :deep(button:hover),.dx-menu :deep(button.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(svg){width:16px;height:16px;flex:none}
+.dx-menu :deep(.opsym){font-family:var(--mono);font-size:12px;color:var(--fg-4);width:18px;text-align:center}
+
+/* ===== priority stepper ===== */
+.stepper{display:flex;align-items:center;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2);overflow:hidden}
+:global(body.light) .stepper{background:#fff}
+.stepper button{display:flex;align-items:center;justify-content:center;padding:8px 9px;background:transparent;border:0;cursor:pointer;color:var(--fg-3);transition:.15s}
+.stepper button:hover{background:rgba(0,205,171,.1);color:var(--teal)}
+.stepper button :deep(svg){width:15px;height:15px}
+.stepper .stepval{font-family:var(--mono);font-size:13.5px;font-weight:600;color:var(--fg);min-width:44px;text-align:center;padding:6px 4px;border-left:1px solid var(--line-2);border-right:1px solid var(--line-2)}
+
+/* priority quick presets */
+.preset{font-family:var(--mono);font-size:11.5px;font-weight:600;padding:5px 9px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;transition:.15s}
+.preset:hover{border-color:var(--line-teal);color:var(--teal)}
+.preset.on{background:rgba(0,205,171,.12);border-color:var(--line-teal);color:var(--teal)}
+
+/* add-rule link + rule delete */
+.addrule{font-family:var(--sans);font-size:12.5px;font-weight:600;color:var(--teal);background:transparent;border:0;cursor:pointer;transition:.15s}
+.addrule:hover{color:var(--teal-2)}
+.rule-del{width:36px;height:36px;border-radius:9px;border:1px solid var(--line-2);background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;transition:.15s}
+.rule-del:hover{border-color:rgba(238,66,61,.4);color:var(--danger-fg);background:rgba(238,66,61,.08)}
+.rule-del :deep(svg){width:15px;height:15px}
+
+/* ===== report detail rows + violations ===== */
+.detail-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line)}
+.detail-row:last-child{border-bottom:0}
+.violation{border:1px solid rgba(238,66,61,.3);background:rgba(238,66,61,.06);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+</style>

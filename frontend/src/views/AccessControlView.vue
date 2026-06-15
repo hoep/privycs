@@ -7,15 +7,15 @@
           <div>
             <span class="k">[ ACCESS CONTROL ]</span>
             <h1>Access Control</h1>
-            <p class="sub">Manage network access grants, user groups, and firewall rules</p>
+            <p class="sub">Manage network access grants, user groups, and firewall rules.</p>
           </div>
-          <div class="flex items-center space-x-2">
+          <div class="phact" style="align-items:center">
             <button
+              class="btn btn-ghost btn-sm"
               @click="refreshAll"
               :disabled="isRefreshing"
-              class="inline-flex items-center px-3 py-1.5 card border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-tertiary transition-colors"
             >
-              <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin']" />
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" :class="{ 'animate-spin': isRefreshing }"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5"/></svg>
               Refresh
             </button>
           </div>
@@ -30,7 +30,18 @@
               @click="activeTab = tab.id"
               class="tab" :class="{ active: activeTab === tab.id }"
             >
-              <component :is="tab.icon" class="h-4 w-4" />
+              <!-- Network Access -->
+              <svg v-if="tab.id === 'network-access'" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" style="vertical-align:-3px;margin-right:6px"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+              <!-- Firewall Rules -->
+              <svg v-else-if="tab.id === 'firewall-rules'" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" style="vertical-align:-3px;margin-right:6px"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/></svg>
+              <!-- Access Topology -->
+              <svg v-else-if="tab.id === 'access-topology'" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" style="vertical-align:-3px;margin-right:6px"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              <!-- Device Posture -->
+              <svg v-else-if="tab.id === 'device-posture'" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" style="vertical-align:-3px;margin-right:6px"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18h2"/></svg>
+              <!-- Traffic Flows -->
+              <svg v-else-if="tab.id === 'traffic-flows'" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" style="vertical-align:-3px;margin-right:6px"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>
+              <!-- API Keys -->
+              <svg v-else-if="tab.id === 'api-keys'" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" style="vertical-align:-3px;margin-right:6px"><circle cx="8" cy="14" r="4"/><path d="M11 11l8-8 2 2M16 6l2 2"/></svg>
               <span>{{ tab.name }}</span>
             </button>
           </nav>
@@ -55,8 +66,8 @@
           <FirewallRulesView />
         </div>
 
-        <!-- Access Topology Tab -->
-        <div v-show="activeTab === 'access-topology'">
+        <!-- Access Topology Tab (v-if so it remounts + refetches each visit -> picks up new groups/grants) -->
+        <div v-if="activeTab === 'access-topology'">
           <AccessTopologyView />
         </div>
 

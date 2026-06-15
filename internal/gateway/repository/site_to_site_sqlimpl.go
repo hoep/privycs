@@ -197,6 +197,20 @@ func (r *SiteToSiteSQL) UpsertS2SPeer(ctx context.Context, interfaceID int, pubK
 	return err
 }
 
+// GetInterfaceNameByID returns the live interface_name of a WireGuard interface
+// by its primary key. Used on edit/re-deploy so the interface name is taken from
+// what is actually deployed rather than re-derived from the (mutable) link name:
+// a link rename must NOT drift the interface name, or the re-deploy creates a
+// differently-named interface that collides with the old one's routes
+// ("RTNETLINK answers: File exists").
+func (r *SiteToSiteSQL) GetInterfaceNameByID(ctx context.Context, interfaceID int) (string, error) {
+	var name string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(interface_name, '') FROM wireguard_interfaces WHERE id = $1`,
+		interfaceID).Scan(&name)
+	return name, err
+}
+
 // PruneStaleS2SPeers removes superseded site-to-site routing peers on an
 // interface: every 'routing' peer whose public key differs from keepPubKey (the
 // one just (re)deployed). A site-to-site link owns a dedicated interface with a

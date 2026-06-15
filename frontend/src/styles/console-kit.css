@@ -107,7 +107,7 @@
 /* ---------- TABS ---------- */
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:20px;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tab{position:relative;font-size:13.5px;font-weight:500;color:var(--fg-3);padding:11px 15px;cursor:pointer;white-space:nowrap;border:0;background:transparent;transition:color .2s}
+.tab{position:relative;display:inline-flex;align-items:center;gap:6px;flex:none;font-size:13.5px;font-weight:500;color:var(--fg-3);padding:11px 15px;cursor:pointer;white-space:nowrap;border:0;background:transparent;transition:color .2s}
 .tab:hover{color:var(--fg)}
 .tab.active{color:var(--teal)}
 .tab.active::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--teal);border-radius:2px;box-shadow:0 0 8px var(--teal)}
@@ -554,6 +554,15 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .dx-kpi .big small{font-size:16px;color:var(--fg-4);font-weight:500}
 .dx-kpi .sub{font-family:var(--mono);font-size:11.5px;color:var(--fg-3);margin-top:7px}
 .dx-kpi .sub b{color:var(--fg-2);font-weight:500}
+/* mockup KPI child vocabulary (.top/.l/.mk/.v/.d + bottom accent) used by the
+   redesigned pages (Users, Access Control, ...). Kept global so every page's
+   stat cards render identically -- no per-page scoped drift. */
+.dx-kpi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc,linear-gradient(90deg,var(--teal),transparent))}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk svg{width:18px;height:18px}
+.dx-kpi .v{font-size:36px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:2px 0 6px;color:var(--fg)}
+.dx-kpi .v.sm{font-size:24px;font-weight:600}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
 .dx-ring{position:relative;width:62px;height:62px;flex:none}
 .dx-ring svg{width:62px;height:62px;transform:rotate(-90deg)}
 .dx-ring .t{fill:none;stroke:var(--line-2);stroke-width:6}
@@ -633,6 +642,7 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .dx-ev .em .ip{color:var(--fg-3);font-size:10.5px}
 .dx-ev .sev{font-family:var(--mono);font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:6px}
 .dx-ev .sev.high{color:var(--danger-fg);background:rgba(238,66,61,.14)}
+.dx-ev .sev.warn{color:var(--warn-fg);background:rgba(245,158,11,.14)}
 .dx-ev .sev.low{color:var(--fg-3);background:rgba(120,130,140,.14)}
 .dx-ev .when{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--fg-4);flex:none;padding-top:2px}
 

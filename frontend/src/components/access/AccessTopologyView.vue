@@ -1,122 +1,125 @@
 <template>
   <div>
-    <!-- Stats Overview Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-      <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Grants</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ShieldCheckIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">All access grant connections</p>
+    <!-- KPI strip -->
+    <div class="dx-kpis">
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Total Grants</span>
+          <span class="mk"><ShieldCheckIcon /></span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ stats.total }}</div>
+        <div class="d">All access grant connections</div>
       </div>
 
-      <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Allowed</p>
-              <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.allowed }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Full, SSH, Web, RDP, Custom</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Allowed</span>
+          <span class="mk"><CheckCircleIcon /></span>
         </div>
-        <div class="h-1 bg-success-500"></div>
+        <div class="v">{{ stats.allowed }}</div>
+        <div class="d">Full, SSH, Web, RDP, Custom</div>
       </div>
 
-      <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Denied</p>
-              <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ stats.denied }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                <XCircleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Explicitly denied access</p>
+      <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+        <div class="top">
+          <span class="l">Denied</span>
+          <span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><XCircleIcon /></span>
         </div>
-        <div class="h-1 bg-error-500"></div>
+        <div class="v">{{ stats.denied }}</div>
+        <div class="d">Explicitly denied access</div>
       </div>
 
-      <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Restricted / Expiring</p>
-              <p class="mt-3 text-4xl font-bold text-warning-600 dark:text-warning-400 tabular-nums leading-tight">{{ stats.restricted }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                <ExclamationTriangleIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Restricted or expiring within 7 days</p>
+      <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
+        <div class="top">
+          <span class="l">Restricted / Expiring</span>
+          <span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><ExclamationTriangleIcon /></span>
         </div>
-        <div class="h-1 bg-warning-500"></div>
+        <div class="v">{{ stats.restricted }}</div>
+        <div class="d">Restricted or expiring within 7 days</div>
       </div>
     </div>
 
     <!-- Loading State -->
-    <div v-if="loading" class="flex items-center justify-center py-24">
-      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-success-600"></div>
+    <div v-if="loading" class="panel" style="margin:0">
+      <div class="pb topo-state">
+        <div class="topo-spinner"></div>
+      </div>
     </div>
 
     <!-- Error State -->
-    <div v-else-if="error" class="card rounded-xl shadow-sm p-12 text-center">
-      <ExclamationTriangleIcon class="h-12 w-12 text-error-500 mx-auto mb-4" />
-      <p class="text-text font-medium mb-2">Failed to load topology data</p>
-      <p class="text-sm text-text-secondary mb-4">{{ error }}</p>
-      <button @click="fetchData" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 transition-colors">
-        Retry
-      </button>
+    <div v-else-if="error" class="panel" style="margin:0">
+      <div class="pb topo-state">
+        <ExclamationTriangleIcon class="topo-state-ic danger" />
+        <p class="topo-state-title">Failed to load topology data</p>
+        <p class="topo-state-sub">{{ error }}</p>
+        <button @click="fetchData" class="btn btn-primary btn-sm" style="margin-top:14px">Retry</button>
+      </div>
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="grants.length === 0 && !loading" class="card rounded-xl shadow-sm p-16 text-center">
-      <MapIcon class="h-16 w-16 text-text-tertiary mx-auto mb-4" />
-      <p class="text-lg font-medium text-text mb-2">No access grants configured</p>
-      <p class="text-sm text-text-secondary">Create access grants in the Network Access tab to see the topology visualization.</p>
+    <div v-else-if="grants.length === 0 && !loading" class="panel" style="margin:0">
+      <div class="pb topo-state">
+        <MapIcon class="topo-state-ic" />
+        <p class="topo-state-title">No access grants configured</p>
+        <p class="topo-state-sub">Create access grants in the Network Access tab to see the topology visualization.</p>
+      </div>
     </div>
 
     <!-- Access Matrix Heatmap -->
-    <div v-else class="card rounded-xl shadow-sm overflow-hidden">
-      <div class="px-6 pt-5 pb-3 border-b border-border/30 flex items-center justify-between">
-        <div>
-          <h3 class="text-sm font-semibold text-text">Access Matrix</h3>
-          <p class="text-xs text-text-tertiary mt-0.5">{{ matrixUsers.length }} Users &times; {{ matrixNetworks.length }} Networks</p>
+    <div v-else class="panel" style="margin:0">
+      <div class="pb">
+        <div class="heat-head">
+          <div class="hl">
+            <b>Access Matrix</b>
+            <small>{{ matrixUsers.length }} Users &times; {{ matrixNetworks.length }} Networks</small>
+          </div>
+          <label class="gh-tog">
+            <AppSwitch v-model="showGroupHeaders" /> Group headers
+          </label>
         </div>
-        <div class="flex items-center space-x-4">
-          <AppSwitch v-model="showGroupHeaders" label="Group headers" />
+
+        <div class="heat-wrap">
+          <div class="heat-grid">
+            <template v-for="(user, ui) in matrixUsers" :key="user.rowKey">
+              <div
+                v-if="showGroupHeaders && isNewUserGroup(ui)"
+                class="heat-grouprow"
+              >{{ user.groupName || 'Ungrouped' }}</div>
+              <div class="heat-row">
+                <div class="ru" :title="user.label">{{ user.label }}</div>
+                <template v-for="(network, ni) in matrixNetworks" :key="network.id">
+                  <div v-if="ni > 0 && isNewNetworkGroup(ni)" class="heat-gap"></div>
+                  <div
+                    class="heat-cell"
+                    :class="cellClass(user.rowKey, network.id)"
+                    :title="cellTitle(user, network)"
+                  ></div>
+                </template>
+              </div>
+            </template>
+          </div>
+
+          <div class="heat-xrow">
+            <span class="xpad"></span>
+            <div class="heat-xlabels">
+              <template v-for="(network, ni) in matrixNetworks" :key="network.id">
+                <span v-if="ni > 0 && isNewNetworkGroup(ni)" class="heat-xgap"></span>
+                <span class="heat-xl" :title="network.label">{{ network.label }}</span>
+              </template>
+            </div>
+          </div>
+
+          <div class="heat-legend">
+            <i class="restricted">Restricted</i>
+            <i class="d">Denied</i>
+            <i class="custom">Custom</i>
+            <i class="rdp">RDP Only</i>
+            <i class="web">Web Only</i>
+            <i class="ssh">SSH Only</i>
+            <i class="a">Full Access</i>
+          </div>
         </div>
       </div>
-
-      <v-chart
-        ref="chartRef"
-        class="w-full"
-        :style="{ height: chartHeight + 'px' }"
-        :option="chartOption"
-        :theme="currentTheme"
-        autoresize
-      />
     </div>
   </div>
 </template>
@@ -249,9 +252,11 @@ function formatDate(dateStr: string): string {
 // "Explode" group-level grants to individual user-network pairs
 
 interface MatrixUser {
+  rowKey: string
   id: string
   label: string
   groupName: string | null
+  groupId: string | null
 }
 
 interface MatrixNetwork {
@@ -261,6 +266,7 @@ interface MatrixNetwork {
 }
 
 interface MatrixCell {
+  rowKey: string
   userId: string
   networkId: string
   value: number
@@ -272,37 +278,45 @@ interface MatrixCell {
 // Build user list sorted by group
 const matrixUsers = computed<MatrixUser[]>(() => {
   const result: MatrixUser[] = []
-  const seenIds = new Set<string>()
+  const usersInAnyGroup = new Set<string>()
 
-  // Users in groups (sorted by group)
+  // ONE ROW PER (group, user): a user who belongs to several groups appears under
+  // EACH group -- they may carry different rights per group. Dedup only WITHIN a
+  // group (so a user listed twice in one group still shows once for that group).
   for (const group of rawUserGroups.value) {
     const groupName = group.group_name || group.name || 'Unnamed Group'
     if (group.members && Array.isArray(group.members)) {
+      const seenInGroup = new Set<string>()
       for (const member of group.members) {
         const uid = getUserId(member)
-        if (seenIds.has(uid)) continue
-        seenIds.add(uid)
+        if (!uid || seenInGroup.has(uid)) continue
+        seenInGroup.add(uid)
+        usersInAnyGroup.add(uid)
         // Find full user data from users list for better labels
         const fullUser = users.value.find(u => u.id === uid)
         result.push({
+          rowKey: `${group.id}|${uid}`,
           id: uid,
           label: fullUser?.email || member.email || member.name || uid,
-          groupName
+          groupName,
+          groupId: group.id
         })
       }
     }
   }
 
-  // Ungrouped users that have grants
+  // Ungrouped users (member of NO group) that have a direct grant or an all-users grant.
   const grantUserIds = new Set(grants.value.filter(g => g.user_id).map(g => g.user_id))
+  const hasAllUsers = grants.value.some(g => g.grant_source === 'all_users')
   for (const user of users.value) {
-    if (seenIds.has(user.id)) continue
-    if (!grantUserIds.has(user.id) && !grants.value.some(g => g.grant_source === 'all_users')) continue
-    seenIds.add(user.id)
+    if (usersInAnyGroup.has(user.id)) continue
+    if (!grantUserIds.has(user.id) && !hasAllUsers) continue
     result.push({
+      rowKey: `_ungrouped|${user.id}`,
       id: user.id,
       label: user.email || user.name || user.id,
-      groupName: null
+      groupName: null,
+      groupId: null
     })
   }
 
@@ -368,8 +382,20 @@ const matrixCells = computed<MatrixCell[]>(() => {
     }
   }
 
-  const allUserIds = matrixUsers.value.map(u => u.id)
   const allNetworkIds = matrixNetworks.value.map(n => n.id)
+
+  // Row keys per user id + the full row set. A direct/all-users grant applies to
+  // EVERY row of that user (each group context); a group grant applies only to
+  // that group's rows. This is what lets a user in two groups show different
+  // rights per group instead of being collapsed to one row.
+  const userRowKeys = new Map<string, string[]>()
+  const allRows: { rowKey: string; uid: string }[] = []
+  for (const u of matrixUsers.value) {
+    const arr = userRowKeys.get(u.id) || []
+    arr.push(u.rowKey)
+    userRowKeys.set(u.id, arr)
+    allRows.push({ rowKey: u.rowKey, uid: u.id })
+  }
 
   for (const grant of grants.value) {
     let accessType = grant.access_type || 'full'
@@ -381,17 +407,22 @@ const matrixCells = computed<MatrixCell[]>(() => {
     }
     const value = ACCESS_VALUES[accessType] ?? ACCESS_VALUES.custom
 
-    // Resolve source user ids
-    let sourceUserIds: string[]
+    // Resolve source ROWS (group-context aware), not just user ids.
+    let sourceRows: { rowKey: string; uid: string }[]
     let grantSourceLabel: string
     if (grant.grant_source === 'user_group' && grant.user_group_id) {
-      sourceUserIds = userGroupMembers.get(grant.user_group_id) || []
+      // Only this group's rows get the grant.
+      sourceRows = (userGroupMembers.get(grant.user_group_id) || [])
+        .map(uid => ({ rowKey: `${grant.user_group_id}|${uid}`, uid }))
       grantSourceLabel = `via group: ${grant.group_name || 'User Group'}`
     } else if (grant.grant_source === 'all_users') {
-      sourceUserIds = allUserIds
+      sourceRows = allRows
       grantSourceLabel = 'via: All Users'
     } else {
-      sourceUserIds = grant.user_id ? [grant.user_id] : []
+      // Direct grant: applies to every row of that user (all their groups + ungrouped).
+      sourceRows = grant.user_id
+        ? (userRowKeys.get(grant.user_id) || []).map(rowKey => ({ rowKey, uid: grant.user_id }))
+        : []
       grantSourceLabel = 'direct grant'
     }
 
@@ -409,10 +440,10 @@ const matrixCells = computed<MatrixCell[]>(() => {
       grantTargetLabel = 'direct grant'
     }
 
-    // Cross-product: create a cell for every user-network pair
-    for (const uid of sourceUserIds) {
+    // Cross-product: create a cell for every (row, network) pair.
+    for (const src of sourceRows) {
       for (const nid of targetNetworkIds) {
-        const key = `${uid}|${nid}`
+        const key = `${src.rowKey}|${nid}`
         const existing = cellMap.get(key)
         // Deny always wins; otherwise keep highest privilege (highest value)
         if (existing) {
@@ -429,7 +460,8 @@ const matrixCells = computed<MatrixCell[]>(() => {
           }
         } else {
           cellMap.set(key, {
-            userId: uid,
+            rowKey: src.rowKey,
+            userId: src.uid,
             networkId: nid,
             value,
             accessType,
@@ -446,6 +478,61 @@ const matrixCells = computed<MatrixCell[]>(() => {
   }
   return cells
 })
+
+// ── O(1) cell lookup for CSS-grid rendering ──
+// Map "userId|networkId" -> MatrixCell so cell rendering doesn't scan the array.
+const cellLookup = computed<Map<string, MatrixCell>>(() => {
+  const lookup = new Map<string, MatrixCell>()
+  for (const cell of matrixCells.value) {
+    lookup.set(`${cell.rowKey}|${cell.networkId}`, cell)
+  }
+  return lookup
+})
+
+// Map an access type to the mockup's .heat-cell variant class.
+const ACCESS_TYPE_CLASS: Record<string, string> = {
+  full: 'allow',
+  read: 'allow',
+  deny: 'deny',
+  restricted: 'restricted',
+  custom: 'custom',
+  rdp: 'rdp',
+  rdp_only: 'rdp',
+  web: 'web',
+  web_only: 'web',
+  ssh: 'ssh',
+  ssh_only: 'ssh'
+}
+
+function cellClass(rowKey: string, networkId: string): string {
+  const cell = cellLookup.value.get(`${rowKey}|${networkId}`)
+  if (!cell) return ''
+  return ACCESS_TYPE_CLASS[cell.accessType] || 'custom'
+}
+
+// Tooltip text for a heat cell: User -> Network + accessType (+ grant source).
+function cellTitle(user: MatrixUser, network: MatrixNetwork): string {
+  const cell = cellLookup.value.get(`${user.rowKey}|${network.id}`)
+  const base = `${user.label} → ${network.label}`
+  if (!cell) return `${base}: no access`
+  const accessLabel = ACCESS_LABELS[cell.value] || cell.accessType || 'Access'
+  let title = `${base}: ${accessLabel}`
+  if (cell.grantSource) title += ` (${cell.grantSource})`
+  if (cell.expiresAt) title += ` · expires ${formatDate(cell.expiresAt)}`
+  return title
+}
+
+// True when the user at index `ui` begins a new group (for inserting group-header rows).
+function isNewUserGroup(ui: number): boolean {
+  if (ui === 0) return true
+  return matrixUsers.value[ui].groupId !== matrixUsers.value[ui - 1].groupId
+}
+
+// True when the network at index `ni` begins a new group (for column gaps + xlabel grouping).
+function isNewNetworkGroup(ni: number): boolean {
+  if (ni === 0) return true
+  return matrixNetworks.value[ni].groupName !== matrixNetworks.value[ni - 1].groupName
+}
 
 // ── Y-axis labels (users) with optional group separators ──
 
@@ -792,3 +879,70 @@ onMounted(() => {
   fetchData()
 })
 </script>
+
+<style scoped>
+/* ===== KPI sub-elements (mockup .dx-kpi .mk/.v/.d/::after — not in global console-kit) ===== */
+.dx-kpi { position: relative; }
+.dx-kpi::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--acc, linear-gradient(90deg, var(--teal), transparent)); }
+.dx-kpi .mk { width: 34px; height: 34px; border-radius: 10px; background: rgba(0, 205, 171, .1); color: var(--teal); display: flex; align-items: center; justify-content: center; flex: none; }
+.dx-kpi .mk :deep(svg) { width: 18px; height: 18px; }
+.dx-kpi .v { font-size: 36px; font-weight: 700; letter-spacing: -.03em; line-height: 1; margin: 16px 0 6px; color: var(--fg); }
+.dx-kpi .d { font-size: 11.5px; color: var(--fg-4); }
+
+/* ===== topology heatmap (verbatim from mockup) ===== */
+.heat-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.heat-head .hl b{font-size:16px;font-weight:600}
+.heat-head .hl small{font-family:var(--mono);font-size:11.5px;color:var(--fg-3);display:block;margin-top:3px}
+.gh-tog{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--fg-2)}
+.heat-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:18px}
+:global(body.light) .heat-wrap{background:#f6faf9}
+.heat-grid{display:flex;flex-direction:column;gap:3px;min-width:760px}
+.heat-grouprow{font-family:var(--mono);font-size:10.5px;color:var(--fg-3);padding:8px 0 4px;display:flex;align-items:center;gap:7px}
+.heat-grouprow::before{content:"▸";color:var(--teal)}
+.heat-row{display:flex;align-items:center;gap:3px}
+.heat-row .ru{width:200px;flex:none;font-family:var(--mono);font-size:10.5px;color:var(--fg-3);text-align:right;padding-right:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.heat-cell{width:14px;height:14px;border-radius:3px;flex:none;background:var(--surface-3)}
+.heat-cell.allow{background:#16c79a}
+.heat-cell.deny{background:#e0524d}
+.heat-cell.restricted{background:#e0524d;opacity:.7}
+.heat-cell.custom{background:#16c79a;opacity:.55}
+.heat-cell.rdp{background:#16c79a;opacity:.8}
+.heat-cell.web{background:#f5b942}
+.heat-cell.ssh{background:#16c79a;opacity:.9}
+.heat-gap{width:10px;flex:none}
+/* column (network) labels */
+.heat-xrow{display:flex;align-items:flex-start;gap:3px;margin-top:8px}
+.heat-xrow .xpad{width:200px;flex:none}
+.heat-xlabels{display:flex;gap:3px}
+.heat-xgap{width:10px;flex:none}
+.heat-xl{width:14px;flex:none;writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--mono);font-size:9px;color:var(--fg-3);white-space:nowrap;height:120px;overflow:hidden;text-overflow:ellipsis;line-height:14px}
+.heat-grouprow.x{padding:14px 0 4px}
+.heat-legend{display:flex;gap:18px;margin-top:14px;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--fg-3);flex-wrap:wrap}
+.heat-legend i{display:inline-flex;align-items:center;gap:6px}.heat-legend i::before{content:"";width:11px;height:11px;border-radius:3px}
+.heat-legend .restricted::before{background:#e0524d;opacity:.7}
+.heat-legend .a::before{background:#16c79a}.heat-legend .d::before{background:#e0524d}
+.heat-legend .custom::before{background:#16c79a;opacity:.55}
+.heat-legend .rdp::before{background:#16c79a;opacity:.8}
+.heat-legend .web::before{background:#f5b942}
+.heat-legend .ssh::before{background:#16c79a;opacity:.9}
+
+/* top destinations (verbatim from mockup) */
+.topdst{display:flex;flex-direction:column;gap:14px}
+.td-row{display:flex;align-items:center;gap:14px}
+.td-rank{font-family:var(--mono);font-size:12px;color:var(--fg-4);width:28px;flex:none}
+.td-body{flex:1;min-width:0}
+.td-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.td-ip{font-family:var(--mono);font-size:12.5px;color:var(--fg)}
+.td-conns{font-family:var(--mono);font-size:11.5px;color:var(--fg-3)}
+.td-bar{height:8px;border-radius:5px;background:rgba(0,205,171,.12);overflow:hidden}
+.td-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--teal-deep),var(--teal))}
+
+/* ===== loading / error / empty states ===== */
+.topo-state{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:56px 24px}
+.topo-spinner{width:42px;height:42px;border-radius:50%;border:3px solid var(--line-2);border-top-color:var(--teal);animation:topo-spin .8s linear infinite}
+@keyframes topo-spin{to{transform:rotate(360deg)}}
+.topo-state-ic{width:46px;height:46px;color:var(--fg-4);margin-bottom:14px}
+.topo-state-ic.danger{color:var(--danger-fg)}
+.topo-state-title{font-size:15px;font-weight:600;color:var(--fg);margin:0}
+.topo-state-sub{font-size:12.5px;color:var(--fg-3);margin-top:6px;max-width:440px}
+</style>

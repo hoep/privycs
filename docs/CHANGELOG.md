@@ -4,7 +4,48 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.142 (2026-06-15) -- Current Release
+## v0.9.3.147 (2026-06-15) -- Current Release
+
+### Access Control redesigned on the console design system
+
+The Access Control area (Network Access / Firewall Rules / Access Topology /
+Device Posture / Traffic Flows / API Keys) was rebuilt on the console design:
+KPI strips, console tables, access matrix, the topology heatmap, the API-key
+cards and the per-tab toolbars. Presentation-only -- all data, sorting,
+pagination and management actions are preserved.
+
+- All dialogs in the area (Grant Access, Add/Edit Policy, report detail, Create
+  API Key) use the standard console dialog header (kicker + title + subtitle +
+  close) with a compact body/footer; in-modal dropdowns no longer clip.
+- The access topology matrix is rendered as a CSS-grid heatmap (rows grouped by
+  user group, columns by network) instead of the chart canvas, with per-cell
+  hover detail.
+- Topology fix: a user who belongs to several groups now appears under EACH
+  group with the rights granted in that group's context, instead of being
+  collapsed to a single row (so newly added groups always show up). The tab also
+  refetches on each visit so new groups/grants appear without a manual reload.
+
+### Stat cards + tabs consistency
+
+- The KPI stat-card child styles (icon chip, large value, bottom accent bar) are
+  now defined globally, so the redesigned pages render their stat cards
+  consistently instead of appearing flat.
+- Tab buttons are single-row and no longer wrap to two lines when a tab bar has
+  many tabs.
+- Dashboard Security Events: medium-severity events now use the amber (warning)
+  badge that matches their row icon instead of the red high-severity badge.
+
+### Site-to-site: a link rename no longer breaks the tunnel
+
+Renaming a site-to-site link changed the derived WireGuard interface name, so a
+re-deploy created a second, differently-named interface that collided with the
+old one's routes ("RTNETLINK answers: File exists") and left the link in error.
+The re-deploy now reads the live interface name by interface id and keeps it
+stable; the link display name is decoupled from the interface name.
+
+---
+
+## v0.9.3.142 (2026-06-15)
 
 ### Users page redesigned on the console design system
 

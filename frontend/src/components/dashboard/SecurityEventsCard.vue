@@ -47,7 +47,7 @@
           <div class="eb">
             <div class="et">
               {{ event.ip }}
-              <span :class="['sev', event.severity === 'low' ? 'low' : 'high']">{{ event.severity }}</span>
+              <span :class="['sev', event.severity === 'critical' || event.severity === 'high' ? 'high' : event.severity === 'medium' ? 'warn' : 'low']">{{ event.severity }}</span>
             </div>
             <div class="em">
               {{ event.reason }}

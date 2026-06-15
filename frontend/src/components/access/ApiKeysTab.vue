@@ -1,161 +1,112 @@
 <template>
   <div>
     <!-- Stat Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total API Keys</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ apiKeys.length }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <KeyIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">All API keys across all users</p>
+    <div class="dx-kpis">
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Total API Keys</span>
+          <span class="mk"><KeyIcon /></span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ apiKeys.length }}</div>
+        <div class="d">All API keys across all users</div>
       </div>
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Keys</p>
-              <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ activeCount }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Non-revoked, non-expired keys</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Active Keys</span>
+          <span class="mk"><CheckCircleIcon /></span>
         </div>
-        <div class="h-1 bg-success-500"></div>
+        <div class="v">{{ activeCount }}</div>
+        <div class="d">Non-revoked, non-expired keys</div>
       </div>
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Requests</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalRequests.toLocaleString() }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                <CommandLineIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Aggregated API key usage</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Total Requests</span>
+          <span class="mk"><CommandLineIcon /></span>
         </div>
-        <div class="h-1 bg-info-500"></div>
+        <div class="v">{{ totalRequests.toLocaleString() }}</div>
+        <div class="d">Aggregated API key usage</div>
       </div>
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Users With Keys</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ uniqueUsers }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                <UsersIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Distinct users with active keys</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Users With Keys</span>
+          <span class="mk"><UsersIcon /></span>
         </div>
-        <div class="h-1 bg-secondary-500"></div>
+        <div class="v">{{ uniqueUsers }}</div>
+        <div class="d">Distinct users with active keys</div>
       </div>
     </div>
 
-    <!-- Header + Create Button -->
-    <div class="card">
-      <div class="px-6 py-5 border-b border-border">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <KeyIcon class="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h2 class="text-lg font-semibold text-text">API Keys</h2>
-              <p class="text-sm text-text-secondary">Manage API keys for programmatic access and desktop client config sync</p>
-            </div>
+    <!-- Header + Create Button + Keys List -->
+    <div class="panel" style="margin:0;padding:0;background:transparent;border:0">
+      <div class="section-head" style="border:1px solid var(--line);border-radius:18px 18px 0 0;background:var(--card);padding:20px 22px;border-bottom:0">
+        <div class="sl">
+          <span class="sgi"><KeyIcon /></span>
+          <div>
+            <h3>API Keys</h3>
+            <div class="sd">Manage API keys for programmatic access and desktop client config sync</div>
           </div>
-          <button @click="showCreateModal = true"
-            class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors">
-            <PlusIcon class="h-4 w-4 mr-2" />
-            Create Key
-          </button>
         </div>
+        <button @click="showCreateModal = true" class="btn btn-primary btn-sm">
+          <PlusIcon />
+          Create Key
+        </button>
       </div>
 
-      <!-- Loading -->
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-r-transparent"></div>
-      </div>
+      <div class="akwrap">
+        <!-- Loading -->
+        <div v-if="loading" class="flex items-center justify-center py-12">
+          <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-r-transparent"></div>
+        </div>
 
-      <!-- Empty -->
-      <div v-else-if="apiKeys.length === 0" class="text-center py-12 px-6">
-        <KeyIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-        <h3 class="mt-4 text-sm font-medium text-text">No API keys</h3>
-        <p class="mt-2 text-sm text-text-secondary">Create an API key for a user to enable desktop client config sync.</p>
-      </div>
+        <!-- Empty -->
+        <div v-else-if="apiKeys.length === 0" class="text-center py-12 px-6">
+          <KeyIcon class="mx-auto h-12 w-12 text-text-tertiary" />
+          <h3 class="mt-4 text-sm font-medium text-text">No API keys</h3>
+          <p class="mt-2 text-sm text-text-secondary">Create an API key for a user to enable desktop client config sync.</p>
+        </div>
 
-      <!-- Keys List -->
-      <div v-else class="divide-y divide-border">
-        <div v-for="key in apiKeys" :key="key.id"
-          class="px-6 py-4 flex items-center justify-between hover:bg-surface-hover transition-colors">
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-3 flex-wrap">
-              <span class="text-sm font-semibold text-text">{{ key.name }}</span>
-              <code class="text-xs px-2 py-0.5 rounded-md bg-surface-secondary text-text-secondary font-mono">{{ key.key_prefix }}...</code>
-              <span v-for="scope in (key.scopes || [])" :key="scope"
-                :class="[
-                  'text-[10px] px-1.5 py-0.5 rounded-full font-medium',
-                  scope === 'admin' ? 'bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-300' :
-                  scope === 'write' ? 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300' :
-                  'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300'
-                ]">{{ scope }}</span>
-              <span v-if="key.revoked_at" class="text-[10px] px-2 py-0.5 rounded-full bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-300">Revoked</span>
+        <!-- Keys List -->
+        <template v-else>
+          <div v-for="key in apiKeys" :key="key.id" class="akcard" :class="{ rev: key.revoked_at }">
+            <span class="aki"><KeyIcon /></span>
+            <div class="akm">
+              <div class="akn">
+                <b>{{ key.name }}</b>
+                <span class="kp">{{ key.key_prefix }}...</span>
+                <span v-for="scope in (key.scopes || [])" :key="scope"
+                  class="scope"
+                  :class="scope === 'admin' ? 'write' : scope">{{ scope }}</span>
+                <span v-if="key.revoked_at" class="scope revoked">revoked</span>
+              </div>
+              <div class="akmeta">
+                <span class="u">
+                  <UserIcon />
+                  {{ key.user_email || key.user_id }}
+                </span>
+                <span>{{ key.request_count || 0 }} requests</span>
+                <span v-if="key.last_used_at">Last used: {{ formatRelative(key.last_used_at) }}</span>
+                <span v-if="key.expires_at">Expires: {{ formatRelative(key.expires_at) }}</span>
+                <span>Created: {{ formatRelative(key.created_at) }}</span>
+              </div>
             </div>
-            <div class="flex items-center gap-4 mt-1 text-xs text-text-tertiary flex-wrap">
-              <span class="flex items-center gap-1">
-                <UserIcon class="h-3 w-3" />
-                {{ key.user_email || key.user_id }}
-              </span>
-              <span>{{ key.request_count || 0 }} requests</span>
-              <span v-if="key.last_used_at">Last used: {{ formatRelative(key.last_used_at) }}</span>
-              <span v-if="key.expires_at">Expires: {{ formatRelative(key.expires_at) }}</span>
-              <span>Created: {{ formatRelative(key.created_at) }}</span>
-            </div>
+            <button v-if="!key.revoked_at" @click="revokeKey(key)" class="akdel" title="Revoke key">
+              <TrashIcon />
+            </button>
           </div>
-          <button v-if="!key.revoked_at" @click="revokeKey(key)"
-            class="p-2 rounded-lg text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors flex-shrink-0"
-            title="Revoke key">
-            <TrashIcon class="h-4 w-4" />
-          </button>
-        </div>
+        </template>
       </div>
     </div>
 
     <!-- Newly Created Key Banner -->
-    <div v-if="newlyCreatedKey" class="card border-2 border-success-500 mt-6">
-      <div class="px-6 py-5">
-        <div class="flex items-center gap-2 mb-3">
-          <CheckCircleIcon class="h-5 w-5 text-success-500" />
-          <span class="text-sm font-semibold text-text">API Key Created</span>
-        </div>
-        <p class="text-xs text-text-secondary mb-3">Copy this key now. It will not be shown again.</p>
-        <div class="flex items-center gap-2">
-          <code class="flex-1 text-sm font-mono px-3 py-2 rounded-lg bg-surface-secondary text-text border border-border select-all break-all">{{ newlyCreatedKey }}</code>
-          <button @click="copyKey" class="px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors flex-shrink-0">
-            Copy
-          </button>
-        </div>
+    <div v-if="newlyCreatedKey" class="akbanner">
+      <div class="akbanner-head">
+        <CheckCircleIcon class="h-5 w-5" style="color:var(--teal)" />
+        <span>API Key Created</span>
+      </div>
+      <p class="akbanner-note">Copy this key now. It will not be shown again.</p>
+      <div class="akbanner-row">
+        <code class="akbanner-code select-all">{{ newlyCreatedKey }}</code>
+        <button @click="copyKey" class="btn btn-primary btn-sm">Copy</button>
       </div>
     </div>
 
@@ -168,29 +119,38 @@
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:scale-95">
-              <DialogPanel class="w-full max-w-md transform rounded-xl bg-surface p-6 shadow-xl transition-all">
-                <DialogTitle class="text-lg font-semibold text-text mb-4">Create API Key</DialogTitle>
+              <DialogPanel class="w-full max-w-md transform rounded-2xl bg-surface border border-border shadow-2xl transition-all" style="overflow:visible">
+                <div class="px-6 py-4 border-b border-border">
+                  <div class="flex items-start justify-between">
+                    <div>
+                      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ API KEY ]</div>
+                      <DialogTitle class="text-lg font-semibold text-text">Create API Key</DialogTitle>
+                      <p class="mt-1 text-sm" style="color:var(--fg-3)">Generate a key for programmatic access and desktop client config sync</p>
+                    </div>
+                    <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showCreateModal = false">
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
+                  </div>
+                </div>
 
-                <div class="space-y-4">
+                <div class="px-6 py-6">
                   <!-- User Selection -->
-                  <div>
-                    <label class="block text-sm font-medium text-text-secondary mb-1">User</label>
+                  <div class="lf">
+                    <label>User</label>
                     <Listbox v-model="form.userId">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface-secondary border border-border py-2.5 pl-3 pr-10 text-left text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        <ListboxButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
                           <span class="block truncate">{{ selectedUserLabel }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
                             <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                           </span>
                         </ListboxButton>
                         <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface border border-border py-1 text-sm shadow-lg focus:outline-none">
+                          <ListboxOptions class="absolute z-[9999] mt-1 max-h-60 w-full overflow-auto dx-menu">
                             <ListboxOption v-for="u in allUsers" :key="u.id" :value="u.id" as="template" v-slot="{ active, selected }">
-                              <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-10']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ u.email }}</span>
-                                <span v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3" :class="active ? 'text-white' : 'text-primary-600'">
-                                  <CheckIcon class="h-5 w-5" />
-                                </span>
+                              <li :class="[{ active }, selected ? 'font-semibold' : '']">
+                                <span class="block truncate">{{ u.email }}</span>
+                                <CheckIcon v-if="selected" class="ml-auto" />
                               </li>
                             </ListboxOption>
                           </ListboxOptions>
@@ -200,39 +160,38 @@
                   </div>
 
                   <!-- Key Name -->
-                  <div>
-                    <label class="block text-sm font-medium text-text-secondary mb-1">Key Name</label>
-                    <input v-model="form.name" type="text" placeholder="e.g. Desktop App" maxlength="255"
-                      class="w-full rounded-lg bg-surface-secondary border border-border px-3 py-2.5 text-sm text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                  <div class="lf">
+                    <label>Key Name</label>
+                    <input v-model="form.name" type="text" placeholder="e.g. Desktop App" maxlength="255" class="linp" />
                   </div>
 
                   <!-- Scopes -->
-                  <AppCheckboxGroup
-                    v-model="form.scopes"
-                    label="Scopes"
-                    layout="inline"
-                    :options="['read', 'write', 'admin']"
-                  />
+                  <div class="lf">
+                    <AppCheckboxGroup
+                      v-model="form.scopes"
+                      label="Scopes"
+                      layout="inline"
+                      :options="['read', 'write', 'admin']"
+                    />
+                  </div>
 
                   <!-- Expiry -->
-                  <div>
-                    <label class="block text-sm font-medium text-text-secondary mb-1">Expiration</label>
+                  <div class="lf" style="margin-bottom:0">
+                    <label>Expiration</label>
                     <Listbox v-model="form.expiryDays">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface-secondary border border-border py-2.5 pl-3 pr-10 text-left text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        <ListboxButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
                           <span class="block truncate">{{ expiryLabel }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
                             <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                           </span>
                         </ListboxButton>
                         <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface border border-border py-1 text-sm shadow-lg focus:outline-none">
+                          <ListboxOptions class="absolute z-[9999] mt-1 max-h-60 w-full overflow-auto dx-menu">
                             <ListboxOption v-for="opt in expiryOptions" :key="opt.value" :value="opt.value" as="template" v-slot="{ active, selected }">
-                              <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-10']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ opt.label }}</span>
-                                <span v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3" :class="active ? 'text-white' : 'text-primary-600'">
-                                  <CheckIcon class="h-5 w-5" />
-                                </span>
+                              <li :class="[{ active }, selected ? 'font-semibold' : '']">
+                                <span class="block truncate">{{ opt.label }}</span>
+                                <CheckIcon v-if="selected" class="ml-auto" />
                               </li>
                             </ListboxOption>
                           </ListboxOptions>
@@ -242,13 +201,11 @@
                   </div>
                 </div>
 
-                <div class="flex justify-end gap-3 mt-6">
-                  <button @click="showCreateModal = false"
-                    class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border rounded-lg hover:bg-surface-hover transition-colors">
+                <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                  <button @click="showCreateModal = false" class="btn btn-sm btn-ghost">
                     Cancel
                   </button>
-                  <button @click="createKey" :disabled="!form.userId || !form.name || creating"
-                    class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition-colors disabled:opacity-50">
+                  <button @click="createKey" :disabled="!form.userId || !form.name || creating" class="btn btn-sm btn-primary">
                     {{ creating ? 'Creating...' : 'Create Key' }}
                   </button>
                 </div>
@@ -287,6 +244,7 @@ import {
   CheckIcon,
   ChevronUpDownIcon,
   CommandLineIcon,
+  XMarkIcon,
 } from '@heroicons/vue/24/outline'
 
 const apiKeys = ref<any[]>([])
@@ -446,3 +404,68 @@ onMounted(() => {
   fetchUsers()
 })
 </script>
+
+<style scoped>
+/* ===== KPI stat cards (mockup .dx-kpis / .dx-kpi) ===== */
+.dx-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:22px}
+@media(max-width:1100px){.dx-kpis{grid-template-columns:1fr 1fr}}
+@media(max-width:680px){.dx-kpis{grid-template-columns:1fr}}
+.dx-kpi :deep(.mk) svg,.dx-kpi .mk svg{width:18px;height:18px}
+
+/* ===== api keys (mockup .akcard*) ===== */
+.akwrap{border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;background:var(--card);padding:18px 20px}
+.akcard{display:flex;align-items:center;gap:16px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:18px 20px;margin-bottom:12px;transition:.25s}
+:global(body.light) .akcard{background:#fff}
+.akcard:last-child{margin-bottom:0}
+.akcard:hover{border-color:var(--line-teal)}
+.akcard .aki{width:40px;height:40px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.akcard .aki svg{width:19px;height:19px}
+.akcard .akm{flex:1;min-width:0}
+.akcard .akn{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.akcard .akn b{font-size:14.5px;font-weight:600;color:var(--fg)}
+.akcard .akn .kp{font-family:var(--mono);font-size:11.5px;color:var(--fg-4);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+:global(body.light) .akcard .akn .kp{background:#f4f8f7}
+.scope{font-family:var(--mono);font-size:10px;font-weight:600;padding:2px 8px;border-radius:6px;border:1px solid;text-transform:uppercase}
+.scope.tv{color:var(--teal);background:rgba(0,205,171,.1);border-color:var(--line-teal)}
+.scope.read{color:#7fd0ff;background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.3)}
+.scope.write{color:var(--warn-fg);background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.3)}
+.scope.revoked{color:var(--danger-fg);background:rgba(238,66,61,.12);border-color:rgba(238,66,61,.3)}
+.akcard .akmeta{font-family:var(--mono);font-size:11px;color:var(--fg-4);margin-top:6px;display:flex;gap:16px;flex-wrap:wrap}
+.akcard .akmeta .u{color:var(--fg-3);display:inline-flex;align-items:center;gap:5px}
+.akcard .akmeta .u svg{width:12px;height:12px}
+.akcard .akdel{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;transition:.15s}
+.akcard .akdel:hover{border-color:rgba(238,66,61,.4);color:var(--danger-fg);background:rgba(238,66,61,.08)}
+.akcard .akdel svg{width:16px;height:16px}
+.akcard.rev{opacity:.62}
+
+/* ===== section header (mockup .section-head / .sgi) ===== */
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0;flex-wrap:wrap}
+.section-head .sl{display:flex;align-items:center;gap:13px}
+.section-head .sgi{width:40px;height:40px;border-radius:11px;background:var(--teal);color:#04231d;display:flex;align-items:center;justify-content:center;flex:none}
+.section-head .sgi svg{width:20px;height:20px}
+.section-head h3{font-size:17px;font-weight:700;margin:0}
+.section-head .sd{font-size:12.5px;color:var(--fg-3);margin-top:3px}
+
+/* ===== newly-created-key reveal banner ===== */
+.akbanner{margin-top:16px;border:1px solid var(--line-teal);border-radius:14px;background:rgba(0,205,171,.06);padding:18px 20px}
+.akbanner-head{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--fg);margin-bottom:8px}
+.akbanner-note{font-size:11.5px;color:var(--fg-3);margin-bottom:12px}
+.akbanner-row{display:flex;align-items:center;gap:10px}
+.akbanner-code{flex:1;min-width:0;font-family:var(--mono);font-size:13px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;word-break:break-all}
+:global(body.light) .akbanner-code{background:#fff}
+
+/* ===== form fields (modal — mockup .lf / .linp), copied from UsersView ===== */
+.lf{margin-bottom:18px}
+.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
+.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
+:global(body.light) .linp{background:#fff}
+.linp::placeholder{color:var(--fg-4)}
+.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+
+/* ===== dropdown menu (Listbox options), copied from UsersView .dx-menu ===== */
+.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(li){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s}
+.dx-menu :deep(li.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(svg){width:16px;height:16px;flex:none}
+</style>

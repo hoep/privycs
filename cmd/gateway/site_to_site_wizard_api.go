@@ -906,8 +906,19 @@ func (h *SiteToSiteWizardHandler) handleUpdateLink(w http.ResponseWriter, r *htt
 		req.LinkName = origLinkName
 	}
 
-	// Re-use the ORIGINAL interface name (no rename on edit).
+	// Re-use the LIVE interface name from the actually-deployed interface (by id)
+	// rather than re-deriving it from the link name. A link rename must NOT change
+	// the WireGuard interface name: deriving it from a renamed link produced a
+	// differently-named interface (e.g. "FSN - HEL" -> wg_FSN___HEL, later renamed
+	// "DC1-DC3" -> wg_DC1_DC3) that collided with the old interface's routes on
+	// re-deploy ("RTNETLINK answers: File exists"). Fall back to the link-derived
+	// name only if the interface row can't be read.
 	ifaceName := sanitizeInterfaceName(origLinkName)
+	if aIfaceID.Valid {
+		if liveName, nerr := s2s.GetInterfaceNameByID(ctx, int(aIfaceID.Int64)); nerr == nil && liveName != "" {
+			ifaceName = liveName
+		}
+	}
 
 	// Tunnel addresses + server/client role come from the request now
 	// (redeployLink parses them); the stored transit network is informational.

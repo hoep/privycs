@@ -1,361 +1,269 @@
 <template>
-  <div class="space-y-6">
-    <!-- Summary Cards (4 cards: Total Flows, Unique Destinations, TCP, UDP) -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Flows</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatNumber(flowSummary.total_flows) }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ArrowsRightLeftIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Total connections in time range</p>
+  <div>
+    <!-- KPI strip (4 cards: Total Flows, Unique Destinations, TCP, UDP) -->
+    <div class="dx-kpis">
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Total Flows</span>
+          <span class="mk"><ArrowsRightLeftIcon /></span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatNumber(flowSummary.total_flows) }}</div>
+        <div class="d">Total connections in time range</div>
       </div>
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Unique Destinations</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatNumber(flowSummary.unique_destinations) }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                <GlobeAltIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Distinct destination IPs</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Unique Destinations</span>
+          <span class="mk"><GlobeAltIcon /></span>
         </div>
-        <div class="h-1 bg-info-500"></div>
+        <div class="v">{{ formatNumber(flowSummary.unique_destinations) }}</div>
+        <div class="d">Distinct destination IPs</div>
       </div>
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">TCP Flows</p>
-              <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ formatNumber(flowSummary.protocols?.tcp || 0) }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <SignalIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">TCP connection flows</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">TCP Flows</span>
+          <span class="mk"><SignalIcon /></span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatNumber(flowSummary.protocols?.tcp || 0) }}</div>
+        <div class="d">TCP connection flows</div>
       </div>
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">UDP Flows</p>
-              <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ formatNumber(flowSummary.protocols?.udp || 0) }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <SignalIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">UDP connection flows</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">UDP Flows</span>
+          <span class="mk"><SignalIcon /></span>
         </div>
-        <div class="h-1 bg-success-500"></div>
+        <div class="v">{{ formatNumber(flowSummary.protocols?.udp || 0) }}</div>
+        <div class="d">UDP connection flows</div>
       </div>
     </div>
 
-    <!-- Filter Bar -->
-    <div class="card rounded-xl shadow-sm p-4">
-      <div class="flex flex-wrap items-center gap-3">
-        <!-- Agent Filter (HeadlessUI Menu, Users pattern) -->
-        <Menu as="div" class="relative inline-block">
-          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-            {{ selectedAgentLabel }}
-            <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" />
-          </MenuButton>
-          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border">
-              <div class="py-1">
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.agent_id = ''; fetchData()"
-                    :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                    All Agents
-                  </button>
-                </MenuItem>
-                <MenuItem v-for="a in agents" :key="a.agent_id" v-slot="{ active }">
-                  <button @click="filters.agent_id = a.agent_id; fetchData()"
-                    :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                    {{ a.agent_id }}
-                  </button>
-                </MenuItem>
-              </div>
-            </MenuItems>
-          </transition>
-        </Menu>
+    <!-- Toolbar -->
+    <div class="dx-tools">
+      <!-- Agent Filter (HeadlessUI Menu) -->
+      <Menu as="div" class="relative inline-block">
+        <MenuButton class="dx-sel">
+          {{ selectedAgentLabel }}
+          <ChevronDownIcon />
+        </MenuButton>
+        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+          <MenuItems class="absolute left-0 z-[9999] mt-2 w-56 origin-top-left dx-menu max-h-72">
+            <MenuItem v-slot="{ active }">
+              <button @click="filters.agent_id = ''; fetchData()" :class="[{ active }]">
+                <ServerIcon />
+                All Agents
+              </button>
+            </MenuItem>
+            <MenuItem v-for="a in agents" :key="a.agent_id" v-slot="{ active }">
+              <button @click="filters.agent_id = a.agent_id; fetchData()" :class="[{ active }]">
+                <ServerIcon />
+                {{ a.agent_id }}
+              </button>
+            </MenuItem>
+          </MenuItems>
+        </transition>
+      </Menu>
 
-        <!-- Protocol Filter (HeadlessUI Menu, Users pattern) -->
-        <Menu as="div" class="relative inline-block">
-          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-            {{ filters.protocol ? filters.protocol.toUpperCase() : 'All Protocols' }}
-            <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" />
-          </MenuButton>
-          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute left-0 z-10 mt-2 w-44 origin-top-left divide-y divide-border rounded-md bg-surface border border-border">
-              <div class="py-1">
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.protocol = ''; fetchData()"
-                    :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <SignalIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                    All Protocols
-                  </button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.protocol = 'tcp'; fetchData()"
-                    :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <SignalIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                    TCP
-                  </button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.protocol = 'udp'; fetchData()"
-                    :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <SignalIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                    UDP
-                  </button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.protocol = 'icmp'; fetchData()"
-                    :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <SignalIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                    ICMP
-                  </button>
-                </MenuItem>
-              </div>
-            </MenuItems>
-          </transition>
-        </Menu>
+      <!-- Protocol Filter (HeadlessUI Menu) -->
+      <Menu as="div" class="relative inline-block">
+        <MenuButton class="dx-sel">
+          {{ filters.protocol ? filters.protocol.toUpperCase() : 'All Protocols' }}
+          <ChevronDownIcon />
+        </MenuButton>
+        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+          <MenuItems class="absolute left-0 z-[9999] mt-2 w-44 origin-top-left dx-menu">
+            <MenuItem v-slot="{ active }">
+              <button @click="filters.protocol = ''; fetchData()" :class="[{ active }]">
+                <SignalIcon />
+                All Protocols
+              </button>
+            </MenuItem>
+            <MenuItem v-slot="{ active }">
+              <button @click="filters.protocol = 'tcp'; fetchData()" :class="[{ active }]">
+                <SignalIcon />
+                TCP
+              </button>
+            </MenuItem>
+            <MenuItem v-slot="{ active }">
+              <button @click="filters.protocol = 'udp'; fetchData()" :class="[{ active }]">
+                <SignalIcon />
+                UDP
+              </button>
+            </MenuItem>
+            <MenuItem v-slot="{ active }">
+              <button @click="filters.protocol = 'icmp'; fetchData()" :class="[{ active }]">
+                <SignalIcon />
+                ICMP
+              </button>
+            </MenuItem>
+          </MenuItems>
+        </transition>
+      </Menu>
 
-        <!-- Port Filter -->
-        <div class="relative">
-          <input v-model="filters.dst_port" type="text" placeholder="Port..."
-            @keyup.enter="fetchData()"
-            class="block w-24 rounded-md border-0 py-1.5 pl-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface" />
-        </div>
+      <!-- Port Filter -->
+      <div class="dx-search" style="max-width:140px">
+        <MagnifyingGlassIcon />
+        <input v-model="filters.dst_port" type="text" placeholder="Port..." @keyup.enter="fetchData()" />
+      </div>
 
-        <!-- Time Range Selector (Alerts pattern: 1H/1D/1W/1M/1Y) -->
-        <div class="flex items-center space-x-1 card border border-border rounded-lg p-0.5 ml-auto">
-          <button
-            v-for="range in timeRanges"
-            :key="range.value"
-            @click="selectTimeRange(range.value)"
-            :class="[
-              filters.time_range === range.value
-                ? 'bg-primary-600 text-white font-semibold'
-                : 'text-text hover:bg-surface-tertiary',
-              'px-2.5 py-1.5 text-xs rounded-md transition-all'
-            ]"
-          >
-            {{ range.label }}
-          </button>
-        </div>
+      <div class="dx-spacer"></div>
 
-        <!-- Data Source Badge -->
-        <span :class="[
-          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
-          flowData.table === 'traffic_flows_timeseries'
-            ? 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/20 dark:text-success-300 dark:ring-success-500/20'
-            : 'bg-surface-tertiary text-text-secondary ring-border'
-        ]">
-          {{ flowData.table === 'traffic_flows_timeseries' ? 'Raw Data' : 'Aggregated' }}
-          <span class="ml-1 text-text-tertiary">({{ sortedFlows.length }})</span>
-        </span>
-
-        <!-- Refresh -->
-        <button @click="fetchData()"
-          class="inline-flex items-center px-3 py-1.5 card border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-tertiary transition-colors">
-          <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', refreshing && 'animate-spin']" />
-          Refresh
+      <!-- Time Range Selector (1H/1D/1W/1M/1Y) -->
+      <div class="timeseg">
+        <button
+          v-for="range in timeRanges"
+          :key="range.value"
+          @click="selectTimeRange(range.value)"
+          :class="{ on: filters.time_range === range.value }"
+        >
+          {{ range.label }}
         </button>
       </div>
+
+      <!-- Data Source Badge -->
+      <span class="dx-sel">
+        <Bars3BottomLeftIcon />
+        {{ flowData.table === 'traffic_flows_timeseries' ? 'Raw Data' : 'Aggregated' }}
+        <span style="color:var(--fg-4)">({{ sortedFlows.length }})</span>
+      </span>
+
+      <!-- Refresh -->
+      <button @click="fetchData()" class="dx-sel">
+        <ArrowPathIcon :class="refreshing && 'animate-spin'" />
+        Refresh
+      </button>
     </div>
 
-    <!-- Flows Table (Users pattern: header sorting, pagination 20/page) -->
-    <div class="card rounded-xl shadow-sm">
-      <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-        <div class="flex items-center space-x-3">
-          <h3 class="text-lg font-semibold text-text">Traffic Flows</h3>
-          <span class="text-xs text-text-tertiary">({{ flowData.table }})</span>
+    <!-- Flows Table (header sorting, pagination 20/page) -->
+    <div class="panel" style="margin:0 0 18px">
+      <div class="ph">
+        <div>
+          <h3>Traffic Flows <span style="font-family:var(--mono);font-size:12px;color:var(--fg-4);font-weight:400">({{ flowData.table }})</span></h3>
         </div>
-        <div v-if="totalPages > 1" class="flex items-center space-x-1">
-          <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage === 1"
-            class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
-            <ChevronLeftIcon class="h-5 w-5" />
+        <div v-if="totalPages > 1" class="pager">
+          <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage === 1">
+            <ChevronLeftIcon />
           </button>
-          <span class="text-sm text-text-secondary px-2">
+          <span class="pinfo">
             {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, sortedFlows.length) }} of {{ sortedFlows.length }}
           </span>
-          <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages"
-            class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
-            <ChevronRightIcon class="h-5 w-5" />
+          <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages">
+            <ChevronRightIcon />
           </button>
         </div>
       </div>
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
-            <tr>
-              <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('time')" class="group inline-flex">
-                  Time
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'time' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'time' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('agent_id')" class="group inline-flex">
-                  Agent
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('protocol')" class="group inline-flex">
-                  Protocol
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'protocol' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'protocol' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('src_ip')" class="group inline-flex">
-                  Source
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'src_ip' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'src_ip' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('dst_ip')" class="group inline-flex">
-                  Destination:Port
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'dst_ip' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'dst_ip' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Process</th>
-              <th class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('rx_bytes')" class="group inline-flex">
-                  RX
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'rx_bytes' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'rx_bytes' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('tx_bytes')" class="group inline-flex">
-                  TX
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'tx_bytes' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'tx_bytes' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="sortBy('connection_count')" class="group inline-flex">
-                  Conns
-                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                    <ChevronDownIcon v-if="sortColumn === 'connection_count' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'connection_count' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr v-for="(flow, idx) in paginatedFlows" :key="idx" class="hover:bg-surface-hover transition-colors">
-              <td class="px-4 py-3 text-xs text-text-secondary whitespace-nowrap">{{ formatFlowTime(flow.time) }}</td>
-              <td class="px-4 py-3 text-xs text-text">{{ getAgentName(flow.agent_id) }}</td>
-              <td class="px-6 py-4">
-                <span :class="[
-                  'inline-flex items-center rounded-md px-2 py-1 text-xs font-bold ring-1 ring-inset',
-                  flow.protocol === 'tcp'
-                    ? 'bg-primary-50 text-primary-700 ring-primary-600/20 dark:bg-primary-900/20 dark:text-primary-300 dark:ring-primary-500/20'
-                    : flow.protocol === 'udp'
-                    ? 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/20 dark:text-success-300 dark:ring-success-500/20'
-                    : 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-300 dark:ring-warning-500/20'
-                ]">{{ flow.protocol }}</span>
-              </td>
-              <td class="px-4 py-3 text-xs text-text-secondary font-mono">{{ flow.src_ip || '-' }}</td>
-              <td class="px-4 py-3 text-xs text-text font-mono">{{ flow.dst_ip }}:{{ flow.dst_port }}</td>
-              <td class="px-4 py-3 text-xs text-text-secondary">{{ flow.process_name || '-' }}</td>
-              <td class="px-4 py-3 text-xs text-text-secondary text-right tabular-nums">{{ formatBytes(flow.rx_bytes) }}</td>
-              <td class="px-4 py-3 text-xs text-text-secondary text-right tabular-nums">{{ formatBytes(flow.tx_bytes) }}</td>
-              <td class="px-4 py-3 text-xs text-text text-right font-medium tabular-nums">{{ flow.connection_count }}</td>
-            </tr>
-            <tr v-if="flows.length === 0">
-              <td colspan="9" class="px-6 py-8 text-center text-text-secondary text-sm">
-                No traffic flows found for the selected filters and time range.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="px-6 py-4 border-t border-border">
-        <div class="flex items-center justify-between">
-          <span class="text-sm text-text-secondary">
-            {{ sortedFlows.length }} item(s)
-          </span>
-        </div>
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>
+              <button @click="sortBy('time')" class="sortbtn">
+                Time
+                <ChevronDownIcon v-if="sortColumn === 'time' && sortOrder === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="sortColumn === 'time' && sortOrder === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>
+              <button @click="sortBy('agent_id')" class="sortbtn">
+                Agent
+                <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>
+              <button @click="sortBy('protocol')" class="sortbtn">
+                Protocol
+                <ChevronDownIcon v-if="sortColumn === 'protocol' && sortOrder === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="sortColumn === 'protocol' && sortOrder === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>
+              <button @click="sortBy('src_ip')" class="sortbtn">
+                Source
+                <ChevronDownIcon v-if="sortColumn === 'src_ip' && sortOrder === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="sortColumn === 'src_ip' && sortOrder === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>
+              <button @click="sortBy('dst_ip')" class="sortbtn">
+                Destination:Port
+                <ChevronDownIcon v-if="sortColumn === 'dst_ip' && sortOrder === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="sortColumn === 'dst_ip' && sortOrder === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th>Process</th>
+            <th style="text-align:right">
+              <button @click="sortBy('rx_bytes')" class="sortbtn">
+                RX
+                <ChevronDownIcon v-if="sortColumn === 'rx_bytes' && sortOrder === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="sortColumn === 'rx_bytes' && sortOrder === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th style="text-align:right">
+              <button @click="sortBy('tx_bytes')" class="sortbtn">
+                TX
+                <ChevronDownIcon v-if="sortColumn === 'tx_bytes' && sortOrder === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="sortColumn === 'tx_bytes' && sortOrder === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+            <th style="text-align:right">
+              <button @click="sortBy('connection_count')" class="sortbtn">
+                Conns
+                <ChevronDownIcon v-if="sortColumn === 'connection_count' && sortOrder === 'desc'" class="sortic" />
+                <ChevronUpIcon v-else-if="sortColumn === 'connection_count' && sortOrder === 'asc'" class="sortic" />
+                <ChevronUpDownIcon v-else class="sortic dim" />
+              </button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(flow, idx) in paginatedFlows" :key="idx">
+            <td class="mono-cell" style="white-space:nowrap">{{ formatFlowTime(flow.time) }}</td>
+            <td class="mono-cell" style="color:var(--fg)">{{ getAgentName(flow.agent_id) }}</td>
+            <td>
+              <span class="proto" :class="flow.protocol">{{ flow.protocol }}</span>
+            </td>
+            <td class="mono-cell">{{ flow.src_ip || '-' }}</td>
+            <td class="mono-cell">{{ flow.dst_ip }}:{{ flow.dst_port }}</td>
+            <td class="mono-cell">{{ flow.process_name || '-' }}</td>
+            <td class="mono-cell" style="text-align:right">{{ formatBytes(flow.rx_bytes) }}</td>
+            <td class="mono-cell" style="text-align:right">{{ formatBytes(flow.tx_bytes) }}</td>
+            <td class="mono-cell" style="text-align:right;color:var(--fg)">{{ flow.connection_count }}</td>
+          </tr>
+          <tr v-if="flows.length === 0">
+            <td colspan="9" style="text-align:center;color:var(--fg-3);padding:34px 18px">
+              No traffic flows found for the selected filters and time range.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+        <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ sortedFlows.length }} item(s)</span>
       </div>
     </div>
 
     <!-- Top Destinations -->
-    <div class="card rounded-xl shadow-sm">
-      <div class="px-6 py-4 border-b border-border">
-        <h3 class="text-lg font-semibold text-text">Top Destinations</h3>
-      </div>
-      <div class="p-6 space-y-3">
-        <div v-for="(dest, idx) in topDestinations" :key="idx" class="flex items-center space-x-3">
-          <span class="w-6 text-xs text-text-secondary text-right tabular-nums">#{{ idx + 1 }}</span>
-          <div class="flex-1">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-sm font-mono text-text">{{ dest.dst_ip }}:{{ dest.dst_port }}</span>
-              <span class="text-xs text-text-secondary tabular-nums">{{ formatNumber(dest.connection_count) }} connections</span>
-            </div>
-            <div class="h-2 bg-surface-tertiary rounded-full overflow-hidden">
-              <div class="h-full bg-primary-500 rounded-full transition-all"
-                :style="{ width: destBarWidth(dest) }"></div>
+    <div class="panel" style="margin:0">
+      <div class="ph"><h3>Top Destinations</h3></div>
+      <div class="pb">
+        <div class="topdst">
+          <div v-for="(dest, idx) in topDestinations" :key="idx" class="td-row">
+            <span class="td-rank">#{{ idx + 1 }}</span>
+            <div class="td-body">
+              <div class="td-head">
+                <span class="td-ip">{{ dest.dst_ip }}:{{ dest.dst_port }}</span>
+                <span class="td-conns">{{ formatNumber(dest.connection_count) }} connections</span>
+              </div>
+              <div class="td-bar"><i :style="{ width: destBarWidth(dest) }"></i></div>
             </div>
           </div>
-        </div>
-        <div v-if="topDestinations.length === 0" class="text-center text-text-secondary text-sm py-4">
-          No destination data available.
+          <div v-if="topDestinations.length === 0" style="text-align:center;color:var(--fg-3);font-size:13px;padding:18px 0">
+            No destination data available.
+          </div>
         </div>
       </div>
     </div>
@@ -375,7 +283,9 @@ import {
   ChevronUpDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  ServerIcon
+  ServerIcon,
+  MagnifyingGlassIcon,
+  Bars3BottomLeftIcon
 } from '@heroicons/vue/24/outline'
 import {
   listFlows, getTopDestinations, getFlowSummary,
@@ -540,3 +450,73 @@ onMounted(fetchData)
 
 defineExpose({ refresh: fetchData })
 </script>
+
+<style scoped>
+/* ===== KPI sub-elements (mockup .dx-kpi .l/.mk/.v/.d/::after — not in global console-kit) ===== */
+.dx-kpi{padding:20px 20px 22px}
+.dx-kpi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc,linear-gradient(90deg,var(--teal),transparent))}
+.dx-kpi .top{display:flex;align-items:flex-start;justify-content:space-between}
+.dx-kpi .l{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk :deep(svg){width:18px;height:18px}
+.dx-kpi .v{font-size:36px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px;color:var(--fg)}
+.dx-kpi .v.sm{font-size:24px;font-weight:600}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
+
+/* ===== toolbar (mockup .dx-tools / .dx-search / .dx-sel / .timeseg) ===== */
+.dx-tools{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.dx-search{position:relative;flex:1;min-width:200px;max-width:320px}
+.dx-search :deep(svg){position:absolute;left:14px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--fg-4)}
+.dx-search input{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 14px 11px 40px;outline:none}
+:global(body.light) .dx-search input{background:#fff}
+.dx-search input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.15)}
+.dx-sel{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 15px;cursor:pointer;transition:.2s;white-space:nowrap}
+:global(body.light) .dx-sel{background:#fff}
+.dx-sel:hover{border-color:var(--line-teal)}
+.dx-sel :deep(svg){width:14px;height:14px;color:var(--fg-4)}
+.dx-spacer{flex:1}
+.timeseg{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.timeseg button{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg-3);background:transparent;border:0;padding:10px 15px;cursor:pointer;transition:.18s}
+.timeseg button.on{background:var(--teal);color:#04231d}
+
+/* ===== Headless-UI dropdown panels — console look ===== */
+.dx-menu{min-width:200px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:auto;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s}
+.dx-menu :deep(button:hover),.dx-menu :deep(button.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(svg){width:16px;height:16px;flex:none}
+
+/* ===== pager (mockup) ===== */
+.pager{display:flex;align-items:center;gap:10px}
+.pager button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s}
+.pager button:hover:not(:disabled){border-color:var(--line-teal);color:var(--teal)}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+.pager button :deep(svg){width:15px;height:15px}
+.pager .pinfo{font-family:var(--mono);font-size:12px;color:var(--fg-3)}
+
+/* ===== table sort headers ===== */
+.sortbtn{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;padding:0}
+.sortbtn .sortic{width:14px;height:14px;color:var(--fg-4)}
+.sortbtn .sortic.dim{visibility:hidden}
+.sortbtn:hover .sortic.dim{visibility:visible}
+
+/* ===== row cells (mockup .mono-cell) ===== */
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+
+/* protocol tag (mockup pp()) */
+.proto{font-family:var(--mono);font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:6px;border:1px solid;text-transform:lowercase}
+.proto.tcp{color:var(--ok-fg);background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.3)}
+.proto.udp{color:#7fd0ff;background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.3)}
+.proto.icmp{color:var(--warn-fg);background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.3)}
+
+/* ===== top destinations (mockup .topdst / .td-*) ===== */
+.topdst{display:flex;flex-direction:column;gap:14px}
+.td-row{display:flex;align-items:center;gap:14px}
+.td-rank{font-family:var(--mono);font-size:12px;color:var(--fg-4);width:28px;flex:none}
+.td-body{flex:1;min-width:0}
+.td-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.td-ip{font-family:var(--mono);font-size:12.5px;color:var(--fg)}
+.td-conns{font-family:var(--mono);font-size:11.5px;color:var(--fg-3)}
+.td-bar{height:8px;border-radius:5px;background:rgba(0,205,171,.12);overflow:hidden}
+.td-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--teal-deep),var(--teal))}
+</style>
