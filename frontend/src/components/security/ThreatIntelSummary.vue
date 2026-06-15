@@ -1,120 +1,60 @@
 <template>
-  <div
-    :class="[
-      'rounded-xl border p-6 transition-all',
-      isConfigured
-        ? 'bg-primary-50 dark:bg-primary-900/20 border-primary-200 dark:border-primary-800/50'
-        : 'bg-surface-secondary border-border'
-    ]"
-  >
-    <div class="flex items-center justify-between">
-      <div class="flex items-center space-x-4">
-        <div :class="[
-          'p-3 rounded-lg shadow-sm',
-          isConfigured
-            ? 'bg-primary-100 dark:bg-primary-900/50'
-            : 'bg-surface'
-        ]">
-          <ShieldExclamationIcon :class="[
-            'h-6 w-6',
-            isConfigured ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary'
-          ]" />
-        </div>
+  <div class="ti-box">
+    <div class="ti-h">
+      <div class="til">
+        <span class="tii"><ShieldExclamationIcon /></span>
         <div>
-          <h4 class="text-sm font-semibold text-text">External Threat Intelligence</h4>
-          <p class="text-xs text-text-secondary">
-            {{ statusText }}
-          </p>
+          <b>External Threat Intelligence</b>
+          <small>{{ statusText }}</small>
         </div>
       </div>
 
-      <!-- Status Section -->
-      <div class="flex items-center space-x-3">
-        <!-- Loading State -->
-        <div v-if="isLoading" class="flex items-center space-x-2">
-          <svg class="animate-spin h-4 w-4 text-primary-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          <span class="text-xs text-text-secondary">Checking...</span>
+      <!-- Loading -->
+      <div v-if="isLoading" class="ti-loading">
+        <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        Checking...
+      </div>
+
+      <!-- Configured: enabled-service badges + settings -->
+      <div v-else-if="isConfigured && status" class="ti-right">
+        <div class="ti-svcs">
+          <span v-for="service in status.enabled_services" :key="service">{{ formatServiceName(service) }}</span>
         </div>
+        <span v-if="status.cache_size > 0" class="ti-cache">{{ status.cache_size }} cached</span>
+        <router-link to="/settings/threat-intel" class="ti-cog"><Cog6ToothIcon /></router-link>
+      </div>
 
-        <!-- Configured: Show service badges -->
-        <div v-else-if="isConfigured && status" class="flex items-center space-x-2">
-          <!-- Service Badges -->
-          <div class="flex items-center space-x-1">
-            <span
-              v-for="service in status.enabled_services"
-              :key="service"
-              class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400"
-            >
-              {{ formatServiceName(service) }}
-            </span>
-          </div>
-
-          <!-- Cache Size -->
-          <span v-if="status.cache_size > 0" class="text-xs text-text-secondary">
-            {{ status.cache_size }} cached
-          </span>
-
-          <!-- Settings Link -->
-          <router-link
-            to="/settings/threat-intel"
-            class="inline-flex items-center text-xs text-primary-600 dark:text-primary-400 hover:text-[var(--teal)] hover:text-[var(--teal)]"
-          >
-            <Cog6ToothIcon class="h-4 w-4" />
-          </router-link>
-        </div>
-
-        <!-- Not Configured: Setup prompt -->
-        <div v-else class="flex items-center space-x-3">
-          <span class="inline-flex items-center rounded-full bg-surface-tertiary px-3 py-1 text-xs font-medium text-text">
-            Not Configured
-          </span>
-          <router-link
-            to="/settings/threat-intel"
-            class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors"
-          >
-            <Cog6ToothIcon class="h-4 w-4 mr-1" />
-            Configure
-          </router-link>
-        </div>
+      <!-- Not configured: setup prompt -->
+      <div v-else class="ti-right">
+        <span class="ti-notcfg">Not Configured</span>
+        <router-link to="/settings/threat-intel" class="btn btn-sm btn-primary">
+          <Cog6ToothIcon class="h-4 w-4" /> Configure
+        </router-link>
       </div>
     </div>
 
-    <!-- Expanded Info (when configured) -->
-    <div v-if="isConfigured && !isLoading && status" class="mt-4 pt-4 border-t border-border">
-      <div class="grid grid-cols-3 gap-4">
-        <!-- AbuseIPDB Status -->
-        <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('abuseipdb') ? 'bg-success-500' : 'bg-text-tertiary'"></div>
-          <span class="text-xs font-medium text-text">AbuseIPDB</span>
-          <span v-if="serviceEnabled('abuseipdb')" class="text-xs text-primary-600 dark:text-primary-400">Active</span>
-          <span v-else class="text-xs text-text-secondary">Disabled</span>
-        </div>
+    <!-- Service status row (when configured) -->
+    <div v-if="isConfigured && !isLoading && status" class="ti-list">
+      <span class="ti-svc">
+        <span class="dot" :style="serviceEnabled('abuseipdb') ? '' : 'background:var(--fg-4);box-shadow:none'"></span>
+        AbuseIPDB <span :class="serviceEnabled('abuseipdb') ? 'a' : 'off'">{{ serviceEnabled('abuseipdb') ? 'Active' : 'Disabled' }}</span>
+      </span>
+      <span class="ti-svc">
+        <span class="dot" :style="serviceEnabled('greynoise') ? '' : 'background:var(--fg-4);box-shadow:none'"></span>
+        GreyNoise <span :class="serviceEnabled('greynoise') ? 'a' : 'off'">{{ serviceEnabled('greynoise') ? 'Active' : 'Disabled' }}</span>
+      </span>
+      <span class="ti-svc">
+        <span class="dot" :style="serviceEnabled('otx') ? '' : 'background:var(--fg-4);box-shadow:none'"></span>
+        OTX AlienVault <span :class="serviceEnabled('otx') ? 'a' : 'off'">{{ serviceEnabled('otx') ? 'Active' : 'Disabled' }}</span>
+      </span>
+    </div>
 
-        <!-- GreyNoise Status -->
-        <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('greynoise') ? 'bg-success-500' : 'bg-text-tertiary'"></div>
-          <span class="text-xs font-medium text-text">GreyNoise</span>
-          <span v-if="serviceEnabled('greynoise')" class="text-xs text-primary-600 dark:text-primary-400">Active</span>
-          <span v-else class="text-xs text-text-secondary">Disabled</span>
-        </div>
-
-        <!-- OTX Status -->
-        <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('otx') ? 'bg-success-500' : 'bg-text-tertiary'"></div>
-          <span class="text-xs font-medium text-text">OTX AlienVault</span>
-          <span v-if="serviceEnabled('otx')" class="text-xs text-primary-600 dark:text-primary-400">Active</span>
-          <span v-else class="text-xs text-text-secondary">Disabled</span>
-        </div>
-      </div>
-
-      <!-- Rate Limit Info -->
-      <div v-if="hasRateLimitWarning" class="mt-3 flex items-center text-xs text-primary-600 dark:text-primary-400">
-        <ExclamationTriangleIcon class="h-4 w-4 mr-1" />
-        <span>Some services have low remaining requests. Consider enabling caching.</span>
-      </div>
+    <!-- Rate limit warning -->
+    <div v-if="hasRateLimitWarning && isConfigured && !isLoading" class="ti-warn">
+      <ExclamationTriangleIcon /> Some services have low remaining requests. Consider enabling caching.
     </div>
   </div>
 </template>
@@ -190,3 +130,31 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+/* ===== External Threat Intelligence (mock: Security Center / Audit .ti-box) ===== */
+.ti-box{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+:global(body.light) .ti-box{background:#fff}
+.ti-h{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ti-h .til{display:flex;align-items:center;gap:13px}
+.ti-h .tii{width:38px;height:38px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.ti-h .tii svg{width:20px;height:20px}
+.ti-h b{font-size:15px;font-weight:600;display:block;color:var(--fg)}
+.ti-h small{font-size:12px;color:var(--fg-4)}
+.ti-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ti-svcs{display:flex;gap:10px;font-family:var(--mono);font-size:12px;color:var(--teal);flex-wrap:wrap}
+.ti-cache{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.ti-cog{display:inline-flex;color:var(--fg-4);transition:color .15s}
+.ti-cog:hover{color:var(--teal)}
+.ti-cog svg{width:16px;height:16px}
+.ti-notcfg{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--fg-3);background:var(--surface-2);border:1px solid var(--line);border-radius:9999px;padding:4px 11px}
+.ti-loading{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;color:var(--fg-3)}
+.ti-list{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:16px 22px}
+.ti-svc{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.ti-svc .dot{width:7px;height:7px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 6px var(--ok-fg);flex:none}
+.ti-svc .a{color:var(--ok-fg)}
+.ti-svc .off{color:var(--fg-4)}
+.ti-warn{display:flex;align-items:center;gap:7px;padding:13px 22px;border-top:1px solid var(--line);font-size:12px;color:var(--warn-fg)}
+.ti-warn svg{width:15px;height:15px;flex:none}
+@media(max-width:680px){.ti-list{grid-template-columns:1fr}}
+</style>

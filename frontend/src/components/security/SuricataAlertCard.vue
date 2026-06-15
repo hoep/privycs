@@ -1,112 +1,70 @@
 <template>
-  <div
-    class="px-6 py-4 hover:bg-surface-tertiary cursor-pointer transition-colors"
-    @click="$emit('click', alert)"
-  >
-    <div class="flex items-start space-x-4">
-      <!-- Severity Badge -->
-      <div class="flex-shrink-0">
+  <div class="alert-row" @click="$emit('click', alert)">
+    <!-- Severity Badge -->
+    <span class="sev-badge" :class="sevClass">
+      <component :is="severityIcon" />
+      {{ severityLabel }}
+    </span>
+
+    <!-- Alert Content -->
+    <div class="alert-body">
+      <div class="alert-title">{{ alert.signature }}</div>
+      <div class="alert-meta">
+        Source:
         <span
-          :class="severityClasses"
-          class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold"
+          class="ip ipgeo"
+          @mouseenter="handleTooltipShow($event, alert.src_ip)"
+          @mouseleave="handleTooltipHide"
         >
-          <component :is="severityIcon" class="h-4 w-4 mr-1" />
-          {{ severityLabel }}
+          <FlagIcon
+            v-if="getGeoData && getGeoData(alert.src_ip)"
+            :country-code="getGeoData(alert.src_ip)?.country_code"
+            size="sm"
+          />
+          {{ alert.src_ip }}<template v-if="alert.src_port"> :{{ alert.src_port }}</template>
+        </span>
+        <span class="arr">&rarr;</span>
+        Dest:
+        <span class="ip">{{ alert.dest_ip }}<template v-if="alert.dest_port"> :{{ alert.dest_port }}</template></span>
+        <span v-if="alert.proto" class="proto-pill">{{ alert.proto }}</span>
+        <ThreatCategoryBadge
+          v-if="alert.threat_category_name"
+          :domain="alert.threat_domain"
+          :category-id="alert.threat_category_id"
+          :category-name="alert.threat_category_name"
+          :subcategory-id="alert.threat_subcategory_id"
+          :subcategory-name="alert.threat_subcategory_name"
+          :severity="alert.threat_severity"
+        />
+        <span v-else-if="alert.category" class="cat-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 0 1 18 0" /></svg>
+          {{ formatCategory(alert.category) }}
+        </span>
+        <span v-if="alert.signature_id" class="sid">SID: {{ alert.signature_id }}</span>
+      </div>
+
+      <div v-if="alert.auto_ban_triggered || isIpBanned" class="ban-tags">
+        <span v-if="alert.auto_ban_triggered" class="ban-tag trig">
+          <ShieldExclamationIcon /> Auto-ban triggered
+        </span>
+        <span v-if="isIpBanned" class="ban-tag banned">
+          <CheckBadgeIcon /> Banned
         </span>
       </div>
-
-      <!-- Alert Content -->
-      <div class="flex-1 min-w-0">
-        <div class="flex items-center justify-between">
-          <p class="text-sm font-semibold text-text truncate">
-            {{ alert.signature }}
-          </p>
-          <time class="ml-2 flex-shrink-0 text-xs text-text-secondary">
-            {{ formatTime(alert.timestamp) }}
-          </time>
-        </div>
-
-        <div class="mt-1 flex items-center flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary">
-          <div class="flex items-center">
-            <span class="font-medium">Source:</span>
-            <div
-              class="ml-1 inline-flex items-center space-x-1 cursor-pointer rounded px-1 py-0.5 transition-colors hover:bg-surface-tertiary"
-              @mouseenter="handleTooltipShow($event, alert.src_ip)"
-              @mouseleave="handleTooltipHide"
-            >
-              <FlagIcon
-                v-if="getGeoData && getGeoData(alert.src_ip)"
-                :country-code="getGeoData(alert.src_ip)?.country_code"
-                size="sm"
-              />
-              <span>{{ alert.src_ip }}</span>
-              <span v-if="alert.src_port">:{{ alert.src_port }}</span>
-            </div>
-          </div>
-          <span class="text-text-secondary">→</span>
-          <div class="flex items-center">
-            <span class="font-medium">Dest:</span>
-            <span class="ml-1">{{ alert.dest_ip }}</span>
-            <span v-if="alert.dest_port" class="ml-0.5">:{{ alert.dest_port }}</span>
-          </div>
-          <div v-if="alert.proto" class="flex items-center">
-            <span class="px-2 py-0.5 bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 rounded text-xs font-medium uppercase">
-              {{ alert.proto }}
-            </span>
-          </div>
-          <div v-if="alert.threat_category_name || alert.category" class="flex items-center">
-            <ThreatCategoryBadge
-              v-if="alert.threat_category_name"
-              :domain="alert.threat_domain"
-              :category-id="alert.threat_category_id"
-              :category-name="alert.threat_category_name"
-              :subcategory-id="alert.threat_subcategory_id"
-              :subcategory-name="alert.threat_subcategory_name"
-              :severity="alert.threat_severity"
-            />
-            <span v-else class="px-2 py-0.5 bg-surface-tertiary rounded text-xs">
-              {{ formatCategory(alert.category) }}
-            </span>
-          </div>
-          <div v-if="alert.signature_id" class="flex items-center text-xs">
-            <span class="text-text-secondary">SID: {{ alert.signature_id }}</span>
-          </div>
-        </div>
-
-        <div v-if="alert.auto_ban_triggered || isIpBanned" class="mt-2 flex items-center space-x-2">
-          <span v-if="alert.auto_ban_triggered" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300">
-            <ShieldExclamationIcon class="h-3 w-3 mr-1" />
-            Auto-ban triggered
-          </span>
-          <span v-if="isIpBanned" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300">
-            <CheckBadgeIcon class="h-3 w-3 mr-1" />
-            Banned
-          </span>
-        </div>
-      </div>
-
-      <!-- Quick Actions -->
-      <div class="flex items-center space-x-2">
-        <AppTooltip text="Ban IP">
-        <button
-          @click.stop="$emit('ban', alert)"
-          class="p-2 text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-         
-        >
-          <ShieldExclamationIcon class="h-5 w-5" />
-        </button>
-        </AppTooltip>
-        <AppTooltip text="View Details">
-        <button
-          @click.stop="$emit('details', alert)"
-          class="p-2 text-text-secondary hover:bg-surface-tertiary rounded-lg transition-colors"
-         
-        >
-          <ChevronRightIcon class="h-5 w-5" />
-        </button>
-        </AppTooltip>
-      </div>
     </div>
+
+    <!-- When -->
+    <span class="alert-when">{{ formatTime(alert.timestamp) }}</span>
+
+    <!-- Quick Actions -->
+    <span class="alert-act">
+      <AppTooltip text="Ban IP">
+        <button @click.stop="$emit('ban', alert)"><ShieldExclamationIcon /></button>
+      </AppTooltip>
+      <AppTooltip text="View Details">
+        <button @click.stop="$emit('details', alert)"><ChevronRightIcon /></button>
+      </AppTooltip>
+    </span>
   </div>
 </template>
 
@@ -135,7 +93,8 @@ export default {
     ChevronRightIcon,
     CheckBadgeIcon,
     ThreatCategoryBadge,
-    FlagIcon
+    FlagIcon,
+    AppTooltip
   },
   props: {
     alert: {
@@ -162,34 +121,15 @@ export default {
   emits: ['click', 'ban', 'details'],
   setup(props) {
     const severityMap = {
-      critical: {
-        label: 'Critical',
-        classes: 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300',
-        icon: ExclamationCircleIcon
-      },
-      high: {
-        label: 'High',
-        classes: 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300',
-        icon: ExclamationTriangleIcon
-      },
-      medium: {
-        label: 'Medium',
-        classes: 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300',
-        icon: InformationCircleIcon
-      },
-      low: {
-        label: 'Low',
-        classes: 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300',
-        icon: InformationCircleIcon
-      }
+      critical: { label: 'Critical', cls: 'crit', icon: ExclamationCircleIcon },
+      high: { label: 'High', cls: 'high', icon: ExclamationTriangleIcon },
+      medium: { label: 'Medium', cls: 'med', icon: InformationCircleIcon },
+      low: { label: 'Low', cls: 'low', icon: InformationCircleIcon }
     }
 
-    const severityInfo = computed(() => {
-      return severityMap[props.alert.severity] || severityMap.medium
-    })
-
+    const severityInfo = computed(() => severityMap[props.alert.severity] || severityMap.medium)
     const severityLabel = computed(() => severityInfo.value.label)
-    const severityClasses = computed(() => severityInfo.value.classes)
+    const sevClass = computed(() => severityInfo.value.cls)
     const severityIcon = computed(() => severityInfo.value.icon)
 
     const formatTime = (timestamp) => {
@@ -257,7 +197,7 @@ export default {
 
     return {
       severityLabel,
-      severityClasses,
+      sevClass,
       severityIcon,
       formatTime,
       formatCategory,
@@ -268,3 +208,37 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+/* ===== alert row (mock: Security Center / Intrusion) ===== */
+.alert-row{display:flex;align-items:flex-start;gap:16px;padding:18px 22px;border-bottom:1px solid var(--line);cursor:pointer}
+.alert-row:hover{background:rgba(255,255,255,.015)}
+:global(body.light) .alert-row:hover{background:rgba(12,44,42,.02)}
+.sev-badge{font-family:var(--mono);font-size:11px;font-weight:600;padding:4px 10px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;flex:none}
+.sev-badge svg{width:12px;height:12px}
+.sev-badge.high{color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3)}
+.sev-badge.crit{color:var(--danger-fg);background:rgba(238,66,61,.12);border:1px solid rgba(238,66,61,.3)}
+.sev-badge.med{color:var(--teal);background:rgba(0,205,171,.12);border:1px solid var(--line-teal)}
+.sev-badge.low{color:var(--fg-3);background:var(--surface-2);border:1px solid var(--line)}
+.alert-body{flex:1;min-width:0}
+.alert-title{font-size:14px;font-weight:600;color:var(--fg)}
+.alert-meta{font-family:var(--mono);font-size:11.5px;color:var(--fg-3);margin-top:6px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.alert-meta .ip{color:var(--fg-2);display:inline-flex;align-items:center;gap:5px}
+.alert-meta .ipgeo{cursor:pointer;border-radius:5px;padding:1px 3px;transition:background .15s}
+.alert-meta .ipgeo:hover{background:var(--surface-2)}
+.alert-meta .arr{color:var(--fg-4)}
+.proto-pill{font-family:var(--mono);font-size:10px;font-weight:700;color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal);border-radius:5px;padding:2px 6px;text-transform:uppercase}
+.cat-pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10.5px;color:var(--ok-fg)}
+.cat-pill svg{width:11px;height:11px}
+.sid{font-family:var(--mono);font-size:10.5px;color:var(--fg-4)}
+.ban-tags{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+.ban-tag{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;font-weight:600;padding:3px 8px;border-radius:6px}
+.ban-tag svg{width:11px;height:11px}
+.ban-tag.trig{color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.28)}
+.ban-tag.banned{color:var(--danger-fg);background:rgba(238,66,61,.12);border:1px solid rgba(238,66,61,.28)}
+.alert-when{font-family:var(--mono);font-size:10.5px;color:var(--fg-4);flex:none;padding-top:3px;white-space:nowrap}
+.alert-act{flex:none;display:flex;align-items:center;gap:6px;padding-top:1px}
+.alert-act button{width:30px;height:30px;border-radius:8px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.alert-act button:hover{background:rgba(0,205,171,.1);color:var(--teal)}
+.alert-act button svg{width:16px;height:16px}
+</style>

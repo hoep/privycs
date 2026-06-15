@@ -1,214 +1,135 @@
 <template>
-  <div class="space-y-6">
+  <div>
     <!-- Header with Filters -->
-    <div class="flex items-center justify-between">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap">
       <div>
-        <h2 class="text-2xl font-bold text-text">
+        <h2 style="font-size:24px;font-weight:700;margin:0;letter-spacing:-.01em;color:var(--fg)">
           {{ selectedDataType === 'bans' ? 'Global Ban Distribution' : 'Global Alerts Distribution' }}
         </h2>
-        <p class="text-sm text-text-secondary mt-1">
+        <p style="font-size:14px;color:var(--fg-3);margin:6px 0 0">
           {{ selectedDataType === 'bans' ? 'Geographic distribution of banned IPs across all agents' : 'Geographic distribution of suspicious IPs across all agents' }}
         </p>
       </div>
-      <div class="flex items-center space-x-2 flex-wrap gap-1.5">
-        <!-- Data Type Filter -->
-        <div class="flex items-center space-x-1 card p-0.5">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <!-- Data Type -->
+        <div class="seg3">
           <button
             v-for="type in dataTypes"
             :key="type.value"
             @click="selectDataType(type.value)"
             :disabled="isLoading"
-            :class="[
-              selectedDataType === type.value
-                ? 'bg-primary-600 text-white font-semibold'
-                : 'text-text hover:bg-surface-tertiary',
-              'px-3 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
-            ]"
-          >
-            {{ type.label }}
-          </button>
+            :class="{ on: selectedDataType === type.value }"
+          >{{ type.label }}</button>
         </div>
 
-        <!-- Time Range Filter -->
-        <div class="flex items-center space-x-1 card p-0.5">
+        <!-- Vectors Toggle -->
+        <label class="geo-vectog">
+          <AppSwitch v-model="showAttackVectors" @update:model-value="createChart" />
+          <span>Vectors</span>
+        </label>
+
+        <!-- Time Range -->
+        <div class="timeseg red">
           <button
             v-for="range in timeRanges"
             :key="range.value"
             @click="selectTimeRange(range.value)"
             :disabled="isLoading"
-            :class="[
-              selectedTimeRange === range.value
-                ? 'bg-error-600 text-white font-semibold'
-                : 'text-text hover:bg-surface-tertiary',
-              'px-2.5 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
-            ]"
-          >
-            {{ range.label }}
-          </button>
-        </div>
-
-        <!-- Vectors Toggle (only for Alerts) -->
-        <div v-if="selectedDataType === 'alerts'" class="flex items-center card px-2.5 py-1.5">
-          <AppSwitch
-            v-model="showAttackVectors"
-            @update:model-value="createChart"
-            label="Vectors"
-          />
-        </div>
-
-        <!-- Attack Vector Time Range (only when enabled) -->
-        <div v-if="selectedDataType === 'alerts' && showAttackVectors" class="flex items-center space-x-1 card p-0.5">
-          <button
-            v-for="range in attackVectorTimeRanges"
-            :key="range.value"
-            @click="selectAttackVectorTimeRange(range.value)"
-            :disabled="isLoading"
-            :class="[
-              attackVectorTimeRange === range.value
-                ? 'bg-primary-600 text-white font-semibold'
-                : 'text-text hover:bg-surface-tertiary',
-              'px-2.5 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
-            ]"
-          >
-            {{ range.label }}
-          </button>
+            :class="{ on: selectedTimeRange === range.value }"
+          >{{ range.label }}</button>
         </div>
       </div>
     </div>
 
-    <!-- Statistics Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-      <!-- Total Bans/Alerts -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                {{ selectedDataType === 'bans' ? 'Total Bans' : 'Total Alerts' }}
-              </p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalBans }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                </svg>
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">In selected time range</p>
+    <!-- KPI Cards -->
+    <div class="dx-kpis">
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">{{ selectedDataType === 'bans' ? 'Total Bans' : 'Total Alerts' }}</span>
+          <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M5 5l14 14"/></svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v tabular-nums">{{ totalBans }}</div>
+        <div class="d">In selected time range</div>
       </div>
-
-      <!-- Countries -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Countries</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalCountries }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">With security events</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Countries</span>
+          <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18"/></svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v tabular-nums">{{ totalCountries }}</div>
+        <div class="d">With security events</div>
       </div>
-
-      <!-- Top Aggressor -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Top Aggressor</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ topCountry.name || '-' }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ShieldExclamationIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">{{ topCountry.count || 0 }} {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Top Aggressor</span>
+          <span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/></svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div v-if="topCountriesList[0]?.code" class="agg-hero-flag"><FlagIcon :country-code="topCountriesList[0].code" size="lg" /></div>
+        <div class="v lg" style="font-size:22px">{{ topCountry.name || '-' }}</div>
+        <div class="d">{{ topCountry.count || 0 }} {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}<template v-if="totalBans > 0"> &middot; {{ Math.round((topCountry.count / totalBans) * 100) }}% of total</template></div>
       </div>
-
-      <!-- Unique IPs -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Unique IPs</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ uniqueIPs }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-                </svg>
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Across all {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Unique IPs</span>
+          <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v tabular-nums">{{ uniqueIPs }}</div>
+        <div class="d">Across all {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</div>
       </div>
     </div>
 
-    <!-- Map Container -->
-    <div class="card p-6">
-      <div v-if="isLoading" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
+    <!-- Map -->
+    <div class="panel" style="margin:0 0 22px">
+      <div v-if="isLoading" class="flex items-center justify-center" style="height:70vh;min-height:500px">
         <div class="text-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-error-600 mx-auto"></div>
-          <p class="mt-4 text-sm text-text-secondary">Loading geographic data...</p>
+          <div class="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-r-transparent" style="border-color:var(--teal);border-right-color:transparent"></div>
+          <p class="mt-4 text-sm" style="color:var(--fg-3)">Loading geographic data...</p>
         </div>
       </div>
-      <div v-else-if="hasError" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
+      <div v-else-if="hasError" class="flex items-center justify-center" style="height:70vh;min-height:500px">
         <div class="text-center">
-          <svg class="mx-auto h-12 w-12 text-text-tertiary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg class="mx-auto h-12 w-12" style="color:var(--fg-4)" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
-          <p class="mt-4 text-sm text-text-secondary">Failed to load geographic data</p>
+          <p class="mt-4 text-sm" style="color:var(--fg-3)">Failed to load geographic data</p>
         </div>
       </div>
-      <div v-else ref="chartRef" class="w-full" style="height: 70vh; min-height: 500px;"></div>
+      <div v-else ref="chartRef" class="geo-map"></div>
     </div>
 
-    <!-- Top Countries List -->
-    <div class="card p-6">
-      <h3 class="text-lg font-semibold text-text mb-4">
-        {{ selectedDataType === 'bans' ? 'Top 10 Countries by Bans' : 'Top 10 Countries by Alerts' }}
-      </h3>
-      <div v-if="topCountriesList.length > 0" class="space-y-2">
-        <div v-for="(country, index) in topCountriesList" :key="country.name" class="flex items-center">
-          <div class="flex items-center space-x-3 flex-1 min-w-0">
-            <span class="text-sm font-medium text-text-secondary w-6 flex-shrink-0">{{ index + 1 }}.</span>
-            <div class="flex-shrink-0">
-              <FlagIcon :country-code="country.code" size="md" />
-            </div>
-            <span class="text-sm font-medium text-text max-w-[120px]" style="line-height: 1.15; display: inline-block;">{{ country.name }}</span>
-          </div>
-          <div class="flex items-center space-x-4 flex-shrink-0">
-            <div class="w-32 bg-surface-tertiary rounded-full h-2">
-              <div
-                class="bg-gradient-to-r from-warning-500 to-error-600 h-2 rounded-full transition-all duration-500"
-                :style="{ width: country.percentage + '%' }"
-              ></div>
-            </div>
-            <span class="text-sm font-semibold text-text w-16 text-right">{{ country.count }}</span>
-          </div>
+    <!-- Top Aggressors by Country -->
+    <div class="panel" style="margin:0">
+      <div class="ph">
+        <div>
+          <h3>Top Aggressors by Country</h3>
+          <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Ranked by {{ selectedDataType === 'bans' ? 'ban' : 'alert' }} count in selected range</div>
         </div>
       </div>
-      <div v-else class="text-center py-8">
-        <p class="text-sm text-text-secondary">No ban data available for the selected time range</p>
+      <div class="pb">
+        <div v-if="topCountriesList.length > 0" class="agg-list">
+          <div v-for="(country, index) in topCountriesList" :key="country.name" class="agg-row" :class="{ top: index === 0 }">
+            <span class="agg-rank">{{ index + 1 }}</span>
+            <span class="agg-flag"><FlagIcon :country-code="country.code" size="md" /></span>
+            <div class="agg-meta">
+              <b>{{ country.name }}</b>
+              <small>{{ country.count }} {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</small>
+            </div>
+            <div class="agg-bar"><i :style="{ width: country.percentage + '%' }"></i></div>
+            <span class="agg-val">{{ country.count }}</span>
+            <span v-if="index === 0" class="agg-pill">Top</span>
+          </div>
+        </div>
+        <div v-else class="text-center py-8">
+          <p class="text-sm" style="color:var(--fg-3)">No data available for the selected time range</p>
+        </div>
       </div>
     </div>
   </div>
@@ -289,7 +210,10 @@ const selectedDataType = ref('bans')
 const selectedTimeRange = ref('1h') // Default: 1 hour
 const geoBanData = ref<GeoBanData[]>([])
 const attackVectors = ref<AttackVector[]>([])
-const showAttackVectors = ref(false) // Default: hidden
+// Geolocated agent positions (the attack targets) — vectors point from each
+// aggressor data point to these.
+const agentLocations = ref<Array<[number, number]>>([])
+const showAttackVectors = ref(true) // Default: visible (aggressor -> agent)
 const attackVectorTimeRange = ref('1d') // Default: 1 day
 
 const dataTypes = [
@@ -408,6 +332,25 @@ const loadBanData = async () => {
       : props.serverId
         ? servers.filter(s => s.id === props.serverId)
         : servers
+
+    // Geolocate the agents themselves (the attack targets) so vectors can
+    // converge on the agent positions derived from each agent's public IP.
+    const agentTargetIps = targetServers
+      .map((s: any) => s.public_ip || s.publicIp || s.public_ipv4 || s.endpoint || s.host)
+      .filter(Boolean)
+    if (agentTargetIps.length > 0) {
+      try {
+        const agentGeoResults = await batchLookupIPs(agentTargetIps)
+        agentLocations.value = agentTargetIps
+          .map((ip: string) => agentGeoResults.get(ip))
+          .filter((g: any) => g && g.longitude != null && g.latitude != null)
+          .map((g: any) => [g.longitude, g.latitude] as [number, number])
+      } catch {
+        agentLocations.value = []
+      }
+    } else {
+      agentLocations.value = []
+    }
 
     // Collect all IPs from all agents with their counts
     const ipCounts = new Map<string, number>()
@@ -688,16 +631,24 @@ const createChart = async () => {
   const maxBans = Math.max(...geoBanData.value.map(d => d.count), 1)
   const minBans = Math.min(...geoBanData.value.map(d => d.count), 0)
 
+  // Attack vectors: animated arrows from each aggressor data point converging
+  // onto the agent position(s) they attack (agent geolocation from agent IP).
+  const fanVectors = agentLocations.value.length > 0
+    ? scatterData.flatMap(p =>
+        agentLocations.value
+          .filter(agent => agent[0] !== p.value[0] || agent[1] !== p.value[1])
+          .map(agent => ({ coords: [[p.value[0], p.value[1]], [agent[0], agent[1]]] }))
+      )
+    : []
+
+  const dark = isDark.value
   const option: echarts.EChartsOption = {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'item',
       formatter: (params: any) => {
-        const label = selectedDataType.value === 'bans' ? 'Bans' : 'Alerts'
-        if (params.seriesType === 'scatter') {
+        if (params.seriesType === 'effectScatter') {
           return `${params.data.name}`
-        } else if (params.seriesType === 'map') {
-          return `${params.name}<br/>Total ${label}: ${params.value || 0}`
         }
         return params.name
       },
@@ -707,46 +658,37 @@ const createChart = async () => {
         color: tooltipColors.value.textColor
       }
     },
-    visualMap: [
-      {
-        // For scatter bubbles
-        show: false,
-        seriesIndex: 0,
-        min: minBans,
-        max: maxBans,
-        dimension: 2,
-        inRange: {
-          symbolSize: [10, 50]
-        }
+    // Warm threat gradient (yellow -> orange -> red) over the point values
+    visualMap: {
+      min: 0,
+      max: maxBans,
+      calculable: true,
+      left: 18,
+      bottom: 24,
+      dimension: 2,
+      seriesIndex: 0,
+      text: ['High', 'Low'],
+      inRange: {
+        color: ['#f5d44a', '#f5942f', '#e0524d']
       },
-      {
-        // For country coloring
-        left: 'left',
-        bottom: '20px',
-        seriesIndex: 1,
-        min: 0,
-        max: Math.max(...Array.from(countryData.values()), 1),
-        text: ['High', 'Low'],
-        calculable: true,
-        inRange: {
-          color: getHeatmapColors() // Theme-aware gradient from warning to error
-        },
-        textStyle: {
-          color: tooltipColors.value.axisLabelColor
-        }
+      textStyle: {
+        color: tooltipColors.value.axisLabelColor,
+        fontSize: 10
       }
-    ],
+    },
+    // Uniform dark base map (no per-country choropleth) — matches the design
     geo: {
       map: 'world',
       roam: true,
-      zoom: 1.5,
+      zoom: 1.2,
       itemStyle: {
-        areaColor: tooltipColors.value.splitLineColor,
-        borderColor: tooltipColors.value.axisLineColor
+        areaColor: dark ? '#1a2730' : '#dde8e6',
+        borderColor: dark ? '#2b3b44' : '#c3d6d2',
+        borderWidth: 0.5
       },
       emphasis: {
         itemStyle: {
-          areaColor: tooltipColors.value.axisLineColor
+          areaColor: dark ? '#22323c' : '#cfe0dc'
         },
         label: {
           show: false
@@ -757,77 +699,43 @@ const createChart = async () => {
       }
     },
     series: [
+      // Glowing, value-coloured points (zlevel 2 = above the vectors)
       {
-        name: 'Regional Bans',
-        type: 'scatter',
-        coordinateSystem: 'geo',
-        data: scatterData,
-        symbolSize: (val: any) => {
-          const count = val[2]
-          const size = 10 + (count / maxBans) * 40
-          return Math.min(Math.max(size, 10), 50)
-        },
-        itemStyle: {
-          color: getErrorColorRGBA(0.8), // Theme error color with transparency
-          shadowBlur: 10,
-          shadowColor: getErrorColorRGBA(0.5)
-        },
-        emphasis: {
-          itemStyle: {
-            color: getErrorColorRGBA(1),
-            shadowBlur: 20,
-            shadowColor: getErrorColorRGBA(0.8)
-          }
-        }
-      },
-      {
-        name: 'Country Bans',
-        type: 'map',
-        geoIndex: 0,
-        data: countryMapData,
-        emphasis: {
-          label: {
-            show: true,
-            color: isDark.value ? '#fff' : '#000'
-          }
-        }
-      },
-      // Attack Vectors (animated curved lines) - only show when enabled
-      ...(showAttackVectors.value && attackVectors.value.length > 0 ? [{
-        name: 'Attack Vectors',
-        type: 'lines',
+        name: 'Regional',
+        type: 'effectScatter',
         coordinateSystem: 'geo',
         zlevel: 2,
+        data: scatterData,
+        symbolSize: (val: any) => Math.max(6, (val[2] / maxBans) * 16 + 6),
+        rippleEffect: { brushType: 'stroke', scale: 2.6 },
+        itemStyle: {
+          shadowBlur: 8,
+          shadowColor: '#e0524d'
+        }
+      },
+      // Attack vectors: animated red arrows fanning from the top aggressor
+      // (zlevel 1 = beneath the glowing points)
+      ...(showAttackVectors.value && fanVectors.length > 0 ? [{
+        name: 'Attack Vectors',
+        type: 'lines' as const,
+        coordinateSystem: 'geo',
+        zlevel: 1,
         effect: {
           show: true,
-          period: 4,
-          trailLength: 0.4,
-          color: chartThemeStore.getSemanticColor('error'),
-          symbolSize: 4,
-          symbol: 'circle',
+          period: 5,
+          trailLength: 0.5,
+          symbol: 'arrow',
+          symbolSize: 5,
+          color: '#ff8a6a',
           loop: true
         },
         lineStyle: {
-          color: chartThemeStore.getSemanticColor('error'),
-          width: 2,
-          opacity: 0.6,
+          color: '#e0524d',
+          width: 1,
+          opacity: 0.5,
           curveness: 0.3
         },
-        emphasis: {
-          lineStyle: {
-            width: 3,
-            opacity: 0.9
-          }
-        },
-        data: attackVectors.value.map(vector => ({
-          coords: [vector.from, vector.to],
-          lineStyle: {
-            color: chartThemeStore.getSemanticColor('error'),
-            width: 2,
-            opacity: 0.6,
-            curveness: 0.3
-          }
-        }))
+        data: fanVectors
       }] : [])
     ]
   }
@@ -948,3 +856,43 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
 })
 </script>
+
+<style scoped>
+/* ===== Geo tab (mock: Security Center) — .dx-kpi/.panel/.ph/.pb are global ===== */
+.seg3{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.seg3 button{font-size:13px;font-weight:600;color:var(--fg-3);background:transparent;border:0;padding:9px 18px;cursor:pointer;transition:.18s}
+.seg3 button:hover:not(:disabled){color:var(--fg)}
+.seg3 button.on{background:var(--teal);color:#04231d}
+.seg3 button:disabled{opacity:.5;cursor:not-allowed}
+.timeseg{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.timeseg button{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg-3);background:transparent;border:0;padding:9px 15px;cursor:pointer;transition:.18s}
+.timeseg button:hover:not(:disabled){color:var(--fg)}
+.timeseg button.on{background:var(--teal);color:#04231d}
+.timeseg.red button.on{background:var(--danger-fg);color:#fff}
+.timeseg button:disabled{opacity:.5;cursor:not-allowed}
+.geo-vectog{display:inline-flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:8px 13px;cursor:pointer}
+:global(body.light) .geo-vectog{background:#fff}
+
+.geo-map{width:100%;height:70vh;min-height:520px}
+.agg-hero-flag{font-size:30px;line-height:1;margin:12px 0 4px}
+
+/* top aggressors list */
+.agg-list{display:flex;flex-direction:column;gap:10px}
+.agg-row{display:flex;align-items:center;gap:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:14px 18px;transition:.25s}
+:global(body.light) .agg-row{background:#fff}
+.agg-row:hover{border-color:var(--line-teal);transform:translateX(2px)}
+.agg-row.top{border-color:rgba(224,82,77,.35);background:linear-gradient(100deg,rgba(224,82,77,.06),transparent 60%)}
+.agg-rank{width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;font-weight:700;color:var(--fg-3);background:var(--surface-3);border:1px solid var(--line)}
+:global(body.light) .agg-rank{background:#eef4f3}
+.agg-row.top .agg-rank{color:#fff;background:var(--danger-fg);border-color:var(--danger-fg)}
+.agg-flag{font-size:22px;flex:none;display:inline-flex}
+.agg-meta{width:150px;flex:none;min-width:0}
+.agg-meta b{font-size:14.5px;font-weight:600;color:var(--fg);display:block}
+.agg-meta small{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.agg-bar{flex:1;height:9px;border-radius:6px;background:var(--surface-3);overflow:hidden}
+:global(body.light) .agg-bar{background:#eef4f3}
+.agg-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#f5b942,#e0524d)}
+.agg-val{font-family:var(--mono);font-size:16px;font-weight:700;color:var(--fg);width:36px;text-align:right;flex:none}
+.agg-pill{font-family:var(--mono);font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#fff;background:var(--danger-fg);border-radius:6px;padding:3px 8px;flex:none}
+@media(max-width:1100px){.agg-meta{width:120px}}
+</style>

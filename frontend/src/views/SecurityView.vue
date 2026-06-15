@@ -8,13 +8,13 @@
           <h1>Security Center</h1>
           <p class="sub">Monitor threats, alerts, and security events across all agents</p>
         </div>
-        <div class="phact" style="align-items:center">
+        <div class="phact sec-head-r">
             <!-- Agent Filter (global, applies to all tabs) -->
             <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-xs font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                <ServerIcon class="h-3.5 w-3.5 text-text-secondary" />
+              <MenuButton class="allagents">
+                <ServerIcon class="h-3.5 w-3.5" style="color:var(--fg-4)" />
                 {{ selectedAgentId ? selectedAgentId : 'All Agents' }}
-                <ChevronDownIcon class="-mr-1 h-3.5 w-3.5 text-text-tertiary" />
+                <ChevronDownIcon class="h-3.5 w-3.5" style="color:var(--fg-4)" />
               </MenuButton>
               <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                 <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
@@ -37,24 +37,25 @@
                 </MenuItems>
               </transition>
             </Menu>
-            <button @click="refreshAll" :disabled="isRefreshing" class="btn btn-outline text-sm">
+            <button @click="refreshAll" :disabled="isRefreshing" class="btn btn-ghost btn-sm">
               <ArrowPathIcon :class="['h-3.5 w-3.5', isRefreshing && 'animate-spin']" />
               Refresh
             </button>
         </div>
       </div>
 
-      <!-- Tabs (Console .tabs) -->
-      <nav class="tabs">
+      <!-- Section tabs (mock .sectabs — icon chip + underline) -->
+      <nav class="sectabs">
         <button
           v-for="tab in securityTabs"
           :key="tab.id"
+          type="button"
           @click="activeTab = tab.id"
-          class="tab"
-          :class="{ active: activeTab === tab.id }"
+          class="sectab"
+          :class="{ on: activeTab === tab.id }"
         >
-          <component :is="tab.icon" class="h-4 w-4" />
-          <span>{{ tab.name }}</span>
+          <span class="si"><component :is="tab.icon" /></span>
+          <span class="sl">{{ tab.name }}</span>
         </button>
       </nav>
     </div>
@@ -69,214 +70,69 @@
         <!-- Metrics Tab -->
         <div v-show="activeTab === 'metrics'">
           <!-- Security Metrics (Aggregated) -->
-          <div class="mb-8">
-            <h3 class="text-sm font-semibold text-text uppercase tracking-wider mb-4">Security Metrics (All Agents)</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              <!-- Active Bans -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-6 h-[150px] flex flex-col justify-between">
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Bans</p>
-                      <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ stats.totalBans || 0 }}</p>
-                    </div>
-                    <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-surface-secondary rounded-lg">
-                        <ExclamationTriangleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
-                      </div>
-                    </div>
-                  </div>
-                  <p class="text-xs text-text-secondary truncate">Across all agents</p>
-                </div>
-                <div class="h-1 bg-error-500"></div>
+          <p class="sectionlabel">Security Metrics (All Agents)</p>
+          <div class="dx-kpis">
+            <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+              <div class="top">
+                <span class="l">Active Bans</span>
+                <span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span>
               </div>
-
-              <!-- Protected Agents -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-6 h-[150px] flex flex-col justify-between">
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Protected Agents</p>
-                      <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.totalAgents }}</p>
-                    </div>
-                    <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-surface-secondary rounded-lg">
-                        <ServerIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                      </div>
-                    </div>
-                  </div>
-                  <p class="text-xs text-text-secondary truncate">Active CrowdSec agents</p>
-                </div>
-                <div class="h-1 bg-success-500"></div>
+              <div class="v tabular-nums" style="color:var(--danger-fg)">{{ stats.totalBans || 0 }}</div>
+              <div class="d">Across all agents</div>
+            </div>
+            <div class="dx-kpi">
+              <div class="top">
+                <span class="l">Protected Agents</span>
+                <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><ServerIcon /></span>
               </div>
-
-              <!-- Total Alerts -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-6 h-[150px] flex flex-col justify-between">
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Alerts</p>
-                      <p class="mt-3 text-4xl font-bold text-warning-600 dark:text-warning-400 tabular-nums leading-tight">{{ stats.recentAlerts }}</p>
-                    </div>
-                    <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-surface-secondary rounded-lg">
-                        <BellIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
-                      </div>
-                    </div>
-                  </div>
-                  <p class="text-xs text-text-secondary truncate">Recent security events</p>
-                </div>
-                <div class="h-1 bg-warning-500"></div>
+              <div class="v tabular-nums" style="color:var(--teal)">{{ stats.totalAgents }}</div>
+              <div class="d">Active CrowdSec agents</div>
+            </div>
+            <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
+              <div class="top">
+                <span class="l">Total Alerts</span>
+                <span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><BellIcon /></span>
               </div>
-
-              <!-- Blocked IPs -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-6 h-[150px] flex flex-col justify-between">
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Blocked IPs</p>
-                      <p class="mt-3 text-4xl font-bold text-info-600 dark:text-info-400 tabular-nums leading-tight">{{ formatNumber(stats.blockedIPs) }}</p>
-                    </div>
-                    <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-surface-secondary rounded-lg">
-                        <ShieldCheckIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
-                      </div>
-                    </div>
-                  </div>
-                  <p class="text-xs text-text-secondary truncate">IPv4 + IPv6 combined</p>
-                </div>
-                <div class="h-1 bg-info-500"></div>
+              <div class="v tabular-nums" style="color:var(--warn-fg)">{{ stats.recentAlerts }}</div>
+              <div class="d">Recent security events</div>
+            </div>
+            <div class="dx-kpi">
+              <div class="top">
+                <span class="l">Blocked IPs</span>
+                <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><ShieldCheckIcon /></span>
               </div>
+              <div class="v tabular-nums" style="color:var(--teal)">{{ formatNumber(stats.blockedIPs) }}</div>
+              <div class="d">IPv4 + IPv6 combined</div>
             </div>
           </div>
 
-          <!-- Blocklist Details (Aggregated) -->
-          <div class="mb-8">
-            <h3 class="text-sm font-semibold text-text uppercase tracking-wider mb-4">Blocklist Details</h3>
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <!-- IPv4 Blocklist -->
-              <div class="card rounded-xl shadow-sm overflow-hidden">
-                <div class="bg-surface-secondary px-6 py-4 border-b border-border">
-                  <div class="flex items-center space-x-3">
-                    <div class="p-2 bg-surface-tertiary rounded-lg">
-                      <svg class="h-6 w-6 text-info-600 dark:text-info-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <h4 class="text-lg font-bold text-text">IPv4 Blocklist</h4>
-                      <p class="text-sm text-text-secondary">Internet Protocol version 4</p>
-                    </div>
-                  </div>
-                </div>
-                <div class="p-8">
-                  <div class="text-center">
-                    <p class="text-6xl font-extrabold text-info-600 dark:text-info-400">{{ formatNumber(stats.ipv4Count) }}</p>
-                    <p class="mt-3 text-sm font-medium text-text-secondary uppercase tracking-wide">Blocked IPv4 Addresses</p>
-                    <div class="mt-6 pt-6 border-t border-border">
-                      <div class="flex items-center justify-center space-x-2 text-sm text-text-secondary">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-secondary text-text-secondary font-medium">
-                          {{ ((stats.ipv4Count / (stats.ipv4Count + stats.ipv6Count || 1)) * 100).toFixed(1) }}% of total
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+          <!-- Protection Overview (donut + breakdown, from live block/ban counts) -->
+          <p class="sectionlabel">Protection Overview</p>
+          <div class="prot-grid">
+            <div class="prot-card">
+              <div class="pch"><h3>Blocked &amp; Banned IPs</h3><span class="tag">{{ formatNumber(protectionOverview.total) }} total</span></div>
+              <div class="donut-wrap">
+                <div class="donut" :style="{ background: protectionOverview.donut }"></div>
+                <div class="donut-center"><b>{{ formatNumber(protectionOverview.total) }}</b><span>Blocked IPs</span></div>
               </div>
-
-              <!-- IPv6 Blocklist -->
-              <div class="card rounded-xl shadow-sm overflow-hidden">
-                <div class="bg-surface-secondary px-6 py-4 border-b border-border">
-                  <div class="flex items-center space-x-3">
-                    <div class="p-2 bg-surface-tertiary rounded-lg">
-                      <svg class="h-6 w-6 text-info-600 dark:text-info-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <h4 class="text-lg font-bold text-text">IPv6 Blocklist</h4>
-                      <p class="text-sm text-text-secondary">Internet Protocol version 6</p>
-                    </div>
-                  </div>
-                </div>
-                <div class="p-8">
-                  <div class="text-center">
-                    <p class="text-6xl font-extrabold text-info-600 dark:text-info-400">{{ formatNumber(stats.ipv6Count) }}</p>
-                    <p class="mt-3 text-sm font-medium text-text-secondary uppercase tracking-wide">Blocked IPv6 Addresses</p>
-                    <div class="mt-6 pt-6 border-t border-border">
-                      <div class="flex items-center justify-center space-x-2 text-sm text-text-secondary">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-secondary text-text-secondary font-medium">
-                          {{ ((stats.ipv6Count / (stats.ipv4Count + stats.ipv6Count || 1)) * 100).toFixed(1) }}% of total
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+              <div class="prot-split">
+                <span class="seg b4">IPv4 block</span>
+                <span class="seg b6">IPv6 block</span>
+                <span class="seg x4">IPv4 ban</span>
+                <span class="seg x6">IPv6 ban</span>
               </div>
             </div>
-          </div>
-
-          <!-- Banlist Details (Active Bans) -->
-          <div class="mb-8">
-            <h3 class="text-sm font-semibold text-text uppercase tracking-wider mb-4">Banlist Details</h3>
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <!-- IPv4 Banlist -->
-              <div class="card rounded-xl shadow-sm overflow-hidden">
-                <div class="bg-surface-secondary px-6 py-4 border-b border-border">
-                  <div class="flex items-center space-x-3">
-                    <div class="p-2 bg-surface-tertiary rounded-lg">
-                      <svg class="h-6 w-6 text-error-600 dark:text-error-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                      </svg>
-                    </div>
-                    <div>
-                      <h4 class="text-lg font-bold text-text">IPv4 Banlist</h4>
-                      <p class="text-sm text-text-secondary">Active IPv4 bans</p>
-                    </div>
+            <div class="prot-card">
+              <div class="pch"><h3>Blocklist &amp; Banlist Breakdown</h3><span class="tag">live</span></div>
+              <div class="prot-rows">
+                <div class="prow" v-for="row in protectionOverview.rows" :key="row.label">
+                  <div class="prow-h">
+                    <span class="pdot" :style="{ background: row.color }"></span>
+                    <b>{{ row.label }}</b>
+                    <span class="pv" :style="{ color: row.color }">{{ formatNumber(row.value) }}</span>
+                    <span class="pp">{{ row.pct.toFixed(1) }}%</span>
                   </div>
-                </div>
-                <div class="p-8">
-                  <div class="text-center">
-                    <p class="text-6xl font-extrabold text-error-600 dark:text-error-400">{{ formatNumber(stats.ipv4BanCount) }}</p>
-                    <p class="mt-3 text-sm font-medium text-text-secondary uppercase tracking-wide">Banned IPv4 Addresses</p>
-                    <div class="mt-6 pt-6 border-t border-border">
-                      <div class="flex items-center justify-center space-x-2 text-sm text-text-secondary">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-secondary text-text-secondary font-medium">
-                          {{ ((stats.ipv4BanCount / (stats.ipv4BanCount + stats.ipv6BanCount || 1)) * 100).toFixed(1) }}% of total bans
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- IPv6 Banlist -->
-              <div class="card rounded-xl shadow-sm overflow-hidden">
-                <div class="bg-surface-secondary px-6 py-4 border-b border-border">
-                  <div class="flex items-center space-x-3">
-                    <div class="p-2 bg-surface-tertiary rounded-lg">
-                      <svg class="h-6 w-6 text-error-600 dark:text-error-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                      </svg>
-                    </div>
-                    <div>
-                      <h4 class="text-lg font-bold text-text">IPv6 Banlist</h4>
-                      <p class="text-sm text-text-secondary">Active IPv6 bans</p>
-                    </div>
-                  </div>
-                </div>
-                <div class="p-8">
-                  <div class="text-center">
-                    <p class="text-6xl font-extrabold text-error-600 dark:text-error-400">{{ formatNumber(stats.ipv6BanCount) }}</p>
-                    <p class="mt-3 text-sm font-medium text-text-secondary uppercase tracking-wide">Banned IPv6 Addresses</p>
-                    <div class="mt-6 pt-6 border-t border-border">
-                      <div class="flex items-center justify-center space-x-2 text-sm text-text-secondary">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-secondary text-text-secondary font-medium">
-                          {{ ((stats.ipv6BanCount / (stats.ipv4BanCount + stats.ipv6BanCount || 1)) * 100).toFixed(1) }}% of total bans
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                  <div class="prow-bar"><i :style="{ width: row.pct + '%', background: row.color, color: row.color }"></i></div>
                 </div>
               </div>
             </div>
@@ -286,535 +142,228 @@
 
         <!-- Bans Tab -->
         <div v-show="activeTab === 'bans'">
-          <!-- Active Decisions (Manual Bans Only) -->
-          <div class="mb-8">
-            <div class="card">
-              <div class="p-6 border-b border-border">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <h3 class="text-lg font-semibold text-text">Active Decisions (Manual Bans)</h3>
-                    <p class="mt-1 text-sm text-text-secondary">Manually blocked IPs across all agents</p>
-                  </div>
-                  <div class="flex items-center space-x-4">
-                    <!-- Pagination Controls -->
-                    <div v-if="manualBansTotalPages > 1" class="flex items-center space-x-2">
-                      <button
-                        @click="manualBansPage = Math.max(1, manualBansPage - 1)"
-                        :disabled="manualBansPage === 1"
-                        class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <ChevronLeftIcon class="h-5 w-5" />
-                      </button>
-                      <span class="text-sm text-text-secondary">
-                        Page {{ manualBansPage }} of {{ manualBansTotalPages }}
-                      </span>
-                      <button
-                        @click="manualBansPage = Math.min(manualBansTotalPages, manualBansPage + 1)"
-                        :disabled="manualBansPage === manualBansTotalPages"
-                        class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <ChevronRightIcon class="h-5 w-5" />
-                      </button>
-                    </div>
-
-                    <div class="flex items-center space-x-3">
-                      <button
-                        @click="openAddBanModal"
-                        class="inline-flex items-center px-4 py-2 bg-error-600 hover:bg-error-700 text-white text-sm font-medium rounded-lg transition-colors"
-                      >
-                        <PlusIcon class="h-5 w-5 mr-2" />
-                        Add Manual Ban
-                      </button>
-                      <button
-                        @click="refreshAll"
-                        :disabled="isRefreshing"
-                        class="inline-flex items-center px-4 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
-                      >
-                        <ArrowPathIcon :class="['h-5 w-5 mr-2', isRefreshing && 'animate-spin']" />
-                        Refresh
-                      </button>
-                    </div>
-                  </div>
-                </div>
+          <!-- Active Decisions (Manual Bans) -->
+          <div class="panel" style="margin:0 0 22px">
+            <div class="ph">
+              <div>
+                <h3>Active Decisions (Manual Bans)</h3>
+                <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Manually blocked IPs across all agents</div>
               </div>
-
-              <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-border">
-                  <thead class="bg-surface-secondary">
-                    <tr>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortManualBansBy('agent_id')" class="group inline-flex">
-                          Agent
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="manualBansSortColumn === 'agent_id' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'agent_id' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortManualBansBy('ip_address')" class="group inline-flex">
-                          IP Address
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="manualBansSortColumn === 'ip_address' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'ip_address' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortManualBansBy('scenario')" class="group inline-flex">
-                          Scenario
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="manualBansSortColumn === 'scenario' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'scenario' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortManualBansBy('origin')" class="group inline-flex">
-                          Origin
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="manualBansSortColumn === 'origin' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'origin' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortManualBansBy('expires_at')" class="group inline-flex">
-                          Expires
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="manualBansSortColumn === 'expires_at' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'expires_at' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody class="bg-surface divide-y divide-border">
-                    <tr v-if="sortedManualBans.length === 0">
-                      <td colspan="7" class="px-6 py-12 text-center">
-                        <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-                        <p class="mt-2 text-sm text-text-secondary">No manual bans</p>
-                        <p class="text-xs text-text-tertiary">All manual ban decisions will appear here</p>
-                      </td>
-                    </tr>
-                    <tr v-for="decision in paginatedManualBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-surface-hover">
-                      <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="flex items-center">
-                          <div class="flex-shrink-0 h-8 w-8 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center">
-                            <ServerIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                          </div>
-                          <div class="ml-3">
-                            <div class="text-sm font-medium text-text">{{ decision.agent_id }}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="flex items-center space-x-2">
-                          <span
-                            v-if="geolocationAvailable && getGeoData(decision.ip_address)"
-                            class="cursor-pointer"
-                            @mouseenter="showTooltip($event, decision.ip_address)"
-                            @mouseleave="hideTooltip()"
-                          >
-                            <FlagIcon
-                              :country-code="getGeoData(decision.ip_address)?.country_code"
-                              :show-tooltip="false"
-                              size="lg"
-                            />
-                          </span>
-                          <ThreatIntelPopover :ip="decision.ip_address" />
-                        </div>
-                      </td>
-                      <td class="px-6 py-4">
-                        <div class="text-sm text-text">
-                          {{ decision.origin === 'manual' ? 'Manual ban' : (decision.scenario || 'Manual Ban') }}
-                        </div>
-                      </td>
-                      <td class="px-6 py-4 whitespace-nowrap">
-                        <span :class="getOriginClass(decision.origin)" class="px-2 py-1 text-xs font-medium rounded-full">
-                          {{ decision.origin }}
-                        </span>
-                      </td>
-                      <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
-                        {{ formatExpiry(decision.expires_at) }}
-                      </td>
-                      <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <AppTooltip text="Delete ban">
-                        <button
-                          @click="deleteManualBan(decision)"
-                          class="inline-flex items-center px-3 py-1.5 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-                         
+              <div class="flex items-center gap-3">
+                <div v-if="manualBansTotalPages > 1" class="pager">
+                  <button @click="manualBansPage = Math.max(1, manualBansPage - 1)" :disabled="manualBansPage === 1"><ChevronLeftIcon /></button>
+                  <span class="pinfo">Page {{ manualBansPage }} of {{ manualBansTotalPages }}</span>
+                  <button @click="manualBansPage = Math.min(manualBansTotalPages, manualBansPage + 1)" :disabled="manualBansPage === manualBansTotalPages"><ChevronRightIcon /></button>
+                </div>
+                <button @click="openAddBanModal" class="btn btn-sm" style="background:var(--danger-fg);color:#fff">
+                  <PlusIcon class="h-4 w-4" /> Add Manual Ban
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th><button class="th-sort" @click="sortManualBansBy('agent_id')">Agent<ChevronDownIcon v-if="manualBansSortColumn === 'agent_id' && manualBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBansSortColumn === 'agent_id' && manualBansSortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="sortManualBansBy('ip_address')">IP Address<ChevronDownIcon v-if="manualBansSortColumn === 'ip_address' && manualBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBansSortColumn === 'ip_address' && manualBansSortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="sortManualBansBy('scenario')">Scenario<ChevronDownIcon v-if="manualBansSortColumn === 'scenario' && manualBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBansSortColumn === 'scenario' && manualBansSortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="sortManualBansBy('origin')">Origin<ChevronDownIcon v-if="manualBansSortColumn === 'origin' && manualBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBansSortColumn === 'origin' && manualBansSortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="sortManualBansBy('expires_at')">Expires<ChevronDownIcon v-if="manualBansSortColumn === 'expires_at' && manualBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBansSortColumn === 'expires_at' && manualBansSortOrder === 'asc'" /></button></th>
+                    <th style="text-align:right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-if="sortedManualBans.length === 0">
+                    <td colspan="6" style="text-align:center;padding:48px 18px">
+                      <ShieldCheckIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
+                      <p class="mt-2 text-sm" style="color:var(--fg-3)">No manual bans</p>
+                      <p class="text-xs" style="color:var(--fg-4)">All manual ban decisions will appear here</p>
+                    </td>
+                  </tr>
+                  <tr v-for="decision in paginatedManualBans" :key="decision.id + '-' + decision.agent_id">
+                    <td>
+                      <span class="agentcell"><span class="ai"><ServerIcon /></span>{{ decision.agent_id }}</span>
+                    </td>
+                    <td>
+                      <span class="flagip">
+                        <span
+                          v-if="geolocationAvailable && getGeoData(decision.ip_address)"
+                          class="cursor-pointer"
+                          @mouseenter="showTooltip($event, decision.ip_address)"
+                          @mouseleave="hideTooltip()"
                         >
-                          <TrashIcon class="h-4 w-4 mr-1.5" />
-                          Delete
-                        </button>
-                        </AppTooltip>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <div v-if="sortedManualBans.length > 0" class="px-6 py-4 border-t border-border">
-                <div class="flex items-center justify-between">
-                  <span class="text-sm text-text-secondary">
-                    Showing {{ ((manualBansPage - 1) * manualBansPerPage) + 1 }} to {{ Math.min(manualBansPage * manualBansPerPage, sortedManualBans.length) }} of {{ sortedManualBans.length }} manual ban(s)
-                  </span>
-                </div>
-              </div>
+                          <FlagIcon :country-code="getGeoData(decision.ip_address)?.country_code" :show-tooltip="false" size="lg" />
+                        </span>
+                        <ThreatIntelPopover :ip="decision.ip_address" />
+                      </span>
+                    </td>
+                    <td><div class="mono-cell scenario-cell" :title="decision.origin === 'manual' ? 'Manual ban' : (decision.scenario || 'Manual Ban')">{{ decision.origin === 'manual' ? 'Manual ban' : (decision.scenario || 'Manual Ban') }}</div></td>
+                    <td><span class="origin" :class="decision.origin === 'manual' ? 'manual' : 'crowdsec'">{{ decision.origin }}</span></td>
+                    <td class="exp-cell">{{ formatExpiry(decision.expires_at) }}</td>
+                    <td style="text-align:right">
+                      <AppTooltip text="Delete ban">
+                        <button class="del-btn" @click="deleteManualBan(decision)"><TrashIcon /> Delete</button>
+                      </AppTooltip>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-if="sortedManualBans.length > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+              <span class="mono" style="font-size:11px;color:var(--fg-4)">
+                Showing {{ ((manualBansPage - 1) * manualBansPerPage) + 1 }} to {{ Math.min(manualBansPage * manualBansPerPage, sortedManualBans.length) }} of {{ sortedManualBans.length }} manual ban(s)
+              </span>
             </div>
           </div>
 
           <!-- Active Decisions (CrowdSec Automatic Bans) -->
-          <div class="mb-8">
-            <div class="card">
-              <div class="p-6 border-b border-border">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <h3 class="text-lg font-semibold text-text">Active Decisions (CrowdSec)</h3>
-                    <p class="mt-1 text-sm text-text-secondary">Automatically blocked IPs by CrowdSec across all agents</p>
-                  </div>
-                  <!-- Pagination Controls -->
-                  <div v-if="crowdsecBansTotalPages > 1" class="flex items-center space-x-2">
-                    <button
-                      @click="crowdsecBansPage = Math.max(1, crowdsecBansPage - 1)"
-                      :disabled="crowdsecBansPage === 1"
-                      class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <ChevronLeftIcon class="h-5 w-5" />
-                    </button>
-                    <span class="text-sm text-text-secondary">
-                      Page {{ crowdsecBansPage }} of {{ crowdsecBansTotalPages }}
-                    </span>
-                    <button
-                      @click="crowdsecBansPage = Math.min(crowdsecBansTotalPages, crowdsecBansPage + 1)"
-                      :disabled="crowdsecBansPage === crowdsecBansTotalPages"
-                      class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <ChevronRightIcon class="h-5 w-5" />
-                    </button>
-                  </div>
-                </div>
+          <div class="panel" style="margin:0">
+            <div class="ph">
+              <div>
+                <h3>Active Decisions (CrowdSec)</h3>
+                <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Automatically blocked IPs by CrowdSec across all agents</div>
               </div>
-
-              <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-border">
-                  <thead class="bg-surface-secondary">
-                    <tr>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortCrowdsecBansBy('agent_id')" class="group inline-flex">
-                          Agent
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'agent_id' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'agent_id' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortCrowdsecBansBy('ip_address')" class="group inline-flex">
-                          IP Address
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'ip_address' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'ip_address' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortCrowdsecBansBy('scenario')" class="group inline-flex">
-                          Scenario
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'scenario' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'scenario' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        Threat Category
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortCrowdsecBansBy('origin')" class="group inline-flex">
-                          Origin
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'origin' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'origin' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortCrowdsecBansBy('expires_at')" class="group inline-flex">
-                          Expires
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'expires_at' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'expires_at' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody class="bg-surface divide-y divide-border">
-                    <tr v-if="sortedCrowdsecBans.length === 0">
-                      <td colspan="7" class="px-6 py-12 text-center">
-                        <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-                        <p class="mt-2 text-sm font-medium text-text">CrowdSec Automatic Bans</p>
-                        <p class="text-xs text-text-secondary mt-2">
-                          To view CrowdSec automatic bans, navigate to:<br/>
-                          <strong>Servers → [Select Agent] → Security → CrowdSec</strong>
-                        </p>
-                        <p class="text-xs text-text-tertiary mt-2">
-                          Note: Database currently tracks only manual bans. View agent-specific page for CrowdSec decisions.
-                        </p>
-                      </td>
-                    </tr>
-                    <tr v-for="decision in paginatedCrowdsecBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-surface-hover">
-                      <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="flex items-center">
-                          <div class="flex-shrink-0 h-8 w-8 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center">
-                            <ServerIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                          </div>
-                          <div class="ml-3">
-                            <div class="text-sm font-medium text-text">{{ decision.agent_id }}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="flex items-center space-x-2">
-                          <span
-                            v-if="geolocationAvailable && getGeoData(decision.ip_address)"
-                            class="cursor-pointer"
-                            @mouseenter="showTooltip($event, decision.ip_address)"
-                            @mouseleave="hideTooltip()"
-                          >
-                            <FlagIcon
-                              :country-code="getGeoData(decision.ip_address)?.country_code"
-                              :show-tooltip="false"
-                              size="lg"
-                            />
-                          </span>
-                          <ThreatIntelPopover :ip="decision.ip_address" />
-                        </div>
-                      </td>
-                      <td class="px-6 py-4">
-                        <div class="text-sm text-text">{{ decision.scenario || 'N/A' }}</div>
-                      </td>
-                      <td class="px-6 py-4 whitespace-nowrap">
-                        <ThreatCategoryBadge
-                          v-if="decision.threat_category_name"
-                          :domain="decision.threat_domain"
-                          :category-id="decision.threat_category_id"
-                          :category-name="decision.threat_category_name"
-                          :subcategory-id="decision.threat_subcategory_id"
-                          :subcategory-name="decision.threat_subcategory_name"
-                          :severity="decision.threat_severity"
-                        />
-                        <span v-else class="text-xs text-text-tertiary">Not classified</span>
-                      </td>
-                      <td class="px-6 py-4 whitespace-nowrap">
-                        <span :class="getOriginClass(decision.origin)" class="px-2 py-1 text-xs font-medium rounded-full">
-                          {{ decision.origin }}
+              <div v-if="crowdsecBansTotalPages > 1" class="pager">
+                <button @click="crowdsecBansPage = Math.max(1, crowdsecBansPage - 1)" :disabled="crowdsecBansPage === 1"><ChevronLeftIcon /></button>
+                <span class="pinfo">Page {{ crowdsecBansPage }} of {{ crowdsecBansTotalPages }}</span>
+                <button @click="crowdsecBansPage = Math.min(crowdsecBansTotalPages, crowdsecBansPage + 1)" :disabled="crowdsecBansPage === crowdsecBansTotalPages"><ChevronRightIcon /></button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th><button class="th-sort" @click="sortCrowdsecBansBy('agent_id')">Agent<ChevronDownIcon v-if="crowdsecBansSortColumn === 'agent_id' && crowdsecBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'agent_id' && crowdsecBansSortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="sortCrowdsecBansBy('ip_address')">IP Address<ChevronDownIcon v-if="crowdsecBansSortColumn === 'ip_address' && crowdsecBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'ip_address' && crowdsecBansSortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="sortCrowdsecBansBy('scenario')">Scenario<ChevronDownIcon v-if="crowdsecBansSortColumn === 'scenario' && crowdsecBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'scenario' && crowdsecBansSortOrder === 'asc'" /></button></th>
+                    <th>Threat Category</th>
+                    <th><button class="th-sort" @click="sortCrowdsecBansBy('origin')">Origin<ChevronDownIcon v-if="crowdsecBansSortColumn === 'origin' && crowdsecBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'origin' && crowdsecBansSortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="sortCrowdsecBansBy('expires_at')">Expires<ChevronDownIcon v-if="crowdsecBansSortColumn === 'expires_at' && crowdsecBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'expires_at' && crowdsecBansSortOrder === 'asc'" /></button></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-if="sortedCrowdsecBans.length === 0">
+                    <td colspan="6" style="text-align:center;padding:48px 18px">
+                      <ShieldCheckIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
+                      <p class="mt-2 text-sm font-medium" style="color:var(--fg)">CrowdSec Automatic Bans</p>
+                      <p class="text-xs mt-2" style="color:var(--fg-3)">
+                        To view CrowdSec automatic bans, navigate to:<br/>
+                        <strong>Servers &rarr; [Select Agent] &rarr; Security &rarr; CrowdSec</strong>
+                      </p>
+                      <p class="text-xs mt-2" style="color:var(--fg-4)">
+                        Note: Database currently tracks only manual bans. View agent-specific page for CrowdSec decisions.
+                      </p>
+                    </td>
+                  </tr>
+                  <tr v-for="decision in paginatedCrowdsecBans" :key="decision.id + '-' + decision.agent_id">
+                    <td>
+                      <span class="agentcell"><span class="ai"><ServerIcon /></span>{{ decision.agent_id }}</span>
+                    </td>
+                    <td>
+                      <span class="flagip">
+                        <span
+                          v-if="geolocationAvailable && getGeoData(decision.ip_address)"
+                          class="cursor-pointer"
+                          @mouseenter="showTooltip($event, decision.ip_address)"
+                          @mouseleave="hideTooltip()"
+                        >
+                          <FlagIcon :country-code="getGeoData(decision.ip_address)?.country_code" :show-tooltip="false" size="lg" />
                         </span>
-                      </td>
-                      <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
-                        {{ formatExpiry(decision.expires_at) }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <div v-if="sortedCrowdsecBans.length > 0" class="px-6 py-4 border-t border-border">
-                <div class="flex items-center justify-between">
-                  <span class="text-sm text-text-secondary">
-                    Showing {{ ((crowdsecBansPage - 1) * crowdsecBansPerPage) + 1 }} to {{ Math.min(crowdsecBansPage * crowdsecBansPerPage, sortedCrowdsecBans.length) }} of {{ sortedCrowdsecBans.length }} automatic ban(s)
-                  </span>
-                </div>
-              </div>
+                        <ThreatIntelPopover :ip="decision.ip_address" />
+                      </span>
+                    </td>
+                    <td><div class="mono-cell scenario-cell" :title="decision.scenario || 'N/A'">{{ decision.scenario || 'N/A' }}</div></td>
+                    <td>
+                      <ThreatCategoryBadge
+                        v-if="decision.threat_category_name"
+                        :domain="decision.threat_domain"
+                        :category-id="decision.threat_category_id"
+                        :category-name="decision.threat_category_name"
+                        :subcategory-id="decision.threat_subcategory_id"
+                        :subcategory-name="decision.threat_subcategory_name"
+                        :severity="decision.threat_severity"
+                      />
+                      <span v-else class="text-xs" style="color:var(--fg-4)">Not classified</span>
+                    </td>
+                    <td><span class="origin" :class="decision.origin === 'manual' ? 'manual' : 'crowdsec'">{{ decision.origin }}</span></td>
+                    <td class="exp-cell">{{ formatExpiry(decision.expires_at) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-if="sortedCrowdsecBans.length > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+              <span class="mono" style="font-size:11px;color:var(--fg-4)">
+                Showing {{ ((crowdsecBansPage - 1) * crowdsecBansPerPage) + 1 }} to {{ Math.min(crowdsecBansPage * crowdsecBansPerPage, sortedCrowdsecBans.length) }} of {{ sortedCrowdsecBans.length }} automatic ban(s)
+              </span>
             </div>
           </div>
         </div>
 
         <!-- Intrusion Tab -->
         <div v-show="activeTab === 'intrusion'">
-          <!-- Alert Statistics Grid -->
-          <div class="mb-8">
-            <!-- Header with Filters -->
-            <div class="mb-4 flex items-center justify-between">
-              <h3 class="text-sm font-semibold text-text uppercase tracking-wider">
-                Alert Statistics ({{ selectedTimeRangeIntrusion === '1h' ? 'Last 1 Hour' : selectedTimeRangeIntrusion === '1d' ? 'Last 24 Hours' : selectedTimeRangeIntrusion === '1W' ? 'Last 7 Days' : selectedTimeRangeIntrusion === '1M' ? 'Last 30 Days' : 'Last Year' }})
-              </h3>
-
-              <!-- Filters: Severity + Time Range -->
-              <div class="flex items-center space-x-2">
-                <!-- Severity Filter -->
-                <div class="flex items-center space-x-1 bg-surface border border-border rounded-lg p-0.5">
-                  <button
-                    v-for="severity in ['critical', 'high', 'medium', 'low']"
-                    :key="severity"
-                    @click="toggleSeverity(severity)"
-                    :class="[
-                      selectedSeverities.includes(severity)
-                        ? getSeverityButtonActiveClass(severity)
-                        : 'text-text hover:bg-surface-tertiary',
-                      'inline-flex items-center px-2.5 py-1.5 text-xs rounded-md font-medium transition-all'
-                    ]"
-                  >
-                    <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', selectedSeverities.includes(severity) ? getSeverityDotClass(severity) : 'bg-text-tertiary']"></span>
-                    {{ severity.charAt(0).toUpperCase() + severity.slice(1) }}
-                  </button>
-                </div>
-
-                <!-- Time Range Filter -->
-                <div class="flex items-center space-x-1 bg-surface border border-border rounded-lg p-0.5">
-                  <button
-                    v-for="range in timeRanges"
-                    :key="range.value"
-                    @click="selectedTimeRangeIntrusion = range.value"
-                    :class="[
-                      selectedTimeRangeIntrusion === range.value
-                        ? 'bg-primary-600 text-white font-semibold'
-                        : 'text-text hover:bg-surface-tertiary',
-                      'px-2.5 py-1.5 text-xs rounded-md transition-all'
-                    ]"
-                  >
-                    {{ range.label }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              <!-- Critical Alerts -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-6 h-[150px] flex flex-col justify-between">
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Critical</p>
-                      <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums">
-                        {{ computedSuricataStats.alerts_critical }}
-                      </p>
-                    </div>
-                    <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-surface-secondary rounded-lg">
-                        <ExclamationTriangleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
-                      </div>
-                    </div>
-                  </div>
-                  <p class="text-xs text-text-secondary truncate">Highest severity threats</p>
-                </div>
-                <div class="h-1 bg-error-500"></div>
-              </div>
-
-              <!-- High Severity Alerts -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-6 h-[150px] flex flex-col justify-between">
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">High</p>
-                      <p class="mt-3 text-4xl font-bold text-warning-600 dark:text-warning-400 tabular-nums leading-tight">
-                        {{ computedSuricataStats.alerts_high }}
-                      </p>
-                    </div>
-                    <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-surface-secondary rounded-lg">
-                        <ExclamationTriangleIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
-                      </div>
-                    </div>
-                  </div>
-                  <p class="text-xs text-text-secondary truncate">High priority threats</p>
-                </div>
-                <div class="h-1 bg-warning-500"></div>
-              </div>
-
-              <!-- Medium Severity Alerts -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-6 h-[150px] flex flex-col justify-between">
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Medium</p>
-                      <p class="mt-3 text-4xl font-bold text-info-600 dark:text-info-400 tabular-nums leading-tight">
-                        {{ computedSuricataStats.alerts_medium }}
-                      </p>
-                    </div>
-                    <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-surface-secondary rounded-lg">
-                        <BellIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
-                      </div>
-                    </div>
-                  </div>
-                  <p class="text-xs text-text-secondary truncate">Moderate threats</p>
-                </div>
-                <div class="h-1 bg-info-500"></div>
-              </div>
-
-              <!-- Low Severity Alerts -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-6 h-[150px] flex flex-col justify-between">
-                  <div class="flex items-start justify-between">
-                    <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Low</p>
-                      <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                        {{ computedSuricataStats.alerts_low }}
-                      </p>
-                    </div>
-                    <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-surface-secondary rounded-lg">
-                        <BellIcon class="h-7 w-7 text-text-secondary" />
-                      </div>
-                    </div>
-                  </div>
-                  <p class="text-xs text-text-secondary truncate">Low priority events</p>
-                </div>
-                <div class="h-1 bg-surface-tertiary"></div>
+          <!-- Header: severity legend (clickable filter) + time range -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap">
+            <p class="sectionlabel" style="margin:0">
+              Alert Statistics ({{ selectedTimeRangeIntrusion === '1h' ? 'Last 1 Hour' : selectedTimeRangeIntrusion === '1d' ? 'Last 24 Hours' : selectedTimeRangeIntrusion === '1W' ? 'Last 7 Days' : selectedTimeRangeIntrusion === '1M' ? 'Last 30 Days' : 'Last Year' }})
+            </p>
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+              <span class="sev-legend">
+                <i
+                  v-for="sev in ['critical', 'high', 'medium', 'low']"
+                  :key="sev"
+                  :class="[sev === 'critical' ? 'crit' : sev === 'medium' ? 'med' : sev, { off: !selectedSeverities.includes(sev) }]"
+                  @click="toggleSeverity(sev)"
+                >{{ sev.charAt(0).toUpperCase() + sev.slice(1) }}</i>
+              </span>
+              <div class="timeseg">
+                <button
+                  v-for="range in timeRanges"
+                  :key="range.value"
+                  :class="{ on: selectedTimeRangeIntrusion === range.value }"
+                  @click="selectedTimeRangeIntrusion = range.value"
+                >{{ range.label }}</button>
               </div>
             </div>
           </div>
 
-          <!-- Recent Alerts Stream -->
-          <div v-if="filteredSuricataAlerts.length > 0" class="bg-surface shadow-sm rounded-xl border border-border">
-            <div class="px-6 py-4 border-b border-border">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h4 class="text-lg font-semibold text-text">Recent Alerts</h4>
-                  <p class="text-sm text-text-secondary mt-0.5">
-                    Showing {{ displaySuricataAlerts.length }} of {{ filteredSuricataAlerts.length }} intrusion detection alerts
-                  </p>
-                </div>
-                <!-- Pagination Controls -->
-                <div v-if="totalPages > 1" class="flex items-center space-x-2">
-                  <button
-                    @click="currentPage = Math.max(1, currentPage - 1)"
-                    :disabled="currentPage === 1"
-                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronLeftIcon class="h-5 w-5" />
-                  </button>
-                  <span class="text-sm text-text-secondary">
-                    Page {{ currentPage }} of {{ totalPages }}
-                  </span>
-                  <button
-                    @click="currentPage = Math.min(totalPages, currentPage + 1)"
-                    :disabled="currentPage === totalPages"
-                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronRightIcon class="h-5 w-5" />
-                  </button>
-                </div>
+          <!-- Severity KPIs -->
+          <div class="dx-kpis">
+            <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+              <div class="top"><span class="l">Critical</span><span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span></div>
+              <div class="v tabular-nums" style="color:var(--danger-fg)">{{ computedSuricataStats.alerts_critical }}</div>
+              <div class="d">Highest severity threats</div>
+            </div>
+            <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
+              <div class="top"><span class="l">High</span><span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><ExclamationTriangleIcon /></span></div>
+              <div class="v tabular-nums" style="color:var(--warn-fg)">{{ computedSuricataStats.alerts_high }}</div>
+              <div class="d">High priority threats</div>
+            </div>
+            <div class="dx-kpi">
+              <div class="top"><span class="l">Medium</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><BellIcon /></span></div>
+              <div class="v tabular-nums">{{ computedSuricataStats.alerts_medium }}</div>
+              <div class="d">Moderate threats</div>
+            </div>
+            <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)">
+              <div class="top"><span class="l">Low</span><span class="mk" style="background:rgba(120,130,140,.14);color:var(--fg-3)"><BellIcon /></span></div>
+              <div class="v tabular-nums">{{ computedSuricataStats.alerts_low }}</div>
+              <div class="d">Low priority events</div>
+            </div>
+          </div>
+
+          <!-- Recent Alerts -->
+          <div v-if="filteredSuricataAlerts.length > 0" class="panel" style="margin:0">
+            <div class="ph">
+              <div>
+                <h3>Recent Alerts</h3>
+                <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Showing {{ displaySuricataAlerts.length }} of {{ filteredSuricataAlerts.length }} intrusion detection alerts</div>
+              </div>
+              <div v-if="totalPages > 1" class="pager">
+                <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage === 1"><ChevronLeftIcon /></button>
+                <span class="pinfo">Page {{ currentPage }} of {{ totalPages }}</span>
+                <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages"><ChevronRightIcon /></button>
               </div>
             </div>
-            <!-- Alert Cards with Pagination -->
-            <div v-scroll-hint class="divide-y divide-border max-h-[600px] overflow-y-auto">
+            <div v-scroll-hint class="divide-y divide-border" style="max-height:600px;overflow-y:auto">
               <SuricataAlertCard
                 v-for="alert in displaySuricataAlerts"
                 :key="alert.alert_id || alert.timestamp"
@@ -828,585 +377,144 @@
                 @ban="handleBanFromAlert"
               />
             </div>
-
-            <!-- Pagination Footer -->
-            <div v-if="filteredSuricataAlerts.length > 0" class="px-6 py-4 border-t border-border">
-              <div class="flex items-center justify-between">
-                <span class="text-sm text-text-secondary">
-                  Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, totalAlerts) }} of {{ totalAlerts }} alert(s)
-                </span>
-                <!-- Pagination Controls -->
-                <div v-if="totalPages > 1" class="flex items-center space-x-2">
-                  <button
-                    @click="currentPage = Math.max(1, currentPage - 1)"
-                    :disabled="currentPage === 1"
-                    class="px-3 py-1.5 text-sm bg-surface border border-border rounded-lg text-text hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
-                    Previous
-                  </button>
-                  <span class="text-sm text-text-secondary">
-                    Page {{ currentPage }} of {{ totalPages }}
-                  </span>
-                  <button
-                    @click="currentPage = Math.min(totalPages, currentPage + 1)"
-                    :disabled="currentPage === totalPages"
-                    class="px-3 py-1.5 text-sm bg-surface border border-border rounded-lg text-text hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
+            <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+              <span class="mono" style="font-size:11px;color:var(--fg-4)">
+                Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, totalAlerts) }} of {{ totalAlerts }} alert(s)
+              </span>
             </div>
           </div>
 
           <!-- Empty State -->
-          <div v-else class="bg-surface shadow-sm rounded-xl border border-border p-12">
-            <div class="text-center">
-              <ShieldExclamationIcon class="mx-auto h-16 w-16 text-text-tertiary" />
-              <h3 class="mt-4 text-lg font-medium text-text">No Alerts Detected</h3>
-              <p class="mt-2 text-sm text-text-secondary">
-                Suricata is monitoring your network. Alerts will appear here when threats are detected.
-              </p>
+          <div v-else class="panel" style="margin:0">
+            <div class="px-4 py-12 text-center">
+              <ShieldExclamationIcon class="mx-auto h-16 w-16" style="color:var(--fg-4)" />
+              <h3 class="mt-4 text-lg font-medium" style="color:var(--fg)">No Alerts Detected</h3>
+              <p class="mt-2 text-sm" style="color:var(--fg-3)">Suricata is monitoring your network. Alerts will appear here when threats are detected.</p>
             </div>
           </div>
         </div>
 
         <!-- Analytics Tab -->
         <div v-show="activeTab === 'analytics'">
-          <!-- Section Header with Filters -->
-          <div class="mb-6">
-            <div class="flex items-center justify-between">
-              <div>
-                <h2 class="text-2xl font-bold text-text">
-                  Security Analytics
-                </h2>
-                <p class="text-sm text-text-secondary mt-1">
-                  Historical security events and metrics across all agents
-                </p>
+          <!-- Header: source toggle + time range -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap">
+            <div>
+              <h2 style="font-size:24px;font-weight:700;margin:0;letter-spacing:-.01em;color:var(--fg)">Security Analytics</h2>
+              <p style="font-size:14px;color:var(--fg-3);margin:6px 0 0">Historical security events and metrics across all agents</p>
+            </div>
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+              <div class="seg3">
+                <button :class="{ on: selectedDataSource === 'consolidated' }" @click="selectedDataSource = 'consolidated'">Consolidated</button>
+                <button :class="{ on: selectedDataSource === 'crowdsec' }" @click="selectedDataSource = 'crowdsec'">CrowdSec</button>
+                <button :class="{ on: selectedDataSource === 'suricata' }" @click="selectedDataSource = 'suricata'">Suricata</button>
               </div>
+              <div class="timeseg red">
+                <button v-for="range in timeRanges" :key="range.value" :class="{ on: selectedTimeRange === range.value }" @click="selectTimeRange(range.value)">{{ range.label }}</button>
+              </div>
+            </div>
+          </div>
 
-              <!-- Filter Boxes - Data Source and Time Range side by side -->
-              <div class="flex items-center space-x-3">
-                <!-- Data Source Filter -->
-                <div class="flex items-center space-x-1 bg-surface border border-border rounded-lg p-0.5">
-                  <button
-                    @click="selectedDataSource = 'consolidated'"
-                    :class="[
-                      selectedDataSource === 'consolidated'
-                        ? 'bg-primary-600 text-white font-semibold'
-                        : 'text-text hover:bg-surface-tertiary',
-                      'px-3 py-1.5 text-xs rounded-md transition-all'
-                    ]"
-                  >
-                    Consolidated
-                  </button>
-                  <button
-                    @click="selectedDataSource = 'crowdsec'"
-                    :class="[
-                      selectedDataSource === 'crowdsec'
-                        ? 'bg-primary-600 text-white font-semibold'
-                        : 'text-text hover:bg-surface-tertiary',
-                      'px-3 py-1.5 text-xs rounded-md transition-all'
-                    ]"
-                  >
-                    CrowdSec
-                  </button>
-                  <button
-                    @click="selectedDataSource = 'suricata'"
-                    :class="[
-                      selectedDataSource === 'suricata'
-                        ? 'bg-primary-600 text-white font-semibold'
-                        : 'text-text hover:bg-surface-tertiary',
-                      'px-3 py-1.5 text-xs rounded-md transition-all'
-                    ]"
-                  >
-                    Suricata
-                  </button>
-                </div>
-
-                <!-- Time Range Filter -->
-                <div class="flex items-center space-x-1 bg-surface border border-border rounded-lg p-0.5">
-                  <button
-                    v-for="range in timeRanges"
-                    :key="range.value"
-                    @click="selectTimeRange(range.value)"
-                    :class="[
-                      selectedTimeRange === range.value
-                        ? 'bg-error-600 text-white font-semibold'
-                        : 'text-text hover:bg-surface-tertiary',
-                      'px-2.5 py-1.5 text-xs rounded-md transition-all'
-                    ]"
-                  >
-                    {{ range.label }}
-                  </button>
+          <!-- Consolidated (CrowdSec + Suricata) -->
+          <div v-if="selectedDataSource === 'consolidated' && consolidatedData.length > 0">
+            <div class="an-banner"><b>Consolidated Security Metrics</b><p>Combined data from CrowdSec and Suricata across all agents</p></div>
+            <div class="chart-card">
+              <div class="ch"><h3>Total Bans Over Time (CrowdSec + Suricata)</h3></div>
+              <div class="cap3">
+                <div class="cap cur"><div class="cl">Current</div><div class="cv">{{ currentBans }}</div></div>
+                <div class="cap avg"><div class="cl">Average</div><div class="cv">{{ averageBans }}</div></div>
+                <div class="cap peak"><div class="cl">Peak</div><div class="cv">{{ peakBans }}</div></div>
+              </div>
+              <div style="padding:6px 18px 16px">
+                <CrowdSecHistoryChart :historyData="consolidatedData" :timeRange="selectedTimeRange" metricField="active_bans" chartHeight="380px" :isDark="isDark" title="Total Bans" :color="chartColors.totalBans" />
+              </div>
+            </div>
+            <div class="mini-grid">
+              <div class="mini-card" v-for="cat in securityCategories" :key="cat.field">
+                <h4>{{ cat.title }}</h4>
+                <div style="padding:0 10px 10px">
+                  <CrowdSecHistoryChart :historyData="consolidatedData" :timeRange="selectedTimeRange" :metricField="cat.field" chartHeight="200px" :isDark="isDark" :title="cat.title" :color="chartColors[cat.colorKey]" />
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Consolidated Charts (CrowdSec + Suricata combined) -->
-          <div v-if="selectedDataSource === 'consolidated' && consolidatedData.length > 0" class="space-y-6 w-full">
-            <div class="bg-surface-secondary rounded-lg p-4 mb-4">
-              <h3 class="text-lg font-semibold text-primary-900 dark:text-primary-100">Consolidated Security Metrics</h3>
-              <p class="text-sm text-primary-700 dark:text-primary-300">Combined data from CrowdSec and Suricata across all agents</p>
+          <!-- CrowdSec -->
+          <div v-if="selectedDataSource === 'crowdsec' && historyData.length > 0">
+            <div class="an-banner"><b>CrowdSec Security Metrics</b><p>Ban decisions and attack patterns from CrowdSec across all agents</p></div>
+            <div class="chart-card">
+              <div class="ch"><h3>CrowdSec: Active Bans Over Time</h3></div>
+              <div class="cap3">
+                <div class="cap cur"><div class="cl">Current</div><div class="cv">{{ currentBans }}</div></div>
+                <div class="cap avg"><div class="cl">Average</div><div class="cv">{{ averageBans }}</div></div>
+                <div class="cap peak"><div class="cl">Peak</div><div class="cv">{{ peakBans }}</div></div>
+              </div>
+              <div style="padding:6px 18px 16px">
+                <CrowdSecHistoryChart :historyData="historyData" :timeRange="selectedTimeRange" metricField="active_bans" chartHeight="380px" :isDark="isDark" title="Active Bans" :color="chartColors.activeBans" />
+              </div>
             </div>
-
-            <!-- Total Bans Chart - Full Width -->
-            <div class="card p-6">
-              <div class="flex items-start justify-between mb-4">
-                <h4 class="text-lg font-semibold text-text">Total Bans Over Time (CrowdSec + Suricata)</h4>
-              </div>
-
-              <!-- Mini Stats Row -->
-              <div class="flex gap-4 mb-6">
-                <div class="flex-1 bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Current</p>
-                  <p class="text-2xl font-bold text-secondary-700 dark:text-secondary-300">{{ currentBans }}</p>
-                </div>
-                <div class="flex-1 bg-error-50 dark:bg-error-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-error-600 dark:text-error-400 font-medium">Average</p>
-                  <p class="text-2xl font-bold text-error-700 dark:text-error-300">{{ averageBans }}</p>
-                </div>
-                <div class="flex-1 bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Peak</p>
-                  <p class="text-2xl font-bold text-secondary-700 dark:text-secondary-300">{{ peakBans }}</p>
-                </div>
-              </div>
-
-              <CrowdSecHistoryChart
-                :historyData="consolidatedData"
-                :timeRange="selectedTimeRange"
-                metricField="active_bans"
-                chartHeight="400px"
-                :isDark="isDark"
-                title="Total Bans"
-                :color="chartColors.totalBans"
-              />
-            </div>
-
-            <!-- 6 Domain Charts (2x3 grid - 3 columns) -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              <!-- RECONNAISSANCE -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Reconnaissance</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="consolidatedData"
-                    :timeRange="selectedTimeRange"
-                    metricField="reconnaissance"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Reconnaissance"
-                    :color="chartColors.reconnaissance"
-                  />
-                </div>
-              </div>
-
-              <!-- UNAUTHORIZED ACCESS -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Unauthorized Access</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="consolidatedData"
-                    :timeRange="selectedTimeRange"
-                    metricField="unauthorized_access"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Unauthorized Access"
-                    :color="chartColors.unauthorizedAccess"
-                  />
-                </div>
-              </div>
-
-              <!-- EXECUTION & EXPLOITATION -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Execution & Exploitation</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="consolidatedData"
-                    :timeRange="selectedTimeRange"
-                    metricField="execution_exploitation"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Execution & Exploitation"
-                    :color="chartColors.executionExploitation"
-                  />
-                </div>
-              </div>
-
-              <!-- COMMAND & CONTROL -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Command & Control</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="consolidatedData"
-                    :timeRange="selectedTimeRange"
-                    metricField="command_control"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Command & Control"
-                    :color="chartColors.commandControl"
-                  />
-                </div>
-              </div>
-
-              <!-- EXFILTRATION & IMPACT -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Exfiltration & Impact</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="consolidatedData"
-                    :timeRange="selectedTimeRange"
-                    metricField="exfiltration_impact"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Exfiltration & Impact"
-                    :color="chartColors.exfiltrationImpact"
-                  />
-                </div>
-              </div>
-
-              <!-- POLICY & REPUTATION -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Policy & Reputation</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="consolidatedData"
-                    :timeRange="selectedTimeRange"
-                    metricField="policy_reputation"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Policy & Reputation"
-                    :color="chartColors.policyReputation"
-                  />
+            <div class="mini-grid">
+              <div class="mini-card" v-for="cat in securityCategories" :key="cat.field">
+                <h4>{{ cat.title }}</h4>
+                <div style="padding:0 10px 10px">
+                  <CrowdSecHistoryChart :historyData="historyData" :timeRange="selectedTimeRange" :metricField="cat.field" chartHeight="200px" :isDark="isDark" :title="cat.title" :color="chartColors[cat.colorKey]" />
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- CrowdSec Charts (show when crowdsec selected) -->
-          <div v-if="selectedDataSource === 'crowdsec' && historyData.length > 0" class="space-y-6 w-full">
-            <div class="bg-surface-secondary rounded-lg p-4 mb-4">
-              <h3 class="text-lg font-semibold text-info-900 dark:text-info-100">CrowdSec Security Metrics</h3>
-              <p class="text-sm text-primary-700 dark:text-primary-300">Ban decisions and attack patterns from CrowdSec across all agents</p>
-            </div>
-
-            <!-- Active Bans Chart - Full Width Card -->
-            <div class="card p-6">
-              <div class="flex items-start justify-between mb-4">
-                <h4 class="text-lg font-semibold text-text">CrowdSec: Active Bans Over Time</h4>
+          <!-- Suricata -->
+          <div v-if="selectedDataSource === 'suricata' && historyData.length > 0">
+            <div class="an-banner"><b>Suricata Auto-Ban Metrics</b><p>Auto-ban decisions triggered by Suricata IDS/IPS alerts across all agents</p></div>
+            <div class="chart-card">
+              <div class="ch"><h3>Suricata: Active Auto-Bans Over Time</h3></div>
+              <div class="cap3">
+                <div class="cap cur"><div class="cl">Current</div><div class="cv">{{ currentBans }}</div></div>
+                <div class="cap avg"><div class="cl">Average</div><div class="cv">{{ averageBans }}</div></div>
+                <div class="cap peak"><div class="cl">Peak</div><div class="cv">{{ peakBans }}</div></div>
               </div>
-
-              <!-- Mini Stats Row -->
-              <div class="flex gap-4 mb-6">
-                <div class="flex-1 bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Current</p>
-                  <p class="text-2xl font-bold text-secondary-700 dark:text-secondary-300">{{ currentBans }}</p>
-                </div>
-                <div class="flex-1 bg-error-50 dark:bg-error-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-error-600 dark:text-error-400 font-medium">Average</p>
-                  <p class="text-2xl font-bold text-error-700 dark:text-error-300">{{ averageBans }}</p>
-                </div>
-                <div class="flex-1 bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Peak</p>
-                  <p class="text-2xl font-bold text-secondary-700 dark:text-secondary-300">{{ peakBans }}</p>
-                </div>
-              </div>
-
-              <CrowdSecHistoryChart
-                :historyData="historyData"
-                :timeRange="selectedTimeRange"
-                metricField="active_bans"
-                chartHeight="400px"
-                :isDark="isDark"
-                title="Active Bans"
-                :color="chartColors.activeBans"
-              />
-            </div>
-
-            <!-- 6 Domain Charts (2x3 grid - 3 columns) -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              <!-- RECONNAISSANCE -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Reconnaissance</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="reconnaissance"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Reconnaissance"
-                    :color="chartColors.reconnaissance"
-                  />
-                </div>
-              </div>
-
-              <!-- UNAUTHORIZED ACCESS -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Unauthorized Access</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="unauthorized_access"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Unauthorized Access"
-                    :color="chartColors.unauthorizedAccess"
-                  />
-                </div>
-              </div>
-
-              <!-- EXECUTION & EXPLOITATION -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Execution & Exploitation</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="execution_exploitation"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Execution & Exploitation"
-                    :color="chartColors.executionExploitation"
-                  />
-                </div>
-              </div>
-
-              <!-- COMMAND & CONTROL -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Command & Control</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="command_control"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Command & Control"
-                    :color="chartColors.commandControl"
-                  />
-                </div>
-              </div>
-
-              <!-- EXFILTRATION & IMPACT -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Exfiltration & Impact</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="exfiltration_impact"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Exfiltration & Impact"
-                    :color="chartColors.exfiltrationImpact"
-                  />
-                </div>
-              </div>
-
-              <!-- POLICY & REPUTATION -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Policy & Reputation</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="policy_reputation"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Policy & Reputation"
-                    :color="chartColors.policyReputation"
-                  />
-                </div>
+              <div style="padding:6px 18px 16px">
+                <CrowdSecHistoryChart :historyData="historyData" :timeRange="selectedTimeRange" metricField="active_bans" chartHeight="380px" :isDark="isDark" title="Active Bans" :color="chartColors.suricataBans" />
               </div>
             </div>
-          </div>
-
-          <!-- Suricata Charts (show when suricata selected) - Shows BANS with origin='suricata' -->
-          <div v-if="selectedDataSource === 'suricata' && historyData.length > 0" class="space-y-6 w-full">
-            <div class="bg-surface-secondary rounded-lg p-4 mb-4">
-              <h3 class="text-lg font-semibold text-warning-900 dark:text-warning-100">Suricata Auto-Ban Metrics</h3>
-              <p class="text-sm text-warning-700 dark:text-warning-300">Auto-ban decisions triggered by Suricata IDS/IPS alerts across all agents</p>
-            </div>
-
-            <!-- Active Bans Chart - Full Width Card -->
-            <div class="card p-6">
-              <div class="flex items-start justify-between mb-4">
-                <h4 class="text-lg font-semibold text-text">Suricata: Active Auto-Bans Over Time</h4>
-              </div>
-
-              <!-- Mini Stats Row -->
-              <div class="flex gap-4 mb-6">
-                <div class="flex-1 bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Current</p>
-                  <p class="text-2xl font-bold text-warning-700 dark:text-warning-300">{{ currentBans }}</p>
-                </div>
-                <div class="flex-1 bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Average</p>
-                  <p class="text-2xl font-bold text-primary-700 dark:text-primary-300">{{ averageBans }}</p>
-                </div>
-                <div class="flex-1 bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Peak</p>
-                  <p class="text-2xl font-bold text-warning-700 dark:text-warning-300">{{ peakBans }}</p>
-                </div>
-              </div>
-
-              <CrowdSecHistoryChart
-                :historyData="historyData"
-                :timeRange="selectedTimeRange"
-                metricField="active_bans"
-                chartHeight="400px"
-                :isDark="isDark"
-                title="Active Bans"
-                :color="chartColors.suricataBans"
-              />
-            </div>
-
-            <!-- 6 Domain Charts (2x3 grid - 3 columns) -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              <!-- RECONNAISSANCE -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Reconnaissance</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="reconnaissance"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Reconnaissance"
-                    :color="chartColors.reconnaissance"
-                  />
-                </div>
-              </div>
-
-              <!-- UNAUTHORIZED ACCESS -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Unauthorized Access</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="unauthorized_access"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Unauthorized Access"
-                    :color="chartColors.unauthorizedAccess"
-                  />
-                </div>
-              </div>
-
-              <!-- EXECUTION & EXPLOITATION -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Execution & Exploitation</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="execution_exploitation"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Execution & Exploitation"
-                    :color="chartColors.executionExploitation"
-                  />
-                </div>
-              </div>
-
-              <!-- COMMAND & CONTROL -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Command & Control</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="command_control"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Command & Control"
-                    :color="chartColors.commandControl"
-                  />
-                </div>
-              </div>
-
-              <!-- EXFILTRATION & IMPACT -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Exfiltration & Impact</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="exfiltration_impact"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Exfiltration & Impact"
-                    :color="chartColors.exfiltrationImpact"
-                  />
-                </div>
-              </div>
-
-              <!-- POLICY & REPUTATION -->
-              <div class="card p-6">
-                <h5 class="text-base font-semibold text-text mb-4">Policy & Reputation</h5>
-                <div class="w-full">
-                  <CrowdSecHistoryChart
-                    :historyData="historyData"
-                    :timeRange="selectedTimeRange"
-                    metricField="policy_reputation"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Policy & Reputation"
-                    :color="chartColors.policyReputation"
-                  />
+            <div class="mini-grid">
+              <div class="mini-card" v-for="cat in securityCategories" :key="cat.field">
+                <h4>{{ cat.title }}</h4>
+                <div style="padding:0 10px 10px">
+                  <CrowdSecHistoryChart :historyData="historyData" :timeRange="selectedTimeRange" :metricField="cat.field" chartHeight="200px" :isDark="isDark" :title="cat.title" :color="chartColors[cat.colorKey]" />
                 </div>
               </div>
             </div>
           </div>
 
           <!-- Empty State -->
-          <div v-if="(selectedDataSource === 'crowdsec' && historyData.length === 0) || (selectedDataSource === 'suricata' && historyData.length === 0) || (selectedDataSource === 'consolidated' && historyData.length === 0)" class="card p-12 text-center">
-            <svg class="mx-auto h-16 w-16 text-text-tertiary" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-            </svg>
-            <p class="mt-4 text-text-secondary">No historical data available</p>
-            <p class="text-sm text-text-tertiary">
-              Data will appear once {{ selectedDataSource === 'crowdsec' ? 'CrowdSec' : selectedDataSource === 'suricata' ? 'Suricata' : 'security systems' }} start collecting metrics
-            </p>
+          <div v-if="(selectedDataSource === 'crowdsec' && historyData.length === 0) || (selectedDataSource === 'suricata' && historyData.length === 0) || (selectedDataSource === 'consolidated' && consolidatedData.length === 0)" class="panel" style="margin:0">
+            <div class="px-4 py-12 text-center">
+              <ChartBarIcon class="mx-auto h-16 w-16" style="color:var(--fg-4)" />
+              <p class="mt-4 text-sm" style="color:var(--fg-3)">No historical data available</p>
+              <p class="text-xs mt-1" style="color:var(--fg-4)">Data will appear once {{ selectedDataSource === 'crowdsec' ? 'CrowdSec' : selectedDataSource === 'suricata' ? 'Suricata' : 'security systems' }} start collecting metrics</p>
+            </div>
           </div>
 
           <!-- Ban Domain Distribution -->
-          <div class="mt-8">
-            <div class="card p-8">
-              <div class="mb-6">
-                <h2 class="text-2xl font-bold text-text">
-                  Ban Domain Distribution
-                </h2>
-                <p class="text-sm text-text-secondary mt-1">
-                  Ban classification by domain across {{ selectedDataSource === 'consolidated' ? 'all sources' : selectedDataSource === 'crowdsec' ? 'CrowdSec' : 'Suricata' }} in selected time range ({{ selectedTimeRange }})
-                </p>
+          <div class="panel" style="margin:22px 0 0">
+            <div class="ph">
+              <div>
+                <h3>Ban Domain Distribution</h3>
+                <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Ban classification by domain across {{ selectedDataSource === 'consolidated' ? 'all sources' : selectedDataSource === 'crowdsec' ? 'CrowdSec' : 'Suricata' }} in selected time range ({{ selectedTimeRange }})</div>
               </div>
-
-              <div v-if="topScenarios.length > 0" class="space-y-4">
-                <div v-for="scenario in topScenarios" :key="scenario.name" class="flex items-center">
-                  <div class="flex-1">
-                    <div class="flex items-center justify-between mb-2">
-                      <span class="text-sm font-medium text-text">{{ scenario.name }}</span>
-                      <span class="text-sm text-text-secondary">{{ scenario.count }} bans</span>
-                    </div>
-                    <div class="w-full bg-surface-tertiary rounded-full h-2">
-                      <div class="bg-gradient-to-r from-error-500 to-error-500 h-2 rounded-full transition-all duration-500"
-                           :style="{ width: scenario.percentage + '%' }"></div>
-                    </div>
+            </div>
+            <div class="pb">
+              <div v-if="topScenarios.length > 0" class="dombars">
+                <div class="dombar" v-for="scenario in topScenarios" :key="scenario.name">
+                  <div class="dt">
+                    <span class="dn">{{ scenario.name }}</span>
+                    <span class="dc">{{ scenario.count }} bans <b>{{ scenario.percentage }}%</b></span>
                   </div>
-                  <div class="ml-4 flex-shrink-0">
-                    <span class="text-sm font-medium text-text">{{ scenario.percentage }}%</span>
-                  </div>
+                  <div class="db"><i :style="{ width: scenario.percentage + '%', background: 'linear-gradient(90deg,#f5b942,#e0524d)' }"></i></div>
                 </div>
               </div>
-
               <div v-else class="text-center py-12">
-                <p class="text-text-secondary">No bans detected in selected time range</p>
+                <p style="color:var(--fg-3)">No bans detected in selected time range</p>
               </div>
             </div>
           </div>
@@ -1415,144 +523,54 @@
         <!-- Audit Tab -->
         <div v-show="activeTab === 'audit'">
           <!-- Audit Header -->
-          <div class="mb-8">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-lg font-semibold text-text">Security Audit</h3>
-                <p class="mt-1 text-sm text-text-secondary">Comprehensive security posture assessment</p>
-              </div>
-              <div class="flex items-center space-x-3">
-                <span v-if="auditData.lastRun" class="text-xs text-text-secondary">
-                  Last audit: {{ formatAuditTime(auditData.lastRun) }}
-                </span>
-                <button
-                  @click="runSecurityAudit"
-                  :disabled="auditRunning"
-                  class="inline-flex items-center gap-x-2 rounded-lg bg-error-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  <ArrowPathIcon :class="['h-4 w-4', auditRunning && 'animate-spin']" />
-                  {{ auditRunning ? 'Running...' : 'Run Audit' }}
-                </button>
-              </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap">
+            <div>
+              <h2 style="font-size:22px;font-weight:700;margin:0;letter-spacing:-.01em;color:var(--fg)">Security Audit</h2>
+              <p style="font-size:13.5px;color:var(--fg-3);margin:6px 0 0">Comprehensive security posture assessment</p>
+            </div>
+            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+              <span v-if="auditData.lastRun" style="font-family:var(--mono);font-size:12px;color:var(--fg-4)">Last audit: {{ formatAuditTime(auditData.lastRun) }}</span>
+              <button @click="runSecurityAudit" :disabled="auditRunning" class="btn btn-sm" style="background:var(--danger-fg);color:#fff">
+                <ArrowPathIcon :class="['h-4 w-4', auditRunning && 'animate-spin']" />
+                {{ auditRunning ? 'Running...' : 'Run Audit' }}
+              </button>
             </div>
           </div>
 
-          <!-- Overall Score Card -->
-          <div class="mb-8">
-            <div class="relative overflow-hidden bg-surface rounded-2xl shadow-sm border border-border">
-              <div class="p-8">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center space-x-8">
-                    <!-- Score Ring -->
-                    <div class="relative">
-                      <svg class="w-32 h-32 transform -rotate-90">
-                        <circle
-                          cx="64"
-                          cy="64"
-                          r="56"
-                          stroke="currentColor"
-                          stroke-width="12"
-                          fill="none"
-                          class="text-text-tertiary"
-                        />
-                        <circle
-                          cx="64"
-                          cy="64"
-                          r="56"
-                          stroke="currentColor"
-                          stroke-width="12"
-                          fill="none"
-                          :stroke-dasharray="351.86"
-                          :stroke-dashoffset="351.86 - (351.86 * auditData.overallScore / 100)"
-                          stroke-linecap="round"
-                          :class="getScoreColorClass(auditData.overallScore)"
-                        />
-                      </svg>
-                      <div class="absolute inset-0 flex flex-col items-center justify-center">
-                        <span class="text-3xl font-bold text-text">{{ auditData.overallScore }}</span>
-                        <span class="text-xs text-text-secondary">/ 100</span>
-                      </div>
-                    </div>
-                    <!-- Score Details -->
-                    <div>
-                      <div class="flex items-center space-x-2">
-                        <span :class="['text-2xl font-bold', getScoreTextClass(auditData.overallScore)]">
-                          {{ getScoreLabel(auditData.overallScore) }}
-                        </span>
-                        <component
-                          :is="getScoreIcon(auditData.overallScore)"
-                          :class="['h-6 w-6', getScoreTextClass(auditData.overallScore)]"
-                        />
-                      </div>
-                      <p class="mt-1 text-sm text-text-secondary">
-                        Overall security posture based on {{ auditData.checksPerformed || 0 }} checks
-                      </p>
-                      <div class="mt-3 flex items-center space-x-4 text-xs">
-                        <span class="flex items-center text-primary-600 dark:text-primary-400">
-                          <CheckCircleIcon class="h-4 w-4 mr-1" />
-                          {{ auditData.passed || 0 }} passed
-                        </span>
-                        <span class="flex items-center text-primary-600 dark:text-primary-400">
-                          <ExclamationCircleIcon class="h-4 w-4 mr-1" />
-                          {{ auditData.warnings || 0 }} warnings
-                        </span>
-                        <span class="flex items-center text-primary-600 dark:text-primary-400">
-                          <XMarkIcon class="h-4 w-4 mr-1" />
-                          {{ auditData.failed || 0 }} failed
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <!-- Quick Stats -->
-                  <div class="hidden lg:grid grid-cols-2 gap-4">
-                    <div class="text-center p-4 bg-surface-tertiary rounded-xl">
-                      <p class="text-2xl font-bold text-text">{{ stats.totalBans || 0 }}</p>
-                      <p class="text-xs text-text-secondary">Active Bans</p>
-                    </div>
-                    <div class="text-center p-4 bg-surface-tertiary rounded-xl">
-                      <p class="text-2xl font-bold text-text">{{ stats.totalAgents || 0 }}</p>
-                      <p class="text-xs text-text-secondary">Protected Agents</p>
-                    </div>
-                  </div>
-                </div>
+          <!-- Overall Score -->
+          <div class="audit-hero">
+            <div class="audit-ring">
+              <svg viewBox="0 0 120 120">
+                <circle class="rt" cx="60" cy="60" r="50" />
+                <circle class="rp" cx="60" cy="60" r="50" stroke-dasharray="314" :stroke-dashoffset="314 - (314 * (auditData.overallScore || 0) / 100)" />
+              </svg>
+              <div class="rc"><b>{{ auditData.overallScore }}</b><span>/ 100</span></div>
+            </div>
+            <div class="audit-mid">
+              <div class="at">{{ getScoreLabel(auditData.overallScore) }} <component :is="getScoreIcon(auditData.overallScore)" /></div>
+              <div class="ad">Overall security posture based on {{ auditData.checksPerformed || 0 }} checks</div>
+              <div class="audit-checks">
+                <i class="p"><CheckCircleIcon /> {{ auditData.passed || 0 }} passed</i>
+                <i class="w"><ExclamationCircleIcon /> {{ auditData.warnings || 0 }} warnings</i>
+                <i class="f"><XMarkIcon /> {{ auditData.failed || 0 }} failed</i>
               </div>
-              <div :class="['h-1.5 bg-gradient-to-r', getScoreGradientClass(auditData.overallScore)]"></div>
+            </div>
+            <div class="audit-stats">
+              <div class="as"><b>{{ stats.totalBans || 0 }}</b><span>Active Bans</span></div>
+              <div class="as"><b>{{ stats.totalAgents || 0 }}</b><span>Protected Agents</span></div>
             </div>
           </div>
 
-          <!-- Category Scores Grid -->
-          <div class="mb-8">
-            <h4 class="text-sm font-semibold text-text uppercase tracking-wider mb-4">Category Scores</h4>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <!-- Category Scores -->
+          <p class="sectionlabel">Category Scores</p>
+          <div class="cat4">
               <!-- Detection Score with Popover Details -->
               <Popover class="relative">
-                <PopoverButton class="w-full text-left focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface rounded-xl">
-                  <div class="relative overflow-hidden card hover:shadow-md transition-shadow cursor-pointer">
-                    <div class="p-5">
-                      <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center space-x-2">
-                          <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                            <ExclamationTriangleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                          </div>
-                          <span class="text-sm font-medium text-text">Detection</span>
-                        </div>
-                        <span :class="['text-lg font-bold', getScoreTextClass(auditData.categories?.detection || 0)]">
-                          {{ auditData.categories?.detection || 0 }}
-                        </span>
-                      </div>
-                      <div class="w-full bg-surface-tertiary rounded-full h-2">
-                        <div
-                          :class="['h-2 rounded-full transition-all duration-500', getScoreBarClass(auditData.categories?.detection || 0)]"
-                          :style="{ width: (auditData.categories?.detection || 0) + '%' }"
-                        ></div>
-                      </div>
-                      <div class="mt-2 flex items-center justify-between">
-                        <p class="text-xs text-text-secondary">Click for details</p>
-                        <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
-                      </div>
-                    </div>
-                    <div :class="['h-1 bg-gradient-to-r', getScoreGradientClass(auditData.categories?.detection || 0)]"></div>
-                  </div>
+                <PopoverButton class="catcard" style="width:100%;text-align:left;cursor:pointer;display:block;focus:outline-none">
+                  <div class="cth"><span class="cti"><ExclamationTriangleIcon /></span><span class="ctv">{{ auditData.categories?.detection || 0 }}</span></div>
+                  <div class="ctn">Detection</div>
+                  <div class="ctbar"><i :style="{ width: (auditData.categories?.detection || 0) + '%' }"></i></div>
+                  <div class="ctd">Click for details &#8964;</div>
                 </PopoverButton>
 
                 <transition
@@ -1663,206 +681,75 @@
               </Popover>
 
               <!-- Prevention Score -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-5">
-                  <div class="flex items-center justify-between mb-3">
-                    <div class="flex items-center space-x-2">
-                      <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <ShieldCheckIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                      </div>
-                      <span class="text-sm font-medium text-text">Prevention</span>
-                    </div>
-                    <span :class="['text-lg font-bold', getScoreTextClass(auditData.categories?.prevention || 0)]">
-                      {{ auditData.categories?.prevention || 0 }}
-                    </span>
-                  </div>
-                  <div class="w-full bg-surface-tertiary rounded-full h-2">
-                    <div
-                      :class="['h-2 rounded-full transition-all duration-500', getScoreBarClass(auditData.categories?.prevention || 0)]"
-                      :style="{ width: (auditData.categories?.prevention || 0) + '%' }"
-                    ></div>
-                  </div>
-                  <p class="mt-2 text-xs text-text-secondary">CrowdSec + Auto-Ban</p>
-                </div>
+              <div class="catcard">
+                <div class="cth"><span class="cti"><ShieldCheckIcon /></span><span class="ctv">{{ auditData.categories?.prevention || 0 }}</span></div>
+                <div class="ctn">Prevention</div>
+                <div class="ctbar"><i :style="{ width: (auditData.categories?.prevention || 0) + '%' }"></i></div>
+                <div class="ctd">CrowdSec + Auto-Ban</div>
               </div>
 
               <!-- Correlation Score -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-5">
-                  <div class="flex items-center justify-between mb-3">
-                    <div class="flex items-center space-x-2">
-                      <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <ChartPieIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                      </div>
-                      <span class="text-sm font-medium text-text">Correlation</span>
-                    </div>
-                    <span :class="['text-lg font-bold', getScoreTextClass(auditData.categories?.correlation || 0)]">
-                      {{ auditData.categories?.correlation || 0 }}
-                    </span>
-                  </div>
-                  <div class="w-full bg-surface-tertiary rounded-full h-2">
-                    <div
-                      :class="['h-2 rounded-full transition-all duration-500', getScoreBarClass(auditData.categories?.correlation || 0)]"
-                      :style="{ width: (auditData.categories?.correlation || 0) + '%' }"
-                    ></div>
-                  </div>
-                  <p class="mt-2 text-xs text-text-secondary">Detection overlap</p>
-                </div>
+              <div class="catcard">
+                <div class="cth"><span class="cti"><ChartPieIcon /></span><span class="ctv">{{ auditData.categories?.correlation || 0 }}</span></div>
+                <div class="ctn">Correlation</div>
+                <div class="ctbar"><i :style="{ width: (auditData.categories?.correlation || 0) + '%' }"></i></div>
+                <div class="ctd">Detection overlap</div>
               </div>
 
               <!-- System Health Score -->
-              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-                <div class="p-5">
-                  <div class="flex items-center justify-between mb-3">
-                    <div class="flex items-center space-x-2">
-                      <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <ServerIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                      </div>
-                      <span class="text-sm font-medium text-text">System Health</span>
-                    </div>
-                    <span :class="['text-lg font-bold', getScoreTextClass(auditData.categories?.systemHealth || 0)]">
-                      {{ auditData.categories?.systemHealth || 0 }}
-                    </span>
-                  </div>
-                  <div class="w-full bg-surface-tertiary rounded-full h-2">
-                    <div
-                      :class="['h-2 rounded-full transition-all duration-500', getScoreBarClass(auditData.categories?.systemHealth || 0)]"
-                      :style="{ width: (auditData.categories?.systemHealth || 0) + '%' }"
-                    ></div>
-                  </div>
-                  <p class="mt-2 text-xs text-text-secondary">Services & performance</p>
-                </div>
+              <div class="catcard">
+                <div class="cth"><span class="cti"><ServerIcon /></span><span class="ctv">{{ auditData.categories?.systemHealth || 0 }}</span></div>
+                <div class="ctn">System Health</div>
+                <div class="ctbar"><i :style="{ width: (auditData.categories?.systemHealth || 0) + '%' }"></i></div>
+                <div class="ctd">Services &amp; performance</div>
               </div>
-            </div>
           </div>
 
           <!-- Audit Findings -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div class="audit2">
             <!-- Action Items -->
-            <div class="card">
-              <div class="px-6 py-4 border-b border-border">
-                <h4 class="text-sm font-semibold text-text uppercase tracking-wider">Action Items</h4>
-              </div>
-              <div class="divide-y divide-border">
-                <template v-if="auditData.findings?.length > 0">
-                  <div
-                    v-for="(finding, index) in auditData.findings.slice(0, 8)"
-                    :key="index"
-                    class="px-6 py-4 flex items-start space-x-3"
-                  >
-                    <div :class="['flex-shrink-0 mt-0.5 p-1 rounded', getPriorityBgClass(finding.priority)]">
-                      <component
-                        :is="getPriorityIcon(finding.priority)"
-                        :class="['h-4 w-4', getPriorityTextClass(finding.priority)]"
-                      />
-                    </div>
-                    <div class="flex-1 min-w-0">
-                      <p class="text-sm font-medium text-text">{{ finding.title }}</p>
-                      <p class="mt-0.5 text-xs text-text-secondary">{{ finding.description }}</p>
-                    </div>
-                    <span :class="['flex-shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium', getPriorityBadgeClass(finding.priority)]">
-                      {{ finding.priority }}
-                    </span>
-                  </div>
-                </template>
-                <div v-else class="px-6 py-12 text-center">
-                  <CheckBadgeIcon class="mx-auto h-12 w-12 text-success-400" />
-                  <p class="mt-2 text-sm font-medium text-text">No issues found</p>
-                  <p class="text-xs text-text-secondary">Your security posture looks good!</p>
+            <div class="aibox">
+              <div class="aih">Action Items</div>
+              <template v-if="auditData.findings?.length > 0">
+                <div class="aitem" v-for="(finding, index) in auditData.findings.slice(0, 8)" :key="index">
+                  <span class="aici"><component :is="getPriorityIcon(finding.priority)" /></span>
+                  <div class="aib"><b>{{ finding.title }}</b><p>{{ finding.description }}</p></div>
+                  <span class="sevtag" :class="finding.priority">{{ finding.priority }}</span>
                 </div>
+              </template>
+              <div v-else class="px-4 py-12 text-center">
+                <CheckBadgeIcon class="mx-auto h-12 w-12" style="color:var(--ok-fg)" />
+                <p class="mt-2 text-sm font-medium" style="color:var(--fg)">No issues found</p>
+                <p class="text-xs" style="color:var(--fg-3)">Your security posture looks good!</p>
               </div>
             </div>
 
             <!-- Audit Summary -->
-            <div class="card">
-              <div class="px-6 py-4 border-b border-border">
-                <h4 class="text-sm font-semibold text-text uppercase tracking-wider">Audit Summary</h4>
-              </div>
-              <div class="p-6 space-y-4">
-                <!-- Suricata Summary -->
-                <router-link to="/alerts" class="block">
-                  <div class="flex items-center justify-between p-4 bg-surface-tertiary rounded-lg hover:bg-surface-hover transition-colors cursor-pointer group">
-                    <div class="flex items-center space-x-3">
-                      <ExclamationTriangleIcon class="h-5 w-5 text-info-500" />
-                      <div>
-                        <p class="text-sm font-medium text-text group-hover:text-info-600 dark:group-hover:text-info-400 transition-colors">Suricata Alerts (7d)</p>
-                        <p class="text-xs text-text-secondary">Detection events</p>
-                      </div>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                      <div class="text-right">
-                        <p class="text-lg font-bold text-text">{{ (auditData.summary?.suricataAlerts || 0).toLocaleString() }}</p>
-                        <p class="text-xs text-text-secondary">
-                          <span v-if="auditData.summary?.suricataCritical" class="text-error-500 font-medium">{{ auditData.summary.suricataCritical }} critical</span>
-                          <span v-if="auditData.summary?.suricataCritical && auditData.summary?.suricataHigh">, </span>
-                          <span v-if="auditData.summary?.suricataHigh" class="text-warning-500 font-medium">{{ (auditData.summary.suricataHigh || 0).toLocaleString() }} high</span>
-                          <span v-if="!auditData.summary?.suricataCritical && !auditData.summary?.suricataHigh">0 critical</span>
-                        </p>
-                      </div>
-                      <ChevronRightIcon class="h-4 w-4 text-text-tertiary group-hover:text-info-500 transition-colors" />
-                    </div>
-                  </div>
-                </router-link>
-
-                <!-- CrowdSec Summary -->
-                <router-link to="/security/bans" class="block">
-                  <div class="flex items-center justify-between p-4 bg-surface-tertiary rounded-lg hover:bg-surface-hover transition-colors cursor-pointer group">
-                    <div class="flex items-center space-x-3">
-                      <ShieldExclamationIcon class="h-5 w-5 text-success-500" />
-                      <div>
-                        <p class="text-sm font-medium text-text group-hover:text-success-600 dark:group-hover:text-success-400 transition-colors">Active Bans</p>
-                        <p class="text-xs text-text-secondary">CrowdSec + Auto-Ban</p>
-                      </div>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                      <div class="text-right">
-                        <p class="text-lg font-bold text-text">{{ auditData.summary?.activeBans || 0 }}</p>
-                        <p class="text-xs text-text-secondary">
-                          {{ auditData.summary?.autoBans || 0 }} from Suricata
-                        </p>
-                      </div>
-                      <ChevronRightIcon class="h-4 w-4 text-text-tertiary group-hover:text-success-500 transition-colors" />
-                    </div>
-                  </div>
-                </router-link>
-
-                <!-- Coverage Summary -->
-                <div class="flex items-center justify-between p-4 bg-surface-tertiary rounded-lg">
-                  <div class="flex items-center space-x-3">
-                    <ChartPieIcon class="h-5 w-5 text-secondary-500" />
-                    <div>
-                      <p class="text-sm font-medium text-text">Ban Coverage</p>
-                      <p class="text-xs text-text-secondary">Critical IPs banned</p>
-                    </div>
-                  </div>
-                  <div class="text-right">
-                    <p class="text-lg font-bold text-text">{{ auditData.summary?.banCoverage || 0 }}%</p>
-                    <p class="text-xs text-text-secondary">
-                      {{ auditData.summary?.unbannedAttackers || 0 }} not banned
-                    </p>
-                  </div>
+            <div class="aibox">
+              <div class="aih">Audit Summary</div>
+              <router-link to="/alerts" class="sumrow">
+                <span class="sri"><ExclamationTriangleIcon style="color:var(--warn-fg)" /></span>
+                <div class="srb"><b>Suricata Alerts (7d)</b><span>Detection events</span></div>
+                <div class="srv">
+                  <b>{{ (auditData.summary?.suricataAlerts || 0).toLocaleString() }}</b>
+                  <span class="warn"><template v-if="auditData.summary?.suricataCritical">{{ auditData.summary.suricataCritical }} critical</template><template v-if="auditData.summary?.suricataCritical && auditData.summary?.suricataHigh">, </template><template v-if="auditData.summary?.suricataHigh">{{ (auditData.summary.suricataHigh || 0).toLocaleString() }} high</template><template v-if="!auditData.summary?.suricataCritical && !auditData.summary?.suricataHigh">0 critical</template></span>
                 </div>
-
-                <!-- Agents Summary -->
-                <router-link to="/sites" class="block">
-                  <div class="flex items-center justify-between p-4 bg-surface-tertiary rounded-lg hover:bg-surface-hover transition-colors cursor-pointer group">
-                    <div class="flex items-center space-x-3">
-                      <ServerIcon class="h-5 w-5 text-warning-500" />
-                      <div>
-                        <p class="text-sm font-medium text-text group-hover:text-warning-600 dark:group-hover:text-warning-400 transition-colors">Agent Status</p>
-                        <p class="text-xs text-text-secondary">Security services</p>
-                      </div>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                      <div class="text-right">
-                        <p class="text-lg font-bold text-text">{{ auditData.summary?.agentsProtected || 0 }}/{{ stats.totalAgents || 0 }}</p>
-                        <p class="text-xs text-text-secondary">fully protected</p>
-                      </div>
-                      <ChevronRightIcon class="h-4 w-4 text-text-tertiary group-hover:text-warning-500 transition-colors" />
-                    </div>
-                  </div>
-                </router-link>
+              </router-link>
+              <router-link to="/security/bans" class="sumrow">
+                <span class="sri"><ShieldExclamationIcon /></span>
+                <div class="srb"><b>Active Bans</b><span>CrowdSec + Auto-Ban</span></div>
+                <div class="srv"><b>{{ auditData.summary?.activeBans || 0 }}</b><span>{{ auditData.summary?.autoBans || 0 }} from Suricata</span></div>
+              </router-link>
+              <div class="sumrow">
+                <span class="sri"><ChartPieIcon /></span>
+                <div class="srb"><b>Ban Coverage</b><span>Critical IPs banned</span></div>
+                <div class="srv"><b>{{ auditData.summary?.banCoverage || 0 }}%</b><span>{{ auditData.summary?.unbannedAttackers || 0 }} not banned</span></div>
               </div>
+              <router-link to="/sites" class="sumrow">
+                <span class="sri"><ServerIcon /></span>
+                <div class="srb"><b>Agent Status</b><span>Security services</span></div>
+                <div class="srv"><b>{{ auditData.summary?.agentsProtected || 0 }}/{{ stats.totalAgents || 0 }}</b><span>fully protected</span></div>
+              </router-link>
             </div>
           </div>
 
@@ -2618,6 +1505,45 @@ const securityTabs = computed(() => {
   }
 
   return tabs
+})
+
+// Protection Overview (Metrics tab) — donut + breakdown bars from live block/ban
+// counts. Pure presentation of existing stats; no fabricated values.
+// Analytics threat-category mini-charts (drives the 6 mini-cards per data source)
+const securityCategories = [
+  { field: 'reconnaissance', title: 'Reconnaissance', colorKey: 'reconnaissance' },
+  { field: 'unauthorized_access', title: 'Unauthorized Access', colorKey: 'unauthorizedAccess' },
+  { field: 'execution_exploitation', title: 'Execution & Exploitation', colorKey: 'executionExploitation' },
+  { field: 'command_control', title: 'Command & Control', colorKey: 'commandControl' },
+  { field: 'exfiltration_impact', title: 'Exfiltration & Impact', colorKey: 'exfiltrationImpact' },
+  { field: 'policy_reputation', title: 'Policy & Reputation', colorKey: 'policyReputation' },
+]
+
+const protectionOverview = computed(() => {
+  const b4 = Number(stats.value.ipv4Count) || 0
+  const b6 = Number(stats.value.ipv6Count) || 0
+  const x4 = Number(stats.value.ipv4BanCount) || 0
+  const x6 = Number(stats.value.ipv6BanCount) || 0
+  const total = b4 + b6 + x4 + x6
+  const pct = (n: number) => (total > 0 ? (n / total) * 100 : 0)
+  // cumulative stops for the conic-gradient donut
+  const s1 = pct(b4)
+  const s2 = s1 + pct(b6)
+  const s3 = s2 + pct(x4)
+  const donut = `conic-gradient(var(--teal) 0 ${s1}%, #7fd0ff ${s1}% ${s2}%, var(--danger-fg) ${s2}% ${s3}%, #f5942f ${s3}% 100%)`
+  // Every row's percentage and bar width use the SAME denominator (the combined
+  // blocked+banned total), so the four bars are directly comparable, sum to
+  // 100%, and match the donut segments.
+  return {
+    total,
+    donut,
+    rows: [
+      { label: 'IPv4 Blocklist', value: b4, pct: pct(b4), color: 'var(--teal)' },
+      { label: 'IPv6 Blocklist', value: b6, pct: pct(b6), color: '#7fd0ff' },
+      { label: 'IPv4 Banlist', value: x4, pct: pct(x4), color: 'var(--danger-fg)' },
+      { label: 'IPv6 Banlist', value: x6, pct: pct(x6), color: '#f5942f' },
+    ],
+  }
 })
 
 // Filter decisions to show only manual bans (created via frontend)
@@ -4357,3 +3283,203 @@ onMounted(async () => {
   })
 })
 </script>
+
+<style scoped>
+/* ===== Security Center — console design system (mock: Security Center) ===== */
+
+/* header right side */
+.sec-head-r{display:flex;align-items:center;gap:12px}
+.allagents{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:10px 15px;cursor:pointer;white-space:nowrap}
+:global(body.light) .allagents{background:#fff}
+.allagents:hover{border-color:var(--line-teal)}
+
+/* section tabs (icon chip + teal underline) */
+.sectabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:28px;overflow-x:auto;scrollbar-width:none}
+.sectabs::-webkit-scrollbar{display:none}
+.sectab{position:relative;display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;color:var(--fg-3);padding:12px 16px;cursor:pointer;white-space:nowrap;border:0;background:transparent;transition:color .2s}
+.sectab .si{width:15px;height:15px;display:flex;color:currentColor}
+.sectab .si :deep(svg){width:15px;height:15px}
+.sectab .sl{color:currentColor}
+.sectab:hover{color:var(--fg)}
+.sectab.on{color:var(--teal)}
+.sectab.on::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--teal);border-radius:2px;box-shadow:0 0 8px var(--teal)}
+
+.sectionlabel{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-3);margin:0 0 16px}
+
+/* Metrics — Protection Overview */
+.prot-grid{display:grid;grid-template-columns:.85fr 1.15fr;gap:18px;margin-bottom:14px}
+.prot-card{border:1px solid var(--line);border-radius:18px;background:radial-gradient(130% 130% at 50% 0%,rgba(0,205,171,.05),transparent 60%),var(--card);overflow:hidden}
+:global(body.light) .prot-card{background:#fff}
+.prot-card .pch{padding:18px 22px 0;display:flex;align-items:center;justify-content:space-between}
+.prot-card .pch h3{font-size:16px;font-weight:700;margin:0}
+.prot-card .pch .tag{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.donut-wrap{position:relative;height:280px;display:flex;align-items:center;justify-content:center}
+.donut{width:230px;height:230px;border-radius:50%;-webkit-mask:radial-gradient(circle 70px at 50% 50%,transparent 69px,#000 70px);mask:radial-gradient(circle 70px at 50% 50%,transparent 69px,#000 70px)}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.donut-center b{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1;color:var(--teal);text-shadow:0 0 24px rgba(0,205,171,.35)}
+.donut-center span{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-3);margin-top:8px}
+.prot-rows{padding:24px 22px;display:flex;flex-direction:column;gap:22px;justify-content:center;height:100%;box-sizing:border-box}
+.prow-h{display:flex;align-items:center;gap:11px;margin-bottom:9px}
+.prow-h .pdot{width:10px;height:10px;border-radius:3px;flex:none}
+.prow-h b{font-size:14px;font-weight:600;color:var(--fg)}
+.prow-h .pv{margin-left:auto;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.prow-h .pp{font-family:var(--mono);font-size:11.5px;color:var(--fg-4);margin-left:10px;min-width:48px;text-align:right}
+.prow-bar{height:10px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+:global(body.light) .prow-bar{background:#eef4f3}
+.prow-bar i{display:block;height:100%;border-radius:6px;transition:width .6s ease;box-shadow:0 0 12px -2px currentColor}
+.prot-split{display:flex;align-items:center;gap:8px;padding:14px 22px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11.5px;color:var(--fg-3);flex-wrap:wrap}
+.prot-split .seg{display:inline-flex;align-items:center;gap:7px}
+.prot-split .seg::before{content:"";width:9px;height:9px;border-radius:50%}
+.prot-split .b4::before{background:var(--teal)}
+.prot-split .b6::before{background:#7fd0ff}
+.prot-split .x4::before{background:var(--danger-fg)}
+.prot-split .x6::before{background:#f5942f}
+
+@media(max-width:1100px){.prot-grid{grid-template-columns:1fr}}
+
+/* ===== Bans tab — table cells (mock) ===== */
+.th-sort{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;padding:0}
+.th-sort:hover{color:var(--fg-2)}
+.th-sort svg{width:13px;height:13px;color:var(--fg-4)}
+.agentcell{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.agentcell .ai{width:26px;height:26px;border-radius:7px;background:var(--surface-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none;color:var(--teal)}
+:global(body.light) .agentcell .ai{background:#f4f8f7}
+.agentcell .ai svg{width:14px;height:14px}
+.flagip{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:13px;color:var(--fg)}
+.origin{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:600;padding:4px 9px;border-radius:7px;text-transform:capitalize}
+.origin.manual{color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3)}
+.origin.crowdsec{color:#7fd0ff;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.28)}
+.exp-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.scenario-cell{max-width:320px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.42}
+.del-btn{font-family:var(--sans);font-size:13px;font-weight:600;color:var(--danger-fg);background:transparent;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.del-btn:hover{text-decoration:underline}
+.del-btn svg{width:13px;height:13px}
+.pager{display:inline-flex;align-items:center;gap:10px}
+.pager button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--fg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.15s}
+:global(body.light) .pager button{background:#fff}
+.pager button:hover:not(:disabled){border-color:var(--line-teal);color:var(--teal)}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+.pager button svg{width:16px;height:16px}
+.pager .pinfo{font-family:var(--mono);font-size:12px;color:var(--fg-3);white-space:nowrap}
+
+/* ===== Intrusion tab — severity legend (clickable) + time segments ===== */
+.sev-legend{display:flex;align-items:center;gap:16px;font-family:var(--mono);font-size:11.5px;color:var(--fg-3);background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:9px 15px}
+:global(body.light) .sev-legend{background:#fff}
+.sev-legend i{display:inline-flex;align-items:center;gap:6px;font-style:normal;cursor:pointer;transition:opacity .15s}
+.sev-legend i::before{content:"";width:8px;height:8px;border-radius:50%}
+.sev-legend i.off{opacity:.35}
+.sev-legend .crit::before{background:var(--danger-fg)}
+.sev-legend .high::before{background:var(--warn-fg)}
+.sev-legend .med::before{background:var(--teal)}
+.sev-legend .low::before{background:var(--fg-3)}
+.timeseg{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.timeseg button{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg-3);background:transparent;border:0;padding:9px 15px;cursor:pointer;transition:.18s}
+.timeseg button:hover{color:var(--fg)}
+.timeseg button.on{background:var(--teal);color:#04231d}
+.timeseg.red button.on{background:var(--danger-fg);color:#fff}
+
+/* ===== Analytics tab (mock) ===== */
+.seg3{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.seg3 button{font-size:13px;font-weight:600;color:var(--fg-3);background:transparent;border:0;padding:9px 18px;cursor:pointer;transition:.18s}
+.seg3 button:hover{color:var(--fg)}
+.seg3 button.on{background:var(--teal);color:#04231d}
+.an-banner{border:1px solid var(--line-teal);border-radius:14px;background:rgba(0,205,171,.05);padding:18px 22px;margin-bottom:18px}
+.an-banner b{font-size:15px;font-weight:600;display:block;color:var(--fg)}
+.an-banner p{font-size:13px;color:var(--fg-3);margin:4px 0 0}
+.chart-card{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden;margin-bottom:18px}
+:global(body.light) .chart-card{background:#fff}
+.chart-card .ch{padding:18px 22px 0}
+.chart-card .ch h3{font-size:17px;font-weight:700;margin:0;color:var(--fg)}
+.cap3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:18px 22px 4px}
+.cap{border:1px solid var(--line);border-radius:13px;background:var(--surface-2);padding:16px;text-align:center}
+:global(body.light) .cap{background:#f6faf9}
+.cap .cl{font-size:12px;color:var(--fg-3)}
+.cap .cv{font-size:28px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;color:var(--fg)}
+.cap.avg{border-color:rgba(238,66,61,.25);background:rgba(238,66,61,.05)}
+.cap.avg .cv{color:var(--danger-fg)}
+.cap.cur .cv,.cap.peak .cv{color:var(--teal)}
+.mini-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:18px}
+.mini-card{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+:global(body.light) .mini-card{background:#fff}
+.mini-card h4{font-size:14px;font-weight:600;margin:0;padding:16px 18px 0;color:var(--fg)}
+.dombars{display:flex;flex-direction:column;gap:0}
+.dombar{padding:14px 0;border-bottom:1px solid var(--line)}
+.dombar:last-child{border-bottom:0}
+.dombar .dt{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.dombar .dn{font-size:13.5px;font-weight:500;color:var(--fg)}
+.dombar .dc{font-family:var(--mono);font-size:12px;color:var(--fg-3)}
+.dombar .dc b{color:var(--fg);font-weight:600;margin-left:10px}
+.dombar .db{height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden}
+:global(body.light) .dombar .db{background:#eef4f3}
+.dombar .db i{display:block;height:100%;border-radius:5px}
+@media(max-width:1100px){.mini-grid,.cap3{grid-template-columns:1fr}}
+
+/* ===== Audit tab (mock) ===== */
+.audit-hero{border:1px solid var(--line-teal);border-radius:18px;background:var(--card);padding:30px;display:flex;align-items:center;gap:30px;margin-bottom:26px;position:relative;overflow:hidden}
+:global(body.light) .audit-hero{background:#fff}
+.audit-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--teal),transparent)}
+.audit-ring{width:120px;height:120px;flex:none;position:relative}
+.audit-ring svg{width:120px;height:120px;transform:rotate(-90deg)}
+.audit-ring .rt{fill:none;stroke:rgba(255,255,255,.07);stroke-width:8}
+:global(body.light) .audit-ring .rt{stroke:rgba(12,44,42,.08)}
+.audit-ring .rp{fill:none;stroke:var(--teal);stroke-width:8;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(0,205,171,.5));transition:stroke-dashoffset .6s ease}
+.audit-ring .rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.audit-ring .rc b{font-size:34px;font-weight:700;line-height:1;color:var(--fg)}
+.audit-ring .rc span{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.audit-mid{flex:1;min-width:0}
+.audit-mid .at{display:flex;align-items:center;gap:9px;font-size:26px;font-weight:700;color:var(--teal)}
+.audit-mid .at svg{width:22px;height:22px}
+.audit-mid .ad{font-size:14px;color:var(--fg-2);margin:8px 0 14px}
+.audit-checks{display:flex;gap:18px;font-family:var(--mono);font-size:12.5px;flex-wrap:wrap}
+.audit-checks i{display:inline-flex;align-items:center;gap:7px;font-style:normal}
+.audit-checks i svg{width:14px;height:14px}
+.audit-checks .p{color:var(--ok-fg)}
+.audit-checks .w{color:var(--warn-fg)}
+.audit-checks .f{color:var(--danger-fg)}
+.audit-stats{display:flex;gap:36px;flex:none;text-align:center}
+.audit-stats .as b{font-size:30px;font-weight:700;display:block;color:var(--fg)}
+.audit-stats .as span{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.cat4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:26px}
+.catcard{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:20px;position:relative;overflow:hidden}
+:global(body.light) .catcard{background:#fff}
+.catcard:focus{outline:none}
+.catcard .cth{display:flex;align-items:center;justify-content:space-between}
+.catcard .cti{width:30px;height:30px;color:var(--teal)}
+.catcard .cti svg{width:24px;height:24px}
+.catcard .ctv{font-size:30px;font-weight:700;color:var(--fg)}
+.catcard .ctn{font-size:15px;font-weight:600;margin:10px 0 12px;color:var(--fg)}
+.catcard .ctbar{height:5px;border-radius:4px;background:var(--surface-2);overflow:hidden;margin-bottom:12px}
+:global(body.light) .catcard .ctbar{background:#eef4f3}
+.catcard .ctbar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal-deep),var(--teal));border-radius:4px}
+.catcard .ctd{font-size:12px;color:var(--fg-4)}
+.audit2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:26px}
+.aibox{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+:global(body.light) .aibox{background:#fff}
+.aibox .aih{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-3);padding:18px 22px;border-bottom:1px solid var(--line)}
+.aitem{display:flex;align-items:flex-start;gap:13px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.aitem:last-child{border-bottom:0}
+.aitem .aici{width:24px;height:24px;color:var(--fg-3);flex:none}
+.aitem .aici svg{width:20px;height:20px}
+.aitem .aib{flex:1;min-width:0}
+.aitem .aib b{font-size:14px;font-weight:600;display:block;color:var(--fg)}
+.aitem .aib p{font-size:12.5px;color:var(--fg-3);margin:4px 0 0}
+.aitem .sevtag{font-family:var(--mono);font-size:10px;font-weight:700;text-transform:uppercase;padding:3px 9px;border-radius:6px;flex:none;color:var(--fg-3);background:var(--surface-2)}
+.aitem .sevtag.critical{color:#fff;background:var(--danger-fg)}
+.aitem .sevtag.high{color:#04231d;background:var(--warn-fg)}
+.aitem .sevtag.medium{color:var(--teal);background:rgba(0,205,171,.14)}
+.aitem .sevtag.low{color:var(--fg-3);background:var(--surface-2)}
+.sumrow{display:flex;align-items:center;gap:13px;padding:16px 22px;border-bottom:1px solid var(--line);text-decoration:none;transition:background .15s}
+.sumrow:last-child{border-bottom:0}
+a.sumrow:hover{background:rgba(0,205,171,.05)}
+.sumrow .sri{width:24px;height:24px;color:var(--fg-3);flex:none}
+.sumrow .sri svg{width:20px;height:20px}
+.sumrow .srb{flex:1;min-width:0}
+.sumrow .srb b{font-size:13.5px;font-weight:600;display:block;color:var(--fg)}
+.sumrow .srb span{font-size:11.5px;color:var(--fg-4)}
+.sumrow .srv{text-align:right;flex:none}
+.sumrow .srv b{font-size:17px;font-weight:700;color:var(--fg)}
+.sumrow .srv span{font-family:var(--mono);font-size:10.5px;color:var(--fg-4);display:block}
+.sumrow .srv .warn{color:var(--warn-fg)}
+@media(max-width:1100px){.cat4,.audit2{grid-template-columns:1fr}.audit-hero{flex-direction:column;text-align:center}}
+</style>

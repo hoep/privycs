@@ -4,7 +4,37 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.154 (2026-06-15) -- Current Release
+## v0.9.3.168 (2026-06-15) -- Current Release
+
+### Security Center redesigned on the console design system
+
+The entire Security Center (Metrics, Bans, Intrusion, Analytics, Audit, Geo) was
+rebuilt on the console design: icon-chip section tabs, KPI strips, console tables
+and panels. Presentation-only -- every metric, table, chart, filter, sort,
+pagination and management action is preserved.
+
+- Metrics: KPI cards plus a Protection Overview (donut + blocklist/banlist
+  breakdown bars). The breakdown bars now share one denominator (the combined
+  blocked+banned total) so the four bars are comparable and sum to 100%.
+- Bans: both Active Decisions tables (manual + CrowdSec) on console tables with
+  agent/IP/origin/expiry cells and a pager; the Scenario column is width-capped
+  and clamps to two lines with the full text on hover.
+- Intrusion: clickable severity legend (acts as a filter) and time-range
+  segments, severity KPI cards, and a Recent Alerts panel; alert rows use the
+  console alert-row layout (severity badge, source/dest, protocol/category
+  pills, SID, auto-ban tags).
+- Analytics: data-source toggle (Consolidated/CrowdSec/Suricata) and time-range
+  segments, a Total-Bans chart card with Current/Average/Peak, six threat
+  category mini-charts, and a ban-domain distribution panel.
+- Audit: an overall-score ring hero, four category score cards (Detection keeps
+  its detailed score-breakdown popover), Action Items and Audit Summary panels,
+  and the external threat-intelligence summary.
+- Geo: rebuilt around the world map -- a dark base map with value-coloured,
+  glowing aggressor points and animated attack vectors that converge from each
+  aggressor onto the agent location (geolocated from the agent's public IP); the
+  Top Aggressor KPI now shows the country's true share of the total.
+
+## v0.9.3.154 (2026-06-15)
 
 ### Connectivity area redesigned on the console design system
 
