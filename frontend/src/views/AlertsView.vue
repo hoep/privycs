@@ -1,243 +1,151 @@
 <template>
   <div class="min-h-screen">
-    <!-- Header -->
-    <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="phead">
-          <div>
-            <span class="k">[ SECURITY ALERTS ]</span>
-            <h1>Security Alerts</h1>
-            <p class="sub">Real-time security alerts across all agents</p>
-          </div>
-          <div class="flex items-center space-x-2">
-            <!-- Severity Filter -->
-            <div class="flex items-center space-x-1 card border border-border rounded-lg p-0.5">
-              <button
-                v-for="severity in ['critical', 'high', 'medium', 'low']"
-                :key="severity"
-                @click="toggleSeverity(severity)"
-                :class="[
-                  selectedSeverities.includes(severity)
-                    ? getSeverityButtonActiveClass(severity)
-                    : 'text-text hover:bg-surface-tertiary',
-                  'inline-flex items-center px-2.5 py-1.5 text-xs rounded-md font-medium transition-all'
-                ]"
-              >
-                <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', selectedSeverities.includes(severity) ? getSeverityDotClass(severity) : 'bg-surface-tertiary']"></span>
-                {{ severity.charAt(0).toUpperCase() + severity.slice(1) }}
-              </button>
-            </div>
+    <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Header -->
+      <div class="phead">
+        <div>
+          <span class="k">[ SECURITY ALERTS ]</span>
+          <h1>Security Alerts</h1>
+          <p class="sub">Real-time security alerts across all agents.</p>
+        </div>
+        <div class="phact" style="gap:12px;flex-wrap:wrap">
+          <!-- Severity legend (clickable filter) -->
+          <span class="sev-legend">
+            <i
+              v-for="sev in ['critical', 'high', 'medium', 'low']"
+              :key="sev"
+              :class="[sev === 'critical' ? 'crit' : sev === 'medium' ? 'med' : sev, { off: !selectedSeverities.includes(sev) }]"
+              @click="toggleSeverity(sev)"
+            >{{ sev.charAt(0).toUpperCase() + sev.slice(1) }}</i>
+          </span>
 
-            <!-- Time Range Selector -->
-            <div class="flex items-center space-x-1 card border border-border rounded-lg p-0.5">
-              <button
-                v-for="range in timeRanges"
-                :key="range.value"
-                @click="selectTimeRange(range.value)"
-                :class="[
-                  selectedTimeRange === range.value
-                    ? 'bg-primary-600 text-white font-semibold'
-                    : 'text-text hover:bg-surface-tertiary',
-                  'px-2.5 py-1.5 text-xs rounded-md transition-all'
-                ]"
-              >
-                {{ range.label }}
-              </button>
-            </div>
-
-            <!-- Agent Filter -->
-            <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-xs font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                {{ selectedAgentId ? getAgentName(selectedAgentId) : 'All Agents' }}
-                <ChevronDownIcon class="-mr-1 size-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-2 w-64 origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-slot="{ active }">
-                      <button @click="selectedAgentId = ''; currentPage = 1"
-                        :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
-                        All Agents
-                      </button>
-                    </MenuItem>
-                    <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
-                      <button @click="selectedAgentId = agent.id; currentPage = 1"
-                        :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
-                        {{ agent.id }}
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-
+          <!-- Time range -->
+          <div class="timeseg">
             <button
-              @click="refreshAlerts"
-              :disabled="isRefreshing"
-              class="inline-flex items-center px-3 py-1.5 card border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-tertiary transition-colors"
-            >
-              <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin']" />
-              Refresh
-            </button>
+              v-for="range in timeRanges"
+              :key="range.value"
+              :class="{ on: selectedTimeRange === range.value }"
+              @click="selectTimeRange(range.value)"
+            >{{ range.label }}</button>
           </div>
+
+          <!-- Agent filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="allagents">
+              <ServerIcon class="h-3.5 w-3.5" style="color:var(--fg-4)" />
+              {{ selectedAgentId ? getAgentName(selectedAgentId) : 'All Agents' }}
+              <ChevronDownIcon class="h-3.5 w-3.5" style="color:var(--fg-4)" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-20 mt-2 w-64 origin-top-right dx-menu max-h-72 overflow-y-auto">
+                <MenuItem v-slot="{ active }">
+                  <button :class="{ active }" @click="selectedAgentId = ''; currentPage = 1">All Agents</button>
+                </MenuItem>
+                <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                  <button :class="{ active }" @click="selectedAgentId = agent.id; currentPage = 1">{{ agent.id }}</button>
+                </MenuItem>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <button @click="refreshAlerts" :disabled="isRefreshing" class="btn btn-ghost btn-sm">
+            <ArrowPathIcon :class="['h-4 w-4', isRefreshing && 'animate-spin']" />
+            Refresh
+          </button>
         </div>
       </div>
-    </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Loading State -->
-      <div v-if="isLoading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-error-600"></div>
+      <!-- Loading -->
+      <div v-if="isLoading" class="panel" style="margin:0">
+        <div class="px-4 py-12 text-center">
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-r-transparent" style="border-color:var(--teal);border-right-color:transparent"></div>
+          <p class="mt-2 text-sm" style="color:var(--fg-3)">Loading alerts...</p>
+        </div>
       </div>
 
       <template v-else>
-        <!-- Stats Summary - Severity-based cards like Security/Intrusion view -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <!-- Critical Alerts -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Critical</p>
-                  <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ criticalAlerts }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-surface-secondary rounded-lg">
-                    <ExclamationTriangleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Highest severity threats</p>
-            </div>
-            <div class="h-1 bg-error-500"></div>
+        <!-- Severity KPIs -->
+        <div class="dx-kpis">
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+            <div class="top"><span class="l">Critical</span><span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span></div>
+            <div class="v tabular-nums" style="color:var(--danger-fg)">{{ criticalAlerts }}</div>
+            <div class="d">Highest severity threats</div>
           </div>
-
-          <!-- High Severity Alerts -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">High</p>
-                  <p class="mt-3 text-4xl font-bold text-warning-600 dark:text-warning-400 tabular-nums leading-tight">{{ highAlerts }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-surface-secondary rounded-lg">
-                    <ExclamationTriangleIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">High priority threats</p>
-            </div>
-            <div class="h-1 bg-warning-500"></div>
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
+            <div class="top"><span class="l">High</span><span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><ExclamationTriangleIcon /></span></div>
+            <div class="v tabular-nums" style="color:var(--warn-fg)">{{ highAlerts }}</div>
+            <div class="d">High priority threats</div>
           </div>
-
-          <!-- Medium Severity Alerts -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Medium</p>
-                  <p class="mt-3 text-4xl font-bold text-info-600 dark:text-info-400 tabular-nums leading-tight">{{ mediumAlerts }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-surface-secondary rounded-lg">
-                    <BellIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Moderate threats</p>
-            </div>
-            <div class="h-1 bg-info-500"></div>
+          <div class="dx-kpi">
+            <div class="top"><span class="l">Medium</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><BellIcon /></span></div>
+            <div class="v tabular-nums">{{ mediumAlerts }}</div>
+            <div class="d">Moderate threats</div>
           </div>
-
-          <!-- Total Alerts -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalAlerts }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-surface-secondary rounded-lg">
-                    <ShieldCheckIcon class="h-7 w-7 text-text-secondary" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">All alerts in time range</p>
-            </div>
-            <div class="h-1 bg-surface-tertiary"></div>
+          <div class="dx-kpi">
+            <div class="top"><span class="l">Total</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><ShieldCheckIcon /></span></div>
+            <div class="v tabular-nums">{{ totalAlerts }}</div>
+            <div class="d">All alerts in time range</div>
           </div>
         </div>
 
-        <!-- Alerts Card Stream -->
-        <div class="card overflow-hidden">
-          <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-            <h3 class="text-base font-semibold text-text">{{ filteredAlerts.length }} Alerts</h3>
-            <div class="flex items-center gap-2 text-sm text-text-secondary">
+        <!-- Event feed -->
+        <div class="panel" style="margin:0">
+          <div class="feed-head">
+            <div class="fl">
+              <span class="fi">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z" /><path d="M9 12l2 2 4-4" /></svg>
+              </span>
+              <h3>{{ filteredAlerts.length }} Alerts</h3>
+            </div>
+            <div class="fr">
               <span>{{ paginationStart }}-{{ paginationEnd }} of {{ filteredAlerts.length }}</span>
-              <button @click="currentPage--" :disabled="currentPage <= 1" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30">
-                <ChevronLeftIcon class="h-4 w-4" />
-              </button>
-              <button @click="currentPage++" :disabled="currentPage >= totalPages" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30">
-                <ChevronRightIcon class="h-4 w-4" />
-              </button>
+              <div class="pager">
+                <button @click="currentPage--" :disabled="currentPage <= 1"><ChevronLeftIcon /></button>
+                <button @click="currentPage++" :disabled="currentPage >= totalPages"><ChevronRightIcon /></button>
+              </div>
             </div>
           </div>
-          <div v-scroll-hint class="divide-y divide-border max-h-[600px] overflow-y-auto">
-            <!-- Empty State -->
-            <div v-if="filteredAlerts.length === 0" class="px-6 py-12 text-center">
-              <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-secondary" />
-              <p class="mt-2 text-sm text-text-secondary">No security alerts in selected time range</p>
-              <p class="text-xs text-text-secondary">All systems secure</p>
+
+          <div v-scroll-hint class="ev-feed" style="max-height:640px;overflow-y:auto">
+            <!-- Empty -->
+            <div v-if="filteredAlerts.length === 0" class="px-4 py-12 text-center">
+              <ShieldCheckIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
+              <p class="mt-2 text-sm" style="color:var(--fg-3)">No security alerts in selected time range</p>
+              <p class="text-xs" style="color:var(--fg-4)">All systems secure</p>
             </div>
-            <!-- Alert Cards -->
-            <div v-for="alert in paginatedAlerts" :key="alert.id"
-              class="px-6 py-4 hover:bg-surface-hover transition-colors">
-              <div class="flex items-start gap-4">
-                <!-- Severity indicator -->
-                <div class="flex-shrink-0 mt-1">
-                  <span class="h-3 w-3 rounded-full block" :class="severityDotClass(alert.severity)" />
+
+            <!-- Rows -->
+            <div v-for="alert in paginatedAlerts" :key="alert.id" class="ev-row">
+              <span class="ev-icon" :class="evSev(alert.severity)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z" /><path d="M12 8v4M12 16h.01" /></svg>
+              </span>
+              <div class="ev-body">
+                <div class="ev-top">
+                  <span
+                    class="ev-ip"
+                    @mouseenter="showTooltip($event, alert.ip_address)"
+                    @mouseleave="hideTooltip"
+                  >
+                    <span v-if="geolocationAvailable && getGeoData(alert.ip_address)" class="flag">
+                      <FlagIcon :country-code="getGeoData(alert.ip_address)?.country_code" :show-tooltip="false" size="sm" />
+                    </span>
+                    {{ formatIP(alert.ip_address) || 'N/A' }}
+                  </span>
+                  <span class="ev-sev" :class="evSev(alert.severity)">{{ alert.severity }}</span>
+                  <span v-if="alert.events_count" class="ev-events">{{ alert.events_count }} events</span>
+                  <span v-if="alert.simulated" class="ev-events">Sim</span>
                 </div>
-                <!-- Content -->
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center gap-2 mb-1">
-                    <div
-                      class="flex items-center gap-1 cursor-pointer"
-                      @mouseenter="showTooltip($event, alert.ip_address)"
-                      @mouseleave="hideTooltip"
-                    >
-                      <FlagIcon
-                        v-if="geolocationAvailable && getGeoData(alert.ip_address)"
-                        :country-code="getGeoData(alert.ip_address)?.country_code"
-                        :show-tooltip="false"
-                        size="sm"
-                      />
-                      <span class="text-sm font-semibold text-text">{{ formatIP(alert.ip_address) || 'N/A' }}</span>
-                    </div>
-                    <span class="text-xs px-2 py-0.5 rounded-full font-medium" :class="severityBadgeClass(alert.severity)">{{ alert.severity }}</span>
-                    <span v-if="alert.events_count" class="text-xs px-2 py-0.5 rounded-full bg-surface-secondary text-text-secondary">{{ alert.events_count }} events</span>
-                    <span v-if="alert.simulated" class="text-xs px-2 py-0.5 rounded-full bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300">Sim</span>
-                  </div>
-                  <p class="text-sm text-text truncate">{{ formatAlertTitle(alert) }}</p>
-                  <div class="mt-0.5">
-                    <ThreatCategoryBadge
-                      v-if="alert.threat_category_name"
-                      :domain="alert.threat_domain"
-                      :category-id="alert.threat_category_id"
-                      :category-name="alert.threat_category_name"
-                      :subcategory-id="alert.threat_subcategory_id"
-                      :subcategory-name="alert.threat_subcategory_name"
-                      :severity="alert.threat_severity"
-                    />
-                    <span v-else class="text-xs text-text-tertiary">{{ formatAlertReason(alert) }}</span>
-                  </div>
-                  <div class="flex items-center gap-3 mt-1 text-xs text-text-tertiary">
-                    <span>{{ getAgentName(alert.agent_id) }}</span>
-                    <span>{{ formatDate(alert.created_at) }}</span>
-                  </div>
+                <div class="ev-desc">{{ formatAlertTitle(alert) }}<span v-if="alertSid(alert)" class="sid"> (SID: {{ alertSid(alert) }})</span></div>
+                <div v-if="alert.threat_category_name || formatAlertReason(alert)" class="ev-tags">
+                  <span class="ev-cat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z" /></svg>
+                    <template v-if="alert.threat_category_name">{{ alert.threat_domain || 'Threat' }} <span class="arr">&rarr;</span> {{ alert.threat_category_name }}</template>
+                    <template v-else>{{ formatAlertReason(alert) }}</template>
+                  </span>
                 </div>
+                <div class="ev-agent">{{ getAgentName(alert.agent_id) }}</div>
               </div>
+              <span class="ev-when">{{ formatDate(alert.created_at) }}</span>
             </div>
           </div>
         </div>
@@ -390,6 +298,21 @@ function severityBadgeClass(severity) {
     case 'medium': return 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300'
     default: return 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
   }
+}
+
+// Console design-system severity class for the event feed (.ev-icon / .ev-sev)
+function evSev(severity) {
+  switch (severity?.toLowerCase()) {
+    case 'critical': return 'crit'
+    case 'high': return 'high'
+    case 'medium': return 'med'
+    default: return 'low'
+  }
+}
+
+// Suricata signature ID for the alert description, when available
+function alertSid(alert) {
+  return alert?._suricata?.signature_id || alert?._suricata?.sid || alert?.signature_id || null
 }
 
 onMounted(async () => {
@@ -703,3 +626,74 @@ const getSeverityDotClass = (severity) => {
   return classes[severity] || 'bg-surface-tertiary'
 }
 </script>
+
+<style scoped>
+/* ===== Security Alerts (mock) — .dx-kpi/.panel are global ===== */
+/* Header controls */
+.sev-legend{display:inline-flex;align-items:center;gap:15px;font-family:var(--mono);font-size:11.5px;color:var(--fg-3);background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:9px 15px}
+:global(body.light) .sev-legend{background:#fff}
+.sev-legend i{display:inline-flex;align-items:center;gap:6px;font-style:normal;cursor:pointer;transition:opacity .15s}
+.sev-legend i::before{content:"";width:8px;height:8px;border-radius:50%}
+.sev-legend i.off{opacity:.35}
+.sev-legend .crit::before{background:var(--danger-fg)}
+.sev-legend .high::before{background:var(--warn-fg)}
+.sev-legend .med::before{background:var(--teal)}
+.sev-legend .low::before{background:var(--fg-3)}
+.timeseg{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.timeseg button{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg-3);background:transparent;border:0;padding:9px 15px;cursor:pointer;transition:.18s}
+.timeseg button:hover{color:var(--fg)}
+.timeseg button.on{background:var(--teal);color:#04231d}
+.allagents{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:10px 15px;cursor:pointer;white-space:nowrap}
+:global(body.light) .allagents{background:#fff}
+.allagents:hover{border-color:var(--line-teal)}
+
+/* Agent dropdown menu */
+.dx-menu{min-width:200px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s}
+.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
+
+/* Event feed header */
+.feed-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--line);gap:14px;flex-wrap:wrap}
+.feed-head .fl{display:flex;align-items:center;gap:13px}
+.feed-head .fi{width:38px;height:38px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.feed-head .fi svg{width:20px;height:20px}
+.feed-head h3{font-size:15px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;font-family:var(--mono);margin:0;color:var(--fg)}
+.feed-head .fr{display:flex;align-items:center;gap:12px;font-family:var(--mono);font-size:12px;color:var(--fg-4)}
+.feed-head .pager{display:flex;align-items:center;gap:8px}
+.feed-head .pager button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.feed-head .pager button:hover:not(:disabled){border-color:var(--line-teal);color:var(--teal)}
+.feed-head .pager button:disabled{opacity:.4;cursor:not-allowed}
+.feed-head .pager button svg{width:14px;height:14px}
+
+/* Event rows */
+.ev-row{display:flex;align-items:flex-start;gap:16px;padding:18px 22px;border-bottom:1px solid var(--line);transition:.15s}
+.ev-row:last-child{border-bottom:0}
+.ev-row:hover{background:rgba(0,205,171,.025)}
+.ev-icon{width:42px;height:42px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid}
+.ev-icon svg{width:20px;height:20px}
+.ev-icon.high{color:var(--warn-fg);background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.28)}
+.ev-icon.crit{color:var(--danger-fg);background:rgba(238,66,61,.1);border-color:rgba(238,66,61,.28)}
+.ev-icon.med{color:var(--teal);background:rgba(0,205,171,.1);border-color:var(--line-teal)}
+.ev-icon.low{color:var(--fg-3);background:rgba(120,130,140,.1);border-color:var(--line)}
+.ev-body{flex:1;min-width:0}
+.ev-top{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.ev-ip{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:16px;font-weight:700;color:var(--fg);letter-spacing:-.01em;cursor:pointer}
+.ev-ip .flag{display:inline-flex}
+.ev-sev{font-family:var(--mono);font-size:11px;font-weight:700;padding:3px 9px;border-radius:7px;text-transform:capitalize}
+.ev-sev.high{color:var(--warn-fg);background:rgba(245,158,11,.14)}
+.ev-sev.crit{color:var(--danger-fg);background:rgba(238,66,61,.14)}
+.ev-sev.med{color:var(--teal);background:rgba(0,205,171,.14)}
+.ev-sev.low{color:var(--fg-3);background:var(--surface-2)}
+.ev-events{font-family:var(--mono);font-size:11px;color:var(--fg-4);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;padding:3px 8px}
+:global(body.light) .ev-events{background:#f4f8f7}
+.ev-desc{font-family:var(--mono);font-size:13px;color:var(--fg-2);margin-top:9px;line-height:1.55;overflow-wrap:anywhere}
+.ev-desc .sid{color:var(--fg-4)}
+.ev-tags{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.ev-cat{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--ok-fg)}
+.ev-cat svg{width:12px;height:12px}
+.ev-cat .arr{color:var(--fg-4)}
+.ev-agent{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--fg-3);margin-top:10px}
+.ev-agent::before{content:"\2022";color:var(--teal)}
+.ev-when{font-family:var(--mono);font-size:11px;color:var(--fg-4);flex:none;padding-top:4px;white-space:nowrap}
+</style>

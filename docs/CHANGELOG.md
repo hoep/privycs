@@ -4,7 +4,21 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.168 (2026-06-15) -- Current Release
+## v0.9.3.169 (2026-06-15) -- Current Release
+
+### Security Alerts page redesigned on the console design system
+
+The Security Alerts page (/alerts) was rebuilt on the console design: a clickable
+severity legend that doubles as the severity filter, time-range segments, an
+agent selector and refresh in the page header; four severity KPI cards
+(Critical / High / Medium / Total); and a console event feed with severity-tinted
+shield icons, the source IP (with country flag and geolocation hover), severity
+and event-count badges, the signature and SID, the threat category, the
+originating agent and a relative timestamp. Presentation-only -- the severity
+filter, time-range, agent filter, pagination, geolocation lookups and real-time
+WebSocket alert refresh are all preserved.
+
+## v0.9.3.168 (2026-06-15)
 
 ### Security Center redesigned on the console design system
 
