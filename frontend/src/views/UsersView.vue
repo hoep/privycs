@@ -9,22 +9,23 @@
           <p class="sub">Manage user accounts, roles and permissions</p>
         </div>
         <div class="phact" style="align-items:center">
+            <span class="dx-live"><span class="pdot"></span> Live</span>
             <button
               v-if="activeTab === 'users'"
               @click="showAddUserModal = true"
               type="button"
-              class="btn btn-primary text-sm"
+              class="btn btn-primary btn-sm"
             >
-              <PlusIcon class="h-5 w-5 mr-2" />
+              <PlusIcon />
               Add user
             </button>
             <button
               v-if="activeTab === 'groups'"
               @click="showAddGroupModal = true"
               type="button"
-              class="btn btn-primary text-sm"
+              class="btn btn-primary btn-sm"
             >
-              <PlusIcon class="h-5 w-5 mr-2" />
+              <PlusIcon />
               Create Group
             </button>
           </div>
@@ -36,29 +37,32 @@
               @click="activeTab = 'users'"
               class="tab" :class="{ active: activeTab === 'users' }"
             >
-              <UsersIcon class="h-4 w-4" />
+              <UsersIcon />
               <span>Users</span>
+              <span class="c">{{ stats.total_users || users.length }}</span>
             </button>
             <button
               @click="activeTab = 'ldap'"
               class="tab" :class="{ active: activeTab === 'ldap' }"
             >
-              <Square3Stack3DIcon class="h-4 w-4" />
+              <Square3Stack3DIcon />
               <span>AD/LDAP</span>
             </button>
             <button
               @click="activeTab = 'groups'"
               class="tab" :class="{ active: activeTab === 'groups' }"
             >
-              <UserGroupIcon class="h-4 w-4" />
+              <UserGroupIcon />
               <span>User Groups</span>
+              <span class="c">{{ availableUserGroups.length }}</span>
             </button>
             <button
               @click="activeTab = 'devices'; fetchDevices()"
               class="tab" :class="{ active: activeTab === 'devices' }"
             >
-              <DevicePhoneMobileIcon class="h-4 w-4" />
+              <DevicePhoneMobileIcon />
               <span>Devices</span>
+              <span class="c">{{ devices.length }}</span>
             </button>
       </nav>
     </div>
@@ -68,187 +72,129 @@
       <!-- Users Tab -->
       <div v-show="activeTab === 'users'">
       <!-- Enhanced Stats Overview Cards -->
-      <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div class="dx-kpis">
         <!-- Total Users -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Users</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total_users || 0 }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <UserGroupIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">All registered users</p>
+        <div class="dx-kpi">
+          <div class="top">
+            <span class="l">Total Users</span>
+            <span class="mk"><UserGroupIcon /></span>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="v">{{ stats.total_users || 0 }}</div>
+          <div class="d">All registered users</div>
         </div>
 
         <!-- Active Users -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Users</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.active_users || 0 }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Enabled accounts</p>
+        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--secondary-fg,#7c5cff),transparent)">
+          <div class="top">
+            <span class="l">Active Users</span>
+            <span class="mk"><CheckCircleIcon /></span>
           </div>
-          <div class="h-1 bg-secondary-500"></div>
+          <div class="v">{{ stats.active_users || 0 }}</div>
+          <div class="d">Enabled accounts</div>
         </div>
 
         <!-- Online Now -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Online Now</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.online_users || 0 }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <SignalIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Currently active</p>
+        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--ok-fg),transparent)">
+          <div class="top">
+            <span class="l">Online Now</span>
+            <span class="mk"><SignalIcon /></span>
           </div>
-          <div class="h-1 bg-success-500"></div>
+          <div class="v">{{ stats.online_users || 0 }}</div>
+          <div class="d">Currently active</div>
         </div>
 
         <!-- MFA Enabled -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">MFA Enabled</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.mfa_enabled_users || 0 }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <ShieldCheckIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Multi-factor authentication</p>
+        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
+          <div class="top">
+            <span class="l">MFA Enabled</span>
+            <span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><ShieldCheckIcon /></span>
           </div>
-          <div class="h-1 bg-warning-500"></div>
+          <div class="v">{{ stats.mfa_enabled_users || 0 }}</div>
+          <div class="d">Multi-factor authentication</div>
         </div>
       </div>
 
       <!-- View Toggle and Filters -->
-    <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex items-center space-x-2">
-        <nav class="flex space-x-1" aria-label="View toggle">
+    <div class="dx-tools">
+        <div class="dx-vtog">
           <AppTooltip text="Table View">
           <button
             @click="viewMode = 'table'"
-            :class="[
-              viewMode === 'table'
-                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-text-secondary hover:text-text',
-              'rounded-md px-3 py-2 text-sm font-medium'
-            ]"
-           
+            :class="viewMode === 'table' ? 'on' : ''"
           >
-            <TableCellsIcon class="h-5 w-5" />
+            <TableCellsIcon />
           </button>
           </AppTooltip>
           <AppTooltip text="Card View">
           <button
             @click="viewMode = 'cards'"
-            :class="[
-              viewMode === 'cards'
-                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-text-secondary hover:text-text',
-              'rounded-md px-3 py-2 text-sm font-medium'
-            ]"
-           
+            :class="viewMode === 'cards' ? 'on' : ''"
           >
-            <Squares2X2Icon class="h-5 w-5" />
+            <Squares2X2Icon />
           </button>
           </AppTooltip>
-        </nav>
+        </div>
 
-        <div class="relative">
+        <div class="dx-search">
+          <MagnifyingGlassIcon />
           <input
             type="text"
             v-model="searchQuery"
             @input="debouncedSearch"
             placeholder="Search users..."
-            class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
           />
-          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-            <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
-          </div>
         </div>
 
         <Menu as="div" class="relative inline-block">
-          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+          <MenuButton class="dx-rolesel">
             {{ roleFilter ? roleFilter.charAt(0).toUpperCase() + roleFilter.slice(1) : 'All Roles' }}
             <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
-              <div class="py-1">
-                <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = ''; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UsersIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                    All Roles
-                  </button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'admin'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <ShieldCheckIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                    Admin
-                  </button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'user'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UsersIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                    User
-                  </button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'api'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <CommandLineIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                    API
-                  </button>
-                </MenuItem>
-              </div>
+            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right dx-menu">
+              <MenuItem v-slot="{ active }">
+                <button @click="roleFilter = ''; fetchUsers()" :class="{ active }">
+                  <UsersIcon aria-hidden="true" />
+                  All Roles
+                </button>
+              </MenuItem>
+              <MenuItem v-slot="{ active }">
+                <button @click="roleFilter = 'admin'; fetchUsers()" :class="{ active }">
+                  <ShieldCheckIcon aria-hidden="true" />
+                  Admin
+                </button>
+              </MenuItem>
+              <MenuItem v-slot="{ active }">
+                <button @click="roleFilter = 'user'; fetchUsers()" :class="{ active }">
+                  <UsersIcon aria-hidden="true" />
+                  User
+                </button>
+              </MenuItem>
+              <MenuItem v-slot="{ active }">
+                <button @click="roleFilter = 'api'; fetchUsers()" :class="{ active }">
+                  <CommandLineIcon aria-hidden="true" />
+                  API
+                </button>
+              </MenuItem>
             </MenuItems>
           </transition>
         </Menu>
-      </div>
     </div>
 
     <!-- Table View -->
-    <div v-if="viewMode === 'table'" class="mt-8">
-      <div class="bg-surface rounded-xl shadow-sm border border-border">
-        <div class="p-6 border-b border-border">
-          <div class="flex items-center justify-between">
+    <div v-if="viewMode === 'table'" class="panel" style="margin-top:18px">
+        <div class="ph">
             <div>
-              <h3 class="text-lg font-semibold text-text">Users</h3>
-              <p class="mt-1 text-sm text-text-secondary">{{ users.length }} user(s)</p>
+              <h3>Users</h3>
+              <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ users.length }} user(s)</div>
             </div>
-          </div>
         </div>
 
         <div class="overflow-x-auto" id="users-table-area">
-          <table class="min-w-full divide-y divide-border">
-                <thead class="bg-surface-secondary">
+          <table class="tbl">
+                <thead>
                 <tr>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th>
                     <button @click="sortBy('name')" class="group inline-flex">
                       User
                       <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -258,7 +204,7 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th>
                     <button @click="sortBy('role')" class="group inline-flex">
                       Role
                       <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -268,9 +214,9 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Security</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th>Status</th>
+                  <th>Security</th>
+                  <th>
                     <button @click="sortBy('last_login_at')" class="group inline-flex">
                       Last Login
                       <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -280,16 +226,16 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th style="text-align:right">
                     Actions
                   </th>
                 </tr>
               </thead>
-                <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="(user, index) in users" :key="user.id" class="hover:bg-surface-hover transition-colors">
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="flex items-center">
-                      <div class="h-10 w-10 flex-shrink-0">
+                <tbody>
+                <tr v-for="(user, index) in users" :key="user.id">
+                  <td>
+                    <div class="uent">
+                      <div class="av">
                         <UserAvatar
                           :first-name="user.first_name || ''"
                           :last-name="user.last_name || ''"
@@ -297,9 +243,9 @@
                           size="md"
                         />
                       </div>
-                      <div class="ml-4">
-                        <div class="text-sm font-medium text-text">{{ user.full_name || 'N/A' }}</div>
-                        <div class="text-text-secondary text-xs">{{ user.email }}</div>
+                      <div class="um">
+                        <b>{{ user.full_name || 'N/A' }}</b>
+                        <small>{{ user.email }}</small>
                         <div v-if="user.groups && user.groups.length > 0" class="flex flex-wrap gap-1 mt-1">
                           <span v-for="group in user.groups" :key="group.id" class="inline-flex items-center rounded-md bg-success-50 px-2 py-0.5 text-xs font-medium text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20">
                             {{ group.name }}
@@ -308,145 +254,115 @@
                       </div>
                     </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td>
                     <Menu as="div" class="relative inline-block">
                       <MenuButton
-                        class="inline-flex w-full justify-center items-center gap-x-2 rounded-lg bg-surface px-5 py-3.5 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-hover transition-colors min-w-[160px]"
+                        class="rolepill"
+                        :class="[user.role === 'admin' ? 'admin' : '', user.id === currentUserId ? 'opacity-50 cursor-not-allowed' : '']"
                         :disabled="user.id === currentUserId"
-                        :class="user.id === currentUserId ? 'opacity-50 cursor-not-allowed' : ''"
                       >
-                        <component :is="getRoleIcon(user.role)" class="size-5 text-primary-600 dark:text-primary-400" />
-                        {{ user.role.charAt(0).toUpperCase() + user.role.slice(1) }}
-                        <ChevronUpDownIcon class="ml-auto size-5 text-text-tertiary" aria-hidden="true" />
+                        <component :is="getRoleIcon(user.role)" class="ri" />
+                        {{ user.role === 'api' ? 'Api' : user.role.charAt(0).toUpperCase() + user.role.slice(1) }}
+                        <ChevronDownIcon class="cv" aria-hidden="true" />
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                        <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-lg bg-surface border border-border shadow-lg" v-if="user.id !== currentUserId">
-                          <div class="py-1.5">
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                @click="updateUserRole(user.id, 'admin')"
-                                :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', user.role === 'admin' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
-                              >
-                                <ShieldCheckIcon class="mr-3 size-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-                                Admin
-                                <CheckIcon v-if="user.role === 'admin'" class="ml-auto size-4 text-primary-600" />
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                @click="updateUserRole(user.id, 'user')"
-                                :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', user.role === 'user' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
-                              >
-                                <UsersIcon class="mr-3 size-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-                                User
-                                <CheckIcon v-if="user.role === 'user'" class="ml-auto size-4 text-primary-600" />
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                @click="updateUserRole(user.id, 'api')"
-                                :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', user.role === 'api' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
-                              >
-                                <CommandLineIcon class="mr-3 size-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-                                API
-                                <CheckIcon v-if="user.role === 'api'" class="ml-auto size-4 text-primary-600" />
-                              </button>
-                            </MenuItem>
-                          </div>
+                        <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right dx-menu" v-if="user.id !== currentUserId">
+                          <MenuItem v-slot="{ active }">
+                            <button
+                              @click="updateUserRole(user.id, 'admin')"
+                              :class="{ active }"
+                            >
+                              <ShieldCheckIcon aria-hidden="true" />
+                              Admin
+                              <CheckIcon v-if="user.role === 'admin'" class="ml-auto" />
+                            </button>
+                          </MenuItem>
+                          <MenuItem v-slot="{ active }">
+                            <button
+                              @click="updateUserRole(user.id, 'user')"
+                              :class="{ active }"
+                            >
+                              <UsersIcon aria-hidden="true" />
+                              User
+                              <CheckIcon v-if="user.role === 'user'" class="ml-auto" />
+                            </button>
+                          </MenuItem>
+                          <MenuItem v-slot="{ active }">
+                            <button
+                              @click="updateUserRole(user.id, 'api')"
+                              :class="{ active }"
+                            >
+                              <CommandLineIcon aria-hidden="true" />
+                              API
+                              <CheckIcon v-if="user.role === 'api'" class="ml-auto" />
+                            </button>
+                          </MenuItem>
                         </MenuItems>
                       </transition>
                     </Menu>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="flex items-center space-x-2">
-                      <span v-if="user.is_online" class="inline-flex items-center rounded-full bg-success-500/10 px-2.5 py-0.5 text-xs font-medium text-success-600 ring-1 ring-inset ring-success-500/20">
-                        Online
-                      </span>
+                  <td>
+                    <div class="statuscell">
+                      <span v-if="user.is_online" class="online">Online</span>
                       <button
                         @click="toggleUserActive(user.id)"
                         :disabled="user.id === currentUserId"
-                        class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2"
-                        :class="user.is_active ? 'bg-primary-600' : 'bg-surface-tertiary'"
-                      >
-                        <span
-                          class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
-                          :class="user.is_active ? 'translate-x-5' : 'translate-x-0'"
-                        />
-                      </button>
+                        class="tog"
+                        :class="user.is_active ? '' : 'off'"
+                      ></button>
                     </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="flex items-center space-x-2 flex-wrap gap-1">
+                  <td>
+                    <div class="secbadges">
                       <!-- OAuth Provider Badges -->
-                      <div v-if="(user as any).oauth_providers && (user as any).oauth_providers.length > 0" class="flex items-center space-x-1">
-                        <span
-                          v-for="provider in (user as any).oauth_providers"
-                          :key="provider.provider_type"
-                          class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset"
-                          :class="getOAuthProviderBadgeClass(provider.provider_type)"
-                          :title="`${provider.name} - linked ${provider.linked_at}`"
-                        >
-                          <img
-                            v-if="provider.icon_url"
-                            :src="provider.icon_url"
-                            :alt="provider.name"
-                            class="w-3 h-3 mr-1"
-                          />
-                          {{ getOAuthProviderDisplayName(provider.provider_type) }}
-                        </span>
-                      </div>
+                      <span
+                        v-for="provider in (user as any).oauth_providers"
+                        :key="provider.provider_type"
+                        class="sb"
+                        :class="provider.provider_type === 'google' ? 'google' : provider.provider_type === 'github' ? 'github' : 'oauth'"
+                        :title="`${provider.name} - linked ${provider.linked_at}`"
+                      >
+                        <span v-if="provider.icon_url" class="pm"><img :src="provider.icon_url" :alt="provider.name" /></span>
+                        {{ getOAuthProviderDisplayName(provider.provider_type) }}
+                      </span>
 
                       <!-- MFA Badge -->
-                      <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
-                        MFA
-                      </span>
+                      <span v-if="user.mfa_enabled" class="sb mfa">MFA</span>
 
                       <!-- Passkey Badge -->
-                      <span v-if="user.passkeys_enabled" class="inline-flex items-center rounded-full bg-secondary-500/10 px-2.5 py-0.5 text-xs font-medium text-secondary-600 ring-1 ring-inset ring-secondary-500/20">
-                        Passkey
-                      </span>
+                      <span v-if="user.passkeys_enabled" class="sb passkey">Passkey</span>
 
                       <!-- LDAP Badge -->
-                      <span v-if="(user as any).ldap_source" class="inline-flex items-center rounded-full bg-warning-500/10 px-2.5 py-0.5 text-xs font-medium text-warning-600 ring-1 ring-inset ring-warning-500/20">
-                        LDAP
-                      </span>
+                      <span v-if="(user as any).ldap_source" class="sb ldap">LDAP</span>
 
                       <!-- Password Only -->
-                      <span v-if="!(user as any).oauth_providers?.length && !user.mfa_enabled && !user.passkeys_enabled && !(user as any).ldap_source" class="text-text-secondary text-xs">
-                        Password
-                      </span>
+                      <span v-if="!(user as any).oauth_providers?.length && !user.mfa_enabled && !user.passkeys_enabled && !(user as any).ldap_source" class="sb pw">Password</span>
                     </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="text-sm text-text-secondary">{{ formatDate(user.last_login_at) }}</div>
+                  <td>
+                    <div class="lastlogin">{{ formatDate(user.last_login_at) }}</div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3">
+                  <td>
+                    <div class="uacts">
                     <AppTooltip text="Edit user">
-                    <button
-                      @click="editUser(user)"
-                      class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                     
-                    >
-                      <PencilIcon class="h-4 w-4" />
+                    <button @click="editUser(user)" title="Edit">
+                      <PencilIcon />
                     </button>
                     </AppTooltip>
                     <AppTooltip text="Reset password">
-                    <button
-                      @click="resetPassword(user.id)"
-                      class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
-                     
-                    >
-                      <KeyIcon class="h-4 w-4" />
+                    <button @click="resetPassword(user.id)" title="Reset key">
+                      <KeyIcon />
                     </button>
                     </AppTooltip>
                     <button
                       v-if="user.id !== currentUserId"
                       @click="deleteUser(user.id)"
-                      class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
+                      class="del"
                       title="Delete user"
                     >
-                      <TrashIcon class="h-4 w-4" />
+                      <TrashIcon />
                     </button>
+                    </div>
                   </td>
                 </tr>
                 </tbody>
@@ -454,118 +370,97 @@
         </div>
 
         <!-- Users Table Footer -->
-        <div v-if="users.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
-          <p class="text-sm text-text-secondary">Showing 1 to {{ users.length }} of {{ users.length }} user(s)</p>
+        <div v-if="users.length > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+          <span class="mono" style="font-size:11px;color:var(--fg-4)">Showing 1 to {{ users.length }} of {{ users.length }} user(s)</span>
         </div>
-      </div>
     </div>
 
     <!-- Card View -->
-    <div v-else-if="viewMode === 'cards'" class="mt-8">
-      <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-        <li v-for="user in users" :key="user.id" class="col-span-1 flex flex-col divide-y divide-border/20 rounded-lg bg-surface/50 text-center shadow-sm ring-1 ring-border/10">
-          <div class="flex flex-1 flex-col p-8">
-            <UserAvatar
-              :first-name="user.first_name || ''"
-              :last-name="user.last_name || ''"
-              :avatar="user.avatar"
-              size="xl"
-              class="mx-auto h-32 w-32 flex-shrink-0 rounded-full ring-2 ring-border/10"
-            />
-            <h3 class="mt-6 text-sm font-medium text-text">{{ user.full_name || user.email || 'N/A' }}</h3>
-            <dl class="mt-1 flex grow flex-col justify-between">
-              <dt class="sr-only">Email</dt>
-              <dd class="text-sm text-text-secondary">{{ user.email }}</dd>
-              <dt class="sr-only">Role</dt>
-              <dd class="mt-3">
-                <Listbox :model-value="user.role" @update:model-value="(val) => updateUserRoleInline(user, val)">
-                  <div class="relative inline-block">
-                    <ListboxButton :class="[getRoleBadgeClass(user.role), 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset cursor-pointer hover:opacity-80 transition-opacity']">
-                      <component :is="getRoleIcon(user.role)" class="h-3.5 w-3.5" />
-                      {{ user.role }}
-                      <ChevronUpDownIcon class="h-3.5 w-3.5 opacity-50" />
-                    </ListboxButton>
-                    <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                      <ListboxOptions class="absolute z-[9999] mt-1 left-1/2 -translate-x-1/2 w-44 overflow-auto rounded-lg bg-surface border border-border py-1.5 shadow-lg">
-                        <ListboxOption v-for="role in roleOptions" :key="role.value" :value="role.value" v-slot="{ active, selected }">
-                          <div class="relative cursor-pointer select-none py-2.5 pl-10 pr-4 transition-colors"
-                            :class="active ? 'bg-[rgba(0,205,171,0.12)]' : ''">
-                            <div class="flex items-center">
-                              <component :is="role.icon" class="h-4 w-4 flex-shrink-0 text-primary-600 dark:text-primary-400" />
-                              <span class="ml-2.5 block truncate text-sm" :class="selected ? 'font-semibold text-text' : 'font-normal text-text'">
-                                {{ role.label }}
-                              </span>
-                            </div>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
-                              <CheckIcon class="h-4 w-4" />
-                            </span>
-                          </div>
-                        </ListboxOption>
-                      </ListboxOptions>
-                    </transition>
-                  </div>
-                </Listbox>
-              </dd>
-              <dt class="sr-only">Status</dt>
-              <dd class="mt-2 flex justify-center items-center gap-2">
-                <span v-if="user.is_online" class="inline-flex items-center rounded-full bg-success-500/10 px-2 py-1 text-xs font-medium text-success-600 ring-1 ring-inset ring-success-500/20">
-                  Online
-                </span>
-                <!-- OAuth Provider Badges -->
-                <div v-if="(user as any).oauth_providers && (user as any).oauth_providers.length > 0" class="flex items-center justify-center space-x-1 flex-wrap gap-1">
-                  <span
-                    v-for="provider in (user as any).oauth_providers"
-                    :key="provider.provider_type"
-                    class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                    :class="getOAuthProviderBadgeClass(provider.provider_type)"
-                    :title="`${provider.name} - linked ${provider.linked_at}`"
-                  >
-                    <img
-                      v-if="provider.icon_url"
-                      :src="provider.icon_url"
-                      :alt="provider.name"
-                      class="w-3 h-3 mr-1"
-                    />
-                    {{ getOAuthProviderDisplayName(provider.provider_type) }}
-                  </span>
-                </div>
-                <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2 py-1 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
-                  MFA
-                </span>
-                <span v-if="user.passkeys_enabled" class="inline-flex items-center rounded-full bg-secondary-500/10 px-2 py-1 text-xs font-medium text-secondary-600 ring-1 ring-inset ring-secondary-500/20">
-                  Passkey
-                </span>
-              </dd>
-            </dl>
-          </div>
-          <div>
-            <div class="-mt-px flex divide-x divide-border/20">
-              <div class="flex w-0 flex-1">
-                <button
-                  @click="editUser(user)"
-                  class="relative -mr-px inline-flex w-0 flex-1 items-center justify-center gap-x-3 rounded-bl-lg border border-transparent py-4 text-sm font-semibold text-text hover:bg-surface-hover"
-                >
-                  <PencilIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                  Edit
-                </button>
-              </div>
-              <div class="-ml-px flex w-0 flex-1">
-                <button
-                  @click="deleteUser(user.id)"
-                  :disabled="user.id === currentUserId"
-                  :class="[
-                    'relative inline-flex w-0 flex-1 items-center justify-center gap-x-3 rounded-br-lg border border-transparent py-4 text-sm font-semibold',
-                    user.id === currentUserId ? 'text-text-tertiary cursor-not-allowed' : 'text-text hover:bg-surface-hover'
-                  ]"
-                >
-                  <TrashIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                  Delete
-                </button>
-              </div>
+    <div v-else-if="viewMode === 'cards'" class="dx-cards" style="margin-top:18px">
+        <div v-for="user in users" :key="user.id" class="ucard">
+          <div class="uh">
+            <div class="av">
+              <UserAvatar
+                :first-name="user.first_name || ''"
+                :last-name="user.last_name || ''"
+                :avatar="user.avatar"
+                size="md"
+              />
+            </div>
+            <div>
+              <b>{{ user.full_name || user.email || 'N/A' }}</b>
+              <small>{{ user.email }}</small>
             </div>
           </div>
-        </li>
-      </ul>
+
+          <div class="urow">
+            <span>Role</span>
+            <span class="vv">
+              <Listbox :model-value="user.role" @update:model-value="(val) => updateUserRoleInline(user, val)">
+                <div class="relative inline-block">
+                  <ListboxButton class="rolepill" :class="user.role === 'admin' ? 'admin' : ''" style="min-width:0;padding:4px 9px">
+                    <component :is="getRoleIcon(user.role)" class="ri" />
+                    {{ user.role === 'api' ? 'Api' : user.role.charAt(0).toUpperCase() + user.role.slice(1) }}
+                    <ChevronUpDownIcon class="cv" />
+                  </ListboxButton>
+                  <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                    <ListboxOptions class="absolute z-[9999] mt-1 right-0 w-44 overflow-auto dx-menu">
+                      <ListboxOption v-for="role in roleOptions" :key="role.value" :value="role.value" v-slot="{ active, selected }">
+                        <button :class="{ active }">
+                          <component :is="role.icon" />
+                          <span class="truncate" :class="selected ? 'font-semibold' : 'font-normal'">
+                            {{ role.label }}
+                          </span>
+                          <CheckIcon v-if="selected" class="ml-auto" />
+                        </button>
+                      </ListboxOption>
+                    </ListboxOptions>
+                  </transition>
+                </div>
+              </Listbox>
+            </span>
+          </div>
+
+          <div class="urow">
+            <span>Status</span>
+            <span class="vv" :style="{ color: user.is_active ? 'var(--ok-fg)' : 'var(--fg-4)' }">{{ user.is_active ? 'Enabled' : 'Disabled' }}</span>
+          </div>
+
+          <div class="urow" style="border-bottom:0">
+            <span>Security</span>
+          </div>
+          <div style="margin-top:-4px" class="flex justify-end">
+            <div class="secbadges">
+              <span v-if="user.is_online" class="sb mfa">Online</span>
+              <span
+                v-for="provider in (user as any).oauth_providers"
+                :key="provider.provider_type"
+                class="sb"
+                :class="provider.provider_type === 'google' ? 'google' : provider.provider_type === 'github' ? 'github' : 'oauth'"
+                :title="`${provider.name} - linked ${provider.linked_at}`"
+              >
+                <span v-if="provider.icon_url" class="pm"><img :src="provider.icon_url" :alt="provider.name" /></span>
+                {{ getOAuthProviderDisplayName(provider.provider_type) }}
+              </span>
+              <span v-if="user.mfa_enabled" class="sb mfa">MFA</span>
+              <span v-if="user.passkeys_enabled" class="sb passkey">Passkey</span>
+              <span v-if="(user as any).ldap_source" class="sb ldap">LDAP</span>
+              <span v-if="!(user as any).oauth_providers?.length && !user.mfa_enabled && !user.passkeys_enabled && !(user as any).ldap_source" class="sb pw">Password</span>
+            </div>
+          </div>
+
+          <div class="ufoot">
+            <div class="uacts" style="justify-content:flex-start;flex:1">
+              <button @click="editUser(user)" title="Edit"><PencilIcon /></button>
+              <button
+                @click="deleteUser(user.id)"
+                :disabled="user.id === currentUserId"
+                class="del"
+                title="Delete"
+              ><TrashIcon /></button>
+            </div>
+          </div>
+        </div>
     </div>
 
     <!-- Empty State -->
@@ -600,87 +495,77 @@
         <!-- This element is to trick the browser into centering the modal contents. -->
         <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
 
-        <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle" style="overflow: visible;">
-          <div>
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10">
-              <PencilIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
-            </div>
-            <div class="mt-3 text-center sm:mt-5">
-              <h3 class="text-base font-semibold leading-6 text-text" id="modal-title">Edit User Information</h3>
-              <div class="mt-2">
-                <p class="text-sm text-text-secondary">Update the user's profile information and role.</p>
+        <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
+          <div class="px-6 py-4 border-b border-border">
+            <div class="flex items-start justify-between">
+              <div>
+                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ USER ]</div>
+                <h3 class="text-lg font-semibold text-text" id="modal-title">Edit User</h3>
+                <p class="mt-1 text-sm" style="color:var(--fg-3)">Update profile information and role</p>
               </div>
+              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showEditModal = false">
+                <XMarkIcon class="h-6 w-6" />
+              </button>
             </div>
           </div>
 
-          <form class="mt-5 sm:mt-6">
-            <div class="space-y-4">
+          <form class="px-6 py-6">
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label for="first_name" class="block text-sm font-medium text-text">First name</label>
-                  <div class="mt-1">
-                    <input
-                      v-model="editForm.first_name"
-                      type="text"
-                      name="first_name"
-                      id="first_name"
-                      class="block w-full rounded-md border-border bg-background px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm"
-                      placeholder="John"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label for="last_name" class="block text-sm font-medium text-text">Last name</label>
-                  <div class="mt-1">
-                    <input
-                      v-model="editForm.last_name"
-                      type="text"
-                      name="last_name"
-                      id="last_name"
-                      class="block w-full rounded-md border-border bg-background px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm"
-                      placeholder="Doe"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label for="email" class="block text-sm font-medium text-text">Email address</label>
-                <div class="mt-1">
+                <div class="lf" style="margin-bottom:0">
+                  <label for="first_name">First name</label>
                   <input
-                    v-model="editForm.email"
-                    type="email"
-                    name="email"
-                    id="email"
-                    class="block w-full rounded-md border-border bg-background px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm"
-                    placeholder="john.doe@example.com"
+                    v-model="editForm.first_name"
+                    type="text"
+                    name="first_name"
+                    id="first_name"
+                    class="linp"
+                    placeholder="John"
+                  />
+                </div>
+
+                <div class="lf" style="margin-bottom:0">
+                  <label for="last_name">Last name</label>
+                  <input
+                    v-model="editForm.last_name"
+                    type="text"
+                    name="last_name"
+                    id="last_name"
+                    class="linp"
+                    placeholder="Doe"
                   />
                 </div>
               </div>
 
-              <div>
-                <label class="block text-sm font-medium text-text mb-1.5">
-                  Role
-                </label>
-                <Menu as="div" class="relative mt-1">
-                  <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-3 pl-4 pr-10 text-left text-text ring-1 ring-inset ring-border hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-600 text-sm transition-colors">
-                    <span class="flex items-center">
-                      <component :is="getRoleIcon(editForm.role)" class="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
-                      <span class="ml-3 block truncate capitalize">{{ editForm.role }}</span>
-                    </span>
+              <div class="lf" style="margin-top:18px">
+                <label for="email">Email address</label>
+                <input
+                  v-model="editForm.email"
+                  type="email"
+                  name="email"
+                  id="email"
+                  class="linp"
+                  placeholder="john.doe@example.com"
+                />
+              </div>
+
+              <div class="lf">
+                <label>Role</label>
+                <Menu as="div" class="relative">
+                  <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
+                    <component :is="getRoleIcon(editForm.role)" class="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
+                    <span class="ml-3 block truncate capitalize">{{ editForm.role }}</span>
                     <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
                       <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                     </span>
                   </MenuButton>
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto rounded-lg bg-surface border border-border py-1.5 shadow-lg">
+                    <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto dx-menu">
                       <MenuItem v-for="role in roleOptions" :key="role.value" v-slot="{ active }">
                         <button @click="editForm.role = role.value"
-                          :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', editForm.role === role.value ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']">
-                          <component :is="role.icon" class="mr-3 h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
+                          :class="[{ active }, editForm.role === role.value ? 'font-semibold' : '']">
+                          <component :is="role.icon" />
                           {{ role.label }}
-                          <CheckIcon v-if="editForm.role === role.value" class="ml-auto h-4 w-4 text-primary-600" />
+                          <CheckIcon v-if="editForm.role === role.value" class="ml-auto" />
                         </button>
                       </MenuItem>
                     </MenuItems>
@@ -688,7 +573,7 @@
                 </Menu>
               </div>
 
-              <div>
+              <div class="lf" style="margin-bottom:0">
                 <AppCheckboxGroup
                   v-model="editForm.groups"
                   label="User Groups"
@@ -702,23 +587,22 @@
                   No user groups available
                 </div>
               </div>
-            </div>
           </form>
 
-          <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
-            <button
-              type="button"
-              @click="saveUserEdit"
-              class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:col-start-2"
-            >
-              Save changes
-            </button>
+          <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
             <button
               type="button"
               @click="showEditModal = false"
-              class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
+              class="btn btn-sm btn-ghost"
             >
               Cancel
+            </button>
+            <button
+              type="button"
+              @click="saveUserEdit"
+              class="btn btn-sm btn-primary"
+            >
+              Save changes
             </button>
           </div>
         </div>
@@ -730,81 +614,52 @@
       <!-- Groups Tab -->
       <div v-show="activeTab === 'groups'">
         <!-- Groups Stats -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
           <!-- Total Groups -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Groups</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ availableUserGroups.length }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <UserGroupIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">All user groups</p>
+          <div class="dx-kpi">
+            <div class="top">
+              <span class="l">Total Groups</span>
+              <span class="mk"><UserGroupIcon /></span>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">{{ availableUserGroups.length }}</div>
+            <div class="d">All user groups</div>
           </div>
 
           <!-- Total Members -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Members</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalGroupMembers }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Users assigned to groups</p>
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--secondary-fg,#7c5cff),transparent)">
+            <div class="top">
+              <span class="l">Total Members</span>
+              <span class="mk"><UsersIcon /></span>
             </div>
-            <div class="h-1 bg-secondary-500"></div>
+            <div class="v">{{ totalGroupMembers }}</div>
+            <div class="d">Users assigned to groups</div>
           </div>
 
           <!-- Avg Members/Group -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Avg Members/Group</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ availableUserGroups.length > 0 ? (totalGroupMembers / availableUserGroups.length).toFixed(1) : '0' }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Average group size</p>
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--ok-fg),transparent)">
+            <div class="top">
+              <span class="l">Avg Members/Group</span>
+              <span class="mk"><CheckCircleIcon /></span>
             </div>
-            <div class="h-1 bg-success-500"></div>
+            <div class="v">{{ availableUserGroups.length > 0 ? (totalGroupMembers / availableUserGroups.length).toFixed(1) : '0' }}</div>
+            <div class="d">Average group size</div>
           </div>
         </div>
 
         <!-- Groups Table -->
-        <div class="bg-surface rounded-xl shadow-sm border border-border">
-          <div class="p-6 border-b border-border">
-            <div class="flex items-center justify-between">
+        <div class="panel" style="margin:0">
+          <div class="ph">
               <div>
-                <h3 class="text-lg font-semibold text-text">User Groups</h3>
-                <p class="mt-1 text-sm text-text-secondary">{{ availableUserGroups.length }} group(s)</p>
+                <h3>User Groups</h3>
+                <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ availableUserGroups.length }} group(s)</div>
               </div>
-            </div>
           </div>
 
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
-              <thead class="bg-surface-secondary">
+            <table class="tbl">
+              <thead>
                 <tr>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th>
                     <button @click="sortGroupsBy('name')" class="group inline-flex">
                       Group Name
                       <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -814,7 +669,7 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th>
                     <button @click="sortGroupsBy('description')" class="group inline-flex">
                       Description
                       <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -824,7 +679,7 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th>
                     <button @click="sortGroupsBy('member_count')" class="group inline-flex">
                       Members
                       <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -834,7 +689,7 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th>
                     <button @click="sortGroupsBy('is_active')" class="group inline-flex">
                       Status
                       <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -844,56 +699,43 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+                  <th style="text-align:right">Actions</th>
                 </tr>
               </thead>
-              <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="group in paginatedGroups" :key="group.id" class="hover:bg-surface-hover transition-colors">
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="text-sm font-medium text-text">{{ group.group_name || group.name }}</div>
+              <tbody>
+                <tr v-for="group in paginatedGroups" :key="group.id">
+                  <td>
+                    <b style="font-size:14px;font-weight:600;color:var(--fg)">{{ group.group_name || group.name }}</b>
                   </td>
-                  <td class="px-6 py-4">
-                    <div class="text-sm text-text-secondary">{{ group.description || '-' }}</div>
+                  <td>
+                    <div class="lastlogin">{{ group.description || '-' }}</div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="text-sm text-text">{{ group.member_count || 0 }}</div>
+                  <td>
+                    <div style="font-family:var(--mono);font-weight:600;color:var(--fg)">{{ group.member_count || 0 }}</div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <span :class="[
-                      'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-                      group.is_active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary'
-                    ]">
+                  <td>
+                    <span class="statustag" :style="group.is_active ? '' : 'color:var(--fg-3);background:var(--surface-3);border-color:var(--line)'">
                       {{ group.is_active ? 'Active' : 'Inactive' }}
                     </span>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3">
+                  <td>
+                    <div class="uacts">
                     <AppTooltip text="Edit group">
-                    <button
-                      @click="editGroup(group)"
-                      class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                     
-                    >
-                      <PencilIcon class="h-4 w-4" />
+                    <button @click="editGroup(group)" title="Edit">
+                      <PencilIcon />
                     </button>
                     </AppTooltip>
                     <AppTooltip text="Manage members">
-                    <button
-                      @click="openManageMembersModal(group)"
-                      class="inline-flex items-center text-success-600 hover:text-success-900 dark:text-success-400 dark:hover:text-success-300 transition-colors"
-                     
-                    >
-                      <UsersIcon class="h-5 w-5" />
+                    <button @click="openManageMembersModal(group)" title="Members">
+                      <UsersIcon />
                     </button>
                     </AppTooltip>
                     <AppTooltip text="Delete group">
-                    <button
-                      @click="confirmDeleteGroup(group)"
-                      class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                     
-                    >
-                      <TrashIcon class="h-4 w-4" />
+                    <button @click="confirmDeleteGroup(group)" class="del" title="Delete">
+                      <TrashIcon />
                     </button>
                     </AppTooltip>
+                    </div>
                   </td>
                 </tr>
                 <tr v-if="paginatedGroups.length === 0">
@@ -906,11 +748,11 @@
           </div>
 
           <!-- Groups Table Footer -->
-          <div v-if="sortedGroups.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
-            <p class="text-sm text-text-secondary">Showing {{ ((groupsPage - 1) * groupsPageSize) + 1 }} to {{ Math.min(groupsPage * groupsPageSize, sortedGroups.length) }} of {{ sortedGroups.length }} group(s)</p>
-            <div v-if="groupsTotalPages > 1" class="flex items-center space-x-2">
-              <button @click="groupsPage--" :disabled="groupsPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
-              <button @click="groupsPage++" :disabled="groupsPage >= groupsTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+          <div v-if="sortedGroups.length > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0;justify-content:space-between">
+            <span class="mono" style="font-size:11px;color:var(--fg-4)">Showing {{ ((groupsPage - 1) * groupsPageSize) + 1 }} to {{ Math.min(groupsPage * groupsPageSize, sortedGroups.length) }} of {{ sortedGroups.length }} group(s)</span>
+            <div v-if="groupsTotalPages > 1" class="pager">
+              <button @click="groupsPage--" :disabled="groupsPage <= 1"><ChevronLeftIcon /> Previous</button>
+              <button @click="groupsPage++" :disabled="groupsPage >= groupsTotalPages">Next <ChevronRightIcon /></button>
             </div>
           </div>
         </div>
@@ -920,113 +762,71 @@
       <!-- Devices Tab -->
       <div v-show="activeTab === 'devices'">
         <!-- Devices Stats -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="dx-kpis">
           <!-- Total Devices -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Devices</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ devices.length }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <DevicePhoneMobileIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">All registered devices</p>
+          <div class="dx-kpi">
+            <div class="top">
+              <span class="l">Total Devices</span>
+              <span class="mk"><DevicePhoneMobileIcon /></span>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">{{ devices.length }}</div>
+            <div class="d">All registered devices</div>
           </div>
 
           <!-- Compliant (Connected) -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Compliant</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ devices.filter(d => d.is_connected && d.user_id).length }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Connected and assigned</p>
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--secondary-fg,#7c5cff),transparent)">
+            <div class="top">
+              <span class="l">Compliant</span>
+              <span class="mk"><CheckCircleIcon /></span>
             </div>
-            <div class="h-1 bg-secondary-500"></div>
+            <div class="v">{{ devices.filter(d => d.is_connected && d.user_id).length }}</div>
+            <div class="d">Connected and assigned</div>
           </div>
 
           <!-- Non-Compliant -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Non-Compliant</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ devices.filter(d => !d.is_connected).length }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <XCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Offline devices</p>
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--ok-fg),transparent)">
+            <div class="top">
+              <span class="l">Non-Compliant</span>
+              <span class="mk"><XCircleIcon /></span>
             </div>
-            <div class="h-1 bg-success-500"></div>
+            <div class="v">{{ devices.filter(d => !d.is_connected).length }}</div>
+            <div class="d">Offline devices</div>
           </div>
 
           <!-- Pending (Unassigned) -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Pending</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ devices.filter(d => !d.user_id).length }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <ExclamationTriangleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">No user assigned</p>
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
+            <div class="top">
+              <span class="l">Pending</span>
+              <span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><ExclamationTriangleIcon /></span>
             </div>
-            <div class="h-1 bg-warning-500"></div>
+            <div class="v">{{ devices.filter(d => !d.user_id).length }}</div>
+            <div class="d">No user assigned</div>
           </div>
         </div>
 
-        <div class="mt-8">
-          <div class="bg-surface rounded-xl shadow-sm border border-border">
-            <div class="p-6 border-b border-border">
-              <div class="flex items-center justify-between">
+        <div style="margin-top:18px">
+          <div class="panel dropdown-safe" style="margin:0">
+            <div class="ph">
                 <div>
-                  <h3 class="text-lg font-semibold text-text">Devices</h3>
-                  <p class="mt-1 text-sm text-text-secondary">{{ sortedDevices.length }} device(s) total</p>
+                  <h3>Devices</h3>
+                  <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ sortedDevices.length }} device(s) total</div>
                 </div>
                 <!-- Pagination Controls -->
-                <div v-if="devicesTotalPages > 1" class="flex items-center space-x-1">
+                <div v-if="devicesTotalPages > 1" class="pager">
+                  <span class="pinfo">{{ ((devicesCurrentPage - 1) * devicesPageSize) + 1 }}-{{ Math.min(devicesCurrentPage * devicesPageSize, sortedDevices.length) }} of {{ sortedDevices.length }}</span>
                   <button
                     @click="devicesCurrentPage = Math.max(1, devicesCurrentPage - 1)"
                     :disabled="devicesCurrentPage === 1"
-                    class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                   >
-                    <ChevronLeftIcon class="h-5 w-5" />
+                    <ChevronLeftIcon />
                   </button>
-                  <span class="text-sm text-text-secondary px-2">
-                    {{ ((devicesCurrentPage - 1) * devicesPageSize) + 1 }}-{{ Math.min(devicesCurrentPage * devicesPageSize, sortedDevices.length) }} of {{ sortedDevices.length }}
-                  </span>
                   <button
                     @click="devicesCurrentPage = Math.min(devicesTotalPages, devicesCurrentPage + 1)"
                     :disabled="devicesCurrentPage === devicesTotalPages"
-                    class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                   >
-                    <ChevronRightIcon class="h-5 w-5" />
+                    Next <ChevronRightIcon />
                   </button>
                 </div>
-              </div>
             </div>
 
           <!-- Loading -->
@@ -1036,8 +836,8 @@
           </div>
 
           <div v-else class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
-              <thead class="bg-surface-secondary">
+            <table class="tbl">
+              <thead>
                 <tr>
                   <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider w-48">
                     <button @click="sortDevicesBy('name')" class="group inline-flex">
@@ -1091,18 +891,18 @@
                   </th>
                 </tr>
               </thead>
-              <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="device in paginatedDevices" :key="`${device.protocol}-${device.id}`" class="hover:bg-surface-secondary transition-colors">
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="flex items-center space-x-3">
-                      <PeerAvatar :peer-type="device.peer_type || device.client_type || 'other'" size="md" />
-                      <div>
-                        <div class="text-sm font-medium text-text">{{ device.connection_name || device.identifier || '-' }}</div>
-                        <div class="text-xs text-text-tertiary">{{ getDeviceVirtualIP(device) }}</div>
+              <tbody>
+                <tr v-for="device in paginatedDevices" :key="`${device.protocol}-${device.id}`">
+                  <td>
+                    <div class="dev-ent">
+                      <span class="dev-ic"><PeerAvatar :peer-type="device.peer_type || device.client_type || 'other'" size="md" /></span>
+                      <div class="dev-m">
+                        <b>{{ device.connection_name || device.identifier || '-' }}</b>
+                        <small>{{ getDeviceVirtualIP(device) }}</small>
                       </div>
                     </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td>
                     <div class="flex items-center" :title="device.protocol === 'wireguard' ? 'WireGuard' : device.protocol === 'openvpn' ? 'OpenVPN' : 'IPSec/IKEv2'">
                       <!-- WireGuard Official Logo (brand color: rgb(var(--color-proto-wireguard))) -->
                       <svg v-if="device.protocol === 'wireguard'" class="h-5 w-5 fill-proto-wireguard" viewBox="0 0 24 24" >
@@ -1116,10 +916,10 @@
                       <StrongSwanIcon v-else class="h-5 w-5 text-proto-ipsec" />
                     </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <span class="text-sm text-text-secondary">{{ device.interface_name || '-' }}</span>
+                  <td>
+                    <span class="lastlogin">{{ device.interface_name || '-' }}</span>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td>
                     <Menu as="div" class="relative inline-block text-left">
                       <MenuButton class="inline-flex w-full items-center gap-x-2 rounded-lg bg-surface px-5 py-3.5 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover min-w-[260px] transition-colors">
                         <UserIcon v-if="device.user_id && deviceUserName(device.user_id)" class="size-6 text-primary-600 dark:text-primary-400 flex-shrink-0" />
@@ -1128,30 +928,27 @@
                         <ChevronUpDownIcon class="ml-auto size-5 text-text-tertiary flex-shrink-0" aria-hidden="true" />
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                        <MenuItems class="absolute left-0 z-10 mt-1 w-80 origin-top-left rounded-lg bg-surface border border-border shadow-xl ring-1 ring-black/5 max-h-96 overflow-hidden">
-                          <div class="px-3 py-2 border-b border-border">
+                        <MenuItems class="absolute left-0 z-10 mt-1 w-80 origin-top-left max-h-96 overflow-auto dx-menu">
+                          <div class="px-3 py-2">
                             <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Assign User</p>
                           </div>
-                          <div class="max-h-80 overflow-y-auto py-1">
+                          <div class="max-h-80 overflow-y-auto">
                             <MenuItem v-slot="{ active }">
-                              <button @click="reassignDevice(device, '')" :class="[active ? 'bg-error-50 dark:bg-error-900/10' : '', 'flex items-center gap-3 px-5 py-3.5 text-sm w-full text-left']">
-                                <span class="flex items-center justify-center size-9 rounded-full bg-error-100 dark:bg-error-900/30">
-                                  <XCircleIcon class="size-4 text-error-500" aria-hidden="true" />
-                                </span>
-                                <span class="font-medium text-error-600 dark:text-error-400">Remove assignment</span>
+                              <button @click="reassignDevice(device, '')" :class="{ active }">
+                                <XCircleIcon aria-hidden="true" />
+                                <span class="font-medium">Remove assignment</span>
                               </button>
                             </MenuItem>
-                            <div class="mx-3 my-1 border-t border-border"></div>
                             <MenuItem v-for="u in users" :key="u.id" v-slot="{ active }">
-                              <button @click="reassignDevice(device, u.id)" :class="[active ? 'bg-surface-tertiary' : '', device.user_id === u.id ? 'bg-primary-50 dark:bg-primary-900/20' : '', 'flex items-center gap-3 px-5 py-3.5 text-sm w-full text-left']">
-                                <span :class="[device.user_id === u.id ? 'bg-primary-100 dark:bg-primary-900/40 ring-1 ring-primary-300 dark:ring-primary-700' : 'bg-surface-secondary', 'flex items-center justify-center size-8 rounded-full flex-shrink-0']">
-                                  <span class="text-xs font-semibold" :class="device.user_id === u.id ? 'text-primary-700 dark:text-primary-300' : 'text-text-secondary'">{{ (u.first_name?.[0] || '').toUpperCase() }}{{ (u.last_name?.[0] || '').toUpperCase() }}</span>
+                              <button @click="reassignDevice(device, u.id)" :class="{ active }">
+                                <span class="flex items-center justify-center size-8 rounded-full flex-shrink-0 bg-surface-secondary">
+                                  <span class="text-xs font-semibold text-text-secondary">{{ (u.first_name?.[0] || '').toUpperCase() }}{{ (u.last_name?.[0] || '').toUpperCase() }}</span>
                                 </span>
                                 <div class="min-w-0 flex-1">
-                                  <div class="truncate font-medium text-text">{{ u.first_name }} {{ u.last_name }}</div>
+                                  <div class="truncate font-medium">{{ u.first_name }} {{ u.last_name }}</div>
                                   <div class="truncate text-xs text-text-tertiary">{{ u.email }}</div>
                                 </div>
-                                <CheckIcon v-if="device.user_id === u.id" class="size-4 text-primary-600 flex-shrink-0" />
+                                <CheckIcon v-if="device.user_id === u.id" class="ml-auto flex-shrink-0" />
                               </button>
                             </MenuItem>
                           </div>
@@ -1159,13 +956,8 @@
                       </transition>
                     </Menu>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <span :class="[
-                      'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-                      device.is_connected
-                        ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
-                        : 'bg-surface-secondary text-text-secondary'
-                    ]">
+                  <td>
+                    <span class="statustag" :style="device.is_connected ? '' : 'color:var(--fg-3);background:var(--surface-3);border-color:var(--line)'">
                       {{ device.is_connected ? 'Connected' : 'Offline' }}
                     </span>
                   </td>
@@ -1180,11 +972,11 @@
           </div>
 
           <!-- Bottom Pagination Info -->
-          <div v-if="sortedDevices.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
-            <p class="text-sm text-text-secondary">Showing {{ ((devicesCurrentPage - 1) * devicesPageSize) + 1 }} to {{ Math.min(devicesCurrentPage * devicesPageSize, sortedDevices.length) }} of {{ sortedDevices.length }} device(s)</p>
-            <div v-if="devicesTotalPages > 1" class="flex items-center space-x-2">
-              <button @click="devicesCurrentPage--" :disabled="devicesCurrentPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
-              <button @click="devicesCurrentPage++" :disabled="devicesCurrentPage >= devicesTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+          <div v-if="sortedDevices.length > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0;justify-content:space-between">
+            <span class="mono" style="font-size:11px;color:var(--fg-4)">Showing {{ ((devicesCurrentPage - 1) * devicesPageSize) + 1 }} to {{ Math.min(devicesCurrentPage * devicesPageSize, sortedDevices.length) }} of {{ sortedDevices.length }} device(s)</span>
+            <div v-if="devicesTotalPages > 1" class="pager">
+              <button @click="devicesCurrentPage--" :disabled="devicesCurrentPage <= 1"><ChevronLeftIcon /> Previous</button>
+              <button @click="devicesCurrentPage++" :disabled="devicesCurrentPage >= devicesTotalPages">Next <ChevronRightIcon /></button>
             </div>
           </div>
         </div>
@@ -1197,83 +989,54 @@
         <LDAPSyncSettings />
 
         <!-- LDAP Stats -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 mt-8">
+        <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr);margin-top:22px">
           <!-- Total LDAP Users -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total LDAP Users</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ ldapUsers.length }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <Square3Stack3DIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Users from directory</p>
+          <div class="dx-kpi">
+            <div class="top">
+              <span class="l">Total LDAP Users</span>
+              <span class="mk"><Square3Stack3DIcon /></span>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="v">{{ ldapUsers.length }}</div>
+            <div class="d">Users from directory</div>
           </div>
 
           <!-- Active -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ ldapUsers.filter(u => (u.status || 'active') === 'active').length }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Active LDAP accounts</p>
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--secondary-fg,#7c5cff),transparent)">
+            <div class="top">
+              <span class="l">Active</span>
+              <span class="mk"><CheckCircleIcon /></span>
             </div>
-            <div class="h-1 bg-secondary-500"></div>
+            <div class="v">{{ ldapUsers.filter(u => (u.status || 'active') === 'active').length }}</div>
+            <div class="d">Active LDAP accounts</div>
           </div>
 
           <!-- Synced -->
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Synced</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ ldapUsers.filter(u => u.updated_at).length }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <ArrowPathIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">Successfully synced</p>
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--ok-fg),transparent)">
+            <div class="top">
+              <span class="l">Synced</span>
+              <span class="mk"><ArrowPathIcon /></span>
             </div>
-            <div class="h-1 bg-success-500"></div>
+            <div class="v">{{ ldapUsers.filter(u => u.updated_at).length }}</div>
+            <div class="d">Successfully synced</div>
           </div>
         </div>
 
         <!-- Synced Users Table -->
-        <div class="mt-8">
-          <div class="bg-surface rounded-xl shadow-sm border border-border">
-            <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+        <div style="margin-top:18px">
+          <div class="panel" style="margin:0">
+            <div class="ph">
               <div>
-                <h3 class="text-base font-semibold text-text">Synced Users</h3>
-                <p class="text-xs text-text-secondary mt-0.5">Users imported from LDAP / Active Directory</p>
+                <h3>Synced Users</h3>
+                <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Users imported from LDAP / Active Directory</div>
               </div>
-              <div class="flex items-center space-x-2">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">
-                  {{ ldapUsers.length }} synced
-                </span>
+              <span class="more" style="display:inline-flex;align-items:center;gap:8px">
+                <span class="online">{{ ldapUsers.length }} synced</span>
                 <AppTooltip text="Refresh">
                 <button @click="fetchLdapUsers" class="p-1.5 rounded-lg text-text-secondary hover:text-text hover:bg-surface-hover transition-colors">
                   <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': loadingLdapUsers }" />
                 </button>
                 </AppTooltip>
-              </div>
+              </span>
             </div>
 
             <div v-if="loadingLdapUsers" class="flex items-center justify-center py-12">
@@ -1287,10 +1050,10 @@
             </div>
 
             <div v-else class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-border">
-                <thead class="bg-surface-secondary">
+              <table class="tbl">
+                <thead>
                   <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:text-text" @click="toggleLdapSort('name')">
+                    <th class="cursor-pointer hover:text-text" @click="toggleLdapSort('name')">
                       <div class="flex items-center space-x-1">
                         <span>Name</span>
                         <ChevronUpDownIcon v-if="ldapSortColumn !== 'name'" class="h-3.5 w-3.5" />
@@ -1298,7 +1061,7 @@
                         <ChevronDownIcon v-else class="h-3.5 w-3.5" />
                       </div>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:text-text" @click="toggleLdapSort('email')">
+                    <th class="cursor-pointer hover:text-text" @click="toggleLdapSort('email')">
                       <div class="flex items-center space-x-1">
                         <span>Email</span>
                         <ChevronUpDownIcon v-if="ldapSortColumn !== 'email'" class="h-3.5 w-3.5" />
@@ -1306,10 +1069,10 @@
                         <ChevronDownIcon v-else class="h-3.5 w-3.5" />
                       </div>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Role</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">LDAP DN</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:text-text" @click="toggleLdapSort('updated_at')">
+                    <th>Role</th>
+                    <th>LDAP DN</th>
+                    <th>Status</th>
+                    <th class="cursor-pointer hover:text-text" @click="toggleLdapSort('updated_at')">
                       <div class="flex items-center space-x-1">
                         <span>Last Sync</span>
                         <ChevronUpDownIcon v-if="ldapSortColumn !== 'updated_at'" class="h-3.5 w-3.5" />
@@ -1319,42 +1082,34 @@
                     </th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-border">
-                  <tr v-for="u in paginatedLdapUsers" :key="u.id" class="hover:bg-surface-hover transition-colors">
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="flex items-center space-x-3">
-                        <UserAvatar :user="u" size="sm" />
-                        <div>
-                          <div class="text-sm font-medium text-text">{{ u.first_name }} {{ u.last_name }}</div>
-                        </div>
+                <tbody>
+                  <tr v-for="u in paginatedLdapUsers" :key="u.id">
+                    <td>
+                      <div class="uent">
+                        <div class="av" style="width:34px;height:34px;font-size:12px"><UserAvatar :user="u" size="sm" /></div>
+                        <b style="font-size:13.5px;font-weight:600">{{ u.first_name }} {{ u.last_name }}</b>
                       </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ u.email }}</td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <span :class="[
-                        u.role === 'admin' ? 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300' : 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300',
-                        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium'
-                      ]">{{ u.role }}</span>
+                    <td class="lastlogin">{{ u.email }}</td>
+                    <td>
+                      <span class="rolelc" :class="u.role === 'admin' ? 'admin' : ''">{{ u.role }}</span>
                     </td>
-                    <td class="px-6 py-4 text-xs text-text-tertiary font-mono max-w-xs truncate" :title="u.ldap_dn">{{ u.ldap_dn || '-' }}</td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <span :class="[
-                        u.status === 'active' ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300' : 'bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-300',
-                        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium'
-                      ]">{{ u.status || 'active' }}</span>
+                    <td><span class="ldap-dn" :title="u.ldap_dn">{{ u.ldap_dn || '-' }}</span></td>
+                    <td>
+                      <span class="statustag" :style="(u.status || 'active') === 'active' ? '' : 'color:var(--danger-fg);background:rgba(238,66,61,.12);border-color:rgba(238,66,61,.3)'">{{ u.status || 'active' }}</span>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ formatRelativeTime(u.updated_at) }}</td>
+                    <td class="lastlogin">{{ formatRelativeTime(u.updated_at) }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
             <!-- LDAP Table Footer -->
-            <div v-if="sortedLdapUsers.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
-              <p class="text-sm text-text-secondary">Showing {{ ((ldapPage - 1) * ldapPageSize) + 1 }} to {{ Math.min(ldapPage * ldapPageSize, sortedLdapUsers.length) }} of {{ sortedLdapUsers.length }} user(s)</p>
-              <div v-if="ldapTotalPages > 1" class="flex items-center space-x-2">
-                <button @click="ldapPage--" :disabled="ldapPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
-                <button @click="ldapPage++" :disabled="ldapPage >= ldapTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+            <div v-if="sortedLdapUsers.length > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0;justify-content:space-between">
+              <span class="mono" style="font-size:11px;color:var(--fg-4)">Showing {{ ((ldapPage - 1) * ldapPageSize) + 1 }} to {{ Math.min(ldapPage * ldapPageSize, sortedLdapUsers.length) }} of {{ sortedLdapUsers.length }} user(s)</span>
+              <div v-if="ldapTotalPages > 1" class="pager">
+                <button @click="ldapPage--" :disabled="ldapPage <= 1"><ChevronLeftIcon /> Previous</button>
+                <button @click="ldapPage++" :disabled="ldapPage >= ldapTotalPages">Next <ChevronRightIcon /></button>
               </div>
             </div>
           </div>
@@ -1371,79 +1126,65 @@
         <!-- This element is to trick the browser into centering the modal contents. -->
         <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
 
-        <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle" style="overflow: visible;">
-          <div>
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success-500/10">
-              <UserGroupIcon class="h-6 w-6 text-success-600" aria-hidden="true" />
-            </div>
-            <div class="mt-3 text-center sm:mt-5">
-              <h3 class="text-lg font-semibold leading-6 text-text" id="modal-title">
-                Add New User
-              </h3>
-              <div class="mt-2">
-                <p class="text-sm text-text-secondary">
-                  Create a new user account with the specified details.
-                </p>
+        <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl" style="overflow:visible">
+          <div class="px-6 py-4 border-b border-border">
+            <div class="flex items-start justify-between">
+              <div>
+                <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ USER ]</div>
+                <h3 class="text-lg font-semibold text-text" id="modal-title">Create User</h3>
+                <p class="mt-1 text-sm" style="color:var(--fg-3)">Create a new user account</p>
               </div>
+              <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showAddUserModal = false">
+                <XMarkIcon class="h-6 w-6" />
+              </button>
             </div>
           </div>
 
-          <form @submit.prevent="saveAddUser" class="mt-5 sm:mt-6">
-            <div class="space-y-4">
+          <form @submit.prevent="saveAddUser" class="px-6 py-6">
               <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label for="add-first-name" class="block text-sm font-medium text-text">
-                    First Name
-                  </label>
+                <div class="lf" style="margin-bottom:0">
+                  <label for="add-first-name">First Name</label>
                   <input
                     type="text"
                     id="add-first-name"
                     v-model="addForm.first_name"
                     required
-                    class="mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                    class="linp"
                   />
                 </div>
-                <div>
-                  <label for="add-last-name" class="block text-sm font-medium text-text">
-                    Last Name
-                  </label>
+                <div class="lf" style="margin-bottom:0">
+                  <label for="add-last-name">Last Name</label>
                   <input
                     type="text"
                     id="add-last-name"
                     v-model="addForm.last_name"
                     required
-                    class="mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                    class="linp"
                   />
                 </div>
               </div>
 
-              <div>
-                <label for="add-email" class="block text-sm font-medium text-text">
-                  Email Address
-                </label>
+              <div class="lf" style="margin-top:18px">
+                <label for="add-email">Email Address</label>
                 <input
                   type="email"
                   id="add-email"
                   v-model="addForm.email"
                   required
-                  class="mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                  class="linp"
                 />
               </div>
 
-              <div>
-                <label for="add-password" class="block text-sm font-medium text-text">
-                  Password
-                </label>
+              <div class="lf">
+                <label for="add-password">Password</label>
                 <input
                   type="password"
                   id="add-password"
                   v-model="addForm.password"
                   required
                   minlength="8"
-                  :class="[
-                    'mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface',
-                    passwordValidation.isValid ? 'ring-border' : 'ring-error-500'
-                  ]"
+                  class="linp"
+                  :style="passwordValidation.isValid ? '' : 'border-color:var(--danger-fg)'"
                 />
                 <div v-if="addForm.password" class="mt-2 space-y-1">
                   <div class="flex items-center space-x-2">
@@ -1469,72 +1210,59 @@
                 </div>
               </div>
 
-              <div>
-                <label for="add-password-confirm" class="block text-sm font-medium text-text">
-                  Confirm Password
-                </label>
+              <div class="lf">
+                <label for="add-password-confirm">Confirm Password</label>
                 <input
                   type="password"
                   id="add-password-confirm"
                   v-model="addForm.passwordConfirm"
                   required
-                  :class="[
-                    'mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface',
-                    passwordsMatch ? 'ring-border' : 'ring-error-500'
-                  ]"
+                  class="linp"
+                  :style="passwordsMatch ? '' : 'border-color:var(--danger-fg)'"
                 />
                 <p v-if="addForm.passwordConfirm && !passwordsMatch" class="mt-1 text-xs text-error-600">Passwords do not match</p>
               </div>
 
-              <div>
-                <label class="block text-sm font-medium text-text mb-1.5">
-                  Role
-                </label>
-                <Menu as="div" class="relative mt-1">
-                  <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-3 pl-4 pr-10 text-left text-text ring-1 ring-inset ring-border hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-600 text-sm transition-colors">
-                    <span class="flex items-center">
-                      <component :is="getRoleIcon(addForm.role)" class="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
-                      <span class="ml-3 block truncate capitalize">{{ addForm.role }}</span>
-                    </span>
+              <div class="lf" style="margin-bottom:0">
+                <label>Role</label>
+                <Menu as="div" class="relative">
+                  <MenuButton class="linp relative cursor-pointer text-left flex items-center" style="padding-right:36px">
+                    <component :is="getRoleIcon(addForm.role)" class="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
+                    <span class="ml-3 block truncate capitalize">{{ addForm.role }}</span>
                     <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
                       <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                     </span>
                   </MenuButton>
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto rounded-lg bg-surface border border-border py-1.5 shadow-lg">
+                    <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto dx-menu">
                       <MenuItem v-for="role in roleOptions" :key="role.value" v-slot="{ active }">
                         <button @click="addForm.role = role.value"
-                          :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', addForm.role === role.value ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']">
-                          <component :is="role.icon" class="mr-3 h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
+                          :class="[{ active }, addForm.role === role.value ? 'font-semibold' : '']">
+                          <component :is="role.icon" />
                           {{ role.label }}
-                          <CheckIcon v-if="addForm.role === role.value" class="ml-auto h-4 w-4 text-primary-600" />
+                          <CheckIcon v-if="addForm.role === role.value" class="ml-auto" />
                         </button>
                       </MenuItem>
                     </MenuItems>
                   </transition>
                 </Menu>
               </div>
-            </div>
 
-            <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
-              <button
-                type="submit"
-                :disabled="!passwordValidation.isValid || !passwordsMatch"
-                :class="[
-                  'inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:col-start-2',
-                  passwordValidation.isValid && passwordsMatch
-                    ? 'bg-primary-600 text-white hover:bg-primary-500 focus-visible:outline-primary-600'
-                    : 'bg-surface-secondary text-text-tertiary cursor-not-allowed'
-                ]"
-              >
-                Create User
-              </button>
+            <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3 -mx-6 -mb-6 mt-6">
               <button
                 type="button"
                 @click="showAddUserModal = false"
-                class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
+                class="btn btn-sm btn-ghost"
               >
                 Cancel
+              </button>
+              <button
+                type="submit"
+                :disabled="!passwordValidation.isValid || !passwordsMatch"
+                class="btn btn-sm btn-primary"
+                :style="(passwordValidation.isValid && passwordsMatch) ? '' : 'opacity:.5;cursor:not-allowed'"
+              >
+                Create User
               </button>
             </div>
           </form>
@@ -1569,33 +1297,36 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-visible rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-              <div>
-                <div class="mt-3 text-center sm:mt-0 sm:text-left">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                    {{ showEditGroupModal ? 'Edit Group' : 'Create Group' }}
-                  </DialogTitle>
-                  <div class="mt-4 space-y-4">
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-1">
-                        Group Name *
-                      </label>
+            <DialogPanel class="relative transform overflow-visible text-left transition-all sm:my-8 sm:w-full sm:max-w-lg rounded-2xl bg-surface border border-border shadow-2xl">
+              <div class="px-6 py-4 border-b border-border">
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ USER GROUP ]</div>
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text">{{ showEditGroupModal ? 'Edit Group' : 'Create Group' }}</DialogTitle>
+                  </div>
+                  <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="closeGroupModal">
+                    <XMarkIcon class="h-6 w-6" />
+                  </button>
+                </div>
+              </div>
+              <div class="px-6 py-6">
+                  <div>
+                    <div class="lf">
+                      <label>Group Name *</label>
                       <input
                         v-model="groupForm.name"
                         type="text"
-                        class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
+                        class="linp"
                         placeholder="Engineering, Admins, etc."
                       />
                     </div>
 
-                    <div>
-                      <label class="block text-sm font-medium text-text mb-1">
-                        Description
-                      </label>
+                    <div class="lf">
+                      <label>Description</label>
                       <textarea
                         v-model="groupForm.description"
                         rows="3"
-                        class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
+                        class="linp"
                         placeholder="Optional description..."
                       ></textarea>
                     </div>
@@ -1635,23 +1366,23 @@
                       </p>
                     </div>
                   </div>
-                </div>
               </div>
-              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+              <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
+                <button
+                  @click="closeGroupModal"
+                  type="button"
+                  class="btn btn-sm btn-ghost"
+                >
+                  Cancel
+                </button>
                 <button
                   @click="saveGroup"
                   :disabled="!groupForm.name"
                   type="button"
-                  class="inline-flex w-full justify-center rounded-md bg-success-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn btn-sm btn-primary"
+                  :style="groupForm.name ? '' : 'opacity:.5;cursor:not-allowed'"
                 >
                   {{ showEditGroupModal ? 'Save Changes' : 'Create Group' }}
-                </button>
-                <button
-                  @click="closeGroupModal"
-                  type="button"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
-                >
-                  Cancel
                 </button>
               </div>
             </DialogPanel>
@@ -1687,24 +1418,22 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
-              <div>
-                <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <Square3Stack3DIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+            <DialogPanel class="relative transform overflow-hidden text-left transition-all sm:my-8 sm:w-full sm:max-w-3xl rounded-2xl bg-surface border border-border shadow-2xl">
+              <div class="px-6 py-4 border-b border-border">
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ USER GROUP ]</div>
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text">Manage Members</DialogTitle>
+                    <p class="mt-1 text-sm" style="color:var(--fg-3)">{{ selectedGroupForMembers?.group_name || selectedGroupForMembers?.name }}</p>
                   </div>
-                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                      Manage Members - {{ selectedGroupForMembers?.group_name || selectedGroupForMembers?.name }}
-                    </DialogTitle>
-                    <p class="text-sm text-text-secondary mt-1">
-                      Assign and remove users from this group
-                    </p>
-                  </div>
+                  <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="showManageMembersModal = false">
+                    <XMarkIcon class="h-6 w-6" />
+                  </button>
                 </div>
-
+              </div>
+              <div class="px-6 py-6">
                 <!-- Two Column Layout: Available Users (Left) and Assigned Users (Right) -->
-                <div class="mt-6 grid grid-cols-2 gap-6">
+                <div class="grid grid-cols-2 gap-6">
                   <!-- Available Users (LEFT) -->
                   <div>
                     <h4 class="text-sm font-medium text-text mb-3">
@@ -1774,11 +1503,11 @@
                   </div>
                 </div>
               </div>
-              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+              <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
                 <button
                   @click="showManageMembersModal = false"
                   type="button"
-                  class="inline-flex w-full justify-center rounded-md bg-success-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-500 sm:ml-3 sm:w-auto"
+                  class="btn btn-sm btn-primary"
                 >
                   Done
                 </button>
@@ -1798,39 +1527,40 @@
       <!-- This element is to trick the browser into centering the modal contents. -->
       <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
 
-      <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
-        <div class="sm:flex sm:items-start">
-          <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-            <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-          </div>
-          <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-            <h3 class="text-base font-semibold leading-6 text-text" id="modal-title">
-              Delete User Group
-            </h3>
-            <div class="mt-2">
-              <p class="text-sm text-text-secondary">
-                Are you sure you want to delete the group <span class="font-semibold text-text">"{{ groupToDelete?.name }}"</span>?
-              </p>
-              <p class="mt-2 text-sm text-text-secondary">
-                This action cannot be undone. Group members will not be deleted and will remain in the system.
-              </p>
+      <div class="relative inline-block transform text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-md sm:align-middle rounded-2xl bg-surface border border-border shadow-2xl">
+        <div class="px-6 py-4 border-b border-border">
+          <div class="flex items-start justify-between">
+            <div>
+              <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--danger-fg);margin-bottom:6px">[ DELETE GROUP ]</div>
+              <h3 class="text-lg font-semibold text-text" id="modal-title">Delete User Group</h3>
             </div>
+            <button type="button" class="rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--teal)]" style="color:var(--fg-3)" @mouseover="$event.currentTarget.style.color='var(--fg)'" @mouseout="$event.currentTarget.style.color='var(--fg-3)'" @click="cancelDeleteGroup">
+              <XMarkIcon class="h-6 w-6" />
+            </button>
           </div>
         </div>
-        <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-          <button
-            type="button"
-            @click="deleteGroup"
-            class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:ml-3 sm:w-auto"
-          >
-            Delete Group
-          </button>
+        <div class="px-6 py-6">
+          <p class="text-sm text-text-secondary">
+            Are you sure you want to delete the group <span class="font-semibold text-text">"{{ groupToDelete?.name }}"</span>?
+          </p>
+          <p class="mt-2 text-sm text-text-secondary">
+            This action cannot be undone. Group members will not be deleted and will remain in the system.
+          </p>
+        </div>
+        <div class="px-6 py-4 border-t border-border flex justify-end items-center gap-3">
           <button
             type="button"
             @click="cancelDeleteGroup"
-            class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
+            class="btn btn-sm btn-ghost"
           >
             Cancel
+          </button>
+          <button
+            type="button"
+            @click="deleteGroup"
+            class="btn btn-sm btn-danger"
+          >
+            Delete Group
           </button>
         </div>
       </div>
@@ -1838,6 +1568,134 @@
   </div>
 
 </template>
+
+<style scoped>
+/* ===== Users page-specific design (ported from console mockup) ===== */
+/* toolbar */
+.dx-tools{display:flex;align-items:center;gap:12px;margin-bottom:18px;margin-top:18px;flex-wrap:wrap}
+.dx-vtog{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.dx-vtog :deep(button){width:42px;height:42px;background:transparent;border:0;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s}
+.dx-vtog :deep(button) svg{width:18px;height:18px}
+.dx-vtog :deep(button.on){background:rgba(0,205,171,.12);color:var(--teal)}
+.dx-search{position:relative;flex:1;min-width:200px;max-width:360px}
+.dx-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--fg-4)}
+.dx-search input{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 14px 11px 40px;outline:none}
+:global(body.light) .dx-search input{background:#fff}
+.dx-search input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.15)}
+.dx-rolesel{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 15px;cursor:pointer;transition:.2s}
+:global(body.light) .dx-rolesel{background:#fff}
+.dx-rolesel:hover{border-color:var(--line-teal)}
+.dx-rolesel svg{width:14px;height:14px;color:var(--fg-4)}
+
+/* user rows */
+.av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-family:var(--sans);font-weight:700;font-size:15px;color:#04231d;background:linear-gradient(135deg,var(--teal),var(--teal-deep));overflow:hidden}
+.av :deep(img){width:100%;height:100%;object-fit:cover}
+.uent{display:flex;align-items:center;gap:14px}
+.uent .um b{font-size:14px;font-weight:600;color:var(--fg);display:block;line-height:1.3}
+.uent .um small{font-family:var(--mono);font-size:11.5px;color:var(--fg-4)}
+.rolepill{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:9px;padding:7px 12px;cursor:pointer;transition:.2s;min-width:118px}
+:global(body.light) .rolepill{background:#fff}
+.rolepill:hover{border-color:var(--line-teal)}
+.rolepill :deep(svg.ri){width:15px;height:15px;color:var(--fg-3)}
+.rolepill.admin :deep(svg.ri){color:var(--teal)}
+.rolepill :deep(svg.cv){width:13px;height:13px;color:var(--fg-4);margin-left:auto}
+.statuscell{display:flex;align-items:center;gap:9px}
+.secbadges{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
+.sb{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:7px;border:1px solid;white-space:nowrap;flex:none}
+.sb.pw{color:var(--fg-3);background:rgba(255,255,255,.04);border-color:var(--line)}
+:global(body.light) .sb.pw{background:rgba(12,44,42,.04)}
+.sb.ldap{color:var(--warn-fg);background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.3)}
+.sb.oauth{color:#e0524d;background:rgba(224,82,77,.12);border-color:rgba(224,82,77,.3)}
+.sb.google{color:#e0524d;background:rgba(224,82,77,.12);border-color:rgba(224,82,77,.3)}
+.sb.github{color:var(--fg-2);background:rgba(255,255,255,.05);border-color:var(--line-2)}
+.sb.mfa{color:var(--teal);background:rgba(0,205,171,.12);border-color:var(--line-teal)}
+.sb.passkey{color:var(--teal);background:rgba(0,205,171,.1);border-color:var(--line-teal)}
+.sb .pm{width:11px;height:11px;display:flex}
+.sb .pm img{width:11px;height:11px}
+.lastlogin{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.uacts{display:flex;align-items:center;gap:3px;justify-content:flex-end}
+.uacts :deep(button){width:30px;height:30px;border-radius:8px;border:0;background:transparent;color:var(--fg-4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.uacts :deep(button) svg{width:15px;height:15px}
+.uacts :deep(button:hover){background:rgba(0,205,171,.1);color:var(--teal)}
+.uacts :deep(button.del:hover){background:rgba(238,66,61,.12);color:var(--danger-fg)}
+
+/* card view */
+.dx-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;grid-auto-rows:1fr}
+.ucard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:22px;transition:.3s}
+:global(body.light) .ucard{background:#fff}
+.ucard:hover{border-color:var(--line-teal);transform:translateY(-2px);box-shadow:0 16px 40px -24px rgba(0,205,171,.35)}
+.ucard .uh{display:flex;align-items:center;gap:13px;margin-bottom:16px}
+.ucard .uh .av{width:48px;height:48px;font-size:17px}
+.ucard .uh b{font-size:15px;font-weight:600;display:block}
+.ucard .uh small{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.ucard .urow{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--fg-3)}
+.ucard .urow .vv{color:var(--fg);font-family:var(--mono);font-size:12px}
+.ucard .ufoot{margin-top:auto;padding-top:14px;display:flex;gap:8px}
+
+/* LDAP synced-users + shared bits */
+.ldap-dn{font-family:var(--mono);font-size:11.5px;color:var(--fg-4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;display:inline-block}
+.statustag{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ok-fg);background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);border-radius:7px;padding:3px 9px}
+.rolelc{font-family:var(--mono);font-size:12px;color:var(--fg-2)}
+.rolelc.admin{color:var(--teal);font-weight:600}
+
+/* devices */
+.dev-ent{display:flex;align-items:center;gap:14px}
+.dev-ic{width:38px;height:38px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.dev-ic svg{width:19px;height:19px}
+.dev-m b{font-size:14px;font-weight:600;color:var(--fg);display:block}
+.dev-m small{font-family:var(--mono);font-size:11px;color:var(--fg-4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;display:block}
+.pager{display:flex;align-items:center;gap:10px}
+.pager :deep(button){display:inline-flex;align-items:center;gap:6px;font-family:var(--sans);font-size:13px;font-weight:500;color:var(--fg-2);background:transparent;border:1px solid var(--line-2);border-radius:9px;padding:8px 14px;cursor:pointer;transition:.2s}
+.pager :deep(button:hover){border-color:var(--line-teal);color:var(--teal)}
+.pager :deep(button:disabled){opacity:.45;cursor:not-allowed}
+.pager :deep(button) svg{width:14px;height:14px}
+.pager .pinfo{font-family:var(--mono);font-size:12px;color:var(--fg-3)}
+
+@media(max-width:680px){.dx-search{max-width:none}}
+
+/* ===== buttons (mockup admin-kit: inline, auto-width — overrides console-kit full-width .btn on this page) ===== */
+.btn{width:auto;justify-content:center;gap:8px;font-family:var(--sans);font-weight:600;font-size:13.5px;border:0;cursor:pointer;border-radius:11px;padding:10px 17px;transition:.2s;white-space:nowrap}
+.btn :deep(svg),.btn svg{width:16px;height:16px;margin:0}
+.btn-sm{padding:7px 13px;font-size:12.5px;border-radius:9px}
+.btn-primary{background:var(--teal);color:#04231d;box-shadow:0 10px 24px -10px rgba(0,205,171,.6)}
+.btn-primary:hover{background:var(--teal-2);transform:translateY(-1px)}
+.btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line-2)}
+.btn-ghost:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
+.btn-danger{background:rgba(238,66,61,.12);color:var(--danger-fg);border:1px solid rgba(238,66,61,.3)}
+.btn-danger:hover{background:rgba(238,66,61,.2)}
+
+/* ===== form fields (modals + config) — mockup .field / .lf / .linp / .toggle ===== */
+.field label,.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
+.field input,.field select,.field textarea,.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
+:global(body.light) .field input,:global(body.light) .field select,:global(body.light) .field textarea,:global(body.light) .linp{background:#fff}
+.field input::placeholder,.linp::placeholder{color:var(--fg-4)}
+.field input:focus,.field select:focus,.field textarea:focus,.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.linp.mono{font-family:var(--mono);font-size:13px}
+.field .hint,.lf>small{display:block;font-size:11.5px;color:var(--fg-4);margin-top:6px}
+.lf{margin-bottom:18px}
+.toggle{width:42px;height:24px;border-radius:9999px;background:var(--teal);position:relative;cursor:pointer;flex:none;display:inline-block}
+.toggle::after{content:"";position:absolute;top:3px;left:21px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.toggle.off{background:var(--line-2)}.toggle.off::after{left:3px}
+
+/* ===== Headless-UI dropdown panels — console look ===== */
+.dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button),.dx-menu :deep(a){display:flex;align-items:center;gap:11px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s;text-decoration:none}
+.dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(svg){width:16px;height:16px;flex:none}
+
+/* ===== tab icon alignment + count badge ===== */
+.tab{display:inline-flex;align-items:center;gap:7px}
+.tab svg{width:15px;height:15px;flex:none}
+.tab .c{font-family:var(--mono);font-size:10.5px;color:var(--fg-4);margin-left:1px}
+.tab.active .c{color:var(--teal)}
+
+/* card-view security badges may wrap (the table row keeps them on one line) */
+.ucard .secbadges{flex-wrap:wrap}
+
+/* let dropdowns escape the card (devices assign-user menu was clipped by .panel overflow:hidden) */
+.panel.dropdown-safe{overflow:visible}
+</style>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
@@ -1882,7 +1740,8 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CommandLineIcon,
-  ArrowPathIcon
+  ArrowPathIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 
 import AppTooltip from '@/components/ui/AppTooltip.vue'

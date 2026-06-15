@@ -4,7 +4,40 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.138 (2026-06-15) -- Current Release
+## v0.9.3.142 (2026-06-15) -- Current Release
+
+### Users page redesigned on the console design system
+
+The Users area (Users / AD-LDAP / User Groups / Devices) was rebuilt on the
+console design: KPI strips, table+card views with a view toggle, role pills,
+security badges, and per-tab toolbars. Presentation-only -- all data fetching,
+sorting, pagination, role/group/device management and modals are unchanged.
+
+- Tabs carry live count badges; buttons use the inline console button sizing.
+- All dialogs (Create/Edit User, Create/Edit Group, Manage Members, Delete
+  Group) adopt the standard console dialog header (kicker + title + subtitle +
+  close) and a compact header/body/footer, matching the Create Interface dialog.
+- Headless-UI dropdown panels (role filter, role menu, device user assignment)
+  use the console menu styling and no longer clip inside the card.
+- Security badges render inline; the card view now also shows the LDAP/AD badge.
+- The AD/LDAP configuration (LDAPSyncSettings) was restyled to the accordion +
+  Connection/Search/Mapping/Schedule sub-tabs layout, bindings preserved.
+- Long device address lists are truncated in the table.
+
+### Site-to-site peers: meaningful names + stale-peer cleanup
+
+Every site-to-site peer was stored with the hardcoded name "S2S Peer", and a
+re-deploy/edit (which regenerates the WireGuard keys) inserted a new peer row
+without removing the superseded one, so dead peers accumulated on an interface
+and polluted the device list.
+
+- Peers are now named from the link and the remote site, e.g. `DC1-DC2 -> nbg`.
+- A new prune step removes superseded routing peers (different public key) on the
+  interface during (re)deploy, so orphans no longer accumulate.
+
+---
+
+## v0.9.3.138 (2026-06-15)
 
 ### Dashboard Security Events card now reads a persistent unified feed
 

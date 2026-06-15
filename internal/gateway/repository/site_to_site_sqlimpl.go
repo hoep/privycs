@@ -196,3 +196,22 @@ func (r *SiteToSiteSQL) UpsertS2SPeer(ctx context.Context, interfaceID int, pubK
 		interfaceID, pubKey, peerName, endpoint, allowedIPs, keepalive)
 	return err
 }
+
+// PruneStaleS2SPeers removes superseded site-to-site routing peers on an
+// interface: every 'routing' peer whose public key differs from keepPubKey (the
+// one just (re)deployed). A site-to-site link owns a dedicated interface with a
+// single remote peer; a re-deploy/edit that regenerates the WireGuard keys
+// produces a new public key, leaving the previous row behind. The agent already
+// drops such dead peers via config-file reconciliation, so they only pollute the
+// DB/UI. Returns the number of pruned rows.
+func (r *SiteToSiteSQL) PruneStaleS2SPeers(ctx context.Context, interfaceID int, keepPubKey string) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`DELETE FROM wireguard_peers
+		 WHERE interface_id = $1 AND peer_type = 'routing' AND public_key <> $2`,
+		interfaceID, keepPubKey)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}

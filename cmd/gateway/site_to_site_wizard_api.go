@@ -292,6 +292,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 	ifaceIDA, err := h.deployLinkSide(ctx, linkSideParams{
 		localAgent:      agentA,
 		localAgentID:    req.SiteA.AgentID,
+		remoteAgentID:   req.SiteB.AgentID,
 		ifaceName:       ifaceName,
 		listenPort:      portA,
 		localPrivKey:    privKeyA,
@@ -315,6 +316,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 	ifaceIDB, err := h.deployLinkSide(ctx, linkSideParams{
 		localAgent:      agentB,
 		localAgentID:    req.SiteB.AgentID,
+		remoteAgentID:   req.SiteA.AgentID,
 		ifaceName:       ifaceName,
 		listenPort:      portB,
 		localPrivKey:    privKeyB,
@@ -353,6 +355,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 type linkSideParams struct {
 	localAgent     *AgentConnection
 	localAgentID   string
+	remoteAgentID  string // the OTHER side's agent (used to name the remote peer)
 	ifaceName      string
 	listenPort     int
 	localPrivKey   string
@@ -422,7 +425,7 @@ func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSide
 
 	// Upsert the peer (DB record + idempotent wg set) so status/finalize see it
 	// immediately, before the agent's async config sync reports it.
-	if err := h.addPeerOnAgent(p.localAgent, p.ifaceName, p.peerPubKey, p.peerEndpoint, allowedIPs, p.keepalive, ifaceID); err != nil {
+	if err := h.addPeerOnAgent(p.localAgent, p.ifaceName, p.peerPubKey, p.peerEndpoint, allowedIPs, p.keepalive, ifaceID, s2sPeerName(p.linkName, p.remoteAgentID)); err != nil {
 		return 0, fmt.Errorf("peer apply failed: %w", err)
 	}
 
@@ -671,7 +674,7 @@ func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *Ag
 	return result.ID, nil
 }
 
-func (h *SiteToSiteWizardHandler) addPeerOnAgent(agent *AgentConnection, ifaceName, pubKey, endpoint, allowedIPs string, keepalive int, interfaceID int) error {
+func (h *SiteToSiteWizardHandler) addPeerOnAgent(agent *AgentConnection, ifaceName, pubKey, endpoint, allowedIPs string, keepalive int, interfaceID int, peerName string) error {
 	msg := GatewayMessage{
 		Type:      "command",
 		AgentID:   agent.ID,
@@ -700,13 +703,44 @@ func (h *SiteToSiteWizardHandler) addPeerOnAgent(agent *AgentConnection, ifaceNa
 		return fmt.Errorf("agent add peer failed: %s", errMsg)
 	}
 
-	// Insert peer into database
-	if err = repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).
-		UpsertS2SPeer(context.Background(), interfaceID, pubKey, "S2S Peer", endpoint, allowedIPs, keepalive); err != nil {
+	// Insert/update the peer in the database, then prune any superseded routing
+	// peers on this interface. A re-deploy/edit regenerates the WireGuard keys,
+	// so the new peer has a new public key; without pruning, the old (now dead)
+	// peer rows accumulate on the interface and pollute the UI. The agent's
+	// config-file reconciliation already drops them on its side -- this keeps the
+	// DB consistent with it.
+	s2sRepo := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
+	if peerName == "" {
+		peerName = "Site-to-Site Peer"
+	}
+	if err = s2sRepo.UpsertS2SPeer(context.Background(), interfaceID, pubKey, peerName, endpoint, allowedIPs, keepalive); err != nil {
 		logger.Info("[S2S Wizard] Warning: DB peer insert failed (non-critical, sync will fix): %v", err)
+	}
+	if n, perr := s2sRepo.PruneStaleS2SPeers(context.Background(), interfaceID, pubKey); perr != nil {
+		logger.Info("[S2S Wizard] Warning: pruning stale S2S peers on interface %d failed: %v", interfaceID, perr)
+	} else if n > 0 {
+		logger.Info("[S2S Wizard] Pruned %d superseded S2S peer(s) on interface %d", n, interfaceID)
 	}
 
 	return nil
+}
+
+// s2sPeerName builds a human-readable name for a site-to-site routing peer from
+// the link name and the remote agent it connects to, e.g. "DC1-DC2 -> nbg".
+// Falls back gracefully when either part is empty.
+func s2sPeerName(linkName, remoteAgentID string) string {
+	remote := strings.TrimPrefix(remoteAgentID, "agent-privycs-")
+	remote = strings.TrimPrefix(remote, "agent-")
+	switch {
+	case linkName != "" && remote != "":
+		return fmt.Sprintf("%s → %s", linkName, remote)
+	case linkName != "":
+		return linkName
+	case remote != "":
+		return "S2S → " + remote
+	default:
+		return "Site-to-Site Peer"
+	}
 }
 
 func sanitizeInterfaceName(name string) string {
