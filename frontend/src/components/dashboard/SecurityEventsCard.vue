@@ -8,7 +8,7 @@
           v-for="range in timeRanges"
           :key="range.value"
           :class="{ on: selectedRange === range.value }"
-          @click="selectedRange = range.value; filterEvents()"
+          @click="selectedRange = range.value; loadEvents()"
         >{{ range.label }}</button>
       </div>
     </div>
@@ -138,56 +138,40 @@ function filterEvents() {
   // Reactivity handles it via computed
 }
 
+// Human labels for system security audit event types (the unified endpoint
+// returns the raw event_type as the title for source=system).
+const SYSTEM_EVENT_LABELS = {
+  suricata_threat_blocked: 'Repeat alert (already on blocklist)',
+  security_ban_created: 'IP banned',
+  security_ban_expired: 'Ban expired',
+  suricata_auto_ban: 'Auto-banned (Suricata)',
+  suricata_tuning_applied: 'Suricata tuning applied',
+}
+
+function reasonFor(e) {
+  if (e.source === 'system') return SYSTEM_EVENT_LABELS[e.event_type] || e.title
+  return e.title || e.event_type || 'Security event'
+}
+
+// Load the persistent, unified security-events feed (Suricata + CrowdSec
+// alerts/decisions + system security audit events) from the gateway. This
+// reads the persistent tables directly, so low-severity events no longer
+// vanish on reload.
 async function loadEvents() {
   try {
-    const agents = await apiRequest('/api/servers')
-    if (!Array.isArray(agents)) { allEvents.value = []; return }
-
-    const collected = []
-    for (const agent of agents) {
-      try {
-        const resp = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decisions`)
-        const decisions = resp?.decisions || (Array.isArray(resp) ? resp : [])
-        // Take most recent 50 per agent
-        const recent = decisions.slice(0, 50)
-        for (const d of recent) {
-          collected.push({
-            id: `${agent.id}-${d.id || d.value}-${d.created_at}`,
-            ip: d.ip_address || d.value || d.ip || 'Unknown',
-            reason: d.scenario || d.reason || d.decision_type || 'Security event',
-            severity: mapSeverity(d),
-            timestamp: d.created_at || d.timestamp,
-            agent_name: agent.id,
-          })
-        }
-      } catch { /* skip */ }
-    }
-
-    // Also pull recent "threat blocked" events from the activity feed so
-    // operators see ongoing attack activity (alerts hitting IPs that are
-    // already on the blocklist) alongside fresh bans. Treated as a
-    // single unified threat stream — no UI distinction between bans
-    // (new blocklist entries) and blocks (repeat alerts dropped).
-    try {
-      const activityRange = selectedRange.value === 'all' ? '7d' : selectedRange.value
-      const actResp = await apiRequest(`/api/v1/activity?range=${activityRange}&limit=200`)
-      const events = actResp?.events || []
-      for (const e of events) {
-        if (e.event_type !== 'suricata_threat_blocked') continue
-        const ip = e.target_name || e.interface_name || 'Unknown'
-        collected.push({
-          id: `blocked-${e.id || (ip + '-' + e.timestamp)}`,
-          ip,
-          reason: e.signature || 'Repeat alert (already on blocklist)',
-          severity: 'low',
-          timestamp: e.timestamp,
-          agent_name: e.agent_id || '',
-        })
-      }
-    } catch { /* skip */ }
-
-    collected.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-    allEvents.value = collected
+    const range = selectedRange.value === 'all' ? '90d' : selectedRange.value
+    const resp = await apiRequest(`/api/v1/admin/security-events?range=${range}&limit=200`)
+    const events = resp?.events || []
+    allEvents.value = events.map(e => ({
+      id: e.id,
+      source: e.source,
+      event_type: e.event_type,
+      ip: e.ip || 'Unknown',
+      reason: reasonFor(e),
+      severity: e.severity || 'low',
+      timestamp: e.timestamp,
+      agent_name: e.agent_id || '',
+    }))
   } catch {
     allEvents.value = []
   } finally {

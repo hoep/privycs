@@ -306,6 +306,11 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Run IPSec post-quantum safe schema migration (RFC 8784 PPK opt-in)
 	ensureIPSecPQSafeSchema(connectionPool.GetDB())
 
+	// Ensure the timestamp index for the unified security-events endpoint
+	// (CONCURRENTLY; goroutine so a first build on a large suricata_alerts
+	// table never blocks startup).
+	go ensureSecurityEventsIndexes(connectionPool.GetDB())
+
 	// Run OpenVPN extended schema migration (tun_mtu, description)
 	ensureOpenVPNExtendedSchema(connectionPool.GetDB())
 

@@ -4,7 +4,30 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.137 (2026-06-14) -- Current Release
+## v0.9.3.138 (2026-06-15) -- Current Release
+
+### Dashboard Security Events card now reads a persistent unified feed
+
+Low-severity security events vanished from the dashboard Security Events card on
+reload: the card stitched its feed from active (expiring) CrowdSec decisions plus
+ephemeral WebSocket pushes, and the activity endpoint it used explicitly excluded
+the high-frequency `suricata_threat_blocked` events. The underlying data was
+already persisted -- the card just wasn't reading it.
+
+- New admin endpoint `GET /api/v1/admin/security-events?range=&limit=` returns a
+  persistent, all-agents, all-sources feed: a single indexed UNION over Suricata
+  alerts, CrowdSec alerts, CrowdSec decisions (including expired ones, flagged
+  `active:false`) and security-relevant system audit events (including
+  `suricata_threat_blocked`), normalised to one shape and ordered by time.
+- A dedicated `idx_suricata_alerts_timestamp` index (created CONCURRENTLY at
+  startup) keeps the global newest-N query fast on the large alerts table.
+- The Security Events card now reads this endpoint, so low-severity events
+  persist across reloads; the range switcher refetches and live WebSocket pushes
+  still prepend instantly.
+
+---
+
+## v0.9.3.137 (2026-06-14)
 
 ### Scroll affordance standardised as a global directive
 

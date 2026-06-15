@@ -72,6 +72,17 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleGetDecisionsHistory))))).Methods("GET", "OPTIONS")
 
+	// Unified persistent security events (ALL agents, ALL sources: Suricata +
+	// CrowdSec alerts/decisions + system security audit events) for the
+	// dashboard Security Events card. Query params: range (1h/24h/7d/30d/90d),
+	// limit. Gzip-compressed for large feeds.
+	router.Handle("/api/v1/admin/security-events",
+		GzipMiddleware(
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAdmin(g.handleGetUnifiedSecurityEvents)))))).Methods("GET", "OPTIONS")
+
 	// Get CrowdSec statistics (aggregated data)
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/statistics",
 		authMiddleware.CORSMiddleware(
