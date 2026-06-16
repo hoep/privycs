@@ -115,8 +115,17 @@ const disconnect = () => {
   }
 
   if (ws.value) {
-    ws.value.close()
+    const sock = ws.value
     ws.value = null
+    // Closing a socket that is still CONNECTING logs "WebSocket is closed
+    // before the connection is established". Defer the close until it opens.
+    if (sock.readyState === WebSocket.CONNECTING) {
+      sock.onopen = () => {
+        try { sock.close() } catch (e) { /* already gone */ }
+      }
+    } else {
+      sock.close()
+    }
   }
 
   connected.value = false

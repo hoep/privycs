@@ -4,7 +4,45 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.169 (2026-06-15) -- Current Release
+## v0.9.3.179 (2026-06-16) -- Current Release
+
+### Security Alerts: medium/low events, live feed, blocked repeats, denser layout
+
+- The agent now forwards medium and low Suricata events to the gateway (previously
+  only high/critical were sent), so the Security Alerts feed surfaces them; the
+  severity legend defaults to all four severities and a fifth Low KPI card was added.
+- /alerts gets a true live feed: it subscribes to the per-alert
+  `suricata_security_alert` broadcast and prepends new alerts on every time range
+  (previously a 1h-only count-triggered reload).
+- Repeat offenders (already-banned IPs that re-attack) now appear as their own
+  low-severity entries with a "Banned" badge -- the same stream the dashboard
+  Security Events card shows as "low" -- seeded from the persistent
+  security-events feed and kept live over the WebSocket.
+- The alert feed is more compact (agent shown next to the threat category, tighter
+  spacing) and the time-range + severity filter selection persists across reloads.
+
+### Suricata source-IP whitelist suppression
+
+Suricata alerts whose SOURCE IP is on the CrowdSec whitelist (most importantly the
+host's own public addresses, which trip rules on their own outbound traffic) are
+now dropped at gateway ingestion -- before storage, auto-ban evaluation and
+broadcast -- rather than only being exempt from bans. Only the source is checked
+(never the destination), and the whitelist entry itself is the control.
+
+### Exit-point health changes persist in the activity feed
+
+Exit-point health changes were broadcast live but vanished on reload because the
+activity endpoint did not read the `overlay_endpoint_history` table where they are
+persisted. The `/api/v1/activity` feed now includes them (with old/new status), so
+they survive reload with the same healthy/offline colouring as the live events.
+
+### Sites: agent update badge triggers the update
+
+On /sites the agent "update" badge is now a button that triggers the binary
+update (it previously bubbled to the card and only opened the agent settings) and
+shows the live update/restart progress in place.
+
+## v0.9.3.169 (2026-06-15)
 
 ### Security Alerts page redesigned on the console design system
 

@@ -34,6 +34,11 @@ type ActivityEvent struct {
 	// activity feed can render a meaningful headline like "ET DROP
 	// Spamhaus..." instead of falling back to a generic message).
 	Signature string `json:"signature,omitempty"`
+	// Exit-point health-change fields (event_type "exit_health_change"),
+	// so persisted health changes render with the same status colouring as
+	// the live WebSocket events.
+	OldStatus string `json:"old_status,omitempty"`
+	NewStatus string `json:"new_status,omitempty"`
 }
 
 // HandleGetActivity returns consolidated activity events from peer_activity_events and interface_control_events
@@ -105,14 +110,14 @@ func buildActivityQuery(timeFilter string) string {
 		SELECT 'interface' as type, event_id, event_type, interface_name, agent_id, event_timestamp,
 			'' as peer_key, '' as peer_name, 'other' as peer_type, '' as peer_endpoint,
 			triggered_by, success, '' as actor_username, '' as target_name, 'info' as severity,
-			'' as signature
+			'' as signature, '' as old_status, '' as new_status
 		FROM interface_control_events WHERE event_timestamp >= ` + timeFilter + `
 		UNION ALL
 		SELECT 'peer' as type, pae.event_id, pae.event_type, pae.interface_name, pae.server_id as agent_id, pae.event_timestamp,
 			pae.peer_public_key as peer_key, COALESCE(wp.peer_name, '') as peer_name, COALESCE(wp.peer_type, 'other') as peer_type,
 			pae.peer_endpoint, '' as triggered_by, true as success,
 			'' as actor_username, '' as target_name, 'info' as severity,
-			'' as signature
+			'' as signature, '' as old_status, '' as new_status
 		FROM peer_activity_events pae LEFT JOIN wireguard_peers wp ON pae.peer_public_key = wp.public_key
 		WHERE pae.event_timestamp >= ` + timeFilter + `
 		UNION ALL
@@ -121,9 +126,18 @@ func buildActivityQuery(timeFilter string) string {
 			'' as peer_endpoint, COALESCE(actor_type, '') as triggered_by,
 			success, COALESCE(actor_username, '') as actor_username, COALESCE(target_name, '') as target_name,
 			COALESCE(severity, 'info') as severity,
-			COALESCE(metadata->>'signature', '') as signature
+			COALESCE(metadata->>'signature', '') as signature, '' as old_status, '' as new_status
 		FROM system_activity_events WHERE event_timestamp >= ` + timeFilter + `
 			AND event_type != 'suricata_threat_blocked'
+		UNION ALL
+		SELECT 'peer' as type, 'oeh-' || id::text as event_id, 'exit_health_change' as event_type,
+			'' as interface_name, COALESCE(agent_id, '') as agent_id, created_at as event_timestamp,
+			'' as peer_key, COALESCE(NULLIF(exit_peer_name, ''), peer_name, '') as peer_name, 'vpn_provider' as peer_type,
+			COALESCE(exit_endpoint, '') as peer_endpoint, 'health' as triggered_by, true as success,
+			'' as actor_username, COALESCE(NULLIF(exit_peer_name, ''), peer_name, '') as target_name,
+			CASE WHEN new_status = 'healthy' THEN 'info' ELSE 'warning' END as severity,
+			'' as signature, COALESCE(old_status, '') as old_status, COALESCE(new_status, '') as new_status
+		FROM overlay_endpoint_history WHERE event_type = 'health_change' AND created_at >= ` + timeFilter + `
 		ORDER BY event_timestamp DESC LIMIT $1`
 }
 
@@ -147,6 +161,7 @@ func scanActivityEvents(rows interface {
 type activityRowFields struct {
 	eventType, triggeredBy, peerKey, peerName, peerType, peerEndpoint string
 	actorUsername, targetName, severity, signature                    string
+	oldStatus, newStatus                                              string
 	success                                                           bool
 }
 
@@ -158,7 +173,7 @@ func scanActivityRow(rows interface{ Scan(...interface{}) error }) (ActivityEven
 	err := rows.Scan(&evt.Type, &evt.ID, &fields.eventType, &evt.InterfaceName, &evt.AgentID, &evt.Timestamp,
 		&fields.peerKey, &fields.peerName, &fields.peerType, &fields.peerEndpoint,
 		&fields.triggeredBy, &fields.success, &fields.actorUsername, &fields.targetName, &fields.severity,
-		&fields.signature)
+		&fields.signature, &fields.oldStatus, &fields.newStatus)
 
 	if err != nil {
 		return evt, err
@@ -177,6 +192,11 @@ func setActivityEventTypeFields(evt *ActivityEvent, fields *activityRowFields) {
 		evt.PeerName = fields.peerName
 		evt.PeerType = fields.peerType
 		evt.PeerEndpoint = fields.peerEndpoint
+		// Exit-point health changes (event_type "exit_health_change") carry
+		// the old/new status so the card renders the same status colouring.
+		evt.OldStatus = fields.oldStatus
+		evt.NewStatus = fields.newStatus
+		evt.Severity = fields.severity
 	case "interface":
 		evt.TriggeredBy = fields.triggeredBy
 		evt.Success = fields.success

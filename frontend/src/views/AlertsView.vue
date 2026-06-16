@@ -65,7 +65,7 @@
 
       <template v-else>
         <!-- Severity KPIs -->
-        <div class="dx-kpis">
+        <div class="dx-kpis kpis-5">
           <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
             <div class="top"><span class="l">Critical</span><span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span></div>
             <div class="v tabular-nums" style="color:var(--danger-fg)">{{ criticalAlerts }}</div>
@@ -80,6 +80,11 @@
             <div class="top"><span class="l">Medium</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><BellIcon /></span></div>
             <div class="v tabular-nums">{{ mediumAlerts }}</div>
             <div class="d">Moderate threats</div>
+          </div>
+          <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)">
+            <div class="top"><span class="l">Low</span><span class="mk" style="background:rgba(120,130,140,.14);color:var(--fg-3)"><BellIcon /></span></div>
+            <div class="v tabular-nums">{{ lowAlerts }}</div>
+            <div class="d">Low priority events</div>
           </div>
           <div class="dx-kpi">
             <div class="top"><span class="l">Total</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><ShieldCheckIcon /></span></div>
@@ -116,7 +121,7 @@
 
             <!-- Rows -->
             <div v-for="alert in paginatedAlerts" :key="alert.id" class="ev-row">
-              <span class="ev-icon" :class="evSev(alert.severity)">
+              <span class="ev-icon" :class="evSev(effSeverity(alert))">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z" /><path d="M12 8v4M12 16h.01" /></svg>
               </span>
               <div class="ev-body">
@@ -131,19 +136,23 @@
                     </span>
                     {{ formatIP(alert.ip_address) || 'N/A' }}
                   </span>
-                  <span class="ev-sev" :class="evSev(alert.severity)">{{ alert.severity }}</span>
+                  <span class="ev-sev" :class="evSev(effSeverity(alert))">{{ effSeverity(alert) }}</span>
+                  <span v-if="alert.banned || isBlocked(alert.ip_address)" class="ev-blocked" title="Source IP is already on the blocklist (repeat offender)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M5 5l14 14" /></svg>
+                    Banned
+                  </span>
                   <span v-if="alert.events_count" class="ev-events">{{ alert.events_count }} events</span>
                   <span v-if="alert.simulated" class="ev-events">Sim</span>
                 </div>
                 <div class="ev-desc">{{ formatAlertTitle(alert) }}<span v-if="alertSid(alert)" class="sid"> (SID: {{ alertSid(alert) }})</span></div>
-                <div v-if="alert.threat_category_name || formatAlertReason(alert)" class="ev-tags">
-                  <span class="ev-cat">
+                <div v-if="alert.threat_category_name || formatAlertReason(alert) || alert.agent_id" class="ev-tags">
+                  <span v-if="alert.threat_category_name || formatAlertReason(alert)" class="ev-cat">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z" /></svg>
                     <template v-if="alert.threat_category_name">{{ alert.threat_domain || 'Threat' }} <span class="arr">&rarr;</span> {{ alert.threat_category_name }}</template>
                     <template v-else>{{ formatAlertReason(alert) }}</template>
                   </span>
+                  <span v-if="alert.agent_id" class="ev-agent">{{ getAgentName(alert.agent_id) }}</span>
                 </div>
-                <div class="ev-agent">{{ getAgentName(alert.agent_id) }}</div>
               </div>
               <span class="ev-when">{{ formatDate(alert.created_at) }}</span>
             </div>
@@ -163,6 +172,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { usePersistedRef } from '@/composables/usePersistedRef'
 import {
   BellIcon,
   ArrowPathIcon,
@@ -186,11 +196,12 @@ const alerts = ref([])
 const agents = ref([])
 const isLoading = ref(true)
 const isRefreshing = ref(false)
-const selectedTimeRange = ref('1h')
+// Time range + severity filter persist to localStorage across reloads/navigation
+const selectedTimeRange = usePersistedRef('privycs:alerts-time-range', '1h')
 const selectedAgentId = ref('')
 
-// Severity filter - default: critical and high only
-const selectedSeverities = ref(['critical', 'high'])
+// Severity filter - default: all severities visible (medium/low now flow in)
+const selectedSeverities = usePersistedRef('privycs:alerts-severities-v2', ['critical', 'high', 'medium', 'low'])
 
 // Pagination state
 const currentPage = ref(1)
@@ -203,6 +214,39 @@ const {
 } = useGeolocation()
 
 const geoLookupResults = ref(new Map())
+
+// IPs that are already on the blocklist and re-attacked (the gateway emits a
+// `suricata_threat_blocked` event for these -- the same stream the dashboard
+// Security Events card surfaces as low-priority "already blocked" entries).
+// We mark matching alert rows with a "Blocked" badge instead of duplicating rows.
+// Repeat-offender events: when an already-banned IP re-attacks the gateway emits
+// a `suricata_threat_blocked` event (NOT a stored Suricata alert -- so these are
+// absent from the alert feed). This is the same stream the dashboard surfaces as
+// "low". We add them as their own low-severity feed entries, each with a Banned
+// badge, so they show up under Low and the Low KPI counts them.
+const blockedEvents = ref([])
+const blockedIpSet = computed(() => new Set(blockedEvents.value.map(e => e.ip_address)))
+const isBlocked = (ip) => !!ip && blockedIpSet.value.has(ip)
+const effSeverity = (a) => (a && (a.banned || isBlocked(a.ip_address))) ? 'low' : (a?.severity?.toLowerCase() || 'unknown')
+
+function mapBlockedHttp(e) {
+  return {
+    id: e.id,
+    alert_id: e.id,
+    ip_address: e.ip,
+    // The HTTP feed only carries the event type as title (no signature), so use
+    // a friendly fixed description; the live WS path supplies the signature.
+    scenario: 'Repeat alert — source already on the blocklist',
+    category: '',
+    reason: '',
+    severity: 'low',
+    banned: true,
+    created_at: e.timestamp,
+    agent_id: e.agent_id || '',
+    events_count: 1,
+    source: 'blocked'
+  }
+}
 
 // Tooltip state
 const tooltipVisible = ref(false)
@@ -217,15 +261,23 @@ const timeRanges = [
   { label: '1Y', value: '1y' }
 ]
 
+// Real Suricata alerts + blocked-repeat events, newest first. Sorted once here
+// so downstream filters don't re-sort.
+const mergedAlerts = computed(() => {
+  if (blockedEvents.value.length === 0) return alerts.value
+  const merged = [...blockedEvents.value, ...alerts.value]
+  merged.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+  return merged
+})
+
 // Filter alerts by selected severities and agent
 const filteredAlerts = computed(() => {
-  return alerts.value.filter(alert => {
+  return mergedAlerts.value.filter(alert => {
     // Agent filter
     if (selectedAgentId.value && alert.agent_id !== selectedAgentId.value) return false
-    // Severity filter
+    // Severity filter (blocked repeats count as "low")
     if (selectedSeverities.value.length > 0) {
-      const severity = alert.severity?.toLowerCase() || 'unknown'
-      if (!selectedSeverities.value.includes(severity)) return false
+      if (!selectedSeverities.value.includes(effSeverity(alert))) return false
     }
     return true
   })
@@ -233,24 +285,24 @@ const filteredAlerts = computed(() => {
 
 // Agent-filtered alerts (for stat cards -- filters by agent but NOT by severity)
 const agentFilteredAlerts = computed(() => {
-  if (!selectedAgentId.value) return alerts.value
-  return alerts.value.filter(a => a.agent_id === selectedAgentId.value)
+  if (!selectedAgentId.value) return mergedAlerts.value
+  return mergedAlerts.value.filter(a => a.agent_id === selectedAgentId.value)
 })
 
 const totalAlerts = computed(() => agentFilteredAlerts.value.length)
 
 // Severity-based counts (react to agent filter, show all severities)
 const criticalAlerts = computed(() => {
-  return agentFilteredAlerts.value.filter(a => a.severity?.toLowerCase() === 'critical').length
+  return agentFilteredAlerts.value.filter(a => effSeverity(a) === 'critical').length
 })
 const highAlerts = computed(() => {
-  return agentFilteredAlerts.value.filter(a => a.severity?.toLowerCase() === 'high').length
+  return agentFilteredAlerts.value.filter(a => effSeverity(a) === 'high').length
 })
 const mediumAlerts = computed(() => {
-  return agentFilteredAlerts.value.filter(a => a.severity?.toLowerCase() === 'medium').length
+  return agentFilteredAlerts.value.filter(a => effSeverity(a) === 'medium').length
 })
 const lowAlerts = computed(() => {
-  return agentFilteredAlerts.value.filter(a => a.severity?.toLowerCase() === 'low').length
+  return agentFilteredAlerts.value.filter(a => effSeverity(a) === 'low').length
 })
 
 const activeAlerts = computed(() => {
@@ -315,22 +367,100 @@ function alertSid(alert) {
   return alert?._suricata?.signature_id || alert?._suricata?.sid || alert?.signature_id || null
 }
 
+// Seed the already-blocked IP set from the persistent unified security-events
+// feed (the same source the dashboard card reads), filtered to the repeat-block
+// events. Then it's kept current live via the WebSocket subscription below.
+const seedBlockedEvents = async () => {
+  const rangeMap = { '1h': '1h', '1d': '24h', '1w': '7d', '1m': '30d', '1y': '90d' }
+  const range = rangeMap[selectedTimeRange.value] || '24h'
+  try {
+    const resp = await apiRequest(`/api/v1/admin/security-events?range=${range}&limit=200`)
+    blockedEvents.value = (resp?.events || [])
+      .filter(e => e.event_type === 'suricata_threat_blocked' && e.ip)
+      .map(mapBlockedHttp)
+  } catch {
+    // non-fatal: the live subscription still populates new entries
+  }
+}
+
 onMounted(async () => {
   await checkGeolocationStatus()
   await loadData()
+  await seedBlockedEvents()
 
-  // Subscribe to real-time alert count updates via WebSocket
-  const { on } = useWebSocket()
-  const unsubscribeAlertCount = on('security_alert_count_update', async (data) => {
-    // Only auto-refresh if we're on the 1h time range (to match the WebSocket event scope)
-    if (selectedTimeRange.value === '1h' && data && typeof data.count === 'number') {
-      await loadAlerts()
+  // Live feed: prepend each new Suricata alert as it arrives (all time ranges).
+  // The gateway broadcasts one message per stored alert (whitelisted-source
+  // alerts are already suppressed upstream, so they never arrive here).
+  const { on, connect } = useWebSocket()
+  // Ensure the shared WS is up even when arriving directly on /alerts (the
+  // dashboard normally owns its lifecycle); connect() is idempotent.
+  connect()
+  const unsubscribeAlert = on('suricata_security_alert', async (data) => {
+    if (!data || !data.alert_id) return
+    // Respect the active agent filter
+    if (selectedAgentId.value && data.agent_id !== selectedAgentId.value) return
+    // De-duplicate
+    if (alerts.value.some(a => a.id === data.alert_id || a.alert_id === data.alert_id)) return
+
+    const signature = data.signature || 'Unknown Alert'
+    const newAlert = {
+      id: data.alert_id,
+      alert_id: data.alert_id,
+      agent_id: data.agent_id,
+      source: 'suricata',
+      scenario: `Suricata: ${signature}`,
+      reason: data.category || '',
+      category: data.category || '',
+      ip_address: data.src_ip || 'N/A',
+      created_at: data.timestamp ? new Date(data.timestamp * 1000).toISOString() : new Date().toISOString(),
+      events_count: 1,
+      simulated: false,
+      severity: data.severity || 'medium',
+      signature_id: data.signature_id
     }
+
+    // Newest first; cap to bound memory across long live sessions
+    alerts.value = [newAlert, ...alerts.value].slice(0, 50000)
+
+    // Geolocate the new source IP for the flag/tooltip
+    if (geolocationAvailable.value && newAlert.ip_address && newAlert.ip_address !== 'N/A' && !geoLookupResults.value.get(newAlert.ip_address)) {
+      try {
+        const results = await batchLookupIPs([newAlert.ip_address])
+        results.forEach((v, k) => geoLookupResults.value.set(k, v))
+      } catch {
+        // ignore geolocation failures for live alerts
+      }
+    }
+  })
+
+  // Live: an already-blocked IP re-attacked -> add a low "Banned" feed entry
+  const unsubscribeBlocked = on('system_activity_update', (data) => {
+    if (!data || data.event_type !== 'suricata_threat_blocked') return
+    const ip = data.target_name || (data.metadata && data.metadata.ip_address)
+    if (!ip) return
+    const id = `blocked-ws-${data.event_id || (ip + '-' + (data.event_timestamp || Date.now()))}`
+    if (blockedEvents.value.some(e => e.id === id)) return
+    const entry = {
+      id,
+      alert_id: id,
+      ip_address: ip,
+      scenario: (data.metadata && data.metadata.signature) || data.signature || 'Repeat alert (already on blocklist)',
+      category: '',
+      reason: '',
+      severity: 'low',
+      banned: true,
+      created_at: data.event_timestamp ? new Date(data.event_timestamp * 1000).toISOString() : new Date().toISOString(),
+      agent_id: data.actor_id || '',
+      events_count: 1,
+      source: 'blocked'
+    }
+    blockedEvents.value = [entry, ...blockedEvents.value].slice(0, 500)
   })
 
   // Cleanup on unmount
   onUnmounted(() => {
-    unsubscribeAlertCount()
+    unsubscribeAlert()
+    unsubscribeBlocked()
   })
 })
 
@@ -518,6 +648,7 @@ const selectTimeRange = async (range) => {
   currentPage.value = 1 // Reset pagination when time range changes
   await loadAlerts()
   await performGeoLookups()
+  await seedBlockedEvents()
 }
 
 const refreshAlerts = async () => {
@@ -596,12 +727,11 @@ const formatDate = (dateString) => {
 
 // Severity filter functions
 const toggleSeverity = (severity) => {
-  const index = selectedSeverities.value.indexOf(severity)
-  if (index > -1) {
-    selectedSeverities.value.splice(index, 1)
-  } else {
-    selectedSeverities.value.push(severity)
-  }
+  // Reassign (not in-place mutate) so the persisted-ref watch fires and the
+  // selection is saved to localStorage.
+  selectedSeverities.value = selectedSeverities.value.includes(severity)
+    ? selectedSeverities.value.filter(s => s !== severity)
+    : [...selectedSeverities.value, severity]
 }
 
 const getSeverityButtonActiveClass = (severity) => {
@@ -629,6 +759,12 @@ const getSeverityDotClass = (severity) => {
 
 <style scoped>
 /* ===== Security Alerts (mock) — .dx-kpi/.panel are global ===== */
+/* Five severity KPI cards (Critical/High/Medium/Low/Total) — override the
+   global 4-column .dx-kpis grid on this page only. */
+.dx-kpis.kpis-5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:1100px){.dx-kpis.kpis-5{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:680px){.dx-kpis.kpis-5{grid-template-columns:1fr}}
+
 /* Header controls */
 .sev-legend{display:inline-flex;align-items:center;gap:15px;font-family:var(--mono);font-size:11.5px;color:var(--fg-3);background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:9px 15px}
 :global(body.light) .sev-legend{background:#fff}
@@ -654,7 +790,7 @@ const getSeverityDotClass = (severity) => {
 .dx-menu :deep(button:hover),.dx-menu :deep(a:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
 
 /* Event feed header */
-.feed-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--line);gap:14px;flex-wrap:wrap}
+.feed-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);gap:14px;flex-wrap:wrap}
 .feed-head .fl{display:flex;align-items:center;gap:13px}
 .feed-head .fi{width:38px;height:38px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
 .feed-head .fi svg{width:20px;height:20px}
@@ -667,18 +803,18 @@ const getSeverityDotClass = (severity) => {
 .feed-head .pager button svg{width:14px;height:14px}
 
 /* Event rows */
-.ev-row{display:flex;align-items:flex-start;gap:16px;padding:18px 22px;border-bottom:1px solid var(--line);transition:.15s}
+.ev-row{display:flex;align-items:flex-start;gap:14px;padding:13px 20px;border-bottom:1px solid var(--line);transition:.15s}
 .ev-row:last-child{border-bottom:0}
 .ev-row:hover{background:rgba(0,205,171,.025)}
-.ev-icon{width:42px;height:42px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid}
-.ev-icon svg{width:20px;height:20px}
+.ev-icon{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid;margin-top:1px}
+.ev-icon svg{width:17px;height:17px}
 .ev-icon.high{color:var(--warn-fg);background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.28)}
 .ev-icon.crit{color:var(--danger-fg);background:rgba(238,66,61,.1);border-color:rgba(238,66,61,.28)}
 .ev-icon.med{color:var(--teal);background:rgba(0,205,171,.1);border-color:var(--line-teal)}
 .ev-icon.low{color:var(--fg-3);background:rgba(120,130,140,.1);border-color:var(--line)}
 .ev-body{flex:1;min-width:0}
 .ev-top{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
-.ev-ip{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:16px;font-weight:700;color:var(--fg);letter-spacing:-.01em;cursor:pointer}
+.ev-ip{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:14.5px;font-weight:700;color:var(--fg);letter-spacing:-.01em;cursor:pointer}
 .ev-ip .flag{display:inline-flex}
 .ev-sev{font-family:var(--mono);font-size:11px;font-weight:700;padding:3px 9px;border-radius:7px;text-transform:capitalize}
 .ev-sev.high{color:var(--warn-fg);background:rgba(245,158,11,.14)}
@@ -687,13 +823,15 @@ const getSeverityDotClass = (severity) => {
 .ev-sev.low{color:var(--fg-3);background:var(--surface-2)}
 .ev-events{font-family:var(--mono);font-size:11px;color:var(--fg-4);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;padding:3px 8px}
 :global(body.light) .ev-events{background:#f4f8f7}
-.ev-desc{font-family:var(--mono);font-size:13px;color:var(--fg-2);margin-top:9px;line-height:1.55;overflow-wrap:anywhere}
+.ev-blocked{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;font-weight:700;color:var(--teal);background:rgba(0,205,171,.12);border:1px solid var(--line-teal);border-radius:7px;padding:3px 8px}
+.ev-blocked svg{width:12px;height:12px}
+.ev-desc{font-family:var(--mono);font-size:12.5px;color:var(--fg-2);margin-top:5px;line-height:1.5;overflow-wrap:anywhere}
 .ev-desc .sid{color:var(--fg-4)}
-.ev-tags{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.ev-tags{display:flex;align-items:center;gap:16px;margin-top:6px;flex-wrap:wrap}
 .ev-cat{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--ok-fg)}
 .ev-cat svg{width:12px;height:12px}
 .ev-cat .arr{color:var(--fg-4)}
-.ev-agent{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--fg-3);margin-top:10px}
+.ev-agent{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--fg-3)}
 .ev-agent::before{content:"\2022";color:var(--teal)}
-.ev-when{font-family:var(--mono);font-size:11px;color:var(--fg-4);flex:none;padding-top:4px;white-space:nowrap}
+.ev-when{font-family:var(--mono);font-size:11px;color:var(--fg-4);flex:none;padding-top:2px;white-space:nowrap}
 </style>

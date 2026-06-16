@@ -324,16 +324,17 @@ func (r *SuricataReporter) handleAlertEvent(alert map[string]interface{}) {
 	signature := r.extractNestedString(alert, []string{"alert", "signature"})
 	severity := r.extractSeverity(alert)
 
-	// Filter: Only send high and critical alerts to Gateway
-	if severity != "high" && severity != "critical" {
-		// Log locally but don't send to Gateway
+	// Forward all severities (critical/high/medium/low) to the Gateway so the
+	// Security Alerts feed can surface medium/low events too. Auto-ban remains
+	// independently gated per-severity by the agent config (AutoBanMedium/Low
+	// default to false), so this does not by itself cause medium/low bans.
+	if severity == "high" || severity == "critical" {
+		logger.Info("Suricata: %s (severity=%s, src=%s, dest=%s)",
+			signature, severity, srcIP, destIP)
+	} else {
 		logger.Debug("Suricata: %s (severity=%s, src=%s, dest=%s)",
 			signature, severity, srcIP, destIP)
-		return
 	}
-
-	logger.Info("Suricata: %s (severity=%s, src=%s, dest=%s)",
-		signature, severity, srcIP, destIP)
 
 	// Convert to Suricata alert format
 	suricataAlert := r.convertToSuricataAlert(alert)

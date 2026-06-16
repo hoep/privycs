@@ -177,7 +177,8 @@
                   <span v-if="typeof getDiskUsagePercent(server) === 'number' && getDiskUsagePercent(server) > 90" :title="`Disk usage critical: ${getDiskUsagePercent(server)}%`"><ExclamationTriangleIcon style="width:16px;height:16px;color:var(--danger-fg)" /></span>
                   <span class="dx-tagpill" :class="server.is_system_agent ? 'local' : 'remote'">{{ server.is_system_agent ? 'Local' : 'Remote' }}</span>
                   <span class="dx-tagpill" :class="server.status === 'online' ? 'online' : 'offline'">{{ server.status }}</span>
-                  <span v-if="isAgentOutdated(server)" class="dx-tagpill" style="color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3)">update</span>
+                  <button v-if="isAgentOutdated(server) && !updatingAgents[server.id]" type="button" class="dx-tagpill" style="color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);cursor:pointer;display:inline-flex;align-items:center;gap:4px" title="Click to update this agent" @click.stop="triggerAgentUpdate(server.id)"><ArrowPathIcon style="width:12px;height:12px" /> update</button>
+                  <span v-else-if="updatingAgents[server.id]" class="dx-tagpill" style="color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);display:inline-flex;align-items:center;gap:4px"><ArrowPathIcon style="width:12px;height:12px" class="animate-spin" /> {{ updatingAgents[server.id] }}</span>
                 </div>
                 <div class="dx-site-loc">
                   Location: {{ server.location }}
@@ -191,8 +192,6 @@
               <div class="dx-st"><div class="v">{{ server.interfaces }}</div><div class="l">Interfaces</div></div>
               <div class="dx-st"><div class="v" style="font-size:16px">{{ server.traffic_formatted }}</div><div class="l">Traffic</div></div>
               <div class="dx-site-act" @click.stop>
-                <button v-if="isAgentOutdated(server) && !updatingAgents[server.id]" class="hd" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px" @click="triggerAgentUpdate(server.id)"><ArrowPathIcon style="width:13px;height:13px" /> Update</button>
-                <span v-else-if="updatingAgents[server.id]" class="hd" style="display:inline-flex;align-items:center;gap:5px"><ArrowPathIcon style="width:13px;height:13px" class="animate-spin" /> {{ updatingAgents[server.id] }}</span>
                 <router-link :to="`/sites/${server.id}/config`" class="cfg" title="Configure Agent"><Cog6ToothIcon /></router-link>
                 <span class="hd" :title="`Disk usage: ${getDiskUsagePercent(server)}%`">HD {{ getDiskUsagePercent(server) }}%</span>
               </div>

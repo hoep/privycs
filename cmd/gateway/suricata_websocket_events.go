@@ -220,6 +220,16 @@ func (g *Gateway) handleSuricataAlertEvent(agent *AgentConnection, msg GatewayMe
 		return
 	}
 
+	// SrcIP whitelist suppression: a trusted source IP (e.g. the host's own
+	// public addresses) should not raise an alert at all, not merely skip the
+	// ban. Drop the alert before storing/auto-banning/broadcasting. Only the
+	// SOURCE is checked -- the agent is the destination of real inbound attacks.
+	if g.isSuricataSrcWhitelisted(agentID, alert.SrcIP) {
+		logger.Debug("Suricata alert from agent %s suppressed: src_ip %s is whitelisted (%s)",
+			agentID, alert.SrcIP, alert.Signature)
+		return
+	}
+
 	// Store alert in database
 	repo := g.getSuricataRepository()
 	if err := repo.RecordAlert(context.Background(), alert); err != nil {
