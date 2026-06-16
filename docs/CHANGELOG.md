@@ -4,7 +4,57 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.188 (2026-06-16) -- Current Release
+## v0.9.3.198 (2026-06-16) -- Current Release
+
+### Maintenance Center redesigned on the console design system
+
+The /maintenance area and all three tabs (Data Aggregation, DB Maintenance,
+Backups) were rebuilt on the console design system: KPI cards, aggregation tier
+grid + completeness table, DB maintenance operations + storage-health donut +
+autovacuum panel + table statistics, and the backups area (automatic backups,
+remote storage, and the database/gateway/agent backup tables). Every dialog
+(gap details, backfill, DB operation, backup confirm) moved to the console modal
+design. The per-gap backfill button is properly sized and no longer collapses
+to an icon while running.
+
+### Backup storage usage + collapsible backup panels
+
+- The Remote Backup Storage donut now shows real disk usage: the backup-mount
+  status endpoint reports total/used/percent (via df), not just free space, so
+  the gauge and Free/Used/Capacity reflect the actual mount.
+- "Automatic Backups" and "Remote Backup Storage" are now collapsible panels,
+  collapsed by default, so the page leads with the backup tables.
+
+### Aggregation completeness no longer counts not-yet-aggregatable data as missing
+
+The aggregation worker runs with a safety window, so the most recent interval(s)
+cannot have been aggregated yet. Completeness now stops counting "expected"
+points at NOW()-2*interval (matching the gap detector's buffer) and scales the
+measurement window to the interval, so healthy tiers read 100% instead of being
+dinged. In particular the Hourly to Daily tier, which a fixed 24h window could
+not measure, now reports correctly instead of 0%.
+
+### Tools redesigned (Subnet Calculator + MTU Discovery)
+
+Both /tools tabs were rebuilt on the console design system: the Subnet
+Calculator (base/excluded inputs, defined-networks picker, cloud-IP fetcher,
+WireGuard/OpenVPN/plain result formats) and MTU Discovery (KPIs, target
+selection, per-protocol interface MTU configuration with overhead bars, and the
+discovery results table). The cloud-provider/service and MTU agent selectors use
+the standard Headless UI dropdowns, and the WireGuard brand logo no longer
+clips.
+
+### Site-to-Site topology view
+
+The /vpn/unified/connections/site-to-site tab was redesigned as a hub-and-spoke
+topology: KPIs, an SVG mesh map (the hub is derived as the most-connected agent,
+spokes laid out on 45-degree diagonals), a Link Health summary, and a dense
+links table. Per-link latency and transfer are now real values -- the links API
+joins the WireGuard peer stats (latency, rx/tx) for each link's interface. The
+routed-subnets column is compact (count + first network, full list on hover),
+and the New Link wizard uses the console modal design.
+
+## v0.9.3.188 (2026-06-16)
 
 ### Analytics Center redesigned on the console design system
 

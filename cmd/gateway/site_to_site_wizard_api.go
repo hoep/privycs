@@ -777,6 +777,35 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 		return out
 	}
 
+	// Per-link live stats from the WireGuard peer(s) on the link's interface:
+	// real latency (ms) and cumulative transfer (rx/tx). The topology + links UI
+	// uses these instead of placeholders.
+	type linkStat struct {
+		latency       float64
+		rxBytes       int64
+		txBytes       int64
+		peerConnected bool
+	}
+	statsByLink := map[string]linkStat{}
+	if statRows, statErr := h.gateway.connectionPool.GetDB().QueryContext(r.Context(), `
+		SELECT l.id::text,
+		       COALESCE(MAX(p.latency_ms), 0),
+		       COALESCE(SUM(p.rx_bytes), 0),
+		       COALESCE(SUM(p.tx_bytes), 0),
+		       COALESCE(BOOL_OR(p.is_connected), false)
+		FROM site_to_site_links l
+		JOIN wireguard_peers p ON p.interface_id = l.site_a_interface_id
+		GROUP BY l.id`); statErr == nil {
+		defer statRows.Close()
+		for statRows.Next() {
+			var lid string
+			var st linkStat
+			if statRows.Scan(&lid, &st.latency, &st.rxBytes, &st.txBytes, &st.peerConnected) == nil {
+				statsByLink[lid] = st
+			}
+		}
+	}
+
 	var links []map[string]interface{}
 	for rows.Next() {
 		var id, linkName, aAgent, aSubnet, aLAN, bAgent, bSubnet, bLAN, status, errMsg, createdAt, aHost, bHost, serverSide string
@@ -784,7 +813,7 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 		if err := rows.Scan(&id, &linkName, &aAgent, &aSubnet, &aLAN, &bAgent, &bSubnet, &bLAN, &status, &errMsg, &createdAt, &aHost, &bHost, &transitSubnet, &serverSide); err != nil {
 			continue
 		}
-		links = append(links, map[string]interface{}{
+		linkMap := map[string]interface{}{
 			"id":                  id,
 			"link_name":           linkName,
 			"site_a_agent_id":     aAgent,
@@ -800,7 +829,14 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 			"status":              status,
 			"error_message":       errMsg,
 			"created_at":          createdAt,
-		})
+		}
+		if st, ok := statsByLink[id]; ok {
+			linkMap["latency_ms"] = st.latency
+			linkMap["rx_bytes"] = st.rxBytes
+			linkMap["tx_bytes"] = st.txBytes
+			linkMap["peer_connected"] = st.peerConnected
+		}
+		links = append(links, linkMap)
 	}
 	if links == nil {
 		links = []map[string]interface{}{}

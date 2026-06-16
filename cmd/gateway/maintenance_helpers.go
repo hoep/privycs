@@ -82,20 +82,47 @@ func (g *Gateway) checkTierStatus(ctx context.Context, db *sql.DB, tierName, sou
 		tier.Status = "critical"
 	}
 
-	// Calculate data completeness (last 24 hours)
-	var expectedCount, actualCount int
-	pointsPerDay := (24 * 60) / intervalMinutes
+	// Calculate data completeness over a lag-adjusted, interval-sized window.
+	//
+	// The aggregation worker runs with a safety window: the most recent intervals
+	// cannot have been aggregated yet, so they must NOT be counted as missing (the
+	// same buffer detectGaps uses). And a fixed 24h window cannot measure a daily
+	// (1440-minute) tier -- daily points are 24h apart, so a rolling 24h window holds
+	// 0-1 of them. We therefore measure over max(24h, 24*interval), ending at
+	// NOW()-2*interval, and compare expected slots vs the points that actually exist.
+	intervalDur := time.Duration(intervalMinutes) * time.Minute
+	lag := 2 * intervalDur
+	if lag < 5*time.Minute {
+		lag = 5 * time.Minute
+	}
+	window := 24 * intervalDur
+	if window < 24*time.Hour {
+		window = 24 * time.Hour
+	}
+	lagStr := fmt.Sprintf("%d minutes", int(lag.Minutes()))
+	windowStr := fmt.Sprintf("%d minutes", int(window.Minutes()))
 
+	// Number of interval slots in the (non-aligned) measurement window. No +1 here:
+	// the window edges are not interval-aligned, so counting whole slots matches the
+	// midnight/hour-anchored points that actually land inside it.
+	expectedCount := int((window - lag) / intervalDur)
+	var actualCount int
+	// #nosec G201 -- targetTable validated via checkValidIdentifier above; interval strings are integer-derived
 	_ = db.QueryRowContext(ctx, fmt.Sprintf(`
 		SELECT COUNT(DISTINCT time)
 		FROM %s
-		WHERE time >= NOW() - INTERVAL '24 hours'
-	`, targetTable)).Scan(&actualCount)
+		WHERE time >= NOW() - INTERVAL '%s' AND time <= NOW() - INTERVAL '%s'
+	`, targetTable, windowStr, lagStr)).Scan(&actualCount)
 
-	expectedCount = pointsPerDay
-	if actualCount > 0 {
+	if expectedCount > 0 {
 		tier.DataCompleteness = float64(actualCount) / float64(expectedCount) * 100
+		if tier.DataCompleteness > 100 {
+			tier.DataCompleteness = 100
+		}
 		tier.MissingDataPoints = expectedCount - actualCount
+		if tier.MissingDataPoints < 0 {
+			tier.MissingDataPoints = 0
+		}
 	}
 
 	return tier
@@ -272,6 +299,11 @@ func (g *Gateway) analyzeTableCompleteness(ctx context.Context, db *sql.DB, tabl
 
 	if info.ExpectedDataPoints > 0 {
 		info.CompletenessPercent = float64(info.ActualDataPoints) / float64(info.ExpectedDataPoints) * 100
+		// Actual can briefly exceed expected when the worker runs ahead of the
+		// safety-lag boundary; never report over 100%.
+		if info.CompletenessPercent > 100 {
+			info.CompletenessPercent = 100
+		}
 	}
 
 	info.Gaps = g.detectGaps(ctx, db, tableName, analysisStart, interval)
@@ -314,6 +346,11 @@ func getTableTimeRange(ctx context.Context, db *sql.DB, tableName string) (time.
 // OPTIMIZED: Reduced from 7 days to 24 hours for better query performance
 func calculateAnalysisStart(firstTime time.Time, interval time.Duration) time.Time {
 	analysisWindow := 24 * time.Hour
+	// A fixed 24h window is too short for hourly/daily intervals (a daily interval
+	// needs many days to measure). Scale the window to span ~30 intervals.
+	if w := 30 * interval; w > analysisWindow {
+		analysisWindow = w
+	}
 	analysisStart := time.Now().Add(-analysisWindow)
 
 	// Truncate analysis start based on interval to avoid edge cases
@@ -344,28 +381,20 @@ func calculateAnalysisStart(firstTime time.Time, interval time.Duration) time.Ti
 // calculateExpectedPoints calculates expected data points
 // Counts complete intervals from startTime until the most recent completed interval
 func calculateExpectedPoints(startTime time.Time, interval time.Duration) int {
-	now := time.Now()
-	expectedDuration := now.Sub(startTime)
-
-	// Calculate how many COMPLETE intervals have passed
-	// We round up the division, then subtract 1 to account for the incomplete current interval
-	totalIntervals := int(expectedDuration / interval)
-
-	// Check if we're in the middle of an interval that hasn't completed yet
-	// For example: if interval is 24h and we're only 12h into the current day,
-	// we should NOT count that day as an expected point
-	elapsed := now.Sub(startTime)
-	remainder := elapsed - (time.Duration(totalIntervals) * interval)
-
-	// If there's a significant remainder (> 1% of interval), the current period is incomplete
-	// and should not be counted as an expected data point
-	if remainder > (interval / 100) {
-		// Current interval is in progress but not complete - don't count it
-		return totalIntervals
+	// The aggregation worker runs with a safety window, so the most recent intervals
+	// cannot have been aggregated yet and must NOT be counted as expected (otherwise
+	// they show up as false "missing" points). Stop counting at NOW()-2*interval,
+	// mirroring the buffer used by detectGaps.
+	lag := 2 * interval
+	if lag < 5*time.Minute {
+		lag = 5 * time.Minute
 	}
-
-	// The interval boundary was hit exactly or very close - count it
-	return totalIntervals
+	end := time.Now().Add(-lag)
+	if !end.After(startTime) {
+		return 0
+	}
+	// Number of interval boundaries in [startTime, end], inclusive of the start.
+	return int(end.Sub(startTime)/interval) + 1
 }
 
 // getTimeColumnForTable moved to internal/gateway/services.GetTimeColumnForTable

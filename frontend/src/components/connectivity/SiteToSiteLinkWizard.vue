@@ -1,18 +1,14 @@
 <template>
   <div v-if="isOpen" class="fixed inset-0 z-50 overflow-y-auto">
     <div class="flex min-h-screen items-center justify-center p-4">
-      <div class="fixed inset-0 bg-overlay" @click="closeIfIdle"></div>
-      <div class="relative card rounded-xl shadow-xl w-full max-w-4xl">
-        <!-- Header -->
-        <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-              <LinkIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-            </div>
-            <div>
-              <h3 class="text-lg font-semibold text-text">Quick Site-to-Site Link</h3>
-              <p class="text-xs text-text-secondary">Connect two sites in seconds</p>
-            </div>
+      <div class="fixed inset-0 bg-black/60" @click="closeIfIdle"></div>
+      <div class="relative rounded-2xl bg-surface border border-border shadow-2xl w-full max-w-4xl">
+        <!-- Header (console modal design) -->
+        <div class="px-6 pt-5 pb-4 border-b border-border flex items-start justify-between">
+          <div>
+            <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">[ NEW SITE-TO-SITE LINK ]</div>
+            <h3 class="text-[17px] font-semibold text-text">Quick Site-to-Site Link</h3>
+            <p class="text-[13px] text-text-secondary mt-1">Connect two sites in seconds</p>
           </div>
           <div class="flex items-center space-x-3">
             <!-- Step Indicator -->

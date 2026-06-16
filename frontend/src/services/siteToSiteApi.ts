@@ -27,6 +27,11 @@ export interface SiteToSiteLink {
   persistent_keepalive?: number
   mtu?: number
   created_at: string
+  // Live stats from the WireGuard peer on the link interface (added by the list API)
+  latency_ms?: number
+  rx_bytes?: number
+  tx_bytes?: number
+  peer_connected?: boolean
 }
 
 export interface AvailableAgent {

@@ -1,897 +1,755 @@
 <template>
   <div>
-    <!-- ===== AUTO-BACKUP SCHEDULE ===== -->
-    <div class="card mb-8">
-      <div class="px-6 py-5 border-b border-border">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-              <ClockIcon class="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h2 class="text-lg font-semibold text-text">Automatic Backups</h2>
-              <p class="text-sm text-text-secondary">Schedule daily backups with retention policy</p>
-            </div>
-          </div>
-          <button @click="schedule.enabled = !schedule.enabled; saveSchedule()" type="button"
-            :class="[schedule.enabled ? 'bg-primary-600' : 'bg-surface-secondary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors']">
-            <span :class="[schedule.enabled ? 'translate-x-5' : 'translate-x-0', 'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform']" />
-          </button>
+
+    <!-- ===== KPI CARDS ===== -->
+    <div class="dx-kpis">
+      <!-- Total Backups -->
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Total Backups</span>
+          <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8M2 4h20v4H2zM10 12h4"/></svg>
+          </span>
         </div>
+        <div class="v">{{ backups.length + gatewayBackups.length + agentBackups.length }}</div>
+        <div class="d">{{ backups.length }} DB &middot; {{ gatewayBackups.length }} gateway &middot; {{ agentBackups.length }} agent</div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
       </div>
-      <div v-if="schedule.enabled" class="p-6 space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <!-- Schedule Time -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-1">Daily at</label>
-            <div class="flex items-center gap-1">
-              <AppListbox
-                v-model="schedule.schedule_hour"
-                @update:model-value="saveSchedule"
-                :options="hourOptions"
-                placeholder="HH"
-                button-class="min-w-[5rem]"
-              />
-              <span class="text-text font-semibold">:</span>
-              <AppListbox
-                v-model="schedule.schedule_minute"
-                @update:model-value="saveSchedule"
-                :options="[
-                  { value: 0, label: '00' },
-                  { value: 15, label: '15' },
-                  { value: 30, label: '30' },
-                  { value: 45, label: '45' },
-                ]"
-                placeholder="MM"
-                button-class="min-w-[5rem]"
-              />
-            </div>
+
+      <!-- Storage Used -->
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Storage Used</span>
+          <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg>
+          </span>
+        </div>
+        <div class="v">—</div>
+        <div class="d">
+          <template v-if="mount.mounted && mount.free_space">{{ mount.free_space }} remote free</template>
+          <template v-else-if="backupLocation">{{ backupLocation }}</template>
+          <template v-else>local storage</template>
+        </div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
+      </div>
+
+      <!-- Last Backup -->
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Last Backup</span>
+          <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg>
+          </span>
+        </div>
+        <div class="v" style="font-size:26px">
+          <template v-if="schedule.last_run">
+            {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
+          </template>
+          <template v-else>—</template>
+        </div>
+        <div class="d">
+          <template v-if="schedule.last_run">
+            {{ schedule.last_status === 'success' ? 'OK' : (schedule.last_status || 'unknown') }} &middot; {{ new Date(schedule.last_run).toLocaleDateString() }}
+          </template>
+          <template v-else>Never run</template>
+        </div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
+      </div>
+
+      <!-- Next Scheduled -->
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Next Scheduled</span>
+          <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          </span>
+        </div>
+        <div class="v" style="font-size:26px">
+          <template v-if="schedule.enabled">
+            {{ String(schedule.schedule_hour).padStart(2, '0') }}:{{ String(schedule.schedule_minute).padStart(2, '0') }}
+          </template>
+          <template v-else>—</template>
+        </div>
+        <div class="d">
+          <template v-if="schedule.enabled">daily</template>
+          <template v-else>disabled</template>
+        </div>
+        <div class="accent" style="background:linear-gradient(90deg,var(--teal),transparent)"></div>
+      </div>
+    </div>
+
+    <!-- ===== AUTOMATIC BACKUPS PANEL ===== -->
+    <div class="pnl">
+      <div class="bk-head" style="cursor:pointer" @click="showAutoBackups = !showAutoBackups">
+        <span class="bi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </span>
+        <div class="bt">
+          <b>Automatic Backups</b>
+          <div class="bs">Schedule daily backups with retention policy</div>
+        </div>
+        <span class="tg" :class="{ on: schedule.enabled }" @click.stop="schedule.enabled = !schedule.enabled; saveSchedule()"></span>
+        <svg class="bk-chev" :class="{ open: showAutoBackups }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div v-show="showAutoBackups" class="pnl-b">
+        <!-- Schedule time row -->
+        <div class="sched">
+          <span class="si">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          </span>
+          <div class="sl">
+            <b>Daily backup schedule</b>
+            <template v-if="schedule.enabled">Runs automatically every day</template>
+            <template v-else>Backups are currently disabled</template>
           </div>
-          <!-- Retention (per type) -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">Retention Policy</label>
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-text-secondary">Database</span>
-                <Menu as="div" class="relative">
-                  <MenuButton class="inline-flex items-center gap-x-1.5 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover transition-colors">
-                    {{ schedule.retention_db }} days
-                    <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
-                  </MenuButton>
-                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute right-0 z-10 mt-1 w-28 rounded-lg bg-surface border border-border shadow-lg">
-                      <div class="py-1">
-                        <MenuItem v-for="d in retentionOptions" :key="d" v-slot="{ active }">
-                          <button @click="schedule.retention_db = String(d); saveSchedule()" :class="[active ? 'bg-surface-hover' : '', 'px-3 py-2 text-xs w-full text-left text-text']">{{ d }} days</button>
-                        </MenuItem>
-                      </div>
-                    </MenuItems>
-                  </transition>
-                </Menu>
-              </div>
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-text-secondary">Gateway Config</span>
-                <Menu as="div" class="relative">
-                  <MenuButton class="inline-flex items-center gap-x-1.5 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover transition-colors">
-                    {{ schedule.retention_gateway }} days
-                    <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
-                  </MenuButton>
-                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute right-0 z-10 mt-1 w-28 rounded-lg bg-surface border border-border shadow-lg">
-                      <div class="py-1">
-                        <MenuItem v-for="d in retentionOptions" :key="d" v-slot="{ active }">
-                          <button @click="schedule.retention_gateway = String(d); saveSchedule()" :class="[active ? 'bg-surface-hover' : '', 'px-3 py-2 text-xs w-full text-left text-text']">{{ d }} days</button>
-                        </MenuItem>
-                      </div>
-                    </MenuItems>
-                  </transition>
-                </Menu>
-              </div>
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-text-secondary">Agent Config</span>
-                <Menu as="div" class="relative">
-                  <MenuButton class="inline-flex items-center gap-x-1.5 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover transition-colors">
-                    {{ schedule.retention_agents }} days
-                    <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
-                  </MenuButton>
-                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute right-0 z-10 mt-1 w-28 rounded-lg bg-surface border border-border shadow-lg">
-                      <div class="py-1">
-                        <MenuItem v-for="d in retentionOptions" :key="d" v-slot="{ active }">
-                          <button @click="schedule.retention_agents = String(d); saveSchedule()" :class="[active ? 'bg-surface-hover' : '', 'px-3 py-2 text-xs w-full text-left text-text']">{{ d }} days</button>
-                        </MenuItem>
-                      </div>
-                    </MenuItems>
-                  </transition>
-                </Menu>
-              </div>
-            </div>
-          </div>
-          <!-- Last Run -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-1">Last backup</label>
-            <p class="text-sm text-text-secondary py-2">
-              <span v-if="schedule.last_run" :class="schedule.last_status === 'success' ? 'text-success-600' : 'text-warning-600'">
-                {{ schedule.last_status === 'success' ? 'OK' : schedule.last_status }} -- {{ formatBackupTime(schedule.last_run) }}
-              </span>
-              <span v-else class="text-text-tertiary">Never</span>
-            </p>
+          <div class="time">
+            <input class="inp mono" type="number" min="0" max="23"
+              :value="String(schedule.schedule_hour).padStart(2, '0')"
+              @change="schedule.schedule_hour = Number($event.target.value)"
+              @blur="saveSchedule" />
+            <span class="cl">:</span>
+            <input class="inp mono" type="number" min="0" max="59" step="15"
+              :value="String(schedule.schedule_minute).padStart(2, '0')"
+              @change="schedule.schedule_minute = Number($event.target.value)"
+              @blur="saveSchedule" />
           </div>
         </div>
-        <!-- Include Toggles -->
-        <div class="flex flex-wrap gap-4">
-          <AppSwitch v-model="schedule.include_db" @update:model-value="saveSchedule" label="Database" />
-          <AppSwitch v-model="schedule.include_gateway" @update:model-value="saveSchedule" label="Gateway Config" />
-          <AppSwitch v-model="schedule.include_agents" @update:model-value="saveSchedule" label="Agent Configs" />
+
+        <!-- Per-target rows -->
+        <div class="targets">
+          <!-- Database -->
+          <div class="tgt" :class="{ off: !schedule.include_db }">
+            <span class="ti">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+            </span>
+            <div class="tm">
+              <b>Database</b>
+              <span>PostgreSQL dump &middot; {{ backups.length }} backup(s)</span>
+            </div>
+            <div class="tret">
+              Keep
+              <select class="sel" :value="schedule.retention_db" @change="schedule.retention_db = $event.target.value; saveSchedule()">
+                <option v-for="d in retentionOptions" :key="d" :value="String(d)">{{ d }} days</option>
+              </select>
+            </div>
+            <span class="tlast" v-if="schedule.last_run">
+              <span class="pdot"></span>
+              {{ schedule.last_status === 'success' ? 'OK' : (schedule.last_status || '?') }}
+              {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
+            </span>
+            <span class="tg" :class="{ on: schedule.include_db }" @click="schedule.include_db = !schedule.include_db; saveSchedule()"></span>
+          </div>
+
+          <!-- Gateway Config -->
+          <div class="tgt" :class="{ off: !schedule.include_gateway }">
+            <span class="ti">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+            </span>
+            <div class="tm">
+              <b>Gateway Config</b>
+              <span>NGINX, SSL, PKI, DNS, firewall &middot; {{ gatewayBackups.length }} backup(s)</span>
+            </div>
+            <div class="tret">
+              Keep
+              <select class="sel" :value="schedule.retention_gateway" @change="schedule.retention_gateway = $event.target.value; saveSchedule()">
+                <option v-for="d in retentionOptions" :key="d" :value="String(d)">{{ d }} days</option>
+              </select>
+            </div>
+            <span class="tlast" v-if="schedule.last_run">
+              <span class="pdot"></span>
+              {{ schedule.last_status === 'success' ? 'OK' : (schedule.last_status || '?') }}
+              {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
+            </span>
+            <span class="tg" :class="{ on: schedule.include_gateway }" @click="schedule.include_gateway = !schedule.include_gateway; saveSchedule()"></span>
+          </div>
+
+          <!-- Agent Configs -->
+          <div class="tgt" :class="{ off: !schedule.include_agents }">
+            <span class="ti">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg>
+            </span>
+            <div class="tm">
+              <b>Agent Configs</b>
+              <span>WireGuard, IPSec, OpenVPN, iptables &middot; {{ agentBackups.length }} backup(s)</span>
+            </div>
+            <div class="tret">
+              Keep
+              <select class="sel" :value="schedule.retention_agents" @change="schedule.retention_agents = $event.target.value; saveSchedule()">
+                <option v-for="d in retentionOptions" :key="d" :value="String(d)">{{ d }} days</option>
+              </select>
+            </div>
+            <span class="tlast" v-if="schedule.last_run">
+              <span class="pdot"></span>
+              {{ schedule.last_status === 'success' ? 'OK' : (schedule.last_status || '?') }}
+              {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
+            </span>
+            <span class="tg" :class="{ on: schedule.include_agents }" @click="schedule.include_agents = !schedule.include_agents; saveSchedule()"></span>
+          </div>
         </div>
-        <!-- Actions -->
-        <div class="flex gap-3">
-          <button @click="saveSchedule" :disabled="savingSchedule"
-            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
+
+        <p v-if="schedule.last_error" style="font-size:12px;color:var(--warn-fg);margin-top:10px">{{ schedule.last_error }}</p>
+
+        <div class="btnrow">
+          <button class="btn btn-primary btn-sm" @click="saveSchedule" :disabled="savingSchedule">
             {{ savingSchedule ? 'Saving...' : 'Save Settings' }}
           </button>
-          <button @click="runBackupNow" :disabled="runningNow"
-            class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50">
+          <button class="btn btn-ghost btn-sm" @click="runBackupNow" :disabled="runningNow">
             {{ runningNow ? 'Running...' : 'Run Backup Now' }}
           </button>
-          <button @click="runRetentionNow" :disabled="cleaningUp"
-            class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50">
+          <button class="btn btn-ghost btn-sm" @click="runRetentionNow" :disabled="cleaningUp">
             {{ cleaningUp ? 'Cleaning...' : 'Run Retention Cleanup' }}
           </button>
         </div>
-        <p v-if="schedule.last_error" class="text-xs text-warning-600">{{ schedule.last_error }}</p>
+
+        <!-- Inline operation banner (DB ops live here) -->
+        <div v-if="runningOperation" class="op-banner" :class="runningOperation.status" style="margin-top:14px">
+          <div v-if="runningOperation.status === 'running'" class="op-spin"></div>
+          <svg v-else-if="runningOperation.status === 'completed'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;color:var(--ok-fg)"><path d="M5 12l5 5L20 7"/></svg>
+          <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;color:var(--danger-fg)"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span>{{ getOperationLabel(runningOperation.operation) }}<template v-if="runningOperation.status === 'running'">...</template></span>
+          <span v-if="runningOperation.message" style="color:var(--fg-4);margin-left:6px">{{ runningOperation.message }}</span>
+          <span v-if="runningOperation.error" style="color:var(--danger-fg);margin-left:6px">{{ runningOperation.error }}</span>
+          <button v-if="runningOperation.status !== 'running'" @click="dismissOperation" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--fg-4)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
       </div>
     </div>
 
-    <!-- ===== REMOTE BACKUP STORAGE ===== -->
-    <div class="card mb-8">
-      <div class="px-6 py-5 border-b border-border">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-success-600 rounded-lg flex items-center justify-center">
-              <CloudArrowUpIcon class="w-5 h-5 text-white" />
+    <!-- ===== REMOTE BACKUP STORAGE PANEL ===== -->
+    <div class="pnl">
+      <div class="bk-head" style="cursor:pointer" @click="showRemoteStorage = !showRemoteStorage">
+        <span class="bi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 15a4 4 0 0 0 4 4h9a4 4 0 0 0 1-7.9A6 6 0 0 0 6 9a4 4 0 0 0-2 6z"/></svg>
+        </span>
+        <div class="bt">
+          <b>Remote Backup Storage</b>
+          <div class="bs">Mount SMB, NFS, or SFTP shares for off-site backups</div>
+        </div>
+        <span class="tg" :class="{ on: mount.enabled }" @click.stop="mount.enabled = !mount.enabled; saveMount()"></span>
+        <svg class="bk-chev" :class="{ open: showRemoteStorage }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div v-show="showRemoteStorage" class="pnl-b">
+
+        <!-- Usage hero (shown when mounted) -->
+        <div v-if="mount.mounted" class="rhero">
+          <div class="rg" :style="`background:conic-gradient(var(--teal) 0% ${mount.used_percent || 0}%, var(--line-2) ${mount.used_percent || 0}% 100%)`">
+            <div class="rc">
+              <span class="p">{{ mount.used_percent || 0 }}%</span>
+              <span class="t">used</span>
+            </div>
+          </div>
+          <div class="rb2">
+            <span class="st"><span class="pdot"></span> Mounted &amp; healthy</span>
+            <div class="pb2">
+              <span>{{ mountTypeLabel }}</span>
+              <span class="ar">&middot;</span>
+              <span>{{ mount.server }}</span>
+              <span class="ar">&rarr;</span>
+              <span>{{ mount.mount_point }}</span>
+            </div>
+            <div class="meta3">
+              <div class="mi">
+                <div class="k">Free</div>
+                <div class="v teal">{{ mount.free_space || '—' }}</div>
+              </div>
+              <div class="mi">
+                <div class="k">Used</div>
+                <div class="v">{{ mount.used_space || '—' }}</div>
+              </div>
+              <div class="mi">
+                <div class="k">Capacity</div>
+                <div class="v">{{ mount.total_space || '—' }}</div>
+              </div>
+              <div class="mi">
+                <div class="k">Mount point</div>
+                <div class="v">{{ mount.mount_point }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error/status when not mounted but has error -->
+        <div v-else-if="mount.status === 'error'" class="op-banner failed" style="margin-bottom:20px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;color:var(--danger-fg)"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span style="color:var(--danger-fg)">Mount error: {{ mount.last_error }}</span>
+        </div>
+
+        <!-- // Connection -->
+        <div class="fsec">
+          <div class="subh"><span class="sn">// Connection</span><span class="ln"></span></div>
+          <div class="fgrid3">
+            <div>
+              <label class="fl">Protocol</label>
+              <select class="sel" v-model="mount.type">
+                <option v-for="t in mountTypes" :key="t.value" :value="t.value">{{ t.label }}</option>
+              </select>
             </div>
             <div>
-              <h2 class="text-lg font-semibold text-text">Remote Backup Storage</h2>
-              <p class="text-sm text-text-secondary">Mount SMB, NFS, or SFTP shares for off-site backups</p>
+              <label class="fl">Server</label>
+              <input class="inp mono" v-model="mount.server" type="text" placeholder="192.168.1.100 or nas.local" />
+            </div>
+            <div>
+              <label class="fl">{{ mount.type === 'nfs' ? 'Export Path' : 'Share Name' }}</label>
+              <input class="inp mono" v-model="mount.share" type="text" :placeholder="mount.type === 'nfs' ? '/volume1/backups' : 'backups'" />
             </div>
           </div>
-          <button @click="mount.enabled = !mount.enabled; saveMount()" type="button"
-            :class="[mount.enabled ? 'bg-primary-600' : 'bg-surface-secondary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors']">
-            <span :class="[mount.enabled ? 'translate-x-5' : 'translate-x-0', 'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform']" />
-          </button>
-        </div>
-      </div>
-      <div v-if="mount.enabled" class="p-6 space-y-4">
-        <!-- Row 1: Protocol, Server, Share -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <!-- Protocol dropdown (HeadlessUI Menu) -->
-          <div>
-            <label class="block text-sm font-medium text-text-secondary mb-1">Protocol</label>
-            <Menu as="div" class="relative">
-              <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                {{ mountTypeLabel }}
-                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-1 w-full origin-top-left rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="t in mountTypes" :key="t.value" v-slot="{ active }">
-                      <button @click="mount.type = t.value"
-                        :class="[active ? 'bg-surface-hover' : '', mount.type === t.value ? 'text-primary-600 font-medium' : 'text-text', 'flex items-center px-3 py-2 text-sm w-full text-left']">
-                        {{ t.label }}
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
-          </div>
-          <!-- Server -->
-          <div>
-            <label class="block text-sm font-medium text-text-secondary mb-1">Server</label>
-            <input v-model="mount.server" type="text" placeholder="192.168.1.100 or nas.local"
-              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
-          </div>
-          <!-- Share / Path -->
-          <div>
-            <label class="block text-sm font-medium text-text-secondary mb-1">{{ mount.type === 'nfs' ? 'Export Path' : 'Share Name' }}</label>
-            <input v-model="mount.share" type="text" :placeholder="mount.type === 'nfs' ? '/volume1/backups' : 'backups'"
-              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
-          </div>
-        </div>
-
-        <!-- Row 2: Credentials (SMB or SFTP only) -->
-        <div v-if="mount.type === 'smb' || mount.type === 'sftp'" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-text-secondary mb-1">Username</label>
-            <input v-model="mount.username" type="text" placeholder="backup-user"
-              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
-          </div>
-          <div v-if="mount.type === 'smb'">
-            <label class="block text-sm font-medium text-text-secondary mb-1">Password</label>
-            <div class="relative">
-              <input v-model="mount.password" :type="showMountPassword ? 'text' : 'password'"
-                :placeholder="mount.has_password ? '(encrypted, enter new to change)' : 'Enter password'"
-                class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary pr-10" />
-              <button @click="showMountPassword = !showMountPassword" type="button"
-                class="absolute inset-y-0 right-0 px-3 flex items-center text-text-tertiary hover:text-text">
-                <span class="text-xs">{{ showMountPassword ? 'Hide' : 'Show' }}</span>
-              </button>
+          <div v-if="mount.type === 'smb' || mount.type === 'sftp'" class="fgrid2">
+            <div>
+              <label class="fl">Username</label>
+              <input class="inp mono" v-model="mount.username" type="text" placeholder="backup-user" />
+            </div>
+            <div v-if="mount.type === 'smb'">
+              <label class="fl">Password</label>
+              <input class="inp" v-model="mount.password" :type="showMountPassword ? 'text' : 'password'"
+                :placeholder="mount.has_password ? '(encrypted, enter new to change)' : 'Enter password'" />
+            </div>
+            <div v-if="mount.type === 'sftp'" style="grid-column:1/-1">
+              <label class="fl">SSH Private Key</label>
+              <textarea class="inp" v-model="mount.ssh_key" rows="4"
+                :placeholder="mount.has_ssh_key ? '(encrypted, paste new to change)' : 'Paste SSH private key (PEM format)'"
+                style="font-family:var(--mono);font-size:12px;resize:vertical"></textarea>
             </div>
           </div>
-          <div v-if="mount.type === 'sftp'" class="sm:col-span-2">
-            <label class="block text-sm font-medium text-text-secondary mb-1">SSH Private Key</label>
-            <textarea v-model="mount.ssh_key" rows="4"
-              :placeholder="mount.has_ssh_key ? '(encrypted, paste new to change)' : 'Paste SSH private key (PEM format)'"
-              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text font-mono ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
+        </div>
+
+        <!-- // Mount & Destination -->
+        <div class="fsec">
+          <div class="subh"><span class="sn">// Mount &amp; Destination</span><span class="ln"></span></div>
+          <div class="fgrid2" style="margin-top:0">
+            <div>
+              <label class="fl">Local Mount Point</label>
+              <input class="inp mono" v-model="mount.mount_point" type="text" placeholder="/mnt/privycs-backup" />
+            </div>
+            <div>
+              <label class="fl">Mount Options <span class="opt">(optional)</span></label>
+              <input class="inp mono" v-model="mount.options" type="text" placeholder="vers=3.0,sec=ntlmssp" />
+            </div>
+          </div>
+          <div class="destrow">
+            <div class="dm">
+              <b>New backups destination</b>
+              <span>Where new scheduled DB &amp; gateway backups are stored</span>
+            </div>
+            <select class="sel" :value="backupDestination" @change="setBackupDestination($event.target.value)" style="width:130px">
+              <option value="remote">Remote</option>
+              <option value="local">Local</option>
+            </select>
           </div>
         </div>
 
-        <!-- Row 3: Mount point + Options -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-text-secondary mb-1">Local Mount Point</label>
-            <input v-model="mount.mount_point" type="text" placeholder="/mnt/privycs-backup"
-              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-text-secondary mb-1">Mount Options <span class="text-text-tertiary font-normal">(optional)</span></label>
-            <input v-model="mount.options" type="text" placeholder="vers=3.0,sec=ntlmssp"
-              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
-          </div>
-        </div>
-
-        <!-- Status indicator -->
-        <div v-if="mount.status || mount.mounted" class="flex items-center gap-2 px-3 py-2 rounded-md"
-          :class="mount.mounted ? 'bg-success-50 dark:bg-success-900/20' : mount.status === 'error' ? 'bg-error-50 dark:bg-error-900/20' : 'bg-surface-secondary'">
-          <span class="h-2.5 w-2.5 rounded-full flex-shrink-0"
-            :class="mount.mounted ? 'bg-success-500' : mount.status === 'error' ? 'bg-error-500' : 'bg-text-tertiary'" />
-          <span class="text-sm" :class="mount.mounted ? 'text-success-700 dark:text-success-300' : mount.status === 'error' ? 'text-error-700 dark:text-error-300' : 'text-text-secondary'">
-            <template v-if="mount.mounted">
-              Mounted at {{ mount.mount_point }}
-              <span v-if="mount.free_space" class="ml-1 text-text-tertiary">({{ mount.free_space }} free)</span>
-            </template>
-            <template v-else-if="mount.status === 'error'">
-              Error: {{ mount.last_error }}
-            </template>
-            <template v-else>
-              Not mounted
-            </template>
-          </span>
-        </div>
-
-        <!-- Backup destination setting -->
-        <div v-if="mount.mounted" class="flex items-center justify-between px-3 py-2.5 rounded-md bg-surface-secondary border border-border">
-          <div>
-            <p class="text-sm font-medium text-text">New backups destination</p>
-            <p class="text-xs text-text-tertiary">Where new scheduled DB and gateway backups are stored</p>
-          </div>
-          <Menu as="div" class="relative">
-            <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-              {{ backupDestination === 'remote' ? 'Remote' : 'Local' }}
-              <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
-            </MenuButton>
-            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-1 w-44 origin-top-right rounded-md bg-surface border border-border shadow-lg">
-                <div class="py-1">
-                  <MenuItem v-slot="{ active }">
-                    <button @click="setBackupDestination('remote')"
-                      :class="[active ? 'bg-surface-hover' : '', backupDestination === 'remote' ? 'text-primary-600 font-medium' : 'text-text', 'flex items-center px-3 py-2 text-sm w-full text-left']">
-                      Remote ({{ mount.mount_point }})
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-slot="{ active }">
-                    <button @click="setBackupDestination('local')"
-                      :class="[active ? 'bg-surface-hover' : '', backupDestination === 'local' ? 'text-primary-600 font-medium' : 'text-text', 'flex items-center px-3 py-2 text-sm w-full text-left']">
-                      Local (/var/backups/privycs)
-                    </button>
-                  </MenuItem>
-                </div>
-              </MenuItems>
-            </transition>
-          </Menu>
-        </div>
-
-        <!-- Action buttons -->
-        <div class="flex flex-wrap gap-3">
-          <button @click="saveMount" :disabled="savingMount"
-            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
-            {{ savingMount ? 'Saving...' : 'Save Settings' }}
-          </button>
-          <button @click="testMount" :disabled="testingMount || !mount.server"
-            class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50">
-            {{ testingMount ? 'Testing...' : 'Test Connection' }}
-          </button>
-          <button v-if="!mount.mounted" @click="doMount" :disabled="mountingStorage || !mount.server"
-            class="px-4 py-2 text-sm font-medium text-success-700 dark:text-success-300 border border-success-300 dark:border-success-700 rounded-lg hover:bg-success-50 dark:hover:bg-success-900/20 disabled:opacity-50">
-            {{ mountingStorage ? 'Mounting...' : 'Mount' }}
-          </button>
-          <button v-else @click="doUnmount" :disabled="mountingStorage"
-            class="px-4 py-2 text-sm font-medium text-error-700 dark:text-error-300 border border-error-300 dark:border-error-700 rounded-lg hover:bg-error-50 dark:hover:bg-error-900/20 disabled:opacity-50">
-            {{ mountingStorage ? 'Unmounting...' : 'Unmount' }}
-          </button>
-          <button v-if="mount.mounted" @click="migrateBackups('copy')" :disabled="migratingBackups"
-            class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50">
-            {{ migratingBackups ? 'Copying...' : 'Copy to Remote' }}
-          </button>
-          <button v-if="mount.mounted" @click="migrateBackups('move')" :disabled="migratingBackups"
-            class="px-4 py-2 text-sm font-medium text-warning-700 dark:text-warning-300 border border-warning-300 dark:border-warning-700 rounded-lg hover:bg-warning-50 dark:hover:bg-warning-900/20 disabled:opacity-50">
-            {{ migratingBackups ? 'Moving...' : 'Move to Remote' }}
-          </button>
-        </div>
-
-        <!-- Test/mount result message -->
-        <p v-if="mountMessage" class="text-sm" :class="mountMessageSuccess ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'">
+        <!-- Feedback message -->
+        <p v-if="mountMessage" style="font-size:12.5px;margin-bottom:12px"
+          :style="mountMessageSuccess ? 'color:var(--ok-fg)' : 'color:var(--danger-fg)'">
           {{ mountMessage }}
         </p>
-      </div>
-    </div>
 
-    <!-- ===== DATABASE BACKUPS SECTION ===== -->
-    <div class="flex items-center justify-between mb-6">
-      <div>
-        <h3 class="text-lg font-semibold text-text">Database Backups</h3>
-        <p class="text-sm text-text-secondary mt-1">
-          Create, download, and restore database backups
-          <span v-if="backupLocation" class="ml-2 text-text-tertiary">
-            ({{ backupLocation }})
-          </span>
-        </p>
-      </div>
-      <div class="flex items-center space-x-3">
-        <button
-          @click="refreshBackups"
-          :disabled="loading"
-          class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
-        >
-          <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', loading && 'animate-spin']" />
-          Refresh
-        </button>
-        <button
-          @click="createBackup"
-          :disabled="creatingBackup"
-          class="inline-flex items-center px-4 py-1.5 bg-primary-600 border border-primary-600 rounded-lg text-xs font-medium text-white hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <PlusIcon v-if="!creatingBackup" class="h-3.5 w-3.5 mr-1.5" />
-          <div v-else class="h-3.5 w-3.5 mr-1.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-          {{ creatingBackup ? 'Creating...' : 'Create Backup' }}
-        </button>
-      </div>
-    </div>
-
-    <!-- Running Operation Banner -->
-    <div
-      v-if="runningOperation"
-      class="mb-6 p-4 rounded-lg border"
-      :class="runningOperation.status === 'running'
-        ? 'bg-info-50 dark:bg-info-900/20 border-info-200 dark:border-info-800'
-        : runningOperation.status === 'completed'
-          ? 'bg-success-50 dark:bg-success-900/20 border-success-200 dark:border-success-800'
-          : 'bg-error-50 dark:bg-error-900/20 border-error-200 dark:border-error-800'"
-    >
-      <div class="flex items-center space-x-3">
-        <div v-if="runningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-info-600 border-t-transparent" />
-        <CheckCircleIcon v-else-if="runningOperation.status === 'completed'" class="h-5 w-5 text-success-600" />
-        <ExclamationCircleIcon v-else class="h-5 w-5 text-error-600" />
-        <div class="flex-1">
-          <p class="text-sm font-medium" :class="runningOperation.status === 'running' ? 'text-info-800 dark:text-info-200' : runningOperation.status === 'completed' ? 'text-success-800 dark:text-success-200' : 'text-error-800 dark:text-error-200'">
-            {{ getOperationLabel(runningOperation.operation) }}
-            <span v-if="runningOperation.status === 'running'">...</span>
-          </p>
-          <p v-if="runningOperation.message" class="text-xs text-text-secondary mt-0.5">{{ runningOperation.message }}</p>
-          <p v-if="runningOperation.error" class="text-xs text-error-600 mt-0.5">{{ runningOperation.error }}</p>
-        </div>
-        <button
-          v-if="runningOperation.status !== 'running'"
-          @click="dismissOperation"
-          class="text-text-tertiary hover:text-text-secondary transition-colors"
-        >
-          <XMarkIcon class="h-4 w-4" />
-        </button>
-      </div>
-    </div>
-
-    <!-- Loading State -->
-    <div v-if="loading && !backups.length" class="flex items-center justify-center py-12">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-    </div>
-
-    <!-- Empty State -->
-    <div v-else-if="!backups.length" class="text-center py-12 bg-surface rounded-lg border border-border">
-      <ArchiveBoxIcon class="h-12 w-12 mx-auto text-text-tertiary mb-3" />
-      <p class="text-sm text-text-secondary">No database backups found</p>
-      <p class="text-xs text-text-tertiary mt-1">Create your first backup to get started</p>
-    </div>
-
-    <!-- DB Backups Table Card -->
-    <div v-else class="bg-surface rounded-xl shadow-sm border border-border">
-      <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-        <div>
-          <h3 class="text-base font-semibold text-text">Backups</h3>
-          <p class="text-xs text-text-secondary">{{ backups.length }} backup(s)</p>
-        </div>
-        <div v-if="backups.length > dbPerPage" class="flex items-center gap-2 text-sm text-text-secondary">
-          <span>{{ (dbPage - 1) * dbPerPage + 1 }}-{{ Math.min(dbPage * dbPerPage, sortedDbBackups.length) }} of {{ sortedDbBackups.length }}</span>
-          <button @click="dbPage--" :disabled="dbPage <= 1" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronLeftIcon class="h-4 w-4" /></button>
-          <button @click="dbPage++" :disabled="dbPage >= dbTotalPages" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronRightIcon class="h-4 w-4" /></button>
-        </div>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
-            <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="toggleSort('db', 'name')" class="group inline-flex items-center">
-                  Name
-                  <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="dbSort.col === 'name' && dbSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="dbSort.col === 'name' && dbSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="toggleSort('db', 'size')" class="group inline-flex items-center">
-                  Size
-                  <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="dbSort.col === 'size' && dbSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="dbSort.col === 'size' && dbSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Storage</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <button @click="toggleSort('db', 'created_at')" class="group inline-flex items-center">
-                  Created
-                  <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="dbSort.col === 'created_at' && dbSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="dbSort.col === 'created_at' && dbSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr v-for="backup in paginatedDbBackups" :key="backup.name" class="hover:bg-surface-hover transition-colors">
-              <td class="px-6 py-4">
-                <div class="flex items-center space-x-2">
-                  <DocumentIcon class="h-4 w-4 text-text-tertiary flex-shrink-0" />
-                  <span class="text-sm font-medium text-text truncate max-w-xs" :title="backup.name">{{ backup.name }}</span>
-                </div>
-              </td>
-              <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ backup.size_human }}</td>
-              <td class="px-6 py-4">
-                <span v-if="backup.location" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                  :class="backup.location === 'remote' ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800' : 'bg-surface-secondary text-text-secondary border border-border'">
-                  {{ backup.location === 'remote' ? 'Remote' : 'Local' }}
-                </span>
-              </td>
-              <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ formatDate(backup.created_at) }}</td>
-              <td class="px-6 py-4 text-right">
-                <div class="flex items-center justify-end space-x-1">
-                  <AppTooltip text="Download">
-                  <button @click="downloadBackup(backup.name)" :disabled="downloadingFiles[backup.name]"
-                    class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-hover transition-colors disabled:opacity-50">
-                    <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-primary-600 border-t-transparent" />
-                    <ArrowDownTrayIcon v-else class="h-4 w-4" />
-                  </button>
-                  </AppTooltip>
-                  <AppTooltip text="Restore database from this backup">
-                  <button @click="confirmRestore(backup.name)"
-                    class="p-1.5 rounded-md text-warning-600 hover:text-warning-700 hover:bg-warning-50 dark:hover:bg-warning-900/20 transition-colors">
-                    <ArrowUturnLeftIcon class="h-4 w-4" />
-                  </button>
-                  </AppTooltip>
-                  <AppTooltip text="Delete this backup">
-                  <button @click="confirmDelete(backup.name)"
-                    class="p-1.5 rounded-md text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
-                    <TrashIcon class="h-4 w-4" />
-                  </button>
-                  </AppTooltip>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="px-6 py-4 border-t border-border">
-          <div class="flex items-center justify-between">
-            <span class="text-sm text-text-secondary">
-              Showing {{ (dbPage - 1) * dbPerPage + 1 }} to {{ Math.min(dbPage * dbPerPage, sortedDbBackups.length) }} of {{ sortedDbBackups.length }} item(s)
-            </span>
+        <!-- Button bar -->
+        <div class="btnbar">
+          <div class="grp">
+            <button class="btn btn-primary btn-sm" @click="saveMount" :disabled="savingMount">
+              {{ savingMount ? 'Saving...' : 'Save Settings' }}
+            </button>
+            <button class="btn btn-ghost btn-sm" @click="testMount" :disabled="testingMount || !mount.server">
+              {{ testingMount ? 'Testing...' : 'Test Connection' }}
+            </button>
+          </div>
+          <span class="spacer"></span>
+          <div class="grp">
+            <button v-if="mount.mounted" class="btn btn-ghost btn-sm" @click="migrateBackups('copy')" :disabled="migratingBackups">
+              {{ migratingBackups ? 'Copying...' : 'Copy to Remote' }}
+            </button>
+            <button v-if="mount.mounted" class="btn btn-ghost btn-sm" @click="migrateBackups('move')" :disabled="migratingBackups"
+              style="color:var(--warn-fg);border-color:rgba(245,158,11,.32)">
+              {{ migratingBackups ? 'Moving...' : 'Move to Remote' }}
+            </button>
+            <button v-if="!mount.mounted" class="btn btn-ghost btn-sm" @click="doMount" :disabled="mountingStorage || !mount.server"
+              style="color:var(--ok-fg);border-color:rgba(34,197,94,.3)">
+              {{ mountingStorage ? 'Mounting...' : 'Mount' }}
+            </button>
+            <button v-if="mount.mounted" class="btn btn-ghost btn-sm" @click="doUnmount" :disabled="mountingStorage"
+              style="color:var(--danger-fg);border-color:rgba(238,66,61,.3)">
+              {{ mountingStorage ? 'Unmounting...' : 'Unmount' }}
+            </button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Restore File Upload -->
-    <div class="mt-6 p-4 bg-surface rounded-lg border border-dashed border-border">
-      <div class="flex items-center justify-between">
+    <!-- ===== DATABASE BACKUPS TABLE ===== -->
+    <div class="pnl">
+      <div class="pnl-h">
         <div>
-          <h4 class="text-sm font-medium text-text">Restore from file</h4>
-          <p class="text-xs text-text-tertiary mt-0.5">Upload a .sql or .sql.gz backup file to restore</p>
+          <h3>Database Backups</h3>
+          <div class="sub">
+            Create, download, and restore database backups
+            <template v-if="backupLocation">&middot; {{ backupLocation }}</template>
+          </div>
         </div>
-        <label class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors cursor-pointer">
-          <ArrowUpTrayIcon class="h-3.5 w-3.5 mr-1.5" />
-          Upload & Restore
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-ghost btn-sm" @click="refreshBackups" :disabled="loading">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-1px;margin-right:4px" :class="{ 'animate-spin': loading }"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5"/></svg>
+            Refresh
+          </button>
+          <button class="btn btn-primary btn-sm" @click="createBackup" :disabled="creatingBackup">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-2px;margin-right:3px"><path d="M12 5v14M5 12h14"/></svg>
+            {{ creatingBackup ? 'Creating...' : 'Create Backup' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- DB operation banner -->
+      <div v-if="runningOperation && !runningOperation.message?.includes('Sending')" class="op-banner" :class="runningOperation.status"
+        style="margin:0 22px 14px">
+        <div v-if="runningOperation.status === 'running'" class="op-spin"></div>
+        <svg v-else-if="runningOperation.status === 'completed'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--ok-fg)"><path d="M5 12l5 5L20 7"/></svg>
+        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--danger-fg)"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+        <span>{{ getOperationLabel(runningOperation.operation) }}<template v-if="runningOperation.status === 'running'">...</template></span>
+        <span v-if="runningOperation.error" style="color:var(--danger-fg);margin-left:6px">{{ runningOperation.error }}</span>
+        <button v-if="runningOperation.status !== 'running'" @click="dismissOperation" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--fg-4)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Loading state -->
+      <div v-if="loading && !backups.length" style="display:flex;align-items:center;justify-content:center;padding:40px">
+        <div class="op-spin" style="width:28px;height:28px;border-width:3px"></div>
+      </div>
+
+      <!-- Empty state -->
+      <div v-else-if="!loading && !backups.length" style="text-align:center;padding:40px 22px;color:var(--fg-4)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px;margin:0 auto 10px;display:block"><path d="M21 8v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8M2 4h20v4H2z"/></svg>
+        <p style="font-size:14px;font-weight:600;margin-bottom:4px">No database backups</p>
+        <p style="font-size:12.5px">Create your first backup to get started</p>
+      </div>
+
+      <!-- Table -->
+      <table v-else class="atbl">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Size</th>
+            <th>Storage</th>
+            <th>Created</th>
+            <th style="text-align:right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="backup in paginatedDbBackups" :key="backup.name">
+            <td>
+              <span class="bkname">
+                <span class="fi">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 3v5h5M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/></svg>
+                </span>
+                {{ backup.name }}
+              </span>
+            </td>
+            <td class="dbsize">{{ backup.size_human }}</td>
+            <td>
+              <span class="stcol">
+                <span v-if="backup.location === 'remote'" class="remote">Remote</span>
+                <span v-else class="on-agent">On-Agent</span>
+              </span>
+            </td>
+            <td class="range">{{ formatDate(backup.created_at) }}</td>
+            <td>
+              <div class="dbact">
+                <AppTooltip text="Download">
+                  <button @click="downloadBackup(backup.name)" :disabled="downloadingFiles[backup.name]" title="Download">
+                    <div v-if="downloadingFiles[backup.name]" class="op-spin" style="width:13px;height:13px;border-width:2px"></div>
+                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Restore database from this backup">
+                  <button @click="confirmRestore(backup.name)" title="Restore">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5"/></svg>
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Delete this backup">
+                  <button @click="confirmDelete(backup.name)" title="Delete" style="color:var(--danger-fg)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>
+                  </button>
+                </AppTooltip>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Pager -->
+      <div v-if="sortedDbBackups.length" class="pager">
+        <span>Showing {{ (dbPage - 1) * dbPerPage + 1 }} to {{ Math.min(dbPage * dbPerPage, sortedDbBackups.length) }} of {{ sortedDbBackups.length }} item(s)</span>
+        <div v-if="dbTotalPages > 1" class="pg">
+          <span v-for="p in dbTotalPages" :key="p" class="pb" :class="{ on: p === dbPage }" @click="dbPage = p">{{ p }}</span>
+        </div>
+      </div>
+
+      <!-- Restore from file upload -->
+      <div style="border-top:1px solid var(--line);padding:14px 22px;display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <p style="font-size:13px;font-weight:600">Restore from file</p>
+          <p style="font-size:11.5px;color:var(--fg-4);margin-top:2px">Upload a .sql or .sql.gz backup file to restore</p>
+        </div>
+        <label class="btn btn-ghost btn-sm" style="cursor:pointer">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-1px;margin-right:4px"><path d="M12 20V8M7 13l5-5 5 5M5 20h14"/></svg>
+          Upload &amp; Restore
           <input type="file" accept=".sql,.sql.gz" class="hidden" @change="handleFileUpload" />
         </label>
       </div>
     </div>
 
-    <!-- ===== GATEWAY CONFIG BACKUPS SECTION ===== -->
-    <div class="mt-10 pt-8 border-t border-border">
-      <div class="flex items-center justify-between mb-6">
+    <!-- ===== GATEWAY CONFIG BACKUPS TABLE ===== -->
+    <div class="pnl">
+      <div class="pnl-h">
         <div>
-          <h3 class="text-lg font-semibold text-text">Gateway Config Backups</h3>
-          <p class="text-sm text-text-secondary mt-1">
-            Back up NGINX, SSL certificates, PKI keys, DNS, firewall, and security configs
-          </p>
+          <h3>Gateway Config Backups</h3>
+          <div class="sub">NGINX, SSL certs, PKI keys, DNS, firewall &amp; security configs</div>
         </div>
-        <div class="flex items-center space-x-3">
-          <button
-            @click="refreshGatewayBackups"
-            :disabled="gatewayLoading"
-            class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
-          >
-            <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', gatewayLoading && 'animate-spin']" />
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-ghost btn-sm" @click="refreshGatewayBackups" :disabled="gatewayLoading">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-1px;margin-right:4px" :class="{ 'animate-spin': gatewayLoading }"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5"/></svg>
             Refresh
           </button>
-          <button
-            @click="createGatewayBackup"
-            :disabled="creatingGatewayBackup"
-            class="inline-flex items-center px-4 py-1.5 bg-secondary-600 border border-secondary-600 rounded-lg text-xs font-medium text-white hover:bg-secondary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <ShieldCheckIcon v-if="!creatingGatewayBackup" class="h-3.5 w-3.5 mr-1.5" />
-            <div v-else class="h-3.5 w-3.5 mr-1.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+          <button class="btn btn-primary btn-sm" @click="createGatewayBackup" :disabled="creatingGatewayBackup">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-2px;margin-right:3px"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/></svg>
             {{ creatingGatewayBackup ? 'Creating...' : 'Create Gateway Backup' }}
           </button>
         </div>
       </div>
 
-      <!-- Gateway Running Operation Banner -->
-      <div
-        v-if="gatewayRunningOperation"
-        class="mb-6 p-4 rounded-lg border"
-        :class="gatewayRunningOperation.status === 'running'
-          ? 'bg-info-50 dark:bg-info-900/20 border-info-200 dark:border-info-800'
-          : gatewayRunningOperation.status === 'completed'
-            ? 'bg-success-50 dark:bg-success-900/20 border-success-200 dark:border-success-800'
-            : 'bg-error-50 dark:bg-error-900/20 border-error-200 dark:border-error-800'"
-      >
-        <div class="flex items-center space-x-3">
-          <div v-if="gatewayRunningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-info-600 border-t-transparent" />
-          <CheckCircleIcon v-else-if="gatewayRunningOperation.status === 'completed'" class="h-5 w-5 text-success-600" />
-          <ExclamationCircleIcon v-else class="h-5 w-5 text-error-600" />
-          <div class="flex-1">
-            <p class="text-sm font-medium" :class="gatewayRunningOperation.status === 'running' ? 'text-info-800 dark:text-info-200' : gatewayRunningOperation.status === 'completed' ? 'text-success-800 dark:text-success-200' : 'text-error-800 dark:text-error-200'">
-              {{ getOperationLabel(gatewayRunningOperation.operation) }}
-              <span v-if="gatewayRunningOperation.status === 'running'">...</span>
-            </p>
-            <p v-if="gatewayRunningOperation.message" class="text-xs text-text-secondary mt-0.5">{{ gatewayRunningOperation.message }}</p>
-            <p v-if="gatewayRunningOperation.error" class="text-xs text-error-600 mt-0.5">{{ gatewayRunningOperation.error }}</p>
-          </div>
-          <button
-            v-if="gatewayRunningOperation.status !== 'running'"
-            @click="dismissGatewayOperation"
-            class="text-text-tertiary hover:text-text-secondary transition-colors"
-          >
-            <XMarkIcon class="h-4 w-4" />
-          </button>
-        </div>
+      <!-- Gateway operation banner -->
+      <div v-if="gatewayRunningOperation" class="op-banner" :class="gatewayRunningOperation.status" style="margin:0 22px 14px">
+        <div v-if="gatewayRunningOperation.status === 'running'" class="op-spin"></div>
+        <svg v-else-if="gatewayRunningOperation.status === 'completed'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--ok-fg)"><path d="M5 12l5 5L20 7"/></svg>
+        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--danger-fg)"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+        <span>{{ getOperationLabel(gatewayRunningOperation.operation) }}<template v-if="gatewayRunningOperation.status === 'running'">...</template></span>
+        <span v-if="gatewayRunningOperation.message" style="color:var(--fg-4);margin-left:6px">{{ gatewayRunningOperation.message }}</span>
+        <span v-if="gatewayRunningOperation.error" style="color:var(--danger-fg);margin-left:6px">{{ gatewayRunningOperation.error }}</span>
+        <button v-if="gatewayRunningOperation.status !== 'running'" @click="dismissGatewayOperation" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--fg-4)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
-      <!-- Gateway Backup Info Banner -->
-      <div class="mb-6 p-3 bg-secondary-50 dark:bg-secondary-900/10 rounded-lg border border-secondary-200 dark:border-secondary-800">
-        <p class="text-xs text-secondary-700 dark:text-secondary-300">
-          Gateway backups include: NGINX configs, Let's Encrypt SSL certs, JWT keys, signing certificates, Web PKI, DKIM key, CoreDNS, dnsmasq, iptables, CrowdSec, Suricata, PostgreSQL config, and systemd services.
-        </p>
+      <!-- Loading -->
+      <div v-if="gatewayLoading && !gatewayBackups.length" style="display:flex;align-items:center;justify-content:center;padding:40px">
+        <div class="op-spin" style="width:28px;height:28px;border-width:3px"></div>
       </div>
 
-      <!-- Gateway Loading State -->
-      <div v-if="gatewayLoading && !gatewayBackups.length" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-secondary-600"></div>
+      <!-- Empty -->
+      <div v-else-if="!gatewayLoading && !gatewayBackups.length" style="text-align:center;padding:40px 22px;color:var(--fg-4)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px;margin:0 auto 10px;display:block"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/></svg>
+        <p style="font-size:14px;font-weight:600;margin-bottom:4px">No gateway config backups</p>
+        <p style="font-size:12.5px">Create your first gateway backup to protect server configurations</p>
       </div>
 
-      <!-- Gateway Empty State -->
-      <div v-else-if="!gatewayBackups.length" class="text-center py-12 bg-surface rounded-lg border border-border">
-        <ShieldCheckIcon class="h-12 w-12 mx-auto text-text-tertiary mb-3" />
-        <p class="text-sm text-text-secondary">No gateway config backups found</p>
-        <p class="text-xs text-text-tertiary mt-1">Create your first gateway backup to protect server configurations</p>
-      </div>
-
-      <!-- Gateway Backups Table Card -->
-      <div v-else class="bg-surface rounded-xl shadow-sm border border-border">
-        <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-          <div>
-            <h3 class="text-base font-semibold text-text">Backups</h3>
-            <p class="text-xs text-text-secondary">{{ gatewayBackups.length }} backup(s)</p>
-          </div>
-          <div v-if="gatewayBackups.length > gwPerPage" class="flex items-center gap-2 text-sm text-text-secondary">
-            <span>{{ (gwPage - 1) * gwPerPage + 1 }}-{{ Math.min(gwPage * gwPerPage, sortedGwBackups.length) }} of {{ sortedGwBackups.length }}</span>
-            <button @click="gwPage--" :disabled="gwPage <= 1" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronLeftIcon class="h-4 w-4" /></button>
-            <button @click="gwPage++" :disabled="gwPage >= gwTotalPages" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronRightIcon class="h-4 w-4" /></button>
-          </div>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
-              <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('gw', 'name')" class="group inline-flex items-center">
-                    Name
-                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="gwSort.col === 'name' && gwSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="gwSort.col === 'name' && gwSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('gw', 'size')" class="group inline-flex items-center">
-                    Size
-                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="gwSort.col === 'size' && gwSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="gwSort.col === 'size' && gwSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Storage</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('gw', 'created_at')" class="group inline-flex items-center">
-                    Created
-                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="gwSort.col === 'created_at' && gwSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="gwSort.col === 'created_at' && gwSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-border">
-              <tr v-for="backup in paginatedGwBackups" :key="backup.name" class="hover:bg-surface-hover transition-colors">
-                <td class="px-6 py-4">
-                  <div class="flex items-center space-x-2">
-                    <ShieldCheckIcon class="h-4 w-4 text-secondary-500 flex-shrink-0" />
-                    <span class="text-sm font-medium text-text truncate max-w-xs" :title="backup.name">{{ backup.name }}</span>
-                  </div>
-                </td>
-                <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ backup.size_human }}</td>
-                <td class="px-6 py-4">
-                  <span v-if="backup.location" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                    :class="backup.location === 'remote' ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800' : 'bg-surface-secondary text-text-secondary border border-border'">
-                    {{ backup.location === 'remote' ? 'Remote' : 'Local' }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ formatDate(backup.created_at) }}</td>
-                <td class="px-6 py-4 text-right">
-                  <div class="flex items-center justify-end space-x-1">
-                    <AppTooltip text="Download">
-                    <button @click="downloadGatewayBackup(backup.name)" :disabled="downloadingFiles[backup.name]"
-                      class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-hover transition-colors disabled:opacity-50">
-                      <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-secondary-600 border-t-transparent" />
-                      <ArrowDownTrayIcon v-else class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
-                    <AppTooltip text="Delete this backup">
-                    <button @click="confirmGatewayDelete(backup.name)"
-                      class="p-1.5 rounded-md text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
-                      <TrashIcon class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="px-6 py-4 border-t border-border">
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-text-secondary">
-                Showing {{ (gwPage - 1) * gwPerPage + 1 }} to {{ Math.min(gwPage * gwPerPage, sortedGwBackups.length) }} of {{ sortedGwBackups.length }} item(s)
+      <!-- Table -->
+      <table v-else class="atbl">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Size</th>
+            <th>Storage</th>
+            <th>Created</th>
+            <th style="text-align:right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="backup in paginatedGwBackups" :key="backup.name">
+            <td>
+              <span class="bkname">
+                <span class="fi">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+                </span>
+                {{ backup.name }}
               </span>
-            </div>
-          </div>
+            </td>
+            <td class="dbsize">{{ backup.size_human }}</td>
+            <td>
+              <span class="stcol">
+                <span v-if="backup.location === 'remote'" class="remote">Remote</span>
+                <span v-else class="on-agent">On-Agent</span>
+              </span>
+            </td>
+            <td class="range">{{ formatDate(backup.created_at) }}</td>
+            <td>
+              <div class="dbact">
+                <AppTooltip text="Download">
+                  <button @click="downloadGatewayBackup(backup.name)" :disabled="downloadingFiles[backup.name]" title="Download">
+                    <div v-if="downloadingFiles[backup.name]" class="op-spin" style="width:13px;height:13px;border-width:2px"></div>
+                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Delete this backup">
+                  <button @click="confirmGatewayDelete(backup.name)" title="Delete" style="color:var(--danger-fg)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>
+                  </button>
+                </AppTooltip>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div v-if="sortedGwBackups.length" class="pager">
+        <span>Showing {{ (gwPage - 1) * gwPerPage + 1 }} to {{ Math.min(gwPage * gwPerPage, sortedGwBackups.length) }} of {{ sortedGwBackups.length }} item(s)</span>
+        <div v-if="gwTotalPages > 1" class="pg">
+          <span v-for="p in gwTotalPages" :key="p" class="pb" :class="{ on: p === gwPage }" @click="gwPage = p">{{ p }}</span>
         </div>
       </div>
     </div>
 
-    <!-- ===== AGENT CONFIG BACKUPS SECTION ===== -->
-    <div class="mt-10 pt-8 border-t border-border">
-      <div class="flex items-center justify-between mb-6">
+    <!-- ===== AGENT CONFIG BACKUPS TABLE ===== -->
+    <div class="pnl" style="margin:0">
+      <div class="pnl-h">
         <div>
-          <h3 class="text-lg font-semibold text-text">Agent Config Backups</h3>
-          <p class="text-sm text-text-secondary mt-1">
-            Back up VPN and system configuration files from the agent server
-          </p>
+          <h3>Agent Config Backups</h3>
+          <div class="sub">WireGuard, IPSec/StrongSwan, OpenVPN, iptables, sysctl, DNS &amp; runtime state</div>
         </div>
-        <div class="flex items-center space-x-3">
-          <button
-            @click="refreshAgentBackups"
-            :disabled="agentLoading"
-            class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
-          >
-            <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', agentLoading && 'animate-spin']" />
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-ghost btn-sm" @click="refreshAgentBackups" :disabled="agentLoading">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-1px;margin-right:4px" :class="{ 'animate-spin': agentLoading }"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5"/></svg>
             Refresh
           </button>
-          <button
-            @click="createAgentBackup"
-            :disabled="creatingAgentBackup"
-            class="inline-flex items-center px-4 py-1.5 bg-success-600 border border-success-600 rounded-lg text-xs font-medium text-white hover:bg-success-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <ServerStackIcon v-if="!creatingAgentBackup" class="h-3.5 w-3.5 mr-1.5" />
-            <div v-else class="h-3.5 w-3.5 mr-1.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+          <button class="btn btn-primary btn-sm" @click="createAgentBackup" :disabled="creatingAgentBackup">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:3px"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg>
             {{ creatingAgentBackup ? 'Creating...' : 'Create Agent Backup' }}
           </button>
         </div>
       </div>
 
-      <!-- Agent Running Operation Banner -->
-      <div
-        v-if="agentRunningOperation"
-        class="mb-6 p-4 rounded-lg border"
-        :class="agentRunningOperation.status === 'running'
-          ? 'bg-info-50 dark:bg-info-900/20 border-info-200 dark:border-info-800'
-          : agentRunningOperation.status === 'completed'
-            ? 'bg-success-50 dark:bg-success-900/20 border-success-200 dark:border-success-800'
-            : 'bg-error-50 dark:bg-error-900/20 border-error-200 dark:border-error-800'"
-      >
-        <div class="flex items-center space-x-3">
-          <div v-if="agentRunningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-info-600 border-t-transparent" />
-          <CheckCircleIcon v-else-if="agentRunningOperation.status === 'completed'" class="h-5 w-5 text-success-600" />
-          <ExclamationCircleIcon v-else class="h-5 w-5 text-error-600" />
-          <div class="flex-1">
-            <p class="text-sm font-medium" :class="agentRunningOperation.status === 'running' ? 'text-info-800 dark:text-info-200' : agentRunningOperation.status === 'completed' ? 'text-success-800 dark:text-success-200' : 'text-error-800 dark:text-error-200'">
-              {{ getOperationLabel(agentRunningOperation.operation) }}
-              <span v-if="agentRunningOperation.status === 'running'">...</span>
-            </p>
-            <p v-if="agentRunningOperation.message" class="text-xs text-text-secondary mt-0.5">{{ agentRunningOperation.message }}</p>
-            <p v-if="agentRunningOperation.error" class="text-xs text-error-600 mt-0.5">{{ agentRunningOperation.error }}</p>
-          </div>
-          <button
-            v-if="agentRunningOperation.status !== 'running'"
-            @click="dismissAgentOperation"
-            class="text-text-tertiary hover:text-text-secondary transition-colors"
-          >
-            <XMarkIcon class="h-4 w-4" />
-          </button>
-        </div>
+      <!-- Agent operation banner -->
+      <div v-if="agentRunningOperation" class="op-banner" :class="agentRunningOperation.status" style="margin:0 22px 14px">
+        <div v-if="agentRunningOperation.status === 'running'" class="op-spin"></div>
+        <svg v-else-if="agentRunningOperation.status === 'completed'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--ok-fg)"><path d="M5 12l5 5L20 7"/></svg>
+        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--danger-fg)"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+        <span>{{ getOperationLabel(agentRunningOperation.operation) }}<template v-if="agentRunningOperation.status === 'running'">...</template></span>
+        <span v-if="agentRunningOperation.message" style="color:var(--fg-4);margin-left:6px">{{ agentRunningOperation.message }}</span>
+        <span v-if="agentRunningOperation.error" style="color:var(--danger-fg);margin-left:6px">{{ agentRunningOperation.error }}</span>
+        <button v-if="agentRunningOperation.status !== 'running'" @click="dismissAgentOperation" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--fg-4)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
-      <!-- Agent Backup Info Banner -->
-      <div class="mb-6 p-3 bg-info-50 dark:bg-info-900/10 rounded-lg border border-info-200 dark:border-info-800">
-        <p class="text-xs text-info-700 dark:text-info-300">
-          Agent backups include: WireGuard, IPSec/StrongSwan, OpenVPN configs, iptables rules, sysctl settings, DNS configs, and runtime state.
-        </p>
+      <!-- Loading -->
+      <div v-if="agentLoading && !agentBackups.length" style="display:flex;align-items:center;justify-content:center;padding:40px">
+        <div class="op-spin" style="width:28px;height:28px;border-width:3px"></div>
       </div>
 
-      <!-- Agent Loading State -->
-      <div v-if="agentLoading && !agentBackups.length" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-success-600"></div>
+      <!-- Empty -->
+      <div v-else-if="!agentLoading && !agentBackups.length" style="text-align:center;padding:40px 22px;color:var(--fg-4)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px;margin:0 auto 10px;display:block"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg>
+        <p style="font-size:14px;font-weight:600;margin-bottom:4px">No agent config backups</p>
+        <p style="font-size:12.5px">Create your first agent backup to protect VPN configurations</p>
       </div>
 
-      <!-- Agent Empty State -->
-      <div v-else-if="!agentBackups.length" class="text-center py-12 bg-surface rounded-lg border border-border">
-        <ServerStackIcon class="h-12 w-12 mx-auto text-text-tertiary mb-3" />
-        <p class="text-sm text-text-secondary">No agent config backups found</p>
-        <p class="text-xs text-text-tertiary mt-1">Create your first agent backup to protect VPN configurations</p>
-      </div>
-
-      <!-- Agent Backups Table Card -->
-      <div v-else class="bg-surface rounded-xl shadow-sm border border-border">
-        <div class="px-6 py-4 border-b border-border flex items-center justify-between">
-          <div>
-            <h3 class="text-base font-semibold text-text">Backups</h3>
-            <p class="text-xs text-text-secondary">{{ agentBackups.length }} backup(s)</p>
-          </div>
-          <div v-if="agentBackups.length > agPerPage" class="flex items-center gap-2 text-sm text-text-secondary">
-            <span>{{ (agPage - 1) * agPerPage + 1 }}-{{ Math.min(agPage * agPerPage, sortedAgBackups.length) }} of {{ sortedAgBackups.length }}</span>
-            <button @click="agPage--" :disabled="agPage <= 1" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronLeftIcon class="h-4 w-4" /></button>
-            <button @click="agPage++" :disabled="agPage >= agTotalPages" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronRightIcon class="h-4 w-4" /></button>
-          </div>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
-              <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('ag', 'name')" class="group inline-flex items-center">
-                    Name
-                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="agSort.col === 'name' && agSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="agSort.col === 'name' && agSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('ag', 'agent_id')" class="group inline-flex items-center">
-                    Agent
-                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="agSort.col === 'agent_id' && agSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="agSort.col === 'agent_id' && agSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('ag', 'size')" class="group inline-flex items-center">
-                    Size
-                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="agSort.col === 'size' && agSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="agSort.col === 'size' && agSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Storage</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('ag', 'created_at')" class="group inline-flex items-center">
-                    Created
-                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="agSort.col === 'created_at' && agSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="agSort.col === 'created_at' && agSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-border">
-              <tr v-for="backup in paginatedAgBackups" :key="backup.name" class="hover:bg-surface-hover transition-colors">
-                <td class="px-6 py-4">
-                  <div class="flex items-center space-x-2">
-                    <ServerStackIcon class="h-4 w-4 text-success-500 flex-shrink-0" />
-                    <span class="text-sm font-medium text-text truncate max-w-xs" :title="backup.name">{{ backup.name }}</span>
-                  </div>
-                </td>
-                <td class="px-6 py-4">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800">
-                    {{ backup.agent_id || 'unknown' }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ backup.size_human }}</td>
-                <td class="px-6 py-4">
-                  <div class="flex flex-col gap-1">
-                    <span class="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-xs font-medium bg-info-50 dark:bg-info-900/20 text-info-700 dark:text-info-300 border border-info-200 dark:border-info-800">
-                      On Agent
-                    </span>
-                    <span v-if="remoteAgentBackups[backup.name]" class="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-xs font-medium bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800">
-                      Remote
-                    </span>
-                  </div>
-                </td>
-                <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ formatDate(backup.created_at) }}</td>
-                <td class="px-6 py-4 text-right">
-                  <div class="flex items-center justify-end space-x-1">
-                    <AppTooltip text="Download from agent">
-                    <button @click="downloadAgentBackup(backup.name, backup.agent_id)" :disabled="downloadingFiles[backup.name]"
-                      class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-hover transition-colors disabled:opacity-50">
-                      <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-success-600 border-t-transparent" />
-                      <ArrowDownTrayIcon v-else class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
-                    <AppTooltip text="Restore config on agent">
-                    <button @click="confirmAgentRestore(backup.name, backup.agent_id)"
-                      class="p-1.5 rounded-md text-warning-600 hover:text-warning-700 hover:bg-warning-50 dark:hover:bg-warning-900/20 transition-colors">
-                      <ArrowUturnLeftIcon class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
-                    <AppTooltip text="Delete from agent">
-                    <button @click="confirmAgentDelete(backup.name, backup.agent_id)"
-                      class="p-1.5 rounded-md text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
-                      <TrashIcon class="h-4 w-4" />
-                    </button>
-                    </AppTooltip>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="px-6 py-4 border-t border-border">
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-text-secondary">
-                Showing {{ (agPage - 1) * agPerPage + 1 }} to {{ Math.min(agPage * agPerPage, sortedAgBackups.length) }} of {{ sortedAgBackups.length }} item(s)
+      <!-- Table -->
+      <table v-else class="atbl">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Agent</th>
+            <th>Size</th>
+            <th>Storage</th>
+            <th>Created</th>
+            <th style="text-align:right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="backup in paginatedAgBackups" :key="backup.name">
+            <td>
+              <span class="bkname">
+                <span class="fi">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg>
+                </span>
+                {{ backup.name }}
               </span>
-            </div>
-          </div>
+            </td>
+            <td>
+              <span class="agtag">{{ backup.agent_id || 'unknown' }}</span>
+            </td>
+            <td class="dbsize">{{ backup.size_human }}</td>
+            <td>
+              <span class="stcol">
+                <span class="on-agent">On Agent</span>
+                <span v-if="remoteAgentBackups[backup.name]" class="remote">Remote</span>
+              </span>
+            </td>
+            <td class="range">{{ formatDate(backup.created_at) }}</td>
+            <td>
+              <div class="dbact">
+                <AppTooltip text="Download from agent">
+                  <button @click="downloadAgentBackup(backup.name, backup.agent_id)" :disabled="downloadingFiles[backup.name]" title="Download">
+                    <div v-if="downloadingFiles[backup.name]" class="op-spin" style="width:13px;height:13px;border-width:2px"></div>
+                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Restore config on agent">
+                  <button @click="confirmAgentRestore(backup.name, backup.agent_id)" title="Restore">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5"/></svg>
+                  </button>
+                </AppTooltip>
+                <AppTooltip text="Delete from agent">
+                  <button @click="confirmAgentDelete(backup.name, backup.agent_id)" title="Delete" style="color:var(--danger-fg)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>
+                  </button>
+                </AppTooltip>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div v-if="sortedAgBackups.length" class="pager">
+        <span>Showing {{ (agPage - 1) * agPerPage + 1 }} to {{ Math.min(agPage * agPerPage, sortedAgBackups.length) }} of {{ sortedAgBackups.length }} item(s)</span>
+        <div v-if="agTotalPages > 1" class="pg">
+          <span v-for="p in agTotalPages" :key="p" class="pb" :class="{ on: p === agPage }" @click="agPage = p">{{ p }}</span>
         </div>
       </div>
     </div>
 
-    <!-- Confirmation Modal -->
-    <div
-      v-if="confirmModal.show"
-      class="fixed inset-0 bg-overlay flex items-center justify-center z-50"
-      @click.self="confirmModal.show = false"
-    >
-      <div class="bg-surface rounded-lg shadow-xl max-w-md w-full mx-4 p-6">
-        <h3 class="text-lg font-semibold text-text mb-2">{{ confirmModal.title }}</h3>
-        <p class="text-sm text-text-secondary mb-6">{{ confirmModal.message }}</p>
-        <div class="flex justify-end space-x-3">
-          <button
-            @click="confirmModal.show = false"
-            class="px-4 py-2 bg-surface border border-border rounded-lg text-sm font-medium text-text-secondary hover:bg-surface-tertiary transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            @click="confirmModal.action(); confirmModal.show = false"
-            :class="confirmModal.destructive
-              ? 'px-4 py-2 bg-error-600 border border-error-600 rounded-lg text-sm font-medium text-white hover:bg-error-700 transition-colors'
-              : 'px-4 py-2 bg-warning-600 border border-warning-600 rounded-lg text-sm font-medium text-white hover:bg-warning-700 transition-colors'"
-          >
-            {{ confirmModal.confirmText }}
-          </button>
+    <!-- ===== CONFIRMATION MODAL (new console design system) ===== -->
+    <TransitionRoot :show="confirmModal.show" as="template">
+      <Dialog as="div" class="relative z-50" @close="confirmModal.show = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-200" enter-from="opacity-0" enter-to="opacity-100"
+          leave="ease-in duration-150" leave-from="opacity-100" leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/60" />
+        </TransitionChild>
+        <div class="fixed inset-0 overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-200" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100"
+              leave="ease-in duration-150" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95"
+            >
+              <DialogPanel class="w-full max-w-lg rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden">
+                <div class="px-6 pt-5 pb-4 border-b border-border">
+                  <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px">
+                    <template v-if="confirmModal.destructive">[ DELETE BACKUP ]</template>
+                    <template v-else-if="confirmModal.title && confirmModal.title.toLowerCase().includes('restore')">[ RESTORE ]</template>
+                    <template v-else>[ CONFIRM ]</template>
+                  </div>
+                  <DialogTitle class="text-[17px] font-semibold text-text">{{ confirmModal.title }}</DialogTitle>
+                </div>
+                <div class="px-6 py-5">
+                  <p class="text-[13px] text-text-secondary">{{ confirmModal.message }}</p>
+                </div>
+                <div class="px-6 py-4 border-t border-border flex justify-end gap-2">
+                  <button class="btn btn-ghost btn-sm" @click="confirmModal.show = false">Cancel</button>
+                  <button
+                    :class="confirmModal.destructive ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'"
+                    @click="confirmModal.action(); confirmModal.show = false"
+                  >{{ confirmModal.confirmText }}</button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
+
   </div>
 </template>
 
@@ -920,7 +778,7 @@ import {
   ChevronUpDownIcon,
   CloudArrowUpIcon,
 } from '@heroicons/vue/24/outline'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, Dialog, DialogPanel, DialogTitle, TransitionChild } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -1069,6 +927,7 @@ const mount = reactive({
   username: '', password: '', ssh_key: '',
   mount_point: '/mnt/privycs-backup', options: '',
   status: null, last_error: null, free_space: null,
+  total_space: null, used_space: null, used_percent: 0,
   has_password: false, has_ssh_key: false, mounted: false,
 })
 
@@ -1081,6 +940,10 @@ const backupDestination = ref('remote') // 'local' or 'remote'
 const showMountPassword = ref(false)
 const mountMessage = ref('')
 const mountMessageSuccess = ref(false)
+
+// Collapsible config panels (collapsed by default)
+const showAutoBackups = ref(false)
+const showRemoteStorage = ref(false)
 
 const mountTypeLabel = computed(() =>
   mountTypes.find(t => t.value === mount.type)?.label || 'Select Protocol'
@@ -1100,6 +963,9 @@ async function loadMount() {
       mount.status = data.config.status || null
       mount.last_error = data.config.last_error || null
       mount.free_space = data.config.free_space || null
+      mount.total_space = data.config.total_space || null
+      mount.used_space = data.config.used_space || null
+      mount.used_percent = data.config.used_percent || 0
       mount.has_password = data.config.has_password || false
       mount.has_ssh_key = data.config.has_ssh_key || false
       mount.mounted = data.config.mounted || false
@@ -1792,3 +1658,257 @@ onUnmounted(() => {
   stopPolling()
 })
 </script>
+
+<style scoped>
+.dx-live{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;color:var(--ok-fg);border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.1);border-radius:9999px;padding:7px 13px}
+.dx-live .pdot{width:7px;height:7px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 8px var(--ok-fg);animation:pulse 2.4s infinite}
+
+/* KPI cards */
+.dx-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:22px}
+.dx-kpi{position:relative;border:1px solid var(--line);border-radius:18px;background:radial-gradient(120% 140% at 100% 0%,rgba(0,205,171,.06),transparent 55%),var(--card);padding:20px 20px 22px;overflow:hidden;transition:.3s}
+.dx-kpi:hover{border-color:var(--line-teal);transform:translateY(-2px)}
+.dx-kpi .top{display:flex;align-items:flex-start;justify-content:space-between}
+.dx-kpi .l{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);line-height:1.4;max-width:9em}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk svg{width:18px;height:18px}
+.dx-kpi .v{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px}
+.dx-kpi .v small{font-size:16px;color:var(--fg-4);font-weight:500}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
+.dx-kpi .accent{position:absolute;left:0;right:0;bottom:0;height:3px}
+
+/* panels */
+.pnl{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden;margin-bottom:18px}
+.pnl-h{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.pnl-h h3{font-size:16px;font-weight:700;letter-spacing:-.01em;margin:0}
+.pnl-h .sub{font-size:12.5px;color:var(--fg-3);margin-top:3px}
+.pnl-b{padding:22px}
+.pnl-b.tight{padding:6px 0}
+
+/* tier grid */
+.tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.tier{border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:18px}
+.tier .th{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.tier .tn{font-family:var(--mono);font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--teal)}
+.tier .hp{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--ok-fg)}
+.tier .hp .pdot{width:6px;height:6px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 6px var(--ok-fg)}
+.tier .flow{font-size:15px;font-weight:600;margin:6px 0 12px}
+.tier .meta{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--fg-4);margin-bottom:14px}
+.tier .meta b{color:var(--fg-2);font-weight:500}
+.tier .cl{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--fg-3);margin-bottom:6px}
+.tier .cl b{font-family:var(--mono);font-weight:600;color:var(--fg)}
+.tier .bar{height:6px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}
+.tier .bar i{display:block;height:100%;border-radius:4px}
+
+/* tables */
+.atbl{width:100%;border-collapse:collapse;font-size:13px}
+.atbl thead th{text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4);font-weight:500;padding:12px 22px;border-bottom:1px solid var(--line)}
+.atbl tbody td{padding:14px 22px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
+.atbl tbody tr:last-child td{border-bottom:0}
+.atbl tbody tr:hover td{background:rgba(255,255,255,.02)}
+.tname{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--fg)}
+.tsub{font-family:var(--mono);font-size:10.5px;color:var(--fg-4);margin-top:3px}
+.cbar{display:flex;align-items:center;gap:11px;min-width:200px}
+.cbar .track{flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden;max-width:200px}
+.cbar .track i{display:block;height:100%;border-radius:4px}
+.cbar .pct{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--fg);width:48px}
+.range{font-family:var(--mono);font-size:11.5px;color:var(--fg-3)}
+.gp{display:inline-flex;align-items:center;font-family:var(--mono);font-size:11px;font-weight:600;padding:4px 10px;border-radius:8px}
+.gp.ok{color:var(--ok-fg);background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.25)}
+.gp.warn{color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3)}
+.vgaps{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--teal);cursor:pointer}
+.vgaps:hover{text-decoration:underline}
+.pager{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11.5px;color:var(--fg-4)}
+.pager .pg{display:flex;align-items:center;gap:6px}
+.pager .pb{width:30px;height:30px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.pager .pb:hover{border-color:var(--line-teal);color:var(--teal)}.pager .pb svg{width:14px;height:14px}
+.pager .pb.on{background:rgba(0,205,171,.1);color:var(--teal);border-color:var(--line-teal)}
+
+/* DB quick actions */
+.qa2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qab{display:flex;align-items:center;gap:11px;font-family:var(--sans);font-size:14px;font-weight:600;border:1px solid var(--line-2);border-radius:13px;padding:15px 18px;cursor:pointer;transition:.18s;background:var(--surface-2);color:var(--fg)}
+.qab:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
+.qab svg{width:18px;height:18px;color:var(--teal)}
+.qab.prime{grid-column:1/-1;background:var(--teal);color:#04231d;border-color:var(--teal);justify-content:center}
+.qab.prime svg{color:#04231d}.qab.prime:hover{background:var(--teal-2)}
+/* kv grid */
+.kvg{display:grid;grid-template-columns:1fr 1fr;gap:18px 26px}
+.kvi .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-4);margin-bottom:5px}
+.kvi .vv{font-size:15px;font-weight:600;color:var(--fg)}
+.kvi .vv.mono{font-family:var(--mono);font-size:14px}
+.note{font-size:12.5px;line-height:1.6;color:var(--fg-3);margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.note b{color:var(--fg-2);font-weight:600}
+.av-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 26px}
+
+/* DB table stats */
+.dbsize{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--fg)}
+.dbidx{font-family:var(--mono);font-size:10.5px;color:var(--fg-4);margin-top:3px}
+.bloatcell{min-width:120px}
+.bloatcell .bt{height:6px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden;margin-bottom:5px}
+.bloatcell .bt i{display:block;height:100%;border-radius:4px}
+.bloatcell .bp{font-family:var(--mono);font-size:11.5px;font-weight:600}
+.dbact{display:flex;gap:4px;justify-content:flex-end}
+.dbact button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.dbact button:hover{border-color:var(--line-teal);color:var(--teal)}.dbact button svg{width:14px;height:14px}
+
+/* backups */
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.bk-head{display:flex;align-items:center;gap:14px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.bk-head .bi{width:40px;height:40px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.bk-head .bi svg{width:21px;height:21px}
+.bk-head .bt b{font-size:16px;font-weight:700}
+.bk-head .bt .bs{font-size:12.5px;color:var(--fg-3);margin-top:2px}
+.bk-head .tg{margin-left:auto}
+.bk-chev{width:18px;height:18px;color:var(--fg-3);flex:none;margin-left:2px;transition:transform .2s}
+.bk-chev.open{transform:rotate(180deg)}
+.tg{width:46px;height:26px;border-radius:9999px;background:var(--surface-3);position:relative;cursor:pointer;transition:.2s;border:1px solid var(--line);flex:none}
+.tg.on{background:var(--teal);border-color:var(--teal)}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.tg.on::after{left:22px}
+.fl{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
+.fl .opt{color:var(--fg-4);font-weight:400}
+.inp,.sel{width:100%;box-sizing:border-box;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;outline:none;transition:.2s}
+.inp.mono{font-family:var(--mono);font-size:13px}
+.inp:focus,.sel:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.retrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0}
+.retrow span{font-size:13.5px;color:var(--fg-2)}
+.chiptg{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--fg-2);font-weight:500}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.mounted{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:12px;color:var(--ok-fg);background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.25);border-radius:10px;padding:11px 14px;margin-top:16px}
+.mounted .pdot{width:7px;height:7px;border-radius:50%;background:var(--ok-fg)}
+.stcol{display:flex;flex-direction:column;gap:3px}
+.stcol .on-agent,.stcol .remote{font-family:var(--mono);font-size:10px;font-weight:600;padding:2px 8px;border-radius:6px;display:inline-block;width:fit-content}
+.stcol .on-agent{color:#7fd0ff;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.28)}
+.stcol .remote{color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal)}
+.bkname{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12.5px;color:var(--fg)}
+.bkname .fi{width:26px;height:26px;border-radius:7px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.bkname .fi svg{width:14px;height:14px}
+.agtag{font-family:var(--mono);font-size:11px;color:var(--teal);background:rgba(0,205,171,.08);border:1px solid var(--line-teal);border-radius:7px;padding:4px 9px}
+
+@media(max-width:1100px){.dx-kpis{grid-template-columns:1fr 1fr}.tiers{grid-template-columns:1fr 1fr}.av-grid{grid-template-columns:1fr 1fr}.row2,.kvg,.qa2{grid-template-columns:1fr}}
+
+/* DB operations rows */
+.ops{display:flex;flex-direction:column}
+.oprow{display:flex;align-items:center;gap:14px;padding:15px 22px;border-bottom:1px solid var(--line);transition:.18s}
+.oprow:last-child{border-bottom:0}
+.oprow:hover{background:rgba(255,255,255,.02)}
+.oprow.rec{background:rgba(0,205,171,.04)}
+.oprow .oi{width:38px;height:38px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.oprow .oi svg{width:19px;height:19px}
+.oprow .om{flex:1;min-width:0}
+.oprow .om b{font-size:14px;font-weight:600;display:flex;align-items:center;gap:9px}
+.oprow .om b .rectag{font-family:var(--mono);font-size:9.5px;font-weight:600;color:var(--teal);background:rgba(0,205,171,.12);border:1px solid var(--line-teal);border-radius:6px;padding:2px 7px}
+.oprow .om span{font-size:12px;color:var(--fg-3);display:block;margin-top:3px}
+.oprow .or{flex:none}
+.oprow .or button{font-family:var(--sans);font-size:12.5px;font-weight:600;border-radius:9px;padding:8px 16px;cursor:pointer;transition:.18s;border:1px solid var(--line-2);background:transparent;color:var(--fg)}
+.oprow .or button:hover{border-color:var(--line-teal);color:var(--teal)}
+.oprow.rec .or button{background:var(--teal);color:#04231d;border-color:var(--teal)}
+.oprow.rec .or button:hover{background:var(--teal-2)}
+/* storage health donut */
+.health-wrap{display:flex;flex-direction:column;align-items:center;text-align:center}
+.donut2{width:158px;height:158px;border-radius:50%;position:relative;margin:4px auto 6px;background:conic-gradient(var(--teal) 0% 89.2%, var(--warn-fg) 89.2% 100%)}
+.donut2::after{content:"";position:absolute;inset:19px;border-radius:50%;background:var(--card)}
+.donut2 .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1}
+.donut2 .c .n{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.donut2 .c .t{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4);margin-top:4px}
+.hleg{display:flex;gap:18px;justify-content:center;margin-top:6px}
+.hleg .hi{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--fg-2)}
+.hleg .hi .sw{width:9px;height:9px;border-radius:3px}
+.hleg .hi b{font-family:var(--mono);font-weight:600;color:var(--fg)}
+.eng{display:flex;flex-direction:column;gap:0;margin-top:18px;padding-top:16px;border-top:1px solid var(--line);width:100%}
+.eng .er{display:flex;align-items:center;justify-content:space-between;padding:9px 0;font-size:13px}
+.eng .er .k{color:var(--fg-3)}
+.eng .er .v{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg);display:inline-flex;align-items:center;gap:7px}
+.eng .er .v .ok{width:7px;height:7px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 6px var(--ok-fg)}
+details.avbox{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden;margin-bottom:18px}
+details.avbox summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 22px;cursor:pointer;list-style:none;font-size:16px;font-weight:700}
+details.avbox summary::-webkit-details-marker{display:none}
+details.avbox summary .chev{width:18px;height:18px;color:var(--fg-3);transition:transform .2s;margin-left:auto}
+details.avbox[open] summary .chev{transform:rotate(180deg)}
+details.avbox summary .gp{margin-left:0}
+details.avbox .avb{padding:0 22px 22px;border-top:1px solid var(--line)}
+.dratio{min-width:140px}
+.dratio .dr-top{display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:11px;margin-bottom:5px}
+.dratio .dr-top .live{color:var(--fg-2)}
+.dratio .track{height:6px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden;display:flex}
+.dratio .track .lv{background:var(--teal)}
+.attn-pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;font-weight:600;color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);border-radius:7px;padding:3px 9px}
+
+/* backup targets */
+.sched{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);margin-bottom:18px}
+.sched .si{width:38px;height:38px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.sched .si svg{width:20px;height:20px}
+.sched .sl{font-size:13px;color:var(--fg-3)}
+.sched .sl b{display:block;font-size:15px;font-weight:600;color:var(--fg);margin-bottom:2px}
+.sched .time{display:flex;align-items:center;gap:7px;margin-left:auto}
+.sched .time input{width:62px;text-align:center}
+.sched .time .cl{color:var(--fg-4);font-weight:600}
+.targets{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tgt{display:flex;align-items:center;gap:14px;padding:15px 18px;border-bottom:1px solid var(--line)}
+.tgt:last-child{border-bottom:0}
+.tgt .ti{width:36px;height:36px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.tgt .ti svg{width:18px;height:18px}
+.tgt .tm{flex:1;min-width:0}
+.tgt .tm b{font-size:14px;font-weight:600;display:block}
+.tgt .tm span{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.tgt .tret{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--fg-3)}
+.tgt .tret select{width:104px;padding:8px 10px;font-size:13px}
+.tgt .tlast{font-family:var(--mono);font-size:11px;color:var(--ok-fg);display:inline-flex;align-items:center;gap:6px;width:130px;justify-content:flex-end}
+.tgt .tlast .pdot{width:6px;height:6px;border-radius:50%;background:var(--ok-fg)}
+.tgt.off{opacity:.5}
+
+/* remote storage status */
+.rstat{display:flex;align-items:center;gap:16px;border:1px solid rgba(34,197,94,.28);background:rgba(34,197,94,.07);border-radius:14px;padding:16px 18px;margin-bottom:20px}
+.rstat .ri2{width:40px;height:40px;border-radius:11px;background:rgba(34,197,94,.14);color:var(--ok-fg);display:flex;align-items:center;justify-content:center;flex:none}
+.rstat .ri2 svg{width:21px;height:21px}
+.rstat .rm{flex:1;min-width:0}
+.rstat .rm b{font-size:14px;font-weight:600;display:flex;align-items:center;gap:9px}
+.rstat .rm b .pdot{width:7px;height:7px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 7px var(--ok-fg)}
+.rstat .rm .rp{font-family:var(--mono);font-size:11px;color:var(--fg-3);margin-top:3px}
+.rstat .rfree{text-align:right;flex:none;min-width:150px}
+.rstat .rfree .fb{height:6px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin-bottom:6px}
+.rstat .rfree .fb i{display:block;height:100%;border-radius:4px;background:var(--ok-fg)}
+.rstat .rfree .ft{font-family:var(--mono);font-size:11px;color:var(--fg-3)}
+.rstat .rfree .ft b{color:var(--fg);font-weight:600}
+.fgrid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.fgrid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.destrow{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid var(--line);border-radius:13px;background:var(--surface-2);padding:14px 18px;margin-top:18px}
+.destrow .dm b{font-size:14px;font-weight:600;display:block}
+.destrow .dm span{font-size:12px;color:var(--fg-3)}
+.destrow select{width:130px}
+/* remote storage v2 */
+.rhero{display:flex;align-items:center;gap:22px;border:1px solid var(--line-teal);border-radius:16px;background:radial-gradient(120% 160% at 100% 0%,rgba(0,205,171,.08),transparent 55%),var(--surface-2);padding:20px 22px;margin-bottom:24px}
+.rhero .rg{width:96px;height:96px;border-radius:50%;flex:none;position:relative;background:conic-gradient(var(--teal) 0% 8%, rgba(255,255,255,.08) 8% 100%)}
+.rhero .rg::after{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--card)}
+.rhero .rg .rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1}
+.rhero .rg .rc .p{font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.rhero .rg .rc .t{font-family:var(--mono);font-size:8px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4);margin-top:2px}
+.rhero .rb2{flex:1;min-width:0}
+.rhero .rb2 .st{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
+.rhero .rb2 .st .pdot{width:8px;height:8px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 8px var(--ok-fg)}
+.rhero .rb2 .pb2{font-family:var(--mono);font-size:11.5px;color:var(--fg-3);margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rhero .rb2 .pb2 .ar{color:var(--fg-4)}
+.rhero .rb2 .meta3{display:flex;gap:22px;margin-top:14px;flex-wrap:wrap}
+.rhero .rb2 .meta3 .mi .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-4)}
+.rhero .rb2 .meta3 .mi .v{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--fg);margin-top:3px}
+.rhero .rb2 .meta3 .mi .v.teal{color:var(--teal)}
+.subh{display:flex;align-items:center;gap:11px;margin:6px 0 14px}
+.subh .sn{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal)}
+.subh .ln{flex:1;height:1px;background:var(--line)}
+.fsec{margin-bottom:22px}
+.fsec:last-of-type{margin-bottom:0}
+.btnbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.btnbar .spacer{flex:1}
+.btnbar .grp{display:flex;gap:8px}
+@media(max-width:760px){.fgrid3,.fgrid2{grid-template-columns:1fr}.tgt{flex-wrap:wrap}.tgt .tlast{width:auto}}
+
+/* inline operation status banner */
+.op-banner{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;font-family:var(--mono);font-size:12px;border:1px solid var(--line);background:var(--surface-2)}
+.op-banner.running{border-color:rgba(0,205,171,.3);background:rgba(0,205,171,.06)}
+.op-banner.completed{border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.07)}
+.op-banner.failed{border-color:rgba(238,66,61,.3);background:rgba(238,66,61,.06)}
+.op-spin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(0,205,171,.3);border-top-color:var(--teal);animation:spin .7s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* opt label */
+.opt{color:var(--fg-4);font-weight:400}
+</style>

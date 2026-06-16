@@ -1,89 +1,411 @@
 <template>
-  <div class="space-y-6">
-    <!-- Header with Create Button -->
-    <div class="if-tools">
-      <div class="if-search" style="flex:1;max-width:none">
-        <h3 class="text-base font-semibold" style="color:var(--fg);margin:0">Site-to-Site Links</h3>
-        <p class="text-sm" style="color:var(--fg-3);margin:2px 0 0">WireGuard tunnels between agents for inter-site routing</p>
-      </div>
-      <button @click="showWizard = true" class="btn btn-primary btn-sm">
-        <PlusIcon class="h-4 w-4" />
-        New Link
-      </button>
-    </div>
+  <div class="s2s-wrap">
 
-    <!-- Empty State -->
-    <div v-if="!loading && links.length === 0" class="panel">
-      <div class="empty">
-        <div class="ic"><LinkIcon /></div>
-        <h3>No site-to-site links</h3>
-        <p>Connect two agents with an encrypted tunnel in seconds.</p>
+    <!-- Header -->
+    <div class="phead" style="margin-bottom:20px">
+      <div>
+        <span class="k">[ VPN · SITE-TO-SITE ]</span>
+        <h1>Site-to-Site Mesh</h1>
+        <p class="sub">Inter-site WireGuard topology and routing overview.</p>
+      </div>
+      <div class="phact">
+        <span class="dx-live"><span class="pdot"></span> Live</span>
         <button @click="showWizard = true" class="btn btn-primary btn-sm">
-          <PlusIcon class="h-4 w-4" />
-          Create First Link
+          <PlusIcon class="h-4 w-4" style="display:inline;vertical-align:middle;margin-right:4px" />
+          New Link
         </button>
       </div>
     </div>
 
-    <!-- Links Cards -->
-    <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div v-for="link in links" :key="link.id" class="panel" style="margin:0">
-        <!-- Link Header -->
-        <div class="ph">
-          <span class="hl"><span class="gi"><LinkIcon /></span> {{ link.link_name }}</span>
-          <div class="flex items-center" style="gap:8px">
-            <span :class="[
-              'pill',
-              link.status === 'connected' ? 'on' :
-              link.status === 'deploying' ? 'warn' :
-              link.status === 'error' ? 'err' : 'off'
-            ]">
-              <span class="pdot"></span>
-              <span>{{ link.status }}</span>
+    <!-- KPIs -->
+    <div class="s2s-kpis">
+      <!-- Active Links -->
+      <div class="s2s-kpi">
+        <div class="top">
+          <span class="l">Active Links</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M9 7H6a3 3 0 0 0 0 6h3M15 7h3a3 3 0 0 1 0 6h-3M8 10h8"/>
+            </svg>
+          </span>
+        </div>
+        <div class="v teal">
+          {{ kpis.activeLinks }}<small style="font-size:15px;color:var(--fg-4);font-weight:500">/{{ kpis.totalLinks }}</small>
+        </div>
+        <div class="acc"></div>
+      </div>
+
+      <!-- Connected Sites -->
+      <div class="s2s-kpi">
+        <div class="top">
+          <span class="l">Connected Sites</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/>
+              <circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/>
+            </svg>
+          </span>
+        </div>
+        <div class="v">{{ kpis.connectedSites }}</div>
+        <div class="acc"></div>
+      </div>
+
+      <!-- Avg Latency (WireGuard peer RTT) -->
+      <div class="s2s-kpi">
+        <div class="top">
+          <span class="l">Avg Latency</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
+            </svg>
+          </span>
+        </div>
+        <div class="v">{{ kpis.avgLatency != null ? kpis.avgLatency : '—' }}<small v-if="kpis.avgLatency != null" style="font-size:14px;color:var(--fg-4);font-weight:500"> ms</small></div>
+        <div class="acc"></div>
+      </div>
+
+      <!-- Transferred (WireGuard interface stats) -->
+      <div class="s2s-kpi">
+        <div class="top">
+          <span class="l">Transferred</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M7 7h11l-3-3M17 17H6l3 3"/>
+            </svg>
+          </span>
+        </div>
+        <div class="v">{{ fmtBytes(kpis.rxTotal + kpis.txTotal) }}</div>
+        <div class="acc"></div>
+      </div>
+    </div>
+
+    <!-- Topology + Health grid -->
+    <div class="t2">
+      <!-- LEFT: Network Topology -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <div class="hl">
+            <span class="hi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/>
+                <circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/>
+              </svg>
             </span>
-            <AppTooltip text="Edit link">
-              <button @click="openEdit(link)" class="btn btn-ghost btn-sm" style="padding:6px">
-                <PencilIcon class="h-4 w-4" />
-              </button>
-            </AppTooltip>
-            <AppTooltip text="Delete link">
-              <button @click="confirmDelete(link)" class="btn btn-ghost btn-sm" style="padding:6px;color:var(--danger-fg)">
-                <TrashIcon class="h-4 w-4" />
-              </button>
-            </AppTooltip>
+            <h3>Network Topology</h3>
+          </div>
+          <span class="sub">{{ kpis.totalLinks }} tunnel{{ kpis.totalLinks !== 1 ? 's' : '' }} · {{ kpis.connectedSites }} site{{ kpis.connectedSites !== 1 ? 's' : '' }}</span>
+        </div>
+
+        <!-- Empty topology hint -->
+        <div v-if="links.length === 0" class="topo" style="display:flex;align-items:center;justify-content:center">
+          <div style="text-align:center;color:var(--fg-4);font-family:var(--mono);font-size:12px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" style="width:36px;height:36px;margin:0 auto 10px;display:block;opacity:.4">
+              <circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/>
+              <circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/>
+            </svg>
+            No links configured
           </div>
         </div>
 
-        <div class="pb">
-          <!-- Visual Diagram -->
-          <div class="flex items-center justify-between">
-            <div class="text-center flex-1">
-              <ServerIcon class="h-6 w-6 mx-auto mb-1" style="color:var(--fg-3)" />
-              <p class="text-xs font-semibold" style="color:var(--fg)">{{ link.site_a_hostname }}</p>
-              <p class="ip" style="font-size:11px">{{ link.site_a_subnet }}</p>
-              <span v-if="(link.server_side ?? 'a') === 'a'" class="rb server" style="margin-top:2px">Server</span>
-              <span v-else class="rb clients" style="margin-top:2px">Client</span>
+        <!-- Topology canvas -->
+        <div v-else class="topo" ref="topoEl">
+          <div class="grid"></div>
+          <!-- SVG lines + animated dots -->
+          <svg viewBox="0 0 600 420" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
+            <!-- pulsing hub ring -->
+            <circle :cx="topology.hub.svgX" :cy="topology.hub.svgY" r="70" fill="none" stroke="rgba(0,205,171,.2)" stroke-width="1">
+              <animate attributeName="r" values="55;82;55" dur="4s" repeatCount="indefinite"/>
+              <animate attributeName="opacity" values=".5;0;.5" dur="4s" repeatCount="indefinite"/>
+            </circle>
+            <!-- lines + animated dots per spoke -->
+            <template v-for="(spoke, i) in topology.spokes" :key="'line-' + spoke.agentId">
+              <line
+                :x1="topology.hub.svgX" :y1="topology.hub.svgY"
+                :x2="spoke.svgX" :y2="spoke.svgY"
+                stroke="rgba(0,205,171,.35)" stroke-width="1.6" stroke-dasharray="3 5"
+              />
+              <!-- hub→spoke dot -->
+              <circle r="3.5" fill="#16E0BE">
+                <animateMotion
+                  :dur="(2.2 + i * 0.5) + 's'"
+                  repeatCount="indefinite"
+                  :path="`M${topology.hub.svgX},${topology.hub.svgY} L${spoke.svgX},${spoke.svgY}`"
+                />
+              </circle>
+              <!-- spoke→hub dot -->
+              <circle r="3" fill="#00CDAB">
+                <animateMotion
+                  :dur="(2.6 + i * 0.4) + 's'"
+                  :begin="(0.5 + i * 0.3) + 's'"
+                  repeatCount="indefinite"
+                  :path="`M${spoke.svgX},${spoke.svgY} L${topology.hub.svgX},${topology.hub.svgY}`"
+                />
+              </circle>
+            </template>
+          </svg>
+
+          <!-- Hub node -->
+          <div
+            class="tnode hub"
+            :style="`left:${topology.hub.pctX}%;top:${topology.hub.pctY}%`"
+          >
+            <div class="nb">
+              <!-- server-rack SVG (mock line 164) -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <rect x="3" y="4" width="18" height="7" rx="1.6"/>
+                <rect x="3" y="14" width="18" height="6" rx="1.6"/>
+                <path d="M7 7.5h.01M7 17h.01"/>
+              </svg>
+              <span class="ol"></span>
             </div>
-            <div class="px-3">
-              <ArrowsRightLeftIcon class="h-5 w-5" style="color:var(--teal)" />
-            </div>
-            <div class="text-center flex-1">
-              <ServerIcon class="h-6 w-6 mx-auto mb-1" style="color:var(--fg-3)" />
-              <p class="text-xs font-semibold" style="color:var(--fg)">{{ link.site_b_hostname }}</p>
-              <p class="ip" style="font-size:11px">{{ link.site_b_subnet }}</p>
-              <span v-if="(link.server_side ?? 'a') === 'b'" class="rb server" style="margin-top:2px">Server</span>
-              <span v-else class="rb clients" style="margin-top:2px">Client</span>
-            </div>
+            <div class="nn">{{ topology.hub.name }}</div>
+            <div class="nl">{{ topology.hub.loc }}</div>
+            <span class="hubtag">GATEWAY HUB</span>
           </div>
 
-          <!-- Error -->
-          <div v-if="link.error_message" class="mt-3 p-2 rounded text-xs"
-            style="background:rgba(238,66,61,.1);color:var(--danger-fg)">
-            {{ link.error_message }}
+          <!-- Spoke nodes -->
+          <div
+            v-for="spoke in topology.spokes"
+            :key="'node-' + spoke.agentId"
+            class="tnode"
+            :style="`left:${spoke.pctX}%;top:${spoke.pctY}%`"
+          >
+            <div class="nb">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <rect x="3" y="4" width="18" height="7" rx="1.6"/>
+                <rect x="3" y="14" width="18" height="6" rx="1.6"/>
+                <path d="M7 7.5h.01M7 17h.01"/>
+              </svg>
+              <span class="ol"></span>
+            </div>
+            <div class="nn">{{ spoke.name }}</div>
+            <div class="nl">{{ spoke.loc }}</div>
+          </div>
+
+          <!-- Legend -->
+          <div class="topo-legend">
+            <span class="li"><span class="sw" style="background:var(--teal)"></span> active tunnel</span>
+            <span class="li"><span class="sw" style="background:var(--fg-4)"></span> idle</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Link Health -->
+      <div class="pnl">
+        <div class="pnl-h">
+          <div class="hl">
+            <span class="hi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6"/>
+              </svg>
+            </span>
+            <h3>Link Health</h3>
+          </div>
+        </div>
+        <div class="sum-list">
+          <!-- Tunnels up -->
+          <div class="sum-row">
+            <span class="si">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M5 12l5 5L20 7"/>
+              </svg>
+            </span>
+            <div class="sm">
+              <b>Tunnels up</b>
+              <span>handshake &lt; 2 min</span>
+            </div>
+            <div class="sv">
+              <b class="teal">{{ kpis.activeLinks }} / {{ kpis.totalLinks }}</b>
+              <span>{{ kpis.totalLinks > 0 ? Math.round((kpis.activeLinks / kpis.totalLinks) * 100) : 0 }}%</span>
+            </div>
+          </div>
+          <!-- Avg latency (WireGuard peer RTT) -->
+          <div class="sum-row">
+            <span class="si">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
+              </svg>
+            </span>
+            <div class="sm">
+              <b>Avg latency</b>
+              <span>round-trip</span>
+            </div>
+            <div class="sv">
+              <b>{{ fmtMs(kpis.avgLatency) }}</b>
+              <span>WG handshake</span>
+            </div>
+          </div>
+          <!-- Total transferred (WireGuard interface stats) -->
+          <div class="sum-row">
+            <span class="si">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M7 7h11l-3-3M17 17H6l3 3"/>
+              </svg>
+            </span>
+            <div class="sm">
+              <b>Total transferred</b>
+              <span>since last restart</span>
+            </div>
+            <div class="sv">
+              <b>{{ fmtBytes(kpis.rxTotal + kpis.txTotal) }}</b>
+              <span>↓{{ fmtBytes(kpis.rxTotal) }} ↑{{ fmtBytes(kpis.txTotal) }}</span>
+            </div>
+          </div>
+          <!-- Routed subnets -->
+          <div class="sum-row">
+            <span class="si">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M9 7H6a3 3 0 0 0 0 6h3M15 7h3a3 3 0 0 1 0 6h-3M8 10h8"/>
+              </svg>
+            </span>
+            <div class="sm">
+              <b>Routed subnets</b>
+              <span>across all links</span>
+            </div>
+            <div class="sv">
+              <b>{{ kpis.routedSubnets }}</b>
+              <span>{{ kpis.connectedSites }} site{{ kpis.connectedSites !== 1 ? 's' : '' }}</span>
+            </div>
           </div>
         </div>
       </div>
     </div>
+
+    <!-- Site-to-Site Links table -->
+    <div class="pnl" style="margin-bottom:0">
+      <div class="pnl-h">
+        <div class="hl">
+          <span class="hi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+              <path d="M9 7H6a3 3 0 0 0 0 6h3M15 7h3a3 3 0 0 1 0 6h-3M8 10h8"/>
+            </svg>
+          </span>
+          <h3>Site-to-Site Links</h3>
+        </div>
+      </div>
+
+      <!-- Empty state inside table panel -->
+      <div v-if="!loading && links.length === 0" style="padding:48px 20px;text-align:center">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"
+          style="width:40px;height:40px;margin:0 auto 14px;display:block;color:var(--fg-4)">
+          <path d="M9 7H6a3 3 0 0 0 0 6h3M15 7h3a3 3 0 0 1 0 6h-3M8 10h8"/>
+        </svg>
+        <p style="font-family:var(--mono);font-size:13px;color:var(--fg-3);margin:0 0 16px">No site-to-site links yet</p>
+        <button @click="showWizard = true" class="btn btn-primary btn-sm">
+          <PlusIcon class="h-4 w-4" style="display:inline;vertical-align:middle;margin-right:4px" />
+          Create First Link
+        </button>
+      </div>
+
+      <!-- Loading skeleton -->
+      <div v-else-if="loading" style="padding:32px 20px;text-align:center;font-family:var(--mono);font-size:12px;color:var(--fg-4)">
+        Loading links…
+      </div>
+
+      <!-- Table -->
+      <table v-else class="ltbl">
+        <thead>
+          <tr>
+            <th>Link</th>
+            <th>Endpoints</th>
+            <th>Routed Subnets</th>
+            <th>Latency</th>
+            <th>Transfer</th>
+            <th>Status</th>
+            <th style="text-align:right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="link in links" :key="link.id">
+            <!-- Link name -->
+            <td>
+              <div class="lpair">
+                <span class="lp-i">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                    <path d="M9 7H6a3 3 0 0 0 0 6h3M15 7h3a3 3 0 0 1 0 6h-3M8 10h8"/>
+                  </svg>
+                </span>
+                <b>{{ link.link_name }}</b>
+              </div>
+            </td>
+
+            <!-- Endpoints -->
+            <td>
+              <div class="lroute">
+                <span class="ep">
+                  {{ link.site_a_hostname }}
+                  <span :class="['lrolep', link.server_side === 'a' ? 'server' : 'client']">
+                    {{ link.server_side === 'a' ? 'srv' : 'cli' }}
+                  </span>
+                </span>
+                <span class="ar">⇄</span>
+                <span class="ep">
+                  {{ link.site_b_hostname }}
+                  <span :class="['lrolep', link.server_side === 'b' ? 'server' : 'client']">
+                    {{ link.server_side === 'b' ? 'srv' : 'cli' }}
+                  </span>
+                </span>
+              </div>
+              <div class="lcidr" style="margin-top:5px">{{ link.site_a_subnet }} · {{ link.site_b_subnet }}</div>
+            </td>
+
+            <!-- Routed Subnets (compact: count + first, full list on hover) -->
+            <td>
+              <span v-if="allSubnets(link).length" class="subnet-pill" :title="allSubnets(link).join('\n')">
+                <b>{{ allSubnets(link).length }}</b> subnet{{ allSubnets(link).length !== 1 ? 's' : '' }}
+                <span class="sn-first">{{ allSubnets(link)[0] }}{{ allSubnets(link).length > 1 ? ' +' + (allSubnets(link).length - 1) : '' }}</span>
+              </span>
+              <span v-else class="lcidr">—</span>
+            </td>
+
+            <!-- Latency (WireGuard peer RTT) -->
+            <td class="lcidr" style="color:var(--fg)">{{ fmtMs(link.latency_ms) }}</td>
+
+            <!-- Transfer (WireGuard interface stats) -->
+            <td class="lxfer">
+              <template v-if="link.rx_bytes || link.tx_bytes">
+                <span class="dn">↓{{ fmtBytes(link.rx_bytes) }}</span> <span class="up">↑{{ fmtBytes(link.tx_bytes) }}</span>
+              </template>
+              <span v-else style="color:var(--fg-4)">—</span>
+            </td>
+
+            <!-- Status -->
+            <td>
+              <span v-if="link.status === 'connected'" class="statp">
+                <span class="pdot"></span>
+                connected
+              </span>
+              <span
+                v-else
+                :style="link.status === 'error'
+                  ? 'display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--danger-fg);background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.28);border-radius:9999px;padding:5px 11px'
+                  : 'display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--fg-3);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:9999px;padding:5px 11px'"
+              >
+                {{ link.status }}
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td>
+              <div class="lact">
+                <button @click="openEdit(link)" title="Edit">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M4 20h4L18 10l-4-4L4 16z"/>
+                  </svg>
+                </button>
+                <button class="del" @click="confirmDelete(link)" title="Delete">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/>
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ── Modals ─────────────────────────────────────────────────────────────── -->
 
     <!-- Create Wizard Modal -->
     <SiteToSiteLinkWizard
@@ -96,18 +418,28 @@
     <div v-if="showEditModal" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-screen items-center justify-center p-4">
         <div class="fixed inset-0 bg-overlay" @click="closeEdit"></div>
-        <div class="relative panel shadow-xl w-full max-w-4xl" style="margin:0">
+        <div class="relative w-full max-w-4xl" style="background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px -16px rgba(0,0,0,.55);overflow:hidden;margin:0">
+
           <!-- Modal Header -->
-          <div class="ph">
-            <span class="hl"><span class="gi"><PencilIcon /></span> Edit Link</span>
+          <div class="pnl-h">
+            <div class="hl">
+              <span class="hi">
+                <PencilIcon style="width:16px;height:16px" />
+              </span>
+              <div>
+                <span style="font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:2px">[ EDIT LINK ]</span>
+                <h3 style="font-size:15px;font-weight:700;margin:0;color:var(--fg)">{{ editTarget?.link_name }}</h3>
+              </div>
+            </div>
             <button @click="closeEdit" class="btn btn-ghost btn-sm" style="padding:6px">
               <XMarkIcon class="h-5 w-5" />
             </button>
           </div>
 
           <!-- Modal Body -->
-          <div class="pb space-y-5">
+          <div class="pb space-y-5" style="padding:20px 22px">
             <p class="hint" style="margin-top:0">Update tunnel addresses, LAN routes and tunnel role</p>
+
             <!-- Link Name -->
             <div class="field">
               <label>Link Name</label>
@@ -322,6 +654,137 @@ const onCreated = () => {
   setTimeout(fetchLinks, 1000)
 }
 
+// ── KPI computeds ─────────────────────────────────────────────────────────────
+
+const kpis = computed(() => {
+  const ls = links.value
+  const activeLinks = ls.filter(l => l.status === 'connected').length
+  const totalLinks = ls.length
+
+  // Distinct agent IDs across both sides
+  const agentIds = new Set<string>()
+  ls.forEach(l => {
+    if (l.site_a_agent_id) agentIds.add(l.site_a_agent_id)
+    if (l.site_b_agent_id) agentIds.add(l.site_b_agent_id)
+  })
+  const connectedSites = agentIds.size
+
+  // Total routed subnets
+  let routedSubnets = 0
+  ls.forEach(l => {
+    routedSubnets += (l.site_a_lan_networks || []).length
+    routedSubnets += (l.site_b_lan_networks || []).length
+  })
+
+  // Live latency + transfer (from the WireGuard peer stats joined by the API)
+  const lats = ls.map(l => l.latency_ms).filter((v): v is number => typeof v === 'number' && v > 0)
+  const avgLatency = lats.length ? Math.round(lats.reduce((a, b) => a + b, 0) / lats.length) : null
+  let rxTotal = 0, txTotal = 0
+  ls.forEach(l => { rxTotal += l.rx_bytes || 0; txTotal += l.tx_bytes || 0 })
+
+  return { activeLinks, totalLinks, connectedSites, routedSubnets, avgLatency, rxTotal, txTotal }
+})
+
+// Format helpers for the latency / transfer cells.
+const fmtMs = (ms?: number | null): string => (typeof ms === 'number' && ms > 0 ? `${Math.round(ms)} ms` : '—')
+const allSubnets = (l: SiteToSiteLink): string[] => [...(l.site_a_lan_networks || []), ...(l.site_b_lan_networks || [])]
+const fmtBytes = (b?: number): string => {
+  if (!b || b <= 0) return '0 B'
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']
+  let i = 0, n = b
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++ }
+  return `${n.toFixed(n >= 10 || i === 0 ? 0 : 1)} ${u[i]}`
+}
+
+// ── Topology computed ─────────────────────────────────────────────────────────
+
+// SVG viewBox dimensions
+const SVG_W = 600
+const SVG_H = 420
+
+interface TopoNode {
+  agentId: string
+  name: string
+  loc: string
+  svgX: number
+  svgY: number
+  pctX: number
+  pctY: number
+}
+
+interface Topology {
+  hub: TopoNode
+  spokes: TopoNode[]
+}
+
+const topology = computed((): Topology => {
+  const ls = links.value
+
+  // Count occurrences of each agent id across all links
+  const counts = new Map<string, number>()
+  const hostnames = new Map<string, string>()
+
+  ls.forEach(l => {
+    if (l.site_a_agent_id) {
+      counts.set(l.site_a_agent_id, (counts.get(l.site_a_agent_id) || 0) + 1)
+      hostnames.set(l.site_a_agent_id, l.site_a_hostname || l.site_a_agent_id)
+    }
+    if (l.site_b_agent_id) {
+      counts.set(l.site_b_agent_id, (counts.get(l.site_b_agent_id) || 0) + 1)
+      hostnames.set(l.site_b_agent_id, l.site_b_hostname || l.site_b_agent_id)
+    }
+  })
+
+  // Hub = agent with max link count (tie → first insertion order)
+  let hubId = ''
+  let hubCount = 0
+  counts.forEach((cnt, id) => {
+    if (cnt > hubCount) {
+      hubCount = cnt
+      hubId = id
+    }
+  })
+
+  const hubSvgX = SVG_W / 2
+  const hubSvgY = SVG_H / 2
+
+  const makeNode = (id: string, svgX: number, svgY: number): TopoNode => ({
+    agentId: id,
+    name: hostnames.get(id) || id,
+    loc: id,
+    svgX,
+    svgY,
+    pctX: (svgX / SVG_W) * 100,
+    pctY: (svgY / SVG_H) * 100
+  })
+
+  const hub: TopoNode = makeNode(hubId, hubSvgX, hubSvgY)
+
+  // Spokes: all unique agent ids that are NOT the hub
+  const spokeIds: string[] = []
+  const seenSpoke = new Set<string>()
+  ls.forEach(l => {
+    const candidates = [l.site_a_agent_id, l.site_b_agent_id]
+    candidates.forEach(id => {
+      if (id && id !== hubId && !seenSpoke.has(id)) {
+        seenSpoke.add(id)
+        spokeIds.push(id)
+      }
+    })
+  })
+
+  const radius = SVG_H * 0.38  // ~38% of height
+  const spokes: TopoNode[] = spokeIds.map((id, i) => {
+    // Start at the upper-left diagonal (-135°) so spokes sit on 45° axes like the mock
+    const angle = (i / spokeIds.length) * 2 * Math.PI - Math.PI * 0.75
+    const svgX = hubSvgX + radius * Math.cos(angle)
+    const svgY = hubSvgY + radius * Math.sin(angle)
+    return makeNode(id, svgX, svgY)
+  })
+
+  return { hub, spokes }
+})
+
 // ── Delete ────────────────────────────────────────────────────────────────────
 
 const deleteConfirmOpen = ref(false)
@@ -502,3 +965,96 @@ onMounted(fetchLinks)
 
 defineExpose({ refresh: fetchLinks })
 </script>
+
+<style scoped>
+.s2s-wrap {
+  padding-bottom: 8px;
+}
+
+/* ── verbatim from /tmp/s2s.css ─────────────────────────────────────────── */
+.dx-live{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;color:var(--ok-fg);border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.1);border-radius:9999px;padding:7px 13px}
+.dx-live .pdot{width:7px;height:7px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 8px var(--ok-fg);animation:pulse 2.4s infinite}
+
+.s2s-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+.s2s-kpi{position:relative;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:16px 18px;overflow:hidden;transition:border-color .3s,box-shadow .3s,transform .3s}
+.s2s-kpi::before{content:"";position:absolute;top:-40%;right:-20%;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(0,205,171,.18),transparent 65%);opacity:0;transition:opacity .35s;pointer-events:none}
+.s2s-kpi:hover{border-color:var(--line-teal);transform:translateY(-3px);box-shadow:0 18px 40px -22px rgba(0,205,171,.45)}
+.s2s-kpi:hover::before{opacity:1}
+.s2s-kpi .top{display:flex;align-items:center;justify-content:space-between;position:relative}
+.s2s-kpi .l{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3)}
+.s2s-kpi .mk{width:30px;height:30px;border-radius:9px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.s2s-kpi .mk svg{width:16px;height:16px}
+.s2s-kpi .v{font-size:28px;font-weight:700;letter-spacing:-.025em;margin-top:12px;line-height:1;position:relative}
+.s2s-kpi .v.teal{color:var(--teal)}
+.s2s-kpi .acc{position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--teal),transparent)}
+
+.t2{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;margin-bottom:18px}
+.pnl{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
+.pnl-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.pnl-h .hl{display:flex;align-items:center;gap:10px}
+.pnl-h .hi{width:30px;height:30px;border-radius:9px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.pnl-h .hi svg{width:16px;height:16px}
+.pnl-h h3{font-size:15px;font-weight:700;margin:0}
+.pnl-h .sub{font-family:var(--mono);font-size:11px;color:var(--fg-3)}
+
+.topo{position:relative;height:420px;overflow:hidden;background:radial-gradient(120% 130% at 50% 30%,rgba(0,205,171,.05),transparent 60%)}
+.topo .grid{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px);background-size:28px 28px;-webkit-mask:radial-gradient(ellipse 80% 70% at 50% 45%,#000 30%,transparent 80%);mask:radial-gradient(ellipse 80% 70% at 50% 45%,#000 30%,transparent 80%)}
+.topo svg{position:absolute;inset:0;width:100%;height:100%}
+.tnode{position:absolute;transform:translate(-50%,-50%);text-align:center;cursor:pointer;z-index:3;transition:.2s}
+.tnode:hover{transform:translate(-50%,-50%) scale(1.05)}
+.tnode .nb{width:64px;height:64px;border-radius:18px;margin:0 auto 9px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line-2);background:var(--surface-3);position:relative}
+.tnode.hub .nb{width:78px;height:78px;border-radius:22px;border-color:var(--line-teal);background:radial-gradient(circle at 50% 35%,rgba(0,205,171,.18),rgba(0,205,171,.04));box-shadow:0 0 0 6px rgba(0,205,171,.07),0 14px 40px -16px rgba(0,205,171,.6)}
+.tnode .nb svg{width:30px;height:30px;color:var(--fg-2)}
+.tnode.hub .nb svg{width:36px;height:36px;color:var(--teal)}
+.tnode .nb .ol{position:absolute;right:-2px;bottom:-2px;width:15px;height:15px;border-radius:50%;background:var(--ok-fg);border:3px solid var(--card);box-shadow:0 0 7px var(--ok-fg)}
+.tnode .nn{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--fg)}
+.tnode.hub .nn{font-size:14px}
+.tnode .nl{font-family:var(--mono);font-size:10.5px;color:var(--fg-4);margin-top:3px}
+.tnode .hubtag{display:inline-block;font-family:var(--mono);font-size:9px;font-weight:600;color:var(--teal);background:rgba(0,205,171,.12);border:1px solid var(--line-teal);border-radius:6px;padding:2px 8px;margin-top:7px}
+.tlat{position:absolute;transform:translate(-50%,-50%);z-index:2;font-family:var(--mono);font-size:10px;color:var(--teal);background:var(--card);border:1px solid var(--line-teal);border-radius:7px;padding:2px 8px;white-space:nowrap}
+.topo-legend{position:absolute;left:16px;bottom:14px;z-index:4;display:flex;gap:16px;font-family:var(--mono);font-size:10.5px;color:var(--fg-3)}
+.topo-legend .li{display:inline-flex;align-items:center;gap:6px}
+.topo-legend .li .sw{width:14px;height:3px;border-radius:2px}
+
+.sum-list{display:flex;flex-direction:column}
+.sum-row{display:flex;align-items:center;gap:12px;padding:15px 20px;border-bottom:1px solid var(--line)}
+.sum-row:last-child{border-bottom:0}
+.sum-row .si{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.sum-row .si svg{width:17px;height:17px}
+.sum-row .sm{flex:1;min-width:0}
+.sum-row .sm b{font-size:14px;font-weight:600;display:block}
+.sum-row .sm span{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.sum-row .sv{text-align:right;flex:none}
+.sum-row .sv b{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--fg)}
+.sum-row .sv b.teal{color:var(--teal)}
+.sum-row .sv span{font-family:var(--mono);font-size:10px;color:var(--fg-4);display:block;margin-top:2px}
+
+.ltbl{width:100%;border-collapse:collapse;font-size:13px}
+.ltbl thead th{text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4);font-weight:500;padding:12px 20px;border-bottom:1px solid var(--line)}
+.ltbl tbody td{padding:15px 20px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
+.ltbl tbody tr:last-child td{border-bottom:0}
+.ltbl tbody tr:hover td{background:rgba(255,255,255,.02)}
+.lpair{display:flex;align-items:center;gap:10px}
+.lpair .lp-i{width:30px;height:30px;border-radius:9px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.lpair .lp-i svg{width:16px;height:16px}
+.lpair b{font-family:var(--mono);font-size:13.5px;font-weight:700}
+.lroute{display:flex;align-items:center;gap:11px;font-family:var(--mono);font-size:12px;color:var(--fg-2)}
+.lroute .ep{color:var(--fg)}.lroute .ar{color:var(--teal)}
+.lrolep{font-family:var(--mono);font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:6px;margin-left:6px}
+.lrolep.server{color:#9b9df5;background:rgba(99,102,241,.14)}
+.lrolep.client{color:var(--teal);background:rgba(0,205,171,.1)}
+.lcidr{font-family:var(--mono);font-size:11px;color:var(--fg-3)}
+.subnet-pill{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--fg-3);cursor:default;white-space:nowrap}
+.subnet-pill b{color:var(--teal);font-weight:700}
+.subnet-pill .sn-first{color:var(--fg-4);overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.statp{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ok-fg);background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.28);border-radius:9999px;padding:5px 11px}
+.statp .pdot{width:6px;height:6px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 6px var(--ok-fg)}
+.lxfer{font-family:var(--mono);font-size:12px}.lxfer .dn{color:var(--teal)}.lxfer .up{color:#f5b942}
+.lact{display:flex;gap:4px;justify-content:flex-end}
+.lact button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.lact button:hover{border-color:var(--line-teal);color:var(--teal)}
+.lact button.del:hover{border-color:rgba(238,66,61,.4);color:var(--danger-fg)}
+.lact button svg{width:14px;height:14px}
+
+@media(max-width:1100px){.t2{grid-template-columns:1fr}.topo{height:360px}}
+</style>

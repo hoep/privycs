@@ -9,19 +9,21 @@
             <h1>Tools</h1>
             <p class="sub">Network utilities and diagnostics</p>
           </div>
+          <div class="phact">
+            <span class="dx-live"><span class="pdot"></span> Live</span>
+          </div>
         </div>
 
         <!-- Tabs -->
         <div class="mt-6">
           <nav class="tabs">
-            <button
-              v-for="tab in toolsTabs"
-              :key="tab.id"
-              @click="activeTab = tab.id"
-              class="tab" :class="{ active: activeTab === tab.id }"
-            >
-              <component :is="tab.icon" class="h-4 w-4" />
-              <span>{{ tab.name }}</span>
+            <button class="tab" :class="{ active: activeTab === 'subnet-calculator' }" @click="activeTab = 'subnet-calculator'">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" style="vertical-align:-3px;margin-right:6px"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+              <span>Subnet Calculator</span>
+            </button>
+            <button class="tab" :class="{ active: activeTab === 'mtu-discovery' }" @click="activeTab = 'mtu-discovery'">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" style="vertical-align:-3px;margin-right:6px"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a6 6 0 0 1 8 0M2 9.5a14 14 0 0 1 20 0"/><circle cx="12" cy="18.5" r="1" fill="currentColor"/></svg>
+              <span>MTU Discovery</span>
             </button>
           </nav>
         </div>

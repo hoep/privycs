@@ -27,6 +27,9 @@ func (g *Gateway) HandleGetBackupMount(w http.ResponseWriter, r *http.Request) {
 		config.Status = "unmounted"
 	}
 
+	// Full disk usage (total/used/percent) for the storage donut; zero when unmounted
+	totalSpace, usedSpace, _, usedPercent := g.getMountUsage(config.MountPoint)
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
@@ -34,8 +37,8 @@ func (g *Gateway) HandleGetBackupMount(w http.ResponseWriter, r *http.Request) {
 			"enabled":      config.Enabled,
 			"type":         config.Type,
 			"server":       config.Server,
-			"share":        config.Share,
 			"username":     config.Username,
+			"share":        config.Share,
 			"has_password": config.PasswordEncrypted != "",
 			"has_ssh_key":  config.SSHKeyEncrypted != "",
 			"options":      config.Options,
@@ -43,6 +46,9 @@ func (g *Gateway) HandleGetBackupMount(w http.ResponseWriter, r *http.Request) {
 			"status":       config.Status,
 			"last_error":   config.LastError,
 			"free_space":   freeSpace,
+			"total_space":  totalSpace,
+			"used_space":   usedSpace,
+			"used_percent": usedPercent,
 			"mounted":      mounted,
 		},
 	})

@@ -1,644 +1,334 @@
 <template>
-  <div class="space-y-6">
-    <!-- Input Section: Side by side on large screens -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <!-- Allowed IPs -->
-        <div class="rounded-lg border border-border bg-surface p-5">
-            <div class="flex items-center justify-between mb-3">
-              <label class="text-sm font-semibold text-text flex items-center gap-2">
-                <div class="h-2 w-2 rounded-full bg-success-500"></div>
-                Base Networks
-              </label>
-              <Menu as="div" class="relative inline-block">
-                <MenuButton class="inline-flex items-center justify-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                  <PlusIcon class="h-3.5 w-3.5" />
-                  Presets
-                  <ChevronDownIcon class="h-3.5 w-3.5" />
-                </MenuButton>
-                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-95" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right rounded-md bg-surface border border-border shadow-lg">
-                    <div class="py-1">
-                      <MenuItem v-for="preset in allowedPresets" :key="preset.key" v-slot="{ active }">
-                        <button
-                          @click="setAllowedPreset(preset.value)"
-                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
-                        >
-                          <span class="flex items-center">
-                            <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-2 h-4 w-4']" />
-                            <span class="font-medium">{{ preset.label }}</span>
-                          </span>
-                          <span class="text-xs text-text-tertiary mt-0.5 ml-6">{{ preset.value }}</span>
-                        </button>
-                      </MenuItem>
-                    </div>
-                  </MenuItems>
-                </transition>
-              </Menu>
-            </div>
-            <textarea
-              v-model="allowedIPs"
-              rows="3"
-              class="block w-full rounded-md border border-border bg-surface-secondary shadow-sm focus:border-primary-500 focus:ring-primary-500 text-text placeholder-text-tertiary text-sm font-mono"
-              placeholder="0.0.0.0/0, ::/0"
-            ></textarea>
-            <p class="mt-1.5 text-xs text-text-tertiary">
-              CIDR ranges separated by commas, semicolons, or newlines
-            </p>
-        </div>
-
-        <!-- Excluded IPs -->
-        <div class="rounded-lg border border-border bg-surface p-5">
-            <div class="flex items-center justify-between mb-3">
-              <label class="text-sm font-semibold text-text flex items-center gap-2">
-                <div class="h-2 w-2 rounded-full bg-error-500"></div>
-                Excluded Networks
-              </label>
-              <Menu as="div" class="relative inline-block">
-                <MenuButton class="inline-flex items-center justify-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                  <PlusIcon class="h-3.5 w-3.5" />
-                  Presets
-                  <ChevronDownIcon class="h-3.5 w-3.5" />
-                </MenuButton>
-                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-95" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute right-0 z-10 mt-2 w-72 max-h-96 overflow-y-auto origin-top-right rounded-md bg-surface border border-border shadow-lg">
-                    <!-- IPv4 Section -->
-                    <div class="px-3 py-1.5 text-xs font-semibold text-text-tertiary uppercase tracking-wide bg-surface-tertiary">
-                      IPv4 Only
-                    </div>
-                    <div class="py-1">
-                      <MenuItem v-for="preset in excludedPresetsIPv4" :key="preset.key" v-slot="{ active }">
-                        <button
-                          @click="addExcludedPreset(preset.value)"
-                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
-                        >
-                          <span class="flex items-center">
-                            <ServerStackIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-2 h-4 w-4']" />
-                            <span class="font-medium">{{ preset.label }}</span>
-                          </span>
-                          <span class="text-xs text-text-tertiary mt-0.5 ml-6 truncate max-w-[220px]">{{ preset.value }}</span>
-                        </button>
-                      </MenuItem>
-                    </div>
-
-                    <!-- IPv6 Section -->
-                    <div class="px-3 py-1.5 text-xs font-semibold text-text-tertiary uppercase tracking-wide bg-surface-tertiary">
-                      IPv6 Only
-                    </div>
-                    <div class="py-1">
-                      <MenuItem v-for="preset in excludedPresetsIPv6" :key="preset.key" v-slot="{ active }">
-                        <button
-                          @click="addExcludedPreset(preset.value)"
-                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
-                        >
-                          <span class="flex items-center">
-                            <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-2 h-4 w-4']" />
-                            <span class="font-medium">{{ preset.label }}</span>
-                          </span>
-                          <span class="text-xs text-text-tertiary mt-0.5 ml-6 truncate max-w-[220px]">{{ preset.value }}</span>
-                        </button>
-                      </MenuItem>
-                    </div>
-
-                    <!-- Dual-Stack Section -->
-                    <div class="px-3 py-1.5 text-xs font-semibold text-text-tertiary uppercase tracking-wide bg-surface-tertiary">
-                      Dual-Stack (IPv4 + IPv6)
-                    </div>
-                    <div class="py-1">
-                      <MenuItem v-for="preset in excludedPresetsDualStack" :key="preset.key" v-slot="{ active }">
-                        <button
-                          @click="addExcludedPreset(preset.value)"
-                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
-                        >
-                          <span class="flex items-center">
-                            <ServerStackIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-2 h-4 w-4']" />
-                            <span class="font-medium">{{ preset.label }}</span>
-                          </span>
-                          <span class="text-xs text-text-tertiary mt-0.5 ml-6 truncate max-w-[220px]">{{ preset.value }}</span>
-                        </button>
-                      </MenuItem>
-                    </div>
-
-                    <!-- Microsoft 365 Section -->
-                    <div class="px-3 py-1.5 text-xs font-semibold text-text-tertiary uppercase tracking-wide bg-gradient-to-r from-info-500/10 to-proto-openvpn-500/10 flex items-center">
-                      <svg class="h-3.5 w-3.5 mr-1.5 text-info-500" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M11.5 2.5v9h-9v-9h9zm1 0h9v9h-9v-9zm-1 10v9h-9v-9h9zm1 0h9v9h-9v-9z"/>
-                      </svg>
-                      Microsoft 365
-                    </div>
-                    <div class="py-1">
-                      <MenuItem v-for="preset in excludedPresetsM365" :key="preset.key" v-slot="{ active }">
-                        <button
-                          @click="addExcludedPreset(preset.value)"
-                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
-                        >
-                          <span class="flex items-center">
-                            <CloudIcon :class="[active ? 'text-info-500' : 'text-info-400', 'mr-2 h-4 w-4']" />
-                            <span class="font-medium">{{ preset.label }}</span>
-                          </span>
-                          <span class="text-xs text-text-tertiary mt-0.5 ml-6">{{ preset.desc }}</span>
-                        </button>
-                      </MenuItem>
-                    </div>
-                  </MenuItems>
-                </transition>
-              </Menu>
-            </div>
-            <textarea
-              v-model="excludedIPs"
-              rows="3"
-              class="block w-full rounded-md border border-border bg-surface-secondary shadow-sm focus:border-primary-500 focus:ring-primary-500 text-text placeholder-text-tertiary text-sm font-mono"
-              placeholder="10.0.0.0/8, 192.168.0.0/16, fc00::/7"
-            ></textarea>
-            <p class="mt-1.5 text-xs text-text-tertiary">
-              Networks excluded via CIDR arithmetic
-            </p>
-
-            <!-- Defined Networks Selector -->
-            <div v-if="definedNetworks.length > 0" class="mt-3">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-medium text-text-secondary flex items-center gap-1">
-                  <GlobeAltIcon class="h-3.5 w-3.5" />
-                  Add from Defined Networks
-                </span>
-                <button
-                  v-if="selectedDefinedNetworks.length > 0"
-                  type="button"
-                  @click="clearSelectedDefinedNetworks"
-                  class="text-xs text-text-tertiary hover:text-text-secondary"
-                >
-                  Clear selection
-                </button>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <button
-                  v-for="net in definedNetworks"
-                  :key="net.id"
-                  type="button"
-                  @click="toggleDefinedNetwork(net)"
-                  :class="[
-                    'inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono transition-colors',
-                    selectedDefinedNetworks.includes(net.network_cidr)
-                      ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-200 ring-1 ring-primary-500/30'
-                      : 'bg-surface text-text-secondary ring-1 ring-border hover:ring-[rgba(0,205,171,0.35)] hover:text-text'
-                  ]"
-                  :title="net.network_name + ' — click to ' + (selectedDefinedNetworks.includes(net.network_cidr) ? 'remove' : 'add as exclusion')"
-                >
-                  <span class="text-text-tertiary text-[10px] max-w-[80px] truncate">{{ net.network_name }}</span>
-                  <span>{{ net.network_cidr }}</span>
-                </button>
-              </div>
-            </div>
-        </div>
+  <div>
+    <!-- sc-head -->
+    <div class="sc-head">
+      <div class="l">
+        <h2>Subnet Calculator</h2>
+        <p>Subtract excluded ranges from your base networks — output ready for WireGuard or OpenVPN split-tunnel configs.</p>
+      </div>
     </div>
 
-    <!-- Cloud Services + Calculate in a row -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <!-- Cloud Services IP Fetcher -->
-      <div class="lg:col-span-2 rounded-lg border border-border bg-surface p-5">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-semibold text-text flex items-center gap-2">
-                <CloudIcon class="h-4 w-4 text-primary-500" />
-                Cloud Services IP Fetcher
-              </h3>
-              <span v-if="cloudFetchLastUpdated" class="text-xs text-text-tertiary">
-                Updated: {{ cloudFetchLastUpdated }}
-              </span>
-            </div>
-
-            <div class="space-y-3">
-              <!-- Provider Selection -->
-              <div class="flex items-center space-x-3">
-                <Menu as="div" class="relative flex-1">
-                  <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary text-sm">
-                    <span class="flex items-center">
-                      <component :is="selectedProvider.icon" class="h-4 w-4 mr-2" :class="selectedProvider.color" />
-                      {{ selectedProvider.name }}
-                    </span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                      <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
-                    </span>
-                  </MenuButton>
-                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-95" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 shadow-lg ring-1 ring-border">
-                      <MenuItem v-for="provider in cloudProviders" :key="provider.id" v-slot="{ active }">
-                        <button
-                          @click="selectedCloudProvider = provider.id"
-                          :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center w-full px-3 py-2 text-sm text-text']"
-                        >
-                          <component :is="provider.icon" class="h-4 w-4 mr-2" :class="provider.color" />
-                          <div class="flex-1 text-left">
-                            <span class="font-medium">{{ provider.name }}</span>
-                            <span class="block text-xs text-text-tertiary">{{ provider.description }}</span>
-                          </div>
-                        </button>
-                      </MenuItem>
-                    </MenuItems>
-                  </transition>
-                </Menu>
-              </div>
-
-              <!-- Service Selection (for providers with services) -->
-              <div v-if="selectedProvider.services && selectedProvider.services.length > 0" class="flex items-center space-x-3">
-                <Menu as="div" class="relative flex-1">
-                  <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary text-sm">
-                    <span>{{ selectedServiceLabel }}</span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                      <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
-                    </span>
-                  </MenuButton>
-                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-95" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 shadow-lg ring-1 ring-border">
-                      <MenuItem v-for="svc in selectedProvider.services" :key="svc.value" v-slot="{ active }">
-                        <button
-                          @click="selectedCloudService = svc.value"
-                          :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center w-full px-3 py-2 text-sm text-text text-left']"
-                        >
-                          {{ svc.label }}
-                        </button>
-                      </MenuItem>
-                    </MenuItems>
-                  </transition>
-                </Menu>
-              </div>
-
-              <!-- Fetch Button -->
-              <button
-                @click="fetchCloudIPs"
-                :disabled="cloudFetchLoading"
-                class="w-full inline-flex justify-center items-center px-4 py-2 text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                <template v-if="cloudFetchLoading">
-                  <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  Fetching {{ selectedProvider.name }}...
-                </template>
-                <template v-else>
-                  <ArrowPathIcon class="h-4 w-4 mr-1.5" />
-                  Fetch {{ selectedProvider.name }} IPs
-                </template>
-              </button>
-            </div>
-
-            <div v-if="cloudFetchError" class="mt-3 text-sm text-error-600 dark:text-error-400">
-              {{ cloudFetchError }}
-            </div>
-
-            <div v-if="cloudFetchCount > 0" class="mt-3 text-sm text-success-600 dark:text-success-400">
-              Added {{ cloudFetchCount }} CIDR ranges from {{ selectedProvider.name }}
-            </div>
+    <!-- sc-inputs: Base + Excluded -->
+    <div class="sc-inputs">
+      <!-- Base Networks -->
+      <div class="scbox base">
+        <div class="sbh">
+          <span class="t"><span class="d teal"></span> Base Networks</span>
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="presetbtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+              Presets
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-95" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right rounded-md bg-surface border border-border shadow-lg">
+                <div class="py-1">
+                  <MenuItem v-for="preset in allowedPresets" :key="preset.key" v-slot="{ active }">
+                    <button
+                      @click="setAllowedPreset(preset.value)"
+                      :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
+                    >
+                      <span class="font-medium">{{ preset.label }}</span>
+                      <span class="text-xs text-text-tertiary mt-0.5 font-mono">{{ preset.value }}</span>
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+        </div>
+        <div class="sbb">
+          <textarea
+            v-model="allowedIPs"
+            placeholder="0.0.0.0/0, ::/0"
+          ></textarea>
+          <div class="qchips">
+            <span class="qchip" @click="setAllowedPreset('0.0.0.0/0, ::/0')">0.0.0.0/0</span>
+            <span class="qchip" @click="setAllowedPreset('::/0')">::/0</span>
+            <span class="qchip" @click="setAllowedPreset('10.0.0.0/8')">10.0.0.0/8</span>
+          </div>
+        </div>
       </div>
 
-      <!-- Calculate Button -->
-      <div class="flex items-end">
+      <!-- Excluded Networks -->
+      <div class="scbox excl">
+        <div class="sbh">
+          <span class="t"><span class="d red"></span> Excluded Networks</span>
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="presetbtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+              Presets
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-95" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-72 max-h-96 overflow-y-auto origin-top-right rounded-md bg-surface border border-border shadow-lg">
+                <!-- IPv4 Section -->
+                <div class="px-3 py-1.5 text-xs font-semibold text-text-tertiary uppercase tracking-wide bg-surface-tertiary">
+                  IPv4 Only
+                </div>
+                <div class="py-1">
+                  <MenuItem v-for="preset in excludedPresetsIPv4" :key="preset.key" v-slot="{ active }">
+                    <button
+                      @click="addExcludedPreset(preset.value)"
+                      :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
+                    >
+                      <span class="font-medium">{{ preset.label }}</span>
+                    </button>
+                  </MenuItem>
+                </div>
+                <!-- IPv6 Section -->
+                <div class="px-3 py-1.5 text-xs font-semibold text-text-tertiary uppercase tracking-wide bg-surface-tertiary">
+                  IPv6 Only
+                </div>
+                <div class="py-1">
+                  <MenuItem v-for="preset in excludedPresetsIPv6" :key="preset.key" v-slot="{ active }">
+                    <button
+                      @click="addExcludedPreset(preset.value)"
+                      :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
+                    >
+                      <span class="font-medium">{{ preset.label }}</span>
+                    </button>
+                  </MenuItem>
+                </div>
+                <!-- Dual-Stack Section -->
+                <div class="px-3 py-1.5 text-xs font-semibold text-text-tertiary uppercase tracking-wide bg-surface-tertiary">
+                  Dual-Stack (IPv4 + IPv6)
+                </div>
+                <div class="py-1">
+                  <MenuItem v-for="preset in excludedPresetsDualStack" :key="preset.key" v-slot="{ active }">
+                    <button
+                      @click="addExcludedPreset(preset.value)"
+                      :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
+                    >
+                      <span class="font-medium">{{ preset.label }}</span>
+                    </button>
+                  </MenuItem>
+                </div>
+                <!-- Microsoft 365 Section -->
+                <div class="px-3 py-1.5 text-xs font-semibold text-text-tertiary uppercase tracking-wide bg-surface-tertiary flex items-center gap-1.5">
+                  <svg class="h-3.5 w-3.5 text-info-500" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M11.5 2.5v9h-9v-9h9zm1 0h9v9h-9v-9zm-1 10v9h-9v-9h9zm1 0h9v9h-9v-9z"/>
+                  </svg>
+                  Microsoft 365
+                </div>
+                <div class="py-1">
+                  <MenuItem v-for="preset in excludedPresetsM365" :key="preset.key" v-slot="{ active }">
+                    <button
+                      @click="addExcludedPreset(preset.value)"
+                      :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
+                    >
+                      <span class="font-medium">{{ preset.label }}</span>
+                      <span class="text-xs text-text-tertiary mt-0.5">{{ preset.desc }}</span>
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+        </div>
+        <div class="sbb">
+          <textarea
+            v-model="excludedIPs"
+            placeholder="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7"
+          ></textarea>
+          <div class="qchips">
+            <span class="qchip add" @click="addExcludedPreset('10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16')">RFC1918</span>
+            <span class="qchip add" @click="addExcludedPreset('fc00::/7')">fc00::/7</span>
+            <span class="qchip add" @click="addExcludedPreset('100.64.0.0/10')">100.64.0.0/10</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Picker: Defined Networks -->
+    <div class="picker">
+      <div class="pick-h">
+        <span class="pt">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          Defined Networks
+        </span>
+        <span class="filt2">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+          <input v-model="networkFilter" placeholder="Filter networks…">
+        </span>
+        <span class="pc"><b>{{ selectedDefinedNetworks.length }}</b> selected</span>
+        <button class="addbtn" @click="addSelectedToExcluded">Add to excluded</button>
+      </div>
+      <div class="pick-grid">
+        <span
+          v-for="net in filteredDefinedNetworks"
+          :key="net.id"
+          class="nchip"
+          :class="{ on: selectedDefinedNetworks.includes(net.network_cidr) }"
+          @click="toggleDefinedNetwork(net)"
+        >
+          <span class="nd" :class="net.network_cidr.includes(':') ? 'v6' : 'v4'"></span>
+          <span class="nn">{{ net.network_name }}</span>
+          <span class="nc">{{ net.network_cidr }}</span>
+          <span class="nk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>
+          </span>
+        </span>
+        <span v-if="filteredDefinedNetworks.length === 0" class="text-xs text-text-tertiary p-2">
+          {{ definedNetworks.length === 0 ? 'No defined networks found.' : 'No networks match the filter.' }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Action row: Cloud fetcher + Calculate button -->
+    <div class="sc-action">
+      <div class="cloudbox">
+        <span class="ci2">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 15a4 4 0 0 0 4 4h9a4 4 0 0 0 1-7.9A6 6 0 0 0 6 9a4 4 0 0 0-2 6z"/></svg>
+        </span>
+        <div class="cl">
+          <b>Cloud Services IP Fetcher</b>
+          <span>append a provider's published ranges to exclusions</span>
+        </div>
+        <!-- Provider select (Headless UI) -->
+        <Listbox v-model="selectedCloudProvider" as="div" class="relative" style="min-width:150px">
+          <ListboxButton class="sel" style="text-align:left;font-size:13px;padding:9px 34px 9px 12px">
+            {{ cloudProviders.find(p => p.id === selectedCloudProvider)?.name || 'Select provider' }}
+          </ListboxButton>
+          <ListboxOptions class="absolute z-20 mt-1 w-full max-h-60 overflow-auto rounded-[11px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
+            <ListboxOption v-for="p in cloudProviders" :key="p.id" :value="p.id" v-slot="{ active, selected }">
+              <div :class="['px-3 py-2 text-[13px] cursor-pointer', active ? 'bg-surface-hover' : '', selected ? 'text-[var(--teal)] font-medium' : 'text-text']">{{ p.name }}</div>
+            </ListboxOption>
+          </ListboxOptions>
+        </Listbox>
+        <!-- Service select (Headless UI, only if provider has services) -->
+        <Listbox
+          v-if="selectedProvider.services && selectedProvider.services.length > 0"
+          v-model="selectedCloudService"
+          as="div" class="relative" style="min-width:150px"
+        >
+          <ListboxButton class="sel" style="text-align:left;font-size:13px;padding:9px 34px 9px 12px">
+            {{ selectedProvider.services.find(s => s.value === selectedCloudService)?.label || 'All Services' }}
+          </ListboxButton>
+          <ListboxOptions class="absolute z-20 mt-1 w-full max-h-60 overflow-auto rounded-[11px] bg-surface border border-border py-1 shadow-lg focus:outline-none">
+            <ListboxOption v-for="svc in selectedProvider.services" :key="svc.value" :value="svc.value" v-slot="{ active, selected }">
+              <div :class="['px-3 py-2 text-[13px] cursor-pointer', active ? 'bg-surface-hover' : '', selected ? 'text-[var(--teal)] font-medium' : 'text-text']">{{ svc.label }}</div>
+            </ListboxOption>
+          </ListboxOptions>
+        </Listbox>
+        <button class="cfb" @click="fetchCloudIPs" :disabled="cloudFetchLoading">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5"/></svg>
+          {{ cloudFetchLoading ? 'Fetching…' : 'Fetch IPs' }}
+        </button>
+        <span v-if="cloudFetchError" class="text-xs" style="color:var(--danger-fg)">{{ cloudFetchError }}</span>
+        <span v-if="cloudFetchCount > 0 && !cloudFetchError" class="text-xs" style="color:var(--ok-fg)">Added {{ cloudFetchCount }} ranges</span>
+      </div>
+
+      <button class="calcbtn" @click="calculate">
+        <b>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+          Calculate Subnets
+        </b>
+        <span>base − excluded → CIDR ranges</span>
+      </button>
+    </div>
+
+    <!-- Results v2 -->
+    <div class="resv2">
+      <!-- Summary bar -->
+      <div class="sumbar">
+        <div class="si">
+          <div class="k">Result Ranges</div>
+          <div class="v teal">{{ networks.length || '—' }}</div>
+        </div>
+        <div class="si">
+          <div class="k">Addresses Covered</div>
+          <div class="v">{{ networks.length > 0 ? networks.filter(n => n.version === 4).length + networks.filter(n => n.version === 6).length : '—' }}<small v-if="networks.length > 0"> nets</small></div>
+        </div>
+        <div class="si">
+          <div class="k">Base / Excluded</div>
+          <div class="v">
+            {{ allowedIPs ? allowedIPs.split(/[,;\n]+/).filter(s => s.trim()).length : 0 }}
+            <small> / </small>
+            {{ excludedIPs ? excludedIPs.split(/[,;\n]+/).filter(s => s.trim()).length : 0 }}
+          </div>
+        </div>
+        <div class="si">
+          <div class="k">IP Version</div>
+          <div class="v">
+            <template v-if="networks.length > 0">
+              <template v-if="networks.some(n => n.version === 4) && networks.some(n => n.version === 6)">IPv4<small> + v6</small></template>
+              <template v-else-if="networks.some(n => n.version === 4)">IPv4</template>
+              <template v-else>IPv6</template>
+            </template>
+            <template v-else>—</template>
+          </div>
+        </div>
+      </div>
+
+      <!-- Format tabs + copy -->
+      <div class="rctrl">
+        <div class="fmt-tabs">
           <button
-            @click="calculate"
-            class="w-full inline-flex justify-center items-center px-4 py-3 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
+            class="ft"
+            :class="{ on: activeFormat === 'wg' }"
+            @click="activeFormat = 'wg'"
           >
-            <CalculatorIcon class="h-5 w-5 mr-2" />
-            Calculate Subnets
+            <span class="pm">
+              <svg viewBox="-0.6 -0.6 26.2 25.2" fill="#88171A"><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272z"/></svg>
+            </span>
+            WireGuard AllowedIPs
           </button>
+          <button
+            class="ft"
+            :class="{ on: activeFormat === 'ovpn' }"
+            @click="activeFormat = 'ovpn'"
+          >
+            <span class="pm">
+              <svg viewBox="0 0 24 24" fill="#EA7E20"><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
+            </span>
+            OpenVPN Routes
+          </button>
+          <button
+            class="ft"
+            :class="{ on: activeFormat === 'list' }"
+            @click="activeFormat = 'list'"
+          >
+            <span class="pm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="var(--teal)" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+            </span>
+            Plain List
+          </button>
+        </div>
+        <button
+          class="copybtn"
+          @click="copyToClipboard(activeFormat === 'wg' ? result : activeFormat === 'ovpn' ? openVPNRoutes : networks.map(n => n.toString()).join('\n'))"
+          :disabled="!result && !openVPNRoutes"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+          Copy
+        </button>
+      </div>
+
+      <!-- Output pre -->
+      <div class="resout2">
+        <pre style="margin:0;font-family:inherit;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere">
+          <template v-if="error"><span style="color:var(--danger-fg)">{{ error }}</span>
+          </template>
+          <template v-else-if="activeFormat === 'wg' && result">{{ result }}</template>
+          <template v-else-if="activeFormat === 'ovpn' && openVPNRoutes">{{ openVPNRoutes }}</template>
+          <template v-else-if="activeFormat === 'list' && networks.length > 0">{{ networks.map(n => n.toString()).join('\n') }}</template>
+          <template v-else><span style="color:var(--fg-4);font-style:italic">Results will appear here after you click Calculate Subnets…</span></template>
+        </pre>
       </div>
     </div>
 
-    <!-- Results Section -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <!-- WireGuard Result -->
-          <div class="rounded-lg border border-border bg-surface p-5">
-            <div class="flex items-center justify-between mb-3">
-              <div class="flex items-center">
-                <div class="flex-shrink-0 h-8 w-8 rounded-lg bg-error-100 dark:bg-error-900/30 flex items-center justify-center">
-                  <svg class="h-5 w-5 fill-proto-wireguard" viewBox="0 0 24 24" >
-                    <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <h3 class="text-sm font-medium text-text">WireGuard AllowedIPs</h3>
-                  <p class="text-xs text-text-tertiary">Comma-separated CIDR format</p>
-                </div>
-              </div>
-              <button
-                @click="copyToClipboard(result)"
-                :disabled="!result"
-                class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md bg-surface hover:bg-surface-tertiary border border-border text-text-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <ClipboardDocumentIcon class="h-3.5 w-3.5 mr-1" />
-                Copy
-              </button>
-            </div>
-            <div
-              class="min-h-[120px] max-h-[300px] overflow-y-auto rounded-md border border-border bg-surface p-3 font-mono text-sm"
-              :class="error ? 'border-error-500' : ''"
-            >
-              <template v-if="error">
-                <div class="flex items-start text-error-600 dark:text-error-400">
-                  <ExclamationCircleIcon class="h-5 w-5 mr-2 flex-shrink-0 mt-0.5" />
-                  <span>{{ error }}</span>
-                </div>
-              </template>
-              <template v-else-if="result">
-                <span class="text-text break-all">{{ result }}</span>
-              </template>
-              <template v-else>
-                <span class="text-text-tertiary italic">Results will appear here...</span>
-              </template>
-            </div>
-            <div v-if="networks.length > 0" class="mt-3 flex items-center justify-between text-xs text-text-tertiary">
-              <span>{{ networks.length }} subnet(s) generated</span>
-              <span>
-                {{ networks.filter(n => n.version === 4).length }} IPv4,
-                {{ networks.filter(n => n.version === 6).length }} IPv6
-              </span>
-            </div>
-          </div>
-
-          <!-- OpenVPN Result -->
-          <div class="rounded-lg border border-border bg-surface p-5">
-            <div class="flex items-center justify-between mb-3">
-              <div class="flex items-center">
-                <div class="flex-shrink-0 h-8 w-8 rounded-lg bg-warning-100 dark:bg-warning-900/30 flex items-center justify-center">
-                  <!-- OpenVPN Official Logo (brand color: rgb(var(--color-proto-openvpn))) -->
-                  <svg class="h-5 w-5 fill-proto-openvpn" viewBox="0 0 24 24" >
-                    <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <h3 class="text-sm font-medium text-text">OpenVPN Push Routes</h3>
-                  <p class="text-xs text-text-tertiary">IPv4 route commands (IPv6 uses route-ipv6)</p>
-                </div>
-              </div>
-              <button
-                @click="copyToClipboard(openVPNRoutes)"
-                :disabled="!openVPNRoutes"
-                class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md bg-surface hover:bg-surface-tertiary border border-border text-text-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <ClipboardDocumentIcon class="h-3.5 w-3.5 mr-1" />
-                Copy
-              </button>
-            </div>
-            <div class="min-h-[120px] max-h-[300px] overflow-y-auto rounded-md border border-border bg-surface p-3 font-mono text-sm">
-              <template v-if="openVPNRoutes">
-                <pre class="text-text whitespace-pre-wrap">{{ openVPNRoutes }}</pre>
-              </template>
-              <template v-else>
-                <span class="text-text-tertiary italic">OpenVPN routes will appear here...</span>
-              </template>
-            </div>
-          </div>
-
-    </div>
-
-    <!-- Conditional extra results -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <!-- OpenVPN Excluded Networks (net_gateway) -->
-          <div v-if="excludedIPs && excludedIPs.trim().length > 0 && openVPNRoutes" class="rounded-lg border border-border bg-surface p-5">
-            <div class="flex items-center justify-between mb-4">
-              <div class="flex items-center">
-                <div class="flex-shrink-0 h-8 w-8 rounded-lg bg-warning-100 dark:bg-warning-900/30 flex items-center justify-center">
-                  <svg class="h-5 w-5 fill-proto-openvpn" viewBox="0 0 24 24" >
-                    <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <h3 class="text-sm font-medium text-text">OpenVPN Excluded Networks (net_gateway)</h3>
-                  <p class="text-xs text-text-tertiary">These networks bypass the VPN via the client's local gateway</p>
-                </div>
-              </div>
-              <button
-                @click="copyToClipboard(openVPNExcludedRoutes)"
-                :disabled="!openVPNExcludedRoutes"
-                class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md bg-surface hover:bg-surface-tertiary border border-border text-text-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <ClipboardDocumentIcon class="h-3.5 w-3.5 mr-1" />
-                Copy
-              </button>
-            </div>
-            <p class="text-xs text-warning-600 dark:text-warning-400 mb-3">
-              Add these to the client's "Excluded Networks" field. They ensure traffic to these networks
-              goes through the local gateway instead of the VPN tunnel after push-reset.
-            </p>
-            <div class="min-h-[60px] max-h-[200px] overflow-y-auto rounded-md border border-warning-300 dark:border-warning-700 bg-warning-50 dark:bg-warning-900/20 p-3 font-mono text-sm">
-              <pre class="text-warning-900 dark:text-warning-100 whitespace-pre-wrap">{{ openVPNExcludedRoutes }}</pre>
-            </div>
-          </div>
-
-          <!-- WireGuard Policy Routing - Platform-specific Scripts -->
-          <div v-if="excludedIPs && excludedIPs.trim().length > 0" class="rounded-lg border border-border bg-surface p-5">
-            <div class="flex items-center justify-between mb-4">
-              <div class="flex items-center">
-                <div class="flex-shrink-0 h-8 w-8 rounded-lg bg-success-100 dark:bg-success-900/30 flex items-center justify-center">
-                  <CommandLineIcon class="h-4 w-4 text-success-600 dark:text-success-400" />
-                </div>
-                <div class="ml-3">
-                  <h3 class="text-sm font-medium text-text">VPN Bypass Scripts</h3>
-                  <p class="text-xs text-text-tertiary">Route excluded networks around the VPN tunnel</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Info Banner -->
-            <div class="mb-4 p-3 bg-warning-500/10 border border-warning-500/20 rounded-md">
-              <p class="text-xs text-warning-700 dark:text-warning-300 flex items-start">
-                <ExclamationCircleIcon class="h-4 w-4 mr-1.5 flex-shrink-0 mt-0.5" />
-                <span>
-                  <strong>M365 Conditional Access:</strong> Use full tunnel (AllowedIPs = 0.0.0.0/0) with these scripts to bypass specific IPs. M365 will see your real IP.
-                </span>
-              </p>
-            </div>
-
-            <!-- Platform Tabs -->
-            <div class="border-b border-border mb-4">
-              <nav class="-mb-px flex space-x-4" aria-label="Tabs">
-                <button
-                  @click="policyRoutingPlatform = 'linux'"
-                  :class="[
-                    policyRoutingPlatform === 'linux'
-                      ? 'border-success-500 text-success-600 dark:text-success-400'
-                      : 'border-transparent text-text-secondary hover:text-text hover:border-border',
-                    'flex items-center whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-colors'
-                  ]"
-                >
-                  <svg class="h-4 w-4 mr-1.5" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12.504 0c-.155 0-.311.002-.466.005-3.54.067-6.95 1.72-9.277 4.57C.32 7.876-.62 12.185.49 16.236c1.06 3.856 3.88 7.005 7.598 8.48 2.31.92 4.89 1.06 7.3.41 2.1-.57 4.02-1.72 5.52-3.33 2.63-2.82 3.79-6.87 3.13-10.68-.53-3.08-2.13-5.91-4.51-7.97C17.4 1.19 14.98.03 12.504 0zm-.15 2.13c2.01.05 3.96.76 5.59 2.04 1.76 1.39 3.04 3.35 3.59 5.54.55 2.17.35 4.52-.56 6.53-.82 1.81-2.17 3.35-3.88 4.4-2.15 1.31-4.81 1.72-7.29 1.12-2.48-.61-4.64-2.16-6.01-4.29-1.54-2.4-2.01-5.41-1.3-8.16.63-2.44 2.14-4.61 4.21-6.06 1.73-1.21 3.82-1.91 5.95-2.05.23-.01.46-.02.69-.02.34 0 .68.02 1.01.05z"/>
-                  </svg>
-                  Linux
-                </button>
-                <button
-                  @click="policyRoutingPlatform = 'windows'"
-                  :class="[
-                    policyRoutingPlatform === 'windows'
-                      ? 'border-info-500 text-info-600 dark:text-info-400'
-                      : 'border-transparent text-text-secondary hover:text-text hover:border-border',
-                    'flex items-center whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-colors'
-                  ]"
-                >
-                  <svg class="h-4 w-4 mr-1.5" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/>
-                  </svg>
-                  Windows
-                </button>
-                <button
-                  @click="policyRoutingPlatform = 'macos'"
-                  :class="[
-                    policyRoutingPlatform === 'macos'
-                      ? 'border-border-secondary text-text-secondary dark:text-text-tertiary'
-                      : 'border-transparent text-text-secondary hover:text-text hover:border-border',
-                    'flex items-center whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-colors'
-                  ]"
-                >
-                  <svg class="h-4 w-4 mr-1.5" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
-                  </svg>
-                  macOS
-                </button>
-              </nav>
-            </div>
-
-            <!-- Linux Content -->
-            <div v-show="policyRoutingPlatform === 'linux'">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs text-text-tertiary">wg-quick PostUp/PostDown (add to .conf file)</span>
-                <button
-                  @click="copyToClipboard(linuxPolicyConfig)"
-                  :disabled="!linuxPolicyConfig"
-                  class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-surface hover:bg-surface-tertiary border border-border text-text-secondary transition-colors disabled:opacity-50"
-                >
-                  <ClipboardDocumentIcon class="h-3 w-3 mr-1" />
-                  Copy
-                </button>
-              </div>
-              <div class="min-h-[200px] max-h-[350px] overflow-y-auto rounded-md border border-border bg-text p-3 font-mono text-xs">
-                <pre class="text-success-400 whitespace-pre-wrap">{{ linuxPolicyConfig }}</pre>
-              </div>
-            </div>
-
-            <!-- Windows Content -->
-            <div v-show="policyRoutingPlatform === 'windows'">
-              <div class="space-y-4">
-                <!-- Add Routes Script -->
-                <div>
-                  <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs text-text-tertiary">add-routes.bat (run as Administrator before connecting)</span>
-                    <button
-                      @click="copyToClipboard(windowsAddRoutesScript)"
-                      :disabled="!windowsAddRoutesScript"
-                      class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-surface hover:bg-surface-tertiary border border-border text-text-secondary transition-colors disabled:opacity-50"
-                    >
-                      <ClipboardDocumentIcon class="h-3 w-3 mr-1" />
-                      Copy
-                    </button>
-                  </div>
-                  <div class="min-h-[150px] max-h-[250px] overflow-y-auto rounded-md border border-border bg-text p-3 font-mono text-xs">
-                    <pre class="text-info-400 whitespace-pre-wrap">{{ windowsAddRoutesScript }}</pre>
-                  </div>
-                </div>
-                <!-- Remove Routes Script -->
-                <div>
-                  <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs text-text-tertiary">remove-routes.bat (run after disconnecting)</span>
-                    <button
-                      @click="copyToClipboard(windowsRemoveRoutesScript)"
-                      :disabled="!windowsRemoveRoutesScript"
-                      class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-surface hover:bg-surface-tertiary border border-border text-text-secondary transition-colors disabled:opacity-50"
-                    >
-                      <ClipboardDocumentIcon class="h-3 w-3 mr-1" />
-                      Copy
-                    </button>
-                  </div>
-                  <div class="min-h-[100px] max-h-[200px] overflow-y-auto rounded-md border border-border bg-text p-3 font-mono text-xs">
-                    <pre class="text-info-400 whitespace-pre-wrap">{{ windowsRemoveRoutesScript }}</pre>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- macOS Content -->
-            <div v-show="policyRoutingPlatform === 'macos'">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs text-text-tertiary">Shell script (run with sudo before/after connecting)</span>
-                <button
-                  @click="copyToClipboard(macosPolicyConfig)"
-                  :disabled="!macosPolicyConfig"
-                  class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-surface hover:bg-surface-tertiary border border-border text-text-secondary transition-colors disabled:opacity-50"
-                >
-                  <ClipboardDocumentIcon class="h-3 w-3 mr-1" />
-                  Copy
-                </button>
-              </div>
-              <div class="min-h-[200px] max-h-[350px] overflow-y-auto rounded-md border border-border bg-text p-3 font-mono text-xs">
-                <pre class="text-text-tertiary whitespace-pre-wrap">{{ macosPolicyConfig }}</pre>
-              </div>
-            </div>
-
-            <!-- Stats -->
-            <div class="mt-3 flex items-center justify-between text-xs text-text-tertiary">
-              <span>{{ excludedCidrCount }} networks to bypass</span>
-              <span>{{ excludedIpv4Count }} IPv4, {{ excludedIpv6Count }} IPv6</span>
-            </div>
-          </div>
-
-    </div>
-
-          <!-- Network Details -->
-          <div v-if="networks.length > 0" class="rounded-lg border border-border bg-surface p-5">
-            <h3 class="text-sm font-medium text-text mb-4">Network Details</h3>
-            <div class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-border">
-                <thead>
-                  <tr>
-                    <th class="px-3 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Network</th>
-                    <th class="px-3 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Version</th>
-                    <th class="px-3 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Prefix</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-border">
-                  <tr v-for="(network, index) in networks.slice(0, 20)" :key="index" class="hover:bg-surface-tertiary">
-                    <td class="px-3 py-2 text-sm font-mono text-text">{{ network.toString() }}</td>
-                    <td class="px-3 py-2 text-sm">
-                      <span
-                        class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
-                        :class="network.version === 4 ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-200' : 'bg-proto-ipsec-100 text-proto-ipsec-800-900/30-200'"
-                      >
-                        IPv{{ network.version }}
-                      </span>
-                    </td>
-                    <td class="px-3 py-2 text-sm text-text-secondary">/{{ network.prefixLength }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p v-if="networks.length > 20" class="mt-2 text-xs text-text-tertiary text-center">
-                Showing first 20 of {{ networks.length }} networks
-              </p>
-            </div>
-          </div>
-
-      <!-- How It Works - Compact -->
-      <div class="rounded-lg border border-border bg-surface p-5">
-        <Disclosure v-slot="{ open }">
-          <DisclosureButton class="w-full text-sm font-semibold text-text flex items-center gap-2 cursor-pointer focus:outline-none">
-            <InformationCircleIcon class="h-4 w-4 text-primary-500" />
-            How It Works
-            <ChevronDownIcon class="h-4 w-4 text-text-tertiary ml-auto transition-transform" :class="open ? 'rotate-180' : ''" />
-          </DisclosureButton>
-          <DisclosurePanel>
-            <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-text-secondary">
-              <div>
-                <h4 class="font-medium text-text mb-1">CIDR Arithmetic</h4>
-                <p class="text-xs">Binary subnet arithmetic splits networks when excluding ranges, creating smaller subnets that cover the remainder.</p>
-              </div>
-              <div>
-                <h4 class="font-medium text-text mb-1">Dual-Stack</h4>
-                <p class="text-xs">Supports IPv4 (32-bit) and IPv6 (128-bit) with BigInt arithmetic. Networks are processed independently by version.</p>
-              </div>
-              <div>
-                <h4 class="font-medium text-text mb-1">Split Tunneling</h4>
-                <p class="text-xs">Start with 0.0.0.0/0 + ::/0, exclude local networks to route only internet traffic through VPN.</p>
-              </div>
-            </div>
-          </DisclosurePanel>
-        </Disclosure>
+    <!-- How It Works -->
+    <details class="how" style="margin-top:18px">
+      <summary>
+        <span class="ci">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+        </span>
+        How It Works
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </summary>
+      <div class="howb">
+        <p style="margin-top:16px">The calculator performs CIDR arithmetic: it subtracts every <b>excluded network</b> from your <b>base networks</b>, producing the minimal set of ranges that covers everything in the base but nothing in the exclusions. The output is formatted for WireGuard <span style="color:var(--teal)">AllowedIPs</span>, OpenVPN <span style="color:var(--teal)">push "route …"</span> directives, or a plain CIDR list — ideal for split tunnels that route all traffic except local LANs.</p>
       </div>
+    </details>
   </div>
 </template>
 
@@ -656,7 +346,7 @@ import {
   ServerStackIcon,
   CloudIcon
 } from '@heroicons/vue/24/outline'
-import { Menu, MenuButton, MenuItem, MenuItems, Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, Disclosure, DisclosureButton, DisclosurePanel, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import {
@@ -1244,4 +934,289 @@ async function copyToClipboard(text) {
   }
 }
 
+// Active output format for the unified result panel (wg / ovpn / list)
+const activeFormat = ref('wg')
+
+// Filter ref for the defined networks picker
+const networkFilter = ref('')
+
+// Computed: filtered defined networks for the picker
+const filteredDefinedNetworks = computed(() => {
+  if (!networkFilter.value) return definedNetworks.value
+  const f = networkFilter.value.toLowerCase()
+  return definedNetworks.value.filter(n =>
+    (n.network_name || '').toLowerCase().includes(f) ||
+    (n.network_cidr || '').toLowerCase().includes(f)
+  )
+})
+
+// Add all selected defined networks to excludedIPs and clear selection
+function addSelectedToExcluded() {
+  const sel = selectedDefinedNetworks.value.slice()
+  if (!sel.length) return
+  const cur = excludedIPs.value.trim()
+  excludedIPs.value = cur ? cur + ', ' + sel.join(', ') : sel.join(', ')
+  selectedDefinedNetworks.value = []
+}
+
 </script>
+
+<style scoped>
+.dx-live{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;color:var(--ok-fg);border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.1);border-radius:9999px;padding:7px 13px}
+.dx-live .pdot{width:7px;height:7px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 8px var(--ok-fg);animation:pulse 2.4s infinite}
+
+.pnl{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden;margin-bottom:18px}
+.pnl-h{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.pnl-h .hl{display:flex;align-items:center;gap:11px}
+.pnl-h .hi{width:32px;height:32px;border-radius:9px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.pnl-h .hi svg{width:17px;height:17px}
+.pnl-h h3{font-size:16px;font-weight:700;letter-spacing:-.01em;margin:0}
+.pnl-h .sub{font-size:12px;color:var(--fg-3);margin-top:2px}
+.pnl-b{padding:22px}
+
+.calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.fl{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
+.fl .opt{color:var(--fg-4);font-weight:400}
+.ta{width:100%;box-sizing:border-box;font-family:var(--mono);font-size:13px;line-height:1.6;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:14px;outline:none;resize:vertical;min-height:100px;transition:.2s}
+.ta:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.ta::placeholder{color:var(--fg-4)}
+.fhint{font-family:var(--mono);font-size:11px;color:var(--fg-4);margin-top:9px}
+.presetbtn{display:inline-flex;align-items:center;gap:8px;font-family:var(--sans);font-size:13px;font-weight:600;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:8px 14px;cursor:pointer;transition:.18s}
+.presetbtn:hover{border-color:var(--line-teal);color:var(--teal)}
+.presetbtn svg{width:13px;height:13px}
+
+.defnet{margin-top:18px}
+.defnet-h{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--fg-2);margin-bottom:14px}
+.defnet-h svg{width:16px;height:16px;color:var(--teal)}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.netchip{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11.5px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:9px 12px;cursor:pointer;transition:.16s;min-width:0}
+.netchip:hover{border-color:var(--line-teal);background:rgba(0,205,171,.06)}
+.netchip .nm{color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.netchip .cidr{color:var(--teal);font-weight:600;flex:none}
+.netchip .pl{color:var(--fg-4);flex:none}
+
+.toolcard{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.toolcard .tch{display:flex;align-items:center;gap:11px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.toolcard .tci{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:none}
+.toolcard .tci svg{width:17px;height:17px}
+.toolcard .tct b{font-size:14px;font-weight:600;display:block}
+.toolcard .tct span{font-family:var(--mono);font-size:10.5px;color:var(--fg-4)}
+.toolcard .tcb{padding:18px}
+.sel{width:100%;box-sizing:border-box;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:12px 38px 12px 14px;outline:none;cursor:pointer;appearance:none;transition:.2s;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235C7280' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+.sel:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.bigbtn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;font-family:var(--sans);font-size:14px;font-weight:600;border-radius:12px;padding:14px;cursor:pointer;transition:.18s;border:0}
+.bigbtn.prime{background:var(--teal);color:#04231d;box-shadow:0 10px 24px -10px rgba(0,205,171,.6)}
+.bigbtn.prime:hover{background:var(--teal-2);transform:translateY(-1px)}
+.bigbtn svg{width:16px;height:16px}
+
+.results{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.rescard{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.rescard .rh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line)}
+.rescard .rhl{display:flex;align-items:center;gap:11px}
+.rescard .rmk{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none}
+.rescard .rmk svg{width:18px;height:18px}
+.rescard .rt b{font-size:14px;font-weight:600;display:block}
+.rescard .rt span{font-family:var(--mono);font-size:10.5px;color:var(--fg-4)}
+.copybtn{display:inline-flex;align-items:center;gap:6px;font-family:var(--sans);font-size:12px;font-weight:600;color:var(--fg-2);background:transparent;border:1px solid var(--line-2);border-radius:9px;padding:7px 12px;cursor:pointer;transition:.16px}
+.copybtn:hover{border-color:var(--line-teal);color:var(--teal)}.copybtn svg{width:13px;height:13px}
+.resout{font-family:var(--mono);font-size:12px;line-height:1.7;color:var(--fg-3);padding:16px 18px;min-height:120px;white-space:pre-wrap;word-break:break-word}
+
+details.how{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+details.how summary{display:flex;align-items:center;gap:11px;padding:18px 22px;cursor:pointer;list-style:none;font-size:15px;font-weight:600}
+details.how summary::-webkit-details-marker{display:none}
+details.how summary .ci{width:18px;height:18px;color:var(--teal)}.details.how summary .ci svg{width:18px;height:18px}
+details.how summary .chev{width:18px;height:18px;color:var(--fg-3);margin-left:auto;transition:transform .2s}
+details.how[open] summary .chev{transform:rotate(180deg)}
+details.how .howb{padding:0 22px 22px;font-size:13.5px;line-height:1.7;color:var(--fg-2);border-top:1px solid var(--line)}
+
+/* MTU discovery */
+.mtu-grid{display:grid;grid-template-columns:380px 1fr;gap:18px;align-items:start}
+.tgt-sel{margin-bottom:14px}
+.toolbar-mini{display:flex;gap:14px;font-family:var(--sans);font-size:12.5px;font-weight:600;margin:14px 0}
+.toolbar-mini a{color:var(--teal);cursor:pointer}.toolbar-mini a:hover{text-decoration:underline}
+.filt{position:relative;margin-bottom:6px}
+.filt svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--fg-4)}
+.filt input{width:100%;box-sizing:border-box;font-family:var(--sans);font-size:13.5px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:11px 14px 11px 38px;outline:none}
+.filt input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.tgrp{margin-top:8px}
+.tgrp-h{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--fg-3);padding:9px 4px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.tgrp-h .mtu{margin-left:auto;color:var(--fg-4)}
+.titem{display:flex;align-items:center;gap:11px;padding:9px 6px;border-radius:9px;cursor:pointer;transition:.15s}
+.titem:hover{background:rgba(0,205,171,.05)}
+.titem .cb{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--line-2);flex:none;display:flex;align-items:center;justify-content:center;transition:.15s}
+.titem.on .cb{background:var(--teal);border-color:var(--teal)}
+.titem .cb svg{width:12px;height:12px;color:#04231d;opacity:0}.titem.on .cb svg{opacity:1}
+.titem .dot{width:7px;height:7px;border-radius:50%;background:var(--fg-4);flex:none}
+.titem.online .dot{background:var(--ok-fg);box-shadow:0 0 5px var(--ok-fg)}
+.titem .nm{font-size:13px;color:var(--fg-2)}
+
+.mtulist{display:flex;flex-direction:column}
+.mrow{padding:14px 4px;border-bottom:1px solid var(--line)}
+.mrow:last-child{border-bottom:0}
+.mrow .m1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mrow .iname{font-family:var(--mono);font-size:13.5px;font-weight:700;color:var(--fg)}
+.mrow .rolep{font-family:var(--mono);font-size:10px;font-weight:600;padding:2px 8px;border-radius:6px}
+.rolep.server{color:#7fd0ff;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.28)}
+.rolep.routing{color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal)}
+.rolep.overlay_clients{color:#c4a6ff;background:rgba(168,130,255,.12);border:1px solid rgba(168,130,255,.3)}
+.rolep.overlay_providers{color:var(--warn-fg);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3)}
+.mrow .enc{font-size:12.5px;color:var(--fg-3)}
+.mrow .mtus{margin-left:auto;display:flex;align-items:center;gap:16px;font-family:var(--mono);font-size:12px;color:var(--fg-3)}
+.mrow .mtus b{color:var(--fg);font-weight:600}
+.mrow .mtus .okp{color:var(--ok-fg);font-weight:600}
+.mrow .desc{font-family:var(--mono);font-size:11px;color:var(--fg-4);margin-top:6px;line-height:1.5}
+/* MTU budget bar */
+.mbudget{display:flex;align-items:center;gap:12px;margin-top:9px}
+.mbudget .bar{flex:1;height:9px;border-radius:5px;overflow:hidden;display:flex;background:rgba(255,255,255,.06)}
+.mbudget .bar .eff{background:linear-gradient(90deg,var(--teal-deep),var(--teal))}
+.mbudget .bar .ov{background:repeating-linear-gradient(45deg,rgba(245,158,11,.5),rgba(245,158,11,.5) 4px,transparent 4px,transparent 8px);border-left:1px solid rgba(245,158,11,.5)}
+.mbudget .lab{font-family:var(--mono);font-size:10.5px;color:var(--fg-4);white-space:nowrap;flex:none}
+.mbudget .lab b{color:var(--teal);font-weight:600}
+.mbudget .lab .ovl{color:var(--warn-fg)}
+.mrow.warn{background:rgba(245,158,11,.04)}
+.mrow .mtus .warnp{color:var(--warn-fg);font-weight:600}
+
+/* MTU kpi strip */
+.mkpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+.mkpi{position:relative;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:18px 20px;overflow:hidden}
+.mkpi .top{display:flex;align-items:center;justify-content:space-between}
+.mkpi .l{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3)}
+.mkpi .mk{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:none}
+.mkpi .mk svg{width:16px;height:16px}
+.mkpi .v{font-size:30px;font-weight:700;letter-spacing:-.025em;line-height:1;margin:14px 0 4px}
+.mkpi .v small{font-size:14px;color:var(--fg-4);font-weight:500}
+.mkpi .d{font-family:var(--mono);font-size:11px;color:var(--fg-4)}
+.mkpi .acc{position:absolute;left:0;right:0;bottom:0;height:3px}
+.dbar{display:inline-flex;align-items:center;gap:8px}
+.dbar .t{width:46px;height:6px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden;display:inline-block}
+.dbar .t i{display:block;height:100%;border-radius:4px;background:var(--teal)}
+@media(max-width:1100px){.mkpis{grid-template-columns:1fr 1fr}}
+
+/* protocol group headers in config list */
+.protohdr{display:flex;align-items:center;gap:10px;padding:14px 4px 10px;margin-top:4px}
+.protohdr:first-child{margin-top:0}
+.protohdr .pm{width:22px;height:22px;display:flex;flex:none}.protohdr .pm svg{width:22px;height:22px}
+.protohdr .pn{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--fg-2)}
+.protohdr .pcnt{font-family:var(--mono);font-size:10.5px;color:var(--fg-4);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;padding:2px 8px}
+.protohdr .ln{flex:1;height:1px;background:var(--line)}
+/* sparkline */
+.mspark{display:inline-flex;align-items:center;gap:7px;margin-left:14px}
+.mspark svg{width:60px;height:18px;display:block}
+.mspark .sl{font-family:var(--mono);font-size:9.5px;color:var(--fg-4)}
+/* multi-target live test */
+.runlist{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}
+.runt{border:1px solid var(--line);border-radius:13px;background:var(--surface-2);padding:13px 16px}
+.runt .rh3{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.runt .rh3 b{font-size:13.5px;font-weight:600}
+.runt .rh3 .stg{margin-left:auto;font-family:var(--mono);font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:7px}
+.runt .rh3 .stg.run{color:var(--teal);background:rgba(0,205,171,.12);border:1px solid var(--line-teal)}
+.runt .rh3 .stg.ok{color:var(--ok-fg);background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.28)}
+.runt .rh3 .stg.un{color:var(--danger-fg);background:rgba(238,66,61,.12);border:1px solid rgba(238,66,61,.3)}
+.runt .prog{height:6px;border-radius:4px;background:rgba(0,205,171,.12);overflow:hidden}
+.runt .prog i{display:block;height:100%;background:var(--teal);border-radius:4px;transition:width .3s}
+.runt .rq{font-family:var(--mono);font-size:10.5px;color:var(--fg-4);margin-top:7px}
+.applybtn{font-family:var(--sans);font-size:11px;font-weight:600;color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal);border-radius:7px;padding:4px 10px;cursor:pointer;transition:.15s}
+.applybtn:hover{background:var(--teal);color:#04231d}
+
+.mtbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.mtbl thead th{text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4);font-weight:500;padding:11px 14px;border-bottom:1px solid var(--line)}
+.mtbl tbody td{padding:13px 14px;border-bottom:1px solid rgba(255,255,255,.05);font-family:var(--mono);font-size:12.5px}
+.mtbl .st-un{color:var(--danger-fg);font-weight:600}
+.mtbl .st-ok{color:var(--ok-fg);font-weight:600}
+.runbox{border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:16px 18px;margin-top:16px}
+.runbox .rt2{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
+.runbox .rt2 b{font-size:14px;font-weight:600}
+.runbox .un{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--danger-fg);background:rgba(238,66,61,.12);border:1px solid rgba(238,66,61,.3);border-radius:7px;padding:3px 9px}
+.runbox .prog{height:6px;border-radius:4px;background:rgba(0,205,171,.15);overflow:hidden}
+.runbox .prog i{display:block;height:100%;background:var(--teal);border-radius:4px}
+.runbox .q{font-family:var(--mono);font-size:11px;color:var(--fg-4);margin-top:8px}
+
+@media(max-width:1100px){.calc-grid,.results,.mtu-grid{grid-template-columns:1fr}.chips{grid-template-columns:1fr}}
+
+/* ===== subnet calculator v2 ===== */
+.sc-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.sc-head .l h2{font-size:18px;font-weight:700;letter-spacing:-.01em;margin:0}
+.sc-head .l p{font-size:13px;color:var(--fg-3);margin:5px 0 0}
+.sc-inputs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.scbox{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.scbox.base{border-top:3px solid var(--teal)}
+.scbox.excl{border-top:3px solid var(--danger-fg)}
+.scbox .sbh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line)}
+.scbox .sbh .t{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700}
+.scbox .sbh .t .d{width:8px;height:8px;border-radius:50%}
+.scbox .sbh .t .d.teal{background:var(--teal);box-shadow:0 0 7px var(--teal)}
+.scbox .sbh .t .d.red{background:var(--danger-fg);box-shadow:0 0 7px var(--danger-fg)}
+.scbox .sbb{padding:16px 18px}
+.scbox textarea{width:100%;box-sizing:border-box;font-family:var(--mono);font-size:13px;line-height:1.65;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:13px;outline:none;resize:vertical;min-height:84px;transition:.2s}
+.scbox textarea:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
+.qchips{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.qchip{font-family:var(--mono);font-size:11px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;transition:.15s}
+.qchip:hover{border-color:var(--line-teal);color:var(--teal)}
+.qchip.add::before{content:"+ ";color:var(--fg-4)}
+
+/* picker */
+.picker{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;margin-bottom:18px}
+.pick-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:15px 18px;border-bottom:1px solid var(--line)}
+.pick-h .pt{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700}
+.pick-h .pt svg{width:17px;height:17px;color:var(--teal)}
+.pick-h .filt2{flex:1;min-width:200px;position:relative}
+.pick-h .filt2 svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--fg-4)}
+.pick-h .filt2 input{width:100%;box-sizing:border-box;font-size:13px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:9px;padding:9px 12px 9px 34px;outline:none}
+.pick-h .filt2 input:focus{border-color:var(--teal)}
+.pick-h .pc{font-family:var(--mono);font-size:12px;color:var(--fg-3)}.pick-h .pc b{color:var(--teal)}
+.pick-h .addbtn{font-family:var(--sans);font-size:12.5px;font-weight:600;color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal);border-radius:9px;padding:8px 14px;cursor:pointer;transition:.15s}
+.pick-h .addbtn:hover{background:var(--teal);color:#04231d}
+.pick-grid{max-height:230px;overflow:auto;padding:12px 18px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.nchip{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11.5px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;cursor:pointer;transition:.14s;min-width:0}
+.nchip:hover{border-color:var(--line-teal)}
+.nchip.on{border-color:var(--teal);background:rgba(0,205,171,.08)}
+.nchip .nd{width:7px;height:7px;border-radius:50%;flex:none}
+.nchip .nd.v4{background:var(--teal)}.nchip .nd.v6{background:#c4a6ff}
+.nchip .nn{color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.nchip .nc{color:var(--fg);font-weight:600;flex:none}
+.nchip.on .nc{color:var(--teal)}
+.nchip .nk{margin-left:auto;width:15px;height:15px;border-radius:4px;border:1.5px solid var(--line-2);flex:none;display:flex;align-items:center;justify-content:center}
+.nchip.on .nk{background:var(--teal);border-color:var(--teal)}
+.nchip .nk svg{width:10px;height:10px;color:#04231d;opacity:0}.nchip.on .nk svg{opacity:1}
+
+/* action bar */
+.sc-action{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:stretch;margin-bottom:18px}
+.cloudbox{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:16px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.cloudbox .ci2{width:34px;height:34px;border-radius:10px;background:rgba(59,130,246,.12);color:#7fd0ff;display:flex;align-items:center;justify-content:center;flex:none}
+.cloudbox .ci2 svg{width:18px;height:18px}
+.cloudbox .cl{flex:1;min-width:120px}.cloudbox .cl b{font-size:13.5px;font-weight:600;display:block}.cloudbox .cl span{font-size:11.5px;color:var(--fg-3)}
+.cloudbox select{width:auto;min-width:150px;font-size:13px;padding:9px 34px 9px 12px}
+.cloudbox .cfb{font-family:var(--sans);font-size:12.5px;font-weight:600;color:#7fd0ff;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.28);border-radius:9px;padding:9px 14px;cursor:pointer;transition:.15s}
+.cloudbox .cfb:hover{background:rgba(59,130,246,.2)}
+.calcbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:220px;background:var(--teal);color:#04231d;border:0;border-radius:16px;cursor:pointer;font-family:var(--sans);transition:.18s;box-shadow:0 14px 30px -12px rgba(0,205,171,.6);padding:0 28px}
+.calcbtn:hover{background:var(--teal-2);transform:translateY(-1px)}
+.calcbtn b{font-size:15px;font-weight:700;display:flex;align-items:center;gap:9px}.calcbtn b svg{width:18px;height:18px}
+.calcbtn span{font-family:var(--mono);font-size:10.5px;opacity:.7}
+
+/* results */
+.resv2{border:1px solid var(--line-teal);border-radius:18px;background:var(--card);overflow:hidden}
+.resv2 .sumbar{display:flex;border-bottom:1px solid var(--line)}
+.resv2 .sumbar .si{flex:1;padding:16px 20px;border-right:1px solid var(--line)}
+.resv2 .sumbar .si:last-child{border-right:0}
+.resv2 .sumbar .si .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4)}
+.resv2 .sumbar .si .v{font-size:23px;font-weight:700;letter-spacing:-.02em;margin-top:5px}
+.resv2 .sumbar .si .v.teal{color:var(--teal)}
+.resv2 .rctrl{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.fmt-tabs{display:flex;gap:8px}
+.fmt-tabs .ft{display:inline-flex;align-items:center;gap:7px;font-family:var(--sans);font-size:13px;font-weight:600;color:var(--fg-3);background:transparent;border:1px solid var(--line-2);border-radius:10px;padding:8px 14px;cursor:pointer;transition:.15s}
+.fmt-tabs .ft:hover{border-color:var(--line-teal)}
+.fmt-tabs .ft.on{color:var(--teal);background:rgba(0,205,171,.1);border-color:var(--line-teal)}
+.fmt-tabs .ft .pm{width:15px;height:15px;display:flex}.fmt-tabs .ft .pm svg{width:15px;height:15px}
+.resout2{font-family:var(--mono);font-size:12px;line-height:1.75;color:var(--fg-2);padding:18px;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;background:var(--ink-2)}
+.resout2 .cidr{color:var(--teal)}.resout2 .kw{color:#c4a6ff}.resout2 .mask{color:var(--fg-3)}
+
+/* skinned scrollbars */
+.pick-grid,.resout2,.mtulist,.npscroll{scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.pick-grid::-webkit-scrollbar,.resout2::-webkit-scrollbar,.mtulist::-webkit-scrollbar{width:10px;height:10px}
+.pick-grid::-webkit-scrollbar-track,.resout2::-webkit-scrollbar-track,.mtulist::-webkit-scrollbar-track{background:transparent}
+.pick-grid::-webkit-scrollbar-thumb,.resout2::-webkit-scrollbar-thumb,.mtulist::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:9px;border:2px solid transparent;background-clip:padding-box}
+.pick-grid::-webkit-scrollbar-thumb:hover,.resout2::-webkit-scrollbar-thumb:hover,.mtulist::-webkit-scrollbar-thumb:hover{background:var(--line-teal);background-clip:padding-box}
+.pick-grid::-webkit-scrollbar-corner,.resout2::-webkit-scrollbar-corner{background:transparent}
+.resout2::-webkit-scrollbar-thumb{background:rgba(0,205,171,.3);background-clip:padding-box}
+.resout2::-webkit-scrollbar-thumb:hover{background:rgba(0,205,171,.55);background-clip:padding-box}
+</style>

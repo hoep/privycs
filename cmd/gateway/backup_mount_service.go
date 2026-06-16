@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"os/user"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -378,6 +379,31 @@ func (g *Gateway) checkMountStatus(mountPoint string) (mounted bool, freeSpace s
 	}
 
 	return true, freeSpace, nil
+}
+
+// getMountUsage returns the human-readable total/used/avail and the integer
+// used-percent for a mounted path via a single df call. Returns zero values when
+// the path is not a mountpoint or df fails, so callers can treat it as "unknown".
+func (g *Gateway) getMountUsage(mountPoint string) (total, used, avail string, usedPercent int) {
+	// #nosec G204 -- command name is a constant; mountPoint is an internally-derived path, not unsanitized end-user input
+	if err := exec.Command("mountpoint", "-q", mountPoint).Run(); err != nil {
+		return "", "", "", 0
+	}
+	// #nosec G204 -- command name is a constant; mountPoint is an internally-derived path, not unsanitized end-user input
+	output, err := exec.Command("df", "-h", "--output=size,used,avail,pcent", mountPoint).CombinedOutput()
+	if err != nil {
+		return "", "", "", 0
+	}
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	if len(lines) < 2 {
+		return "", "", "", 0
+	}
+	fields := strings.Fields(lines[1])
+	if len(fields) < 4 {
+		return "", "", "", 0
+	}
+	usedPercent, _ = strconv.Atoi(strings.TrimSuffix(fields[3], "%"))
+	return fields[0], fields[1], fields[2], usedPercent
 }
 
 // ensureMountOnBoot restores the remote mount if configured
