@@ -10,10 +10,37 @@
       </div>
       <div class="phact">
         <span class="dx-live"><span class="pdot"></span> Live</span>
-        <button @click="showWizard = true" class="btn btn-primary btn-sm">
-          <PlusIcon class="h-4 w-4" style="display:inline;vertical-align:middle;margin-right:4px" />
-          New Link
-        </button>
+        <Menu as="div" class="relative" style="display:inline-block">
+          <MenuButton class="btn btn-primary btn-sm">
+            <PlusIcon class="h-4 w-4" style="display:inline;vertical-align:middle;margin-right:4px" />
+            New Link
+            <ChevronDownIcon class="h-3.5 w-3.5" style="display:inline;vertical-align:middle;margin-left:4px" />
+          </MenuButton>
+          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+            <MenuItems class="absolute right-0 z-20 mt-2 w-72 origin-top-right rounded-lg bg-surface border border-border shadow-lg focus:outline-none">
+              <div class="py-1">
+                <MenuItem v-slot="{ active }">
+                  <button @click="showWizard = true" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-start gap-3 px-4 py-2.5 w-full text-left']">
+                    <ServerIcon class="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
+                    <span>
+                      <span class="block text-sm font-medium text-text">New Link</span>
+                      <span class="block text-xs text-text-secondary">Agent ↔ Agent (two Privycs sites)</span>
+                    </span>
+                  </button>
+                </MenuItem>
+                <MenuItem v-slot="{ active }">
+                  <button @click="showExternalWizard = true" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-start gap-3 px-4 py-2.5 w-full text-left']">
+                    <ServerStackIcon class="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
+                    <span>
+                      <span class="block text-sm font-medium text-text">Add External Link</span>
+                      <span class="block text-xs text-text-secondary">Agent ↔ Router / FRITZ!Box</span>
+                    </span>
+                  </button>
+                </MenuItem>
+              </div>
+            </MenuItems>
+          </transition>
+        </Menu>
       </div>
     </div>
 
@@ -291,10 +318,16 @@
           <path d="M9 7H6a3 3 0 0 0 0 6h3M15 7h3a3 3 0 0 1 0 6h-3M8 10h8"/>
         </svg>
         <p style="font-family:var(--mono);font-size:13px;color:var(--fg-3);margin:0 0 16px">No site-to-site links yet</p>
-        <button @click="showWizard = true" class="btn btn-primary btn-sm">
-          <PlusIcon class="h-4 w-4" style="display:inline;vertical-align:middle;margin-right:4px" />
-          Create First Link
-        </button>
+        <div style="display:flex;gap:8px;justify-content:center">
+          <button @click="showWizard = true" class="btn btn-primary btn-sm">
+            <PlusIcon class="h-4 w-4" style="display:inline;vertical-align:middle;margin-right:4px" />
+            New Link
+          </button>
+          <button @click="showExternalWizard = true" class="btn btn-sm">
+            <ServerStackIcon class="h-4 w-4" style="display:inline;vertical-align:middle;margin-right:4px" />
+            Add External Link
+          </button>
+        </div>
       </div>
 
       <!-- Loading skeleton -->
@@ -407,10 +440,17 @@
 
     <!-- ── Modals ─────────────────────────────────────────────────────────────── -->
 
-    <!-- Create Wizard Modal -->
+    <!-- Create Wizard Modal (agent <-> agent) -->
     <SiteToSiteLinkWizard
       :is-open="showWizard"
       @close="showWizard = false"
+      @created="onCreated"
+    />
+
+    <!-- External Link Wizard Modal (agent <-> router / FRITZ!Box) -->
+    <SiteToSiteExternalLinkWizard
+      :is-open="showExternalWizard"
+      @close="showExternalWizard = false"
       @created="onCreated"
     />
 
@@ -611,10 +651,13 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
   PlusIcon,
   LinkIcon,
   ServerIcon,
+  ServerStackIcon,
+  ChevronDownIcon,
   ArrowsRightLeftIcon,
   TrashIcon,
   PencilIcon,
@@ -623,6 +666,7 @@ import {
   ArrowDownTrayIcon
 } from '@heroicons/vue/24/outline'
 import SiteToSiteLinkWizard from '@/components/connectivity/SiteToSiteLinkWizard.vue'
+import SiteToSiteExternalLinkWizard from '@/components/connectivity/SiteToSiteExternalLinkWizard.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import { listLinks, deleteLink, updateLink, type SiteToSiteLink } from '@/services/siteToSiteApi'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
@@ -637,6 +681,7 @@ const { success: toastSuccess, error: toastError } = useToast()
 const links = ref<SiteToSiteLink[]>([])
 const loading = ref(true)
 const showWizard = ref(false)
+const showExternalWizard = ref(false)
 
 const fetchLinks = async () => {
   loading.value = true

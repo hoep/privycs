@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
 )
 
 // SiteToSiteSQL is the production *sql.DB-backed SiteToSiteRepository.
@@ -63,6 +64,38 @@ func (r *SiteToSiteSQL) UpdateLinkFields(ctx context.Context, linkID, name, aSub
 		  WHERE id = $7`,
 		name, aSubnet, aLAN, bSubnet, bLAN, serverSide, linkID)
 	return err
+}
+
+// UpdateLinkExternalSide stores the external-endpoint fields for one side ('a' or
+// 'b'): its type, WireGuard public key, reachable endpoint, device [Interface]
+// Address, and the (already-encrypted by the caller) rendered .conf — stored in the
+// private_key_encrypted column, which holds this side's secret material.
+func (r *SiteToSiteSQL) UpdateLinkExternalSide(ctx context.Context, linkID, side, endpointType, publicKey, endpoint, deviceAddress, encConfig string) error {
+	if side != "a" && side != "b" {
+		return fmt.Errorf("invalid side %q", side)
+	}
+	// #nosec G201 -- `side` is validated to 'a'|'b' above; all values are parameterized
+	q := fmt.Sprintf(`UPDATE site_to_site_links
+	        SET site_%[1]s_endpoint_type = $1, site_%[1]s_public_key = $2, site_%[1]s_endpoint = $3,
+	            site_%[1]s_device_address = $4, site_%[1]s_private_key_encrypted = $5, updated_at = NOW()
+	      WHERE id = $6`, side)
+	_, err := r.db.ExecContext(ctx, q, endpointType, publicKey, endpoint, deviceAddress, encConfig, linkID)
+	return err
+}
+
+// GetLinkExternalConfig returns the endpoint_type and the stored (still-encrypted)
+// rendered .conf for one side, for the download endpoint.
+func (r *SiteToSiteSQL) GetLinkExternalConfig(ctx context.Context, linkID, side string) (endpointType, encConfig string, err error) {
+	if side != "a" && side != "b" {
+		return "", "", fmt.Errorf("invalid side %q", side)
+	}
+	var et, cfg sql.NullString
+	// #nosec G201 -- `side` is validated to 'a'|'b' above; linkID is parameterized
+	q := fmt.Sprintf(`SELECT site_%[1]s_endpoint_type, site_%[1]s_private_key_encrypted FROM site_to_site_links WHERE id = $1`, side)
+	if err = r.db.QueryRowContext(ctx, q, linkID).Scan(&et, &cfg); err != nil {
+		return "", "", err
+	}
+	return et.String, cfg.String, nil
 }
 
 // CountActiveLinks returns the number of links whose status is not 'deleted'.

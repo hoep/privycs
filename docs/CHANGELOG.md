@@ -4,7 +4,33 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.198 (2026-06-16) -- Current Release
+## v0.9.3.200 (2026-06-16) -- Current Release
+
+### Site-to-Site links to external routers and FRITZ!Box
+
+Site-to-site links can now connect a Privycs agent to an external WireGuard device
+that is not running an agent -- a standard router (UniFi, OPNsense, pfSense, and
+similar) or a FRITZ!Box. A new "Add External Link" wizard, in the New Link menu on
+the /vpn/unified/connections/site-to-site page, walks through it:
+
+- Pick the local Privycs agent and the remote device type.
+- Choose which side listens, so the agent can be the server (the device dials in)
+  or the client (the agent dials the device). A FRITZ!Box behind CGNAT stays the
+  dialing client.
+- When the agent is the server, either generate a ready-to-import WireGuard .conf
+  for the device and download it, or just provide the device's public key.
+- When the agent is the client, upload the config the router exported for this
+  peer: the agent adopts that identity and adds the router as its peer, so the
+  tunnel comes up with no key exchange and no changes on the router.
+
+The generated FRITZ!Box file is deliberately minimal (no DNS/MTU/Table/hooks) and
+uses the box's own LAN address, which FRITZ!OS requires -- it silently rewrites or
+rejects anything else. Generated configs are stored encrypted at rest. The
+existing agent-to-agent quick-link flow is unchanged.
+
+---
+
+## v0.9.3.198 (2026-06-16)
 
 ### Maintenance Center redesigned on the console design system
 

@@ -3,10 +3,27 @@ import { apiRequest } from '@/config/api'
 
 const BASE = '/api/v1/site-to-site'
 
+// A link side. The default ('agent') is a Privycs-managed agent. 'standard' is a
+// generic WireGuard router (UniFi, OPNsense/pfSense, …); 'fritzbox' is a FRITZ!Box,
+// which is very picky about its .conf. For external sides we either GENERATE the
+// device's config to download (public_key empty) or INGEST a config the device
+// already has (public_key supplied).
+export type EndpointType = 'agent' | 'standard' | 'fritzbox'
+
 export interface SiteConfig {
   agent_id: string
   tunnel_address: string   // CIDR — the gateway's IP within the shared tunnel network, e.g. "10.100.50.254/24"
   lan_networks: string[]
+
+  // External (non-agent) endpoints
+  endpoint_type?: EndpointType
+  public_key?: string      // ingest: the device's existing WireGuard public key
+  endpoint?: string        // the device's reachable host:port (when it listens / we dial it)
+  device_address?: string  // device [Interface] Address (the box LAN IP for fritzbox)
+
+  // Agent-as-client: a private key adopted from an uploaded device config, so the
+  // agent uses it (+ tunnel_address from the file) instead of generating a key.
+  private_key?: string
 }
 
 export interface SiteToSiteLink {
@@ -92,4 +109,19 @@ export async function getAvailableAgents(): Promise<AvailableAgent[]> {
 export async function suggestSubnet(): Promise<string> {
   const response = await apiRequest(`${BASE}/suggest-subnet`)
   return response.subnet || '10.100.50.0/24'
+}
+
+// downloadExternalConfig fetches the generated WireGuard .conf for an external link
+// side ('a' | 'b') and triggers a browser download. Only generated (not ingested)
+// external sides have a downloadable config.
+export async function downloadExternalConfig(linkId: string, side: 'a' | 'b', filename: string): Promise<void> {
+  const blob = await apiRequest(`${BASE}/links/${linkId}/config/${side}`, { responseType: 'blob' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
 }

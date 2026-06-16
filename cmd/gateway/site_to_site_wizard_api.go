@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 
@@ -122,6 +124,7 @@ func (h *SiteToSiteWizardHandler) RegisterSiteToSiteRoutes(router *mux.Router, a
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleGetLink))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleUpdateLink))).Methods("PUT")
 	router.Handle("/api/v1/site-to-site/links/{id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDeleteLink))).Methods("DELETE")
+	router.Handle("/api/v1/site-to-site/links/{id}/config/{side}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleDownloadExternalConfig))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/available-agents", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleAvailableAgents))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/suggest-subnet", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSuggestSubnet))).Methods("GET")
 
@@ -140,20 +143,34 @@ func (h *SiteToSiteWizardHandler) sendError(w http.ResponseWriter, status int, m
 
 // --- Quick Link Creation (the main wizard endpoint) ---
 
+// quickLinkSide describes one end of a link. endpoint_type 'agent' (default) is a
+// Privycs-managed agent (existing behaviour). 'standard'/'fritzbox' are EXTERNAL
+// devices with no agent: we generate (or ingest) their WireGuard config instead of
+// deploying an interface. For external sides, public_key/endpoint/device_address may
+// be supplied (ingest), or left empty and we generate a keypair (generate direction).
+type quickLinkSide struct {
+	AgentID string `json:"agent_id"`
+	// Subnet holds this side's TUNNEL ADDRESS as a CIDR, e.g. "10.100.50.254/24".
+	// The host part is this gateway's tunnel IP; the prefix defines the shared
+	// virtual tunnel network (both sides must be in the same network).
+	Subnet      string   `json:"tunnel_address"`
+	LANNetworks []string `json:"lan_networks"`
+
+	// External-endpoint fields (endpoint_type != "agent")
+	EndpointType  string `json:"endpoint_type"`  // "agent" | "standard" | "fritzbox"
+	PublicKey     string `json:"public_key"`     // ingest: the device's WG public key
+	Endpoint      string `json:"endpoint"`       // the device's reachable host:port (when it listens)
+	DeviceAddress string `json:"device_address"` // device [Interface] Address (box LAN IP for fritzbox)
+
+	// PrivateKey lets an AGENT side ADOPT a key from an uploaded device config
+	// (agent-as-client). When set, the agent uses this key + Subnet (the file's
+	// [Interface] Address) instead of generating a fresh keypair on the agent.
+	PrivateKey string `json:"private_key"`
+}
+
 type quickLinkRequest struct {
-	SiteA struct {
-		AgentID string `json:"agent_id"`
-		// Subnet holds this side's TUNNEL ADDRESS as a CIDR, e.g. "10.100.50.254/24".
-		// The host part is this gateway's tunnel IP; the prefix defines the shared
-		// virtual tunnel network (both sides must be in the same network).
-		Subnet      string   `json:"tunnel_address"`
-		LANNetworks []string `json:"lan_networks"`
-	} `json:"site_a"`
-	SiteB struct {
-		AgentID     string   `json:"agent_id"`
-		Subnet      string   `json:"tunnel_address"`
-		LANNetworks []string `json:"lan_networks"`
-	} `json:"site_b"`
+	SiteA quickLinkSide `json:"site_a"`
+	SiteB quickLinkSide `json:"site_b"`
 	// ServerSide is "a" (default) or "b": the server LISTENS (ListenPort, no peer
 	// Endpoint); the other side is the CLIENT (sets the server's Endpoint + a
 	// PersistentKeepalive and initiates the handshake).
@@ -170,23 +187,10 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 		return
 	}
 
-	// Validate
-	if req.SiteA.AgentID == "" || req.SiteB.AgentID == "" {
-		h.sendError(w, http.StatusBadRequest, "Both site_a.agent_id and site_b.agent_id are required")
-		return
-	}
-	if req.SiteA.AgentID == req.SiteB.AgentID {
-		h.sendError(w, http.StatusBadRequest, "Cannot link an agent to itself")
-		return
-	}
-	if req.SiteA.Subnet == "" || req.SiteB.Subnet == "" {
-		h.sendError(w, http.StatusBadRequest, "Both tunnel addresses are required (e.g. 10.100.50.254/24)")
-		return
-	}
-	if _, err := validateTunnelAddresses(req.SiteA.Subnet, req.SiteB.Subnet); err != nil {
-		h.sendError(w, http.StatusBadRequest, err.Error())
-		return
-	}
+	extA := isExternalEndpoint(req.SiteA.EndpointType)
+	extB := isExternalEndpoint(req.SiteB.EndpointType)
+
+	// Defaults shared by all combinations
 	if req.ServerSide != "a" && req.ServerSide != "b" {
 		req.ServerSide = "a"
 	}
@@ -200,25 +204,23 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 		req.MTU = 1420
 	}
 
-	// Check agents connected
-	h.gateway.agentsMutex.RLock()
-	agentA, existsA := h.gateway.agents[req.SiteA.AgentID]
-	agentB, existsB := h.gateway.agents[req.SiteB.AgentID]
-	h.gateway.agentsMutex.RUnlock()
-
-	if !existsA || agentA == nil {
-		h.sendError(w, http.StatusBadRequest, "Site A agent not connected: "+req.SiteA.AgentID)
+	// Per-side validation: agent sides need a connected agent + tunnel address;
+	// external sides (standard router / FRITZ!Box) need a device address instead.
+	if err := h.validateQuickLinkSide(req.SiteA, extA, "Site A"); err != nil {
+		h.sendError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if !existsB || agentB == nil {
-		h.sendError(w, http.StatusBadRequest, "Site B agent not connected: "+req.SiteB.AgentID)
+	if err := h.validateQuickLinkSide(req.SiteB, extB, "Site B"); err != nil {
+		h.sendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !extA && !extB && req.SiteA.AgentID == req.SiteB.AgentID {
+		h.sendError(w, http.StatusBadRequest, "Cannot link an agent to itself")
 		return
 	}
 
-	// Create tracking record
 	ctx := r.Context()
 	db := h.gateway.connectionPool.GetDB()
-
 	linkID, err := repository.NewSiteToSiteSQL(db).InsertLink(ctx, req.LinkName,
 		req.SiteA.AgentID, req.SiteA.Subnet, strings.Join(req.SiteA.LANNetworks, ","),
 		req.SiteB.AgentID, req.SiteB.Subnet, strings.Join(req.SiteB.LANNetworks, ","), req.ServerSide)
@@ -227,14 +229,57 @@ func (h *SiteToSiteWizardHandler) handleCreateQuickLink(w http.ResponseWriter, r
 		return
 	}
 
-	// Deploy asynchronously and return immediately
-	go h.deployQuickLink(linkID, req, agentA, agentB)
+	// Both-agent links keep the proven (byte-identical) deploy path; any external
+	// side routes to the mixed deployer (deploys only the agent side(s) and
+	// generates/ingests the external device's config).
+	if !extA && !extB {
+		h.gateway.agentsMutex.RLock()
+		agentA := h.gateway.agents[req.SiteA.AgentID]
+		agentB := h.gateway.agents[req.SiteB.AgentID]
+		h.gateway.agentsMutex.RUnlock()
+		go h.deployQuickLink(linkID, req, agentA, agentB)
+	} else {
+		go h.deployQuickLinkMixed(linkID, req, extA, extB)
+	}
 
 	h.sendJSON(w, http.StatusAccepted, map[string]interface{}{
 		"success": true,
 		"link_id": linkID,
 		"message": "Site-to-site link deployment started",
 	})
+}
+
+// isExternalEndpoint reports whether an endpoint type is an external (non-agent)
+// device — a standard router or a FRITZ!Box.
+func isExternalEndpoint(t string) bool {
+	return t == extProfileStandard || t == extProfileFritzbox
+}
+
+// validateQuickLinkSide validates one side of a quick-link request. Agent sides
+// require a connected agent + a tunnel address; external sides require a device
+// [Interface] Address (and, for ingest, a public key already in the request).
+func (h *SiteToSiteWizardHandler) validateQuickLinkSide(s quickLinkSide, external bool, label string) error {
+	if external {
+		// Generate flow needs the device address (we render its [Interface]);
+		// upload/manual flow instead supplies the device's public key. Require one.
+		if s.DeviceAddress == "" && s.PublicKey == "" {
+			return fmt.Errorf("%s: provide either a device address (generate) or the device public key (upload/manual)", label)
+		}
+		return nil
+	}
+	if s.AgentID == "" {
+		return fmt.Errorf("%s: agent_id is required", label)
+	}
+	if s.Subnet == "" {
+		return fmt.Errorf("%s: tunnel_address is required (e.g. 10.100.50.254/24)", label)
+	}
+	h.gateway.agentsMutex.RLock()
+	agent, ok := h.gateway.agents[s.AgentID]
+	h.gateway.agentsMutex.RUnlock()
+	if !ok || agent == nil {
+		return fmt.Errorf("%s agent not connected: %s", label, s.AgentID)
+	}
+	return nil
 }
 
 func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRequest, agentA, agentB *AgentConnection) {
@@ -350,6 +395,247 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 	logger.Info("[S2S Wizard] Link %s deployed: %s <-> %s", req.LinkName, req.SiteA.AgentID, req.SiteB.AgentID)
 }
 
+// mixedSide is a resolved view of one link side for a MIXED deployment (at least
+// one external device). It carries (a) what the OTHER side's peer needs (pubKey,
+// reachable endpoint, transit /32 + LAN networks) and (b) what THIS side needs to
+// render its own .conf when it is an external device whose keypair we generated.
+type mixedSide struct {
+	external    bool
+	profile     string // extProfileStandard | extProfileFritzbox (external only)
+	letter      string // "a" | "b"
+	agent       *AgentConnection
+	agentID     string
+	endpoint    string // host:port others dial to reach this side (when it listens)
+	listenPort  int    // agent: chosen port; external: port parsed from its endpoint
+	privKey     string // present for agent sides and for GENERATED external sides
+	pubKey      string
+	transitIP   string // this side's /32 host route (added to the remote peer's AllowedIPs)
+	transitCIDR string // agent interface Address (full tunnel CIDR)
+	deviceAddr  string // external [Interface] Address (box LAN IP for fritzbox)
+	lanNetworks []string
+	generated   bool // external: we minted the keypair -> a downloadable .conf exists
+	isServer    bool // this side LISTENS (server); the other dials it
+}
+
+// peerLabel returns a stable name fragment for the remote peer of a mixed link.
+func peerLabel(peer mixedSide) string {
+	if peer.external {
+		return "ext-" + peer.letter
+	}
+	return peer.agentID
+}
+
+// resolveMixedSide resolves one side of a mixed link. Agent sides detect their
+// endpoint, pick a port and mint keys ON the agent. External sides either ingest
+// the device's existing public key, or generate a fresh keypair we can render into
+// a downloadable .conf.
+func (h *SiteToSiteWizardHandler) resolveMixedSide(side quickLinkSide, letter string, external bool, serverSide string) (mixedSide, error) {
+	ms := mixedSide{
+		external:    external,
+		letter:      letter,
+		lanNetworks: side.LANNetworks,
+		isServer:    serverSide == letter,
+	}
+
+	if !external {
+		h.gateway.agentsMutex.RLock()
+		ms.agent = h.gateway.agents[side.AgentID]
+		h.gateway.agentsMutex.RUnlock()
+		ms.agentID = side.AgentID
+		ms.endpoint = h.detectEndpoint(side.AgentID)
+		if ms.endpoint == "" {
+			return ms, fmt.Errorf("failed to detect public IP for agent %s", side.AgentID)
+		}
+		port := h.findAvailablePort(side.AgentID)
+		ms.listenPort = port
+		ms.endpoint = fmt.Sprintf("%s:%d", ms.endpoint, port)
+		if strings.TrimSpace(side.PrivateKey) != "" {
+			// Agent-as-client: adopt the private key from an uploaded device config
+			// (the device already trusts the matching public key).
+			pub, err := wgPublicFromPrivate(side.PrivateKey)
+			if err != nil {
+				return ms, fmt.Errorf("invalid uploaded private key: %w", err)
+			}
+			ms.privKey, ms.pubKey = strings.TrimSpace(side.PrivateKey), pub
+		} else {
+			priv, pub, err := h.generateKeysOnAgent(ms.agent)
+			if err != nil {
+				return ms, fmt.Errorf("key generation failed: %w", err)
+			}
+			ms.privKey, ms.pubKey = priv, pub
+		}
+		addr, err := netip.ParsePrefix(strings.TrimSpace(side.Subnet))
+		if err != nil {
+			return ms, fmt.Errorf("invalid tunnel address %q: %w", side.Subnet, err)
+		}
+		ms.transitCIDR = side.Subnet
+		ms.transitIP = addr.Addr().String() + "/32"
+		return ms, nil
+	}
+
+	// External device.
+	ms.profile = side.EndpointType
+	ms.deviceAddr = side.DeviceAddress
+	ms.endpoint = strings.TrimSpace(side.Endpoint)
+
+	// The agent peer routes to this device via the device address as a /32 host
+	// route (plus its LAN networks). Accept both CIDR and bare-IP device addresses.
+	if a, err := netip.ParsePrefix(strings.TrimSpace(side.DeviceAddress)); err == nil {
+		ms.transitIP = a.Addr().String() + "/32"
+	} else if a, err := netip.ParseAddr(strings.TrimSpace(side.DeviceAddress)); err == nil {
+		ms.transitIP = a.String() + "/32"
+	}
+
+	if side.PublicKey != "" {
+		ms.pubKey = side.PublicKey // ingest: the device keeps its own private key
+	} else {
+		priv, pub, err := generateWGKeyPair() // generate: mint the device identity
+		if err != nil {
+			return ms, fmt.Errorf("key generation failed: %w", err)
+		}
+		ms.privKey, ms.pubKey, ms.generated = priv, pub, true
+	}
+
+	// When the device LISTENS (agent dials it), derive its listen port from the
+	// user-provided endpoint (e.g. <id>.myfritz.net:51820).
+	if ms.isServer && ms.endpoint != "" {
+		if _, portStr, err := net.SplitHostPort(ms.endpoint); err == nil {
+			if p, err := strconv.Atoi(portStr); err == nil {
+				ms.listenPort = p
+			}
+		}
+	}
+	return ms, nil
+}
+
+// deployQuickLinkMixed deploys a link where at least one side is an external
+// device. It deploys only the agent side(s) (the external device is configured by
+// the user importing the generated/used .conf), and stores each external side's
+// identity plus an encrypted, downloadable .conf when we generated its keypair.
+// The both-agent path stays in deployQuickLink, byte-identical.
+func (h *SiteToSiteWizardHandler) deployQuickLinkMixed(linkID string, req quickLinkRequest, extA, extB bool) {
+	ctx := context.Background()
+	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
+	updateStatus := func(status, errMsg string) { _ = s2s.UpdateLinkStatus(ctx, status, errMsg, linkID) }
+
+	ifaceName := sanitizeInterfaceName(req.LinkName)
+
+	sideA, err := h.resolveMixedSide(req.SiteA, "a", extA, req.ServerSide)
+	if err != nil {
+		updateStatus("error", "Site A: "+err.Error())
+		return
+	}
+	sideB, err := h.resolveMixedSide(req.SiteB, "b", extB, req.ServerSide)
+	if err != nil {
+		updateStatus("error", "Site B: "+err.Error())
+		return
+	}
+
+	ifaceIDA, err := h.applyMixedSide(ctx, linkID, ifaceName, req, sideA, sideB)
+	if err != nil {
+		updateStatus("error", "Site A: "+err.Error())
+		return
+	}
+	ifaceIDB, err := h.applyMixedSide(ctx, linkID, ifaceName, req, sideB, sideA)
+	if err != nil {
+		updateStatus("error", "Site B: "+err.Error())
+		return
+	}
+
+	if ifaceIDA > 0 || ifaceIDB > 0 {
+		_ = s2s.UpdateLinkInterfaceIDs(ctx, ifaceIDA, ifaceIDB, linkID)
+	}
+	// Record the shared tunnel network from whichever side is an agent.
+	for _, cidr := range []string{sideA.transitCIDR, sideB.transitCIDR} {
+		if cidr == "" {
+			continue
+		}
+		if p, e := netip.ParsePrefix(cidr); e == nil {
+			_ = s2s.UpdateLinkTransit(ctx, p.Masked().String(), linkID)
+			break
+		}
+	}
+
+	// If there is an agent side, poll for an actual handshake (the user may have
+	// already imported the device config); otherwise just mark it ready.
+	if ifaceIDA > 0 || ifaceIDB > 0 {
+		h.finalizeLinkStatus(ctx, linkID, ifaceIDA, sideB.pubKey, ifaceIDB, sideA.pubKey)
+	} else {
+		updateStatus("deploying", "External device configs generated; import them on both routers")
+	}
+
+	h.broadcastS2SCount(ctx)
+	logger.Info("[S2S Wizard] Mixed link %s deployed (extA=%v extB=%v)", req.LinkName, extA, extB)
+}
+
+// applyMixedSide deploys/persists ONE side of a mixed link. Agent sides deploy the
+// routing interface + the single remote peer and return the interface DB id.
+// External sides persist their identity (+ an encrypted downloadable .conf when we
+// generated their keypair) and return 0.
+func (h *SiteToSiteWizardHandler) applyMixedSide(ctx context.Context, linkID, ifaceName string, req quickLinkRequest, self, peer mixedSide) (int, error) {
+	if !self.external {
+		return h.deployLinkSide(ctx, linkSideParams{
+			localAgent:      self.agent,
+			localAgentID:    self.agentID,
+			remoteAgentID:   peerLabel(peer),
+			ifaceName:       ifaceName,
+			listenPort:      self.listenPort,
+			localPrivKey:    self.privKey,
+			localPubKey:     self.pubKey,
+			localTransitIP:  self.transitCIDR,
+			mtu:             req.MTU,
+			linkName:        req.LinkName,
+			peerPubKey:      peer.pubKey,
+			peerEndpoint:    peer.endpoint,
+			peerTransitIP:   peer.transitIP,
+			peerLANNetworks: peer.lanNetworks,
+			keepalive:       req.PersistentKeepalive,
+			isServer:        self.isServer,
+		})
+	}
+
+	// External side: persist identity, and render+encrypt a downloadable .conf when
+	// we generated the keypair (ingested configs keep the device's own private key).
+	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
+	encConfig := ""
+	if self.generated {
+		keepalive := req.PersistentKeepalive
+		if keepalive <= 0 {
+			keepalive = 25
+		}
+		// Far-side destinations only: the peer's tunnel /32 + the networks behind it.
+		far := append([]string{peer.transitIP}, peer.lanNetworks...)
+		params := externalConfigParams{
+			profile:          self.profile,
+			devicePrivateKey: self.privKey,
+			deviceAddress:    self.deviceAddr,
+			serverPublicKey:  peer.pubKey,
+			allowedIPs:       far,
+		}
+		if self.isServer {
+			params.deviceListenPort = self.listenPort // device waits; agent dials it
+		} else {
+			params.serverEndpoint = peer.endpoint // device dials the agent
+			params.persistentKeepalive = keepalive
+		}
+		rendered := generateExternalWGConfig(params)
+		if fieldEncryptionManager != nil {
+			enc, err := fieldEncryptionManager.EncryptKey(rendered)
+			if err != nil {
+				return 0, fmt.Errorf("failed to encrypt external config: %w", err)
+			}
+			encConfig = enc
+		} else {
+			encConfig = rendered // no field encryption configured (dev); decrypt is tolerant
+		}
+	}
+
+	if err := s2s.UpdateLinkExternalSide(ctx, linkID, self.letter, self.profile, self.pubKey, self.endpoint, self.deviceAddr, encConfig); err != nil {
+		return 0, fmt.Errorf("failed to persist external side: %w", err)
+	}
+	return 0, nil
+}
+
 // linkSideParams carries everything needed to (re)deploy ONE side of a
 // site-to-site link: the local routing interface plus the single remote peer.
 type linkSideParams struct {
@@ -380,11 +666,18 @@ type linkSideParams struct {
 func (h *SiteToSiteWizardHandler) deployLinkSide(ctx context.Context, p linkSideParams) (int, error) {
 	// AllowedIPs for the single remote peer: its tunnel /32 (so the tunnel link IP
 	// is routed) plus the networks behind it. The shared tunnel network itself is
-	// covered by this interface's own Address prefix.
-	allowedIPs := p.peerTransitIP
-	if len(p.peerLANNetworks) > 0 {
-		allowedIPs += "," + strings.Join(p.peerLANNetworks, ",")
+	// covered by this interface's own Address prefix. Filter empties so an
+	// external/upload side with no transit /32 (only router AllowedIPs) is clean.
+	allowedParts := make([]string, 0, 1+len(p.peerLANNetworks))
+	if strings.TrimSpace(p.peerTransitIP) != "" {
+		allowedParts = append(allowedParts, strings.TrimSpace(p.peerTransitIP))
 	}
+	for _, n := range p.peerLANNetworks {
+		if t := strings.TrimSpace(n); t != "" {
+			allowedParts = append(allowedParts, t)
+		}
+	}
+	allowedIPs := strings.Join(allowedParts, ",")
 
 	config := InterfaceCreateRequest{
 		AgentID:       p.localAgentID,
@@ -1178,6 +1471,51 @@ func (h *SiteToSiteWizardHandler) deleteInterfaceOnAgent(agent *AgentConnection,
 	if _, err := h.gateway.sendCommandWithTimeout(agent, msg, 15*time.Second); err != nil {
 		logger.Info("[S2S Wizard] Warning: Failed to delete interface %s on agent %s: %v", ifaceName, agent.ID, err)
 	}
+}
+
+// --- External device config download ---
+
+// handleDownloadExternalConfig returns the generated WireGuard .conf for an
+// external link side (standard router / FRITZ!Box) as a file download. Only sides
+// whose keypair we generated have a stored config; ingested sides keep the
+// device's own private key and therefore have no downloadable config here.
+func (h *SiteToSiteWizardHandler) handleDownloadExternalConfig(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	linkID := vars["id"]
+	side := strings.ToLower(strings.TrimSpace(vars["side"]))
+	if side != "a" && side != "b" {
+		h.sendError(w, http.StatusBadRequest, "side must be 'a' or 'b'")
+		return
+	}
+
+	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
+	endpointType, encConfig, err := s2s.GetLinkExternalConfig(r.Context(), linkID, side)
+	if err != nil {
+		h.sendError(w, http.StatusNotFound, "link side not found: "+err.Error())
+		return
+	}
+	if !isExternalEndpoint(endpointType) {
+		h.sendError(w, http.StatusBadRequest, "this side is a Privycs agent, not an external device")
+		return
+	}
+	if encConfig == "" {
+		h.sendError(w, http.StatusNotFound, "no generated config for this side (the device's config was ingested, so its private key is not stored)")
+		return
+	}
+
+	// Decrypt at-rest (tolerant: legacy plaintext passes through unchanged).
+	conf := encConfig
+	if fieldEncryptionManager != nil {
+		if dec, derr := fieldEncryptionManager.decryptKey(encConfig); derr == nil {
+			conf = dec
+		}
+	}
+
+	filename := fmt.Sprintf("%s-%s.conf", sanitizeInterfaceName(linkID), side)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Disposition", "attachment; filename=\""+filename+"\"")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(conf))
 }
 
 // --- Available Agents ---

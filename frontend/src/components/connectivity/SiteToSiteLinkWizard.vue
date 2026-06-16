@@ -357,7 +357,6 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
-  LinkIcon,
   XMarkIcon,
   ChevronUpDownIcon,
   ServerIcon,
