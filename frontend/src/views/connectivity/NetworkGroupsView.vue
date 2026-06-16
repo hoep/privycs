@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Console Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ NETWORK GROUPS ]</span>
@@ -49,7 +49,7 @@
     </div>
 
     <!-- Main Content -->
-    <div class="max-w-7xl mx-auto px-6 pb-10">
+    <div class="pb-10">
       <!-- KPI strip -->
       <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
         <div class="dx-kpi">
@@ -443,7 +443,7 @@
                           No networks assigned
                         </div>
                         <div
-                          v-for="network in assignedNetworks"
+                          v-for="network in sortedAssignedNetworks"
                           :key="network.id"
                           class="netrow"
                         >
@@ -567,10 +567,20 @@ const avgNetworksPerGroup = computed(() => {
   return (totalNetworksInGroups.value / networkGroups.value.length).toFixed(1)
 })
 
+const networkLabel = (n) => n.network_name || n.name || ''
+
 const availableNetworks = computed(() => {
   const assignedIds = new Set(assignedNetworks.value.map(n => n.id))
-  return allNetworks.value.filter(n => !assignedIds.has(n.id))
+  return allNetworks.value
+    .filter(n => !assignedIds.has(n.id))
+    .sort((a, b) => networkLabel(a).localeCompare(networkLabel(b), undefined, { sensitivity: 'base', numeric: true }))
 })
+
+const sortedAssignedNetworks = computed(() =>
+  [...(assignedNetworks.value ?? [])].sort((a, b) =>
+    networkLabel(a).localeCompare(networkLabel(b), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const sortedGroups = computed(() => {
   const sorted = [...networkGroups.value].sort((a, b) => {

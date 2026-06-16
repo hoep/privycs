@@ -150,7 +150,7 @@
                                   </span>
                                 </li>
                               </ListboxOption>
-                              <ListboxOption v-for="user in users" :key="user.id" :value="user.id" v-slot="{ active, selected }" as="template">
+                              <ListboxOption v-for="user in sortedUsers" :key="user.id" :value="user.id" v-slot="{ active, selected }" as="template">
                                 <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                                   <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
                                     {{ user.display_name || user.email }}
@@ -582,6 +582,13 @@ const isServerOrStandardInterface = computed(() => {
   const role = props.interfaceRole || interfaceData.value?.interface_role
   return role === 'server' || role === 'standard' || !role
 })
+
+// Alphabetically sorted user dropdown (A->Z, case-insensitive) by visible label.
+const sortedUsers = computed(() =>
+  [...(users.value ?? [])].sort((a, b) =>
+    String(a.display_name || a.email || '').localeCompare(String(b.display_name || b.email || ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 // Computed: User label
 const selectedUserLabel = computed(() => {

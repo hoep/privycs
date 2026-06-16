@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ VPN PEERS ]</span>
@@ -86,7 +86,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- Tab Navigation -->
       <div class="tabs" role="tablist" aria-label="Tabs">
         <button
@@ -1566,7 +1566,7 @@
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                         <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="template in allTemplates" :key="template.id" v-slot="{ active }">
+                          <MenuItem v-for="template in sortedAllTemplates" :key="template.id" v-slot="{ active }">
                             <button
                               type="button"
                               @click="applyTemplate(template)"
@@ -1653,7 +1653,7 @@
                               No template (manual configuration)
                             </button>
                           </MenuItem>
-                          <MenuItem v-for="template in availableTemplates" :key="template.id" v-slot="{ active }">
+                          <MenuItem v-for="template in sortedAvailableTemplates" :key="template.id" v-slot="{ active }">
                             <button
                               type="button"
                               @click="applyTemplate(template)"
@@ -1825,7 +1825,7 @@
                               No user assigned
                             </button>
                           </MenuItem>
-                          <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
+                          <MenuItem v-for="user in sortedUsers" :key="user.id" v-slot="{ active }">
                             <button
                               type="button"
                               @click="formData.user_id = user.id"
@@ -2726,6 +2726,16 @@ const availableTemplates = ref<any[]>([])
 const templateFirstMode = ref(false)
 const allTemplates = ref<any[]>([])
 
+// Alphabetical (case-insensitive) template lists for the template dropdowns.
+const sortedAvailableTemplates = computed(() =>
+  [...(availableTemplates.value ?? [])].sort((a: any, b: any) =>
+    String(a.template_name || '').localeCompare(String(b.template_name || ''), undefined, { sensitivity: 'base', numeric: true }))
+)
+const sortedAllTemplates = computed(() =>
+  [...(allTemplates.value ?? [])].sort((a: any, b: any) =>
+    String(a.template_name || '').localeCompare(String(b.template_name || ''), undefined, { sensitivity: 'base', numeric: true }))
+)
+
 // Geolocation
 const {
   geolocationAvailable,
@@ -2752,18 +2762,22 @@ const selectedExitPoints = ref<Peer[]>([])
 // Computed: Available interfaces for filter
 const availableInterfaces = computed(() => {
   const interfaceNames = new Set(peers.value.map(p => p.interface_name))
-  return Array.from(interfaceNames).sort()
+  return Array.from(interfaceNames).sort((a: any, b: any) =>
+    String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true }))
 })
 
 // Computed: Available interfaces for exit points filter
 const availableExitPointInterfaces = computed(() => {
   const interfaceNames = new Set(exitPointPeers.value.map(p => p.interface_name))
-  return Array.from(interfaceNames).sort()
+  return Array.from(interfaceNames).sort((a: any, b: any) =>
+    String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true }))
 })
 
-// Computed: Available interfaces for modal select
+// Computed: Available interfaces for modal select (A->Z by interface name)
 const availableInterfacesForSelect = computed(() => {
-  return Array.isArray(interfaces.value) ? interfaces.value : []
+  const list = Array.isArray(interfaces.value) ? interfaces.value : []
+  return [...list].sort((a: any, b: any) =>
+    String(a.interface_name || '').localeCompare(String(b.interface_name || ''), undefined, { sensitivity: 'base', numeric: true }))
 })
 
 // Computed: Default interface ID for add modals (pre-fill with overlay_clients or single interface)
@@ -4715,6 +4729,11 @@ const currentInterfaceId = computed(() => {
 
 // Users list for assignment
 const users = ref<Array<{id: string, email: string, full_name: string}>>([])
+// Alphabetical (case-insensitive) user list for the assignment dropdown.
+const sortedUsers = computed(() =>
+  [...(users.value ?? [])].sort((a, b) =>
+    String(a.email || '').localeCompare(String(b.email || ''), undefined, { sensitivity: 'base', numeric: true }))
+)
 
 // Auto-refresh interval (30 seconds)
 const AUTO_REFRESH_INTERVAL = 30000

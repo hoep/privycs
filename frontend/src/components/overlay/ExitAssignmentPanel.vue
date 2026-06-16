@@ -461,7 +461,9 @@ const filteredAvailableExits = computed(() => {
     )
   }
 
-  return filtered
+  return [...filtered].sort((a, b) =>
+    String(a.exit_name || '').localeCompare(String(b.exit_name || ''), undefined, { sensitivity: 'base', numeric: true })
+  )
 })
 
 // Methods

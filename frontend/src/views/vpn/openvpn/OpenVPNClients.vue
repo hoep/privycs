@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ VPN · OPENVPN · CLIENTS ]</span>
@@ -57,7 +57,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- Tab Navigation -->
       <div class="tabs">
         <button
@@ -1582,7 +1582,7 @@
                                 No template (manual configuration)
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="template in availableTemplates" :key="template.id" v-slot="{ active }">
+                            <MenuItem v-for="template in sortedTemplateOptions" :key="template.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="applyTemplate(template)"
@@ -1617,7 +1617,7 @@
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                           <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                            <MenuItem v-for="iface in sortedInterfaceOptions" :key="iface.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="selectInterface(iface)"
@@ -1808,7 +1808,7 @@
                                 No user assigned
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
+                            <MenuItem v-for="user in sortedUserOptions" :key="user.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="formData.user_id = user.id"
@@ -2063,7 +2063,7 @@
                               </li>
                             </ListboxOption>
                             <ListboxOption
-                              v-for="user in users"
+                              v-for="user in sortedUserOptions"
                               :key="user.id"
                               :value="user.id"
                               v-slot="{ active, selected }"
@@ -2738,6 +2738,23 @@ const clients = ref([])
 const interfaces = ref([])
 const users = ref([])
 const loadingUsers = ref(false)
+
+// Alphabetically sorted copies for entity-selection dropdowns (A->Z, case-insensitive)
+const sortedInterfaceOptions = computed(() =>
+  [...(interfaces.value ?? [])].sort((a, b) =>
+    String(a.interface_name).localeCompare(String(b.interface_name), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+const sortedUserOptions = computed(() =>
+  [...(users.value ?? [])].sort((a, b) =>
+    String(a.display_name || a.email).localeCompare(String(b.display_name || b.email), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+const sortedTemplateOptions = computed(() =>
+  [...(availableTemplates.value ?? [])].sort((a, b) =>
+    String(a.template_name).localeCompare(String(b.template_name), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 const showCreateModal = ref(false)
 
 // Bulk selection

@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ OVERLAY PROVIDERS ]</span>
@@ -29,7 +29,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- Stats Overview Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Total Providers -->
@@ -443,7 +443,9 @@ const stats = computed(() => ({
 }))
 
 const availableCountries = computed(() => {
-  return [...new Set(providers.value.map(p => p.country_code))].sort()
+  return [...new Set(providers.value.map(p => p.country_code))].sort((a, b) =>
+    String(a ?? '').localeCompare(String(b ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
 })
 
 const filteredProviders = computed(() => {

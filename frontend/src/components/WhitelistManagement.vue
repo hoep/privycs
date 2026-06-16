@@ -270,7 +270,7 @@
                         leave-to-class="transform opacity-0 scale-95"
                       >
                         <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                          <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
                             <button
                               @click="formData.agent_id = agent.id"
                               type="button"
@@ -495,6 +495,12 @@ const props = defineProps({
 })
 
 const { addToast } = useToast()
+
+const sortedAgents = computed(() =>
+  [...(props.agents ?? [])].sort((a, b) =>
+    String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 // State
 const allEntries = ref([])

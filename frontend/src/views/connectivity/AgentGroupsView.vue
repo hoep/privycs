@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ CONNECTIVITY ]</span>
@@ -108,7 +108,7 @@
     </div>
 
     <!-- Main Content -->
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- KPI Strip -->
       <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
         <div class="dx-kpi">
@@ -305,7 +305,7 @@
                           leave-to-class="transform opacity-0 scale-95"
                         >
                           <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 w-full overflow-auto dx-menu">
-                            <ListboxOption v-for="agent in availableAgents" :key="agent.id" :value="agent.id" v-slot="{ active, selected }">
+                            <ListboxOption v-for="agent in sortedAvailableAgents" :key="agent.id" :value="agent.id" v-slot="{ active, selected }">
                               <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
                                 <span class="block truncate flex-1">{{ agent.name }}</span>
                                 <CheckIcon v-if="selected" class="ml-auto" />
@@ -462,6 +462,11 @@ interface Agent {
 
 const groups = ref<AgentGroupExtended[]>([])
 const availableAgents = ref<Agent[]>([])
+// Alphabetical (case-insensitive) agent list for the agent-select dropdown.
+const sortedAvailableAgents = computed(() =>
+  [...(availableAgents.value ?? [])].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true }))
+)
 const loading = ref(false)
 const isDeleteModalOpen = ref(false)
 const groupToDelete = ref<AgentGroupExtended | null>(null)

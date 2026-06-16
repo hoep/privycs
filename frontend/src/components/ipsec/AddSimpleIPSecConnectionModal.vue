@@ -77,7 +77,7 @@
                           <MenuItem v-if="interfaces.length === 0" disabled>
                             <div class="px-4 py-2 text-sm text-text-secondary">No IPSec interfaces available</div>
                           </MenuItem>
-                          <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                          <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
                             <button
                               type="button"
                               @click="selectInterface(iface)"
@@ -310,6 +310,14 @@ const isOverlayClientInterface = computed(() => {
   if (!selectedInterface.value) return false
   return selectedInterface.value.interface_role === 'overlay_clients'
 })
+
+// Alphabetically-sorted copy of the interface list (A->Z, case-insensitive),
+// sorted by the same expression shown as the label.
+const sortedInterfaces = computed(() =>
+  [...(interfaces.value ?? [])].sort((a, b) =>
+    String(a.interface_name).localeCompare(String(b.interface_name), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 // Methods
 const selectInterface = (iface) => {

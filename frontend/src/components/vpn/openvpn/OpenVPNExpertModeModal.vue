@@ -71,7 +71,7 @@
                               leave-to-class="transform opacity-0 scale-95"
                             >
                               <MenuItems class="dd-menu" role="listbox">
-                                <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                                <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
                                   <div
                                     role="option"
                                     class="dd-opt"
@@ -426,6 +426,13 @@ const { showToast } = useToast()
 const creating = ref(false)
 const selectedAgent = ref(null)
 
+// Agents shown in the Target Agent dropdown, sorted alphabetically by label.
+const sortedAgents = computed(() =>
+  [...(props.agents ?? [])].sort((a, b) =>
+    String(agentLabel(a)).localeCompare(String(agentLabel(b)), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
 // Select options
 const protocolOptions = [
   { value: 'udp', label: 'UDP (Recommended)' },
@@ -590,11 +597,12 @@ const overlayRoutingPolicies = [
 ]
 
 const overlayProviderInterfaceOptions = computed(() => {
-  const options = [{ value: null, label: 'Select provider interface...' }]
-  overlayProviderInterfaces.value.forEach(iface => {
-    options.push({ value: iface.id, label: iface.display_name })
-  })
-  return options
+  const items = overlayProviderInterfaces.value
+    .map(iface => ({ value: iface.id, label: iface.display_name }))
+    .sort((a, b) =>
+      String(a.label ?? '').localeCompare(String(b.label ?? ''), undefined, { sensitivity: 'base', numeric: true })
+    )
+  return [{ value: null, label: 'Select provider interface...' }, ...items]
 })
 
 const overlayRoutingPolicyOptions = overlayRoutingPolicies.map(policy => ({

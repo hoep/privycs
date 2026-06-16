@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="flex items-center justify-between">
           <div>
             <span class="ekg">// CURRENTMODE  HELP  HELP  DOCUMENTATION</span>
@@ -19,7 +19,7 @@
 
     <!-- Mode Tabs -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6">
+      <div class="">
         <nav class="tabs">
           <button
             @click="switchMode('help')"
@@ -49,7 +49,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <div class="flex gap-6">
         <!-- Sidebar with document list -->
         <div class="w-80 flex-shrink-0">

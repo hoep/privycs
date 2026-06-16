@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ ENDPOINT HISTORY ]</span>
@@ -22,7 +22,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- Filters -->
       <div class="mb-6 flex flex-col sm:flex-row gap-4">
         <!-- Event Type Filter -->

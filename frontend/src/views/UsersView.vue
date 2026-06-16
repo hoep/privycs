@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen">
     <!-- Page header (Console .phead) -->
-    <div class="max-w-7xl mx-auto px-6 pt-8 pb-2">
+    <div class="pt-8 pb-2">
       <div class="phead">
         <div>
           <span class="k">[ ACCESS · USERS ]</span>
@@ -68,7 +68,7 @@
     </div>
 
     <!-- Content -->
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- Users Tab -->
       <div v-show="activeTab === 'users'">
       <!-- Enhanced Stats Overview Cards -->
@@ -939,7 +939,7 @@
                                 <span class="font-medium">Remove assignment</span>
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="u in users" :key="u.id" v-slot="{ active }">
+                            <MenuItem v-for="u in sortedUsersForAssign" :key="u.id" v-slot="{ active }">
                               <button @click="reassignDevice(device, u.id)" :class="{ active }">
                                 <span class="flex items-center justify-center size-8 rounded-full flex-shrink-0 bg-surface-secondary">
                                   <span class="text-xs font-semibold text-text-secondary">{{ (u.first_name?.[0] || '').toUpperCase() }}{{ (u.last_name?.[0] || '').toUpperCase() }}</span>
@@ -1783,6 +1783,15 @@ const { showToast } = useToast()
 const currentUserId = computed(() => authStore.user?.id)
 
 const users = ref<User[]>([])
+// Alphabetical (case-insensitive) user list for the device-assignment dropdown.
+// The main users table keeps its own ordering — only the dropdown is sorted.
+const sortedUsersForAssign = computed(() =>
+  [...(users.value ?? [])].sort((a, b) => {
+    const an = `${a.first_name || ''} ${a.last_name || ''}`.trim() || a.email || ''
+    const bn = `${b.first_name || ''} ${b.last_name || ''}`.trim() || b.email || ''
+    return String(an).localeCompare(String(bn), undefined, { sensitivity: 'base', numeric: true })
+  })
+)
 const stats = ref<UserStats>({} as UserStats)
 const loading = ref(false)
 const viewMode = ref<'table' | 'cards'>('table')

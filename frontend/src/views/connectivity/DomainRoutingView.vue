@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Connectivity Header with Tabs -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ CONNECTIVITY ]</span>
@@ -56,7 +56,7 @@
     </div>
 
     <!-- Content -->
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
         <!-- KPI strip -->
         <div class="dx-kpis" style="grid-template-columns:repeat(4,1fr)">
           <div class="dx-kpi">
@@ -515,7 +515,7 @@
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
                           <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
-                            <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                            <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
                               <button @click="ruleForm.agentId = agent.id" :class="[{ active }, ruleForm.agentId === agent.id ? 'font-semibold' : '']">
                                 {{ agent.id }}
                               </button>
@@ -540,7 +540,7 @@
                                 None (custom)
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="tmpl in templates" :key="tmpl.id" v-slot="{ active }" :disabled="usedTemplateIdsForAgent.has(tmpl.id)">
+                            <MenuItem v-for="tmpl in sortedTemplatesForSelect" :key="tmpl.id" v-slot="{ active }" :disabled="usedTemplateIdsForAgent.has(tmpl.id)">
                               <button @click="ruleForm.templateId = tmpl.id; onTemplateSelect()"
                                 :class="[{ active }, usedTemplateIdsForAgent.has(tmpl.id) ? 'opacity-50 cursor-not-allowed' : '', ruleForm.templateId === tmpl.id ? 'font-semibold' : '']">
                                 {{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains){{ usedTemplateIdsForAgent.has(tmpl.id) ? ' (already assigned)' : '' }}
@@ -582,7 +582,7 @@
                           </MenuButton>
                           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
                             <MenuItems class="absolute left-0 right-0 z-[9999] mt-1 max-h-60 overflow-auto origin-top-left dx-menu">
-                              <MenuItem v-for="exit in availableExits" :key="`${exit.protocol}-${exit.exit_id}`" v-slot="{ active }">
+                              <MenuItem v-for="exit in sortedAvailableExits" :key="`${exit.protocol}-${exit.exit_id}`" v-slot="{ active }">
                                 <button @click="ruleForm.exitSelection = `${exit.protocol}:${exit.exit_id}`"
                                   :class="[{ active }, ruleForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'font-semibold' : '']">
                                   <span :class="['inline-block w-2 h-2 rounded-full flex-shrink-0', exitDotClass(exit)]" :title="exitDotTitle(exit)"></span>
@@ -963,6 +963,20 @@ const groups = ref([])
 const templates = ref([])
 const availableExits = ref([])    // for modal (filtered by selected agent)
 const allExitsMap = ref({})       // global lookup: "protocol:exit_id" -> exit object
+
+// Alphabetical (case-insensitive) entity lists for the rule-editor dropdowns.
+const sortedAgents = computed(() =>
+  [...(agents.value ?? [])].sort((a, b) =>
+    String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true }))
+)
+const sortedTemplatesForSelect = computed(() =>
+  [...(templates.value ?? [])].sort((a, b) =>
+    String(a.display_name || '').localeCompare(String(b.display_name || ''), undefined, { sensitivity: 'base', numeric: true }))
+)
+const sortedAvailableExits = computed(() =>
+  [...(availableExits.value ?? [])].sort((a, b) =>
+    String(formatExitLabel(a) || '').localeCompare(String(formatExitLabel(b) || ''), undefined, { sensitivity: 'base', numeric: true }))
+)
 const expandedGroups = reactive({})
 const expandedTemplates = reactive({})
 const newDomainInputs = reactive({})

@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ USER SETTINGS ]</span>
@@ -14,7 +14,7 @@
     </div>
 
     <!-- Content with Side Navigation -->
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <div class="flex space-x-6">
         <!-- Side Navigation -->
         <div class="w-64 flex-shrink-0">

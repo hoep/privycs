@@ -94,7 +94,7 @@
                         >
                           <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface border border-border shadow-lg focus:outline-none">
                             <div class="py-1">
-                              <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                              <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
                                 <button
                                   type="button"
                                   @click="formData.interface_id = iface.id"
@@ -387,6 +387,13 @@ const isRoutingLikeInterface = computed(() => {
 })
 
 // Computed
+// Alphabetically sorted interface dropdown (A->Z, case-insensitive).
+const sortedInterfaces = computed(() =>
+  [...(interfaces.value ?? [])].sort((a, b) =>
+    String(a.interface_name || '').localeCompare(String(b.interface_name || ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
 const selectedInterfaceName = computed(() => {
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
   return iface ? iface.interface_name : ''

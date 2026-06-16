@@ -57,7 +57,7 @@
                 All Users
               </button>
             </MenuItem>
-            <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
+            <MenuItem v-for="user in sortedUsers" :key="user.id" v-slot="{ active }">
               <button @click="filters.user_id = user.id" :class="[{ active }]">
                 <UserIcon aria-hidden="true" />
                 {{ user.email }}
@@ -81,7 +81,7 @@
                 All Networks
               </button>
             </MenuItem>
-            <MenuItem v-for="network in networks" :key="network.id" v-slot="{ active }">
+            <MenuItem v-for="network in sortedNetworks" :key="network.id" v-slot="{ active }">
               <button @click="filters.network_id = network.id" :class="[{ active }]">
                 <GlobeAltIcon aria-hidden="true" />
                 {{ network.name }} ({{ network.cidr }})
@@ -331,7 +331,7 @@
 
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                   <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
-                    <MenuItem v-slot="{ active }" v-for="user in users" :key="user.id">
+                    <MenuItem v-slot="{ active }" v-for="user in sortedUsers" :key="user.id">
                       <button
                         type="button"
                         @click="grantForm.user_id = user.id"
@@ -366,7 +366,7 @@
 
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                   <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
-                    <MenuItem v-slot="{ active }" v-for="group in userGroups" :key="group.id">
+                    <MenuItem v-slot="{ active }" v-for="group in sortedUserGroups" :key="group.id">
                       <button
                         type="button"
                         @click="grantForm.group_id = group.id"
@@ -445,7 +445,7 @@
                     </MenuItem>
 
                     <!-- Individual Networks -->
-                    <MenuItem v-slot="{ active }" v-for="network in networks" :key="network.id">
+                    <MenuItem v-slot="{ active }" v-for="network in sortedNetworks" :key="network.id">
                       <button
                         type="button"
                         @click="grantForm.network_id = network.id"
@@ -475,7 +475,7 @@
 
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                   <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
-                    <MenuItem v-slot="{ active }" v-for="group in networkGroups" :key="group.id">
+                    <MenuItem v-slot="{ active }" v-for="group in sortedNetworkGroups" :key="group.id">
                       <button
                         type="button"
                         @click="grantForm.network_group_id = group.id"
@@ -634,6 +634,30 @@ const networkTargetTypes = [
   { value: 'network', label: 'Individual Network' },
   { value: 'network_group', label: 'Network Group' }
 ]
+
+const sortedUsers = computed(() =>
+  [...users.value].sort((a, b) =>
+    String(a.email ?? '').localeCompare(String(b.email ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
+const sortedNetworks = computed(() =>
+  [...networks.value].sort((a, b) =>
+    String(a.name ?? '').localeCompare(String(b.name ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
+const sortedUserGroups = computed(() =>
+  [...userGroups.value].sort((a, b) =>
+    String(a.group_name || a.name || '').localeCompare(String(b.group_name || b.name || ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
+const sortedNetworkGroups = computed(() =>
+  [...networkGroups.value].sort((a, b) =>
+    String(a.group_name ?? '').localeCompare(String(b.group_name ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const selectedUserName = computed(() => {
   const user = users.value.find(u => u.id === filters.value.user_id)

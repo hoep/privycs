@@ -164,7 +164,7 @@ watch([protocol, connectionId], () => {
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <!-- Back Button -->
         <button
           @click="goBack"
@@ -241,7 +241,7 @@ watch([protocol, connectionId], () => {
     </div>
 
     <!-- Content -->
-    <div v-if="connection && !loading" class="max-w-7xl mx-auto px-6 py-8">
+    <div v-if="connection && !loading" class="py-8">
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Downloaded -->

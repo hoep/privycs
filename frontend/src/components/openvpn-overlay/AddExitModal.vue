@@ -77,7 +77,7 @@
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                           <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-for="iface in overlayInterfaces" :key="iface.id" v-slot="{ active }">
+                            <MenuItem v-for="iface in sortedOverlayInterfaces" :key="iface.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="selectInterface(iface)"
@@ -369,6 +369,14 @@ const selectedInterface = computed(() => {
   if (!selectedInterfaceId.value) return null
   return overlayInterfaces.value.find(i => i.id === selectedInterfaceId.value) || null
 })
+
+// Alphabetically-sorted copy of the overlay interface list (A->Z,
+// case-insensitive), sorted by the same expression shown as the label.
+const sortedOverlayInterfaces = computed(() =>
+  [...(overlayInterfaces.value ?? [])].sort((a, b) =>
+    String(a.interface_name).localeCompare(String(b.interface_name), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const activeProvider = computed(() => {
   if (props.provider) return props.provider

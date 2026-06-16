@@ -574,7 +574,7 @@
                         >
                           <ListboxOptions class="absolute z-10 mt-2 w-full rounded-md bg-surface border border-border shadow-lg max-h-60 overflow-auto focus:outline-none">
                             <ListboxOption
-                              v-for="iface in allInterfaces"
+                              v-for="iface in sortedAllInterfaces"
                               :key="iface.id"
                               :value="iface.id"
                               v-slot="{ active, selected }"
@@ -1223,6 +1223,13 @@ const availableInterfaces = computed(() => {
 const allInterfaces = computed(() => {
   return props.interfaces.filter(i => (i as any).interface_role !== 'overlay_providers')
 })
+
+// Alphabetically sorted interface list for the token-creation Listbox (A->Z, case-insensitive).
+const sortedAllInterfaces = computed(() =>
+  [...allInterfaces.value].sort((a, b) =>
+    String(a.interface_name || '').localeCompare(String(b.interface_name || ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 // Computed: filtered peers
 const filteredPeers = computed(() => {

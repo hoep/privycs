@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <router-link
@@ -39,7 +39,7 @@
     </div>
 
     <!-- Stats Cards -->
-    <div class="max-w-7xl mx-auto px-6 py-6">
+    <div class="py-6">
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Active Shields -->
         <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">

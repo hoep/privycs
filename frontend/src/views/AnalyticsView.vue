@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ ANALYTICS CENTER ]</span>
@@ -21,24 +21,28 @@
           </div>
         </div>
 
-        <!-- Tabs -->
-        <div class="mt-6">
-          <nav class="tabs">
-            <button
-              v-for="tab in analyticsTabs"
-              :key="tab.id"
-              @click="activeTab = tab.id"
-              class="tab" :class="{ active: activeTab === tab.id }"
-            >
-              <component :is="tab.icon" class="h-4 w-4" />
-              <span>{{ tab.name }}</span>
-            </button>
-          </nav>
+        <!-- Section tabs (icon-chip + teal underline) -->
+        <div class="sectabs mt-6">
+          <button class="sectab" :class="{ on: activeTab === 'security' }" @click="activeTab = 'security'">
+            <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/></svg></span>Security Analytics
+          </button>
+          <button class="sectab" :class="{ on: activeTab === 'network' }" @click="activeTab = 'network'">
+            <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18"/></svg></span>Network Analytics
+          </button>
+          <button class="sectab" :class="{ on: activeTab === 'vpn' }" @click="activeTab = 'vpn'">
+            <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4"/></svg></span>VPN Analytics
+          </button>
+          <button class="sectab" :class="{ on: activeTab === 'peers' }" @click="activeTab = 'peers'">
+            <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3 19c0-3 2.5-5 6-5M14 19c0-2 1.3-3.5 3.5-3.5"/></svg></span>Peer Analytics
+          </button>
+          <button class="sectab" :class="{ on: activeTab === 'fragmentation' }" @click="activeTab = 'fragmentation'">
+            <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></span>Fragmentation
+          </button>
         </div>
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- Loading State -->
       <div v-if="isLoading" class="flex items-center justify-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-secondary-600"></div>
@@ -59,6 +63,9 @@
           <NetworkAnalyticsTab
             v-if="selectedAgent"
             :agent-id="selectedAgent"
+            :agents="agents"
+            :selected-agent="selectedAgent"
+            @agent-changed="handleAgentChange"
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
             <div class="text-center">
@@ -74,6 +81,9 @@
           <VpnAnalyticsTab
             v-if="selectedAgent"
             :agent-id="selectedAgent"
+            :agents="agents"
+            :selected-agent="selectedAgent"
+            @agent-changed="handleAgentChange"
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
             <div class="text-center">
@@ -89,6 +99,9 @@
           <PeerAnalyticsTab
             v-if="selectedAgent"
             :agent-id="selectedAgent"
+            :agents="agents"
+            :selected-agent="selectedAgent"
+            @agent-changed="handleAgentChange"
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
             <div class="text-center">
@@ -104,6 +117,9 @@
           <FragmentationAnalyticsTab
             v-if="selectedAgent"
             :agent-id="selectedAgent"
+            :agents="agents"
+            :selected-agent="selectedAgent"
+            @agent-changed="handleAgentChange"
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
             <div class="text-center">
@@ -218,3 +234,44 @@ onMounted(async () => {
   isLoading.value = false
 })
 </script>
+
+<style scoped>
+.sectabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sectabs::-webkit-scrollbar { display: none; }
+.sectab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--fg-3);
+  padding: 12px 16px;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 0;
+  background: transparent;
+  transition: color .2s;
+}
+.sectab .si { width: 15px; height: 15px; display: flex; }
+.sectab .si svg { width: 15px; height: 15px; }
+.sectab:hover { color: var(--fg); }
+.sectab.on { color: var(--teal); }
+.sectab.on::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--teal);
+  border-radius: 2px;
+  box-shadow: 0 0 8px var(--teal);
+}
+</style>

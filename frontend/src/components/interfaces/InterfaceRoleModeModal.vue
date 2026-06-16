@@ -78,7 +78,7 @@
                               leave-to-class="transform opacity-0 scale-95"
                             >
                               <MenuItems class="seldrop">
-                                <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
+                                <MenuItem v-for="agent in sortedAgents" :key="agent" v-slot="{ active }">
                                   <button
                                     type="button"
                                     @click="formData.agentId = agent"
@@ -675,6 +675,14 @@ const {
 } = useInterfaceValidation(existingInterfacesRef, () => agentIdGetterRef.current())
 
 const emit = defineEmits(['close', 'submit'])
+
+// Alphabetically-sorted copy of the agent list for the picker (A->Z,
+// case-insensitive). Copies first so the prop array is never mutated.
+const sortedAgents = computed(() =>
+  [...(props.agents ?? [])].sort((a, b) =>
+    String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 // Suggest available values on mount
 const suggestedPort = computed(() => suggestAvailablePort())

@@ -24,6 +24,7 @@ import {
 } from 'echarts/components'
 import VChart from 'vue-echarts'
 import { useChartTheme } from '@/composables/useChartTheme'
+import { niceAxisMax, compactNum } from '@/utils/divergingChart'
 
 // Register ECharts components
 use([
@@ -64,6 +65,7 @@ const trafficData = computed(() => {
 const timestamps = computed(() => trafficData.value.map(d => new Date(d.timestamp)))
 const rxTraffic = computed(() => trafficData.value.map(d => d.rx_mb))
 const txTraffic = computed(() => trafficData.value.map(d => -d.tx_mb))
+const axMax = computed(() => niceAxisMax(rxTraffic.value, txTraffic.value))
 
 // ECharts option using wonderland theme
 const chartOption = computed(() => {
@@ -73,11 +75,11 @@ const chartOption = computed(() => {
     animationDuration: 800,
     animationEasing: 'cubicOut',
     grid: {
-      left: 60,
-      right: 30,
-      bottom: 70,
-      top: 50,
-      containLabel: false
+      left: 8,
+      right: 14,
+      bottom: 24,
+      top: 32,
+      containLabel: true
     },
     tooltip: {
       trigger: 'axis',
@@ -124,8 +126,8 @@ const chartOption = computed(() => {
     },
     legend: {
       data: ['RX (Received)', 'TX (Transmitted)'],
-      top: 10,
-      right: 20
+      top: 6,
+      right: 10
     },
     xAxis: {
       type: 'time',
@@ -140,11 +142,10 @@ const chartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      name: 'MB',
-      nameLocation: 'middle',
-      nameGap: 45,
+      max: axMax.value,
+      min: -axMax.value,
       axisLabel: {
-        formatter: (value) => Math.abs(value).toFixed(0)
+        formatter: (value) => compactNum(value)
       }
     },
     dataZoom: [
@@ -152,12 +153,6 @@ const chartOption = computed(() => {
         type: 'inside',
         start: 0,
         end: 100
-      },
-      {
-        type: 'slider',
-        show: true,
-        height: 24,
-        bottom: 10
       }
     ],
     series: [
@@ -192,10 +187,11 @@ const chartOption = computed(() => {
 .chart-container {
   position: relative;
   width: 100%;
+  height: 100%;
 }
 
 .chart {
-  height: 400px;
+  height: 100%;
   width: 100%;
 }
 </style>

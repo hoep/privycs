@@ -76,7 +76,7 @@
                   </div>
                   <div class="py-1 max-h-60 overflow-y-auto">
                     <MenuItem
-                      v-for="iface in availableInterfaces"
+                      v-for="iface in sortedAvailableInterfaces"
                       :key="iface.id"
                       v-slot="{ active, close }"
                     >
@@ -278,6 +278,13 @@ const availableInterfaces = computed(() => {
   const tunnelInterfaceIds = new Set(tunnels.value.map(t => t.interface_id))
   return interfaces.value.filter(i => !tunnelInterfaceIds.has(i.id))
 })
+
+// Alphabetically sorted copy for the interface picker dropdown
+const sortedAvailableInterfaces = computed(() =>
+  [...availableInterfaces.value].sort((a, b) =>
+    String(a.interface_name ?? '').localeCompare(String(b.interface_name ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 onMounted(() => {
   loadData()

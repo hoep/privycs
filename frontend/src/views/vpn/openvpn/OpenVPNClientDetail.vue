@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <router-link
@@ -67,19 +67,19 @@
       </div>
     </div>
 
-    <div v-if="loadingClient" class="max-w-7xl mx-auto px-6 py-12 text-center">
+    <div v-if="loadingClient" class="py-12 text-center">
       <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
       <p class="mt-4 text-sm text-text-secondary">Loading client details...</p>
     </div>
 
-    <div v-else-if="!client" class="max-w-7xl mx-auto px-6 py-12 text-center">
+    <div v-else-if="!client" class="py-12 text-center">
       <p class="text-primary-600 dark:text-primary-400">Client not found</p>
       <router-link to="/vpn/openvpn/clients" class="mt-4 inline-block text-primary-600">
         Back to Clients
       </router-link>
     </div>
 
-    <div v-else class="max-w-7xl mx-auto px-6 py-8">
+    <div v-else class="py-8">
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
         <div class="bg-surface rounded-xl shadow-sm border border-border p-6">

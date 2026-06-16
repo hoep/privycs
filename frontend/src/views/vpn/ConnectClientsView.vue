@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header (matches UnifiedConnectionsView pattern) -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ CONNECT CLIENTS ]</span>
@@ -27,7 +27,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- Connect Clients Tab (includes its own stats cards) -->
       <ConnectClientsTab
         :peers="connectPeers"

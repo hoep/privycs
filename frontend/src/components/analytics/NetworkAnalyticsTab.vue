@@ -1,241 +1,190 @@
 <template>
-  <div class="space-y-8">
-    <!-- Agent Selector & Time Range -->
-    <div class="flex items-center justify-between gap-3">
-      <!-- Agent Selector (LEFT) -->
-      <div class="flex items-center gap-2">
-        <Menu as="div" class="relative">
-          <MenuButton class="inline-flex items-center gap-x-1 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-            {{ localSelectedAgent || 'Select Agent' }}
-            <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
-          </MenuButton>
-          <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-56 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-              <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
-                <button @click="handleAgentChange(agent.id)" :class="[active ? 'bg-surface-hover' : '', localSelectedAgent === agent.id ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">{{ agent.id }}</button>
-              </MenuItem>
-            </MenuItems>
-          </transition>
-        </Menu>
+  <div>
+    <!-- Toolbar -->
+    <div class="an-tools">
+      <!-- Agent selector (Headless UI Menu) -->
+      <Menu as="div" class="relative">
+        <MenuButton class="an-sel">
+          {{ localSelectedAgent || 'Select Agent' }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
+        </MenuButton>
+        <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+          <MenuItems class="absolute z-10 mt-1 max-h-60 w-56 overflow-auto rounded-xl bg-[var(--card)] py-1 text-sm shadow-lg ring-1 ring-black/5 focus:outline-none border border-[var(--line-2)]">
+            <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
+              <button
+                @click="$emit('agent-changed', agent.id); handleAgentChange(agent.id)"
+                :class="[
+                  active ? 'bg-[var(--surface-2)]' : '',
+                  localSelectedAgent === agent.id ? 'text-[var(--teal)] font-semibold' : 'text-[var(--fg-2)]',
+                  'px-3 py-2 w-full text-left font-mono text-xs'
+                ]"
+              >{{ agent.id }}</button>
+            </MenuItem>
+          </MenuItems>
+        </transition>
+      </Menu>
+
+      <!-- Interface selector — static placeholder (no interface filter state in this tab) -->
+      <span class="an-sel">
+        All Interfaces
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
+      </span>
+
+      <div class="an-spacer"></div>
+
+      <!-- Time-range segmented control -->
+      <div class="timeseg">
+        <button
+          v-for="option in timeRangeOptions"
+          :key="option.value"
+          :class="timeRange === option.value ? 'on' : ''"
+          @click="timeRange = option.value; loadMetrics()"
+        >{{ option.label }}</button>
       </div>
 
-      <!-- Time Range & Controls (RIGHT) -->
-      <div class="flex items-center gap-2">
-        <div class="flex items-center space-x-1 card p-0.5">
-          <button v-for="option in timeRangeOptions" :key="option.value" @click="timeRange = option.value; loadMetrics()"
-            :class="[timeRange === option.value ? 'bg-primary-600 text-white font-semibold' : 'text-text hover:bg-surface-tertiary', 'px-2.5 py-1.5 text-xs rounded-md transition-all']">
-            {{ option.label }}
-          </button>
-        </div>
-        <AppTooltip text="Refresh">
-        <button @click="loadMetrics()" :disabled="isLoading"
-          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed">
-          <ArrowPathIcon :class="['h-4 w-4 text-text-secondary', { 'animate-spin': isLoading }]" />
-        </button>
-        </AppTooltip>
-        <AdaptiveTableBadge :metadata="adaptiveMetadata" />
-      </div>
+      <!-- Refresh icon button -->
+      <button class="iconbtn" @click="loadMetrics()" :disabled="isLoading" aria-label="Refresh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             :class="{ 'animate-spin': isLoading }">
+          <path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5"/>
+        </svg>
+      </button>
+
+      <!-- Data source badge: reflects adaptive table selection (raw vs aggregated) -->
+      <span class="an-agg" :class="{ raw: isRawData }">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-2"/>
+        </svg>
+        {{ isRawData ? 'Raw Data' : 'Aggregated Data' }}
+      </span>
     </div>
 
-    <!-- Key Metrics Cards (exact Security Analytics pattern) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    <!-- KPI row 1: 4 cards -->
+    <div class="dx-kpis">
       <!-- Total Traffic -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Traffic</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_traffic_bytes) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ArrowsRightLeftIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Network data transfer</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Total Traffic</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M7 7h11l-3-3M17 17H6l3 3"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatBytes(aggregatedMetrics.total_traffic_bytes) }}</div>
+        <div class="d">Network data transfer</div>
       </div>
 
       <!-- Avg Bandwidth -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Avg Bandwidth</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBandwidth(aggregatedMetrics.avg_bandwidth_mbps) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <SignalIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Network throughput</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Avg Bandwidth</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a6 6 0 0 1 8 0M2 9.5a14 14 0 0 1 20 0"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatBandwidth(aggregatedMetrics.avg_bandwidth_mbps) }}</div>
+        <div class="d">Network throughput</div>
       </div>
 
       <!-- Active Interfaces -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Interfaces</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatNumber(aggregatedMetrics.active_interfaces) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ServerIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Network interfaces</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Active Interfaces</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="4" y="4" width="16" height="7" rx="1.5"/>
+              <rect x="4" y="14" width="16" height="6" rx="1.5"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatNumber(aggregatedMetrics.active_interfaces) }}</div>
+        <div class="d">Network interfaces</div>
       </div>
 
       <!-- Network Efficiency -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Network Efficiency</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ aggregatedMetrics.network_efficiency.toFixed(0) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <BoltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Packets per megabyte</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Network Efficiency</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M13 2L4 14h7l-1 8 9-12h-7z"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ aggregatedMetrics.network_efficiency.toFixed(0) }}</div>
+        <div class="d">Packets per megabyte</div>
       </div>
     </div>
 
-    <!-- Traffic Details Row -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <!-- KPI row 2: RX / TX -->
+    <div class="dx-kpis kpi2">
       <!-- Total RX -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total RX</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_rx_bytes) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ArrowDownTrayIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Received data</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Total RX</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatBytes(aggregatedMetrics.total_rx_bytes) }}</div>
+        <div class="d">Received data</div>
       </div>
 
       <!-- Total TX -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total TX</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_tx_bytes) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ArrowUpTrayIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Total TX</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 20V8M7 13l5-5 5 5M5 4h14"/>
+            </svg>
+          </span>
+        </div>
+        <div class="v">{{ formatBytes(aggregatedMetrics.total_tx_bytes) }}</div>
+        <div class="d">Transmitted data</div>
+      </div>
+    </div>
+
+    <!-- Chart grid: traffic + bandwidth -->
+    <div class="ch-grid">
+      <!-- Network traffic over time -->
+      <div class="ch-card">
+        <div class="chh"><h3>Network traffic over time</h3></div>
+        <div class="echart">
+          <NetworkTrafficChart
+            v-if="!isLoading && trafficData && trafficData.length > 0"
+            :data="trafficData"
+            :time-range="timeRange"
+          />
+          <div v-else-if="isLoading" class="h-full flex items-center justify-center" style="min-height:200px">
+            <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-[var(--teal)]"></div>
           </div>
-          <p class="text-xs text-text-secondary truncate">Transmitted data</p>
-        </div>
-        <div class="h-1 bg-primary-500"></div>
-      </div>
-    </div>
-
-    <!-- Traffic & Bandwidth Charts -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- Traffic Over Time -->
-      <div class="card p-6">
-        <h3 class="text-sm font-semibold text-text mb-4">
-          Network traffic over time
-        </h3>
-        <NetworkTrafficChart
-          v-if="!isLoading && trafficData && trafficData.length > 0"
-          :data="trafficData"
-          :time-range="timeRange"
-        />
-        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-        </div>
-        <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
-          No traffic data available
+          <div v-else class="h-full flex items-center justify-center text-[var(--fg-4)] text-xs" style="min-height:200px">
+            No traffic data available
+          </div>
         </div>
       </div>
 
-      <!-- Bandwidth Over Time -->
-      <div class="card p-6">
-        <h3 class="text-sm font-semibold text-text mb-4">
-          Network bandwidth over time
-        </h3>
-        <NetworkBandwidthChart
-          v-if="!isLoading && trafficData && trafficData.length > 0"
-          :data="trafficData"
-          :time-range="timeRange"
-        />
-        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-        </div>
-        <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
-          No bandwidth data available
-        </div>
-      </div>
-    </div>
-
-    <!-- Additional Charts Section -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-      <!-- Interface Status -->
-      <div class="card p-6">
-        <h3 class="text-sm font-semibold text-text mb-4">
-          Interface availability
-        </h3>
-        <InterfaceStatusHeatmap
-          v-if="!isLoading && interfacesData && interfacesData.length > 0"
-          :data="interfacesData"
-        />
-        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-        </div>
-        <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
-          No interface data available
-        </div>
-      </div>
-
-      <!-- Interface Comparison -->
-      <div class="card p-6">
-        <h3 class="text-sm font-semibold text-text mb-4">
-          Interface statistics
-        </h3>
-        <InterfaceComparisonTable
-          v-if="!isLoading && interfacesData && interfacesData.length > 0"
-          :data="interfacesData"
-        />
-        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-        </div>
-        <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
-          No interface data available
+      <!-- Network bandwidth over time -->
+      <div class="ch-card">
+        <div class="chh"><h3>Network bandwidth over time</h3></div>
+        <div class="echart">
+          <NetworkBandwidthChart
+            v-if="!isLoading && trafficData && trafficData.length > 0"
+            :data="trafficData"
+            :time-range="timeRange"
+          />
+          <div v-else-if="isLoading" class="h-full flex items-center justify-center" style="min-height:200px">
+            <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-[var(--teal)]"></div>
+          </div>
+          <div v-else class="h-full flex items-center justify-center text-[var(--fg-4)] text-xs" style="min-height:200px">
+            No bandwidth data available
+          </div>
         </div>
       </div>
     </div>
@@ -244,6 +193,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { usePersistedRef } from '@/composables/usePersistedRef'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
   ArrowsRightLeftIcon,
@@ -257,9 +207,6 @@ import {
 } from '@heroicons/vue/24/outline'
 import NetworkTrafficChart from './NetworkTrafficChart.vue'
 import NetworkBandwidthChart from './NetworkBandwidthChart.vue'
-import InterfaceStatusHeatmap from './InterfaceStatusHeatmap.vue'
-import InterfaceComparisonTable from './InterfaceComparisonTable.vue'
-import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 import { getNetworkMetrics, getNetworkTraffic, getNetworkInterfaces } from '@/services/analyticsApi'
 import { apiRequest } from '@/config/api'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -269,16 +216,36 @@ const props = defineProps({
     type: String,
     required: false,
     default: null
+  },
+  agents: {
+    type: Array,
+    default: () => []
+  },
+  selectedAgent: {
+    type: String,
+    default: null
   }
 })
 
+const emit = defineEmits(['agent-changed'])
+
+const sortedAgents = computed(() =>
+  [...(props.agents ?? [])].sort((a, b) =>
+    String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
 // State
-const timeRange = ref('1h')
+const timeRange = usePersistedRef('privycs:analytics-network-range', '1h')
 const isLoading = ref(false)
 const metricsData = ref(null)
 const trafficData = ref(null)
 const interfacesData = ref(null)
 const adaptiveMetadata = ref(null)
+const isRawData = computed(() => {
+  const t = adaptiveMetadata.value?.table_type
+  return t === 'raw' || t === '1min'
+})
 
 // Agent selection
 const agents = ref([])
@@ -463,3 +430,55 @@ onUnmounted(() => {
   localStorage.setItem('network-analytics-auto-refresh-interval', autoRefreshInterval.value)
 })
 </script>
+
+<style scoped>
+/* ===== CANONICAL ANALYTICS TAB CSS (scoped) — paste verbatim into each tab's <style scoped> =====
+   Design tokens (--card, --surface-2, --line, --line-2, --line-teal, --fg*, --teal, --mono)
+   auto-flip for light mode at :root level, so NO `body.light{...}` overrides are needed. */
+
+/* --- toolbar (.an-tools) --- */
+.an-tools{display:flex;align-items:center;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+.an-sel{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:13px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:10px 15px;cursor:pointer}
+.an-sel:hover{border-color:var(--line-teal)}
+.an-sel svg{width:13px;height:13px;color:var(--fg-4)}
+.an-search{position:relative;min-width:180px}
+.an-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--fg-4)}
+.an-search input{width:100%;font-size:13px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:10px 12px 10px 34px;outline:none}
+.an-spacer{flex:1}
+.timeseg{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.timeseg button{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg-3);background:transparent;border:0;padding:9px 14px;cursor:pointer;transition:.18s}
+.timeseg button.on{background:var(--teal);color:#04231d}
+.an-agg{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal);border-radius:11px;padding:9px 14px}
+.an-agg svg{width:14px;height:14px}
+.an-agg.raw{color:#3B82F6;background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.34)}
+.iconbtn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.iconbtn:hover{border-color:var(--line-teal);color:var(--teal)}
+.iconbtn svg{width:16px;height:16px}
+
+/* --- KPI cards (.dx-kpis / .dx-kpi) --- */
+.dx-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+.dx-kpi{position:relative;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:20px 20px 22px;overflow:hidden;transition:.3s}
+.dx-kpi:hover{border-color:var(--line-teal);transform:translateY(-2px);box-shadow:0 18px 40px -22px rgba(0,205,171,.4)}
+.dx-kpi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc,linear-gradient(90deg,var(--teal),transparent))}
+.dx-kpi .top{display:flex;align-items:flex-start;justify-content:space-between}
+.dx-kpi .l{font-family:var(--mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3)}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk svg{width:18px;height:18px}
+.dx-kpi .v{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
+.kpi2{grid-template-columns:1fr 1fr}
+.kpi2 .v{font-size:40px}
+
+/* --- chart cards (.ch-grid / .ch-card / .echart) --- */
+.ch-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.ch-card{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
+.ch-card.full{grid-column:1 / -1}
+.ch-card .chh{padding:18px 22px 0}
+.ch-card .chh h3{font-size:16px;font-weight:700;margin:0}
+.ch-card .chh p{font-size:12px;color:var(--fg-3);margin:5px 0 0}
+.echart{width:100%;height:280px;padding:8px 10px 14px}
+.echart.tall{height:340px}
+
+@media(max-width:1100px){.dx-kpis{grid-template-columns:1fr 1fr}.ch-grid{grid-template-columns:1fr}}
+@media(max-width:680px){.dx-kpis{grid-template-columns:1fr}}
+</style>

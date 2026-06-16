@@ -1,258 +1,234 @@
 <template>
-  <div class="space-y-8">
-    <!-- Agent Selector & Time Range -->
-    <div class="flex items-center justify-between gap-3">
-      <!-- Agent Selector (LEFT) -->
-      <div class="flex items-center gap-2">
-        <Menu as="div" class="relative">
-          <MenuButton class="inline-flex items-center gap-x-1 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-            {{ localSelectedAgent || 'Select Agent' }}
-            <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
-          </MenuButton>
-          <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-56 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-              <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
-                <button @click="handleAgentChange(agent.id)" :class="[active ? 'bg-surface-hover' : '', localSelectedAgent === agent.id ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">{{ agent.id }}</button>
-              </MenuItem>
-            </MenuItems>
-          </transition>
-        </Menu>
+  <div>
+    <!-- Toolbar -->
+    <div class="an-tools">
+      <!-- Agent selector -->
+      <Menu as="div" class="relative">
+        <MenuButton class="an-sel">
+          {{ localSelectedAgent || 'Select Agent' }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M6 9l6 6 6-6"/>
+          </svg>
+        </MenuButton>
+        <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+          <MenuItems class="absolute z-10 mt-1 max-h-60 w-56 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+            <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
+              <button
+                @click="$emit('agent-changed', agent.id); handleAgentChange(agent.id)"
+                :class="[active ? 'bg-surface-hover' : '', localSelectedAgent === agent.id ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']"
+              >{{ agent.id }}</button>
+            </MenuItem>
+          </MenuItems>
+        </transition>
+      </Menu>
+
+      <div class="an-spacer"></div>
+
+      <!-- Time range segments -->
+      <div class="timeseg">
+        <button
+          v-for="option in timeRangeOptions"
+          :key="option.value"
+          :class="{ on: timeRange === option.value }"
+          @click="timeRange = option.value; loadMetrics()"
+        >{{ option.label }}</button>
       </div>
 
-      <!-- Time Range & Controls (RIGHT) -->
-      <div class="flex items-center gap-2">
-        <div class="flex items-center space-x-1 card p-0.5">
-          <button v-for="option in timeRangeOptions" :key="option.value" @click="timeRange = option.value; loadMetrics()"
-            :class="[timeRange === option.value ? 'bg-primary-600 text-white font-semibold' : 'text-text hover:bg-surface-tertiary', 'px-2.5 py-1.5 text-xs rounded-md transition-all']">
-            {{ option.label }}
-          </button>
-        </div>
-        <AppTooltip text="Refresh">
-        <button @click="loadMetrics()" :disabled="isLoading"
-          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed">
-          <ArrowPathIcon :class="['h-4 w-4 text-text-secondary', { 'animate-spin': isLoading }]" />
-        </button>
-        </AppTooltip>
-        <AdaptiveTableBadge :metadata="adaptiveMetadata" />
-      </div>
+      <!-- Refresh icon button -->
+      <button class="iconbtn" @click="loadMetrics()" :disabled="isLoading">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" :class="{ 'animate-spin': isLoading }">
+          <path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5"/>
+        </svg>
+      </button>
+
+      <!-- Data source badge: reflects adaptive table selection (raw vs aggregated) -->
+      <span class="an-agg" :class="{ raw: isRawData }">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-2"/>
+        </svg>
+        {{ isRawData ? 'Raw Data' : 'Aggregated Data' }}
+      </span>
     </div>
 
-    <!-- Key Metrics Cards (exact Security Analytics pattern) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    <!-- KPI cards -->
+    <div class="dx-kpis">
       <!-- Total VPN Traffic -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total VPN Traffic</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_vpn_traffic_bytes) }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <LockClosedIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">VPN data transfer</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Total VPN Traffic</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatBytes(aggregatedMetrics.total_vpn_traffic_bytes) }}</div>
+        <div class="d">VPN data transfer</div>
       </div>
 
-      <!-- AVG Bandwidth -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">AVG Bandwidth</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBandwidth(aggregatedMetrics.avg_bandwidth_bytes_per_sec) }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Average throughput</p>
+      <!-- Avg Bandwidth -->
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Avg Bandwidth</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.5-5 6-5"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatBandwidth(aggregatedMetrics.avg_bandwidth_bytes_per_sec) }}</div>
+        <div class="d">Average throughput</div>
       </div>
 
       <!-- Avg Latency -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Avg Latency</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ aggregatedMetrics.avg_latency_ms.toFixed(1) }}</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ClockIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Response time (ms)</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Avg Latency</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ aggregatedMetrics.avg_latency_ms.toFixed(1) }}</div>
+        <div class="d">Response time (ms)</div>
       </div>
 
       <!-- Connection Stability -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connection Stability</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ aggregatedMetrics.connection_stability.toFixed(1) }}%</p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Uptime reliability</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Connection Stability</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v" style="color:var(--teal)">{{ aggregatedMetrics.connection_stability.toFixed(1) }}%</div>
+        <div class="d">Uptime reliability</div>
       </div>
     </div>
 
-    <!-- VPN Peers Table (styled like /peers table view) -->
-    <div class="card">
-      <div class="p-6 border-b border-border">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-lg font-semibold text-text">VPN Peer Statistics</h3>
-            <p class="mt-1 text-sm text-text-secondary">{{ peersData?.length || 0 }} peer(s) sorted by traffic</p>
-          </div>
+    <!-- VPN Peer Statistics panel -->
+    <div class="panel" style="margin:0">
+      <div class="ph">
+        <div>
+          <h3>VPN Peer Statistics</h3>
+          <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ peersData?.length || 0 }} peer(s) sorted by traffic</div>
         </div>
       </div>
 
-      <div v-if="!isLoading && sortedPeers && sortedPeers.length > 0" class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
-            <tr>
-              <th @click="toggleSort('name')" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:bg-surface-secondary transition-colors">
-                <div class="flex items-center space-x-1">
-                  <span class="text-xs">Peer Name</span>
-                  <ChevronUpIcon v-if="sortColumn === 'name' && sortDirection === 'asc'" class="h-3 w-3" />
-                  <ChevronDownIcon v-else-if="sortColumn === 'name' && sortDirection === 'desc'" class="h-3 w-3" />
-                  <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
+      <!-- Loading state -->
+      <div v-if="isLoading" style="padding:48px;text-align:center">
+        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+        <p style="margin-top:8px;font-size:13px;color:var(--fg-3)">Loading peer statistics...</p>
+      </div>
+
+      <!-- Empty state -->
+      <div v-else-if="!sortedPeers || sortedPeers.length === 0" style="padding:48px;text-align:center">
+        <p style="font-size:13px;color:var(--fg-3)">No VPN peer data available</p>
+      </div>
+
+      <!-- Table -->
+      <table v-else class="tbl">
+        <thead>
+          <tr>
+            <th @click="toggleSort('name')" style="cursor:pointer">
+              Peer Name
+              <ChevronUpIcon v-if="sortColumn === 'name' && sortDirection === 'asc'" class="h-3 w-3 inline" />
+              <ChevronDownIcon v-else-if="sortColumn === 'name' && sortDirection === 'desc'" class="h-3 w-3 inline" />
+              <ChevronUpDownIcon v-else class="h-3 w-3 inline opacity-30" />
+            </th>
+            <th @click="toggleSort('endpoint')" style="cursor:pointer">
+              Endpoint
+              <ChevronUpIcon v-if="sortColumn === 'endpoint' && sortDirection === 'asc'" class="h-3 w-3 inline" />
+              <ChevronDownIcon v-else-if="sortColumn === 'endpoint' && sortDirection === 'desc'" class="h-3 w-3 inline" />
+              <ChevronUpDownIcon v-else class="h-3 w-3 inline opacity-30" />
+            </th>
+            <th @click="toggleSort('traffic')" style="cursor:pointer">
+              Total Traffic
+              <ChevronUpIcon v-if="sortColumn === 'traffic' && sortDirection === 'asc'" class="h-3 w-3 inline" />
+              <ChevronDownIcon v-else-if="sortColumn === 'traffic' && sortDirection === 'desc'" class="h-3 w-3 inline" />
+              <ChevronUpDownIcon v-else class="h-3 w-3 inline opacity-30" />
+            </th>
+            <th>RX / TX</th>
+            <th @click="toggleSort('latency')" style="cursor:pointer">
+              Avg Latency
+              <ChevronUpIcon v-if="sortColumn === 'latency' && sortDirection === 'asc'" class="h-3 w-3 inline" />
+              <ChevronDownIcon v-else-if="sortColumn === 'latency' && sortDirection === 'desc'" class="h-3 w-3 inline" />
+              <ChevronUpDownIcon v-else class="h-3 w-3 inline opacity-30" />
+            </th>
+            <th @click="toggleSort('status')" style="cursor:pointer">
+              Status
+              <ChevronUpIcon v-if="sortColumn === 'status' && sortDirection === 'asc'" class="h-3 w-3 inline" />
+              <ChevronDownIcon v-else-if="sortColumn === 'status' && sortDirection === 'desc'" class="h-3 w-3 inline" />
+              <ChevronUpDownIcon v-else class="h-3 w-3 inline opacity-30" />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="peer in sortedPeers" :key="peer.peer_public_key">
+            <!-- Peer Name -->
+            <td>
+              <div class="peer-cell">
+                <span class="pi">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                    <circle cx="8" cy="14" r="4"/><path d="M11 11l8-8 2 2"/>
+                  </svg>
+                </span>
+                <div>
+                  <b>{{ peer.peer_name || 'Unnamed Peer' }}</b>
+                  <small>{{ peer.peer_public_key.substring(0, 16) }}...</small>
                 </div>
-              </th>
-              <th @click="toggleSort('endpoint')" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:bg-surface-secondary transition-colors">
-                <div class="flex items-center space-x-1">
-                  <span class="text-xs">Endpoint</span>
-                  <ChevronUpIcon v-if="sortColumn === 'endpoint' && sortDirection === 'asc'" class="h-3 w-3" />
-                  <ChevronDownIcon v-else-if="sortColumn === 'endpoint' && sortDirection === 'desc'" class="h-3 w-3" />
-                  <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
-                </div>
-              </th>
-              <th @click="toggleSort('traffic')" class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:bg-surface-secondary transition-colors">
-                <div class="flex items-center justify-end space-x-1">
-                  <span class="text-xs">Total Traffic</span>
-                  <ChevronUpIcon v-if="sortColumn === 'traffic' && sortDirection === 'asc'" class="h-3 w-3" />
-                  <ChevronDownIcon v-else-if="sortColumn === 'traffic' && sortDirection === 'desc'" class="h-3 w-3" />
-                  <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
-                </div>
-              </th>
-              <th class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
-                <span class="text-xs">RX / TX</span>
-              </th>
-              <th @click="toggleSort('latency')" class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:bg-surface-secondary transition-colors">
-                <div class="flex items-center justify-end space-x-1">
-                  <span class="text-xs">Avg Latency</span>
-                  <ChevronUpIcon v-if="sortColumn === 'latency' && sortDirection === 'asc'" class="h-3 w-3" />
-                  <ChevronDownIcon v-else-if="sortColumn === 'latency' && sortDirection === 'desc'" class="h-3 w-3" />
-                  <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
-                </div>
-              </th>
-              <th @click="toggleSort('status')" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:bg-surface-secondary transition-colors">
-                <div class="flex items-center space-x-1">
-                  <span class="text-xs">Status</span>
-                  <ChevronUpIcon v-if="sortColumn === 'status' && sortDirection === 'asc'" class="h-3 w-3" />
-                  <ChevronDownIcon v-else-if="sortColumn === 'status' && sortDirection === 'desc'" class="h-3 w-3" />
-                  <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
-                </div>
-              </th>
-            </tr>
-          </thead>
-          <tbody class="card divide-y divide-border">
-            <tr v-for="peer in sortedPeers" :key="peer.peer_public_key" class="hover:bg-surface-secondary transition-colors">
-              <!-- Peer Name with Avatar -->
-              <td class="px-4 py-3 whitespace-nowrap">
-                <div class="flex items-center space-x-3">
-                  <PeerAvatar :peer-type="peer.peer_type || 'other'" size="sm" />
-                  <div>
-                    <div class="text-sm font-medium text-text">{{ peer.peer_name || 'Unnamed Peer' }}</div>
-                    <div class="text-xs text-text-secondary font-mono">{{ peer.peer_public_key.substring(0, 16) }}...</div>
-                  </div>
-                </div>
-              </td>
-              <!-- Endpoint with Flag -->
-              <td class="px-4 py-3 whitespace-nowrap">
-                <div
-                  v-if="peer.endpoint"
-                  class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-surface-secondary"
-                  @mouseenter="showTooltip($event, peer.endpoint)"
-                  @mouseleave="hideTooltip"
-                >
+              </div>
+            </td>
+
+            <!-- Endpoint -->
+            <td>
+              <span
+                v-if="peer.endpoint"
+                class="ep-cell"
+                @mouseenter="showTooltip($event, peer.endpoint)"
+                @mouseleave="hideTooltip"
+                style="cursor:pointer"
+              >
+                <span v-if="geolocationAvailable && getGeoData(peer.endpoint)" class="flag">
                   <FlagIcon
-                    v-if="geolocationAvailable && getGeoData(peer.endpoint)"
                     :country-code="getGeoData(peer.endpoint)?.country_code"
                     :show-tooltip="false"
                     size="sm"
                   />
-                  <code class="text-xs font-mono text-text">{{ peer.endpoint }}</code>
-                </div>
-                <div v-else class="text-xs text-text-secondary">N/A</div>
-              </td>
-              <!-- Total Traffic -->
-              <td class="px-4 py-3 whitespace-nowrap text-right">
-                <span class="text-sm font-semibold text-text tabular-nums">
-                  {{ formatBytes(peer.total_traffic_bytes) }}
                 </span>
-              </td>
-              <!-- RX / TX -->
-              <td class="px-4 py-3 whitespace-nowrap text-right">
-                <div class="text-sm text-text tabular-nums">
-                  <div class="text-primary-600 dark:text-primary-400 text-xs">↓ {{ formatBytes(peer.total_rx_bytes) }}</div>
-                  <div class="text-primary-600 dark:text-primary-400 text-xs">↑ {{ formatBytes(peer.total_tx_bytes) }}</div>
-                </div>
-              </td>
-              <!-- Avg Latency -->
-              <td class="px-4 py-3 whitespace-nowrap text-right">
-                <span class="text-sm text-text tabular-nums">
-                  {{ peer.avg_latency_ms?.toFixed(1) || '0.0' }} ms
-                </span>
-              </td>
-              <!-- Status -->
-              <td class="px-4 py-3 whitespace-nowrap">
-                <span :class="[
-                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
-                  peer.is_connected
-                    ? 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/30'
-                    : 'bg-surface-secondary text-text-secondary ring-border'
-                ]">
-                  {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
-                </span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div v-else-if="isLoading" class="px-4 py-12 text-center">
-        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-        <p class="mt-2 text-sm text-text-secondary">Loading peer statistics...</p>
-      </div>
-      <div v-else class="px-4 py-12 text-center">
-        <p class="text-sm text-text-secondary">No VPN peer data available</p>
-      </div>
+                {{ peer.endpoint }}
+              </span>
+              <span v-else style="font-size:12px;color:var(--fg-4)">N/A</span>
+            </td>
 
-      <!-- Bottom Info -->
-      <div v-if="sortedPeers && sortedPeers.length > 0" class="px-6 py-4 border-t border-border">
-        <div class="text-sm text-text-secondary">
-          Showing {{ sortedPeers.length }} peer(s) for selected time range
-        </div>
+            <!-- Total Traffic -->
+            <td class="mono-cell fg">{{ formatBytes(peer.total_traffic_bytes) }}</td>
+
+            <!-- RX / TX -->
+            <td class="rxtx">
+              <span class="rx">↓ {{ formatBytes(peer.total_rx_bytes) }}</span><br>
+              <span class="tx">↑ {{ formatBytes(peer.total_tx_bytes) }}</span>
+            </td>
+
+            <!-- Avg Latency -->
+            <td class="mono-cell">{{ peer.avg_latency_ms?.toFixed(1) || '0.0' }} ms</td>
+
+            <!-- Status -->
+            <td>
+              <span class="conn-badge" :class="{ off: !peer.is_connected }">
+                {{ peer.is_connected ? 'Connected' : 'Offline' }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Table footer -->
+      <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+        <span class="mono" style="font-size:11px;color:var(--fg-4)">Showing {{ sortedPeers?.length || 0 }} peer(s) for selected time range</span>
       </div>
     </div>
 
@@ -267,6 +243,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { usePersistedRef } from '@/composables/usePersistedRef'
 import {
   LockClosedIcon,
   UsersIcon,
@@ -279,7 +256,6 @@ import {
   ChevronDownIcon
 } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
-import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
@@ -291,20 +267,40 @@ const props = defineProps({
   agentId: {
     type: String,
     required: true
+  },
+  agents: {
+    type: Array,
+    default: () => []
+  },
+  selectedAgent: {
+    type: String,
+    default: null
   }
 })
+
+const emit = defineEmits(['agent-changed'])
 
 // Agent state
 const agents = ref([])
 const localSelectedAgent = ref(props.agentId || null)
 
+const sortedAgents = computed(() =>
+  [...agents.value].sort((a, b) =>
+    String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
 // State
-const timeRange = ref('1h')
+const timeRange = usePersistedRef('privycs:analytics-vpn-range', '1h')
 const isLoading = ref(false)
 const metricsData = ref(null)
 const trafficData = ref(null)
 const peersData = ref(null)
 const adaptiveMetadata = ref(null)
+const isRawData = computed(() => {
+  const t = adaptiveMetadata.value?.table_type
+  return t === 'raw' || t === '1min'
+})
 
 // Sorting state
 const sortColumn = ref('traffic') // Default sort by traffic
@@ -677,3 +673,73 @@ onUnmounted(() => {
   localStorage.setItem('vpn-analytics-auto-refresh-interval', autoRefreshInterval.value)
 })
 </script>
+
+<style scoped>
+/* ===== CANONICAL ANALYTICS TAB CSS (scoped) — paste verbatim into each tab's <style scoped> =====
+   Design tokens (--card, --surface-2, --line, --line-2, --line-teal, --fg*, --teal, --mono)
+   auto-flip for light mode at :root level, so NO `body.light{...}` overrides are needed. */
+
+/* --- toolbar (.an-tools) --- */
+.an-tools{display:flex;align-items:center;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+.an-sel{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:13px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:10px 15px;cursor:pointer}
+.an-sel:hover{border-color:var(--line-teal)}
+.an-sel svg{width:13px;height:13px;color:var(--fg-4)}
+.an-search{position:relative;min-width:180px}
+.an-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--fg-4)}
+.an-search input{width:100%;font-size:13px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:10px 12px 10px 34px;outline:none}
+.an-spacer{flex:1}
+.timeseg{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.timeseg button{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg-3);background:transparent;border:0;padding:9px 14px;cursor:pointer;transition:.18s}
+.timeseg button.on{background:var(--teal);color:#04231d}
+.an-agg{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal);border-radius:11px;padding:9px 14px}
+.an-agg svg{width:14px;height:14px}
+.an-agg.raw{color:#3B82F6;background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.34)}
+.iconbtn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.iconbtn:hover{border-color:var(--line-teal);color:var(--teal)}
+.iconbtn svg{width:16px;height:16px}
+
+/* --- KPI cards (.dx-kpis / .dx-kpi) --- */
+.dx-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+.dx-kpi{position:relative;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:20px 20px 22px;overflow:hidden;transition:.3s}
+.dx-kpi:hover{border-color:var(--line-teal);transform:translateY(-2px);box-shadow:0 18px 40px -22px rgba(0,205,171,.4)}
+.dx-kpi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc,linear-gradient(90deg,var(--teal),transparent))}
+.dx-kpi .top{display:flex;align-items:flex-start;justify-content:space-between}
+.dx-kpi .l{font-family:var(--mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3)}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk svg{width:18px;height:18px}
+.dx-kpi .v{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
+.kpi2{grid-template-columns:1fr 1fr}
+.kpi2 .v{font-size:40px}
+
+/* --- chart cards (.ch-grid / .ch-card / .echart) --- */
+.ch-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.ch-card{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
+.ch-card.full{grid-column:1 / -1}
+.ch-card .chh{padding:18px 22px 0}
+.ch-card .chh h3{font-size:16px;font-weight:700;margin:0}
+.ch-card .chh p{font-size:12px;color:var(--fg-3);margin:5px 0 0}
+.echart{width:100%;height:280px;padding:8px 10px 14px}
+.echart.tall{height:340px}
+
+@media(max-width:1100px){.dx-kpis{grid-template-columns:1fr 1fr}.ch-grid{grid-template-columns:1fr}}
+@media(max-width:680px){.dx-kpis{grid-template-columns:1fr}}
+
+/* ===== VPN-TAB EXTRA CSS (scoped) — append AFTER the canonical analytics_tab.css block =====
+   Cells for the "VPN Peer Statistics" table (table.tbl is already global). */
+
+.peer-cell{display:flex;align-items:center;gap:11px}
+.peer-cell .pi{width:28px;height:28px;border-radius:8px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.peer-cell .pi svg{width:15px;height:15px}
+.peer-cell b{font-size:13px;font-weight:600;color:var(--fg);display:block}
+.peer-cell small{font-family:var(--mono);font-size:10.5px;color:var(--fg-4)}
+.ep-cell{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;color:var(--fg-2)}
+.ep-cell .flag{display:inline-flex}
+.rxtx{font-family:var(--mono);font-size:11.5px;line-height:1.5}
+.rxtx .rx{color:var(--teal)}
+.rxtx .tx{color:#f5b942}
+.conn-badge{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ok-fg);background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);border-radius:9999px;padding:4px 12px}
+.conn-badge.off{color:var(--fg-3);background:rgba(120,130,140,.12);border-color:var(--line)}
+.mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.mono-cell.fg{color:var(--fg)}
+</style>

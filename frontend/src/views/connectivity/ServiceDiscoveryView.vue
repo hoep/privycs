@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Page Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ CONNECTIVITY ]</span>
@@ -46,7 +46,7 @@
     </div>
 
     <!-- Content -->
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- KPI strip -->
       <div class="dx-kpis" style="grid-template-columns:repeat(4,1fr)">
         <div class="dx-kpi">
@@ -103,7 +103,7 @@
               <MenuItem v-slot="{ active }">
                 <button @click="filterNetwork = ''" :class="{ active }">All Networks</button>
               </MenuItem>
-              <MenuItem v-for="net in networks" :key="net.id" v-slot="{ active }">
+              <MenuItem v-for="net in sortedNetworks" :key="net.id" v-slot="{ active }">
                 <button @click="filterNetwork = net.id" :class="{ active }">{{ net.name }}</button>
               </MenuItem>
             </MenuItems>
@@ -317,6 +317,13 @@ const networkLabel = (id) => {
   const net = networks.value.find(n => n.id === id)
   return net ? net.name : 'Unknown'
 }
+
+// Alphabetically sorted networks for the filter dropdown (A->Z, case-insensitive)
+const sortedNetworks = computed(() =>
+  [...(networks.value ?? [])].sort((a, b) =>
+    String(a.name ?? '').localeCompare(String(b.name ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const statusLabel = (value) => {
   const st = statusOptions.find(s => s.value === value)

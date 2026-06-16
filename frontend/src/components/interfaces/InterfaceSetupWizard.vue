@@ -168,7 +168,7 @@
                         leave-to-class="transform opacity-0 scale-95"
                       >
                         <MenuItems class="dd-menu" role="listbox">
-                          <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
+                          <MenuItem v-for="agent in sortedAgents" :key="agent" v-slot="{ active }">
                             <div
                               role="option"
                               class="dd-opt"
@@ -575,6 +575,14 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'complete'])
+
+// Alphabetically-sorted copy of the agent list for the picker (A->Z,
+// case-insensitive). Copies first so the prop array is never mutated.
+const sortedAgents = computed(() =>
+  [...(props.agents ?? [])].sort((a, b) =>
+    String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 // AmneziaWG capability for the currently-selected agent.
 //

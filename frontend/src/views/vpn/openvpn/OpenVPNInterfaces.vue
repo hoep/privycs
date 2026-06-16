@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ OPENVPN INTERFACES ]</span>
@@ -33,7 +33,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- KPI STRIP -->
       <div class="if-kpis">
         <!-- Total Interfaces -->
@@ -802,7 +802,7 @@
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                     <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none max-h-60 overflow-auto">
                       <div class="py-1">
-                        <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                        <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
                           <button type="button" @click="selectAgent(agent)" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                             <span :class="[agent.status === 'connected' ? 'bg-success-500' : 'bg-text-secondary', 'inline-block w-2 h-2 rounded-full mr-2']"></span>
                             {{ agent.name }}
@@ -1462,6 +1462,13 @@ const selectedProtocol = computed(() =>
 
 const selectedAgent = computed(() =>
   agents.value.find(a => a.id === formData.value.agent_id) || null
+)
+
+// Alphabetically sorted agents for the create-interface selection dropdown
+const sortedAgents = computed(() =>
+  [...(agents.value ?? [])].sort((a, b) =>
+    String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base', numeric: true })
+  )
 )
 
 const canSubmit = computed(() => {

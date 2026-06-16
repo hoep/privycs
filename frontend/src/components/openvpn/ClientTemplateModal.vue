@@ -94,7 +94,7 @@
                         >
                           <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface border border-border shadow-lg focus:outline-none max-h-60 overflow-y-auto">
                             <div class="py-1">
-                              <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                              <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
                                 <button
                                   type="button"
                                   @click="formData.interface_id = iface.id"
@@ -485,6 +485,12 @@ const selectedInterfaceName = computed(() => {
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
   return iface ? iface.interface_name : ''
 })
+
+const sortedInterfaces = computed(() =>
+  [...(interfaces.value ?? [])].sort((a, b) =>
+    String(a.interface_name).localeCompare(String(b.interface_name), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const isFormValid = computed(() => {
   if (!formData.value.template_name.trim()) return false

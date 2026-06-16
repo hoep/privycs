@@ -11,6 +11,31 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
+// auditEventsSource is the unified FROM source for all audit queries. It is the
+// auth_audit_log table (authentication + user-account events) UNIONed with the
+// high-signal security incidents recorded in system_activity_events:
+// unauthorized access attempts and rate-limit violations. High-volume autoban
+// churn (security_ban_*) is deliberately excluded so the audit log stays focused
+// on identity/auth plus genuine intrusion attempts; those bans remain in the
+// Security Center. Every column is normalised to the auth_audit_log shape and
+// names so the existing filter/sort/search/pagination clauses apply unchanged.
+// The constant contains no user input, so interpolating it via %s is safe.
+const auditEventsSource = `(
+		SELECT id::text AS id, COALESCE(user_id,'') AS user_id, COALESCE(email,'') AS email,
+			action, COALESCE(ip_address::text,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
+			success, COALESCE(error_message,'') AS error_message, metadata, created_at,
+			COALESCE(event_type, action) AS event_type
+		FROM auth_audit_log
+		UNION ALL
+		SELECT COALESCE(NULLIF(event_id,''), id::text) AS id, COALESCE(actor_id,'') AS user_id,
+			COALESCE(actor_username,'') AS email, event_type AS action,
+			COALESCE(actor_ip_address::text,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
+			COALESCE(success,false) AS success, COALESCE(error_message,'') AS error_message,
+			metadata, created_at, event_type
+		FROM system_activity_events
+		WHERE event_type IN ('unauthorized_access_attempt','rate_limit_exceeded')
+	) AS audit`
+
 // HandleListAuditLog returns audit log entries from auth_audit_log with filtering
 func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 	db := g.connectionPool.GetDB()
@@ -84,22 +109,22 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 
 	// Count total
 	var total int
-	// #nosec G201 -- whereClause uses only $N placeholders; values flow through args slice
-	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM auth_audit_log WHERE %s", whereClause)
+	// #nosec G201 -- auditEventsSource is a constant; whereClause uses only $N placeholders; values flow through args slice
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE %s", auditEventsSource, whereClause)
 	_ = db.QueryRowContext(r.Context(), countQuery, args...).Scan(&total)
 
 	// Query events
-	// #nosec G201 -- whereClause uses only $N placeholders; sortBy is allowlist-validated and sortOrder coerced to ASC/DESC
+	// #nosec G201 -- auditEventsSource is a constant; whereClause uses only $N placeholders; sortBy is allowlist-validated and sortOrder coerced to ASC/DESC
 	query := fmt.Sprintf(`
-		SELECT id, COALESCE(user_id, ''), COALESCE(email, ''), action, 
-			COALESCE(ip_address::text, ''), COALESCE(user_agent, ''), 
-			success, COALESCE(error_message, ''), metadata, created_at,
-			COALESCE(event_type, action)
-		FROM auth_audit_log
+		SELECT id, user_id, email, action,
+			ip_address, user_agent,
+			success, error_message, metadata, created_at,
+			event_type
+		FROM %s
 		WHERE %s
 		ORDER BY %s %s
 		LIMIT $%d OFFSET $%d`,
-		whereClause, sortBy, sortOrder, argIdx, argIdx+1)
+		auditEventsSource, whereClause, sortBy, sortOrder, argIdx, argIdx+1)
 
 	args = append(args, limit, offset)
 
@@ -189,11 +214,12 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 	whereClause := strings.Join(where, " AND ")
 
 	var total, successCount, failCount int
-	_ = db.QueryRowContext(r.Context(), fmt.Sprintf("SELECT COUNT(*), COALESCE(SUM(CASE WHEN success THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN NOT success THEN 1 ELSE 0 END),0) FROM auth_audit_log WHERE %s", whereClause), args...).Scan(&total, &successCount, &failCount)
+	// #nosec G201 -- auditEventsSource is a constant; whereClause uses only $N placeholders; values flow through args slice
+	_ = db.QueryRowContext(r.Context(), fmt.Sprintf("SELECT COUNT(*), COALESCE(SUM(CASE WHEN success THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN NOT success THEN 1 ELSE 0 END),0) FROM %s WHERE %s", auditEventsSource, whereClause), args...).Scan(&total, &successCount, &failCount)
 
 	// By event type (always unfiltered by event_type so dropdown stays complete)
 	typeArgs := []interface{}{args[0]} // only time filter
-	typeRows, _ := db.QueryContext(r.Context(), "SELECT COALESCE(event_type, action), COUNT(*) FROM auth_audit_log WHERE created_at >= $1 GROUP BY COALESCE(event_type, action) ORDER BY count DESC", typeArgs...)
+	typeRows, _ := db.QueryContext(r.Context(), "SELECT COALESCE(event_type, action), COUNT(*) FROM "+auditEventsSource+" WHERE created_at >= $1 GROUP BY COALESCE(event_type, action) ORDER BY count DESC", typeArgs...)
 	byType := make(map[string]int)
 	if typeRows != nil {
 		for typeRows.Next() {
@@ -206,8 +232,9 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Recent failures (with filters)
+	// #nosec G201 -- auditEventsSource is a constant; whereClause uses only $N placeholders; values flow through args slice
 	failRows, _ := db.QueryContext(r.Context(), fmt.Sprintf(`SELECT COALESCE(email, ''), COALESCE(ip_address::text, ''), COALESCE(error_message, ''), created_at
-		FROM auth_audit_log WHERE success = false AND %s ORDER BY created_at DESC LIMIT 5`, whereClause), args...)
+		FROM %s WHERE success = false AND %s ORDER BY created_at DESC LIMIT 5`, auditEventsSource, whereClause), args...)
 	failures := make([]map[string]interface{}, 0)
 	if failRows != nil {
 		for failRows.Next() {
@@ -238,10 +265,10 @@ func (g *Gateway) HandleExportAuditLog(w http.ResponseWriter, r *http.Request) {
 	db := g.connectionPool.GetDB()
 
 	rows, err := db.QueryContext(r.Context(), `
-		SELECT id, COALESCE(user_id, ''), COALESCE(email, ''), action,
-			COALESCE(event_type, action), COALESCE(ip_address::text, ''),
-			success, COALESCE(error_message, ''), created_at
-		FROM auth_audit_log ORDER BY created_at DESC LIMIT 10000`)
+		SELECT id, user_id, email, action,
+			event_type, ip_address,
+			success, error_message, created_at
+		FROM `+auditEventsSource+` ORDER BY created_at DESC LIMIT 10000`)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Export failed", nil)
 		return

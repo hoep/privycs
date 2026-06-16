@@ -74,7 +74,7 @@
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                         <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="template in templates" :key="template.id" v-slot="{ active }">
+                          <MenuItem v-for="template in sortedTemplates" :key="template.id" v-slot="{ active }">
                             <button
                               type="button"
                               @click="applyTemplateAndExitFirstMode(template)"
@@ -140,7 +140,7 @@
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                           <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                            <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="selectInterface(iface)"
@@ -180,7 +180,7 @@
                                 No template (manual configuration)
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="template in availableTemplates" :key="template.id" v-slot="{ active }">
+                            <MenuItem v-for="template in sortedAvailableTemplates" :key="template.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="applyTemplate(template)"
@@ -222,7 +222,7 @@
                                 No user assigned
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
+                            <MenuItem v-for="user in sortedUsers" :key="user.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="formData.user_id = user.id"
@@ -783,6 +783,25 @@ const availableTemplates = computed(() => {
   if (!formData.value.interface_id) return templates.value
   return templates.value.filter(t => !t.interface_id || t.interface_id === parseInt(formData.value.interface_id))
 })
+
+const localeSort = (a: string, b: string) =>
+  String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true })
+
+const sortedTemplates = computed(() =>
+  [...(templates.value ?? [])].sort((a, b) => localeSort(a.template_name, b.template_name))
+)
+
+const sortedAvailableTemplates = computed(() =>
+  [...(availableTemplates.value ?? [])].sort((a, b) => localeSort(a.template_name, b.template_name))
+)
+
+const sortedInterfaces = computed(() =>
+  [...(props.interfaces ?? [])].sort((a, b) => localeSort(a.interface_name, b.interface_name))
+)
+
+const sortedUsers = computed(() =>
+  [...(props.users ?? [])].sort((a, b) => localeSort(a.email, b.email))
+)
 
 const isOverlayClientInterface = computed(() => {
   if (!formData.value.interface_id) return false

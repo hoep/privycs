@@ -227,6 +227,7 @@ const sourceOptions = computed(() => {
         label: `${i.interface_name || i.name || ('iface ' + i.id)} — ${i.agent_id || '?'} (${proto})`,
       }
     })
+    .sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, { sensitivity: 'base', numeric: true }))
 })
 const selectedSource = computed(() => sourceOptions.value.find(o => o.key === sourceId.value) || null)
 const sourceLabel = computed(() => selectedSource.value?.label || '')
@@ -240,7 +241,10 @@ const agentIds = computed(() => {
 })
 const targetAgentOptions = computed(() => {
   const src = selectedSource.value
-  return agentIds.value.filter(a => !src || a !== src.agent)
+  return agentIds.value
+    .filter(a => !src || a !== src.agent)
+    .slice()
+    .sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true }))
 })
 
 const canSubmit = computed(() => !!selectedSource.value && !!targetAgentId.value)
@@ -250,6 +254,7 @@ const overlayProviderOptions = computed(() => {
     id: i.id,
     label: `${i.interface_name || i.name || ('iface ' + i.id)} (${i.protocol || 'wireguard'})`,
   }))
+    .sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, { sensitivity: 'base', numeric: true }))
 })
 const overlayProviderLabel = computed(() => {
   if (!overlayProviderId.value) return ''

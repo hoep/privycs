@@ -72,7 +72,7 @@
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                         <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="template in templates" :key="template.id" v-slot="{ active }">
+                          <MenuItem v-for="template in sortedTemplates" :key="template.id" v-slot="{ active }">
                             <button
                               type="button"
                               @click="applyTemplateAndExitFirstMode(template)"
@@ -120,7 +120,7 @@
                             <MenuItem v-if="interfaces.length === 0" disabled>
                               <div class="px-4 py-2 text-sm text-text-secondary">No IPSec interfaces available</div>
                             </MenuItem>
-                            <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                            <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="selectInterface(iface)"
@@ -168,7 +168,7 @@
                                 No template (manual configuration)
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="template in availableTemplates" :key="template.id" v-slot="{ active }">
+                            <MenuItem v-for="template in sortedAvailableTemplates" :key="template.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="applyTemplate(template)"
@@ -278,7 +278,7 @@
                                 No user assigned
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
+                            <MenuItem v-for="user in sortedUsers" :key="user.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="formData.user_id = user.id"
@@ -322,7 +322,7 @@
                                   Auto-detect (use interface CA)
                                 </button>
                               </MenuItem>
-                              <MenuItem v-for="cert in availableCertificates" :key="cert.id" v-slot="{ active }">
+                              <MenuItem v-for="cert in sortedAvailableCertificates" :key="cert.id" v-slot="{ active }">
                                 <button
                                   type="button"
                                   @click="formData.certificate_id = cert.id"
@@ -592,6 +592,19 @@ const selectedCertificateLabel = computed(() => {
 const availableCertificates = computed(() => {
   return certificates.value.filter(c => c.type === 'client' && c.status !== 'revoked')
 })
+
+// Alphabetically-sorted copies of the entity dropdown collections (A->Z,
+// case-insensitive). Each sorts by the same expression shown as the label.
+const sortByLabel = (arr, labelFn) =>
+  [...(arr ?? [])].sort((a, b) =>
+    String(labelFn(a)).localeCompare(String(labelFn(b)), undefined, { sensitivity: 'base', numeric: true })
+  )
+
+const sortedTemplates = computed(() => sortByLabel(templates.value, t => t.template_name))
+const sortedInterfaces = computed(() => sortByLabel(interfaces.value, i => i.interface_name))
+const sortedAvailableTemplates = computed(() => sortByLabel(availableTemplates.value, t => t.template_name))
+const sortedUsers = computed(() => sortByLabel(props.users, u => u.email))
+const sortedAvailableCertificates = computed(() => sortByLabel(availableCertificates.value, c => c.common_name || c.subject))
 
 // Methods
 const getTemplateTypeLabel = (type) => {

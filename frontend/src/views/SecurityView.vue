@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen">
     <!-- Page header (Console .phead) -->
-    <div class="max-w-7xl mx-auto px-6 pt-8 pb-2">
+    <div class="pt-8 pb-2">
       <div class="phead">
         <div>
           <span class="k">[ SECURITY CENTER ]</span>
@@ -26,7 +26,7 @@
                         All Agents
                       </button>
                     </MenuItem>
-                    <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                    <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
                       <button @click="selectedAgentId = agent.id; refreshAll()"
                         :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
                         <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 h-4 w-4']" />
@@ -60,7 +60,7 @@
       </nav>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- Loading State -->
       <div v-if="isLoading" class="flex items-center justify-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-error-600"></div>
@@ -846,7 +846,7 @@
                         leave-to-class="transform opacity-0 scale-95"
                       >
                         <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                          <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
                             <button
                               @click="manualBan.agentId = agent.id"
                               type="button"
@@ -1223,6 +1223,11 @@ const banToDelete = ref(null)
 
 const alerts = ref([])
 const agents = ref([])
+// Alphabetical (case-insensitive) agent list for the agent dropdowns.
+const sortedAgents = computed(() =>
+  [...(agents.value ?? [])].sort((a, b) =>
+    String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true }))
+)
 const decisions = ref([])
 const historyData = ref([])
 const suricataHistoryData = ref([])

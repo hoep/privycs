@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <router-link
@@ -33,7 +33,7 @@
     </div>
 
     <!-- Progress Steps -->
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <nav aria-label="Progress">
         <ol role="list" class="flex items-center justify-center">
           <li v-for="(step, index) in steps" :key="step.name" :class="index !== steps.length - 1 ? 'pr-8 sm:pr-20' : ''" class="relative">
@@ -218,7 +218,7 @@
                 >
                   <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none max-h-60 overflow-auto">
                     <div class="py-1">
-                      <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                      <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
                         <button
                           type="button"
                           @click="selectAgent(agent)"
@@ -535,6 +535,13 @@ const creating = ref(false)
 const agents = ref([])
 const selectedAgent = ref(null)
 
+// Alphabetically sorted agents for the selection dropdown
+const sortedAgents = computed(() =>
+  [...(agents.value ?? [])].sort((a, b) =>
+    String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
 // Form Data
 const formData = ref({
   agent_id: '',
@@ -675,10 +682,14 @@ const overlayRoutingPolicies = [
 
 // Computed options for ThemedSelect
 const overlayProviderInterfaceOptions = computed(() => {
-  return overlayProviderInterfaces.value.map(iface => ({
-    value: iface.id,
-    label: iface.display_name
-  }))
+  return overlayProviderInterfaces.value
+    .map(iface => ({
+      value: iface.id,
+      label: iface.display_name
+    }))
+    .sort((a, b) =>
+      String(a.label).localeCompare(String(b.label), undefined, { sensitivity: 'base', numeric: true })
+    )
 })
 
 const overlayRoutingPolicyOptions = overlayRoutingPolicies.map(policy => ({

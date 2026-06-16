@@ -474,10 +474,14 @@ const selectedAgentA = computed(() => agents.value.find(a => a.agent_id === form
 const selectedAgentB = computed(() => agents.value.find(a => a.agent_id === form.value.site_b.agent_id))
 
 const availableAgentsForA = computed(() =>
-  agents.value.filter(a => a.agent_id !== form.value.site_b.agent_id)
+  agents.value
+    .filter(a => a.agent_id !== form.value.site_b.agent_id)
+    .sort((a, b) => String(a.agent_id).localeCompare(String(b.agent_id), undefined, { sensitivity: 'base', numeric: true }))
 )
 const availableAgentsForB = computed(() =>
-  agents.value.filter(a => a.agent_id !== form.value.site_a.agent_id)
+  agents.value
+    .filter(a => a.agent_id !== form.value.site_a.agent_id)
+    .sort((a, b) => String(a.agent_id).localeCompare(String(b.agent_id), undefined, { sensitivity: 'base', numeric: true }))
 )
 
 const canProceedStep1 = computed(() =>

@@ -254,7 +254,7 @@
                             >
                               <ListboxOptions class="absolute z-10 mt-2 w-full rounded-md bg-surface border border-border shadow-lg max-h-60 overflow-auto">
                                 <ListboxOption
-                                  v-for="template in routeTemplates"
+                                  v-for="template in sortedRouteTemplates"
                                   :key="template.id"
                                   :value="template.id"
                                   v-slot="{ active, selected }"
@@ -416,6 +416,13 @@ const assignForm = ref({
   override_metric: null as number | null,
   override_interface: ''
 })
+
+// Alphabetically sorted copy for the route-template picker dropdown
+const sortedRouteTemplates = computed(() =>
+  [...routeTemplates.value].sort((a, b) =>
+    String(a.template_name ?? '').localeCompare(String(b.template_name ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const getTemplateLabel = computed(() => {
   const template = routeTemplates.value.find(t => t.id === assignForm.value.route_template_id)

@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="flex items-center space-x-4">
           <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
             <SparklesIcon class="w-6 h-6 text-white" />

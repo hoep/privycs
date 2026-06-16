@@ -120,7 +120,7 @@
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                           <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                            <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="selectInterface(iface)"
@@ -162,7 +162,7 @@
                                 No template (manual configuration)
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="template in availableTemplates" :key="template.id" v-slot="{ active }">
+                            <MenuItem v-for="template in sortedAvailableTemplates" :key="template.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="applyTemplate(template)"
@@ -207,7 +207,7 @@
                                 No user assigned
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
+                            <MenuItem v-for="user in sortedUsers" :key="user.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="formData.user_id = user.id"
@@ -829,6 +829,25 @@ const selectedUserEmail = computed(() => {
   const user = props.users.find(u => u.id === formData.value.user_id)
   return user?.email || ''
 })
+
+// Alphabetically sorted entity dropdowns (case-insensitive, A->Z).
+const sortedInterfaces = computed(() =>
+  [...(props.interfaces ?? [])].sort((a, b) =>
+    String(a.interface_name || '').localeCompare(String(b.interface_name || ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
+const sortedAvailableTemplates = computed(() =>
+  [...(availableTemplates.value ?? [])].sort((a, b) =>
+    String(a.template_name || '').localeCompare(String(b.template_name || ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
+const sortedUsers = computed(() =>
+  [...(props.users ?? [])].sort((a, b) =>
+    String(a.email || '').localeCompare(String(b.email || ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 // Check if selected interface is overlay_clients
 const isOverlayClientInterface = computed(() => {

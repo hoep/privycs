@@ -143,7 +143,7 @@
                           leave-to-class="transform opacity-0 scale-95"
                         >
                           <MenuItems class="dd-menu" role="listbox">
-                            <MenuItem v-for="agent in agents" :key="agent.agent_id || agent.id" v-slot="{ active }">
+                            <MenuItem v-for="agent in sortedAgents" :key="agent.agent_id || agent.id" v-slot="{ active }">
                               <div
                                 role="option"
                                 class="dd-opt"
@@ -660,19 +660,30 @@ const authMethods = [
   }
 ]
 
+// Agents shown in the Target Agent dropdown, sorted alphabetically by label.
+const sortedAgents = computed(() =>
+  [...(props.agents ?? [])].sort((a, b) =>
+    String(agentLabel(a)).localeCompare(String(agentLabel(b)), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
 // Computed options for selects
 const certificateOptions = computed(() => {
-  return certificates.value.map(cert => ({
-    value: cert.id,
-    label: `${cert.common_name} (${cert.issuer_cn || 'self-signed'})`
-  }))
+  return certificates.value
+    .map(cert => ({
+      value: cert.id,
+      label: `${cert.common_name} (${cert.issuer_cn || 'self-signed'})`
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }))
 })
 
 const caOptions = computed(() => {
-  return cas.value.map(ca => ({
-    value: ca.id,
-    label: `${ca.name} (${ca.common_name})`
-  }))
+  return cas.value
+    .map(ca => ({
+      value: ca.id,
+      label: `${ca.name} (${ca.common_name})`
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }))
 })
 
 // Dynamic Remote Address UI based on interface type

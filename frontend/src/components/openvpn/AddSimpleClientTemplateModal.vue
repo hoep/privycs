@@ -97,7 +97,7 @@
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                           <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                            <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="formData.interface_id = iface.id"
@@ -320,6 +320,12 @@ const selectedInterfaceName = computed(() => {
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
   return iface?.interface_name || ''
 })
+
+const sortedInterfaces = computed(() =>
+  [...(interfaces.value ?? [])].sort((a, b) =>
+    String(a.interface_name).localeCompare(String(b.interface_name), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const keepaliveDescription = computed(() => {
   const ping = formData.value.keepalive_ping

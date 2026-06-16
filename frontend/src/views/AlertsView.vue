@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen">
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- Header -->
       <div class="phead">
         <div>
@@ -41,7 +41,7 @@
                 <MenuItem v-slot="{ active }">
                   <button :class="{ active }" @click="selectedAgentId = ''; currentPage = 1">All Agents</button>
                 </MenuItem>
-                <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
                   <button :class="{ active }" @click="selectedAgentId = agent.id; currentPage = 1">{{ agent.id }}</button>
                 </MenuItem>
               </MenuItems>
@@ -194,6 +194,11 @@ import { useGeolocation } from '@/composables/useGeolocation'
 
 const alerts = ref([])
 const agents = ref([])
+// Alphabetical (case-insensitive) agent list for the agent filter dropdown.
+const sortedAgents = computed(() =>
+  [...(agents.value ?? [])].sort((a, b) =>
+    String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true }))
+)
 const isLoading = ref(true)
 const isRefreshing = ref(false)
 // Time range + severity filter persist to localStorage across reloads/navigation

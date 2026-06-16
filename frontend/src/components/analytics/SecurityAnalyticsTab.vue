@@ -1,198 +1,178 @@
 <template>
-  <div class="space-y-8">
-    <!-- Agent Selector & Time Range -->
-    <div class="flex items-center justify-between gap-3">
-      <!-- Agent Selector (LEFT) -->
-      <div class="flex items-center gap-2">
-        <Menu as="div" class="relative">
-          <MenuButton class="inline-flex items-center gap-x-1 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-            {{ localSelectedAgent || 'Select Agent' }}
-            <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
-          </MenuButton>
-          <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-56 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-              <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
-                <button @click="handleAgentChange(agent.id)" :class="[active ? 'bg-surface-hover' : '', localSelectedAgent === agent.id ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">{{ agent.id }}</button>
-              </MenuItem>
-            </MenuItems>
-          </transition>
-        </Menu>
+  <div>
+    <!-- Toolbar -->
+    <div class="an-tools">
+      <!-- Agent selector -->
+      <Menu as="div" class="relative">
+        <MenuButton class="an-sel">
+          {{ localSelectedAgent || 'Select Agent' }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
+        </MenuButton>
+        <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+          <MenuItems class="absolute z-10 mt-1 max-h-60 w-56 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+            <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
+              <button
+                @click="handleAgentChange(agent.id)"
+                :class="[active ? 'bg-surface-hover' : '', localSelectedAgent === agent.id ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']"
+              >{{ agent.id }}</button>
+            </MenuItem>
+          </MenuItems>
+        </transition>
+      </Menu>
+
+      <div class="an-spacer"></div>
+
+      <!-- Time range segments -->
+      <div class="timeseg">
+        <button
+          v-for="option in timeRangeOptions"
+          :key="option.value"
+          :class="timeRange === option.value ? 'on' : ''"
+          @click="timeRange = option.value; loadMetrics()"
+        >{{ option.label }}</button>
       </div>
 
-      <!-- Time Range & Controls (RIGHT) -->
-      <div class="flex items-center gap-2">
-        <div class="flex items-center space-x-1 card p-0.5">
-          <button v-for="option in timeRangeOptions" :key="option.value" @click="timeRange = option.value; loadMetrics()"
-            :class="[timeRange === option.value ? 'bg-primary-600 text-white font-semibold' : 'text-text hover:bg-surface-tertiary', 'px-2.5 py-1.5 text-xs rounded-md transition-all']">
-            {{ option.label }}
-          </button>
-        </div>
-        <AdaptiveTableBadge :metadata="adaptiveMetadata" />
-      </div>
+      <!-- Refresh -->
+      <button class="iconbtn" @click="loadMetrics()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5"/>
+        </svg>
+      </button>
+
+      <!-- Data source badge: reflects adaptive table selection (raw vs aggregated) -->
+      <span class="an-agg" :class="{ raw: isRawData }">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-2"/>
+        </svg>
+        {{ isRawData ? 'Raw Data' : 'Aggregated Data' }}
+      </span>
     </div>
 
-    <!-- Key Metrics Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    <!-- KPI cards -->
+    <div class="dx-kpis" v-if="aggregatedMetrics">
       <!-- Alerts Generated -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Alerts Generated</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                {{ formatNumber(aggregatedMetrics.alerts_generated) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ExclamationTriangleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Security alerts detected</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Alerts Generated</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatNumber(aggregatedMetrics.alerts_generated) }}</div>
+        <div class="d">Security alerts detected</div>
       </div>
 
       <!-- Events Processed -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Events Processed</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                {{ formatNumber(aggregatedMetrics.events_processed_total) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <DocumentTextIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Total events analyzed</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Events Processed</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatNumber(aggregatedMetrics.events_processed_total) }}</div>
+        <div class="d">Total events analyzed</div>
       </div>
 
       <!-- Success Rate -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Success Rate</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                {{ aggregatedMetrics.processing_success_rate.toFixed(1) }}%
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Processing efficiency</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Success Rate</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v" style="color:var(--teal)">{{ aggregatedMetrics.processing_success_rate.toFixed(1) }}%</div>
+        <div class="d">Processing efficiency</div>
       </div>
 
       <!-- Active Threats -->
-      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-        <div class="p-6 h-[150px] flex flex-col justify-between">
-          <div class="flex items-start justify-between">
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Threats</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                {{ formatNumber(aggregatedMetrics.active_threats) }}
-              </p>
-            </div>
-            <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <ShieldExclamationIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-text-secondary truncate">Currently tracked</p>
+      <div class="dx-kpi">
+        <div class="top">
+          <span class="l">Active Threats</span>
+          <span class="mk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/><path d="M12 8v4M12 16h.01"/>
+            </svg>
+          </span>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="v">{{ formatNumber(aggregatedMetrics.active_threats) }}</div>
+        <div class="d">Currently tracked</div>
       </div>
     </div>
 
-    <!-- Charts Section -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- Alerts Over Time -->
-      <div class="card p-6">
-        <h3 class="text-sm font-semibold text-text mb-4">
-          Alerts over time
-        </h3>
+    <!-- Charts grid -->
+    <div class="ch-grid">
+      <!-- Alerts over time -->
+      <div class="ch-card">
+        <div class="chh"><h3>Alerts over time</h3></div>
         <v-chart
           :option="alertsChartOption"
           :theme="currentTheme"
           :autoresize="true"
-          class="h-80"
+          class="echart"
         />
       </div>
 
-      <!-- Events Processing Rate -->
-      <div class="card p-6">
-        <h3 class="text-sm font-semibold text-text mb-4">
-          Events processing rate
-        </h3>
+      <!-- Events processing rate -->
+      <div class="ch-card">
+        <div class="chh"><h3>Events processing rate</h3></div>
         <v-chart
           :option="eventsChartOption"
           :theme="currentTheme"
           :autoresize="true"
-          class="h-80"
+          class="echart"
         />
       </div>
 
-      <!-- Resource Usage (CPU & Memory) -->
-      <div class="card p-6">
-        <h3 class="text-sm font-semibold text-text mb-4">
-          Resource usage
-        </h3>
+      <!-- Resource usage -->
+      <div class="ch-card">
+        <div class="chh"><h3>Resource usage</h3></div>
         <v-chart
           :option="resourceChartOption"
           :theme="currentTheme"
           :autoresize="true"
-          class="h-80"
+          class="echart"
         />
       </div>
 
-      <!-- Active Threats Trend -->
-      <div class="card p-6">
-        <h3 class="text-sm font-semibold text-text mb-4">
-          Active threats trend
-        </h3>
+      <!-- Active threats trend -->
+      <div class="ch-card">
+        <div class="chh"><h3>Active threats trend</h3></div>
         <v-chart
           :option="threatsChartOption"
           :theme="currentTheme"
           :autoresize="true"
-          class="h-80"
+          class="echart"
         />
       </div>
-    </div>
 
-    <!-- Source Comparison -->
-    <div class="card p-6">
-      <h3 class="text-sm font-semibold text-text mb-4">
-        Bans created and released per time period
-      </h3>
-      <p class="text-xs text-text-secondary mb-4">
-        Created (positive): CrowdSec ban decisions + Suricata auto-bans | Released (negative): Expired bans
-      </p>
-      <v-chart
-        :option="sourceComparisonChartOption"
-        :theme="currentTheme"
-        :autoresize="true"
-        class="h-96"
-      />
+      <!-- Bans created and released per time period (full width) -->
+      <div class="ch-card full">
+        <div class="chh">
+          <h3>Bans created and released per time period</h3>
+          <p>Created (positive): CrowdSec ban decisions + Suricata auto-bans &nbsp;|&nbsp; Released (negative): Expired bans</p>
+        </div>
+        <v-chart
+          :option="sourceComparisonChartOption"
+          :theme="currentTheme"
+          :autoresize="true"
+          class="echart tall"
+        />
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { usePersistedRef } from '@/composables/usePersistedRef'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { ChevronDownIcon } from '@heroicons/vue/20/solid'
 import VChart from 'vue-echarts'
@@ -213,7 +193,6 @@ import {
 } from '@heroicons/vue/24/outline'
 import { getLatestMetrics, getBanStatistics, getBanReleaseStatistics } from '@/services/securityMetricsApi'
 import { getAdaptiveSecurityMetricsHistory } from '@/services/adaptiveSecurityMetricsApi'
-import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 
 // Register ECharts components
@@ -243,9 +222,15 @@ const props = defineProps({
 
 const emit = defineEmits(['agent-changed'])
 
+const sortedAgents = computed(() =>
+  [...(props.agents ?? [])].sort((a, b) =>
+    String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
 // State
 const localSelectedAgent = ref(props.selectedAgent)
-const timeRange = ref('1d')
+const timeRange = usePersistedRef('privycs:analytics-security-range', '1d')
 const latestMetrics = ref(null)
 const metricsHistory = ref([])
 const crowdsecHistory = ref([])
@@ -253,6 +238,10 @@ const suricataHistory = ref([])
 const banStatistics = ref([]) // Ban statistics from actual ban tables
 const banReleaseStatistics = ref([]) // Ban release statistics from actual ban tables
 const adaptiveMetadata = ref(null) // Metadata from adaptive table selection
+const isRawData = computed(() => {
+  const t = adaptiveMetadata.value?.table_type
+  return t === 'raw' || t === '1min'
+})
 const isLoading = ref(false)
 
 // Time range options (aligned with data retention policy)
@@ -1197,3 +1186,55 @@ onMounted(() => {
   }
 })
 </script>
+
+<style scoped>
+/* ===== CANONICAL ANALYTICS TAB CSS (scoped) — paste verbatim into each tab's <style scoped> =====
+   Design tokens (--card, --surface-2, --line, --line-2, --line-teal, --fg*, --teal, --mono)
+   auto-flip for light mode at :root level, so NO `body.light{...}` overrides are needed. */
+
+/* --- toolbar (.an-tools) --- */
+.an-tools{display:flex;align-items:center;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+.an-sel{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:13px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:10px 15px;cursor:pointer}
+.an-sel:hover{border-color:var(--line-teal)}
+.an-sel svg{width:13px;height:13px;color:var(--fg-4)}
+.an-search{position:relative;min-width:180px}
+.an-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--fg-4)}
+.an-search input{width:100%;font-size:13px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:10px 12px 10px 34px;outline:none}
+.an-spacer{flex:1}
+.timeseg{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.timeseg button{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg-3);background:transparent;border:0;padding:9px 14px;cursor:pointer;transition:.18s}
+.timeseg button.on{background:var(--teal);color:#04231d}
+.an-agg{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--teal);background:rgba(0,205,171,.1);border:1px solid var(--line-teal);border-radius:11px;padding:9px 14px}
+.an-agg svg{width:14px;height:14px}
+.an-agg.raw{color:#3B82F6;background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.34)}
+.iconbtn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.iconbtn:hover{border-color:var(--line-teal);color:var(--teal)}
+.iconbtn svg{width:16px;height:16px}
+
+/* --- KPI cards (.dx-kpis / .dx-kpi) --- */
+.dx-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+.dx-kpi{position:relative;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:20px 20px 22px;overflow:hidden;transition:.3s}
+.dx-kpi:hover{border-color:var(--line-teal);transform:translateY(-2px);box-shadow:0 18px 40px -22px rgba(0,205,171,.4)}
+.dx-kpi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc,linear-gradient(90deg,var(--teal),transparent))}
+.dx-kpi .top{display:flex;align-items:flex-start;justify-content:space-between}
+.dx-kpi .l{font-family:var(--mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3)}
+.dx-kpi .mk{width:34px;height:34px;border-radius:10px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.dx-kpi .mk svg{width:18px;height:18px}
+.dx-kpi .v{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:16px 0 6px}
+.dx-kpi .d{font-size:11.5px;color:var(--fg-4)}
+.kpi2{grid-template-columns:1fr 1fr}
+.kpi2 .v{font-size:40px}
+
+/* --- chart cards (.ch-grid / .ch-card / .echart) --- */
+.ch-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.ch-card{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
+.ch-card.full{grid-column:1 / -1}
+.ch-card .chh{padding:18px 22px 0}
+.ch-card .chh h3{font-size:16px;font-weight:700;margin:0}
+.ch-card .chh p{font-size:12px;color:var(--fg-3);margin:5px 0 0}
+.echart{width:100%;height:280px;padding:8px 10px 14px}
+.echart.tall{height:340px}
+
+@media(max-width:1100px){.dx-kpis{grid-template-columns:1fr 1fr}.ch-grid{grid-template-columns:1fr}}
+@media(max-width:680px){.dx-kpis{grid-template-columns:1fr}}
+</style>

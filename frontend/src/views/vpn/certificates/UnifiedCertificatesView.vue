@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div class="flex items-center space-x-4">
             <router-link
@@ -27,7 +27,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- KPI STRIP -->
       <div class="if-kpis">
         <!-- Total CAs -->
@@ -573,7 +573,7 @@
                     </label>
                     <AppListbox
                       v-model="caForm.agent_id"
-                      :options="availableAgents.map(a => ({ value: a, label: a }))"
+                      :options="sortedAgentOptions"
                       placeholder="Select agent..."
                     />
                   </div>
@@ -1282,6 +1282,13 @@ const ipsecCAs = ref([])
 const openVPNCertificates = ref([])
 const ipsecCertificates = ref([])
 const availableAgents = ref([])
+
+// Agent dropdown options sorted alphabetically (A->Z, case-insensitive)
+const sortedAgentOptions = computed(() =>
+  [...(availableAgents.value ?? [])]
+    .sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true }))
+    .map(a => ({ value: a, label: a }))
+)
 
 // Modals
 const showCreateCAModal = ref(false)

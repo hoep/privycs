@@ -16,7 +16,7 @@
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
             <MenuItems class="absolute z-10 mt-2 w-full origin-top rounded-lg bg-surface border border-border shadow-lg">
               <div class="py-1.5">
-                <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
                   <button @click="selectedAgent = agent.id; loadInterfaces()"
                     :class="[active ? 'bg-[rgba(0,205,171,0.12)]' : '', selectedAgent === agent.id ? 'font-semibold' : '', 'flex items-center px-4 py-3 text-sm w-full text-left text-text']">
                     <ServerIcon class="mr-3 size-5 text-primary-600 dark:text-primary-400" />
@@ -232,6 +232,13 @@ const search = ref('')
 const running = ref(false)
 const results = ref([])
 const requestId = ref('')
+
+// Alphabetically sorted copy for the agent picker dropdown
+const sortedAgents = computed(() =>
+  [...agents.value].sort((a, b) =>
+    String(a.id ?? '').localeCompare(String(b.id ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const filteredInterfaces = computed(() => {
   if (!search.value) return interfaces.value

@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ VPN EXIT POINTS ]</span>
@@ -69,7 +69,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- KPI STRIP -->
       <div class="if-kpis" style="grid-template-columns:repeat(6,1fr)">
         <!-- Total Exits -->
@@ -1263,7 +1263,7 @@ const ipsecCount = computed(() => stats.value.ipsec_count || 0)
 const uniqueInterfaceNames = computed(() => {
   const names = new Set()
   exits.value.forEach(e => { if (e.interface_name) names.add(e.interface_name) })
-  return [...names].sort()
+  return [...names].sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true }))
 })
 
 const interfaceLabel = computed(() => {

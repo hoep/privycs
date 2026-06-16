@@ -203,6 +203,19 @@ const selectedAgentName = computed(() => {
   return agent?.id || selectedAgent.value
 })
 
+// Alphabetically-sorted copies of the entity dropdown collections (A->Z,
+// case-insensitive), sorted by the same expression shown as the label.
+const sortedAgents = computed(() =>
+  [...(agents.value ?? [])].sort((a, b) =>
+    String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+const sortedTargetProviders = computed(() =>
+  [...(targetProviders.value ?? [])].sort((a, b) =>
+    String(a.interface_name).localeCompare(String(b.interface_name), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+
 const modeOptions = [
   { value: 'clone', label: 'Clone', description: 'Copy interface to target agent. Source remains active.', icon: DocumentDuplicateIcon },
   { value: 'move', label: 'Move', description: 'Move interface to target agent. Source will be removed.', icon: ArrowRightIcon },
@@ -284,7 +297,7 @@ const statusColor = computed(() => {
                   </ListboxButton>
                   <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
                     <ListboxOptions class="absolute z-50 mt-1 w-full overflow-auto rounded-lg bg-surface border border-border py-1 shadow-lg">
-                      <ListboxOption v-for="agent in agents" :key="agent.id" :value="agent.id" v-slot="{ active, selected }">
+                      <ListboxOption v-for="agent in sortedAgents" :key="agent.id" :value="agent.id" v-slot="{ active, selected }">
                         <div class="relative cursor-pointer select-none py-2.5 pl-10 pr-4 transition-colors"
                           :class="active ? 'bg-[rgba(0,205,171,0.12)] text-text' : 'text-text'">
                           <div class="flex items-center gap-2">
@@ -386,7 +399,7 @@ const statusColor = computed(() => {
                             <span :class="selected ? 'font-semibold' : ''">Keep current provider</span>
                             <span v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-4"><CheckIcon class="h-5 w-5" /></span>
                           </ListboxOption>
-                          <ListboxOption v-for="p in targetProviders" :key="p.id" :value="p" v-slot="{ active, selected }" class="cursor-default select-none relative py-2 pl-3 pr-9" :class="active ? 'bg-primary-600 text-white' : 'text-text'">
+                          <ListboxOption v-for="p in sortedTargetProviders" :key="p.id" :value="p" v-slot="{ active, selected }" class="cursor-default select-none relative py-2 pl-3 pr-9" :class="active ? 'bg-primary-600 text-white' : 'text-text'">
                             <div>
                               <span :class="selected ? 'font-semibold' : ''">{{ p.interface_name }}</span>
                               <span class="text-xs ml-2" :class="active ? 'text-primary-200' : 'text-text-tertiary'">{{ p.exit_count }} exits</span>

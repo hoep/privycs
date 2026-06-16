@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <router-link
@@ -34,7 +34,7 @@
     </div>
 
     <!-- Loading State -->
-    <div v-if="loading" class="max-w-7xl mx-auto px-6 py-8">
+    <div v-if="loading" class="py-8">
       <div class="text-center py-12">
         <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-secondary-600 border-r-transparent"></div>
         <p class="mt-4 text-sm text-text-secondary">Loading CA details...</p>
@@ -42,7 +42,7 @@
     </div>
 
     <!-- Main Content -->
-    <div v-else-if="ca" class="max-w-7xl mx-auto px-6 py-8">
+    <div v-else-if="ca" class="py-8">
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -349,7 +349,7 @@
     </div>
 
     <!-- Error State -->
-    <div v-else class="max-w-7xl mx-auto px-6 py-8">
+    <div v-else class="py-8">
       <div class="text-center py-12">
         <ExclamationTriangleIcon class="mx-auto h-12 w-12 text-error-400" />
         <h3 class="mt-2 text-sm font-medium text-text">Failed to load CA</h3>

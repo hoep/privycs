@@ -42,7 +42,7 @@
                   leave-to-class="transform opacity-0 scale-95"
                 >
                   <ListboxOptions class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto dx-menu">
-                    <ListboxOption v-for="net in networks" :key="net.id" :value="net.id" v-slot="{ active, selected }" as="template">
+                    <ListboxOption v-for="net in sortedNetworks" :key="net.id" :value="net.id" v-slot="{ active, selected }" as="template">
                       <li :class="{ active }">
                         <span class="flex-1 min-w-0 block truncate">{{ net.name }} ({{ net.cidr }})</span>
                         <CheckIcon v-if="selected" class="ml-auto" />
@@ -393,6 +393,12 @@ const intervalOptions = [
   { value: 60, label: '1 minute' },
   { value: 300, label: '5 minutes' }
 ]
+
+const sortedNetworks = computed(() =>
+  [...(networks.value ?? [])].sort((a, b) =>
+    String(a.name ?? '').localeCompare(String(b.name ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const selectedNetworkLabel = computed(() => {
   if (!form.network_id) return 'Select a network'

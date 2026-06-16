@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Breadcrumb Navigation -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-4">
+      <div class="py-4">
         <nav class="flex items-center space-x-2 text-sm">
           <router-link
             to="/sites"
@@ -18,7 +18,7 @@
 
     <!-- Server Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="w-16 h-16 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg">
@@ -97,7 +97,7 @@
 
     <!-- Tab Navigation -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6">
+      <div class="">
         <nav class="tabs">
           <router-link
             v-for="tab in tabs"
@@ -118,7 +118,7 @@
     </div>
 
     <!-- Tab Content -->
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <router-view :server-id="serverId" :server-data="serverData" />
     </div>
 

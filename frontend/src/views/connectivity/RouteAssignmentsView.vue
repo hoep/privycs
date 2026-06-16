@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ CONNECTIVITY ]</span>
@@ -52,7 +52,7 @@
     </div>
 
     <!-- Main Content -->
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- KPI strip -->
       <div class="dx-kpis" style="grid-template-columns:repeat(3,1fr)">
         <!-- Total Assignments -->
@@ -106,7 +106,7 @@
                         <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
                       </button>
                     </ListboxOption>
-                    <ListboxOption v-for="template in templates" :key="template.id" :value="template.id" v-slot="{ active, selected }">
+                    <ListboxOption v-for="template in sortedTemplates" :key="template.id" :value="template.id" v-slot="{ active, selected }">
                       <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
                         <span class="flex-1 min-w-0 block truncate">{{ template.template_name }}</span>
                         <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
@@ -144,7 +144,7 @@
                         <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
                       </button>
                     </ListboxOption>
-                    <ListboxOption v-for="group in groups" :key="group.id" :value="group.id" v-slot="{ active, selected }">
+                    <ListboxOption v-for="group in sortedGroups" :key="group.id" :value="group.id" v-slot="{ active, selected }">
                       <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
                         <span class="flex-1 min-w-0 block truncate">{{ group.group_name }}</span>
                         <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
@@ -322,7 +322,7 @@
                           leave-to-class="transform opacity-0 scale-95"
                         >
                           <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu max-h-60 overflow-auto focus:outline-none">
-                            <ListboxOption v-for="template in templates" :key="template.id" :value="template.id" v-slot="{ active, selected }">
+                            <ListboxOption v-for="template in sortedTemplates" :key="template.id" :value="template.id" v-slot="{ active, selected }">
                               <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
                                 <span class="flex-1 min-w-0 block truncate">{{ template.template_name }}</span>
                                 <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
@@ -396,7 +396,7 @@
                           leave-to-class="transform opacity-0 scale-95"
                         >
                           <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu max-h-60 overflow-auto focus:outline-none">
-                            <ListboxOption v-for="group in groups" :key="group.id" :value="group.id" v-slot="{ active, selected }">
+                            <ListboxOption v-for="group in sortedGroups" :key="group.id" :value="group.id" v-slot="{ active, selected }">
                               <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
                                 <span class="flex-1 min-w-0 block truncate">{{ group.group_name }}</span>
                                 <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
@@ -430,7 +430,7 @@
                           leave-to-class="transform opacity-0 scale-95"
                         >
                           <ListboxOptions class="absolute left-0 right-0 z-[9999] mt-2 origin-top-left dx-menu max-h-60 overflow-auto focus:outline-none">
-                            <ListboxOption v-for="agent in availableAgents" :key="agent.id" :value="agent.id" v-slot="{ active, selected }">
+                            <ListboxOption v-for="agent in sortedAvailableAgents" :key="agent.id" :value="agent.id" v-slot="{ active, selected }">
                               <button type="button" :class="[{ active }, selected ? 'font-semibold' : '']">
                                 <span class="flex-1 min-w-0 block truncate">{{ agent.name }}</span>
                                 <CheckIcon v-if="selected" class="ml-auto h-5 w-5" />
@@ -549,6 +549,26 @@ const formData = ref({
 // Stat card computeds
 const activeAssignmentCount = computed(() => assignments.value.filter(a => a.enabled).length)
 const pendingAssignmentCount = computed(() => assignments.value.filter(a => !a.enabled).length)
+
+// Alphabetically sorted entity collections for dropdowns (A->Z, case-insensitive)
+const sortedTemplates = computed(() =>
+  [...(templates.value ?? [])].sort((a, b) =>
+    String(a.template_name ?? '').localeCompare(String(b.template_name ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+const sortedGroups = computed(() =>
+  [...(groups.value ?? [])].sort((a, b) =>
+    String(a.group_name ?? '').localeCompare(String(b.group_name ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
+// Preserve the leading "Gateway (Local Server)" sentinel first; sort the rest by name
+const sortedAvailableAgents = computed(() => {
+  const list = availableAgents.value ?? []
+  const gateway = list.filter(a => a.id === 'gateway')
+  const rest = list.filter(a => a.id !== 'gateway')
+    .sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? ''), undefined, { sensitivity: 'base', numeric: true }))
+  return [...gateway, ...rest]
+})
 
 const getTemplateFilterLabel = computed(() => {
   if (!filters.value.templateId) return 'All Templates'

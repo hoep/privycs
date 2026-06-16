@@ -104,7 +104,7 @@
           <!-- Interface Grid -->
           <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div
-              v-for="iface in availableInterfaces"
+              v-for="iface in sortedAvailableInterfaces"
               :key="iface.id"
               @click="toggleSelection(iface.id)"
               class="relative rounded-lg border-2 bg-surface p-4 cursor-pointer transition-all duration-200"
@@ -232,7 +232,7 @@
 </template>
 
 <script>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue';
 import { TransitionRoot } from '@headlessui/vue';
 import { listRoutingInterfaces, linkRoutingInterfaces } from '@/services/overlayRoutingApi';
@@ -261,6 +261,12 @@ export default {
     const routingStrategy = ref('round-robin');
     const linking = ref(false);
     const successMessage = ref(null);
+
+    const sortedAvailableInterfaces = computed(() =>
+      [...(availableInterfaces.value ?? [])].sort((a, b) =>
+        String(a.interface_name).localeCompare(String(b.interface_name), undefined, { sensitivity: 'base', numeric: true })
+      )
+    );
 
     const strategies = [
       { value: 'round-robin', label: 'Round Robin', description: 'Distribute traffic evenly across all interfaces' },
@@ -346,6 +352,7 @@ export default {
       loading,
       error,
       availableInterfaces,
+      sortedAvailableInterfaces,
       selectedInterfaces,
       routingStrategy,
       linking,

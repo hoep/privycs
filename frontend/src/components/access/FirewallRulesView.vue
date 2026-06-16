@@ -78,7 +78,7 @@
                 All Users
               </button>
             </MenuItem>
-            <MenuItem v-for="user in uniqueUsers" :key="user.id" v-slot="{ active }">
+            <MenuItem v-for="user in sortedUniqueUsers" :key="user.id" v-slot="{ active }">
               <button @click="filters.user_id = user.id" :class="[{ active }]">
                 <UserIcon aria-hidden="true" />
                 {{ user.name || user.email || user.id }}
@@ -298,6 +298,12 @@ const uniqueUsers = computed(() => {
       email: users.value.find(u => u.id === r.user_id)?.email
     }))
 })
+
+const sortedUniqueUsers = computed(() =>
+  [...uniqueUsers.value].sort((a, b) =>
+    String(a.name || a.email || a.id).localeCompare(String(b.name || b.email || b.id), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const selectedUserName = computed(() => {
   if (!filters.value.user_id) return null

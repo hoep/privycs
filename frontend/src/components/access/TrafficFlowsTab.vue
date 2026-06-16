@@ -52,7 +52,7 @@
                 All Agents
               </button>
             </MenuItem>
-            <MenuItem v-for="a in agents" :key="a.agent_id" v-slot="{ active }">
+            <MenuItem v-for="a in sortedAgents" :key="a.agent_id" v-slot="{ active }">
               <button @click="filters.agent_id = a.agent_id; fetchData()" :class="[{ active }]">
                 <ServerIcon />
                 {{ a.agent_id }}
@@ -354,6 +354,12 @@ const paginatedFlows = computed(() => {
 })
 
 watch(sortColumn, () => { currentPage.value = 1 })
+
+const sortedAgents = computed(() =>
+  [...agents.value].sort((a, b) =>
+    String(a.agent_id ?? '').localeCompare(String(b.agent_id ?? ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const selectedAgentLabel = computed(() => {
   if (!filters.value.agent_id) return 'All Agents'

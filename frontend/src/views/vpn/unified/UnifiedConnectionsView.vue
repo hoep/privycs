@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ VPN · CONNECTIONS ]</span>
@@ -24,7 +24,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- Tab Navigation -->
       <div class="tabs">
         <button
@@ -2393,7 +2393,7 @@ const ipsecCount = computed(() => connections.value.filter(c => c.protocol === '
 
 const availableInterfaces = computed(() => {
   const names = new Set(connections.value.map(c => c.interface_name).filter(Boolean))
-  return Array.from(names).sort()
+  return Array.from(names).sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true }))
 })
 const interfaceLabel = computed(() => filters.interface_name || 'All Interfaces')
 

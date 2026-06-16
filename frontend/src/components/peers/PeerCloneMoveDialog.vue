@@ -84,7 +84,7 @@
                     </MenuButton>
                     <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
                       <MenuItems class="absolute z-[100] mt-1 max-h-64 w-full overflow-auto rounded-lg bg-surface border border-border py-1 shadow-xl focus:outline-none">
-                        <MenuItem v-for="iface in availableInterfaces" :key="iface.id" v-slot="{ active }">
+                        <MenuItem v-for="iface in sortedAvailableInterfaces" :key="iface.id" v-slot="{ active }">
                           <button
                             @click="targetInterfaceId = iface.id"
                             class="w-full text-left relative select-none py-2.5 pl-10 pr-4 transition-colors"
@@ -367,6 +367,13 @@ const protocolLabel = computed(() => {
   const labels = { wireguard: 'WireGuard', openvpn: 'OpenVPN', ipsec: 'IPSec' }
   return labels[props.protocol] || props.protocol
 })
+
+// Alphabetically sorted target-interface dropdown (A->Z, case-insensitive).
+const sortedAvailableInterfaces = computed(() =>
+  [...(availableInterfaces.value ?? [])].sort((a, b) =>
+    String(a.interface_name || '').localeCompare(String(b.interface_name || ''), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 const selectedTarget = computed(() => availableInterfaces.value.find(i => i.id === targetInterfaceId.value))
 

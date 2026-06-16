@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Modern Clean Header -->
     <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
+      <div class="py-6">
         <div class="phead">
           <div>
             <span class="k">[ NETWORK INTERFACES ]</span>
@@ -63,7 +63,7 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="py-8">
       <!-- KPI STRIP -->
       <div class="if-kpis">
         <!-- Total Interfaces -->
@@ -1200,7 +1200,8 @@ const availableAgents = computed(() => {
   for (const a of allAgents.value) {
     fromInterfaces.add(a)
   }
-  return Array.from(fromInterfaces).sort()
+  return Array.from(fromInterfaces).sort((a, b) =>
+    String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true }))
 })
 
 // Computed: Filtered interfaces

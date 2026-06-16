@@ -25,6 +25,7 @@ import {
 import VChart from 'vue-echarts'
 import * as echarts from 'echarts/core'
 import { useChartTheme } from '@/composables/useChartTheme'
+import { niceAxisMax, compactNum } from '@/utils/divergingChart'
 
 // Register ECharts components
 use([
@@ -73,6 +74,7 @@ const bandwidthData = computed(() => {
 const timestamps = computed(() => bandwidthData.value.map(d => new Date(d.timestamp)))
 const rxBandwidth = computed(() => bandwidthData.value.map(d => d.rx_bandwidth))
 const txBandwidth = computed(() => bandwidthData.value.map(d => -d.tx_bandwidth))
+const axMax = computed(() => niceAxisMax(rxBandwidth.value, txBandwidth.value))
 
 // ECharts option using wonderland theme
 const chartOption = computed(() => {
@@ -82,11 +84,11 @@ const chartOption = computed(() => {
     animationDuration: 1000,
     animationEasing: 'cubicOut',
     grid: {
-      left: 60,
-      right: 30,
-      bottom: 70,
-      top: 50,
-      containLabel: false
+      left: 8,
+      right: 14,
+      bottom: 24,
+      top: 32,
+      containLabel: true
     },
     tooltip: {
       trigger: 'axis',
@@ -134,8 +136,8 @@ const chartOption = computed(() => {
     },
     legend: {
       data: ['RX (Download)', 'TX (Upload)'],
-      top: 10,
-      right: 20,
+      top: 6,
+      right: 10,
       icon: 'roundRect',
       itemWidth: 14,
       itemHeight: 3
@@ -153,11 +155,10 @@ const chartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      name: 'MB/s',
-      nameLocation: 'middle',
-      nameGap: 45,
+      max: axMax.value,
+      min: -axMax.value,
       axisLabel: {
-        formatter: (value) => Math.abs(value).toFixed(1)
+        formatter: (value) => compactNum(value)
       }
     },
     dataZoom: [
@@ -165,12 +166,6 @@ const chartOption = computed(() => {
         type: 'inside',
         start: 0,
         end: 100
-      },
-      {
-        type: 'slider',
-        show: true,
-        height: 24,
-        bottom: 10
       }
     ],
     series: [
@@ -227,10 +222,11 @@ function hexToRgba(hex, alpha) {
 .chart-container {
   position: relative;
   width: 100%;
+  height: 100%;
 }
 
 .chart {
-  height: 400px;
+  height: 100%;
   width: 100%;
 }
 </style>

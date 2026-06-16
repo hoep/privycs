@@ -125,7 +125,7 @@
                                 </li>
                               </ListboxOption>
                               <ListboxOption
-                                v-for="user in users"
+                                v-for="user in sortedUsers"
                                 :key="user.id"
                                 :value="user.id"
                                 v-slot="{ active, selected }"
@@ -407,6 +407,16 @@ const formData = ref({
 const isOverlayClient = computed(() => {
   return props.interfaceRole === 'overlay_clients' || interfaceData.value?.interface_role === 'overlay_clients'
 })
+
+const sortedUsers = computed(() =>
+  [...(users.value ?? [])].sort((a, b) =>
+    String(a.display_name || a.email || '').localeCompare(
+      String(b.display_name || b.email || ''),
+      undefined,
+      { sensitivity: 'base', numeric: true }
+    )
+  )
+)
 
 const selectedUserLabel = computed(() => {
   if (!formData.value.user_id) return 'No user assigned'

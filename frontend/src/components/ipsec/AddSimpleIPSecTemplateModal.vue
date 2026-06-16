@@ -73,7 +73,7 @@
                           <div v-else-if="interfaces.length === 0" class="px-4 py-2 text-sm text-text-secondary">
                             No IPSec interfaces available
                           </div>
-                          <ListboxOption v-for="iface in interfaces" :key="iface.id" :value="iface" v-slot="{ active, selected }">
+                          <ListboxOption v-for="iface in sortedInterfaces" :key="iface.id" :value="iface" v-slot="{ active, selected }">
                             <li :class="[active ? 'bg-[rgba(0,205,171,0.12)] text-[var(--teal)]' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
                               <div class="flex items-center justify-between">
                                 <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ iface.interface_name }}</span>
@@ -342,6 +342,14 @@ const isOverlayClientInterface = computed(() => {
   if (!selectedInterface.value) return false
   return selectedInterface.value.interface_role === 'overlay_clients'
 })
+
+// Alphabetically-sorted copy of the interface list (A->Z, case-insensitive),
+// sorted by the same expression shown as the label.
+const sortedInterfaces = computed(() =>
+  [...(interfaces.value ?? [])].sort((a, b) =>
+    String(a.interface_name).localeCompare(String(b.interface_name), undefined, { sensitivity: 'base', numeric: true })
+  )
+)
 
 // Methods
 const getAuthLabel = (method) => {

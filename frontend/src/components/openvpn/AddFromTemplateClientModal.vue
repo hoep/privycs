@@ -68,7 +68,7 @@
                   <p class="text-sm text-text-secondary mb-4">Choose a template to create a new client:</p>
 
                   <button
-                    v-for="template in templates"
+                    v-for="template in sortedTemplates"
                     :key="template.id"
                     @click="selectTemplate(template)"
                     class="w-full p-4 rounded-lg border-2 border-border hover:border-[var(--line-teal)] hover:bg-[rgba(0,205,171,0.08)] transition-all text-left group"
@@ -144,7 +144,7 @@
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                         <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                          <MenuItem v-for="iface in sortedInterfaces" :key="iface.id" v-slot="{ active }">
                             <button
                               type="button"
                               @click="formData.interface_id = iface.id"
@@ -273,6 +273,17 @@ const selectedInterfaceName = computed(() => {
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
   return iface?.interface_name || ''
 })
+
+const localeSort = (a, b) =>
+  String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true })
+
+const sortedTemplates = computed(() =>
+  [...(templates.value ?? [])].sort((a, b) => localeSort(a.template_name, b.template_name))
+)
+
+const sortedInterfaces = computed(() =>
+  [...(interfaces.value ?? [])].sort((a, b) => localeSort(a.interface_name, b.interface_name))
+)
 
 const loadData = async () => {
   loading.value = true

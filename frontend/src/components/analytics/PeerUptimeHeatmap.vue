@@ -1,52 +1,48 @@
 <template>
-  <div class="chart-container">
-    <!-- Truncation warning -->
-    <div v-if="isTruncated" class="truncation-warning">
-      Showing top {{ maxPeers }} of {{ totalPeers }} peers (sorted by activity)
-    </div>
-    <v-chart
-      v-if="hasData"
-      ref="chartRef"
-      :class="['chart', dynamicHeightClass]"
-      :option="chartOption"
-      :theme="currentTheme"
-      autoresize
-    />
-    <div v-else class="empty-state">
-      <div class="empty-icon">
-        <svg class="w-12 h-12 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-      </div>
+  <div class="stab-root">
+    <div v-if="!hasData" class="empty-state">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+      </svg>
       <p class="empty-title">No Connection History</p>
       <p class="empty-subtitle">Peer uptime heatmap will appear here</p>
     </div>
+
+    <template v-else>
+      <div class="heat-wrap">
+        <div class="heat-grid">
+          <div v-for="(row, pi) in matrix.rows" :key="pi" class="heat-row">
+            <div class="ru" :title="row.peer">{{ row.peer }}</div>
+            <div
+              v-for="(cell, ci) in row.cells"
+              :key="ci"
+              class="heat-cell"
+              :class="cell.cls"
+              :title="cell.title"
+            ></div>
+          </div>
+
+          <div class="heat-xrow">
+            <span class="xpad"></span>
+            <div class="heat-xlabels">
+              <span v-for="(t, ti) in matrix.xLabels" :key="ti" class="heat-xl">{{ t }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="heat-legend">
+        <i class="up">Connected</i>
+        <i class="down">Disconnected</i>
+        <i class="none">No data</i>
+      </div>
+      <div v-if="isTruncated" class="trunc">Showing top {{ maxPeers }} of {{ totalPeers }} peers (by activity)</div>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
-import { HeatmapChart } from 'echarts/charts'
-import {
-  TitleComponent,
-  TooltipComponent,
-  GridComponent,
-  VisualMapComponent
-} from 'echarts/components'
-import VChart from 'vue-echarts'
-import { useChartTheme } from '@/composables/useChartTheme'
-
-// Register ECharts components
-use([
-  CanvasRenderer,
-  HeatmapChart,
-  TitleComponent,
-  TooltipComponent,
-  GridComponent,
-  VisualMapComponent
-])
+import { computed } from 'vue'
 
 const props = defineProps({
   data: {
@@ -59,312 +55,170 @@ const props = defineProps({
   }
 })
 
-const chartRef = ref(null)
-
-// Use chart theme composable for dark mode detection and theme colors
-const { isDarkMode, currentTheme, tooltipColors } = useChartTheme()
-
-// Configuration
 const maxPeers = 15
 
-// Check if we have data
 const hasData = computed(() => props.data && props.data.length > 0)
 
-// Total peers count (unique peer_ids)
 const totalPeers = computed(() => {
   if (!props.data || props.data.length === 0) return 0
-  const peerSet = new Set(props.data.map(p => p.peer_id))
-  return peerSet.size
+  return new Set(props.data.map(p => p.peer_id)).size
 })
 
-// Check if data is truncated
 const isTruncated = computed(() => totalPeers.value > maxPeers)
 
-// Dynamic height class based on number of peers
-const dynamicHeightClass = computed(() => {
-  const count = Math.min(totalPeers.value, maxPeers)
-  if (count <= 5) return 'chart-sm'
-  if (count <= 10) return 'chart-md'
-  return 'chart-lg'
-})
+const fmtTime = (t) =>
+  new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
 
-// Transform connection history data for heatmap matrix - LOGIC UNCHANGED
-const heatmapData = computed(() => {
-  if (!props.data || props.data.length === 0) {
-    return { data: [], peers: [], times: [], sortedTimestamps: [] }
-  }
+// Build the peers x time matrix as CSS-grid rows (analogous to the Access Matrix
+// heatmap on the Access Control page). Each cell is connected / disconnected /
+// no-data, coloured via the .heat-cell classes. LOGIC UNCHANGED vs the prior
+// ECharts version: same timestamp/peer extraction, same is_connected lookup,
+// same top-N truncation by peer_id.
+const matrix = computed(() => {
+  if (!props.data || props.data.length === 0) return { rows: [], xLabels: [] }
 
-  // Extract unique timestamps and peer names
-  const timestampSet = new Set()
+  const tsSet = new Set()
   const peerMap = new Map() // peer_id -> peer_name
-
-  props.data.forEach(point => {
-    timestampSet.add(new Date(point.timestamp).getTime())
-    if (!peerMap.has(point.peer_id)) {
-      peerMap.set(point.peer_id, point.peer_name)
-    }
+  props.data.forEach(p => {
+    tsSet.add(new Date(p.timestamp).getTime())
+    if (!peerMap.has(p.peer_id)) peerMap.set(p.peer_id, p.peer_name)
   })
 
-  // Sort timestamps and create time labels
-  const sortedTimestamps = Array.from(timestampSet).sort((a, b) => a - b)
-  const times = sortedTimestamps.map(ts => {
-    const date = new Date(ts)
-    return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+  const timestamps = Array.from(tsSet).sort((a, b) => a - b)
+  const peerIds = Array.from(peerMap.keys()).sort((a, b) => a - b).slice(0, maxPeers)
+
+  const lookup = new Map()
+  props.data.forEach(p => {
+    lookup.set(`${new Date(p.timestamp).getTime()}_${p.peer_id}`, p.is_connected ? 1 : 0)
   })
 
-  // Get sorted peer IDs and names, limit to maxPeers
-  const allPeerIds = Array.from(peerMap.keys()).sort((a, b) => a - b)
-  const peerIds = allPeerIds.slice(0, maxPeers)
-  const peers = peerIds.map(id => peerMap.get(id))
+  // Thin the x-axis labels (keep one cell per timestamp for alignment, but only
+  // render text every Nth column so long ranges stay readable).
+  const n = timestamps.length
+  let step = 1
+  if (n > 48) step = Math.ceil(n / 12)
+  else if (n > 24) step = 3
+  else if (n > 12) step = 2
+  const xLabels = timestamps.map((t, i) => (i % step === 0 ? fmtTime(t) : ''))
 
-  // Create a lookup map for quick access: timestamp_peerId -> is_connected
-  const dataLookup = new Map()
-  props.data.forEach(point => {
-    const timestamp = new Date(point.timestamp).getTime()
-    const key = `${timestamp}_${point.peer_id}`
-    dataLookup.set(key, point.is_connected ? 1 : 0)
-  })
-
-  // Build matrix data [timeIndex, peerIndex, value]
-  const data = []
-  sortedTimestamps.forEach((timestamp, timeIndex) => {
-    peerIds.forEach((peerId, peerIndex) => {
-      const key = `${timestamp}_${peerId}`
-      const value = dataLookup.get(key) ?? 0 // Default to disconnected if no data
-      data.push([timeIndex, peerIndex, value])
+  const rows = peerIds.map(id => ({
+    peer: peerMap.get(id),
+    cells: timestamps.map(t => {
+      const v = lookup.get(`${t}_${id}`)
+      const cls = v === 1 ? 'up' : v === 0 ? 'down' : ''
+      const state = v === 1 ? 'Connected' : v === 0 ? 'Disconnected' : 'No data'
+      return { cls, title: `${peerMap.get(id)} — ${fmtTime(t)}: ${state}` }
     })
-  })
+  }))
 
-  return { data, peers, times, sortedTimestamps }
+  return { rows, xLabels }
 })
-
-// Get colors based on theme - uses tooltipColors from composable
-const getColors = () => {
-  return {
-    text: tooltipColors.value.textColor,
-    textMuted: tooltipColors.value.textSecondary,
-    grid: tooltipColors.value.splitLineColor,
-    tooltipBg: tooltipColors.value.backgroundColor,
-    tooltipBorder: tooltipColors.value.borderColor,
-    connected: isDarkMode.value ? '#34d399' : '#10b981',
-    disconnected: isDarkMode.value ? '#f87171' : '#ef4444'
-  }
-}
-
-// ECharts option with modern styling
-const chartOption = computed(() => {
-  const colors = getColors()
-  const { data, peers, times, sortedTimestamps } = heatmapData.value
-
-  // Determine label interval based on number of time points to avoid overlapping
-  let interval = 0
-  if (times.length > 72) {
-    interval = Math.floor(times.length / 8) // Show ~8 labels for very long ranges
-  } else if (times.length > 48) {
-    interval = Math.floor(times.length / 10) // Show ~10 labels
-  } else if (times.length > 24) {
-    interval = 2 // Show every 3rd label
-  } else if (times.length > 12) {
-    interval = 1 // Show every other label
-  }
-
-  return {
-    backgroundColor: 'transparent',
-    animation: true,
-    animationDuration: 800,
-    animationEasing: 'cubicOut',
-    grid: {
-      left: 20,
-      right: 20,
-      bottom: 60,
-      top: 20,
-      containLabel: true
-    },
-    tooltip: {
-      position: 'top',
-      confine: true,
-      backgroundColor: colors.tooltipBg,
-      borderColor: colors.tooltipBorder,
-      borderWidth: 1,
-      borderRadius: 12,
-      padding: [14, 18],
-      extraCssText: 'box-shadow: 0 10px 40px -10px rgba(0,0,0,0.3); backdrop-filter: blur(8px);',
-      textStyle: {
-        color: colors.text,
-        fontSize: 13,
-        fontFamily: 'Inter, system-ui, -apple-system, sans-serif'
-      },
-      formatter: (params) => {
-        const peerName = peers[params.value[1]]
-        const time = times[params.value[0]]
-        const status = params.value[2] === 1 ? 'Connected' : 'Disconnected'
-        const statusColor = params.value[2] === 1 ? colors.connected : colors.disconnected
-        const timestamp = sortedTimestamps[params.value[0]]
-        const fullTime = new Date(timestamp).toLocaleString('de-DE')
-        const statusIcon = params.value[2] === 1 ? '●' : '○'
-
-        return `<div style="font-weight: 600; margin-bottom: 10px; color: ${colors.text}; font-size: 14px;">${peerName}</div>
-          <div style="color: ${colors.textMuted}; font-size: 12px; margin-bottom: 8px;">
-            <span style="color: ${colors.text}; font-weight: 500;">${fullTime}</span>
-          </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="color: ${statusColor}; font-size: 16px;">${statusIcon}</span>
-            <span style="font-weight: 600; color: ${statusColor}; font-size: 13px;">${status}</span>
-          </div>`
-      }
-    },
-    xAxis: {
-      type: 'category',
-      data: times,
-      splitArea: {
-        show: false
-      },
-      axisLine: {
-        show: false
-      },
-      axisTick: {
-        show: false
-      },
-      axisLabel: {
-        color: colors.textMuted,
-        fontSize: 10,
-        fontWeight: 500,
-        rotate: 0,
-        interval: interval,
-        margin: 8
-      }
-    },
-    yAxis: {
-      type: 'category',
-      data: peers,
-      splitArea: {
-        show: false
-      },
-      axisLine: {
-        show: false
-      },
-      axisTick: {
-        show: false
-      },
-      axisLabel: {
-        color: colors.text,
-        fontSize: 12,
-        fontWeight: 500,
-        margin: 12
-      }
-    },
-    visualMap: {
-      show: true,
-      min: 0,
-      max: 1,
-      calculable: false,
-      orient: 'horizontal',
-      left: 'center',
-      bottom: 10,
-      itemWidth: 20,
-      itemHeight: 12,
-      inRange: {
-        color: [colors.disconnected, colors.connected]
-      },
-      text: ['Connected', 'Disconnected'],
-      textStyle: {
-        color: colors.text,
-        fontSize: 11,
-        fontWeight: 500
-      }
-    },
-    series: [
-      {
-        name: 'Peer Connection Status',
-        type: 'heatmap',
-        data: data,
-        itemStyle: {
-          borderRadius: 3,
-          borderColor: isDarkMode.value ? '#1f2937' : '#ffffff',
-          borderWidth: 2
-        },
-        emphasis: {
-          itemStyle: {
-            shadowBlur: 12,
-            shadowColor: 'rgba(0, 0, 0, 0.3)'
-          }
-        },
-        label: {
-          show: false
-        }
-      }
-    ]
-  }
-})
-
 </script>
 
 <style scoped>
-.chart-container {
-  position: relative;
-  width: 100%;
+.stab-root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.truncation-warning {
+.heat-wrap {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  padding: 14px;
+}
+:global(body.light) .heat-wrap { background: #f6faf9; }
+
+.heat-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: max-content;
+}
+.heat-row { display: flex; align-items: center; gap: 3px; }
+.heat-row .ru {
+  width: 150px;
+  flex: none;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--fg-3);
+  text-align: right;
+  padding-right: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.heat-cell {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex: none;
+  background: var(--surface-3);
+}
+.heat-cell.up { background: #16c79a; }
+.heat-cell.down { background: #e0524d; }
+
+.heat-xrow { display: flex; align-items: flex-start; gap: 3px; margin-top: 8px; }
+.heat-xrow .xpad { width: 150px; flex: none; }
+.heat-xlabels { display: flex; gap: 3px; }
+.heat-xl {
+  width: 14px;
+  flex: none;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--fg-3);
+  white-space: nowrap;
+  height: 64px;
+  overflow: hidden;
+  line-height: 14px;
+}
+
+.heat-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 12px;
+  justify-content: center;
+  font-family: var(--mono);
   font-size: 11px;
-  color: #6b7280;
-  padding: 4px 8px;
-  margin-bottom: 8px;
-  background: #f3f4f6;
-  border-radius: 4px;
+  color: var(--fg-3);
+  flex-wrap: wrap;
+}
+.heat-legend i { display: inline-flex; align-items: center; gap: 6px; }
+.heat-legend i::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--surface-3);
+}
+.heat-legend .up::before { background: #16c79a; }
+.heat-legend .down::before { background: #e0524d; }
+
+.trunc {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--fg-4);
   text-align: center;
-}
-
-.dark .truncation-warning {
-  color: #9ca3af;
-  background: #374151;
-}
-
-.chart {
-  width: 100%;
-}
-
-.chart-sm {
-  height: 180px;
-}
-
-.chart-md {
-  height: 280px;
-}
-
-.chart-lg {
-  height: 380px;
+  margin-top: 8px;
 }
 
 .empty-state {
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 280px;
-  gap: 12px;
+  gap: 8px;
+  color: var(--fg-4);
 }
-
-.empty-icon {
-  opacity: 0.5;
-}
-
-.empty-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #6b7280;
-}
-
-.dark .empty-title {
-  color: #9ca3af;
-}
-
-.empty-subtitle {
-  font-size: 12px;
-  color: #9ca3af;
-}
-
-.dark .empty-subtitle {
-  color: #6b7280;
-}
+.empty-state svg { width: 34px; height: 34px; opacity: .5; }
+.empty-title { font-size: 13px; font-weight: 600; color: var(--fg-3); }
+.empty-subtitle { font-size: 11.5px; color: var(--fg-4); }
 </style>

@@ -67,7 +67,7 @@
                       >
                         <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                           <ListboxOption
-                            v-for="iface in interfaces"
+                            v-for="iface in sortedInterfaces"
                             :key="iface.id"
                             :value="iface"
                             v-slot="{ active, selected }"
@@ -191,7 +191,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue';
 import { LinkIcon, ExclamationCircleIcon, CheckIcon, ChevronUpDownIcon } from '@heroicons/vue/24/outline';
 import { apiRequest } from '@/config/api';
@@ -208,6 +208,11 @@ const props = defineProps({
 const emit = defineEmits(['close', 'linked']);
 
 const interfaces = ref([]);
+const sortedInterfaces = computed(() =>
+  [...(interfaces.value ?? [])].sort((a, b) =>
+    String(a.interface_name).localeCompare(String(b.interface_name), undefined, { sensitivity: 'base', numeric: true })
+  )
+);
 const selectedInterface = ref(null);
 const routingStrategy = ref('round-robin');
 const linking = ref(false);

@@ -1,295 +1,147 @@
 <template>
   <div class="min-h-screen">
-    <!-- Modern Clean Header -->
-    <div class="pt-2">
-      <div class="max-w-7xl mx-auto px-6 py-6">
-        <div class="phead">
-          <div>
-            <span class="k">[ AUDIT LOG ]</span>
-            <h1>Audit Log</h1>
-            <p class="sub">Authentication events, user actions, and security incidents</p>
-          </div>
-          <div class="flex items-center space-x-2">
-            <button @click="exportCSV" class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-tertiary transition-colors">
-              <ArrowDownTrayIcon class="h-3.5 w-3.5 mr-1.5" />
-              Export CSV
-            </button>
-            <button @click="loadData" :disabled="loading"
-              class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-tertiary transition-colors">
-              <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', loading && 'animate-spin']" />
-              Refresh
-            </button>
-          </div>
+    <div class="py-8">
+      <!-- Header -->
+      <div class="phead">
+        <div>
+          <span class="k">[ AUDIT LOG ]</span>
+          <h1>Audit Log</h1>
+          <p class="sub">Authentication events, user actions, and security incidents.</p>
         </div>
-
-      </div>
-    </div>
-
-    <!-- Content -->
-    <div class="max-w-7xl mx-auto px-6 py-6">
-      <!-- Stats Cards (matching /users pattern) -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8" v-if="stats">
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Events</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total || 0 }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <ClipboardDocumentListIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">In selected time range</p>
-          </div>
-          <div class="h-1 bg-primary-500"></div>
-        </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Successful</p>
-                <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.success_count || 0 }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Authenticated actions</p>
-          </div>
-          <div class="h-1 bg-success-500"></div>
-        </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Failed</p>
-                <p class="mt-3 text-4xl font-bold text-danger-600 dark:text-danger-400 tabular-nums leading-tight">{{ stats.failure_count || 0 }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-danger-100 dark:bg-danger-900/30 rounded-lg">
-                  <ExclamationTriangleIcon class="h-7 w-7 text-danger-600 dark:text-danger-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Failed authentications</p>
-          </div>
-          <div class="h-1 bg-danger-500"></div>
-        </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Event Types</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ Object.keys(stats.by_event_type || {}).length }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <TagIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Distinct action categories</p>
-          </div>
-          <div class="h-1 bg-info-500"></div>
-        </div>
-      </div>
-
-      <!-- Filters (above table card) -->
-      <div class="flex flex-wrap items-center gap-3 mb-4">
-        <div class="relative flex-1 min-w-[200px] max-w-sm">
-          <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-tertiary" />
-          <input v-model="filters.search" @input="debouncedLoad" type="text" placeholder="Search email, IP, action..."
-            class="w-full rounded-lg border-0 py-2 pl-9 pr-3 text-sm text-text ring-1 ring-inset ring-border bg-surface focus:ring-2 focus:ring-primary-600" />
-        </div>
-
-        <Menu as="div" class="relative">
-          <MenuButton class="inline-flex items-center gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover transition-colors">
-            {{ filters.event_type ? filters.event_type : 'All Events' }}
-            <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
-          </MenuButton>
-          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute z-10 mt-2 w-48 rounded-lg bg-surface border border-border shadow-lg">
-              <div class="py-1">
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.event_type = ''; loadData()" :class="[active ? 'bg-surface-hover' : '', 'flex items-center px-4 py-2.5 text-sm w-full text-left text-text']">All Events</button>
-                </MenuItem>
-                <MenuItem v-for="et in eventTypes" :key="et" v-slot="{ active }">
-                  <button @click="filters.event_type = et; loadData()" :class="[active ? 'bg-surface-hover' : '', 'flex items-center px-4 py-2.5 text-sm w-full text-left text-text']">
-                    <span class="w-2 h-2 rounded-full mr-2" :class="eventTypeColor(et)" />
-                    {{ et }}
-                  </button>
-                </MenuItem>
-              </div>
-            </MenuItems>
-          </transition>
-        </Menu>
-
-        <Menu as="div" class="relative">
-          <MenuButton class="inline-flex items-center gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover transition-colors">
-            {{ filters.success === '' ? 'All Status' : filters.success === 'true' ? 'Success' : 'Failed' }}
-            <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
-          </MenuButton>
-          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute z-10 mt-2 w-36 rounded-lg bg-surface border border-border shadow-lg">
-              <div class="py-1">
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.success = ''; loadData()" :class="[active ? 'bg-surface-hover' : '', 'px-4 py-2.5 text-sm w-full text-left text-text']">All Status</button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.success = 'true'; loadData()" :class="[active ? 'bg-surface-hover' : '', 'px-4 py-2.5 text-sm w-full text-left text-text']">Success</button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
-                  <button @click="filters.success = 'false'; loadData()" :class="[active ? 'bg-surface-hover' : '', 'px-4 py-2.5 text-sm w-full text-left text-text']">Failed</button>
-                </MenuItem>
-              </div>
-            </MenuItems>
-          </transition>
-        </Menu>
-
-        <div class="flex items-center space-x-1 border border-border rounded-lg p-0.5 bg-surface">
-          <button
-            v-for="tr in timeRanges"
-            :key="tr.value"
-            @click="filters.range = tr.value; applyDateRange()"
-            :class="[
-              filters.range === tr.value
-                ? 'bg-primary-600 text-white font-semibold'
-                : 'text-text hover:bg-surface-tertiary',
-              'px-2.5 py-1.5 text-xs rounded-md transition-all'
-            ]"
-          >
-            {{ tr.label }}
+        <div class="phact">
+          <button @click="exportCSV" class="btn btn-ghost btn-sm">
+            <ArrowDownTrayIcon class="h-4 w-4" /> Export CSV
+          </button>
+          <button @click="loadData" :disabled="loading" class="btn btn-ghost btn-sm">
+            <ArrowPathIcon :class="['h-4 w-4', loading && 'animate-spin']" /> Refresh
           </button>
         </div>
       </div>
 
-      <!-- Events Table -->
-      <div class="bg-surface rounded-xl shadow-sm border border-border">
-        <!-- Card Header (matching /users) -->
-        <div class="p-6 border-b border-border">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-lg font-semibold text-text">Audit Events</h3>
-              <p class="mt-1 text-sm text-text-secondary">{{ total }} event(s) total</p>
-            </div>
-            <!-- Pagination Controls (matching /users/devices) -->
-            <div v-if="totalPages > 1" class="flex items-center space-x-1">
-              <button
-                @click="prevPage"
-                :disabled="filters.offset === 0"
-                class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronLeftIcon class="h-5 w-5" />
-              </button>
-              <span class="text-sm text-text-secondary px-2">
-                {{ filters.offset + 1 }}-{{ Math.min(filters.offset + filters.limit, total) }} of {{ total }}
-              </span>
-              <button
-                @click="nextPage"
-                :disabled="filters.offset + filters.limit >= total"
-                class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronRightIcon class="h-5 w-5" />
-              </button>
-            </div>
+      <!-- KPI cards -->
+      <div class="dx-kpis" v-if="stats">
+        <div class="dx-kpi">
+          <div class="top"><span class="l">Total Events</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><ClipboardDocumentListIcon /></span></div>
+          <div class="v tabular-nums">{{ stats.total || 0 }}</div>
+          <div class="d">In selected time range</div>
+        </div>
+        <div class="dx-kpi">
+          <div class="top"><span class="l">Successful</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><CheckCircleIcon /></span></div>
+          <div class="v tabular-nums" style="color:var(--teal)">{{ stats.success_count || 0 }}</div>
+          <div class="d">Authenticated actions</div>
+        </div>
+        <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)">
+          <div class="top"><span class="l">Failed</span><span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span></div>
+          <div class="v tabular-nums" style="color:var(--danger-fg)">{{ stats.failure_count || 0 }}</div>
+          <div class="d">Failed authentications</div>
+        </div>
+        <div class="dx-kpi">
+          <div class="top"><span class="l">Event Types</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><TagIcon /></span></div>
+          <div class="v tabular-nums">{{ Object.keys(stats.by_event_type || {}).length }}</div>
+          <div class="d">Distinct action categories</div>
+        </div>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="dx-tools">
+        <div class="dx-search">
+          <MagnifyingGlassIcon />
+          <input v-model="filters.search" @input="debouncedLoad" type="text" placeholder="Search email, IP, action..." />
+        </div>
+
+        <!-- Event type filter -->
+        <Menu as="div" class="relative inline-block">
+          <MenuButton class="dx-sel">{{ filters.event_type ? filters.event_type : 'All Events' }} <ChevronDownIcon /></MenuButton>
+          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+            <MenuItems class="absolute left-0 z-20 mt-2 w-52 origin-top-left dx-menu max-h-72 overflow-y-auto">
+              <MenuItem v-slot="{ active }">
+                <button :class="{ active }" @click="filters.event_type = ''; loadData()">All Events</button>
+              </MenuItem>
+              <MenuItem v-for="et in sortedEventTypes" :key="et" v-slot="{ active }">
+                <button :class="{ active }" @click="filters.event_type = et; loadData()">
+                  <span class="dot" :class="eventTypeColor(et)"></span>{{ et }}
+                </button>
+              </MenuItem>
+            </MenuItems>
+          </transition>
+        </Menu>
+
+        <!-- Status filter -->
+        <Menu as="div" class="relative inline-block">
+          <MenuButton class="dx-sel">{{ filters.success === '' ? 'All Status' : filters.success === 'true' ? 'Success' : 'Failed' }} <ChevronDownIcon /></MenuButton>
+          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+            <MenuItems class="absolute left-0 z-20 mt-2 w-40 origin-top-left dx-menu">
+              <MenuItem v-slot="{ active }"><button :class="{ active }" @click="filters.success = ''; loadData()">All Status</button></MenuItem>
+              <MenuItem v-slot="{ active }"><button :class="{ active }" @click="filters.success = 'true'; loadData()">Success</button></MenuItem>
+              <MenuItem v-slot="{ active }"><button :class="{ active }" @click="filters.success = 'false'; loadData()">Failed</button></MenuItem>
+            </MenuItems>
+          </transition>
+        </Menu>
+
+        <div class="dx-spacer"></div>
+
+        <!-- Time range -->
+        <div class="timeseg">
+          <button
+            v-for="tr in timeRanges"
+            :key="tr.value"
+            :class="{ on: filters.range === tr.value }"
+            @click="filters.range = tr.value; applyDateRange()"
+          >{{ tr.label }}</button>
+        </div>
+      </div>
+
+      <!-- Events panel -->
+      <div class="panel" style="margin:0">
+        <div class="ph">
+          <div>
+            <h3>Audit Events</h3>
+            <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ total }} event(s) total</div>
+          </div>
+          <div v-if="totalPages > 1" class="pager">
+            <button @click="prevPage" :disabled="filters.offset === 0"><ChevronLeftIcon /></button>
+            <span class="pinfo">{{ filters.offset + 1 }}-{{ Math.min(filters.offset + filters.limit, total) }} of {{ total }}</span>
+            <button @click="nextPage" :disabled="filters.offset + filters.limit >= total"><ChevronRightIcon /></button>
           </div>
         </div>
 
-        <div v-if="loading" class="flex items-center justify-center py-16">
-          <div class="animate-spin w-8 h-8 border-2 border-primary-600 border-t-transparent rounded-full" />
+        <div v-if="loading" class="px-4 py-16 text-center">
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-r-transparent" style="border-color:var(--teal);border-right-color:transparent"></div>
         </div>
 
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
+          <table class="tbl">
+            <thead>
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('created_at')" class="group inline-flex">
-                    Time
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="filters.sort_by === 'created_at' && filters.sort_order === 'DESC'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="filters.sort_by === 'created_at' && filters.sort_order === 'ASC'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('email')" class="group inline-flex">
-                    User
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="filters.sort_by === 'email' && filters.sort_order === 'DESC'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="filters.sort_by === 'email' && filters.sort_order === 'ASC'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('event_type')" class="group inline-flex">
-                    Event
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="filters.sort_by === 'event_type' && filters.sort_order === 'DESC'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="filters.sort_by === 'event_type' && filters.sort_order === 'ASC'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">IP Address</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                  <button @click="toggleSort('success')" class="group inline-flex">
-                    Status
-                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
-                      <ChevronDownIcon v-if="filters.sort_by === 'success' && filters.sort_order === 'DESC'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="filters.sort_by === 'success' && filters.sort_order === 'ASC'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Error</th>
+                <th><button class="th-sort" @click="toggleSort('created_at')">Time<ChevronDownIcon v-if="filters.sort_by === 'created_at' && filters.sort_order === 'DESC'" /><ChevronUpIcon v-else-if="filters.sort_by === 'created_at' && filters.sort_order === 'ASC'" /></button></th>
+                <th><button class="th-sort" @click="toggleSort('email')">User<ChevronDownIcon v-if="filters.sort_by === 'email' && filters.sort_order === 'DESC'" /><ChevronUpIcon v-else-if="filters.sort_by === 'email' && filters.sort_order === 'ASC'" /></button></th>
+                <th><button class="th-sort" @click="toggleSort('event_type')">Event<ChevronDownIcon v-if="filters.sort_by === 'event_type' && filters.sort_order === 'DESC'" /><ChevronUpIcon v-else-if="filters.sort_by === 'event_type' && filters.sort_order === 'ASC'" /></button></th>
+                <th>IP Address</th>
+                <th><button class="th-sort" @click="toggleSort('success')">Status<ChevronDownIcon v-if="filters.sort_by === 'success' && filters.sort_order === 'DESC'" /><ChevronUpIcon v-else-if="filters.sort_by === 'success' && filters.sort_order === 'ASC'" /></button></th>
+                <th>Error</th>
               </tr>
             </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="event in events" :key="event.id" class="hover:bg-surface-hover transition-colors">
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ formatTime(event.created_at) }}</td>
-                <td class="px-6 py-4 whitespace-nowrap max-w-[14rem]">
-                  <span
-                    class="block text-sm font-medium text-text truncate"
-                    :title="event.email || event.user_id || '-'"
-                  >{{ formatUserDisplay(event) }}</span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center gap-1.5 text-sm text-text">
-                    <span class="w-2 h-2 rounded-full flex-shrink-0" :class="eventTypeColor(event.event_type)" />
-                    {{ event.event_type || event.action }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary font-mono">
-                  {{ ['127.0.0.1/32', '127.0.0.1', '::1'].includes(event.ip_address) ? 'system' : (event.ip_address || '-') }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                    :class="event.success ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400' : 'bg-danger-100 text-danger-700 dark:bg-danger-900/30 dark:text-danger-400'">
-                    {{ event.success ? 'Success' : 'Failed' }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-danger-600 dark:text-danger-400 truncate max-w-[200px]">
-                  {{ event.error_message || '' }}
-                </td>
+            <tbody>
+              <tr v-for="event in events" :key="event.id">
+                <td class="time-cell">{{ formatTime(event.created_at) }}</td>
+                <td class="user-cell" :title="event.email || event.user_id || '-'">{{ formatUserDisplay(event) }}</td>
+                <td><span class="ev-dot" :class="{ fail: !event.success }">{{ event.event_type || event.action }}</span></td>
+                <td class="ip-cell">{{ ['127.0.0.1/32', '127.0.0.1', '::1'].includes(event.ip_address) ? 'system' : (event.ip_address || '-') }}</td>
+                <td><span :class="event.success ? 'st-ok' : 'st-fail'">{{ event.success ? 'Success' : 'Failed' }}</span></td>
+                <td class="err-cell">{{ event.error_message || '' }}</td>
               </tr>
               <tr v-if="events.length === 0 && !loading">
-                <td colspan="6" class="px-6 py-12 text-center text-sm text-text-secondary">No audit events found</td>
+                <td colspan="6" style="text-align:center;padding:48px 18px;color:var(--fg-3);font-size:13px">No audit events found</td>
               </tr>
             </tbody>
           </table>
         </div>
 
+        <div v-if="!loading && total > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+          <span class="mono" style="font-size:11px;color:var(--fg-4)">
+            Showing {{ filters.offset + 1 }} to {{ Math.min(filters.offset + filters.limit, total) }} of {{ total }} event(s)
+          </span>
+        </div>
       </div>
     </div>
 
@@ -298,7 +150,7 @@
       <Dialog @close="selectedEvent = null" class="relative z-50">
         <div class="fixed inset-0 bg-overlay" />
         <div class="fixed inset-0 flex items-center justify-center p-4">
-          <DialogPanel class="w-full max-w-lg bg-surface rounded-xl border border-border shadow-xl p-6">
+          <DialogPanel class="w-full max-w-lg bg-surface rounded-2xl border border-border shadow-2xl p-6">
             <DialogTitle class="text-lg font-semibold text-text mb-4">Event Details</DialogTitle>
             <div v-if="selectedEvent" class="space-y-3 text-sm">
               <div class="grid grid-cols-2 gap-3">
@@ -318,7 +170,7 @@
               </div>
             </div>
             <div class="mt-6 flex justify-end">
-              <button @click="selectedEvent = null" class="px-4 py-2 text-sm font-medium text-text-secondary border border-border rounded-lg hover:bg-surface-hover">Close</button>
+              <button @click="selectedEvent = null" class="btn btn-sm btn-ghost">Close</button>
             </div>
           </DialogPanel>
         </div>
@@ -328,7 +180,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { ClipboardDocumentListIcon, ArrowPathIcon, ArrowDownTrayIcon, MagnifyingGlassIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckCircleIcon, ExclamationTriangleIcon, TagIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
@@ -339,6 +191,11 @@ const total = ref(0)
 const stats = ref(null)
 const selectedEvent = ref(null)
 const eventTypes = ref(['login', 'logout', 'failed_login', 'user_updated'])
+// Distinct event types (real DB values) rendered A->Z, case-insensitive.
+const sortedEventTypes = computed(() =>
+  [...(eventTypes.value ?? [])].sort((a, b) =>
+    String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true }))
+)
 
 const timeRanges = [
   { label: '1H', value: '1h' },
@@ -349,15 +206,29 @@ const timeRanges = [
   { label: 'ALL', value: 'all' },
 ]
 
+// Persist the selected time range across reloads/navigation.
+const AUDIT_RANGE_KEY = 'privycs:audit-time-range'
+const loadStoredRange = () => {
+  try {
+    const s = localStorage.getItem(AUDIT_RANGE_KEY)
+    if (s) return JSON.parse(s)
+  } catch { /* ignore corrupt/inaccessible storage */ }
+  return '7d'
+}
+
 const filters = reactive({
   search: '',
   event_type: '',
   success: '',
-  range: '7d',
+  range: loadStoredRange(),
   sort_by: 'created_at',
   sort_order: 'DESC',
   limit: 20,
   offset: 0,
+})
+
+watch(() => filters.range, (v) => {
+  try { localStorage.setItem(AUDIT_RANGE_KEY, JSON.stringify(v)) } catch { /* ignore quota/availability */ }
 })
 
 const totalPages = computed(() => Math.ceil(total.value / filters.limit))
@@ -499,3 +370,54 @@ function exportCSV() {
 
 onMounted(loadData)
 </script>
+
+<style scoped>
+/* ===== Audit Log (mock) — .dx-kpi/.panel/.tbl/.tbl-tools are global ===== */
+/* Toolbar */
+.dx-tools{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.dx-search{position:relative;flex:1;min-width:200px;max-width:380px}
+.dx-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--fg-4)}
+.dx-search input{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:12px 14px 12px 40px;outline:none}
+:global(body.light) .dx-search input{background:#fff}
+.dx-search input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.15)}
+.dx-spacer{flex:1}
+.dx-sel{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--fg-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:12px 15px;cursor:pointer;transition:.2s;white-space:nowrap}
+:global(body.light) .dx-sel{background:#fff}
+.dx-sel:hover{border-color:var(--line-teal)}
+.dx-sel svg{width:14px;height:14px;color:var(--fg-4)}
+.timeseg{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden}
+.timeseg button{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg-3);background:transparent;border:0;padding:11px 14px;cursor:pointer;transition:.18s}
+.timeseg button:hover{color:var(--fg)}
+.timeseg button.on{background:var(--teal);color:#04231d}
+
+/* Filter dropdown */
+.dx-menu{min-width:180px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}
+:global(body.light) .dx-menu{background:#fff}
+.dx-menu :deep(button){display:flex;align-items:center;gap:9px;width:100%;font-size:13.5px;color:var(--fg-2);padding:11px 13px;border-radius:9px;background:transparent;border:0;cursor:pointer;text-align:left;transition:.15s}
+.dx-menu :deep(button:hover),.dx-menu :deep(.active){background:rgba(0,205,171,.1);color:var(--teal)}
+.dx-menu :deep(.dot){width:8px;height:8px;border-radius:50%;flex:none}
+
+/* Sortable headers */
+.th-sort{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;padding:0}
+.th-sort:hover{color:var(--fg-2)}
+.th-sort svg{width:13px;height:13px;color:var(--fg-4)}
+
+/* Table cells */
+.ev-dot{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;color:var(--fg)}
+.ev-dot::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 6px var(--teal);flex:none}
+.ev-dot.fail::before{background:var(--danger-fg);box-shadow:0 0 6px var(--danger-fg)}
+.user-cell{font-family:var(--mono);font-size:13px;color:var(--fg);max-width:14rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ip-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
+.time-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-3);white-space:nowrap}
+.st-ok{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--ok-fg)}
+.st-fail{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--danger-fg)}
+.err-cell{font-family:var(--mono);font-size:12px;color:var(--danger-fg);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Pager */
+.pager{display:flex;align-items:center;gap:10px}
+.pager .pinfo{font-family:var(--mono);font-size:12px;color:var(--fg-3);white-space:nowrap}
+.pager button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line-2);background:transparent;color:var(--fg-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s}
+.pager button:hover:not(:disabled){border-color:var(--line-teal);color:var(--teal)}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+.pager button svg{width:15px;height:15px}
+</style>

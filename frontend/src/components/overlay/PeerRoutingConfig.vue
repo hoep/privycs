@@ -140,7 +140,7 @@
                         </ListboxButton>
                         <ListboxOptions class="absolute z-10 mt-1 w-full overflow-auto rounded-lg bg-surface-tertiary py-1 shadow-lg">
                           <ListboxOption
-                            v-for="region in availableRegions"
+                            v-for="region in sortedAvailableRegions"
                             :key="region.region_code"
                             :value="region.region_code"
                             v-slot="{ active, selected }"
@@ -242,7 +242,7 @@
                     </div>
                     <div v-else class="space-y-1">
                       <button
-                        v-for="network in availableNetworksToAdd"
+                        v-for="network in sortedAvailableNetworksToAdd"
                         :key="network.id"
                         @click="addBypassNetworkFromPicker(network)"
                         class="w-full flex items-center justify-between p-2 rounded hover:bg-surface-secondary text-left"
@@ -435,6 +435,17 @@ const availableNetworksToAdd = computed(() => {
   const existingCidrs = bypassNetworks.value.map(n => getNetworkCidr(n))
   return allNetworks.value.filter(n => !existingCidrs.includes(n.network_cidr))
 })
+
+const localeSort = (a, b) =>
+  String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true })
+
+const sortedAvailableRegions = computed(() =>
+  [...(availableRegions.value ?? [])].sort((a, b) => localeSort(a.region_name, b.region_name))
+)
+
+const sortedAvailableNetworksToAdd = computed(() =>
+  [...(availableNetworksToAdd.value ?? [])].sort((a, b) => localeSort(a.network_name, b.network_name))
+)
 
 const policies = [
   {

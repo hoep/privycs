@@ -4,7 +4,56 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.179 (2026-06-16) -- Current Release
+## v0.9.3.188 (2026-06-16) -- Current Release
+
+### Analytics Center redesigned on the console design system
+
+The /analytics area and all five tabs (Security, Network, VPN, Peer,
+Fragmentation) were rebuilt on the console design system: icon-chip section tabs
+with a teal underline, a unified toolbar (agent/interface/peer selectors,
+segmented time range, refresh, data-source badge), KPI accent cards and framed
+chart cards. The data-source badge is now a single dynamic indicator that
+reflects the adaptive table selection -- it shows "Raw Data" (blue) when a query
+hits the raw tables and "Aggregated Data" (teal) for rollup tables -- replacing
+the previous duplicate/contradictory badges. Each tab's time-range selection
+persists across reloads.
+
+### Analytics traffic, bandwidth and stability charts fixed
+
+- The RX/TX traffic and bandwidth charts now use a symmetric vertical axis
+  (positive RX, negative TX of equal height with a centred zero line) and
+  compact, magnitude-aware axis labels, so small values no longer collapse to
+  "0" and the plot is no longer clipped inside its card.
+- Connection stability is rendered as a CSS-grid heatmap (peers by time, with
+  connected/disconnected/no-data cells) matching the Access Control topology
+  matrix.
+
+### Audit Log redesigned, with security incidents and persistence
+
+- The /audit-log page was redesigned on the console design system (KPI cards,
+  toolbar filters, event table, detail dialog).
+- The audit log now surfaces security incidents (unauthorised access attempts
+  and rate-limit violations) alongside authentication and user-account events by
+  unioning them from the activity store; high-volume autoban churn is
+  deliberately excluded so the log stays focused on identity and intrusion.
+- The time-range filter selection persists across reloads.
+
+### Consistent page width across the console
+
+All console pages now align to the same left edge: the redundant
+max-width/centering wrapper was removed from 46 views so every page sits flush
+against the layout padding, matching the Dashboard and Sites pages (previously
+those had a visibly smaller gap from the sidebar than the rest).
+
+### Alphabetical dropdowns
+
+All entity/data dropdowns across the app (agents, interfaces, users, networks,
+peers, templates, providers, certificates, groups, exit points and more) now
+sort alphabetically (case-insensitive, natural-numeric) by their visible label,
+with any "All ..." option kept first. Ordered enums (time ranges, severity,
+cipher strength, log levels, durations, key sizes) keep their logical order.
+
+## v0.9.3.179 (2026-06-16)
 
 ### Security Alerts: medium/low events, live feed, blocked repeats, denser layout
 
