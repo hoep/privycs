@@ -855,7 +855,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -869,13 +869,14 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+            <DialogPanel class="set-scope relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
               <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                  <TrashIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(239,68,68,.14)">
+                  <TrashIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                  <div class="kick danger" style="margin-bottom:6px">[ DELETE INTERFACE ]</div>
+                  <DialogTitle as="h3" class="text-[16px] font-semibold text-text">
                     Delete Interface
                   </DialogTitle>
                   <div class="mt-2">
@@ -885,13 +886,13 @@
                     </p>
                     <!-- Force delete mode -->
                     <div v-else class="space-y-3">
-                      <div class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-3">
-                        <p class="text-sm text-primary-800 dark:text-primary-200">
+                      <div class="rounded-md p-3" style="background:rgba(239,68,68,.08);border:1px solid var(--line)">
+                        <p class="text-sm text-text-secondary">
                           {{ deleteErrorMessage }}
                         </p>
                       </div>
                       <p class="text-sm text-text-secondary">
-                        Do you want to <strong class="text-primary-600 dark:text-primary-400">force delete</strong> the interface
+                        Do you want to <strong class="text-error-600 dark:text-error-400">force delete</strong> the interface
                         <strong class="text-text">{{ interfaceToDelete?.interface_name }}</strong>
                         from the database only? The config file on the server may need to be removed manually.
                       </p>
@@ -899,14 +900,22 @@
                   </div>
                 </div>
               </div>
-              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+              <div class="mt-6 flex justify-end gap-3">
+                <button
+                  type="button"
+                  :disabled="deleting"
+                  @click="cancelDelete"
+                  class="btn btn-ghost btn-sm"
+                >
+                  Cancel
+                </button>
                 <!-- Normal delete button -->
                 <button
                   v-if="!forceDeleteMode"
                   type="button"
                   :disabled="deleting"
                   @click="deleteInterface(false)"
-                  class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn btn-danger btn-sm"
                 >
                   {{ deleting ? 'Deleting...' : 'Delete' }}
                 </button>
@@ -916,17 +925,9 @@
                   type="button"
                   :disabled="deleting"
                   @click="deleteInterface(true)"
-                  class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="btn btn-danger btn-sm"
                 >
                   {{ deleting ? 'Deleting...' : 'Force Delete from Database' }}
-                </button>
-                <button
-                  type="button"
-                  :disabled="deleting"
-                  @click="cancelDelete"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
-                >
-                  Cancel
                 </button>
               </div>
             </DialogPanel>
@@ -948,7 +949,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -962,20 +963,21 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+            <DialogPanel class="set-scope relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
               <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                  <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(245,158,11,.14)">
+                  <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                  <div class="kick" style="margin-bottom:6px">[ CANNOT DELETE ]</div>
+                  <DialogTitle as="h3" class="text-[16px] font-semibold text-text">
                     Cannot Delete Interface
                   </DialogTitle>
                   <div class="mt-2">
                     <p class="text-sm text-text-secondary">
                       The interface <strong class="text-text">{{ interfaceToDelete?.interface_name }}</strong>
                       cannot be deleted because it has
-                      <strong class="text-primary-600 dark:text-primary-400">{{ blockedInterfacePeerCount }} {{ blockedInterfacePeerCount === 1 ? 'peer' : 'peers' }}</strong>
+                      <strong class="text-text">{{ blockedInterfacePeerCount }} {{ blockedInterfacePeerCount === 1 ? 'peer' : 'peers' }}</strong>
                       configured.
                     </p>
                     <p class="mt-3 text-sm text-text-secondary">
@@ -984,11 +986,11 @@
                   </div>
                 </div>
               </div>
-              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+              <div class="mt-6 flex justify-end gap-3">
                 <button
                   type="button"
                   @click="closeDeleteBlockedModal"
-                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 sm:w-auto"
+                  class="btn btn-primary btn-sm"
                 >
                   OK
                 </button>

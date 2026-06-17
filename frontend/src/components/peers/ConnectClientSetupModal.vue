@@ -24,20 +24,21 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
+            <DialogPanel class="set-scope relative w-full sm:max-w-3xl rounded-2xl bg-surface border border-border shadow-2xl text-left transition-all sm:my-8 max-h-[88vh] overflow-y-auto scrollbar-hide p-6">
               <!-- Header -->
               <div class="flex items-start justify-between mb-6">
                 <div class="flex items-center space-x-3">
                   <div class="flex-shrink-0">
-                    <div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center">
-                      <CommandLineIcon class="w-6 h-6 text-white" />
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(0,205,171,.1);color:var(--teal)">
+                      <CommandLineIcon class="w-6 h-6" />
                     </div>
                   </div>
                   <div>
-                    <DialogTitle class="text-lg font-semibold text-text">
+                    <div class="kick" style="margin-bottom:4px">[ CONNECT CLIENT ]</div>
+                    <DialogTitle class="text-[17px] font-semibold text-text">
                       Connect Client Setup
                     </DialogTitle>
-                    <p class="text-sm text-text-secondary mt-1">
+                    <p class="txt-xs text-text-secondary mt-1">
                       {{ peer.peer_name || peer.name || peer.public_key?.substring(0, 12) }}
                     </p>
                   </div>
@@ -52,12 +53,12 @@
 
               <!-- Loading State -->
               <div v-if="loading" class="flex items-center justify-center py-12">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2" style="border-color:var(--teal)"></div>
               </div>
 
               <!-- Error State -->
-              <div v-else-if="error" class="bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 rounded-md p-4 mb-6">
-                <p class="text-sm text-error-700 dark:text-error-300">{{ error }}</p>
+              <div v-else-if="error" class="rounded-xl p-4 mb-6" style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)">
+                <p class="txt" style="color:var(--danger-fg)">{{ error }}</p>
               </div>
 
               <!-- Content -->
@@ -70,11 +71,10 @@
                       :key="tab.id"
                       @click="activeTab = tab.id"
                       :class="[
-                        activeTab === tab.id
-                          ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                          : 'border-transparent text-text-tertiary hover:text-text-secondary hover:border-border',
-                        'flex items-center gap-2 whitespace-nowrap border-b-2 py-3 px-1 text-sm font-medium transition-colors'
+                        'flex items-center gap-2 whitespace-nowrap border-b-2 py-3 px-1 text-sm font-medium transition-colors',
+                        activeTab === tab.id ? 'text-text' : 'border-transparent text-text-tertiary hover:text-text-secondary hover:border-border'
                       ]"
+                      :style="activeTab === tab.id ? 'border-color:var(--teal);color:var(--teal)' : ''"
                     >
                       <component :is="tab.icon" class="w-4 h-4" />
                       {{ tab.label }}
@@ -86,17 +86,17 @@
                 <div v-if="activeTab === 'connect'" class="space-y-5">
                   <!-- Connect Command -->
                   <div>
-                    <h4 class="text-sm font-medium text-text mb-2">Connect Command</h4>
-                    <p class="text-xs text-text-secondary mb-3">
+                    <h4 class="ttl mb-2">Connect Command</h4>
+                    <p class="txt-xs text-text-secondary mb-3">
                       Run this command to connect via NAT traversal proxy. The fallback chain automatically tries Direct UDP, STUN, TURN Relay, and TCP Tunnel.
                     </p>
                     <div class="relative">
-                      <pre class="bg-surface-tertiary dark:bg-black rounded-lg p-4 pr-12 font-mono text-xs text-success-400 overflow-x-auto whitespace-pre-wrap break-all">{{ connectCommand }}</pre>
+                      <pre class="codebox pr-12 whitespace-pre-wrap break-all">{{ connectCommand }}</pre>
                       <AppTooltip text="Copy command">
                       <button
                         @click="copyText(connectCommand, 'Command copied')"
                         class="absolute top-2 right-2 p-1.5 rounded-md text-text-tertiary hover:text-text hover:bg-surface-secondary transition-colors"
-                       
+
                       >
                         <ClipboardDocumentIcon class="w-4 h-4" />
                       </button>
@@ -107,27 +107,27 @@
                   <!-- Individual Values -->
                   <div class="grid grid-cols-3 gap-3">
                     <div>
-                      <label class="block text-xs font-medium text-text-secondary mb-1">Gateway URL</label>
+                      <label class="fl">Gateway URL</label>
                       <div class="flex items-center gap-1">
-                        <code class="flex-1 text-xs bg-surface-tertiary dark:bg-black rounded px-2 py-1.5 text-text font-mono truncate">{{ gatewayUrl }}</code>
+                        <code class="codebox flex-1 truncate" style="padding:6px 8px">{{ gatewayUrl }}</code>
                         <button @click="copyText(gatewayUrl, 'URL copied')" class="p-1 text-text-tertiary hover:text-text">
                           <ClipboardDocumentIcon class="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
                     <div>
-                      <label class="block text-xs font-medium text-text-secondary mb-1">Peer ID</label>
+                      <label class="fl">Peer ID</label>
                       <div class="flex items-center gap-1">
-                        <code class="flex-1 text-xs bg-surface-tertiary dark:bg-black rounded px-2 py-1.5 text-text font-mono">{{ peer.id }}</code>
+                        <code class="codebox flex-1" style="padding:6px 8px">{{ peer.id }}</code>
                         <button @click="copyText(String(peer.id), 'Peer ID copied')" class="p-1 text-text-tertiary hover:text-text">
                           <ClipboardDocumentIcon class="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
                     <div>
-                      <label class="block text-xs font-medium text-text-secondary mb-1">Auth Token</label>
+                      <label class="fl">Auth Token</label>
                       <div class="flex items-center gap-1">
-                        <code class="flex-1 text-xs bg-surface-tertiary dark:bg-black rounded px-2 py-1.5 text-text font-mono truncate">{{ tokenPreview }}</code>
+                        <code class="codebox flex-1 truncate" style="padding:6px 8px">{{ tokenPreview }}</code>
                         <button @click="copyText(authToken, 'Token copied')" class="p-1 text-text-tertiary hover:text-text">
                           <ClipboardDocumentIcon class="w-3.5 h-3.5" />
                         </button>
@@ -136,9 +136,9 @@
                   </div>
 
                   <!-- NAT Traversal Info -->
-                  <div v-if="natTraversal" class="bg-surface-secondary border border-border rounded-lg p-4">
-                    <h4 class="text-sm font-medium text-text mb-3">NAT Traversal Endpoints</h4>
-                    <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                  <div v-if="natTraversal" class="rounded-xl p-4" style="background:var(--surface-2);border:1px solid var(--line)">
+                    <h4 class="ttl mb-3">NAT Traversal Endpoints</h4>
+                    <div class="grid grid-cols-2 gap-x-6 gap-y-2 txt-xs">
                       <div v-if="natTraversal.stun_server" class="flex justify-between">
                         <span class="text-text-secondary">STUN Server</span>
                         <span class="text-text font-mono">{{ natTraversal.stun_server }}</span>
@@ -159,8 +159,8 @@
                   </div>
 
                   <!-- Fallback Chain -->
-                  <div class="bg-surface-secondary border border-border rounded-lg p-4">
-                    <h4 class="text-sm font-medium text-text mb-3">Connection Fallback Chain</h4>
+                  <div class="rounded-xl p-4" style="background:var(--surface-2);border:1px solid var(--line)">
+                    <h4 class="ttl mb-3">Connection Fallback Chain</h4>
                     <div class="flex items-center gap-2 text-xs">
                       <span class="inline-flex items-center px-2 py-1 rounded-md bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300 font-medium">1. Direct UDP</span>
                       <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
@@ -175,8 +175,8 @@
 
                 <!-- Tab: Download Binary -->
                 <div v-if="activeTab === 'download'" class="space-y-5">
-                  <p class="text-sm text-text-secondary">
-                    Download the <code class="text-xs bg-surface-tertiary dark:bg-black rounded px-1.5 py-0.5 font-mono">privycs-connect</code> binary for your platform.
+                  <p class="txt text-text-secondary">
+                    Download the <code class="codebox" style="display:inline;padding:2px 6px">privycs-connect</code> binary for your platform.
                   </p>
 
                   <!-- Platform Grid -->
@@ -184,22 +184,23 @@
                     <div
                       v-for="platform in downloadPlatforms"
                       :key="platform.key"
-                      class="flex items-center justify-between p-4 bg-surface-secondary border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
+                      class="flex items-center justify-between p-4 rounded-xl transition-colors"
+                      style="background:var(--surface-2);border:1px solid var(--line)"
                     >
                       <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-md bg-surface-tertiary flex items-center justify-center">
+                        <div class="w-8 h-8 rounded-md flex items-center justify-center" style="background:var(--surface-3)">
                           <component :is="platform.icon" class="w-5 h-5 text-text-secondary" />
                         </div>
                         <div>
-                          <p class="text-sm font-medium text-text">{{ platform.label }}</p>
-                          <p class="text-xs text-text-tertiary">{{ platform.arch }}</p>
+                          <p class="ttl">{{ platform.label }}</p>
+                          <p class="txt-xs text-text-tertiary">{{ platform.arch }}</p>
                         </div>
                       </div>
                       <a
                         :href="platform.url"
                         target="_blank"
                         rel="noopener"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-md hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors"
+                        class="btn btn-ghost btn-sm"
                       >
                         <ArrowDownTrayIcon class="w-4 h-4" />
                         Download
@@ -208,23 +209,23 @@
                   </div>
 
                   <!-- Manual Install Hint -->
-                  <div class="bg-surface-secondary border border-border rounded-lg p-4">
-                    <h4 class="text-sm font-medium text-text mb-2">Quick Install (Linux/macOS)</h4>
-                    <pre class="bg-surface-tertiary dark:bg-black rounded p-3 font-mono text-xs text-success-400 overflow-x-auto">chmod +x privycs-connect-*
+                  <div class="rounded-xl p-4" style="background:var(--surface-2);border:1px solid var(--line)">
+                    <h4 class="ttl mb-2">Quick Install (Linux/macOS)</h4>
+                    <pre class="codebox">chmod +x privycs-connect-*
 sudo mv privycs-connect-* /usr/local/bin/privycs-connect</pre>
                   </div>
                 </div>
 
                 <!-- Tab: WireGuard Config -->
                 <div v-if="activeTab === 'config'" class="space-y-5">
-                  <p class="text-sm text-text-secondary">
-                    Standard WireGuard configuration file. Use this with the native WireGuard client or as input for <code class="text-xs bg-surface-tertiary dark:bg-black rounded px-1.5 py-0.5 font-mono">privycs-connect -config</code>.
+                  <p class="txt text-text-secondary">
+                    Standard WireGuard configuration file. Use this with the native WireGuard client or as input for <code class="codebox" style="display:inline;padding:2px 6px">privycs-connect -config</code>.
                   </p>
 
                   <!-- Config Preview -->
                   <div v-if="configData">
                     <div class="relative">
-                      <pre class="bg-surface-tertiary dark:bg-black rounded-lg p-4 pr-12 font-mono text-xs text-success-400 overflow-auto max-h-72">{{ configContent }}</pre>
+                      <pre class="codebox pr-12 max-h-72">{{ configContent }}</pre>
                       <button
                         @click="copyText(configContent, 'Config copied')"
                         class="absolute top-2 right-2 p-1.5 rounded-md text-text-tertiary hover:text-text hover:bg-surface-secondary transition-colors"
@@ -236,25 +237,25 @@ sudo mv privycs-connect-* /usr/local/bin/privycs-connect</pre>
                     <div class="flex items-center justify-end gap-3 mt-4">
                       <button
                         @click="downloadConf"
-                        class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-md hover:bg-primary-700 transition-colors"
+                        class="btn btn-primary btn-sm"
                       >
-                        <ArrowDownTrayIcon class="-ml-1 mr-2 h-4 w-4" />
+                        <ArrowDownTrayIcon class="h-4 w-4" />
                         Download .conf
                       </button>
                     </div>
                   </div>
 
-                  <div v-else class="text-center py-8 text-text-secondary text-sm">
+                  <div v-else class="text-center py-8 text-text-secondary txt">
                     Config data not available. The peer may use a client-generated private key.
                   </div>
 
                   <!-- Usage with privycs-connect -->
-                  <div v-if="configData" class="bg-surface-secondary border border-border rounded-lg p-4">
-                    <h4 class="text-sm font-medium text-text mb-2">Usage with privycs-connect</h4>
-                    <p class="text-xs text-text-secondary mb-2">
-                      When using the .conf file directly, only Direct UDP is available. Combine with <code class="bg-surface-tertiary dark:bg-black rounded px-1 py-0.5 font-mono">-gateway</code> for the full NAT traversal fallback chain.
+                  <div v-if="configData" class="rounded-xl p-4" style="background:var(--surface-2);border:1px solid var(--line)">
+                    <h4 class="ttl mb-2">Usage with privycs-connect</h4>
+                    <p class="txt-xs text-text-secondary mb-2">
+                      When using the .conf file directly, only Direct UDP is available. Combine with <code class="codebox" style="display:inline;padding:2px 6px">-gateway</code> for the full NAT traversal fallback chain.
                     </p>
-                    <pre class="bg-surface-tertiary dark:bg-black rounded p-3 font-mono text-xs text-success-400 overflow-x-auto">privycs-connect -config {{ peerFilename }}.conf -gateway {{ gatewayUrl }} -token "$TOKEN" -peer {{ peer.id }}</pre>
+                    <pre class="codebox">privycs-connect -config {{ peerFilename }}.conf -gateway {{ gatewayUrl }} -token "$TOKEN" -peer {{ peer.id }}</pre>
                   </div>
                 </div>
               </template>
@@ -264,7 +265,7 @@ sudo mv privycs-connect-* /usr/local/bin/privycs-connect</pre>
                 <button
                   @click="$emit('close')"
                   type="button"
-                  class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-secondary transition-colors"
+                  class="btn btn-ghost btn-sm"
                 >
                   Close
                 </button>

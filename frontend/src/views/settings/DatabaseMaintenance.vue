@@ -518,16 +518,17 @@
     <div v-if="showVacuumFullConfirm" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
         <!-- Backdrop -->
-        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.6)" @click="cancelVacuumFull"></div>
+        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" @click="cancelVacuumFull"></div>
 
         <!-- Modal -->
-        <div class="relative transform rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line)">
+        <div class="set-scope relative transform px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
+          <div class="kick danger" style="margin-bottom:10px">[ VACUUM FULL ]</div>
           <div class="sm:flex sm:items-start">
             <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(0,205,171,.1)">
               <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--warn-fg)" />
             </div>
             <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-              <h3 class="ttl leading-6" style="color:var(--fg)">
+              <h3 style="font-size:16px;font-weight:700;color:var(--fg);line-height:1.4">
                 Warning: VACUUM FULL
               </h3>
               <div class="mt-2">

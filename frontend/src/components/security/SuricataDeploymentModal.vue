@@ -24,17 +24,19 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl modal shadow-xl transition-all">
+            <DialogPanel class="set-scope w-full max-w-2xl transform overflow-hidden rounded-2xl modal shadow-xl transition-all">
               <!-- Header -->
-              <div class="bg-primary-600 px-6 py-4">
+              <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center space-x-3">
-                    <ShieldExclamationIcon class="h-8 w-8 text-white" />
+                    <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                      <ShieldExclamationIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+                    </div>
                     <div>
-                      <DialogTitle class="text-lg font-bold text-white">
+                      <DialogTitle class="text-lg font-semibold text-text">
                         Deploy Suricata IDS/IPS
                       </DialogTitle>
-                      <p class="text-sm text-secondary-100">Install and configure Suricata on agent</p>
+                      <p class="text-sm text-text-secondary">Install and configure Suricata on agent</p>
                     </div>
                   </div>
                 </div>
@@ -44,56 +46,31 @@
               <div v-if="!isInstalling && !isCompleted" class="p-6 space-y-6">
                 <!-- Interface Selection -->
                 <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Network Interface *
-                  </label>
-                  <Menu as="div" class="relative">
-                    <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md subcard px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                      <span v-if="selectedInterface">{{ selectedInterface.label }}</span>
-                      <span v-else class="text-text-secondary">Select network interface...</span>
-                      <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                    </MenuButton>
-                    <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                      <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left divide-y divide-border rounded-md modal border border-border shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-                        <div class="py-1">
-                          <MenuItem v-for="iface in availableInterfaces" :key="iface.name" v-slot="{ active }">
-                            <button @click="selectInterface(iface)" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'group flex items-center px-4 py-2 text-sm w-full text-left']">
-                              <component :is="iface.icon === 'GlobeAltIcon' ? GlobeAltIcon : ServerIcon" :class="[active ? 'text-[var(--teal)]' : 'text-text-secondary', 'mr-3 h-5 w-5']" aria-hidden="true" />
-                              <div class="flex-1">
-                                <div class="font-medium">{{ iface.label }}</div>
-                                <div class="text-xs text-text-secondary">{{ iface.description }}</div>
-                              </div>
-                            </button>
-                          </MenuItem>
-                        </div>
-                      </MenuItems>
-                    </transition>
-                  </Menu>
-                  <p class="mt-1 text-sm text-text-secondary">
-                    Interface to monitor for network traffic
-                  </p>
+                  <label class="fl">Network Interface *</label>
+                  <AppListbox
+                    v-model="selectedInterfaceName"
+                    :options="availableInterfaces.map(iface => ({ value: iface.name, label: iface.label }))"
+                    placeholder="Select network interface..."
+                  />
+                  <p class="fh">Interface to monitor for network traffic</p>
                 </div>
 
                 <!-- Custom Interface Input -->
                 <div v-if="showCustomInterface" class="ml-4">
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Custom Interface Name *
-                  </label>
+                  <label class="fl">Custom Interface Name *</label>
                   <input
                     v-model="config.customInterface"
                     type="text"
                     placeholder="e.g., ens18, enp0s8, wlp3s0"
-                    class="block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-secondary-500 focus:ring-primary-500"
+                    class="inp"
                   />
-                  <p class="mt-1 text-xs text-text-secondary">
-                    Enter the exact interface name from your system
-                  </p>
+                  <p class="fh">Enter the exact interface name from your system</p>
                 </div>
 
                 <!-- Home Network CIDR -->
                 <div>
                   <div class="flex items-center justify-between mb-2">
-                    <label class="block text-sm font-medium text-text">
+                    <label class="fl" style="margin-bottom:0">
                       Home Network CIDR *
                     </label>
                     <button
@@ -109,10 +86,10 @@
                     @input="validateCIDR"
                     rows="3"
                     placeholder="10.8.0.0/24&#10;192.168.1.0/24&#10;172.16.0.0/12"
-                    class="block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-secondary-500 focus:ring-primary-500 font-mono text-sm"
+                    class="inp mono"
                   ></textarea>
                   <div class="mt-1 flex items-start justify-between">
-                    <p class="text-sm text-text-secondary">
+                    <p class="fh">
                       Supports multiple CIDRs (comma or newline-separated). IPv4 & IPv6 supported.
                     </p>
                   </div>
@@ -135,9 +112,7 @@
                       { value: 'ips', label: 'IPS (Inline prevention)' },
                     ]"
                   />
-                  <p class="mt-1 text-sm text-text-secondary">
-                    IDS mode monitors traffic, IPS mode can block threats
-                  </p>
+                  <p class="fh">IDS mode monitors traffic, IPS mode can block threats</p>
                 </div>
 
                 <!-- Validation Errors -->
@@ -154,14 +129,14 @@
                 <div class="flex justify-end space-x-3">
                   <button
                     @click="handleClose"
-                    class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border hover:bg-surface-tertiary rounded-lg transition-colors"
+                    class="btn btn-ghost btn-sm"
                   >
                     Cancel
                   </button>
                   <button
                     @click="startInstallation"
                     :disabled="!isConfigValid"
-                    class="px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:bg-text-tertiary rounded-lg transition-colors"
+                    class="btn btn-primary btn-sm"
                   >
                     Start Installation
                   </button>
@@ -240,7 +215,7 @@
                   <button
                     v-if="isCompleted"
                     @click="handleComplete"
-                    class="px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition-colors"
+                    class="btn btn-primary btn-sm"
                   >
                     Close
                   </button>
@@ -257,16 +232,13 @@
 <script>
 import { ref, computed } from 'vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import {
   Dialog,
   DialogPanel,
   DialogTitle,
   TransitionChild,
-  TransitionRoot,
-  Menu,
-  MenuButton,
-  MenuItems,
-  MenuItem
+  TransitionRoot
 } from '@headlessui/vue'
 import {
   ShieldExclamationIcon,
@@ -274,10 +246,7 @@ import {
   ExclamationCircleIcon,
   CheckCircleIcon,
   ClockIcon,
-  ArrowPathIcon,
-  ChevronDownIcon,
-  GlobeAltIcon,
-  ServerIcon
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import { installSuricata, connectToInstallProgress } from '@/services/suricataApi'
 import { useToast } from '@/composables/useToast'
@@ -292,20 +261,14 @@ export default {
     DialogTitle,
     TransitionChild,
     TransitionRoot,
-    Menu,
-    MenuButton,
-    MenuItems,
-    MenuItem,
     ShieldExclamationIcon,
     ExclamationTriangleIcon,
     ExclamationCircleIcon,
     CheckCircleIcon,
     ClockIcon,
     ArrowPathIcon,
-    ChevronDownIcon,
-    GlobeAltIcon,
-    ServerIcon,
-    AppRadioGroup
+    AppRadioGroup,
+    AppListbox
   },
   props: {
     serverId: {
@@ -367,6 +330,15 @@ export default {
         config.value.interface = ''
       }
     }
+
+    // Bridge AppListbox (value = interface name) to existing selectInterface logic
+    const selectedInterfaceName = computed({
+      get: () => selectedInterface.value?.name || null,
+      set: (name) => {
+        const iface = availableInterfaces.value.find(i => i.name === name)
+        if (iface) selectInterface(iface)
+      }
+    })
 
     // Validate CIDR input
     const validateCIDR = () => {
@@ -528,6 +500,7 @@ export default {
       config,
       availableInterfaces,
       selectedInterface,
+      selectedInterfaceName,
       showCustomInterface,
       selectInterface,
       isInstalling,

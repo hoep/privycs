@@ -228,201 +228,8 @@
     </div>
 
     <!-- Create CA Modal -->
-    <div v-if="showCreateModal" class="fixed inset-0 bg-overlay flex items-center justify-center z-50 p-4">
-      <div class="card max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-        <div class="sticky top-0 bg-surface px-6 py-4 border-b border-border">
-          <div class="flex items-center justify-between">
-            <h3 class="text-lg font-medium text-text">Create Certificate Authority</h3>
-            <button @click="closeCreateModal" class="text-text-secondary hover:text-text">
-              <XMarkIcon class="h-6 w-6" />
-            </button>
-          </div>
-        </div>
-
-        <form @submit.prevent="submitCreate" class="p-6 space-y-6">
-          <!-- Agent Selection -->
-          <Listbox v-model="selectedAgent" as="div">
-            <ListboxLabel class="block text-sm font-medium text-text mb-2">
-              Agent <span class="text-error-500">*</span>
-            </ListboxLabel>
-            <div class="relative">
-              <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm sm:leading-6">
-                <span class="block truncate">{{ selectedAgent || 'Select agent...' }}</span>
-                <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                  <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                </span>
-              </ListboxButton>
-              <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
-                  <ListboxOption v-for="agent in availableAgents" :key="agent" :value="agent" v-slot="{ active, selected }">
-                    <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
-                      <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ agent }}</span>
-                      <span v-if="selected" :class="[active ? 'text-white' : 'text-secondary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
-                        <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                      </span>
-                    </li>
-                  </ListboxOption>
-                </ListboxOptions>
-              </transition>
-            </div>
-          </Listbox>
-
-          <!-- CA Name -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">
-              CA Name <span class="text-error-500">*</span>
-            </label>
-            <input
-              v-model="formData.name"
-              type="text"
-              required
-              placeholder="Privycs OpenVPN CA"
-              class="input"
-            />
-          </div>
-
-          <!-- Organization Details -->
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">
-                Organization
-              </label>
-              <input
-                v-model="formData.organization"
-                type="text"
-                placeholder="Privycs Inc"
-                class="input"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">
-                Organizational Unit
-              </label>
-              <input
-                v-model="formData.organizational_unit"
-                type="text"
-                placeholder="IT Security"
-                class="input"
-              />
-            </div>
-          </div>
-
-          <!-- Location -->
-          <div class="grid grid-cols-3 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">
-                Country
-              </label>
-              <input
-                v-model="formData.country"
-                type="text"
-                maxlength="2"
-                placeholder="US"
-                class="input"
-              />
-              <p class="mt-1 text-xs text-text-secondary">2-letter code</p>
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">
-                State/Province
-              </label>
-              <input
-                v-model="formData.state"
-                type="text"
-                placeholder="California"
-                class="input"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">
-                City
-              </label>
-              <input
-                v-model="formData.city"
-                type="text"
-                placeholder="San Francisco"
-                class="input"
-              />
-            </div>
-          </div>
-
-          <!-- Email -->
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">
-              Email
-            </label>
-            <input
-              v-model="formData.email"
-              type="email"
-              placeholder="admin@privycs.com"
-              class="input"
-            />
-          </div>
-
-          <!-- Key Settings -->
-          <div class="grid grid-cols-2 gap-4">
-            <Listbox v-model="selectedKeySize" as="div">
-              <ListboxLabel class="block text-sm font-medium text-text mb-2">
-                Key Size <span class="text-error-500">*</span>
-              </ListboxLabel>
-              <div class="relative">
-                <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm sm:leading-6">
-                  <span class="block truncate">{{ selectedKeySize.label }}</span>
-                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                  </span>
-                </ListboxButton>
-                <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
-                  <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
-                    <ListboxOption v-for="option in keySizeOptions" :key="option.value" :value="option" v-slot="{ active, selected }">
-                      <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
-                        <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ option.label }}</span>
-                        <span v-if="selected" :class="[active ? 'text-white' : 'text-secondary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
-                          <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                        </span>
-                      </li>
-                    </ListboxOption>
-                  </ListboxOptions>
-                </transition>
-              </div>
-            </Listbox>
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">
-                Validity (days) <span class="text-error-500">*</span>
-              </label>
-              <NumberInput
-                v-model="formData.validity_days"
-                :min="1"
-                placeholder="3650"
-              />
-              <p class="mt-1 text-xs text-text-secondary">Default: 10 years</p>
-            </div>
-          </div>
-
-          <!-- Actions -->
-          <div class="flex justify-end space-x-3 pt-4 border-t border-border">
-            <button
-              type="button"
-              @click="closeCreateModal"
-              class="btn btn-secondary"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              :disabled="creating || !formData.name || !formData.agent_id"
-              class="btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {{ creating ? 'Creating CA...' : 'Create CA' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- CA Detail Modal -->
-    <TransitionRoot as="template" :show="showDetailModal && !!selectedCA">
-      <Dialog class="relative z-50" @close="closeCADetail">
+    <TransitionRoot as="template" :show="showCreateModal">
+      <Dialog class="relative z-50" @close="closeCreateModal">
         <TransitionChild
           as="template"
           enter="ease-out duration-300"
@@ -432,7 +239,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -446,151 +253,325 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl border border-border">
+              <DialogPanel
+                class="set-scope relative w-full sm:max-w-2xl text-left transition-all sm:my-8 max-h-[88vh] overflow-y-auto scrollbar-hide"
+                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
+              >
+                <form @submit.prevent="submitCreate" class="p-6">
+                  <div class="kick" style="margin-bottom:6px">[ CREATE CERTIFICATE AUTHORITY ]</div>
+                  <DialogTitle as="h3" class="text-[16px] font-bold text-text" style="margin-bottom:18px">
+                    Create Certificate Authority
+                  </DialogTitle>
+
+                  <div class="space-y-6">
+                    <!-- Agent Selection -->
+                    <div>
+                      <label class="fl">Agent <span class="opt">*</span></label>
+                      <AppListbox
+                        v-model="selectedAgent"
+                        :options="availableAgents"
+                        placeholder="Select agent..."
+                      />
+                    </div>
+
+                    <!-- CA Name -->
+                    <div>
+                      <label class="fl">CA Name <span class="opt">*</span></label>
+                      <input
+                        v-model="formData.name"
+                        type="text"
+                        required
+                        placeholder="Privycs OpenVPN CA"
+                        class="inp"
+                      />
+                    </div>
+
+                    <!-- Organization Details -->
+                    <div class="sgrid2">
+                      <div>
+                        <label class="fl">Organization</label>
+                        <input
+                          v-model="formData.organization"
+                          type="text"
+                          placeholder="Privycs Inc"
+                          class="inp"
+                        />
+                      </div>
+                      <div>
+                        <label class="fl">Organizational Unit</label>
+                        <input
+                          v-model="formData.organizational_unit"
+                          type="text"
+                          placeholder="IT Security"
+                          class="inp"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Location -->
+                    <div class="sgrid3">
+                      <div>
+                        <label class="fl">Country</label>
+                        <input
+                          v-model="formData.country"
+                          type="text"
+                          maxlength="2"
+                          placeholder="US"
+                          class="inp"
+                        />
+                        <p class="fh">2-letter code</p>
+                      </div>
+                      <div>
+                        <label class="fl">State/Province</label>
+                        <input
+                          v-model="formData.state"
+                          type="text"
+                          placeholder="California"
+                          class="inp"
+                        />
+                      </div>
+                      <div>
+                        <label class="fl">City</label>
+                        <input
+                          v-model="formData.city"
+                          type="text"
+                          placeholder="San Francisco"
+                          class="inp"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Email -->
+                    <div>
+                      <label class="fl">Email</label>
+                      <input
+                        v-model="formData.email"
+                        type="email"
+                        placeholder="admin@privycs.com"
+                        class="inp"
+                      />
+                    </div>
+
+                    <!-- Key Settings -->
+                    <div class="sgrid2">
+                      <div>
+                        <label class="fl">Key Size <span class="opt">*</span></label>
+                        <AppListbox
+                          v-model="formData.key_size"
+                          :options="keySizeOptions"
+                        />
+                      </div>
+                      <div>
+                        <label class="fl">Validity (days) <span class="opt">*</span></label>
+                        <NumberInput
+                          v-model="formData.validity_days"
+                          :min="1"
+                          placeholder="3650"
+                        />
+                        <p class="fh">Default: 10 years</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Actions -->
+                  <div class="flex justify-end gap-3 pt-5" style="margin-top:6px;border-top:1px solid var(--line)">
+                    <button
+                      type="button"
+                      @click="closeCreateModal"
+                      class="btn btn-ghost btn-sm"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="creating || !formData.name || !formData.agent_id"
+                      class="btn btn-primary btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {{ creating ? 'Creating CA...' : 'Create CA' }}
+                    </button>
+                  </div>
+                </form>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- CA Detail Modal -->
+    <TransitionRoot as="template" :show="showDetailModal && !!selectedCA">
+      <Dialog class="relative z-50" @close="closeCADetail">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel
+                class="set-scope relative text-left transition-all sm:my-8 sm:w-full sm:max-w-2xl"
+                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
+              >
                 <!-- Header -->
-                <div class="px-6 py-4 border-b border-border">
-                  <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                <div class="p-6" style="border-bottom:1px solid var(--line)">
+                  <div class="kick" style="margin-bottom:6px">[ CERTIFICATE AUTHORITY DETAILS ]</div>
+                  <DialogTitle as="h3" class="text-[16px] font-bold text-text">
                     {{ selectedCA?.name }}
                   </DialogTitle>
-                  <p class="mt-1 text-sm text-text-secondary">Certificate Authority Details</p>
                 </div>
 
                 <!-- Content -->
-                <div class="px-6 py-5 space-y-6 max-h-[60vh] overflow-y-auto">
+                <div class="p-6 space-y-6 max-h-[60vh] overflow-y-auto">
                   <!-- Basic Information -->
                   <div>
-                    <h4 class="text-sm font-semibold text-text mb-3">Basic Information</h4>
-                    <dl class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+                    <h4 class="ttl" style="margin-bottom:12px">Basic Information</h4>
+                    <dl class="sgrid2">
                       <div>
-                        <dt class="text-sm font-medium text-text-secondary">CA Name</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA?.name }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">CA Name</dt>
+                        <dd class="txt">{{ selectedCA?.name }}</dd>
                       </div>
                       <div>
-                        <dt class="text-sm font-medium text-text-secondary">Agent ID</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA?.agent_id }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Agent ID</dt>
+                        <dd class="txt">{{ selectedCA?.agent_id }}</dd>
                       </div>
                       <div>
-                        <dt class="text-sm font-medium text-text-secondary">Serial Number</dt>
-                        <dd class="mt-1 text-sm text-text font-mono">#{{ selectedCA?.ca_serial }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Serial Number</dt>
+                        <dd class="txt" style="font-family:var(--mono)">#{{ selectedCA?.ca_serial }}</dd>
                       </div>
                       <div>
-                        <dt class="text-sm font-medium text-text-secondary">Key Size</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA?.key_size }} bit</dd>
+                        <dt class="fl" style="margin-bottom:4px">Key Size</dt>
+                        <dd class="txt">{{ selectedCA?.key_size }} bit</dd>
                       </div>
                       <div v-if="selectedCA?.key_algorithm">
-                        <dt class="text-sm font-medium text-text-secondary">Algorithm</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA.key_algorithm }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Algorithm</dt>
+                        <dd class="txt">{{ selectedCA.key_algorithm }}</dd>
                       </div>
                       <div v-if="selectedCA?.digest_algorithm">
-                        <dt class="text-sm font-medium text-text-secondary">Digest</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA.digest_algorithm }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Digest</dt>
+                        <dd class="txt">{{ selectedCA.digest_algorithm }}</dd>
                       </div>
                     </dl>
                   </div>
 
                   <!-- Certificate Statistics -->
                   <div>
-                    <h4 class="text-sm font-semibold text-text mb-3">Certificate Statistics</h4>
+                    <h4 class="ttl" style="margin-bottom:12px">Certificate Statistics</h4>
                     <div v-if="loadingStats" class="flex items-center justify-center py-4">
                       <div class="h-5 w-5 animate-spin rounded-full border-2 border-secondary-600 border-r-transparent"></div>
-                      <span class="ml-2 text-sm text-text-secondary">Loading statistics...</span>
+                      <span class="ml-2 txt">Loading statistics...</span>
                     </div>
-                    <dl v-else class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                      <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-primary-600 dark:text-primary-400">Interfaces</dt>
-                        <dd class="mt-1 text-xl font-semibold text-primary-700 dark:text-primary-300">{{ caStats.interfaces }}</dd>
+                    <dl v-else class="stiles" style="margin-bottom:0">
+                      <div class="stile">
+                        <dt class="l">Interfaces</dt>
+                        <dd class="v">{{ caStats.interfaces }}</dd>
                       </div>
-                      <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-primary-600 dark:text-primary-400">Clients Issued</dt>
-                        <dd class="mt-1 text-xl font-semibold text-success-700 dark:text-success-300">{{ caStats.clientsIssued }}</dd>
+                      <div class="stile">
+                        <dt class="l">Clients Issued</dt>
+                        <dd class="v teal">{{ caStats.clientsIssued }}</dd>
                       </div>
-                      <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-primary-600 dark:text-primary-400">Active</dt>
-                        <dd class="mt-1 text-xl font-semibold text-success-700 dark:text-success-300">{{ caStats.clientsActive }}</dd>
+                      <div class="stile">
+                        <dt class="l">Active</dt>
+                        <dd class="v teal">{{ caStats.clientsActive }}</dd>
                       </div>
-                      <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-primary-600 dark:text-primary-400">Revoked</dt>
-                        <dd class="mt-1 text-xl font-semibold text-primary-700 dark:text-primary-300">{{ caStats.clientsRevoked }}</dd>
+                      <div class="stile">
+                        <dt class="l">Revoked</dt>
+                        <dd class="v">{{ caStats.clientsRevoked }}</dd>
                       </div>
                     </dl>
                   </div>
 
                   <!-- Organization Details -->
                   <div v-if="selectedCA?.organization || selectedCA?.country">
-                    <h4 class="text-sm font-semibold text-text mb-3">Organization</h4>
-                    <dl class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+                    <h4 class="ttl" style="margin-bottom:12px">Organization</h4>
+                    <dl class="sgrid2">
                       <div v-if="selectedCA?.organization">
-                        <dt class="text-sm font-medium text-text-secondary">Organization</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA.organization }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Organization</dt>
+                        <dd class="txt">{{ selectedCA.organization }}</dd>
                       </div>
                       <div v-if="selectedCA?.organizational_unit">
-                        <dt class="text-sm font-medium text-text-secondary">Organizational Unit</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA.organizational_unit }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Organizational Unit</dt>
+                        <dd class="txt">{{ selectedCA.organizational_unit }}</dd>
                       </div>
                       <div v-if="selectedCA?.country">
-                        <dt class="text-sm font-medium text-text-secondary">Country</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA.country }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Country</dt>
+                        <dd class="txt">{{ selectedCA.country }}</dd>
                       </div>
                       <div v-if="selectedCA?.state">
-                        <dt class="text-sm font-medium text-text-secondary">State/Province</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA.state }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">State/Province</dt>
+                        <dd class="txt">{{ selectedCA.state }}</dd>
                       </div>
                       <div v-if="selectedCA?.locality">
-                        <dt class="text-sm font-medium text-text-secondary">City/Locality</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA.locality }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">City/Locality</dt>
+                        <dd class="txt">{{ selectedCA.locality }}</dd>
                       </div>
                       <div v-if="selectedCA?.email">
-                        <dt class="text-sm font-medium text-text-secondary">Email</dt>
-                        <dd class="mt-1 text-sm text-text">{{ selectedCA.email }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Email</dt>
+                        <dd class="txt">{{ selectedCA.email }}</dd>
                       </div>
                     </dl>
                   </div>
 
                   <!-- Validity Period -->
                   <div>
-                    <h4 class="text-sm font-semibold text-text mb-3">Validity Period</h4>
-                    <dl class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+                    <h4 class="ttl" style="margin-bottom:12px">Validity Period</h4>
+                    <dl class="sgrid2">
                       <div v-if="selectedCA?.not_before">
-                        <dt class="text-sm font-medium text-text-secondary">Valid From</dt>
-                        <dd class="mt-1 text-sm text-text">{{ new Date(selectedCA.not_before).toLocaleString() }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Valid From</dt>
+                        <dd class="txt">{{ new Date(selectedCA.not_before).toLocaleString() }}</dd>
                       </div>
                       <div v-if="selectedCA?.not_after">
-                        <dt class="text-sm font-medium text-text-secondary">Valid Until</dt>
-                        <dd class="mt-1 text-sm text-text">{{ new Date(selectedCA.not_after).toLocaleString() }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Valid Until</dt>
+                        <dd class="txt">{{ new Date(selectedCA.not_after).toLocaleString() }}</dd>
                       </div>
                       <div v-if="selectedCA?.created_at">
-                        <dt class="text-sm font-medium text-text-secondary">Created At</dt>
-                        <dd class="mt-1 text-sm text-text">{{ new Date(selectedCA.created_at).toLocaleString() }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Created At</dt>
+                        <dd class="txt">{{ new Date(selectedCA.created_at).toLocaleString() }}</dd>
                       </div>
                       <div v-if="selectedCA?.updated_at">
-                        <dt class="text-sm font-medium text-text-secondary">Last Updated</dt>
-                        <dd class="mt-1 text-sm text-text">{{ new Date(selectedCA.updated_at).toLocaleString() }}</dd>
+                        <dt class="fl" style="margin-bottom:4px">Last Updated</dt>
+                        <dd class="txt">{{ new Date(selectedCA.updated_at).toLocaleString() }}</dd>
                       </div>
                     </dl>
                   </div>
 
                   <!-- File Paths -->
                   <div v-if="selectedCA?.ca_cert_path || selectedCA?.ca_key_path">
-                    <h4 class="text-sm font-semibold text-text mb-3">File Locations</h4>
+                    <h4 class="ttl" style="margin-bottom:12px">File Locations</h4>
                     <dl class="grid grid-cols-1 gap-y-3">
                       <div v-if="selectedCA?.ca_cert_path">
-                        <dt class="text-sm font-medium text-text-secondary">Certificate Path</dt>
-                        <dd class="mt-1 text-sm text-text font-mono bg-surface-secondary p-2 rounded">{{ selectedCA.ca_cert_path }}</dd>
+                        <dt class="fl" style="margin-bottom:6px">Certificate Path</dt>
+                        <dd class="codebox">{{ selectedCA.ca_cert_path }}</dd>
                       </div>
                       <div v-if="selectedCA?.ca_key_path">
-                        <dt class="text-sm font-medium text-text-secondary">Private Key Path</dt>
-                        <dd class="mt-1 text-sm text-text font-mono bg-surface-secondary p-2 rounded">{{ selectedCA.ca_key_path }}</dd>
+                        <dt class="fl" style="margin-bottom:6px">Private Key Path</dt>
+                        <dd class="codebox">{{ selectedCA.ca_key_path }}</dd>
                       </div>
                     </dl>
                   </div>
                 </div>
 
                 <!-- Footer -->
-                <div class="flex justify-end px-6 pb-6 pt-4 border-t border-border">
+                <div class="flex justify-end p-6" style="border-top:1px solid var(--line)">
                   <button
                     type="button"
                     @click="closeCADetail"
-                    class="btn btn-secondary"
+                    class="btn btn-ghost btn-sm"
                   >
                     Close
                   </button>
@@ -606,13 +587,14 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { PlusIcon, XMarkIcon, EyeIcon, ArrowLeftIcon, LockClosedIcon, CheckCircleIcon, XCircleIcon } from '@heroicons/vue/24/outline'
-import { ChevronUpDownIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/20/solid'
-import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption, ListboxLabel } from '@headlessui/vue'
+import { PlusIcon, EyeIcon, ArrowLeftIcon, LockClosedIcon, CheckCircleIcon, XCircleIcon } from '@heroicons/vue/24/outline'
+import { ChevronUpDownIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/20/solid'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { getOpenVPNCAs, createOpenVPNCA, getOpenVPNInterfaces, getOpenVPNClients } from '@/services/openvpnApi'
 import { useToast } from '@/composables/useToast'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 
 const { showToast } = useToast()
 

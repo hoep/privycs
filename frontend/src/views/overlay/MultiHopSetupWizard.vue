@@ -1,15 +1,15 @@
 <template>
-  <div class="min-h-screen">
+  <div class="set-scope min-h-screen">
     <!-- Header -->
     <div class="pt-2">
       <div class="py-6">
         <div class="flex items-center space-x-4">
-          <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
-            <SparklesIcon class="w-6 h-6 text-white" />
+          <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background:rgba(0,205,171,.12);color:var(--teal)">
+            <SparklesIcon class="w-6 h-6" />
           </div>
           <div>
-            <span class="ekg">// MULTIHOP SETUP WIZARD</span>
-              <h1 class="text-2xl font-semibold text-text">
+            <span class="kick">[ MULTIHOP SETUP WIZARD ]</span>
+              <h1 class="text-[24px] font-bold text-text" style="letter-spacing:-.018em">
               Multi-Hop Setup Wizard
             </h1>
             <p class="text-sm text-text-secondary">
@@ -27,14 +27,17 @@
           <li v-for="(step, index) in steps" :key="step.id" :class="[index !== steps.length - 1 ? 'pr-8 sm:pr-20' : '', 'relative']">
             <template v-if="index !== steps.length - 1">
               <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                <div class="h-0.5 w-full" :class="index < currentStep ? 'bg-primary-600' : 'bg-surface-tertiary'"></div>
+                <div class="h-0.5 w-full" :style="index < currentStep ? 'background:var(--teal)' : 'background:var(--line)'"></div>
               </div>
             </template>
-            <div class="relative flex h-8 w-8 items-center justify-center rounded-full" :class="[
-              index < currentStep ? 'bg-primary-600' : index === currentStep ? 'border-2 border-primary-600 bg-surface' : 'border-2 border-border bg-surface'
-            ]">
-              <CheckIcon v-if="index < currentStep" class="h-5 w-5 text-white" />
-              <span v-else class="text-sm font-medium" :class="index === currentStep ? 'text-primary-600' : 'text-text-secondary'">
+            <div class="relative flex h-8 w-8 items-center justify-center rounded-full"
+              :style="index < currentStep
+                ? 'background:var(--teal);color:#04231d'
+                : index === currentStep
+                  ? 'border:2px solid var(--teal);background:var(--card)'
+                  : 'border:2px solid var(--line);background:var(--card)'">
+              <CheckIcon v-if="index < currentStep" class="h-5 w-5" />
+              <span v-else class="text-sm font-medium" :style="index === currentStep ? 'color:var(--teal)' : 'color:var(--fg-3)'">
                 {{ index + 1 }}
               </span>
             </div>
@@ -46,11 +49,11 @@
       </nav>
 
       <!-- Wizard Content -->
-      <div class="card">
+      <div style="background:var(--card);border:1px solid var(--line);border-radius:16px">
         <div class="p-6">
           <!-- Step 1: Select Interface -->
           <div v-if="currentStep === 0">
-            <h3 class="text-lg font-semibold text-text mb-4">Select Overlay Interface</h3>
+            <h3 class="text-[16px] font-bold text-text mb-4">Select Overlay Interface</h3>
             <p class="text-sm text-text-secondary mb-6">
               Choose the overlay interface you want to configure for multi-hop routing.
             </p>
@@ -63,7 +66,7 @@
 
           <!-- Step 2: Choose Strategy -->
           <div v-if="currentStep === 1">
-            <h3 class="text-lg font-semibold text-text mb-4">Choose Selection Strategy</h3>
+            <h3 class="text-[16px] font-bold text-text mb-4">Choose Selection Strategy</h3>
             <p class="text-sm text-text-secondary mb-6">
               Select how overlay providers should be chosen for this interface.
             </p>
@@ -72,21 +75,20 @@
                 v-for="strategy in strategies"
                 :key="strategy.value"
                 @click="form.selectionStrategy = strategy.value"
-                class="relative flex cursor-pointer rounded-lg border p-4 focus:outline-none"
-                :class="form.selectionStrategy === strategy.value
-                  ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20 ring-2 ring-primary-600'
-                  : 'border-border hover:border-text-tertiary'"
+                class="sel-card relative flex cursor-pointer p-4 focus:outline-none"
+                :class="{ on: form.selectionStrategy === strategy.value }"
               >
                 <div class="flex flex-col flex-1">
                   <div class="flex items-center gap-2 mb-2">
-                    <component :is="strategy.icon" class="h-6 w-6" :class="form.selectionStrategy === strategy.value ? 'text-primary-600 dark:text-primary-400' : 'text-text-tertiary'" />
+                    <component :is="strategy.icon" class="h-6 w-6" :style="form.selectionStrategy === strategy.value ? 'color:var(--teal)' : 'color:var(--fg-3)'" />
                     <span class="font-medium text-text">{{ strategy.label }}</span>
                   </div>
                   <p class="text-sm text-text-secondary">{{ strategy.description }}</p>
                 </div>
                 <CheckCircleIcon
                   v-if="form.selectionStrategy === strategy.value"
-                  class="h-6 w-6 text-primary-600 dark:text-primary-400 flex-shrink-0 ml-2"
+                  class="h-6 w-6 flex-shrink-0 ml-2"
+                  style="color:var(--teal)"
                 />
               </div>
             </div>
@@ -94,12 +96,12 @@
 
           <!-- Step 3: Strategy Configuration -->
           <div v-if="currentStep === 2">
-            <h3 class="text-lg font-semibold text-text mb-4">Configure Strategy</h3>
+            <h3 class="text-[16px] font-bold text-text mb-4">Configure Strategy</h3>
 
             <!-- Manual -->
             <div v-if="form.selectionStrategy === 'manual'">
-              <div class="rounded-lg bg-primary-50 dark:bg-primary-900/20 p-6 text-center">
-                <HandRaisedIcon class="mx-auto h-12 w-12 text-primary-600 dark:text-primary-400 mb-3" />
+              <div class="p-6 text-center" style="background:rgba(0,205,171,.08);border:1px solid var(--line-teal);border-radius:12px">
+                <HandRaisedIcon class="mx-auto h-12 w-12 mb-3" style="color:var(--teal)" />
                 <p class="text-sm text-text">
                   Manual mode requires no additional configuration. You will manually select providers from the Overlay Providers page.
                 </p>
@@ -108,8 +110,8 @@
 
             <!-- Lowest Latency -->
             <div v-if="form.selectionStrategy === 'lowest_latency'">
-              <div class="rounded-lg bg-primary-50 dark:bg-primary-900/20 p-6 text-center">
-                <BoltIcon class="mx-auto h-12 w-12 text-primary-600 dark:text-primary-400 mb-3" />
+              <div class="p-6 text-center" style="background:rgba(0,205,171,.08);border:1px solid var(--line-teal);border-radius:12px">
+                <BoltIcon class="mx-auto h-12 w-12 mb-3" style="color:var(--teal)" />
                 <p class="text-sm text-text">
                   Lowest Latency mode automatically selects the provider with the best ping time. No additional configuration needed.
                 </p>
@@ -129,8 +131,8 @@
 
             <!-- Round Robin -->
             <div v-if="form.selectionStrategy === 'round_robin'">
-              <div class="rounded-lg bg-primary-50 dark:bg-primary-900/20 p-6 text-center">
-                <ArrowPathIcon class="mx-auto h-12 w-12 text-primary-600 dark:text-primary-400 mb-3" />
+              <div class="p-6 text-center" style="background:rgba(0,205,171,.08);border:1px solid var(--line-teal);border-radius:12px">
+                <ArrowPathIcon class="mx-auto h-12 w-12 mb-3" style="color:var(--teal)" />
                 <p class="text-sm text-text">
                   Round Robin mode cycles through all available providers in sequence. No additional configuration needed.
                 </p>
@@ -139,8 +141,8 @@
 
             <!-- Random -->
             <div v-if="form.selectionStrategy === 'random'">
-              <div class="rounded-lg bg-primary-50 dark:bg-primary-900/20 p-6 text-center">
-                <SparklesIcon class="mx-auto h-12 w-12 text-primary-600 dark:text-primary-400 mb-3" />
+              <div class="p-6 text-center" style="background:rgba(0,205,171,.08);border:1px solid var(--line-teal);border-radius:12px">
+                <SparklesIcon class="mx-auto h-12 w-12 mb-3" style="color:var(--teal)" />
                 <p class="text-sm text-text">
                   Random mode selects a provider randomly each time. No additional configuration needed.
                 </p>
@@ -150,13 +152,13 @@
 
           <!-- Step 4: Rotation Settings -->
           <div v-if="currentStep === 3">
-            <h3 class="text-lg font-semibold text-text mb-4">Auto-Rotation Settings</h3>
+            <h3 class="text-[16px] font-bold text-text mb-4">Auto-Rotation Settings</h3>
             <p class="text-sm text-text-secondary mb-6">
               Configure automatic provider rotation to enhance privacy and security.
             </p>
             <div class="space-y-4">
               <div>
-                <label for="rotation-interval" class="block text-sm font-medium text-text mb-2">
+                <label for="rotation-interval" class="fl">
                   Rotation Interval (minutes)
                 </label>
                 <NumberInput
@@ -164,17 +166,17 @@
                   :min="0"
                   :step="5"
                 />
-                <p class="mt-2 text-xs text-text-secondary">
+                <p class="fh">
                   Set to 0 to disable automatic rotation. Recommended: 30-60 minutes for enhanced privacy.
                 </p>
               </div>
 
-              <div class="rounded-lg bg-primary-50 dark:bg-primary-900/20 p-4">
+              <div class="p-4" style="background:rgba(0,205,171,.08);border:1px solid var(--line-teal);border-radius:12px">
                 <div class="flex">
-                  <InformationCircleIcon class="h-5 w-5 text-warning-400 flex-shrink-0" />
+                  <InformationCircleIcon class="h-5 w-5 flex-shrink-0" style="color:var(--teal)" />
                   <div class="ml-3">
-                    <h4 class="text-sm font-medium text-primary-800 dark:text-primary-300">How rotation works</h4>
-                    <p class="mt-1 text-sm text-warning-700 dark:text-warning-400">
+                    <h4 class="text-sm font-semibold text-text">How rotation works</h4>
+                    <p class="mt-1 text-sm text-text-secondary">
                       When rotation is enabled, the system will automatically switch to a new provider at the specified interval based on your selection strategy.
                     </p>
                   </div>
@@ -185,50 +187,51 @@
 
           <!-- Step 5: Review & Confirm -->
           <div v-if="currentStep === 4">
-            <h3 class="text-lg font-semibold text-text mb-4">Review Configuration</h3>
+            <h3 class="text-[16px] font-bold text-text mb-4">Review Configuration</h3>
             <p class="text-sm text-text-secondary mb-6">
               Review your multi-hop configuration before applying.
             </p>
             <dl class="space-y-4">
-              <div class="bg-surface-secondary rounded-lg p-4">
-                <dt class="text-sm font-medium text-text-secondary">Interface</dt>
-                <dd class="mt-1 text-sm text-text font-medium">
+              <div class="p-4" style="background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                <dt class="fl">Interface</dt>
+                <dd class="txt font-medium">
                   {{ getInterfaceName(form.interfaceId) }}
                 </dd>
               </div>
-              <div class="bg-surface-secondary rounded-lg p-4">
-                <dt class="text-sm font-medium text-text-secondary">Selection Strategy</dt>
-                <dd class="mt-1 text-sm text-text font-medium">
+              <div class="p-4" style="background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                <dt class="fl">Selection Strategy</dt>
+                <dd class="txt font-medium">
                   {{ getStrategyLabel(form.selectionStrategy) }}
                 </dd>
               </div>
-              <div v-if="form.selectionStrategy === 'country_preference' && form.preferredCountries.length > 0" class="bg-surface-secondary rounded-lg p-4">
-                <dt class="text-sm font-medium text-text-secondary">Preferred Countries</dt>
+              <div v-if="form.selectionStrategy === 'country_preference' && form.preferredCountries.length > 0" class="p-4" style="background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                <dt class="fl">Preferred Countries</dt>
                 <dd class="mt-1 flex flex-wrap gap-2">
                   <span
                     v-for="(country, index) in form.preferredCountries"
                     :key="country"
-                    class="inline-flex items-center gap-2 rounded-md bg-primary-100 dark:bg-primary-900/30 px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300"
+                    class="inline-flex items-center gap-2 rounded-md px-2 py-1 text-xs font-semibold"
+                    style="background:rgba(0,205,171,.12);color:var(--teal)"
                   >
                     <span class="text-sm">{{ getCountryFlag(country) }}</span>
                     {{ index + 1 }}. {{ country }}
                   </span>
                 </dd>
               </div>
-              <div class="bg-surface-secondary rounded-lg p-4">
-                <dt class="text-sm font-medium text-text-secondary">Auto-Rotation</dt>
-                <dd class="mt-1 text-sm text-text font-medium">
+              <div class="p-4" style="background:var(--surface-2);border:1px solid var(--line);border-radius:12px">
+                <dt class="fl">Auto-Rotation</dt>
+                <dd class="txt font-medium">
                   {{ form.rotationIntervalMinutes === 0 ? 'Disabled' : `Every ${form.rotationIntervalMinutes} minutes` }}
                 </dd>
               </div>
             </dl>
 
             <!-- Error Display -->
-            <div v-if="error" class="mt-6 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
+            <div v-if="error" class="mt-6 p-4" style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:12px">
               <div class="flex">
-                <ExclamationCircleIcon class="h-5 w-5 text-error-400 flex-shrink-0" />
+                <ExclamationCircleIcon class="h-5 w-5 flex-shrink-0" style="color:var(--danger-fg)" />
                 <div class="ml-3">
-                  <p class="text-sm text-primary-800 dark:text-primary-300">{{ error }}</p>
+                  <p class="text-sm" style="color:var(--danger-fg)">{{ error }}</p>
                 </div>
               </div>
             </div>
@@ -236,12 +239,12 @@
         </div>
 
         <!-- Navigation Buttons -->
-        <div class="px-6 py-4 border-t border-border flex items-center justify-between">
+        <div class="px-6 py-4 flex items-center justify-between" style="border-top:1px solid var(--line)">
           <button
             v-if="currentStep > 0"
             @click="previousStep"
             :disabled="saving"
-            class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn btn-ghost btn-sm"
           >
             <ChevronLeftIcon class="h-4 w-4" />
             Previous
@@ -252,7 +255,7 @@
             v-if="currentStep < steps.length - 1"
             @click="nextStep"
             :disabled="!canProceed"
-            class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn btn-primary btn-sm"
           >
             Next
             <ChevronRightIcon class="h-4 w-4" />
@@ -261,10 +264,10 @@
             v-else
             @click="completeSetup"
             :disabled="saving"
-            class="inline-flex items-center gap-x-1.5 rounded-md bg-success-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn btn-primary btn-sm"
           >
             <span v-if="saving" class="flex items-center">
-              <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <svg class="animate-spin -ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
@@ -412,3 +415,21 @@ onMounted(() => {
   loadInterfaces()
 })
 </script>
+
+<style scoped>
+/* Selection card (strategy picker) -- token-driven, mirrors the console card. */
+.sel-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  transition: border-color .2s, box-shadow .2s;
+}
+.sel-card:hover {
+  border-color: var(--line-teal);
+}
+.sel-card.on {
+  border-color: var(--teal);
+  background: rgba(0, 205, 171, .08);
+  box-shadow: 0 0 0 1px var(--teal);
+}
+</style>

@@ -24,20 +24,21 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
+            <DialogPanel class="set-scope relative w-full sm:max-w-4xl rounded-2xl bg-surface border border-border shadow-2xl text-left transition-all sm:my-8 max-h-[88vh] overflow-y-auto scrollbar-hide p-6">
               <!-- Header -->
               <div class="flex items-start justify-between mb-6">
                 <div class="flex items-center space-x-3">
                   <div class="flex-shrink-0">
-                    <div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center">
-                      <ArrowDownTrayIcon class="w-6 h-6 text-white" />
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(0,205,171,.1);color:var(--teal)">
+                      <ArrowDownTrayIcon class="w-6 h-6" />
                     </div>
                   </div>
                   <div>
-                    <DialogTitle class="text-lg font-semibold text-text">
+                    <div class="kick" style="margin-bottom:4px">[ CLIENT CONFIG ]</div>
+                    <DialogTitle class="text-[17px] font-semibold text-text">
                       Client Configuration Download
                     </DialogTitle>
-                    <p class="text-sm text-text-secondary mt-1">
+                    <p class="txt-xs text-text-secondary mt-1">
                       {{ peer.peer_name || peer.name || peer.public_key.substring(0, 12) }}
                     </p>
                   </div>
@@ -52,23 +53,23 @@
 
               <!-- Loading State -->
               <div v-if="loading" class="flex items-center justify-center py-12">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2" style="border-color:var(--teal)"></div>
               </div>
 
               <!-- Error State: Private Key Not Available -->
               <div v-else-if="error && error.includes('private key not available')" class="space-y-6">
-                <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-md p-4">
+                <div class="rounded-xl p-4" style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3)">
                   <div class="flex">
                     <div class="flex-shrink-0">
-                      <svg class="h-5 w-5 text-warning-400" viewBox="0 0 20 20" fill="currentColor">
+                      <svg class="h-5 w-5" style="color:var(--warn-fg)" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
                       </svg>
                     </div>
                     <div class="ml-3">
-                      <h3 class="text-sm font-medium text-primary-800 dark:text-primary-200">
+                      <h3 class="ttl" style="color:var(--warn-fg)">
                         Private Key Not Stored
                       </h3>
-                      <div class="mt-2 text-sm text-warning-700 dark:text-warning-300">
+                      <div class="mt-2 txt" style="color:var(--warn-fg)">
                         <p>This peer was created with a client-generated private key. The server does not store the private key for security reasons.</p>
                       </div>
                     </div>
@@ -77,73 +78,74 @@
 
                 <!-- Setup Instructions -->
                 <div class="space-y-4">
-                  <h4 class="text-sm font-medium text-text">Setup Options:</h4>
+                  <h4 class="ttl">Setup Options:</h4>
 
-                  <div class="bg-surface-secondary border border-border rounded-md p-4">
-                    <h5 class="text-sm font-semibold text-text mb-2">Option 1: Use Existing Client Configuration</h5>
-                    <p class="text-sm text-text-secondary mb-2">
+                  <div class="rounded-xl p-4" style="background:var(--surface-2);border:1px solid var(--line)">
+                    <h5 class="ttl mb-2">Option 1: Use Existing Client Configuration</h5>
+                    <p class="txt text-text-secondary mb-2">
                       If you have the original client configuration file, use it to connect.
                     </p>
                   </div>
 
-                  <div class="bg-surface-secondary border border-border rounded-md p-4">
-                    <h5 class="text-sm font-semibold text-text mb-2">Option 2: Import Private Key</h5>
-                    <p class="text-sm text-text-secondary mb-3">
+                  <div class="rounded-xl p-4" style="background:var(--surface-2);border:1px solid var(--line)">
+                    <h5 class="ttl mb-2">Option 2: Import Private Key</h5>
+                    <p class="txt text-text-secondary mb-3">
                       If you have the private key, you can import it to enable config downloads.
                     </p>
                     <button
                       @click="showImportKeyForm = true"
-                      class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-info-600 bg-info-50 border border-info-200 rounded-md hover:bg-info-100 dark:bg-info-900/20 dark:border-info-800 dark:text-info-400 dark:hover:bg-info-900/40"
+                      class="btn btn-ghost btn-sm"
                     >
                       Import Private Key
                     </button>
                   </div>
 
-                  <div class="bg-surface-secondary border border-border rounded-md p-4">
-                    <h5 class="text-sm font-semibold text-text mb-2">Option 3: Create New Peer</h5>
-                    <p class="text-sm text-text-secondary">
+                  <div class="rounded-xl p-4" style="background:var(--surface-2);border:1px solid var(--line)">
+                    <h5 class="ttl mb-2">Option 3: Create New Peer</h5>
+                    <p class="txt text-text-secondary">
                       Create a new peer with server-generated keys to enable automatic config downloads.
                     </p>
                   </div>
                 </div>
 
                 <!-- Import Key Form -->
-                <div v-if="showImportKeyForm" class="bg-surface border border-border rounded-md p-4">
-                  <h5 class="text-sm font-semibold text-text mb-3">Import Private Key</h5>
+                <div v-if="showImportKeyForm" class="rounded-xl p-4" style="background:var(--card);border:1px solid var(--line)">
+                  <h5 class="ttl mb-3">Import Private Key</h5>
                   <div class="space-y-3">
                     <div>
-                      <label class="block text-sm font-medium text-text mb-1">
+                      <label class="fl">
                         Private Key (base64, 44 characters)
                       </label>
                       <input
                         v-model="importPrivateKey"
                         type="text"
                         placeholder="e.g., oC5kRh8Ajqf5CVO9Ua66KaYxol+KxBPYB/H6V6XX3nA="
-                        class="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        class="inp mono"
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-text mb-1">
+                      <label class="fl">
                         Preshared Key (optional)
                       </label>
                       <input
                         v-model="importPresharedKey"
                         type="text"
                         placeholder="e.g., SDyespGQHXPNirp0SuvKrjtwMO1uiTglQXmgB1DeceI="
-                        class="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        class="inp mono"
                       />
                     </div>
-                    <div class="flex justify-end gap-2">
+                    <div class="btnbar">
+                      <span class="sp"></span>
                       <button
                         @click="showImportKeyForm = false; importPrivateKey = ''; importPresharedKey = ''"
-                        class="px-3 py-1.5 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-secondary"
+                        class="btn btn-ghost btn-sm"
                       >
                         Cancel
                       </button>
                       <button
                         @click="importKey"
                         :disabled="!importPrivateKey || importPrivateKey.length !== 44"
-                        class="px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="btn btn-primary btn-sm"
                       >
                         Import & Save
                       </button>
@@ -153,8 +155,8 @@
               </div>
 
               <!-- Other Errors -->
-              <div v-else-if="error" class="bg-primary-50 dark:bg-primary-900/20 border border-error-200 dark:border-error-800 rounded-md p-4 mb-6">
-                <p class="text-sm text-primary-700 dark:text-primary-300">{{ error }}</p>
+              <div v-else-if="error" class="rounded-xl p-4 mb-6" style="background:rgba(238,66,61,.1);border:1px solid rgba(238,66,61,.3)">
+                <p class="txt" style="color:var(--danger-fg)">{{ error }}</p>
               </div>
 
               <!-- Content -->
@@ -166,21 +168,22 @@
                      server is obfuscating; the banner makes that explicit. -->
                 <div
                   v-if="isObfuscatedConfig"
-                  class="mb-6 rounded-md border border-warning-300 bg-warning-50 px-4 py-3"
+                  class="mb-6 rounded-xl px-4 py-3"
+                  style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3)"
                 >
                   <div class="flex items-start gap-2">
                     <AmneziaWGIcon size-class="h-5 w-5 flex-shrink-0" />
-                    <div class="flex-1 text-sm text-warning-800">
+                    <div class="flex-1 txt" style="color:var(--warn-fg)">
                       <p class="font-medium">This config uses AmneziaWG obfuscation.</p>
-                      <p class="mt-1 text-xs">
+                      <p class="mt-1 txt-xs" style="color:var(--warn-fg)">
                         Use an AmneziaWG-compatible client. Official apps:
-                        <a href="https://apps.apple.com/us/app/amneziawg/id6478942365" target="_blank" rel="noopener" class="underline hover:text-warning-900">iOS App Store</a>,
-                        <a href="https://play.google.com/store/apps/details?id=org.amnezia.awg" target="_blank" rel="noopener" class="underline hover:text-warning-900">Google Play</a>.
+                        <a href="https://apps.apple.com/us/app/amneziawg/id6478942365" target="_blank" rel="noopener" class="underline">iOS App Store</a>,
+                        <a href="https://play.google.com/store/apps/details?id=org.amnezia.awg" target="_blank" rel="noopener" class="underline">Google Play</a>.
                         Vanilla WireGuard clients will scan the QR without
                         error but cannot connect because the server is
                         obfuscating.
                       </p>
-                      <p v-if="hasObfuscationOverride" class="mt-1 text-xs">
+                      <p v-if="hasObfuscationOverride" class="mt-1 txt-xs" style="color:var(--warn-fg)">
                         Custom junk profile applied for this peer.
                       </p>
                     </div>
@@ -189,7 +192,7 @@
 
                 <!-- Platform Selection -->
                 <div class="mb-6">
-                  <label class="block text-sm font-medium text-text mb-3">
+                  <label class="fl">
                     Platform
                   </label>
                   <div class="grid grid-cols-4 gap-2">
@@ -197,15 +200,14 @@
                       v-for="platform in platforms"
                       :key="platform.value"
                       @click="selectedPlatform = platform.value"
-                      :class="[
-                        selectedPlatform === platform.value
-                          ? 'bg-primary-600 text-white border-primary-600'
-                          : 'bg-surface text-text border-border hover:bg-surface-tertiary',
-                        'flex flex-col items-center justify-center p-3 border rounded-lg cursor-pointer transition-all'
-                      ]"
+                      class="flex flex-col items-center justify-center p-3 rounded-xl cursor-pointer transition-all"
+                      :class="selectedPlatform === platform.value ? 'text-text' : 'text-text hover:bg-surface-tertiary'"
+                      :style="selectedPlatform === platform.value
+                        ? 'background:rgba(0,205,171,.12);border:1px solid var(--line-teal);color:var(--teal)'
+                        : 'background:var(--surface-2);border:1px solid var(--line)'"
                     >
                       <component :is="platform.icon" class="w-6 h-6 mb-1" />
-                      <span class="text-xs font-medium">{{ platform.label }}</span>
+                      <span class="txt-xs font-medium">{{ platform.label }}</span>
                     </button>
                   </div>
                 </div>
@@ -214,21 +216,22 @@
                 <div class="grid grid-cols-2 gap-4 mb-6">
                   <!-- Config Preview -->
                   <div>
-                    <h4 class="text-sm font-medium text-text mb-2">
+                    <h4 class="ttl mb-2">
                       Configuration Preview
                     </h4>
-                    <div class="bg-surface-tertiary dark:bg-black rounded-lg p-4 font-mono text-xs text-success-400 h-64 overflow-auto">
+                    <div class="codebox h-64">
                       <pre>{{ configContent }}</pre>
                     </div>
                   </div>
 
                   <!-- QR Code for Mobile -->
                   <div v-if="selectedPlatform === 'android' || selectedPlatform === 'ios'">
-                    <h4 class="text-sm font-medium text-text mb-2 flex items-center gap-2">
+                    <h4 class="ttl mb-2 flex items-center gap-2">
                       QR Code (Mobile Import)
                       <span
                         v-if="configData?.obfuscation_enabled"
-                        class="inline-flex items-center gap-1 rounded-md bg-warning-50 dark:bg-warning-900/30 px-1.5 py-0.5 text-[10px] font-semibold text-warning-800 dark:text-warning-300 ring-1 ring-inset ring-warning-200 dark:ring-warning-800"
+                        class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+                        style="background:rgba(245,158,11,.14);color:var(--warn-fg);border:1px solid rgba(245,158,11,.3)"
                       >
                         <AmneziaWGIcon size-class="h-3 w-3" />
                         AmneziaWG
@@ -240,13 +243,13 @@
                          when obfuscation is on so the modules stay at a
                          scannable density. -->
                     <div :class="[
-                      'bg-surface rounded-lg p-4 flex items-center justify-center',
+                      'rounded-xl p-4 flex items-center justify-center',
                       configData?.obfuscation_enabled ? 'h-80' : 'h-64'
-                    ]">
+                    ]" style="background:#fff">
                       <canvas v-show="!qrError" ref="qrCanvas" class="max-w-full max-h-full"></canvas>
-                      <p v-if="qrError" class="text-sm text-text-secondary text-center px-4">{{ qrError }}</p>
+                      <p v-if="qrError" class="txt text-text-secondary text-center px-4" style="color:#333">{{ qrError }}</p>
                     </div>
-                    <p v-if="configData?.obfuscation_enabled" class="mt-2 text-xs text-text-secondary">
+                    <p v-if="configData?.obfuscation_enabled" class="mt-2 txt-xs text-text-secondary">
                       Scan with the AmneziaVPN / AmneziaWG mobile app — the
                       vanilla WireGuard app cannot read the obfuscation
                       fields and will fall back to plain WG, which won't
@@ -256,10 +259,10 @@
 
                   <!-- Platform Instructions for Desktop -->
                   <div v-else>
-                    <h4 class="text-sm font-medium text-text mb-2">
+                    <h4 class="ttl mb-2">
                       Setup Instructions
                     </h4>
-                    <div class="bg-surface-secondary rounded-lg p-4 h-64 overflow-auto">
+                    <div class="rounded-xl p-4 h-64 overflow-auto" style="background:var(--surface-2);border:1px solid var(--line)">
                       <div class="prose prose-sm dark:prose-invert max-w-none">
                         <div class="text-xs space-y-2" v-html="sanitizedPlatformInstructions"></div>
                       </div>
@@ -268,41 +271,41 @@
                 </div>
 
                 <!-- Actions -->
-                <div class="flex items-center justify-end gap-3 pt-4 border-t border-border">
+                <div class="btnbar pt-4 border-t border-border">
                   <button
                     @click="$emit('close')"
                     type="button"
-                    class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-secondary"
+                    class="btn btn-ghost btn-sm"
                   >
                     Cancel
                   </button>
+                  <span class="sp"></span>
                   <button
                     @click="copyToClipboard"
                     type="button"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-secondary"
+                    class="btn btn-ghost btn-sm"
                   >
-                    <ClipboardDocumentIcon class="-ml-1 mr-2 h-5 w-5" />
+                    <ClipboardDocumentIcon class="h-4 w-4" />
                     Copy Config
-                  </button>
-                  <button
-                    @click="downloadConfiguration"
-                    type="button"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-md hover:bg-primary-700"
-                  >
-                    <ArrowDownTrayIcon class="-ml-1 mr-2 h-5 w-5" />
-                    Download .conf
                   </button>
                   <AppTooltip text="Delete imported private and preshared keys">
                   <button
                     @click="deleteKeys"
                     type="button"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-error-600 bg-surface border border-error-300 rounded-md hover:bg-error-50 dark:hover:bg-error-900/20"
-                   
+                    class="btn btn-danger btn-sm"
                   >
-                    <TrashIcon class="-ml-1 mr-2 h-5 w-5" />
+                    <TrashIcon class="h-4 w-4" />
                     Delete Keys
                   </button>
                   </AppTooltip>
+                  <button
+                    @click="downloadConfiguration"
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                  >
+                    <ArrowDownTrayIcon class="h-4 w-4" />
+                    Download .conf
+                  </button>
                 </div>
               </template>
             </DialogPanel>
@@ -338,37 +341,39 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="modal w-full max-w-md transform overflow-hidden p-6 text-left align-middle shadow-xl transition-all">
+            <DialogPanel class="set-scope w-full max-w-md rounded-2xl bg-surface border border-border p-6 text-left align-middle shadow-2xl transition-all">
+              <div class="kick danger" style="margin-bottom:10px">[ DELETE KEYS ]</div>
               <div class="flex items-center gap-4">
-                <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/20">
-                  <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+                <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-error-100 dark:bg-error-900/20">
+                  <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
                 </div>
                 <div class="flex-1">
-                  <DialogTitle as="h3" class="text-lg font-medium leading-6 text-text">
+                  <DialogTitle as="h3" class="text-[17px] font-semibold text-text">
                     Delete Imported Keys
                   </DialogTitle>
                   <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
+                    <p class="txt text-text-secondary">
                       Are you sure you want to delete the imported private and preshared keys? This action cannot be undone.
                     </p>
-                    <p class="mt-2 text-sm font-medium text-text">
+                    <p class="mt-2 txt font-medium text-text">
                       You will need to re-import the keys or create a new peer to download configurations again.
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div class="mt-6 flex gap-3 justify-end">
+              <div class="btnbar" style="margin-top:22px">
                 <button
                   type="button"
-                  class="inline-flex justify-center rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+                  class="btn btn-ghost btn-sm"
                   @click="showDeleteConfirmDialog = false"
                 >
                   Cancel
                 </button>
+                <span class="sp"></span>
                 <button
                   type="button"
-                  class="inline-flex justify-center rounded-md border border-transparent bg-error-600 px-4 py-2 text-sm font-medium text-white hover:bg-error-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-error-500 focus-visible:ring-offset-2"
+                  class="btn btn-danger btn-sm"
                   @click="confirmDeleteKeys"
                 >
                   Delete Keys

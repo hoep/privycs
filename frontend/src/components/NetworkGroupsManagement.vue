@@ -92,7 +92,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -105,80 +105,73 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-                <div>
-                  <div class="mt-3 text-center sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                      Create Network Group
-                    </DialogTitle>
-                    <div class="mt-4 space-y-4">
+              <DialogPanel class="set-scope ngm-panel relative w-full max-w-lg transform transition-all" style="overflow:visible">
+                <div class="ngm-body">
+                  <div class="kick" style="margin-bottom:6px">[ NETWORK GROUP ]</div>
+                  <DialogTitle as="h3" class="ttl ngm-title">
+                    Create Network Group
+                  </DialogTitle>
+
+                  <div class="ngm-form">
+                    <div>
+                      <label class="fl">Group Name *</label>
+                      <input
+                        v-model="newGroup.group_name"
+                        type="text"
+                        class="inp"
+                        placeholder="e.g., Cloud Networks"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="fl">Description</label>
+                      <textarea
+                        v-model="newGroup.description"
+                        rows="3"
+                        class="inp"
+                        placeholder="Optional description"
+                      ></textarea>
+                    </div>
+
+                    <div class="sgrid2">
                       <div>
-                        <label class="block text-sm font-medium text-text mb-1">
-                          Group Name *
-                        </label>
-                        <input
-                          v-model="newGroup.group_name"
-                          type="text"
-                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                          placeholder="e.g., Cloud Networks"
+                        <label class="fl">Color</label>
+                        <AppColorPicker v-model="newGroup.color" />
+                      </div>
+
+                      <div>
+                        <label class="fl">Icon</label>
+                        <AppListbox
+                          v-model="newGroup.icon"
+                          :options="[
+                            { value: 'CloudIcon', label: 'Cloud' },
+                            { value: 'ServerIcon', label: 'Server' },
+                            { value: 'GlobeAltIcon', label: 'Globe' },
+                            { value: 'ShieldCheckIcon', label: 'Shield' },
+                          ]"
+                          placeholder="Select icon..."
                         />
-                      </div>
-
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-1">
-                          Description
-                        </label>
-                        <textarea
-                          v-model="newGroup.description"
-                          rows="3"
-                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
-                          placeholder="Optional description"
-                        ></textarea>
-                      </div>
-
-                      <div class="grid grid-cols-2 gap-4">
-                        <div>
-                          <label class="block text-sm font-medium text-text mb-1">
-                            Color
-                          </label>
-                          <AppColorPicker v-model="newGroup.color" />
-                        </div>
-
-                        <div>
-                          <label class="block text-sm font-medium text-text mb-1">
-                            Icon
-                          </label>
-                          <AppListbox
-                            v-model="newGroup.icon"
-                            :options="[
-                              { value: 'CloudIcon', label: 'Cloud' },
-                              { value: 'ServerIcon', label: 'Server' },
-                              { value: 'GlobeAltIcon', label: 'Globe' },
-                              { value: 'ShieldCheckIcon', label: 'Shield' },
-                            ]"
-                            placeholder="Select icon..."
-                          />
-                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                  <button
-                    @click="createGroup"
-                    :disabled="!newGroup.group_name"
-                    type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Create Group
-                  </button>
-                  <button
-                    @click="showCreateModal = false"
-                    type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
-                  >
-                    Cancel
-                  </button>
+
+                  <div class="ngm-actions">
+                    <button
+                      @click="showCreateModal = false"
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      @click="createGroup"
+                      :disabled="!newGroup.group_name"
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                    >
+                      Create Group
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -198,7 +191,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -211,48 +204,49 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
-                <div>
-                  <div class="mt-3 text-center sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                      {{ selectedGroup?.group_name }} - Members
-                    </DialogTitle>
-                    <div class="mt-4">
-                      <div v-if="loadingMembers" class="text-center py-8">
-                        <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-                      </div>
-                      <div v-else-if="groupMembers.length === 0" class="text-center py-8">
-                        <p class="text-sm text-text-secondary">No networks in this group</p>
-                      </div>
-                      <div v-else class="space-y-2">
-                        <div
-                          v-for="member in groupMembers"
-                          :key="member.network_id"
-                          class="flex items-center justify-between p-3 bg-surface-secondary/50 rounded-lg"
-                        >
-                          <div>
-                            <p class="font-medium text-text">{{ member.network_name }}</p>
-                            <p class="text-sm text-text-secondary">{{ member.cidr }}</p>
-                          </div>
-                          <button
-                            @click="removeMember(member.network_id)"
-                            class="p-1 text-text-tertiary hover:text-error-600 dark:hover:text-error-400"
-                          >
-                            <TrashIcon class="h-4 w-4" />
-                          </button>
+              <DialogPanel class="set-scope ngm-panel relative w-full max-w-2xl transform transition-all">
+                <div class="ngm-body">
+                  <div class="kick" style="margin-bottom:6px">[ GROUP MEMBERS ]</div>
+                  <DialogTitle as="h3" class="ttl ngm-title">
+                    {{ selectedGroup?.group_name }} - Members
+                  </DialogTitle>
+
+                  <div>
+                    <div v-if="loadingMembers" class="text-center py-8">
+                      <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+                    </div>
+                    <div v-else-if="groupMembers.length === 0" class="ngm-empty">
+                      No networks in this group
+                    </div>
+                    <div v-else class="ngm-memberlist">
+                      <div
+                        v-for="member in groupMembers"
+                        :key="member.network_id"
+                        class="ngm-member"
+                      >
+                        <div>
+                          <p class="text-sm font-medium text-text">{{ member.network_name }}</p>
+                          <p class="text-xs" style="color:var(--fg-4);font-family:var(--mono)">{{ member.cidr }}</p>
                         </div>
+                        <button
+                          @click="removeMember(member.network_id)"
+                          class="ngm-membtn"
+                        >
+                          <TrashIcon class="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
                   </div>
-                </div>
-                <div class="mt-5 sm:mt-4">
-                  <button
-                    @click="showViewModal = false"
-                    type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-                  >
-                    Close
-                  </button>
+
+                  <div class="ngm-actions">
+                    <button
+                      @click="showViewModal = false"
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                    >
+                      Close
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -394,3 +388,50 @@ onMounted(() => {
   loadNetworkGroups()
 })
 </script>
+
+<style scoped>
+/* Panel surface — console token styling (no overflow:hidden on the panel). */
+.ngm-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .65);
+  max-height: 88vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.ngm-panel::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.ngm-body { padding: 24px; }
+.ngm-title { font-size: 17px; margin-bottom: 18px; }
+.ngm-form { display: flex; flex-direction: column; gap: 16px; }
+.ngm-form :deep(textarea.inp) { resize: vertical; min-height: 64px; line-height: 1.5; }
+
+.ngm-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; }
+
+/* member list */
+.ngm-empty { text-align: center; padding: 28px 16px; font-size: 13px; color: var(--fg-3); }
+.ngm-memberlist { display: flex; flex-direction: column; gap: 8px; }
+.ngm-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.ngm-membtn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--danger-fg);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: .15s;
+}
+.ngm-membtn:hover { background: rgba(238, 66, 61, .12); }
+</style>

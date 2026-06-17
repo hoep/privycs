@@ -133,7 +133,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -146,133 +146,120 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
-                <div>
-                  <div class="mt-3 text-center sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                      Grant Network Access
-                    </DialogTitle>
-                    <div class="mt-4 space-y-4">
-                      <!-- Subject Selection -->
-                      <div class="grid grid-cols-2 gap-4">
-                        <div>
-                          <label class="block text-sm font-medium text-text mb-1">
-                            Subject Type
-                          </label>
-                          <AppListbox
-                            v-model="newGrant.subject_type"
-                            @update:model-value="resetSubject"
-                            :options="[
-                              { value: 'user', label: 'User' },
-                              { value: 'group', label: 'User Group' },
-                              { value: 'all', label: 'All Users' },
-                            ]"
-                            placeholder="Select type..."
-                          />
-                        </div>
+              <DialogPanel class="set-scope acm-panel relative w-full max-w-2xl transform transition-all" style="overflow:visible">
+                <div class="acm-body">
+                  <div class="kick" style="margin-bottom:6px">[ ACCESS CONTROL ]</div>
+                  <DialogTitle as="h3" class="ttl acm-title">
+                    Grant Network Access
+                  </DialogTitle>
 
-                        <div v-if="newGrant.subject_type !== 'all'">
-                          <label class="block text-sm font-medium text-text mb-1">
-                            {{ newGrant.subject_type === 'user' ? 'User' : 'Group' }}
-                          </label>
-                          <AppListbox
-                            v-model="newGrant.subject_id"
-                            :options="(newGrant.subject_type === 'user' ? users : userGroups).map(i => ({ value: i.id, label: i.email || i.group_name }))"
-                            placeholder="Select..."
-                          />
-                        </div>
-                      </div>
-
-                      <!-- Object Selection -->
-                      <div class="grid grid-cols-2 gap-4">
-                        <div>
-                          <label class="block text-sm font-medium text-text mb-1">
-                            Object Type
-                          </label>
-                          <AppListbox
-                            v-model="newGrant.object_type"
-                            @update:model-value="resetObject"
-                            :options="[
-                              { value: 'network', label: 'Network' },
-                              { value: 'network_group', label: 'Network Group' },
-                              { value: 'all', label: 'All Networks' },
-                            ]"
-                            placeholder="Select type..."
-                          />
-                        </div>
-
-                        <div v-if="newGrant.object_type !== 'all'">
-                          <label class="block text-sm font-medium text-text mb-1">
-                            {{ newGrant.object_type === 'network' ? 'Network' : 'Network Group' }}
-                          </label>
-                          <AppListbox
-                            v-model="newGrant.object_id"
-                            :options="(newGrant.object_type === 'network' ? networks : networkGroups).map(i => ({ value: i.id, label: i.network_name || i.group_name }))"
-                            placeholder="Select..."
-                          />
-                        </div>
-                      </div>
-
-                      <!-- Access Details -->
-                      <div class="grid grid-cols-2 gap-4">
-                        <div>
-                          <label class="block text-sm font-medium text-text mb-1">
-                            Access Type
-                          </label>
-                          <AppListbox
-                            v-model="newGrant.access_type"
-                            :options="[
-                              { value: 'full', label: 'Full Access' },
-                              { value: 'restricted', label: 'Restricted' },
-                              { value: 'deny', label: 'Deny' },
-                            ]"
-                            placeholder="Select access..."
-                          />
-                        </div>
-
-                        <div>
-                          <label class="block text-sm font-medium text-text mb-1">
-                            Priority
-                          </label>
-                          <NumberInput
-                            v-model="newGrant.priority"
-                            :min="1"
-                            :max="1000"
-                            size="md"
-                          />
-                        </div>
-                      </div>
-
-                      <!-- Expiration -->
+                  <div class="acm-form">
+                    <!-- Subject Selection -->
+                    <div class="sgrid2">
                       <div>
-                        <label class="block text-sm font-medium text-text mb-1">
-                          Expires At (optional)
-                        </label>
-                        <input
-                          v-model="newGrant.expires_at"
-                          type="datetime-local"
-                          class="w-full rounded-[10px] border border-[var(--line-2)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-text focus:outline-none focus:border-[var(--teal)] focus:ring-2 focus:ring-[rgba(0,205,171,0.16)]"
+                        <label class="fl">Subject Type</label>
+                        <AppListbox
+                          v-model="newGrant.subject_type"
+                          @update:model-value="resetSubject"
+                          :options="[
+                            { value: 'user', label: 'User' },
+                            { value: 'group', label: 'User Group' },
+                            { value: 'all', label: 'All Users' },
+                          ]"
+                          placeholder="Select type..."
+                        />
+                      </div>
+
+                      <div v-if="newGrant.subject_type !== 'all'">
+                        <label class="fl">{{ newGrant.subject_type === 'user' ? 'User' : 'Group' }}</label>
+                        <AppListbox
+                          v-model="newGrant.subject_id"
+                          :options="(newGrant.subject_type === 'user' ? users : userGroups).map(i => ({ value: i.id, label: i.email || i.group_name }))"
+                          placeholder="Select..."
                         />
                       </div>
                     </div>
+
+                    <!-- Object Selection -->
+                    <div class="sgrid2">
+                      <div>
+                        <label class="fl">Object Type</label>
+                        <AppListbox
+                          v-model="newGrant.object_type"
+                          @update:model-value="resetObject"
+                          :options="[
+                            { value: 'network', label: 'Network' },
+                            { value: 'network_group', label: 'Network Group' },
+                            { value: 'all', label: 'All Networks' },
+                          ]"
+                          placeholder="Select type..."
+                        />
+                      </div>
+
+                      <div v-if="newGrant.object_type !== 'all'">
+                        <label class="fl">{{ newGrant.object_type === 'network' ? 'Network' : 'Network Group' }}</label>
+                        <AppListbox
+                          v-model="newGrant.object_id"
+                          :options="(newGrant.object_type === 'network' ? networks : networkGroups).map(i => ({ value: i.id, label: i.network_name || i.group_name }))"
+                          placeholder="Select..."
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Access Details -->
+                    <div class="sgrid2">
+                      <div>
+                        <label class="fl">Access Type</label>
+                        <AppListbox
+                          v-model="newGrant.access_type"
+                          :options="[
+                            { value: 'full', label: 'Full Access' },
+                            { value: 'restricted', label: 'Restricted' },
+                            { value: 'deny', label: 'Deny' },
+                          ]"
+                          placeholder="Select access..."
+                        />
+                      </div>
+
+                      <div>
+                        <label class="fl">Priority</label>
+                        <NumberInput
+                          v-model="newGrant.priority"
+                          :min="1"
+                          :max="1000"
+                          size="md"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Expiration -->
+                    <div>
+                      <label class="fl">Expires At <span class="opt">(optional)</span></label>
+                      <input
+                        v-model="newGrant.expires_at"
+                        type="datetime-local"
+                        class="inp"
+                      />
+                    </div>
                   </div>
-                </div>
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                  <button
-                    @click="grantAccess"
-                    :disabled="!canGrant"
-                    type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-success-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Grant Access
-                  </button>
-                  <button
-                    @click="showGrantModal = false"
-                    type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
-                  >
-                    Cancel
-                  </button>
+
+                  <div class="acm-actions">
+                    <button
+                      @click="showGrantModal = false"
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      @click="grantAccess"
+                      :disabled="!canGrant"
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                    >
+                      Grant Access
+                    </button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -493,3 +480,22 @@ onMounted(() => {
   loadNetworkGroups()
 })
 </script>
+
+<style scoped>
+/* Panel surface — console token styling (no overflow:hidden on the panel so the
+   AppListbox dropdowns can escape the box). */
+.acm-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .65);
+  max-height: 88vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.acm-panel::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.acm-body { padding: 24px; }
+.acm-title { font-size: 17px; margin-bottom: 18px; }
+.acm-form { display: flex; flex-direction: column; gap: 16px; }
+.acm-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; }
+</style>

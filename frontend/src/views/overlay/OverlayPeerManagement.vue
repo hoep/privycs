@@ -233,7 +233,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -247,49 +247,50 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel
+                class="set-scope relative w-full sm:max-w-lg text-left transition-all sm:my-8 p-6"
+                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
+              >
                 <div v-if="selectedPeer">
-                  <div class="sm:flex sm:items-start">
-                    <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                      <GlobeAltIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+                  <div class="flex items-start gap-4">
+                    <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full" style="background:rgba(0,205,171,.12);color:var(--teal)">
+                      <GlobeAltIcon class="h-6 w-6" />
                     </div>
-                    <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
-                      <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                    <div class="w-full">
+                      <div class="kick" style="margin-bottom:6px">[ OVERLAY PEER ]</div>
+                      <DialogTitle as="h3" class="text-[16px] font-bold text-text">
                         Peer #{{ selectedPeer.peer_id }} Details
                       </DialogTitle>
                       <div class="mt-4 space-y-3">
                         <div>
-                          <dt class="text-sm font-medium text-text-secondary">Country</dt>
-                          <dd class="mt-1 text-sm text-text">{{ selectedPeer.country_code || 'N/A' }}</dd>
+                          <dt class="fl">Country</dt>
+                          <dd class="txt">{{ selectedPeer.country_code || 'N/A' }}</dd>
                         </div>
                         <div>
-                          <dt class="text-sm font-medium text-text-secondary">Endpoint</dt>
-                          <dd class="mt-1 text-sm text-text">
-                            <code class="text-xs bg-surface-tertiary px-2 py-1 rounded">{{ selectedPeer.endpoint }}</code>
-                          </dd>
+                          <dt class="fl">Endpoint</dt>
+                          <dd class="fh">{{ selectedPeer.endpoint }}</dd>
                         </div>
                         <div>
-                          <dt class="text-sm font-medium text-text-secondary">Namespace</dt>
-                          <dd class="mt-1 text-sm text-text">
-                            <code class="text-xs bg-surface-tertiary px-2 py-1 rounded">{{ selectedPeer.namespace }}</code>
-                          </dd>
+                          <dt class="fl">Namespace</dt>
+                          <dd class="fh">{{ selectedPeer.namespace }}</dd>
                         </div>
                         <div>
-                          <dt class="text-sm font-medium text-text-secondary">Interface ID</dt>
-                          <dd class="mt-1 text-sm text-text">{{ selectedPeer.interface_id }}</dd>
+                          <dt class="fl">Interface ID</dt>
+                          <dd class="txt">{{ selectedPeer.interface_id }}</dd>
                         </div>
                         <div>
-                          <dt class="text-sm font-medium text-text-secondary">Status</dt>
-                          <dd class="mt-1 text-sm text-text">{{ selectedPeer.status }}</dd>
+                          <dt class="fl">Status</dt>
+                          <dd class="txt">{{ selectedPeer.status }}</dd>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+                <div class="btnbar" style="margin-top:22px">
+                  <span class="sp"></span>
                   <button
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
+                    class="btn btn-ghost btn-sm"
                     @click="detailsModalOpen = false"
                   >
                     Close

@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-surface-secondary/75 transition-opacity" />
+        <div class="acm-backdrop fixed inset-0 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 w-screen overflow-y-auto overflow-x-visible">
@@ -24,37 +24,35 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-visible rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-6xl sm:p-6 border border-border">
-              <div>
-                <div class="flex items-center justify-between mb-6">
-                  <div class="flex items-center space-x-4">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-full bg-info-100 dark:bg-info-900/20">
-                      <Cog6ToothIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                        Agent Configuration
-                      </DialogTitle>
-                      <p class="text-sm text-text-secondary">
-                        {{ agentId }} - Manage agent modules and configuration
-                      </p>
-                    </div>
+            <DialogPanel class="set-scope acm-panel relative transform overflow-visible text-left transition-all sm:my-8 sm:w-full sm:max-w-6xl">
+              <div class="acm-body">
+                <div class="acm-head">
+                  <div class="acm-head-icon">
+                    <Cog6ToothIcon class="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <DialogTitle as="h3" class="acm-title">
+                      Agent Configuration
+                    </DialogTitle>
+                    <p class="txt">
+                      {{ agentId }} - Manage agent modules and configuration
+                    </p>
                   </div>
                 </div>
 
                 <!-- Drift Detection Alert -->
                 <div
                   v-if="driftItems.length > 0"
-                  class="mb-4 p-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-200 dark:border-primary-800"
+                  class="acm-drift-alert"
                 >
                   <div class="flex items-center space-x-2">
-                    <ExclamationTriangleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                    <span class="text-sm font-medium text-primary-800 dark:text-primary-200">
+                    <ExclamationTriangleIcon class="h-5 w-5 acm-warn-fg" />
+                    <span class="ttl acm-warn-fg">
                       {{ driftItems.length }} configuration drift(s) detected
                     </span>
                     <button
                       @click="activeTab = 'drift'"
-                      class="ml-auto text-sm text-primary-600 dark:text-primary-400 hover:text-warning-700 dark:hover:text-warning-300 font-medium"
+                      class="ml-auto acm-link-warn"
                     >
                       View Details
                     </button>
@@ -62,24 +60,19 @@
                 </div>
 
                 <!-- Tab Navigation -->
-                <div class="border-b border-border">
+                <div class="acm-tabbar">
                   <nav class="-mb-px flex space-x-8">
                     <button
                       v-for="tab in tabs"
                       :key="tab.id"
                       @click="activeTab = tab.id"
-                      :class="[
-                        activeTab === tab.id
-                          ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                          : 'border-transparent text-text-secondary hover:border-border hover:text-text',
-                        'flex items-center space-x-2 border-b-2 py-4 px-1 text-sm font-medium transition-colors'
-                      ]"
+                      :class="['acm-tab', { on: activeTab === tab.id }]"
                     >
                       <component :is="tab.icon" class="h-5 w-5" />
                       <span>{{ tab.name }}</span>
                       <span
                         v-if="tab.id === 'drift' && driftItems.length > 0"
-                        class="ml-2 rounded-full bg-warning-100 dark:bg-warning-900/40 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400"
+                        class="acm-tab-badge"
                       >
                         {{ driftItems.length }}
                       </span>
@@ -92,81 +85,79 @@
                   <!-- Public Endpoints Tab -->
                   <div v-show="activeTab === 'endpoints'" class="space-y-6">
                     <!-- Public Endpoint Configuration -->
-                    <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-xl shadow-sm overflow-hidden">
+                    <div class="scard">
                       <!-- Header -->
-                      <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50 dark:bg-surface-tertiary/50">
-                        <div class="flex items-center space-x-3">
-                          <div class="p-2 bg-primary-600 rounded-lg">
-                            <GlobeAltIcon class="h-5 w-5 text-white" />
-                          </div>
-                          <div>
-                            <h4 class="text-base font-semibold text-text">Public Endpoint Configuration</h4>
-                            <p class="text-xs text-text-secondary">
-                              Configure public IPv4, IPv6 or FQDN for WireGuard peer endpoint generation
-                            </p>
+                      <div class="scard-h">
+                        <div class="ci">
+                          <GlobeAltIcon />
+                        </div>
+                        <div>
+                          <b>Public Endpoint Configuration</b>
+                          <div class="sub">
+                            Configure public IPv4, IPv6 or FQDN for WireGuard peer endpoint generation
                           </div>
                         </div>
                       </div>
 
                       <!-- Content -->
-                      <div class="px-6 py-5 space-y-5">
-                        <div class="grid grid-cols-2 gap-4">
+                      <div class="scard-b space-y-5">
+                        <div class="sgrid2">
                           <!-- Public IPv4 -->
                           <div>
-                            <label class="block text-sm font-medium text-text mb-1">
+                            <label class="fl">
                               Public IPv4 Address
                             </label>
                             <input
                               v-model="publicEndpoints.ipv4"
                               type="text"
                               placeholder="203.0.113.42"
-                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              class="inp mono"
                             />
                           </div>
 
                           <!-- Public IPv6 -->
                           <div>
-                            <label class="block text-sm font-medium text-text mb-1">
+                            <label class="fl">
                               Public IPv6 Address
                             </label>
                             <input
                               v-model="publicEndpoints.ipv6"
                               type="text"
                               placeholder="2001:db8::1"
-                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              class="inp mono"
                             />
                           </div>
 
                           <!-- Public FQDN -->
                           <div>
-                            <label class="block text-sm font-medium text-text mb-1">
+                            <label class="fl">
                               Public FQDN (Domain Name)
                             </label>
                             <input
                               v-model="publicEndpoints.fqdn"
                               type="text"
                               placeholder="vpn.example.com"
-                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              class="inp mono"
                             />
                           </div>
 
                           <!-- Endpoint Preference -->
                           <div>
-                            <label class="block text-sm font-medium text-text mb-1">
+                            <label class="fl">
                               Preferred Endpoint
                             </label>
-                            <ThemedSelect
+                            <AppListbox
                               v-model="publicEndpoints.preference"
                               :options="endpointPreferenceOptions"
                             />
                           </div>
                         </div>
 
-                        <div class="mt-3 flex items-start bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3">
-                          <svg class="w-4 h-4 text-info-500 dark:text-info-400 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                        <div class="acm-info">
+                          <svg class="w-4 h-4 acm-info-icon mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                             <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
                           </svg>
-                          <p class="text-xs text-text-secondary">
+                          <p class="txt-xs">
                             These values are used as WireGuard peer endpoints when generating client configurations. The agent will auto-detect public IPs on startup.
                           </p>
                         </div>
@@ -177,28 +168,26 @@
                   <!-- System Configuration Tab -->
                   <div v-show="activeTab === 'system'" class="space-y-6">
                     <!-- Performance Profile Selector - Modern Cards -->
-                    <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-xl shadow-sm overflow-hidden">
+                    <div class="scard">
                       <!-- Header -->
-                      <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50 dark:bg-surface-tertiary/50">
-                        <div class="flex items-center space-x-3">
-                          <div class="p-2 bg-primary-600 rounded-lg">
-                            <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                            </svg>
-                          </div>
-                          <div>
-                            <h4 class="text-base font-semibold text-text">
-                              Performance Profile Templates
-                            </h4>
-                            <p class="text-xs text-text-secondary">
-                              Optimized sysctl parameters for different scales
-                            </p>
+                      <div class="scard-h">
+                        <div class="ci">
+                          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                          </svg>
+                        </div>
+                        <div>
+                          <b>
+                            Performance Profile Templates
+                          </b>
+                          <div class="sub">
+                            Optimized sysctl parameters for different scales
                           </div>
                         </div>
                       </div>
 
                       <!-- Content -->
-                      <div class="px-6 py-5 space-y-5">
+                      <div class="scard-b space-y-5">
                         <!-- Profile Cards Selection -->
                         <div class="grid grid-cols-3 gap-3">
                           <!-- Small Scale Card -->
@@ -209,29 +198,24 @@
                               @mouseleave="hideTooltip('small')"
                               @click="selectedProfile = 'small_scale'; updateProfileRecommendation()"
                               type="button"
-                              :class="[
-                                'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
-                                selectedProfile === 'small_scale'
-                                  ? 'border-primary-500 bg-info-50 dark:bg-info-900/40 shadow-md'
-                                  : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
-                              ]"
+                              :class="['acm-profile-card', { on: selectedProfile === 'small_scale' }]"
                             >
                               <div class="flex flex-col space-y-2">
                                 <div class="flex items-center justify-between">
-                                  <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">
+                                  <span class="acm-profile-label">
                                     Small
                                   </span>
-                                  <div v-if="selectedProfile === 'small_scale'" class="w-5 h-5 rounded-full bg-info-500 flex items-center justify-center">
-                                    <CheckCircleIcon class="w-4 h-4 text-white" />
+                                  <div v-if="selectedProfile === 'small_scale'" class="acm-profile-check">
+                                    <CheckCircleIcon class="w-4 h-4" />
                                   </div>
                                 </div>
-                                <div class="text-2xl font-bold text-text">
+                                <div class="acm-profile-num">
                                   &lt;100
                                 </div>
-                                <div class="text-xs text-text-secondary">
+                                <div class="txt-xs">
                                   Users
                                 </div>
-                                <div class="flex items-center text-xs text-text-secondary mt-2">
+                                <div class="flex items-center txt-xs mt-2">
                                   <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                   </svg>
@@ -246,28 +230,28 @@
                                 :style="tooltipPosition.small"
                                 class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                               >
-                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
-                                  <div class="font-semibold mb-2 text-info-400">Small Scale Parameters (50+)</div>
-                                  <div class="space-y-1 text-text-secondary">
-                                    <div class="font-medium text-xs text-info-300 mt-2">Network:</div>
+                                <div class="acm-tip text-xs p-3 w-72 max-h-96 overflow-hidden">
+                                  <div class="font-semibold mb-2 acm-tip-accent">Small Scale Parameters (50+)</div>
+                                  <div class="space-y-1 acm-tip-body">
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">Network:</div>
                                     <div>• rmem_max: 32MB, wmem_max: 32MB</div>
                                     <div>• backlog: 4096, BBR congestion</div>
                                     <div>• conntrack: 64K entries</div>
-                                    <div class="font-medium text-xs text-info-300 mt-2">Memory:</div>
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">Memory:</div>
                                     <div>• swappiness: 10, min_free: 64MB</div>
                                     <div>• dirty_ratio: 20%, overcommit: 0</div>
-                                    <div class="font-medium text-xs text-info-300 mt-2">Files:</div>
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">Files:</div>
                                     <div>• file-max: 200K handles</div>
                                     <div>• inotify watches: 8K</div>
-                                    <div class="font-medium text-xs text-info-300 mt-2">Security:</div>
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">Security:</div>
                                     <div>• syncookies, dmesg_restrict</div>
                                     <div>• kptr_restrict, rp_filter</div>
                                   </div>
-                                  <div class="mt-2 pt-2 border-t border-border text-center text-text-tertiary">
+                                  <div class="mt-2 pt-2 acm-tip-foot text-center">
                                     Memory-friendly settings
                                   </div>
                                 </div>
-                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                                <div class="acm-tip-arrow absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
                             </Teleport>
                           </div>
@@ -280,29 +264,24 @@
                               @mouseleave="hideTooltip('medium')"
                               @click="selectedProfile = 'medium_scale'; updateProfileRecommendation()"
                               type="button"
-                              :class="[
-                                'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
-                                selectedProfile === 'medium_scale'
-                                  ? 'border-secondary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
-                                  : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
-                              ]"
+                              :class="['acm-profile-card', { on: selectedProfile === 'medium_scale' }]"
                             >
                               <div class="flex flex-col space-y-2">
                                 <div class="flex items-center justify-between">
-                                  <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">
+                                  <span class="acm-profile-label">
                                     Medium
                                   </span>
-                                  <div v-if="selectedProfile === 'medium_scale'" class="w-5 h-5 rounded-full bg-secondary-500 flex items-center justify-center">
-                                    <CheckCircleIcon class="w-4 h-4 text-white" />
+                                  <div v-if="selectedProfile === 'medium_scale'" class="acm-profile-check">
+                                    <CheckCircleIcon class="w-4 h-4" />
                                   </div>
                                 </div>
-                                <div class="text-2xl font-bold text-text">
+                                <div class="acm-profile-num">
                                   100-500
                                 </div>
-                                <div class="text-xs text-text-secondary">
+                                <div class="txt-xs">
                                   Users
                                 </div>
-                                <div class="flex items-center text-xs text-text-secondary mt-2">
+                                <div class="flex items-center txt-xs mt-2">
                                   <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                   </svg>
@@ -317,28 +296,28 @@
                                 :style="tooltipPosition.medium"
                                 class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                               >
-                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
-                                  <div class="font-semibold mb-2 text-secondary-400">Medium Scale Parameters (50+)</div>
-                                  <div class="space-y-1 text-text-secondary">
-                                    <div class="font-medium text-xs text-secondary-300 mt-2">Network:</div>
+                                <div class="acm-tip text-xs p-3 w-72 max-h-96 overflow-hidden">
+                                  <div class="font-semibold mb-2 acm-tip-accent">Medium Scale Parameters (50+)</div>
+                                  <div class="space-y-1 acm-tip-body">
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">Network:</div>
                                     <div>• rmem_max: 64MB, wmem_max: 64MB</div>
                                     <div>• backlog: 8192, BBR congestion</div>
                                     <div>• conntrack: 128K entries</div>
-                                    <div class="font-medium text-xs text-secondary-300 mt-2">Memory:</div>
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">Memory:</div>
                                     <div>• swappiness: 5, min_free: 128MB</div>
                                     <div>• dirty_ratio: 15%, overcommit: 1</div>
-                                    <div class="font-medium text-xs text-secondary-300 mt-2">Files:</div>
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">Files:</div>
                                     <div>• file-max: 1M handles</div>
                                     <div>• inotify watches: 32K</div>
-                                    <div class="font-medium text-xs text-secondary-300 mt-2">TCP:</div>
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">TCP:</div>
                                     <div>• fin_timeout: 15s (faster)</div>
                                     <div>• keepalive: 1h, synack: 3</div>
                                   </div>
-                                  <div class="mt-2 pt-2 border-t border-border text-center text-text-tertiary">
+                                  <div class="mt-2 pt-2 acm-tip-foot text-center">
                                     Balanced performance
                                   </div>
                                 </div>
-                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                                <div class="acm-tip-arrow absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
                             </Teleport>
                           </div>
@@ -351,29 +330,24 @@
                               @mouseleave="hideTooltip('large')"
                               @click="selectedProfile = 'large_scale'; updateProfileRecommendation()"
                               type="button"
-                              :class="[
-                                'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
-                                selectedProfile === 'large_scale'
-                                  ? 'border-secondary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
-                                  : 'border-border hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] bg-surface/50'
-                              ]"
+                              :class="['acm-profile-card', { on: selectedProfile === 'large_scale' }]"
                             >
                               <div class="flex flex-col space-y-2">
                                 <div class="flex items-center justify-between">
-                                  <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">
+                                  <span class="acm-profile-label">
                                     Large
                                   </span>
-                                  <div v-if="selectedProfile === 'large_scale'" class="w-5 h-5 rounded-full bg-secondary-500 flex items-center justify-center">
-                                    <CheckCircleIcon class="w-4 h-4 text-white" />
+                                  <div v-if="selectedProfile === 'large_scale'" class="acm-profile-check">
+                                    <CheckCircleIcon class="w-4 h-4" />
                                   </div>
                                 </div>
-                                <div class="text-2xl font-bold text-text">
+                                <div class="acm-profile-num">
                                   500+
                                 </div>
-                                <div class="text-xs text-text-secondary">
+                                <div class="txt-xs">
                                   Users
                                 </div>
-                                <div class="flex items-center text-xs text-text-secondary mt-2">
+                                <div class="flex items-center txt-xs mt-2">
                                   <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                   </svg>
@@ -388,46 +362,46 @@
                                 :style="tooltipPosition.large"
                                 class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                               >
-                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
-                                  <div class="font-semibold mb-2 text-secondary-400">Large Scale Parameters (50+)</div>
-                                  <div class="space-y-1 text-text-secondary">
-                                    <div class="font-medium text-xs text-secondary-300 mt-2">Network:</div>
+                                <div class="acm-tip text-xs p-3 w-72 max-h-96 overflow-hidden">
+                                  <div class="font-semibold mb-2 acm-tip-accent">Large Scale Parameters (50+)</div>
+                                  <div class="space-y-1 acm-tip-body">
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">Network:</div>
                                     <div>• rmem_max: 128MB, wmem_max: 128MB</div>
                                     <div>• backlog: 16384, BBR congestion</div>
                                     <div>• conntrack: 256K entries</div>
-                                    <div class="font-medium text-xs text-secondary-300 mt-2">Memory:</div>
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">Memory:</div>
                                     <div>• swappiness: 1 (minimal)</div>
                                     <div>• min_free: 256MB</div>
                                     <div>• dirty_ratio: 10%, overcommit: 1</div>
-                                    <div class="font-medium text-xs text-secondary-300 mt-2">Files:</div>
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">Files:</div>
                                     <div>• file-max: 2M handles</div>
                                     <div>• inotify watches: 128K</div>
-                                    <div class="font-medium text-xs text-secondary-300 mt-2">TCP:</div>
+                                    <div class="font-medium text-xs acm-tip-accent mt-2">TCP:</div>
                                     <div>• fin_timeout: 10s (fastest)</div>
                                     <div>• keepalive: 30min, synack: 2</div>
                                   </div>
-                                  <div class="mt-2 pt-2 border-t border-border text-center text-text-tertiary">
+                                  <div class="mt-2 pt-2 acm-tip-foot text-center">
                                     Maximum throughput
                                   </div>
                                 </div>
-                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                                <div class="acm-tip-arrow absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
                             </Teleport>
                           </div>
                         </div>
 
                         <!-- Expected Users Input with Stepper -->
-                        <div class="bg-surface/50 rounded-lg p-4 border border-border">
-                          <label class="block text-sm font-medium text-text mb-2">
+                        <div class="acm-stepper-box">
+                          <label class="fl">
                             Expected User Count
                           </label>
                           <div class="flex items-center space-x-3">
                             <button
                               @click="expectedUserCount = Math.max(1, expectedUserCount - 10)"
                               type="button"
-                              class="p-2 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
+                              class="acm-step-btn"
                             >
-                              <svg class="w-5 h-5 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
                               </svg>
                             </button>
@@ -440,14 +414,14 @@
                             <button
                               @click="expectedUserCount += 10"
                               type="button"
-                              class="p-2 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
+                              class="acm-step-btn"
                             >
-                              <svg class="w-5 h-5 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                               </svg>
                             </button>
                           </div>
-                          <p v-if="profileRecommendation" class="mt-2 text-xs text-center" :class="profileRecommendation.startsWith('⚠️') ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'">
+                          <p v-if="profileRecommendation" class="mt-2 txt-xs text-center acm-reco">
                             {{ profileRecommendation }}
                           </p>
                         </div>
@@ -456,13 +430,13 @@
                         <button
                           @click="loadProfileTemplate"
                           type="button"
-                          class="w-full inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-info-600 to-secondary-600 hover:from-info-700 hover:to-secondary-700 rounded-lg shadow-md hover:shadow-lg transition-all duration-200"
+                          class="btn btn-primary w-full justify-center"
                         >
                           <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                           </svg>
                           Load Profile Template
-                          <span class="px-2 py-0.5 text-xs font-medium bg-white/20 rounded-full">
+                          <span class="acm-pill">
                             50+ params
                           </span>
                         </button>
@@ -472,9 +446,9 @@
                     <!-- sysctl Settings -->
                     <div>
                       <div class="flex items-center justify-between mb-3">
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl acm-section-label">
                           sysctl Settings
-                          <span class="text-xs font-normal text-text-secondary ml-2">
+                          <span class="txt-xs acm-count">
                             ({{ systemConfigData.sysctl.length }} parameters)
                           </span>
                         </label>
@@ -483,14 +457,14 @@
                             v-if="systemConfigData.sysctl.length > 0"
                             @click="clearSysctlParams"
                             type="button"
-                            class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                            class="btn btn-ghost btn-sm acm-row-clear"
                           >
                             Clear All
                           </button>
                           <button
                             @click="addSysctlParam"
                             type="button"
-                            class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
+                            class="btn btn-ghost btn-sm acm-row-add"
                           >
                             <span class="mr-1">+</span> Add Parameter
                           </button>
@@ -506,23 +480,23 @@
                             v-model="param.key"
                             type="text"
                             placeholder="net.ipv4.ip_forward"
-                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            class="inp mono flex-1"
                           />
                           <input
                             v-model="param.value"
                             type="text"
                             placeholder="1"
-                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            class="inp mono flex-1"
                           />
                           <button
                             @click="removeSysctlParam(index)"
                             type="button"
-                            class="p-2 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                            class="acm-row-del"
                           >
                             <XMarkIcon class="h-5 w-5" />
                           </button>
                         </div>
-                        <p v-if="systemConfigData.sysctl.length === 0" class="text-sm text-text-secondary italic">
+                        <p v-if="systemConfigData.sysctl.length === 0" class="txt acm-empty">
                           No sysctl parameters configured
                         </p>
                       </div>
@@ -531,13 +505,13 @@
                     <!-- Packages -->
                     <div>
                       <div class="flex items-center justify-between mb-3">
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl acm-section-label">
                           System Packages
                         </label>
                         <button
                           @click="addPackage"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
+                          class="btn btn-ghost btn-sm acm-row-add"
                         >
                           <span class="mr-1">+</span> Add Package
                         </button>
@@ -552,23 +526,22 @@
                             v-model="pkg.name"
                             type="text"
                             placeholder="wireguard-tools"
-                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            class="inp mono flex-1"
                           />
-                          <ThemedSelect
+                          <AppListbox
                             v-model="pkg.state"
                             :options="packageStateOptions"
-                            class="w-28"
-                            size="sm"
+                            button-class="w-28"
                           />
                           <button
                             @click="removePackage(index)"
                             type="button"
-                            class="p-2 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                            class="acm-row-del"
                           >
                             <XMarkIcon class="h-5 w-5" />
                           </button>
                         </div>
-                        <p v-if="systemConfigData.packages.length === 0" class="text-sm text-text-secondary italic">
+                        <p v-if="systemConfigData.packages.length === 0" class="txt acm-empty">
                           No packages configured
                         </p>
                       </div>
@@ -577,13 +550,13 @@
                     <!-- Kernel Modules -->
                     <div>
                       <div class="flex items-center justify-between mb-3">
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl acm-section-label">
                           Kernel Modules
                         </label>
                         <button
                           @click="addKernelModule"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
+                          class="btn btn-ghost btn-sm acm-row-add"
                         >
                           <span class="mr-1">+</span> Add Module
                         </button>
@@ -598,23 +571,22 @@
                             v-model="module.name"
                             type="text"
                             placeholder="wireguard"
-                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            class="inp mono flex-1"
                           />
-                          <ThemedSelect
+                          <AppListbox
                             v-model="module.state"
                             :options="moduleStateOptions"
-                            class="w-28"
-                            size="sm"
+                            button-class="w-28"
                           />
                           <button
                             @click="removeKernelModule(index)"
                             type="button"
-                            class="p-2 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                            class="acm-row-del"
                           >
                             <XMarkIcon class="h-5 w-5" />
                           </button>
                         </div>
-                        <p v-if="systemConfigData.kernel_modules.length === 0" class="text-sm text-text-secondary italic">
+                        <p v-if="systemConfigData.kernel_modules.length === 0" class="txt acm-empty">
                           No kernel modules configured
                         </p>
                       </div>
@@ -626,13 +598,13 @@
                     <!-- WireGuard Interfaces -->
                     <div>
                       <div class="flex items-center justify-between mb-3">
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl acm-section-label">
                           WireGuard Interfaces
                         </label>
                         <button
                           @click="addWireGuardInterface"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
+                          class="btn btn-ghost btn-sm acm-row-add"
                         >
                           <span class="mr-1">+</span> Add Interface
                         </button>
@@ -641,30 +613,30 @@
                         <div
                           v-for="(iface, index) in vpnConfigData.wireguard.interfaces"
                           :key="index"
-                          class="p-4 bg-background border border-border rounded-lg"
+                          class="acm-subcard"
                         >
                           <div class="flex items-center justify-between mb-3">
-                            <span class="text-sm font-medium text-text">Interface {{ index + 1 }}</span>
+                            <span class="ttl">Interface {{ index + 1 }}</span>
                             <button
                               @click="removeWireGuardInterface(index)"
                               type="button"
-                              class="p-1 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                              class="acm-row-del"
                             >
                               <XMarkIcon class="h-4 w-4" />
                             </button>
                           </div>
-                          <div class="grid grid-cols-2 gap-3">
+                          <div class="sgrid2">
                             <div>
-                              <label class="block text-xs font-medium text-text-secondary mb-1">Interface Name</label>
+                              <label class="fl">Interface Name</label>
                               <input
                                 v-model="iface.name"
                                 type="text"
                                 placeholder="wg0"
-                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                                class="inp mono"
                               />
                             </div>
                             <div>
-                              <label class="block text-xs font-medium text-text-secondary mb-1">Listen Port</label>
+                              <label class="fl">Listen Port</label>
                               <NumberInput
                                 v-model="iface.listen_port"
                                 placeholder="51820"
@@ -674,26 +646,26 @@
                               />
                             </div>
                             <div>
-                              <label class="block text-xs font-medium text-text-secondary mb-1">Private Key</label>
+                              <label class="fl">Private Key</label>
                               <input
                                 v-model="iface.private_key"
                                 type="text"
                                 placeholder="Generated key..."
-                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                                class="inp mono"
                               />
                             </div>
                             <div>
-                              <label class="block text-xs font-medium text-text-secondary mb-1">Address</label>
+                              <label class="fl">Address</label>
                               <input
                                 v-model="iface.address"
                                 type="text"
                                 placeholder="10.8.0.1/24"
-                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                                class="inp mono"
                               />
                             </div>
                           </div>
                         </div>
-                        <p v-if="vpnConfigData.wireguard.interfaces.length === 0" class="text-sm text-text-secondary italic">
+                        <p v-if="vpnConfigData.wireguard.interfaces.length === 0" class="txt acm-empty">
                           No WireGuard interfaces configured
                         </p>
                       </div>
@@ -702,13 +674,13 @@
                     <!-- OpenVPN Instances -->
                     <div>
                       <div class="flex items-center justify-between mb-3">
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl acm-section-label">
                           OpenVPN Instances
                         </label>
                         <button
                           @click="addOpenVPNInstance"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
+                          class="btn btn-ghost btn-sm acm-row-add"
                         >
                           <span class="mr-1">+</span> Add Instance
                         </button>
@@ -717,38 +689,37 @@
                         <div
                           v-for="(instance, index) in vpnConfigData.openvpn.instances"
                           :key="index"
-                          class="p-4 bg-background border border-border rounded-lg"
+                          class="acm-subcard"
                         >
                           <div class="flex items-center justify-between mb-3">
-                            <span class="text-sm font-medium text-text">Instance {{ index + 1 }}</span>
+                            <span class="ttl">Instance {{ index + 1 }}</span>
                             <button
                               @click="removeOpenVPNInstance(index)"
                               type="button"
-                              class="p-1 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                              class="acm-row-del"
                             >
                               <XMarkIcon class="h-4 w-4" />
                             </button>
                           </div>
-                          <div class="grid grid-cols-2 gap-3">
+                          <div class="sgrid2">
                             <div>
-                              <label class="block text-xs font-medium text-text-secondary mb-1">Name</label>
+                              <label class="fl">Name</label>
                               <input
                                 v-model="instance.name"
                                 type="text"
                                 placeholder="server"
-                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                                class="inp mono"
                               />
                             </div>
                             <div>
-                              <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
-                              <ThemedSelect
+                              <label class="fl">Protocol</label>
+                              <AppListbox
                                 v-model="instance.protocol"
                                 :options="protocolOptions"
-                                size="sm"
                               />
                             </div>
                             <div>
-                              <label class="block text-xs font-medium text-text-secondary mb-1">Port</label>
+                              <label class="fl">Port</label>
                               <NumberInput
                                 v-model="instance.port"
                                 placeholder="1194"
@@ -758,17 +729,17 @@
                               />
                             </div>
                             <div>
-                              <label class="block text-xs font-medium text-text-secondary mb-1">Subnet</label>
+                              <label class="fl">Subnet</label>
                               <input
                                 v-model="instance.subnet"
                                 type="text"
                                 placeholder="10.8.1.0/24"
-                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                                class="inp mono"
                               />
                             </div>
                           </div>
                         </div>
-                        <p v-if="vpnConfigData.openvpn.instances.length === 0" class="text-sm text-text-secondary italic">
+                        <p v-if="vpnConfigData.openvpn.instances.length === 0" class="txt acm-empty">
                           No OpenVPN instances configured
                         </p>
                       </div>
@@ -780,13 +751,13 @@
                     <!-- iptables IPv4 Rules -->
                     <div>
                       <div class="flex items-center justify-between mb-3">
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl acm-section-label">
                           iptables IPv4 Rules
                         </label>
                         <button
                           @click="addIPv4Rule"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
+                          class="btn btn-ghost btn-sm acm-row-add"
                         >
                           <span class="mr-1">+</span> Add Rule
                         </button>
@@ -795,37 +766,35 @@
                         <div
                           v-for="(rule, index) in firewallConfigData.iptables.ipv4_rules"
                           :key="index"
-                          class="p-3 bg-background border border-border rounded-lg"
+                          class="acm-subcard"
                         >
                           <div class="flex items-start space-x-2">
                             <div class="flex-1 grid grid-cols-3 gap-2">
-                              <ThemedSelect
+                              <AppListbox
                                 v-model="rule.chain"
                                 :options="chainOptions"
-                                size="sm"
                               />
-                              <ThemedSelect
+                              <AppListbox
                                 v-model="rule.action"
                                 :options="actionOptions"
-                                size="sm"
                               />
                               <input
                                 v-model="rule.rule"
                                 type="text"
                                 placeholder="-p tcp --dport 22 -j ACCEPT"
-                                class="rounded-md border border-border bg-background px-2 py-1 text-xs text-text font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                                class="inp mono"
                               />
                             </div>
                             <button
                               @click="removeIPv4Rule(index)"
                               type="button"
-                              class="p-1 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                              class="acm-row-del"
                             >
                               <XMarkIcon class="h-4 w-4" />
                             </button>
                           </div>
                         </div>
-                        <p v-if="firewallConfigData.iptables.ipv4_rules.length === 0" class="text-sm text-text-secondary italic">
+                        <p v-if="firewallConfigData.iptables.ipv4_rules.length === 0" class="txt acm-empty">
                           No IPv4 firewall rules configured
                         </p>
                       </div>
@@ -838,13 +807,13 @@
                     <!-- Static Routes -->
                     <div>
                       <div class="flex items-center justify-between mb-3">
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl acm-section-label">
                           Static Routes
                         </label>
                         <button
                           @click="addStaticRoute"
                           type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.08)] hover:bg-[rgba(0,205,171,0.12)] rounded-md transition-colors"
+                          class="btn btn-ghost btn-sm acm-row-add"
                         >
                           <span class="mr-1">+</span> Add Route
                         </button>
@@ -859,29 +828,29 @@
                             v-model="route.destination"
                             type="text"
                             placeholder="192.168.1.0/24"
-                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            class="inp mono flex-1"
                           />
                           <input
                             v-model="route.gateway"
                             type="text"
                             placeholder="10.8.0.1"
-                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            class="inp mono flex-1"
                           />
                           <input
                             v-model="route.interface"
                             type="text"
                             placeholder="wg0"
-                            class="w-32 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            class="inp mono w-32"
                           />
                           <button
                             @click="removeStaticRoute(index)"
                             type="button"
-                            class="p-2 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                            class="acm-row-del"
                           >
                             <XMarkIcon class="h-5 w-5" />
                           </button>
                         </div>
-                        <p v-if="routingConfigData.static_routes.length === 0" class="text-sm text-text-secondary italic">
+                        <p v-if="routingConfigData.static_routes.length === 0" class="txt acm-empty">
                           No static routes configured
                         </p>
                       </div>
@@ -889,26 +858,26 @@
 
                     <!-- DNS Configuration -->
                     <div>
-                      <label class="block text-sm font-medium text-text mb-3">
+                      <label class="fl acm-section-label">
                         DNS Configuration
                       </label>
-                      <div class="grid grid-cols-2 gap-3">
+                      <div class="sgrid2">
                         <div>
-                          <label class="block text-xs font-medium text-text-secondary mb-1">Primary DNS</label>
+                          <label class="fl">Primary DNS</label>
                           <input
                             v-model="routingConfigData.dns.primary"
                             type="text"
                             placeholder="8.8.8.8"
-                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            class="inp mono"
                           />
                         </div>
                         <div>
-                          <label class="block text-xs font-medium text-text-secondary mb-1">Secondary DNS</label>
+                          <label class="fl">Secondary DNS</label>
                           <input
                             v-model="routingConfigData.dns.secondary"
                             type="text"
                             placeholder="8.8.4.4"
-                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            class="inp mono"
                           />
                         </div>
                       </div>
@@ -918,9 +887,9 @@
                   <!-- Drift Detection Tab -->
                   <div v-show="activeTab === 'drift'" class="space-y-4">
                     <div v-if="driftItems.length === 0" class="text-center py-12">
-                      <CheckCircleIcon class="mx-auto h-12 w-12 text-success-500" />
-                      <h3 class="mt-4 text-lg font-medium text-text">No Configuration Drift</h3>
-                      <p class="mt-2 text-text-secondary">
+                      <CheckCircleIcon class="mx-auto h-12 w-12 acm-ok-fg" />
+                      <h3 class="mt-4 ttl">No Configuration Drift</h3>
+                      <p class="mt-2 txt">
                         Agent configuration is in sync with desired state
                       </p>
                     </div>
@@ -929,51 +898,51 @@
                       <div
                         v-for="drift in driftItems"
                         :key="drift.id"
-                        class="p-4 bg-background rounded-lg border border-border"
+                        class="acm-subcard"
                       >
                         <div class="flex items-start justify-between">
                           <div class="flex-1">
                             <div class="flex items-center space-x-2 mb-2">
                               <span
                                 :class="[
-                                  'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium',
-                                  drift.drift_type === 'modified' ? 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200' :
-                                  drift.drift_type === 'added' ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200' :
-                                  'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
+                                  'acm-badge',
+                                  drift.drift_type === 'modified' ? 'acm-badge--warn' :
+                                  drift.drift_type === 'added' ? 'acm-badge--ok' :
+                                  'acm-badge--danger'
                                 ]"
                               >
                                 {{ drift.drift_type }}
                               </span>
-                              <span class="text-sm font-medium text-text">{{ drift.resource_type }}</span>
+                              <span class="ttl">{{ drift.resource_type }}</span>
                             </div>
-                            <p class="text-sm text-text-secondary mb-2">{{ drift.resource_path }}</p>
+                            <p class="txt mb-2">{{ drift.resource_path }}</p>
                             <div class="grid grid-cols-2 gap-4 text-xs">
                               <div>
-                                <span class="font-medium text-text">Expected:</span>
-                                <pre class="mt-1 p-2 bg-surface-secondary rounded border border-border overflow-x-auto">{{ JSON.stringify(drift.expected_value, null, 2) }}</pre>
+                                <span class="ttl">Expected:</span>
+                                <pre class="acm-pre">{{ JSON.stringify(drift.expected_value, null, 2) }}</pre>
                               </div>
                               <div>
-                                <span class="font-medium text-text">Actual:</span>
-                                <pre class="mt-1 p-2 bg-surface-secondary rounded border border-border overflow-x-auto">{{ JSON.stringify(drift.actual_value, null, 2) }}</pre>
+                                <span class="ttl">Actual:</span>
+                                <pre class="acm-pre">{{ JSON.stringify(drift.actual_value, null, 2) }}</pre>
                               </div>
                             </div>
                           </div>
                           <div class="ml-4 flex flex-col space-y-2">
                             <button
                               @click="resolveDrift(drift.id, 'reverted')"
-                              class="px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
+                              class="btn btn-ghost btn-sm"
                             >
                               Revert
                             </button>
                             <button
                               @click="resolveDrift(drift.id, 'accepted_update_desired')"
-                              class="px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-success-50 dark:hover:bg-success-900/20 rounded-md transition-colors"
+                              class="btn btn-ghost btn-sm"
                             >
                               Accept
                             </button>
                             <button
                               @click="resolveDrift(drift.id, 'ignored')"
-                              class="px-3 py-1 text-xs font-medium text-text-secondary hover:bg-surface-tertiary rounded-md transition-colors"
+                              class="btn btn-ghost btn-sm"
                             >
                               Ignore
                             </button>
@@ -986,9 +955,9 @@
                   <!-- History Tab -->
                   <div v-show="activeTab === 'history'" class="space-y-3">
                     <div v-if="configHistory.length === 0" class="text-center py-12">
-                      <DocumentTextIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-                      <h3 class="mt-4 text-lg font-medium text-text">No Configuration History</h3>
-                      <p class="mt-2 text-text-secondary">
+                      <DocumentTextIcon class="mx-auto h-12 w-12 acm-muted-icon" />
+                      <h3 class="mt-4 ttl">No Configuration History</h3>
+                      <p class="mt-2 txt">
                         Configuration changes will appear here
                       </p>
                     </div>
@@ -997,30 +966,30 @@
                       <div
                         v-for="entry in configHistory"
                         :key="entry.id"
-                        class="p-4 bg-background rounded-lg border border-border"
+                        class="acm-subcard"
                       >
                         <div class="flex items-center justify-between mb-2">
                           <div class="flex items-center space-x-2">
-                            <span class="text-sm font-medium text-text">{{ entry.module_name }}</span>
-                            <span class="text-xs text-text-secondary">v{{ entry.module_version }}</span>
+                            <span class="ttl">{{ entry.module_name }}</span>
+                            <span class="txt-xs">v{{ entry.module_version }}</span>
                             <span
                               :class="[
-                                'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium',
-                                entry.change_type === 'create' ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200' :
-                                entry.change_type === 'update' ? 'bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200' :
-                                entry.change_type === 'delete' ? 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200' :
-                                'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
+                                'acm-badge',
+                                entry.change_type === 'create' ? 'acm-badge--ok' :
+                                entry.change_type === 'update' ? 'acm-badge--info' :
+                                entry.change_type === 'delete' ? 'acm-badge--danger' :
+                                'acm-badge--warn'
                               ]"
                             >
                               {{ entry.change_type }}
                             </span>
                           </div>
-                          <span class="text-xs text-text-secondary">{{ formatDate(entry.created_at) }}</span>
+                          <span class="txt-xs">{{ formatDate(entry.created_at) }}</span>
                         </div>
-                        <p class="text-sm text-text-secondary mb-2">
+                        <p class="txt mb-2">
                           Changed by: <span class="font-medium">{{ entry.changed_by }}</span>
                         </p>
-                        <p v-if="entry.change_reason" class="text-sm text-text-secondary">
+                        <p v-if="entry.change_reason" class="txt">
                           Reason: {{ entry.change_reason }}
                         </p>
                       </div>
@@ -1030,11 +999,11 @@
               </div>
 
               <!-- Action Buttons -->
-              <div class="mt-6 flex justify-between">
+              <div class="acm-footer">
                 <button
                   v-if="activeTab !== 'drift' && activeTab !== 'history'"
                   @click="validateConfig"
-                  class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text bg-background hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
+                  class="btn btn-ghost btn-sm"
                 >
                   <CheckCircleIcon class="h-5 w-5 mr-2" />
                   Validate
@@ -1044,7 +1013,7 @@
                   <button
                     type="button"
                     @click="closeModal"
-                    class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text bg-background hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-border transition-colors"
+                    class="btn btn-ghost btn-sm"
                   >
                     Cancel
                   </button>
@@ -1053,7 +1022,7 @@
                     type="button"
                     @click="saveConfiguration"
                     :disabled="isSaving"
-                    class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    class="btn btn-primary btn-sm"
                   >
                     <ArrowUpTrayIcon class="h-5 w-5 mr-2" />
                     {{ isSaving ? 'Saving...' : 'Save Configuration' }}
@@ -1088,13 +1057,13 @@ import { apiRequest } from '@/config/api.js'
 import { SYSCTL_PROFILES, getRecommendedProfile, profileToSysctlArray } from '@/config/sysctlProfiles.js'
 import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
-import ThemedSelect from '../ui/ThemedSelect.vue'
+import AppListbox from '../ui/AppListbox.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
 const { showToast } = useToast()
 const { showConfirm, showAlert } = useDialog()
 
-// Options for ThemedSelect components
+// Options for AppListbox components
 const endpointPreferenceOptions = [
   { value: 'auto', label: 'Auto (Prefer FQDN to IPv4 to IPv6)' },
   { value: 'fqdn', label: 'FQDN Only' },
@@ -1586,3 +1555,283 @@ onMounted(() => {
   }
 })
 </script>
+
+<style scoped>
+/* Dim backdrop (console design system). */
+.acm-backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* Panel surface — token-driven, no overflow:hidden so AppListbox/tooltip
+   dropdowns are not clipped. */
+.acm-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.65);
+  max-height: 90vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.acm-panel::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.acm-body { padding: 24px; }
+
+/* Header */
+.acm-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.acm-head-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(0, 205, 171, 0.10);
+  border: 1px solid var(--line-teal);
+  color: var(--teal);
+}
+.acm-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fg);
+  letter-spacing: -0.01em;
+}
+
+/* Drift alert banner */
+.acm-drift-alert {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.30);
+  background: rgba(245, 158, 11, 0.08);
+}
+.acm-warn-fg { color: var(--warn-fg); }
+.acm-link-warn {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--warn-fg);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.acm-link-warn:hover { text-decoration: underline; }
+
+/* Tab navigation */
+.acm-tabbar { border-bottom: 1px solid var(--line); }
+.acm-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 4px;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg-3);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: 0.18s;
+}
+.acm-tab:hover { color: var(--fg); border-bottom-color: var(--line-2); }
+.acm-tab.on { color: var(--teal); border-bottom-color: var(--teal); }
+.acm-tab-badge {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 6px;
+  color: var(--warn-fg);
+  background: rgba(245, 158, 11, 0.14);
+}
+
+/* Info callout (within Public Endpoints card) */
+.acm-info {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line-teal);
+  background: rgba(0, 205, 171, 0.06);
+}
+.acm-info-icon { color: var(--teal); }
+
+/* Profile selector cards */
+.acm-profile-card {
+  position: relative;
+  width: 100%;
+  padding: 16px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: 0.18s;
+}
+.acm-profile-card:hover { border-color: var(--line-teal); }
+.acm-profile-card.on {
+  border-color: var(--teal);
+  background: rgba(0, 205, 171, 0.08);
+  box-shadow: 0 16px 36px -26px rgba(0, 205, 171, 0.4);
+}
+.acm-profile-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+.acm-profile-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--teal);
+}
+.acm-profile-num {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--fg);
+  letter-spacing: -0.02em;
+}
+
+/* Profile tooltip (teleported to body — self-contained tokens). */
+.acm-tip {
+  background: var(--surface-2);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.55);
+}
+.acm-tip-accent { color: var(--teal); }
+.acm-tip-body { color: var(--fg-2); }
+.acm-tip-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--fg-4);
+}
+.acm-tip-arrow {
+  width: 12px;
+  height: 12px;
+  background: var(--surface-2);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+
+/* Expected user count stepper */
+.acm-stepper-box {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.acm-step-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-3);
+  color: var(--fg-2);
+  cursor: pointer;
+  transition: 0.18s;
+}
+.acm-step-btn:hover { border-color: var(--line-teal); color: var(--fg); }
+.acm-reco { color: var(--teal); }
+.acm-pill {
+  margin-left: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Section labels + row controls (sysctl / packages / modules / rules) */
+.acm-section-label { margin-bottom: 0; }
+.acm-count {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--fg-3);
+}
+.acm-row-add,
+.acm-row-clear { padding: 5px 11px; }
+.acm-row-del {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-3);
+  cursor: pointer;
+  flex: none;
+  transition: 0.16s;
+}
+.acm-row-del:hover { color: var(--danger-fg); background: rgba(238, 66, 61, 0.10); }
+.acm-empty { color: var(--fg-3); font-style: italic; }
+
+/* Nested item cards (interfaces / instances / rules / drift / history) */
+.acm-subcard {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+/* Status badges (semantic, token-mapped) */
+.acm-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.acm-badge--ok { color: var(--ok-fg); background: rgba(34, 197, 94, 0.14); }
+.acm-badge--warn { color: var(--warn-fg); background: rgba(245, 158, 11, 0.14); }
+.acm-badge--danger { color: var(--danger-fg); background: rgba(238, 66, 61, 0.14); }
+.acm-badge--info { color: var(--teal); background: rgba(0, 205, 171, 0.14); }
+
+.acm-ok-fg { color: var(--ok-fg); }
+.acm-muted-icon { color: var(--fg-4); }
+
+/* JSON diff preview blocks */
+.acm-pre {
+  margin-top: 4px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-3);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-2);
+  overflow-x: auto;
+}
+
+/* Footer */
+.acm-footer {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+</style>

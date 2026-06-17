@@ -792,205 +792,101 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="set-scope relative transform px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
                 <div class="absolute right-0 top-0 pr-4 pt-4">
                   <button
                     type="button"
                     @click="showAddBanModal = false"
-                    class="rounded-md bg-surface text-text-secondary hover:text-text focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2"
+                    class="rounded-md focus:outline-none"
+                    style="color:var(--fg-3)"
                   >
                     <span class="sr-only">Close</span>
                     <XMarkIcon class="h-6 w-6" aria-hidden="true" />
                   </button>
                 </div>
 
+                <div class="kick danger" style="margin-bottom:10px">[ MANUAL IP BAN ]</div>
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(238,66,61,.12)">
+                    <ShieldCheckIcon class="h-6 w-6" style="color:var(--danger-fg)" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-text">
+                    <DialogTitle as="h3" style="font-size:16px;font-weight:700;color:var(--fg);line-height:1.4">
                       Manual IP Ban
                     </DialogTitle>
-                    <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
-                        Block an IP address manually with custom duration and reason.
-                      </p>
-                    </div>
+                    <p class="txt text-text-secondary" style="margin-top:6px">
+                      Block an IP address manually with custom duration and reason.
+                    </p>
                   </div>
                 </div>
 
                 <form @submit.prevent="addManualBan" class="mt-6 space-y-5">
                   <!-- Agent Selector -->
                   <div>
-                    <label for="agent" class="block text-sm font-medium leading-6 text-text">
-                      Target Agent <span class="text-error-500">*</span>
-                    </label>
-                    <Menu as="div" class="relative mt-2">
-                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-4 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-error-600 dark:focus:ring-error-500 sm:text-sm sm:leading-6 hover:ring-border transition-all">
-                        <span class="flex items-center">
-                          <ServerIcon class="h-5 w-5 flex-shrink-0 text-text-tertiary" aria-hidden="true" />
-                          <span class="ml-3 block truncate">{{ manualBan.agentId || 'Select an agent' }}</span>
-                        </span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-3">
-                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                        </span>
-                      </MenuButton>
-
-                      <transition
-                        enter-active-class="transition ease-out duration-100"
-                        enter-from-class="transform opacity-0 scale-95"
-                        enter-to-class="transform opacity-100 scale-100"
-                        leave-active-class="transition ease-in duration-75"
-                        leave-from-class="transform opacity-100 scale-100"
-                        leave-to-class="transform opacity-0 scale-95"
-                      >
-                        <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
-                            <button
-                              @click="manualBan.agentId = agent.id"
-                              type="button"
-                              :class="[
-                                active ? 'bg-error-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2.5 pl-3 pr-9 w-full text-left transition-colors'
-                              ]"
-                            >
-                              <div class="flex items-center">
-                                <ServerIcon :class="[active ? 'text-white' : 'text-text-tertiary', 'h-5 w-5 flex-shrink-0']" aria-hidden="true" />
-                                <span :class="[manualBan.agentId === agent.id ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
-                                  {{ agent.id }}
-                                </span>
-                              </div>
-
-                              <span
-                                v-if="manualBan.agentId === agent.id"
-                                :class="[
-                                  active ? 'text-white' : 'text-error-600',
-                                  'absolute inset-y-0 right-0 flex items-center pr-4'
-                                ]"
-                              >
-                                <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                              </span>
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
+                    <label class="fl">Target Agent <span style="color:var(--danger-fg)">*</span></label>
+                    <AppListbox
+                      v-model="manualBan.agentId"
+                      :options="agentListboxOptions"
+                      placeholder="Select an agent"
+                    />
                   </div>
 
                   <!-- IP Address or CIDR Input -->
                   <div>
-                    <label for="ip-address" class="block text-sm font-medium leading-6 text-text">
-                      IP Address or CIDR Subnet <span class="text-error-500">*</span>
-                    </label>
-                    <div class="mt-2 space-y-2">
-                      <input
-                        id="ip-address"
-                        ref="ipAddressInput"
-                        v-model="manualBan.ipAddress"
-                        type="text"
-                        required
-                        @input="validateIPOrCIDR"
-                        placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
-                        :class="[
-                          'block w-full rounded-lg border-0 px-4 py-2.5 text-text shadow-sm ring-1 ring-inset focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 transition-all',
-                          ipValidationError
-                            ? 'bg-primary-50 dark:bg-primary-900/20 ring-error-300 dark:ring-error-600 focus:ring-error-600 dark:focus:ring-error-500'
-                            : 'bg-surface ring-border placeholder:text-text-tertiary focus:ring-error-600 dark:focus:ring-error-500'
-                        ]"
-                      />
-                      <p v-if="ipValidationError" class="text-sm text-primary-600 dark:text-primary-400">
-                        {{ ipValidationError }}
-                      </p>
-                      <p v-else-if="manualBan.ipAddress && !ipValidationError" class="text-sm text-primary-600 dark:text-primary-400">
-                        Valid {{ isCIDR ? 'CIDR subnet' : 'IP address' }}
-                      </p>
-                      <p class="text-xs text-text-secondary">
-                        Enter a single IP (e.g., 192.168.1.100) or CIDR subnet (e.g., 192.168.1.0/24)
-                      </p>
-                    </div>
+                    <label class="fl">IP Address or CIDR Subnet <span style="color:var(--danger-fg)">*</span></label>
+                    <input
+                      id="ip-address"
+                      ref="ipAddressInput"
+                      v-model="manualBan.ipAddress"
+                      type="text"
+                      required
+                      @input="validateIPOrCIDR"
+                      placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
+                      class="inp mono"
+                      :style="ipValidationError ? 'border-color:var(--danger-fg)' : ''"
+                    />
+                    <p v-if="ipValidationError" class="fh" style="color:var(--danger-fg)">
+                      {{ ipValidationError }}
+                    </p>
+                    <p v-else-if="manualBan.ipAddress && !ipValidationError" class="fh" style="color:var(--teal)">
+                      Valid {{ isCIDR ? 'CIDR subnet' : 'IP address' }}
+                    </p>
+                    <p class="fh">
+                      Enter a single IP (e.g., 192.168.1.100) or CIDR subnet (e.g., 192.168.1.0/24)
+                    </p>
                   </div>
 
                   <!-- Duration Selector -->
                   <div>
-                    <label for="duration" class="block text-sm font-medium leading-6 text-text">
-                      Ban Duration
-                    </label>
-                    <Menu as="div" class="relative mt-2">
-                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-4 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-error-600 sm:text-sm sm:leading-6 hover:ring-border transition-all">
-                        <span class="flex items-center">
-                          <component :is="selectedDurationOption.icon" class="h-5 w-5 flex-shrink-0 text-text-tertiary" aria-hidden="true" />
-                          <span class="ml-3 block truncate">{{ selectedDurationOption.label }}</span>
-                        </span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-3">
-                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                        </span>
-                      </MenuButton>
-
-                      <transition
-                        enter-active-class="transition ease-out duration-100"
-                        enter-from-class="transform opacity-0 scale-95"
-                        enter-to-class="transform opacity-100 scale-100"
-                        leave-active-class="transition ease-in duration-75"
-                        leave-from-class="transform opacity-100 scale-100"
-                        leave-to-class="transform opacity-0 scale-95"
-                      >
-                        <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="option in durationOptions" :key="option.value" v-slot="{ active }">
-                            <button
-                              @click="manualBan.duration = option.value"
-                              type="button"
-                              :class="[
-                                active ? 'bg-error-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2.5 pl-3 pr-9 w-full text-left transition-colors'
-                              ]"
-                            >
-                              <div class="flex items-center">
-                                <component :is="option.icon" :class="[active ? 'text-white' : 'text-text-tertiary', 'h-5 w-5 flex-shrink-0']" aria-hidden="true" />
-                                <span :class="[manualBan.duration === option.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
-                                  {{ option.label }}
-                                </span>
-                              </div>
-
-                              <span
-                                v-if="manualBan.duration === option.value"
-                                :class="[
-                                  active ? 'text-white' : 'text-error-600',
-                                  'absolute inset-y-0 right-0 flex items-center pr-4'
-                                ]"
-                              >
-                                <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                              </span>
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
+                    <label class="fl">Ban Duration</label>
+                    <AppListbox
+                      v-model="manualBan.duration"
+                      :options="durationListboxOptions"
+                      placeholder="Select duration"
+                    />
                   </div>
 
                   <!-- Reason Textarea -->
                   <div>
-                    <label for="reason" class="block text-sm font-medium leading-6 text-text">
-                      Reason (Optional)
-                    </label>
-                    <div class="mt-2">
-                      <textarea
-                        id="reason"
-                        v-model="manualBan.reason"
-                        rows="3"
-                        placeholder="e.g., Malicious activity detected, policy violation..."
-                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-error-600 dark:focus:ring-error-500 sm:text-sm sm:leading-6 transition-all"
-                      ></textarea>
-                    </div>
+                    <label class="fl">Reason (Optional)</label>
+                    <textarea
+                      id="reason"
+                      v-model="manualBan.reason"
+                      rows="3"
+                      placeholder="e.g., Malicious activity detected, policy violation..."
+                      class="inp"
+                      style="resize:vertical"
+                    ></textarea>
                   </div>
 
                   <!-- Action Buttons -->
-                  <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                  <div class="btnbar" style="margin-top:24px">
+                    <span class="sp"></span>
                     <button
                       type="button"
                       ref="cancelButtonRef"
                       @click="showAddBanModal = false"
-                      class="inline-flex w-full justify-center rounded-lg bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:w-auto transition-all"
+                      class="btn btn-ghost btn-sm"
                     >
                       Cancel
                     </button>
@@ -998,19 +894,14 @@
                       type="submit"
                       ref="submitButton"
                       :disabled="isSubmitting"
-                      class="inline-flex w-full justify-center rounded-lg bg-error-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-error-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-600 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                      class="btn btn-danger btn-sm"
                     >
-                      <span v-if="!isSubmitting" class="flex items-center">
-                        <ShieldCheckIcon class="h-5 w-5 mr-2" />
-                        Add Ban
-                      </span>
-                      <span v-else class="flex items-center">
-                        <svg class="animate-spin h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        Adding...
-                      </span>
+                      <ShieldCheckIcon v-if="!isSubmitting" class="h-4 w-4" />
+                      <svg v-else class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      {{ isSubmitting ? 'Adding…' : 'Add Ban' }}
                     </button>
                   </div>
                 </form>
@@ -1155,6 +1046,7 @@ import SuricataAlertDetailModal from '@/components/security/SuricataAlertDetailM
 import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
 import ThreatIntelSummary from '@/components/security/ThreatIntelSummary.vue'
 import ThreatIntelPopover from '@/components/security/ThreatIntelPopover.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import { useToast } from '@/composables/useToast'
 import { useThreatIntel } from '@/composables/useThreatIntel'
 import { useGeolocation } from '@/composables/useGeolocation'
@@ -1493,6 +1385,14 @@ const durationOptions = [
 const selectedDurationOption = computed(() => {
   return durationOptions.find(opt => opt.value === manualBan.value.duration) || durationOptions[2]
 })
+
+// AppListbox option lists (settings-kit console design)
+const agentListboxOptions = computed(() =>
+  sortedAgents.value.map(agent => ({ value: agent.id, label: agent.id }))
+)
+const durationListboxOptions = computed(() =>
+  durationOptions.map(opt => ({ value: opt.value, label: opt.label }))
+)
 
 // Security tabs with conditional Geo tab
 const securityTabs = computed(() => {

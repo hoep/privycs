@@ -95,11 +95,23 @@ ovpn AS (
 	GROUP BY 1, 2, 3
 ),
 ips AS (
-	SELECT connection_name AS name, 'ipsec' AS protocol, interface_name AS iface,
-	       MAX(bytes_in) - MIN(bytes_in) AS rx,
-	       MAX(bytes_out) - MIN(bytes_out) AS tx
-	FROM ipsec_traffic_timeseries
-	WHERE time >= date_trunc('day', now())
+	-- Shielded IPSec clients report traffic under a synthetic swanctl child-SA
+	-- name (e.g. "ipsShield1-bypass-O-Privycs-CN-foo-shielded") with remote_id
+	-- carrying the cert subject. Resolve the friendly connection_name by matching
+	-- the cert CN to ipsec_connections, and strip the SA suffix off the interface
+	-- so the ranking shows the real client + shield interface, not the SA key.
+	SELECT COALESCE(ic.connection_name, itt.connection_name) AS name, 'ipsec' AS protocol,
+	       split_part(itt.interface_name, '-bypass-', 1) AS iface,
+	       MAX(itt.bytes_in) - MIN(itt.bytes_in) AS rx,
+	       MAX(itt.bytes_out) - MIN(itt.bytes_out) AS tx
+	FROM ipsec_traffic_timeseries itt
+	LEFT JOIN (
+		SELECT lower(split_part(remote_id, '@', 1)) AS cn_key, MIN(connection_name) AS connection_name
+		FROM ipsec_connections
+		WHERE remote_id IS NOT NULL AND remote_id <> ''
+		GROUP BY 1
+	) ic ON ic.cn_key = lower(substring(itt.remote_id from 'CN=([^,]+)'))
+	WHERE itt.time >= date_trunc('day', now())
 	GROUP BY 1, 2, 3
 ),
 allc AS (SELECT * FROM wg UNION ALL SELECT * FROM ovpn UNION ALL SELECT * FROM ips)

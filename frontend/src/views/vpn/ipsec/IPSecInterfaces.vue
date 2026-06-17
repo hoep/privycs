@@ -677,7 +677,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay dark:bg-overlay transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -691,13 +691,14 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="set-scope relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(239,68,68,.14)">
                     <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">Delete Interface</DialogTitle>
+                    <div class="kick" style="margin-bottom:6px">[ DELETE INTERFACE ]</div>
+                    <DialogTitle as="h3" class="text-[16px] font-semibold text-text">Delete Interface</DialogTitle>
                     <div class="mt-2">
                       <p class="text-sm text-text-secondary">
                         Are you sure you want to delete the interface <strong>{{ interfaceToDelete?.interface_name }}</strong>?
@@ -706,24 +707,23 @@
                     </div>
                   </div>
                 </div>
-                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse sm:gap-3">
+                <div class="mt-6 flex justify-end gap-3">
                   <button
                     type="button"
-                    class="btn btn-primary btn-sm w-full sm:w-auto"
-                    style="background:var(--danger-fg)"
+                    class="btn btn-ghost btn-sm"
+                    @click="showDeleteModal = false"
+                    :disabled="deleting"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-danger btn-sm"
                     @click="deleteInterface"
                     :disabled="deleting"
                   >
                     <span v-if="deleting">Deleting...</span>
                     <span v-else>Delete</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm mt-3 w-full sm:mt-0 sm:w-auto"
-                    @click="showDeleteModal = false"
-                    :disabled="deleting"
-                  >
-                    Cancel
                   </button>
                 </div>
               </DialogPanel>

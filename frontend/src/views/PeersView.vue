@@ -1476,15 +1476,16 @@
     <!-- Add/Edit Peer Modal -->
     <div v-if="modalOpen" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
       <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
-        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="closeModal"></div>
+        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" aria-hidden="true" @click="closeModal"></div>
         <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-        <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 sm:align-middle" style="overflow: visible;">
+        <div class="set-scope relative inline-block transform px-4 pb-4 pt-5 text-left align-bottom transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 sm:align-middle" style="overflow: visible; background:var(--card); border:1px solid var(--line); border-radius:16px;">
           <div>
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-info-500/10">
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" style="background:rgba(0,205,171,.1)">
               <UsersIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
             </div>
             <div class="mt-3 text-center sm:mt-5">
-              <h3 class="text-base font-semibold leading-6 text-text" id="modal-title">
+              <div class="kick" style="margin-bottom:6px">[ {{ modalMode === 'add' ? 'ADD PEER' : 'EDIT PEER' }} ]</div>
+              <h3 class="text-[16px] font-semibold text-text" id="modal-title">
                 {{ modalMode === 'add' ? 'Add New Peer' : 'Edit Peer' }}
               </h3>
               <div class="mt-2">
@@ -1498,30 +1499,25 @@
           <form @submit.prevent="savePeer" class="mt-5 sm:mt-6">
             <div class="space-y-4">
               <!-- Peer Name & Peer Type -->
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="sgrid2">
                 <div>
-                  <label class="block text-sm font-medium text-text">
-                    Peer Name <span class="text-xs text-text-tertiary">(Optional)</span>
+                  <label class="fl">
+                    Peer Name <span class="opt">(Optional)</span>
                   </label>
-                  <div class="mt-1 relative">
+                  <div class="relative">
                     <input
                       v-model="formData.peer_name"
                       type="text"
                       :maxlength="isProviderInterface ? 20 : 255"
-                      :class="[
-                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm',
-                        !peerNameValidation.valid
-                          ? 'border-error-500 focus:border-error-500 focus:ring-error-500'
-                          : 'border-border focus:border-primary-500 focus:ring-primary-500',
-                        'bg-background focus:ring-1'
-                      ]"
+                      class="inp"
+                      :style="!peerNameValidation.valid ? 'border-color:var(--danger-fg)' : ''"
                       placeholder="John's Laptop"
                     />
                     <!-- Byte counter (only for overlay_providers interfaces) -->
                     <span
                       v-if="formData.peer_name && isProviderInterface"
                       :class="[
-                        'absolute right-2 top-1/2 -translate-y-1/2 text-xs',
+                        'absolute right-3 top-1/2 -translate-y-1/2 text-xs',
                         peerNameByteCount > 15 ? 'text-error-500' : peerNameByteCount > 12 ? 'text-warning-500' : 'text-text-tertiary'
                       ]"
                     >
@@ -1529,13 +1525,13 @@
                     </span>
                   </div>
                   <!-- Validation error message -->
-                  <p v-if="!peerNameValidation.valid" class="mt-1 text-xs text-error-500">
+                  <p v-if="!peerNameValidation.valid" class="fh" style="color:var(--danger-fg)">
                     {{ peerNameValidation.error }}
                   </p>
-                  <p v-else-if="isProviderInterface" class="mt-1 text-xs text-text-tertiary">
+                  <p v-else-if="isProviderInterface" class="fh">
                     Max 15 bytes (special chars like umlauts count as 2 bytes) - required for namespace interface names
                   </p>
-                  <p v-else class="mt-1 text-xs text-text-tertiary">
+                  <p v-else class="fh">
                     Friendly name for this peer (no strict format required)
                   </p>
                 </div>
@@ -1546,131 +1542,54 @@
                     label="Device Type"
                     :show-preview="false"
                   />
-                  <p class="mt-1 text-xs text-text-tertiary">Select device type for icon display</p>
+                  <p class="fh">Select device type for icon display</p>
                 </div>
               </div>
 
               <!-- Template Selection (Template-First Mode) -->
               <div v-if="templateFirstMode && modalMode === 'add'">
                 <div>
-                  <label class="block text-sm font-medium text-text">
-                    Select Template <span class="text-error-500">*</span>
+                  <label class="fl">
+                    Select Template <span style="color:var(--danger-fg)">*</span>
                   </label>
-                  <div class="mt-1">
-                    <Menu as="div" class="relative">
-                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                        <span class="block truncate">{{ selectedTemplateId ? (allTemplates?.find(t => t.id === selectedTemplateId)?.template_name || 'Template') : 'Select a template to start' }}</span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                        </span>
-                      </MenuButton>
-                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="template in sortedAllTemplates" :key="template.id" v-slot="{ active }">
-                            <button
-                              type="button"
-                              @click="applyTemplate(template)"
-                              :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                              ]"
-                            >
-                              <div>
-                                <span class="block truncate font-medium">{{ template.template_name }}</span>
-                                <span class="block truncate text-xs text-text-secondary">
-                                  {{ template.interface_name || 'Interface' }} - {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
-                                </span>
-                              </div>
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
-                  </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Choose a template to auto-fill configuration</p>
+                  <AppListbox
+                    :model-value="selectedTemplateId"
+                    @update:model-value="(id) => { const t = sortedAllTemplates.find(x => x.id === id); if (t) applyTemplate(t) }"
+                    :options="sortedAllTemplates.map(t => ({ value: t.id, label: `${t.template_name} — ${t.interface_name || 'Interface'} · ${t.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel'}` }))"
+                    placeholder="Select a template to start"
+                  />
+                  <p class="fh">Choose a template to auto-fill configuration</p>
                 </div>
               </div>
 
               <!-- Interface Selection -->
               <div>
                 <div>
-                  <label class="block text-sm font-medium text-text">
-                    Interface <span class="text-error-500">*</span>
+                  <label class="fl">
+                    Interface <span style="color:var(--danger-fg)">*</span>
                   </label>
-                  <div class="mt-1">
-                    <Menu as="div" class="relative">
-                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                        <span class="block truncate">{{ formData.interface_id ? (availableInterfacesForSelect?.find(i => i.id === parseInt(formData.interface_id))?.interface_name || 'Interface') : 'Select Interface' }}</span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                        </span>
-                      </MenuButton>
-                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="iface in availableInterfacesForSelect" :key="iface.id" v-slot="{ active }">
-                            <button
-                              @click="selectInterfaceForManualAdd(iface)"
-                              :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                              ]"
-                            >
-                              {{ iface.interface_name }}
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
-                  </div>
+                  <AppListbox
+                    :model-value="formData.interface_id ? parseInt(formData.interface_id) : ''"
+                    @update:model-value="(id) => { const iface = availableInterfacesForSelect?.find(i => i.id === id); if (iface) selectInterfaceForManualAdd(iface) }"
+                    :options="(availableInterfacesForSelect || []).map(i => ({ value: i.id, label: i.interface_name }))"
+                    placeholder="Select Interface"
+                  />
                 </div>
               </div>
 
               <!-- Template Selection (Add mode only) -->
               <div v-if="modalMode === 'add' && formData.interface_id">
                 <div>
-                  <label class="block text-sm font-medium text-text">
-                    Use Template <span class="text-xs text-text-tertiary">(Optional)</span>
+                  <label class="fl">
+                    Use Template <span class="opt">(Optional)</span>
                   </label>
-                  <div class="mt-1">
-                    <Menu as="div" class="relative">
-                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                        <span class="block truncate">{{ selectedTemplateId ? (availableTemplates?.find(t => t.id === selectedTemplateId)?.template_name || 'Template') : 'No template (manual configuration)' }}</span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                        </span>
-                      </MenuButton>
-                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-slot="{ active }">
-                            <button
-                              type="button"
-                              @click="clearTemplate"
-                              :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
-                              ]"
-                            >
-                              No template (manual configuration)
-                            </button>
-                          </MenuItem>
-                          <MenuItem v-for="template in sortedAvailableTemplates" :key="template.id" v-slot="{ active }">
-                            <button
-                              type="button"
-                              @click="applyTemplate(template)"
-                              :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                              ]"
-                            >
-                              <span class="block truncate font-medium">{{ template.template_name }}</span>
-                              <span class="block truncate text-xs text-text-secondary">{{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}</span>
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
-                  </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Auto-fill configuration from a template</p>
+                  <AppListbox
+                    :model-value="selectedTemplateId || ''"
+                    @update:model-value="(id) => { if (!id) { clearTemplate() } else { const t = sortedAvailableTemplates.find(x => x.id === id); if (t) applyTemplate(t) } }"
+                    :options="[{ value: '', label: 'No template (manual configuration)' }, ...sortedAvailableTemplates.map(t => ({ value: t.id, label: `${t.template_name} · ${t.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel'}` }))]"
+                    placeholder="No template (manual configuration)"
+                  />
+                  <p class="fh">Auto-fill configuration from a template</p>
                 </div>
               </div>
 
@@ -1683,8 +1602,8 @@
 
                 <!-- Config File Upload with Drag & Drop -->
                 <div class="mb-4">
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Import from .conf file <span class="text-xs text-text-tertiary">(Optional)</span>
+                  <label class="fl">
+                    Import from .conf file <span class="opt">(Optional)</span>
                   </label>
                   <input
                     ref="configFileInput"
@@ -1722,74 +1641,40 @@
                 </div>
 
                 <!-- Provider Location -->
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="sgrid2">
                   <div>
-                    <label class="block text-sm font-medium text-text">
-                      Country Code <span class="text-xs text-text-tertiary">(e.g., DE, US)</span>
+                    <label class="fl">
+                      Country Code <span class="opt">(e.g., DE, US)</span>
                     </label>
-                    <div class="mt-1">
-                      <input
-                        v-model="formData.provider_country_code"
-                        type="text"
-                        maxlength="2"
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500 uppercase"
-                        placeholder="DE"
-                      />
-                    </div>
+                    <input
+                      v-model="formData.provider_country_code"
+                      type="text"
+                      maxlength="2"
+                      class="inp mono uppercase"
+                      placeholder="DE"
+                    />
                   </div>
 
                   <div>
-                    <label class="block text-sm font-medium text-text">
-                      City <span class="text-xs text-text-tertiary">(Optional)</span>
+                    <label class="fl">
+                      City <span class="opt">(Optional)</span>
                     </label>
-                    <div class="mt-1">
-                      <input
-                        v-model="formData.provider_city"
-                        type="text"
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                        placeholder="Berlin"
-                      />
-                    </div>
+                    <input
+                      v-model="formData.provider_city"
+                      type="text"
+                      class="inp"
+                      placeholder="Berlin"
+                    />
                   </div>
                 </div>
 
                 <!-- Autostart Toggle -->
-                <div class="mt-4">
-                  <SwitchGroup>
-                    <div class="flex items-center justify-between">
-                      <SwitchLabel class="text-sm font-medium text-text">
-                        Autostart on Boot
-                        <span class="block text-xs text-text-tertiary font-normal">Start namespace automatically when agent starts</span>
-                      </SwitchLabel>
-                      <Switch
-                        v-model="formData.overlay_autostart"
-                        :class="formData.overlay_autostart ? 'bg-primary-600' : 'bg-surface-tertiary'"
-                        class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2"
-                      >
-                        <span
-                          :class="formData.overlay_autostart ? 'translate-x-5' : 'translate-x-0'"
-                          class="pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
-                        >
-                          <span
-                            :class="formData.overlay_autostart ? 'opacity-0 duration-100 ease-out' : 'opacity-100 duration-200 ease-in'"
-                            class="absolute inset-0 flex h-full w-full items-center justify-center transition-opacity"
-                          >
-                            <svg class="h-3 w-3 text-text-tertiary" fill="none" viewBox="0 0 12 12">
-                              <path d="M4 8l2-2m0 0l2-2M6 6L4 4m2 2l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                            </svg>
-                          </span>
-                          <span
-                            :class="formData.overlay_autostart ? 'opacity-100 duration-200 ease-in' : 'opacity-0 duration-100 ease-out'"
-                            class="absolute inset-0 flex h-full w-full items-center justify-center transition-opacity"
-                          >
-                            <svg class="h-3 w-3 text-primary-600" fill="currentColor" viewBox="0 0 12 12">
-                              <path d="M3.707 5.293a1 1 0 00-1.414 1.414l1.414-1.414zM5 8l-.707.707a1 1 0 001.414 0L5 8zm4.707-3.293a1 1 0 00-1.414-1.414l1.414 1.414zm-7.414 2l2 2 1.414-1.414-2-2-1.414 1.414zm3.414 2l4-4-1.414-1.414-4 4 1.414 1.414z" />
-                            </svg>
-                          </span>
-                        </span>
-                      </Switch>
-                    </div>
-                  </SwitchGroup>
+                <div class="setrow mt-4">
+                  <AppSwitch
+                    v-model="formData.overlay_autostart"
+                    label="Autostart on Boot"
+                    description="Start namespace automatically when agent starts"
+                  />
                 </div>
 
                 <p class="mt-3 text-xs text-primary-600">
@@ -1800,57 +1685,24 @@
               <!-- User Assignment (hide for provider interfaces) -->
               <div v-if="!isProviderInterface">
                 <div>
-                  <label class="block text-sm font-medium text-text">
-                    Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
+                  <label class="fl">
+                    Assigned User <span class="opt">(Optional)</span>
                   </label>
-                  <div class="mt-1">
-                    <Menu as="div" class="relative">
-                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                        <span class="block truncate">{{ formData.user_id ? (users?.find(u => u.id === formData.user_id)?.email || 'User') : 'No user assigned' }}</span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                        </span>
-                      </MenuButton>
-                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-slot="{ active }">
-                            <button
-                              type="button"
-                              @click="formData.user_id = ''"
-                              :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
-                              ]"
-                            >
-                              No user assigned
-                            </button>
-                          </MenuItem>
-                          <MenuItem v-for="user in sortedUsers" :key="user.id" v-slot="{ active }">
-                            <button
-                              type="button"
-                              @click="formData.user_id = user.id"
-                              :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                              ]"
-                            >
-                              <span class="block truncate">{{ user.email }}</span>
-                              <span class="block truncate text-xs text-text-secondary">{{ user.full_name }}</span>
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
-                  </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Assign this peer to a specific user</p>
+                  <AppListbox
+                    :model-value="formData.user_id || ''"
+                    @update:model-value="(id) => { formData.user_id = id || '' }"
+                    :options="[{ value: '', label: 'No user assigned' }, ...sortedUsers.map(u => ({ value: u.id, label: u.full_name ? `${u.email} · ${u.full_name}` : u.email }))]"
+                    placeholder="No user assigned"
+                  />
+                  <p class="fh">Assign this peer to a specific user</p>
                 </div>
               </div>
 
               <!-- Tunnel Type Selector (Full Tunnel vs Split Tunnel) -->
               <!-- For overlay_clients: Full = all traffic through VPN exit, Split = only specific networks through VPN exit -->
               <div>
-                <label class="block text-sm font-medium text-text mb-2">
-                  Tunnel Type <span class="text-error-500">*</span>
+                <label class="fl">
+                  Tunnel Type <span style="color:var(--danger-fg)">*</span>
                 </label>
                 <div class="grid grid-cols-2 gap-4">
                   <button
@@ -1893,7 +1745,7 @@
                     <p class="mt-1 text-xs text-left font-mono text-text-tertiary">Server Networks: Define below</p>
                   </button>
                 </div>
-                <p class="mt-2 text-xs text-text-tertiary">
+                <p class="fh">
                   {{ formData.tunnel_type === 'full' ? 'All peer traffic will be routed through the VPN.' : 'Only traffic to networks behind the server will use the VPN.' }}
                 </p>
               </div>
@@ -1915,9 +1767,9 @@
               </div>
 
               <!-- Key Generation Section -->
-              <div class="space-y-4 rounded-lg bg-surface-secondary p-4 dark:bg-surface-secondary/50">
+              <div class="space-y-4 rounded-lg p-4" style="background:var(--surface-2);border:1px solid var(--line)">
                 <div class="flex items-center justify-between">
-                  <h4 class="text-sm font-semibold text-text">WireGuard Keys</h4>
+                  <h4 class="ttl">WireGuard Keys</h4>
                   <button
                     v-if="modalMode === 'add'"
                     type="button"
@@ -1931,44 +1783,38 @@
 
                 <!-- Public Key -->
                 <div>
-                  <label class="block text-sm font-medium text-text">
-                    Public Key <span class="text-error-500">*</span>
+                  <label class="fl">
+                    Public Key <span style="color:var(--danger-fg)">*</span>
                   </label>
-                  <div class="mt-1">
-                    <textarea
-                      v-model="formData.public_key"
-                      rows="2"
-                      required
-                      :readonly="modalMode === 'edit'"
-                      :disabled="modalMode === 'edit'"
-                      :class="[
-                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border',
-                        modalMode === 'edit' ? 'bg-surface-secondary cursor-not-allowed opacity-75' : 'bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
-                      ]"
-                      placeholder="7fW3dQXBwXQdL..."
-                    ></textarea>
-                  </div>
-                  <p class="mt-1 text-xs text-text-tertiary">
+                  <textarea
+                    v-model="formData.public_key"
+                    rows="2"
+                    required
+                    :readonly="modalMode === 'edit'"
+                    :disabled="modalMode === 'edit'"
+                    class="inp mono"
+                    :class="modalMode === 'edit' ? 'cursor-not-allowed opacity-75' : ''"
+                    placeholder="7fW3dQXBwXQdL..."
+                  ></textarea>
+                  <p class="fh">
                     {{ modalMode === 'edit' ? 'Public key cannot be changed for security reasons' : 'Peer\'s WireGuard public key' }}
                   </p>
                 </div>
 
                 <!-- Private Key (shown only when generated) -->
-                <div v-if="generatedPrivateKey" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-3 border border-primary-200 dark:border-primary-800">
+                <div v-if="generatedPrivateKey" class="rounded-md p-3" style="background:rgba(245,158,11,.08);border:1px solid var(--line)">
                   <div class="flex items-start justify-between">
                     <div class="flex-1">
-                      <label class="block text-sm font-medium text-primary-800 dark:text-primary-200">
+                      <label class="fl">
                         Private Key (Client-Side Only)
                       </label>
-                      <div class="mt-1 relative">
-                        <textarea
-                          :value="generatedPrivateKey"
-                          readonly
-                          rows="2"
-                          class="block w-full rounded-md px-3 py-2 text-warning-900 dark:text-warning-100 shadow-sm sm:text-sm font-mono bg-warning-100 dark:bg-warning-900/40 border-warning-300 dark:border-warning-700"
-                        ></textarea>
-                      </div>
-                      <p class="mt-1 text-xs text-text-tertiary">
+                      <textarea
+                        :value="generatedPrivateKey"
+                        readonly
+                        rows="2"
+                        class="inp mono"
+                      ></textarea>
+                      <p class="fh">
                         Stored encrypted for config download and QR code generation.
                       </p>
                     </div>
@@ -1986,8 +1832,8 @@
                 <!-- Preshared Key -->
                 <div>
                   <div class="flex items-center justify-between">
-                    <label class="block text-sm font-medium text-text">
-                      Preshared Key <span class="text-xs text-text-tertiary">(Optional - Extra Security)</span>
+                    <label class="fl">
+                      Preshared Key <span class="opt">(Optional - Extra Security)</span>
                     </label>
                     <button
                       v-if="modalMode === 'add'"
@@ -1999,73 +1845,63 @@
                       Generate Preshared Key
                     </button>
                   </div>
-                  <div class="mt-1">
-                    <textarea
-                      v-model="formData.preshared_key"
-                      rows="2"
-                      :readonly="modalMode === 'edit'"
-                      :disabled="modalMode === 'edit'"
-                      :class="[
-                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border',
-                        modalMode === 'edit' ? 'bg-surface-secondary cursor-not-allowed opacity-75' : 'bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
-                      ]"
-                      :placeholder="modalMode === 'edit' ? 'Preshared key is set but cannot be displayed for security reasons' : 'Optional preshared key for post-quantum security'"
-                    ></textarea>
-                  </div>
-                  <p class="mt-1 text-xs text-text-tertiary">
+                  <textarea
+                    v-model="formData.preshared_key"
+                    rows="2"
+                    :readonly="modalMode === 'edit'"
+                    :disabled="modalMode === 'edit'"
+                    class="inp mono"
+                    :class="modalMode === 'edit' ? 'cursor-not-allowed opacity-75' : ''"
+                    :placeholder="modalMode === 'edit' ? 'Preshared key is set but cannot be displayed for security reasons' : 'Optional preshared key for post-quantum security'"
+                  ></textarea>
+                  <p class="fh">
                     {{ modalMode === 'edit' ? 'For security, preshared keys cannot be viewed or modified after creation' : 'Adds an additional layer of symmetric encryption (recommended for high-security environments)' }}
                   </p>
                 </div>
               </div>
 
               <!-- WireGuard Interface IP & Endpoint -->
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="sgrid2">
                 <div>
-                  <label class="block text-sm font-medium text-text">
-                    Peer IP Address (IPv4) <span class="text-error-500">*</span>
+                  <label class="fl">
+                    Peer IP Address (IPv4) <span style="color:var(--danger-fg)">*</span>
                   </label>
-                  <div class="mt-1">
-                    <input
-                      v-model="formData.wg_interface_ip"
-                      type="text"
-                      required
-                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                      placeholder="10.100.10.50/32"
-                    />
-                  </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Peer's IPv4 address in the VPN tunnel</p>
+                  <input
+                    v-model="formData.wg_interface_ip"
+                    type="text"
+                    required
+                    class="inp mono"
+                    placeholder="10.100.10.50/32"
+                  />
+                  <p class="fh">Peer's IPv4 address in the VPN tunnel</p>
                 </div>
 
                 <div>
-                  <label class="block text-sm font-medium text-text">
-                    Endpoint <span class="text-xs text-text-tertiary">(Optional)</span>
+                  <label class="fl">
+                    Endpoint <span class="opt">(Optional)</span>
                   </label>
-                  <div class="mt-1">
-                    <input
-                      v-model="formData.endpoint"
-                      type="text"
-                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                      placeholder="192.168.1.100:51820"
-                    />
-                  </div>
-                  <p class="mt-1 text-xs text-text-tertiary">IP:Port for peer endpoint</p>
+                  <input
+                    v-model="formData.endpoint"
+                    type="text"
+                    class="inp mono"
+                    placeholder="192.168.1.100:51820"
+                  />
+                  <p class="fh">IP:Port for peer endpoint</p>
                 </div>
               </div>
 
               <!-- IPv6 Address (Optional) -->
               <div>
-                <label class="block text-sm font-medium text-text">
-                  Peer IP Address (IPv6) <span class="text-xs text-text-tertiary">(Optional)</span>
+                <label class="fl">
+                  Peer IP Address (IPv6) <span class="opt">(Optional)</span>
                 </label>
-                <div class="mt-1">
-                  <input
-                    v-model="formData.wg_interface_ipv6"
-                    type="text"
-                    class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                    placeholder="fd00::2/128"
-                  />
-                </div>
-                <p class="mt-1 text-xs text-text-tertiary">Peer's IPv6 address in the VPN tunnel</p>
+                <input
+                  v-model="formData.wg_interface_ipv6"
+                  type="text"
+                  class="inp mono"
+                  placeholder="fd00::2/128"
+                />
+                <p class="fh">Peer's IPv6 address in the VPN tunnel</p>
               </div>
 
               <!-- Network Selector - Only shown for routing interfaces with Split Tunnel -->
@@ -2087,12 +1923,9 @@
               <div v-if="!isRoutingInterface && !isProviderInterface">
                 <div class="flex items-center justify-between">
                   <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf file contains — what the client routes through the tunnel. Edit to change which networks are tunneled. Saved to peer.server_networks; the runtime config generator combines this with the v0.8.1.185 ::/0 default-claim to produce the final .conf value.">
-                  <label
-                    class="block text-sm font-medium text-text"
-                   
-                  >
+                  <label class="fl" style="margin-bottom:0">
                     Allowed IPs (in client .conf)
-                    <span class="text-xs text-text-tertiary">(Comma-separated)</span>
+                    <span class="opt">(Comma-separated)</span>
                   </label>
                   </AppTooltip>
                   <button
@@ -2104,15 +1937,15 @@
                     Generate
                   </button>
                 </div>
-                <div class="mt-1">
+                <div class="mt-2">
                   <input
                     v-model="formData.allowed_ips"
                     type="text"
-                    class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                    class="inp mono"
                     placeholder="0.0.0.0/0, ::/0"
                   />
                 </div>
-                <p class="mt-1 text-xs text-text-tertiary">
+                <p class="fh">
                   Edit to change which networks the client routes through the tunnel.
                   An empty value or "0.0.0.0/0, ::/0" yields full tunnel; specific
                   networks switch the peer to split tunnel automatically.
@@ -2149,8 +1982,8 @@
 
               <!-- Persistent Keepalive -->
               <div>
-                <label class="block text-sm font-medium text-text">
-                  Persistent Keepalive <span class="text-xs text-text-tertiary">(seconds)</span>
+                <label class="fl">
+                  Persistent Keepalive <span class="opt">(seconds)</span>
                 </label>
                 <div class="mt-1">
                   <NumberInput
@@ -2161,14 +1994,14 @@
                     size="md"
                   />
                 </div>
-                <p class="mt-1 text-xs text-text-tertiary">Recommended: 25 for NAT traversal</p>
+                <p class="fh">Recommended: 25 for NAT traversal</p>
               </div>
 
               <!-- DNS Only flag (overlay routing exclusion) -->
               <!-- Mirrors the toggle in WireGuardPeerEditModal so both edit
                    surfaces can flip the flag and stay in sync with the
                    exit-point row badges. -->
-              <div v-if="modalMode === 'edit'" class="flex items-start gap-3 p-3 rounded-md bg-surface-secondary">
+              <div v-if="modalMode === 'edit'" class="setrow p-3 rounded-md" style="background:var(--surface-2);border:1px solid var(--line)">
                 <AppSwitch
                   v-model="formData.dns_only"
                   label="DNS Only"
@@ -2177,32 +2010,32 @@
               </div>
 
               <!-- Error Message -->
-              <div v-if="formError" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
+              <div v-if="formError" class="rounded-md p-4" style="background:rgba(239,68,68,.08);border:1px solid var(--line)">
                 <div class="flex">
                   <div class="flex-shrink-0">
                     <XCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
                   </div>
                   <div class="ml-3">
-                    <h3 class="text-sm font-medium text-error-800 dark:text-error-400">{{ formError }}</h3>
+                    <h3 class="text-sm font-medium" style="color:var(--danger-fg)">{{ formError }}</h3>
                   </div>
                 </div>
               </div>
             </div>
 
             <!-- Form Actions -->
-            <div class="mt-5 sm:mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+            <div class="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 @click="closeModal"
                 :disabled="saving"
-                class="inline-flex justify-center rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn btn-ghost btn-sm"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 :disabled="saving"
-                class="inline-flex justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn btn-primary btn-sm"
               >
                 <span v-if="!saving">{{ modalMode === 'add' ? 'Add Peer' : 'Save Changes' }}</span>
                 <span v-else class="flex items-center">
@@ -2381,7 +2214,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
-import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   UsersIcon,
   CheckCircleIcon,
@@ -2426,6 +2259,7 @@ import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'

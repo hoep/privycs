@@ -457,8 +457,8 @@
     <!-- Edit Modal -->
     <div v-if="showEditModal" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-screen items-center justify-center p-4">
-        <div class="fixed inset-0 bg-overlay" @click="closeEdit"></div>
-        <div class="relative w-full max-w-4xl" style="background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px -16px rgba(0,0,0,.55);overflow:hidden;margin:0">
+        <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" @click="closeEdit"></div>
+        <div class="set-scope relative w-full max-w-4xl" style="background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 64px -16px rgba(0,0,0,.55);margin:0;max-height:90vh;overflow-y:auto">
 
           <!-- Modal Header -->
           <div class="pnl-h">
@@ -467,8 +467,8 @@
                 <PencilIcon style="width:16px;height:16px" />
               </span>
               <div>
-                <span style="font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:2px">[ EDIT LINK ]</span>
-                <h3 style="font-size:15px;font-weight:700;margin:0;color:var(--fg)">{{ editTarget?.link_name }}</h3>
+                <span class="kick" style="display:block;margin-bottom:2px">[ EDIT LINK ]</span>
+                <h3 class="ttl" style="margin:0">{{ editTarget?.link_name }}</h3>
               </div>
             </div>
             <button @click="closeEdit" class="btn btn-ghost btn-sm" style="padding:6px">
@@ -478,34 +478,34 @@
 
           <!-- Modal Body -->
           <div class="pb space-y-5" style="padding:20px 22px">
-            <p class="hint" style="margin-top:0">Update tunnel addresses, LAN routes and tunnel role</p>
+            <p class="fh" style="margin-top:0">Update tunnel addresses, LAN routes and tunnel role</p>
 
             <!-- Link Name -->
-            <div class="field">
-              <label>Link Name</label>
-              <input v-model="editForm.link_name" type="text" placeholder="e.g. HQ-to-Branch" />
+            <div>
+              <label class="fl">Link Name</label>
+              <input v-model="editForm.link_name" type="text" class="inp" placeholder="e.g. HQ-to-Branch" />
             </div>
 
             <!-- Read-only Agent IDs -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="field">
-                <label>Site A Agent (read-only)</label>
-                <div class="ip select-all" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px">
+            <div class="sgrid2">
+              <div>
+                <label class="fl">Site A Agent (read-only)</label>
+                <div class="inp mono select-all" style="cursor:default">
                   {{ editTarget?.site_a_agent_id }}
                 </div>
               </div>
-              <div class="field">
-                <label>Site B Agent (read-only)</label>
-                <div class="ip select-all" style="background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px">
+              <div>
+                <label class="fl">Site B Agent (read-only)</label>
+                <div class="inp mono select-all" style="cursor:default">
                   {{ editTarget?.site_b_agent_id }}
                 </div>
               </div>
             </div>
 
             <!-- Server/Client Selector -->
-            <div class="field">
-              <label>Tunnel Role</label>
-              <p class="hint" style="margin-top:0;margin-bottom:10px">
+            <div>
+              <label class="fl">Tunnel Role</label>
+              <p class="fh" style="margin-top:0;margin-bottom:10px">
                 The server side listens; the client side dials out.
               </p>
               <div class="grid grid-cols-2 gap-3">
@@ -556,10 +556,10 @@
                   <span v-if="editForm.server_side === 'a'" class="rb server">Server</span>
                   <span v-else class="rb clients">Client</span>
                 </div>
-                <div class="field">
-                  <label>Tunnel Address (CIDR)</label>
-                  <input v-model="editForm.site_a.tunnel_address" type="text" placeholder="10.100.50.254/24" />
-                  <p class="hint">
+                <div>
+                  <label class="fl">Tunnel Address (CIDR)</label>
+                  <input v-model="editForm.site_a.tunnel_address" type="text" class="inp mono" placeholder="10.100.50.254/24" />
+                  <p class="fh">
                     This gateway's IP within the shared tunnel network. Both sides must share the same prefix.
                   </p>
                 </div>
@@ -581,10 +581,10 @@
                   <span v-if="editForm.server_side === 'b'" class="rb server">Server</span>
                   <span v-else class="rb clients">Client</span>
                 </div>
-                <div class="field">
-                  <label>Tunnel Address (CIDR)</label>
-                  <input v-model="editForm.site_b.tunnel_address" type="text" placeholder="10.100.50.253/24" />
-                  <p class="hint">
+                <div>
+                  <label class="fl">Tunnel Address (CIDR)</label>
+                  <input v-model="editForm.site_b.tunnel_address" type="text" class="inp mono" placeholder="10.100.50.253/24" />
+                  <p class="fh">
                     Must be in the same network as Site A's tunnel address.
                   </p>
                 </div>
@@ -605,13 +605,13 @@
             </div>
 
             <!-- Advanced Options -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="field">
-                <label>Persistent Keepalive (seconds)</label>
+            <div class="sgrid2">
+              <div>
+                <label class="fl">Persistent Keepalive (seconds)</label>
                 <NumberInput v-model="editForm.persistent_keepalive" :min="0" :max="65535" input-class="w-full" />
               </div>
-              <div class="field">
-                <label>MTU</label>
+              <div>
+                <label class="fl">MTU</label>
                 <NumberInput v-model="editForm.mtu" :min="576" :max="9000" input-class="w-full" />
               </div>
             </div>

@@ -2,7 +2,7 @@
   <div v-if="isOpen" class="fixed inset-0 z-50 overflow-y-auto">
     <div class="flex min-h-screen items-center justify-center p-4">
       <div class="fixed inset-0 bg-overlay" @click="closeIfNotRunning"></div>
-      <div class="relative card rounded-xl shadow-xl w-full max-w-lg">
+      <div class="set-scope relative card rounded-xl shadow-xl w-full max-w-lg">
         <!-- Header -->
         <div class="px-6 py-4 border-b border-border flex items-center justify-between">
           <div class="flex items-center space-x-3">
@@ -27,15 +27,7 @@
               <p class="text-sm font-medium text-text">IPSet Mode</p>
               <p class="text-xs text-text-secondary">Use ipset for efficient IP blocking (recommended)</p>
             </div>
-            <button @click="configureIPSet = !configureIPSet" :class="[
-              'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
-              configureIPSet ? 'bg-primary-600' : 'bg-surface-tertiary'
-            ]">
-              <span :class="[
-                'inline-block h-4 w-4 transform rounded-full bg-white transition-transform',
-                configureIPSet ? 'translate-x-6' : 'translate-x-1'
-              ]" />
-            </button>
+            <AppSwitch v-model="configureIPSet" />
           </div>
 
           <!-- Auto-Start Toggle -->
@@ -44,15 +36,7 @@
               <p class="text-sm font-medium text-text">Start Service</p>
               <p class="text-xs text-text-secondary">Automatically start CrowdSec after installation</p>
             </div>
-            <button @click="startService = !startService" :class="[
-              'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
-              startService ? 'bg-primary-600' : 'bg-surface-tertiary'
-            ]">
-              <span :class="[
-                'inline-block h-4 w-4 transform rounded-full bg-white transition-transform',
-                startService ? 'translate-x-6' : 'translate-x-1'
-              ]" />
-            </button>
+            <AppSwitch v-model="startService" />
           </div>
 
           <!-- Collections Info -->
@@ -68,12 +52,10 @@
 
           <!-- Start Button -->
           <div class="flex justify-end space-x-3 pt-2">
-            <button @click="close"
-              class="px-4 py-2 border border-border rounded-lg text-text text-sm hover:bg-surface-tertiary transition-colors">
+            <button @click="close" class="btn btn-ghost btn-sm">
               Cancel
             </button>
-            <button @click="startDeploy"
-              class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
+            <button @click="startDeploy" class="btn btn-primary btn-sm">
               Start Deployment
             </button>
           </div>
@@ -128,10 +110,8 @@
           <div v-if="isCompleted" class="flex justify-end pt-2">
             <button @click="close"
               :class="[
-                'px-4 py-2 rounded-lg text-sm font-medium transition-colors',
-                installStatus === 'error'
-                  ? 'bg-error-600 text-white hover:bg-error-700'
-                  : 'bg-success-600 text-white hover:bg-success-700'
+                'btn btn-sm',
+                installStatus === 'error' ? 'btn-danger' : 'btn-primary'
               ]">
               {{ installStatus === 'error' ? 'Close' : 'Done' }}
             </button>
@@ -152,6 +132,7 @@ import {
   ExclamationCircleIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 const props = defineProps<{
   isOpen: boolean

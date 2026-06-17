@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="fixed inset-0 ovp-backdrop transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,89 +24,59 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="modal px-4 pb-4 pt-5 sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
-              <!-- Close Button -->
-              <div class="absolute right-0 top-0 pr-4 pt-4">
+            <DialogPanel class="set-scope ovp-panel w-full max-w-3xl transform transition-all">
+              <div class="ovp-body">
+                <!-- Close Button -->
                 <button
                   type="button"
-                  class="rounded-md bg-surface text-text-tertiary hover:text-text"
+                  class="ovp-close"
                   @click="handleClose"
                 >
                   <span class="sr-only">Close</span>
-                  <XMarkIcon class="h-6 w-6" />
+                  <XMarkIcon class="h-5 w-5" />
                 </button>
-              </div>
 
-              <!-- Header -->
-              <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                  <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-                </div>
-                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                    Import OpenVPN Provider
-                  </DialogTitle>
-                  <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
-                      Upload an OpenVPN configuration file (.ovpn) to add a new overlay provider.
-                    </p>
-                  </div>
-                </div>
-              </div>
+                <!-- Header -->
+                <div class="kick" style="margin-bottom:6px">[ IMPORT OPENVPN PROVIDER ]</div>
+                <DialogTitle as="h3" class="ttl ovp-title">
+                  Import OpenVPN Provider
+                </DialogTitle>
+                <p class="txt ovp-sub">
+                  Upload an OpenVPN configuration file (.ovpn) to add a new overlay provider.
+                </p>
 
-              <!-- Step Indicator -->
-              <div class="mt-6">
-                <nav aria-label="Progress">
-                  <ol class="flex items-center">
-                    <li v-for="(stepItem, index) in steps" :key="stepItem.name" :class="[index !== steps.length - 1 ? 'pr-8 sm:pr-20' : '', 'relative']">
-                      <template v-if="step > index + 1">
-                        <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                          <div class="h-0.5 w-full bg-primary-600" />
-                        </div>
-                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full bg-primary-600">
-                          <CheckIcon class="h-5 w-5 text-white" aria-hidden="true" />
-                        </div>
-                      </template>
-                      <template v-else-if="step === index + 1">
-                        <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                          <div class="h-0.5 w-full bg-border" />
-                        </div>
-                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary-600 bg-surface">
-                          <span class="text-primary-600 font-medium text-sm">{{ index + 1 }}</span>
-                        </div>
-                      </template>
-                      <template v-else>
-                        <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                          <div class="h-0.5 w-full bg-border" />
-                        </div>
-                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-border bg-surface">
-                          <span class="text-text-secondary text-sm">{{ index + 1 }}</span>
-                        </div>
-                      </template>
-                      <span class="hidden sm:block absolute top-10 text-xs text-text-secondary whitespace-nowrap" :class="index === 0 ? '-left-2' : '-left-4'">
-                        {{ stepItem.name }}
-                      </span>
+                <!-- Step Indicator -->
+                <nav class="ovp-steps" aria-label="Progress">
+                  <ol class="ovp-steps-row">
+                    <li
+                      v-for="(stepItem, index) in steps"
+                      :key="stepItem.name"
+                      class="ovp-step"
+                      :class="{ done: step > index + 1, current: step === index + 1 }"
+                    >
+                      <div v-if="index !== 0" class="ovp-step-line" aria-hidden="true" />
+                      <div class="ovp-step-dot">
+                        <CheckIcon v-if="step > index + 1" class="h-4 w-4" aria-hidden="true" />
+                        <span v-else>{{ index + 1 }}</span>
+                      </div>
+                      <span class="ovp-step-name">{{ stepItem.name }}</span>
                     </li>
                   </ol>
                 </nav>
-              </div>
 
               <!-- Step 1: File Upload -->
-              <div v-if="step === 1" class="mt-8">
+              <div v-if="step === 1" class="ovp-stepbody">
                 <div
-                  class="relative rounded-lg border-2 border-dashed border-border p-6 hover:border-[var(--line-teal)] hover:border-[var(--line-teal)] transition-colors"
-                  :class="{ 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20': isDragging }"
+                  class="ovp-drop"
+                  :class="{ 'is-drag': isDragging }"
                   @drop.prevent="handleDrop"
                   @dragover.prevent="isDragging = true"
                   @dragleave="isDragging = false"
                 >
-                  <div class="text-center">
-                    <DocumentArrowUpIcon class="mx-auto h-12 w-12 text-text-secondary" />
-                    <div class="mt-4 flex text-sm leading-6 text-text-secondary justify-center">
-                      <label
-                        for="ovpn-file-upload"
-                        class="relative cursor-pointer rounded-md font-semibold text-primary-600 dark:text-primary-400 hover:text-[var(--teal)]"
-                      >
+                  <div class="ovp-drop-inner">
+                    <DocumentArrowUpIcon class="ovp-drop-icon" />
+                    <div class="ovp-drop-cta">
+                      <label for="ovpn-file-upload" class="ovp-drop-link">
                         <span>Upload .ovpn file</span>
                         <input
                           id="ovpn-file-upload"
@@ -117,70 +87,60 @@
                           @change="handleFileSelect"
                         />
                       </label>
-                      <p class="pl-1">or drag and drop</p>
+                      <span>or drag and drop</span>
                     </div>
-                    <p class="text-xs leading-5 text-text-secondary">OpenVPN .ovpn or .conf files</p>
+                    <p class="fh">OpenVPN .ovpn or .conf files</p>
                   </div>
                 </div>
 
                 <!-- Selected File Info -->
-                <div v-if="selectedFile" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
-                  <div class="flex items-center">
-                    <CheckCircleIcon class="h-5 w-5 text-success-400 flex-shrink-0" />
-                    <div class="ml-3 flex-1">
-                      <p class="text-sm font-medium text-primary-800 dark:text-primary-300">
-                        {{ selectedFile.name }}
-                      </p>
-                      <p class="mt-1 text-sm text-success-700 dark:text-success-400">
-                        {{ formatFileSize(selectedFile.size) }}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      @click="clearFile"
-                      class="ml-3 inline-flex rounded-md bg-primary-50 dark:bg-primary-900/20 p-1.5 text-success-500 hover:bg-success-100 dark:hover:bg-success-900/30"
-                    >
-                      <XMarkIcon class="h-5 w-5" />
-                    </button>
+                <div v-if="selectedFile" class="ovp-file">
+                  <CheckCircleIcon class="h-5 w-5 ovp-file-icon" />
+                  <div class="ovp-file-meta">
+                    <p class="ttl">{{ selectedFile.name }}</p>
+                    <p class="txt-xs">{{ formatFileSize(selectedFile.size) }}</p>
                   </div>
+                  <button type="button" class="ovp-file-x" @click="clearFile">
+                    <XMarkIcon class="h-5 w-5" />
+                  </button>
                 </div>
 
                 <!-- Analysis Result -->
-                <div v-if="analysis" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
-                  <h4 class="text-sm font-medium text-primary-800 dark:text-primary-300 mb-2">Configuration Analysis</h4>
-                  <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <div v-if="analysis" class="ovp-analysis">
+                  <div class="ttl ovp-analysis-title">Configuration Analysis</div>
+                  <dl class="ovp-analysis-grid">
                     <div>
-                      <dt class="text-primary-600 dark:text-primary-400">Provider</dt>
-                      <dd class="font-medium text-info-900 dark:text-info-200">{{ analysis.provider.name }}</dd>
+                      <dt class="txt-xs">Provider</dt>
+                      <dd class="ttl">{{ analysis.provider.name }}</dd>
                     </div>
                     <div>
-                      <dt class="text-primary-600 dark:text-primary-400">Server</dt>
-                      <dd class="font-medium text-info-900 dark:text-info-200">{{ analysis.config.remotes[0]?.host || 'N/A' }}</dd>
+                      <dt class="txt-xs">Server</dt>
+                      <dd class="ttl">{{ analysis.config.remotes[0]?.host || 'N/A' }}</dd>
                     </div>
                     <div>
-                      <dt class="text-primary-600 dark:text-primary-400">Protocol</dt>
-                      <dd class="font-medium text-info-900 dark:text-info-200">{{ analysis.summary.protocol.toUpperCase() }} {{ analysis.summary.port }}</dd>
+                      <dt class="txt-xs">Protocol</dt>
+                      <dd class="ttl">{{ analysis.summary.protocol.toUpperCase() }} {{ analysis.summary.port }}</dd>
                     </div>
                     <div>
-                      <dt class="text-primary-600 dark:text-primary-400">Cipher</dt>
-                      <dd class="font-medium text-info-900 dark:text-info-200">{{ analysis.summary.cipher || 'Default' }}</dd>
+                      <dt class="txt-xs">Cipher</dt>
+                      <dd class="ttl">{{ analysis.summary.cipher || 'Default' }}</dd>
                     </div>
                     <div v-if="analysis.geo.countryName">
-                      <dt class="text-primary-600 dark:text-primary-400">Location</dt>
-                      <dd class="font-medium text-info-900 dark:text-info-200">
+                      <dt class="txt-xs">Location</dt>
+                      <dd class="ttl">
                         {{ analysis.geo.city ? analysis.geo.city + ', ' : '' }}{{ analysis.geo.countryName }}
                       </dd>
                     </div>
                     <div>
-                      <dt class="text-primary-600 dark:text-primary-400">Auth Type</dt>
-                      <dd class="font-medium text-info-900 dark:text-info-200">{{ analysis.summary.authType }}</dd>
+                      <dt class="txt-xs">Auth Type</dt>
+                      <dd class="ttl">{{ analysis.summary.authType }}</dd>
                     </div>
                   </dl>
 
                   <!-- Warnings -->
-                  <div v-if="analysis.validation.warnings.length > 0" class="mt-3 border-t border-primary-200 dark:border-primary-800 pt-3">
-                    <p class="text-xs font-medium text-warning-700 dark:text-warning-400 mb-1">Notes:</p>
-                    <ul class="text-xs text-warning-600 dark:text-warning-500 list-disc list-inside">
+                  <div v-if="analysis.validation.warnings.length > 0" class="ovp-warn">
+                    <p class="ovp-warn-title">Notes:</p>
+                    <ul class="ovp-warn-list">
                       <li v-for="warning in analysis.validation.warnings" :key="warning">{{ warning }}</li>
                     </ul>
                   </div>
@@ -188,105 +148,103 @@
               </div>
 
               <!-- Step 2: External Files & Credentials -->
-              <div v-if="step === 2" class="mt-8 space-y-6">
+              <div v-if="step === 2" class="ovp-stepbody ovp-stack">
                 <!-- External Files Upload (if needed) -->
-                <div v-if="analysis?.validation.hasExternalFiles" class="space-y-4">
-                  <h4 class="text-sm font-medium text-text">Upload External Files</h4>
-                  <p class="text-sm text-text-secondary">
+                <div v-if="analysis?.validation.hasExternalFiles" class="ovp-stack-sm">
+                  <div class="ttl">Upload External Files</div>
+                  <p class="txt">
                     Your configuration references external files. Please upload them:
                   </p>
 
                   <!-- CA Certificate -->
                   <div v-if="analysis.config.ca.file && !analysis.config.ca.inline">
-                    <label class="block text-sm font-medium text-text">
-                      CA Certificate ({{ analysis.config.ca.file }}) <span class="text-error-500">*</span>
+                    <label class="fl">
+                      CA Certificate ({{ analysis.config.ca.file }}) <span class="ovp-req">*</span>
                     </label>
-                    <div class="mt-1 flex items-center gap-2">
+                    <div class="flex items-center gap-2">
                       <AppFileButton
                         accept=".crt,.pem,.cer"
                         @change="handleCaFileSelect"
                         label="Choose CA certificate"
                       />
-                      <CheckCircleIcon v-if="form.caCertificate" class="h-5 w-5 text-success-500 flex-shrink-0" />
+                      <CheckCircleIcon v-if="form.caCertificate" class="h-5 w-5 ovp-ok-icon" />
                     </div>
                   </div>
 
                   <!-- TLS Auth Key -->
                   <div v-if="analysis.config.tlsAuth.file && !analysis.config.tlsAuth.inline">
-                    <label class="block text-sm font-medium text-text">
+                    <label class="fl">
                       TLS Auth Key ({{ analysis.config.tlsAuth.file }})
                     </label>
-                    <div class="mt-1 flex items-center gap-2">
+                    <div class="flex items-center gap-2">
                       <AppFileButton
                         accept=".key,.pem"
                         @change="handleTlsAuthFileSelect"
                         label="Choose TLS auth key"
                       />
-                      <CheckCircleIcon v-if="form.tlsAuthKey" class="h-5 w-5 text-success-500 flex-shrink-0" />
+                      <CheckCircleIcon v-if="form.tlsAuthKey" class="h-5 w-5 ovp-ok-icon" />
                     </div>
                   </div>
                 </div>
 
                 <!-- Credentials -->
-                <div class="space-y-4">
-                  <div class="flex items-center justify-between">
-                    <h4 class="text-sm font-medium text-text">Authentication Credentials</h4>
+                <div class="ovp-stack-sm">
+                  <div class="ovp-cred-head">
+                    <div class="ttl">Authentication Credentials</div>
                     <a
                       v-if="authHints.helpUrl"
                       :href="authHints.helpUrl"
                       target="_blank"
-                      class="text-xs text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-1"
+                      class="ovp-cred-link"
                     >
                       Get credentials <ArrowTopRightOnSquareIcon class="h-3 w-3" />
                     </a>
                   </div>
 
                   <!-- Provider-specific hint box -->
-                  <div v-if="authHints.example" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-3">
-                    <div class="flex">
-                      <InformationCircleIcon class="h-5 w-5 text-warning-400 flex-shrink-0" />
-                      <div class="ml-3 text-sm">
-                        <p class="text-warning-700 dark:text-warning-300">
-                          <strong>{{ authHints.name }}</strong>: {{ authHints.usernameHint }}
-                        </p>
-                        <p class="mt-1 text-primary-600 dark:text-primary-400">
-                          Example: Username = <code class="bg-warning-100 dark:bg-warning-900/50 px-1 rounded">{{ authHints.example.username }}</code>,
-                          Password = <code class="bg-warning-100 dark:bg-warning-900/50 px-1 rounded">{{ authHints.example.password }}</code>
-                        </p>
-                      </div>
+                  <div v-if="authHints.example" class="ovp-hint">
+                    <InformationCircleIcon class="h-5 w-5 ovp-hint-icon" />
+                    <div class="ovp-hint-text">
+                      <p>
+                        <strong>{{ authHints.name }}</strong>: {{ authHints.usernameHint }}
+                      </p>
+                      <p class="ovp-hint-example">
+                        Example: Username = <code>{{ authHints.example.username }}</code>,
+                        Password = <code>{{ authHints.example.password }}</code>
+                      </p>
                     </div>
                   </div>
 
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div class="sgrid2">
                     <div>
-                      <label class="block text-sm font-medium text-text">
-                        {{ authHints.usernameLabel || 'Username' }} <span class="text-error-500">*</span>
+                      <label class="fl">
+                        {{ authHints.usernameLabel || 'Username' }} <span class="ovp-req">*</span>
                       </label>
                       <input
                         type="text"
                         v-model="form.username"
                         :placeholder="authHints.usernameHint"
-                        class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-secondary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                        class="inp"
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-text">
-                        {{ authHints.passwordLabel || 'Password' }} <span class="text-error-500">*</span>
+                      <label class="fl">
+                        {{ authHints.passwordLabel || 'Password' }} <span class="ovp-req">*</span>
                       </label>
-                      <div class="relative mt-1">
+                      <div class="ovp-pw">
                         <input
                           :type="showPassword ? 'text' : 'password'"
                           v-model="form.password"
                           :placeholder="authHints.passwordHint"
-                          class="block w-full rounded-md border-0 py-1.5 pr-10 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-secondary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                          class="inp ovp-pw-input"
                         />
                         <button
                           type="button"
                           @click="showPassword = !showPassword"
-                          class="absolute inset-y-0 right-0 flex items-center pr-3"
+                          class="ovp-pw-toggle"
                         >
-                          <EyeIcon v-if="!showPassword" class="h-5 w-5 text-text-tertiary" />
-                          <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary" />
+                          <EyeIcon v-if="!showPassword" class="h-5 w-5" />
+                          <EyeSlashIcon v-else class="h-5 w-5" />
                         </button>
                       </div>
                     </div>
@@ -295,71 +253,63 @@
               </div>
 
               <!-- Step 3: Provider Settings -->
-              <div v-if="step === 3" class="mt-8 space-y-6">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div class="sm:col-span-2">
-                    <label class="block text-sm font-medium text-text">
-                      Provider Name <span class="text-error-500">*</span>
+              <div v-if="step === 3" class="ovp-stepbody">
+                <div class="sgrid2">
+                  <div class="ovp-col2">
+                    <label class="fl">
+                      Provider Name <span class="ovp-req">*</span>
                     </label>
                     <input
                       type="text"
                       v-model="form.providerName"
                       placeholder="e.g., Mullvad Vienna"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      class="inp"
                     />
                   </div>
 
-                  <div class="sm:col-span-2">
-                    <label class="block text-sm font-medium text-text">
-                      Description
-                    </label>
+                  <div class="ovp-col2">
+                    <label class="fl">Description</label>
                     <input
                       type="text"
                       v-model="form.description"
                       placeholder="Optional description"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      class="inp"
                     />
                   </div>
 
                   <div>
-                    <label class="block text-sm font-medium text-text">
-                      Country Code <span class="text-error-500">*</span>
+                    <label class="fl">
+                      Country Code <span class="ovp-req">*</span>
                     </label>
                     <input
                       type="text"
                       v-model="form.countryCode"
                       maxlength="2"
                       placeholder="DE, US, AT..."
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface uppercase"
+                      class="inp ovp-cc"
                     />
                   </div>
 
                   <div>
-                    <label class="block text-sm font-medium text-text">
-                      City
-                    </label>
+                    <label class="fl">City</label>
                     <input
                       type="text"
                       v-model="form.city"
                       placeholder="Vienna, Frankfurt..."
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      class="inp"
                     />
                   </div>
 
                   <div>
-                    <label class="block text-sm font-medium text-text">
-                      Agent
-                    </label>
-                    <div class="mt-1">
-                      <AppListbox
-                        v-model="form.agentId"
-                        :options="agents.map(a => ({ value: a.agent_id, label: a.agent_id }))"
-                        placeholder="Select agent..."
-                      />
-                    </div>
+                    <label class="fl">Agent</label>
+                    <AppListbox
+                      v-model="form.agentId"
+                      :options="agents.map(a => ({ value: a.agent_id, label: a.agent_id }))"
+                      placeholder="Select agent..."
+                    />
                   </div>
 
-                  <div class="flex items-center gap-4">
+                  <div class="ovp-switches">
                     <AppSwitch v-model="form.useDco" label="Enable DCO" />
                     <AppSwitch v-model="form.autostart" label="Autostart Exit" />
                   </div>
@@ -367,34 +317,30 @@
               </div>
 
               <!-- Error Display -->
-              <div v-if="error" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
-                <div class="flex">
-                  <ExclamationCircleIcon class="h-5 w-5 text-error-400 flex-shrink-0" />
-                  <div class="ml-3">
-                    <p class="text-sm text-primary-800 dark:text-primary-300">{{ error }}</p>
-                  </div>
-                </div>
+              <div v-if="error" class="ovp-error">
+                <ExclamationCircleIcon class="h-5 w-5 ovp-error-icon" />
+                <p class="txt ovp-error-text">{{ error }}</p>
               </div>
 
               <!-- Action Buttons -->
-              <div class="mt-6 flex justify-between">
+              <div class="ovp-actions">
                 <button
                   v-if="step > 1"
                   type="button"
                   @click="step--"
-                  class="inline-flex items-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary"
+                  class="btn btn-ghost btn-sm"
                 >
                   <ArrowLeftIcon class="h-4 w-4 mr-1" />
                   Back
                 </button>
                 <div v-else></div>
 
-                <div class="flex gap-3">
+                <div class="ovp-actions-r">
                   <button
                     type="button"
                     :disabled="importing"
                     @click="handleClose"
-                    class="inline-flex justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary disabled:opacity-50"
+                    class="btn btn-ghost btn-sm"
                   >
                     Cancel
                   </button>
@@ -403,7 +349,7 @@
                     type="button"
                     :disabled="!canProceed"
                     @click="step++"
-                    class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn btn-primary btn-sm"
                   >
                     Next
                     <ArrowRightIcon class="h-4 w-4 ml-1" />
@@ -413,10 +359,10 @@
                     type="button"
                     :disabled="!canImport || importing"
                     @click="handleImport"
-                    class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn btn-primary btn-sm"
                   >
                     <span v-if="importing" class="flex items-center">
-                      <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <svg class="animate-spin -ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg>
@@ -425,6 +371,7 @@
                     <span v-else>Import Provider</span>
                   </button>
                 </div>
+              </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -448,7 +395,6 @@ import {
   DocumentArrowUpIcon,
   CheckCircleIcon,
   ExclamationCircleIcon,
-  ShieldCheckIcon,
   CheckIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -761,3 +707,243 @@ onMounted(() => {
   loadAgents()
 })
 </script>
+
+<style scoped>
+/* Dim backdrop (per console modal spec). */
+.ovp-backdrop { background: rgba(0, 0, 0, .55); }
+
+/* Panel surface — console token styling (no overflow:hidden so the
+   AppListbox dropdown is not clipped). */
+.ovp-panel {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .65);
+  max-height: 90vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.ovp-panel::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.ovp-body { padding: 24px; }
+.ovp-title { font-size: 16px; margin-bottom: 6px; }
+.ovp-sub { margin-bottom: 4px; }
+
+.ovp-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--fg-3);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: .16s;
+  z-index: 1;
+}
+.ovp-close:hover { color: var(--fg); background: var(--surface-2); }
+
+.ovp-req { color: var(--danger-fg); }
+.ovp-ok-icon { color: var(--ok-fg); flex: none; }
+
+/* Step indicator */
+.ovp-steps { margin-top: 22px; }
+.ovp-steps-row { display: flex; align-items: center; gap: 0; }
+.ovp-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+.ovp-step:last-child { flex: 0 0 auto; }
+.ovp-step-line {
+  flex: 1;
+  height: 2px;
+  background: var(--line);
+  margin: 0 8px;
+}
+.ovp-step.done .ovp-step-line,
+.ovp-step.current .ovp-step-line { background: var(--teal); }
+.ovp-step-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--surface-2);
+  color: var(--fg-3);
+  font-size: 13px;
+  font-weight: 600;
+  flex: none;
+}
+.ovp-step.current .ovp-step-dot { border-color: var(--teal); color: var(--teal); }
+.ovp-step.done .ovp-step-dot { border-color: var(--teal); background: var(--teal); color: #fff; }
+.ovp-step-name {
+  margin-left: 9px;
+  font-size: 12px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.ovp-step.current .ovp-step-name,
+.ovp-step.done .ovp-step-name { color: var(--fg); }
+
+/* Step bodies */
+.ovp-stepbody { margin-top: 26px; }
+.ovp-stack { display: flex; flex-direction: column; gap: 24px; }
+.ovp-stack-sm { display: flex; flex-direction: column; gap: 14px; }
+.ovp-col2 { grid-column: 1 / -1; }
+.ovp-cc { text-transform: uppercase; }
+.ovp-switches { display: flex; align-items: center; gap: 18px; }
+
+/* Drag-and-drop zone */
+.ovp-drop {
+  position: relative;
+  border: 2px dashed var(--line-2);
+  border-radius: 14px;
+  padding: 26px;
+  transition: .2s;
+}
+.ovp-drop:hover { border-color: var(--line-teal); }
+.ovp-drop.is-drag { border-color: var(--teal); background: rgba(0, 205, 171, .08); }
+.ovp-drop-inner { text-align: center; }
+.ovp-drop-icon { width: 44px; height: 44px; margin: 0 auto; color: var(--fg-3); }
+.ovp-drop-cta {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  font-size: 14px;
+  color: var(--fg-2);
+}
+.ovp-drop-link { font-weight: 600; color: var(--teal); cursor: pointer; }
+.ovp-drop-link:hover { text-decoration: underline; }
+
+/* Selected file chip */
+.ovp-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.ovp-file-icon { color: var(--ok-fg); flex: none; }
+.ovp-file-meta { flex: 1; min-width: 0; }
+.ovp-file-x {
+  display: inline-flex;
+  padding: 6px;
+  border-radius: 8px;
+  color: var(--fg-3);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: .16s;
+  flex: none;
+}
+.ovp-file-x:hover { color: var(--fg); background: var(--surface-3); }
+
+/* Analysis card */
+.ovp-analysis {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.ovp-analysis-title { margin-bottom: 12px; }
+.ovp-analysis-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 18px;
+}
+.ovp-analysis-grid dt { color: var(--fg-3); }
+.ovp-analysis-grid dd { margin: 2px 0 0; }
+.ovp-warn { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.ovp-warn-title { font-size: 12px; font-weight: 600; color: var(--warn-fg); margin-bottom: 4px; }
+.ovp-warn-list { font-size: 12px; color: var(--warn-fg); list-style: disc; padding-left: 18px; }
+
+/* Credentials head + help link */
+.ovp-cred-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ovp-cred-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--teal);
+}
+.ovp-cred-link:hover { text-decoration: underline; }
+
+/* Hint box */
+.ovp-hint {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(245, 158, 11, .08);
+}
+.ovp-hint-icon { color: var(--warn-fg); flex: none; }
+.ovp-hint-text { font-size: 13px; color: var(--fg-2); }
+.ovp-hint-example { margin-top: 4px; color: var(--fg-3); }
+.ovp-hint-text code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--surface-3);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+/* Password field */
+.ovp-pw { position: relative; }
+.ovp-pw-input { padding-right: 40px; }
+.ovp-pw-toggle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 0 11px;
+  color: var(--fg-3);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.ovp-pw-toggle:hover { color: var(--fg); }
+
+/* Error banner */
+.ovp-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(239, 68, 68, .08);
+}
+.ovp-error-icon { color: var(--danger-fg); flex: none; }
+.ovp-error-text { color: var(--danger-fg); }
+
+/* Footer */
+.ovp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 26px;
+}
+.ovp-actions-r { display: flex; gap: 12px; }
+
+@media (max-width: 640px) {
+  .ovp-analysis-grid { grid-template-columns: 1fr; }
+  .ovp-step-name { display: none; }
+}
+</style>

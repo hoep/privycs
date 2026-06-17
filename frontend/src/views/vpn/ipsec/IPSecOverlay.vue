@@ -665,29 +665,30 @@
     <TransitionRoot as="template" :show="showAddProviderModal">
       <Dialog as="div" class="relative z-50" @close="showAddProviderModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-border bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="set-scope relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-proto-openvpn-100-900/30">
-                    <BuildingOfficeIcon class="h-6 w-6 text-proto-openvpn-600" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" style="background:rgba(0,205,171,.1);color:var(--teal)">
+                    <BuildingOfficeIcon class="h-6 w-6" aria-hidden="true" />
                   </div>
-                  <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">Add IPSec Provider</DialogTitle>
+                  <div class="mt-3 text-center">
+                    <div class="kick" style="margin-bottom:6px">[ ADD PROVIDER ]</div>
+                    <DialogTitle as="h3" class="text-[16px] font-semibold text-text">Add IPSec Provider</DialogTitle>
                   </div>
                 </div>
 
                 <div class="mt-6 space-y-4">
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Provider Name</label>
-                    <input v-model="newProvider.name" type="text" placeholder="e.g., Mullvad IPSec" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background" />
+                    <label class="fl">Provider Name</label>
+                    <input v-model="newProvider.name" type="text" placeholder="e.g., Mullvad IPSec" class="inp" />
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Provider Type</label>
+                    <label class="fl">Provider Type</label>
                     <AppListbox
                       v-model="newProvider.provider_type"
                       :options="[
@@ -699,7 +700,7 @@
                     />
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Auth Method</label>
+                    <label class="fl">Auth Method</label>
                     <AppListbox
                       v-model="newProvider.auth_method"
                       :options="[
@@ -711,27 +712,27 @@
                     />
                   </div>
                   <div v-if="newProvider.auth_method === 'psk'">
-                    <label class="block text-sm font-medium text-text mb-1">Pre-Shared Key</label>
-                    <input v-model="newProvider.psk" type="password" placeholder="Enter PSK" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background font-mono" />
+                    <label class="fl">Pre-Shared Key</label>
+                    <input v-model="newProvider.psk" type="password" placeholder="Enter PSK" class="inp mono" />
                   </div>
                   <div v-if="newProvider.auth_method === 'eap-mschapv2'" class="space-y-4">
                     <div>
-                      <label class="block text-sm font-medium text-text mb-1">Username</label>
-                      <input v-model="newProvider.username" type="text" placeholder="VPN username" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background" />
+                      <label class="fl">Username</label>
+                      <input v-model="newProvider.username" type="text" placeholder="VPN username" class="inp" />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-text mb-1">Password</label>
-                      <input v-model="newProvider.password" type="password" placeholder="VPN password" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background" />
+                      <label class="fl">Password</label>
+                      <input v-model="newProvider.password" type="password" placeholder="VPN password" class="inp" />
                     </div>
                   </div>
                 </div>
 
-                <div class="mt-6 sm:flex sm:flex-row-reverse gap-3">
-                  <button type="button" @click="createProvider" :disabled="creatingProvider" class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:w-auto disabled:opacity-50">
-                    {{ creatingProvider ? 'Creating...' : 'Create Provider' }}
-                  </button>
-                  <button type="button" @click="showAddProviderModal = false" class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto">
+                <div class="mt-6 flex justify-end gap-3">
+                  <button type="button" @click="showAddProviderModal = false" class="btn btn-ghost btn-sm">
                     Cancel
+                  </button>
+                  <button type="button" @click="createProvider" :disabled="creatingProvider" class="btn btn-primary btn-sm">
+                    {{ creatingProvider ? 'Creating...' : 'Create Provider' }}
                   </button>
                 </div>
               </DialogPanel>
@@ -745,25 +746,26 @@
     <TransitionRoot as="template" :show="showAddExitModal">
       <Dialog as="div" class="relative z-50" @close="showAddExitModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-border bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="set-scope relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-info-100 dark:bg-info-900/30">
-                    <GlobeAltIcon class="h-6 w-6 text-info-600" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" style="background:rgba(0,205,171,.1);color:var(--teal)">
+                    <GlobeAltIcon class="h-6 w-6" aria-hidden="true" />
                   </div>
-                  <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">Add IPSec Exit Point</DialogTitle>
+                  <div class="mt-3 text-center">
+                    <div class="kick" style="margin-bottom:6px">[ ADD EXIT POINT ]</div>
+                    <DialogTitle as="h3" class="text-[16px] font-semibold text-text">Add IPSec Exit Point</DialogTitle>
                   </div>
                 </div>
 
                 <div class="mt-6 space-y-4">
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Provider</label>
+                    <label class="fl">Provider</label>
                     <AppListbox
                       v-model="newExit.provider_id"
                       :options="providers.map(p => ({ value: p.id, label: p.name }))"
@@ -771,25 +773,25 @@
                     />
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Exit Name</label>
-                    <input v-model="newExit.exit_name" type="text" placeholder="e.g., mullvad-de-fra" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background" />
+                    <label class="fl">Exit Name</label>
+                    <input v-model="newExit.exit_name" type="text" placeholder="e.g., mullvad-de-fra" class="inp" />
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Server Address</label>
-                    <input v-model="newExit.server_address" type="text" placeholder="e.g., de-fra-ipsec.relays.mullvad.net" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background" />
+                    <label class="fl">Server Address</label>
+                    <input v-model="newExit.server_address" type="text" placeholder="e.g., de-fra-ipsec.relays.mullvad.net" class="inp mono" />
                   </div>
-                  <div class="grid grid-cols-2 gap-4">
+                  <div class="sgrid2">
                     <div>
-                      <label class="block text-sm font-medium text-text mb-1">Country Code</label>
-                      <input v-model="newExit.country_code" type="text" placeholder="DE" maxlength="2" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background uppercase" />
+                      <label class="fl">Country Code</label>
+                      <input v-model="newExit.country_code" type="text" placeholder="DE" maxlength="2" class="inp" style="text-transform:uppercase" />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-text mb-1">City</label>
-                      <input v-model="newExit.city" type="text" placeholder="Frankfurt" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background" />
+                      <label class="fl">City</label>
+                      <input v-model="newExit.city" type="text" placeholder="Frankfurt" class="inp" />
                     </div>
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Agent</label>
+                    <label class="fl">Agent</label>
                     <AppListbox
                       v-model="newExit.agent_id"
                       :options="agents.map(a => ({ value: a.agent_id, label: a.agent_id }))"
@@ -798,12 +800,12 @@
                   </div>
                 </div>
 
-                <div class="mt-6 sm:flex sm:flex-row-reverse gap-3">
-                  <button type="button" @click="createExit" :disabled="creatingExit" class="inline-flex w-full justify-center rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 sm:w-auto disabled:opacity-50">
-                    {{ creatingExit ? 'Creating...' : 'Create Exit' }}
-                  </button>
-                  <button type="button" @click="showAddExitModal = false" class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto">
+                <div class="mt-6 flex justify-end gap-3">
+                  <button type="button" @click="showAddExitModal = false" class="btn btn-ghost btn-sm">
                     Cancel
+                  </button>
+                  <button type="button" @click="createExit" :disabled="creatingExit" class="btn btn-primary btn-sm">
+                    {{ creatingExit ? 'Creating...' : 'Create Exit' }}
                   </button>
                 </div>
               </DialogPanel>
@@ -817,26 +819,27 @@
     <TransitionRoot as="template" :show="showAddClientModal">
       <Dialog as="div" class="relative z-50" @close="showAddClientModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-border bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="set-scope relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-proto-ipsec-100-900/30">
-                    <DevicePhoneMobileIcon class="h-6 w-6 text-proto-ipsec-600" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" style="background:rgba(0,205,171,.1);color:var(--teal)">
+                    <DevicePhoneMobileIcon class="h-6 w-6" aria-hidden="true" />
                   </div>
-                  <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">Add Client Connection</DialogTitle>
+                  <div class="mt-3 text-center">
+                    <div class="kick" style="margin-bottom:6px">[ ADD CLIENT ]</div>
+                    <DialogTitle as="h3" class="text-[16px] font-semibold text-text">Add Client Connection</DialogTitle>
                     <p class="mt-1 text-sm text-text-secondary">Create a new IPSec/IKEv2 client connection for mobile device provisioning.</p>
                   </div>
                 </div>
 
                 <div class="mt-6 space-y-4">
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Interface</label>
+                    <label class="fl">Interface</label>
                     <AppListbox
                       v-model="newClient.interface_id"
                       :options="clientInterfaces.map(i => ({ value: i.id, label: `${i.interface_name} (${i.agent_id})` }))"
@@ -845,8 +848,8 @@
                     <p v-if="clientInterfaces.length === 0" class="mt-1 text-xs text-warning-600">No overlay_clients interfaces found. Create one first via IPSec Interfaces.</p>
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Connection Name</label>
-                    <input v-model="newClient.connection_name" type="text" placeholder="e.g., iphone-max, android-work" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background" />
+                    <label class="fl">Connection Name</label>
+                    <input v-model="newClient.connection_name" type="text" placeholder="e.g., iphone-max, android-work" class="inp" />
                   </div>
                   <PeerTypeSelector
                     v-model="newClient.device_type"
@@ -854,17 +857,17 @@
                     :show-preview="false"
                   />
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Remote Address</label>
-                    <input v-model="newClient.remote_address" type="text" placeholder="%any (dynamic IP)" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background font-mono" />
-                    <p class="mt-1 text-xs text-text-secondary">Use %any for mobile clients with dynamic IPs.</p>
+                    <label class="fl">Remote Address</label>
+                    <input v-model="newClient.remote_address" type="text" placeholder="%any (dynamic IP)" class="inp mono" />
+                    <p class="fh">Use %any for mobile clients with dynamic IPs.</p>
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Remote ID (Client Identity)</label>
-                    <input v-model="newClient.remote_id" type="text" placeholder="e.g., client@vpn.example.com or CN from certificate" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background" />
-                    <p class="mt-1 text-xs text-text-secondary">The identity the client uses to authenticate (often the certificate CN).</p>
+                    <label class="fl">Remote ID (Client Identity)</label>
+                    <input v-model="newClient.remote_id" type="text" placeholder="e.g., client@vpn.example.com or CN from certificate" class="inp" />
+                    <p class="fh">The identity the client uses to authenticate (often the certificate CN).</p>
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Client Certificate (optional)</label>
+                    <label class="fl">Client Certificate <span class="opt">(optional)</span></label>
                     <AppListbox
                       v-model="newClient.remote_cert_id"
                       :options="[
@@ -873,16 +876,16 @@
                       ]"
                       placeholder="Auto-detect"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">Assign a specific client certificate for mobile profile generation.</p>
+                    <p class="fh">Assign a specific client certificate for mobile profile generation.</p>
                   </div>
                 </div>
 
-                <div class="mt-6 sm:flex sm:flex-row-reverse gap-3">
-                  <button type="button" @click="createClientConnection" :disabled="creatingClient || !newClient.interface_id || !newClient.connection_name" class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed">
-                    {{ creatingClient ? 'Creating...' : 'Create Client' }}
-                  </button>
-                  <button type="button" @click="showAddClientModal = false" class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto">
+                <div class="mt-6 flex justify-end gap-3">
+                  <button type="button" @click="showAddClientModal = false" class="btn btn-ghost btn-sm">
                     Cancel
+                  </button>
+                  <button type="button" @click="createClientConnection" :disabled="creatingClient || !newClient.interface_id || !newClient.connection_name" class="btn btn-primary btn-sm">
+                    {{ creatingClient ? 'Creating...' : 'Create Client' }}
                   </button>
                 </div>
               </DialogPanel>
@@ -896,19 +899,20 @@
     <TransitionRoot appear :show="showEditClientModal" as="template">
       <Dialog as="div" class="relative z-50" @close="showEditClientModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+          <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
         <div class="fixed inset-0 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="ease-in duration-200" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
-              <DialogPanel class="w-full max-w-lg transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
-                <div class="px-6 py-4 border-b border-border">
-                  <DialogTitle class="text-lg font-medium text-text">Edit Client: {{ editingClient?.connection_name }}</DialogTitle>
+              <DialogPanel class="set-scope w-full max-w-lg transform text-left transition-all" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
+                <div class="px-6 py-4" style="border-bottom:1px solid var(--line)">
+                  <div class="kick" style="margin-bottom:6px">[ EDIT CLIENT ]</div>
+                  <DialogTitle class="text-[16px] font-semibold text-text">Edit Client: {{ editingClient?.connection_name }}</DialogTitle>
                 </div>
                 <div class="p-6 space-y-4">
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Connection Name</label>
-                    <input v-model="editClientData.connection_name" type="text" placeholder="e.g., Alices-iPhone" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background" />
+                    <label class="fl">Connection Name</label>
+                    <input v-model="editClientData.connection_name" type="text" placeholder="e.g., Alices-iPhone" class="inp" />
                   </div>
                   <PeerTypeSelector
                     v-model="editClientData.device_type"
@@ -916,17 +920,17 @@
                     :show-preview="false"
                   />
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Remote Address</label>
-                    <input v-model="editClientData.remote_address" type="text" placeholder="%any (dynamic IP)" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background font-mono" />
-                    <p class="mt-1 text-xs text-text-secondary">Use %any for mobile clients with dynamic IPs.</p>
+                    <label class="fl">Remote Address</label>
+                    <input v-model="editClientData.remote_address" type="text" placeholder="%any (dynamic IP)" class="inp mono" />
+                    <p class="fh">Use %any for mobile clients with dynamic IPs.</p>
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Remote ID (Client Identity)</label>
-                    <input v-model="editClientData.remote_id" type="text" placeholder="e.g., client@vpn.example.com or CN from certificate" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background" />
-                    <p class="mt-1 text-xs text-text-secondary">The identity the client uses to authenticate (often the certificate CN).</p>
+                    <label class="fl">Remote ID (Client Identity)</label>
+                    <input v-model="editClientData.remote_id" type="text" placeholder="e.g., client@vpn.example.com or CN from certificate" class="inp" />
+                    <p class="fh">The identity the client uses to authenticate (often the certificate CN).</p>
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-text mb-1">Client Certificate</label>
+                    <label class="fl">Client Certificate</label>
                     <AppListbox
                       v-model="editClientData.remote_cert_id"
                       :options="[
@@ -935,14 +939,14 @@
                       ]"
                       placeholder="Auto-detect"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">Assign a specific client certificate for mobile profile generation.</p>
+                    <p class="fh">Assign a specific client certificate for mobile profile generation.</p>
                   </div>
                 </div>
-                <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
-                  <button type="button" @click="showEditClientModal = false" class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+                <div class="px-6 py-4 flex justify-end gap-3" style="border-top:1px solid var(--line)">
+                  <button type="button" @click="showEditClientModal = false" class="btn btn-ghost btn-sm">
                     Cancel
                   </button>
-                  <button type="button" @click="saveClientEdit" :disabled="savingClient" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50">
+                  <button type="button" @click="saveClientEdit" :disabled="savingClient" class="btn btn-primary btn-sm">
                     {{ savingClient ? 'Saving...' : 'Save' }}
                   </button>
                 </div>

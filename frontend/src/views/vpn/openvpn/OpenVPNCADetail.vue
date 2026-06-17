@@ -377,7 +377,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -391,7 +391,10 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="card relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel
+                class="set-scope relative text-left transition-all sm:my-8 sm:w-full sm:max-w-lg p-6"
+                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
+              >
                 <div class="sm:flex sm:items-start">
                   <div :class="[
                     'mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10',
@@ -403,28 +406,29 @@
                     ]" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                    <div class="kick" :class="{ danger: dialogConfig.variant === 'danger' }" style="margin-bottom:6px">[ {{ dialogConfig.variant === 'danger' ? 'CONFIRM' : 'CONFIRM' }} ]</div>
+                    <DialogTitle as="h3" class="text-[16px] font-bold text-text">
                       {{ dialogConfig.title }}
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
+                      <p class="txt">
                         {{ dialogConfig.message }}
                       </p>
                     </div>
                   </div>
                 </div>
-                <div class="flex justify-end space-x-3 pt-4 border-t border-border">
+                <div class="flex justify-end gap-3 pt-5" style="margin-top:6px;border-top:1px solid var(--line)">
                   <button
                     type="button"
                     @click="showConfirmDialog = false"
-                    class="btn btn-secondary"
+                    class="btn btn-ghost btn-sm"
                   >
                     {{ dialogConfig.cancelText }}
                   </button>
                   <button
                     type="button"
                     @click="handleConfirm"
-                    :class="['btn', dialogConfig.variant === 'danger' ? 'btn-danger' : 'btn-primary']"
+                    :class="['btn btn-sm', dialogConfig.variant === 'danger' ? 'btn-danger' : 'btn-primary']"
                   >
                     {{ dialogConfig.confirmText }}
                   </button>
@@ -448,7 +452,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -462,7 +466,10 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="card relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-sm sm:p-6">
+              <DialogPanel
+                class="set-scope relative text-left transition-all sm:my-8 sm:w-full sm:max-w-sm p-6"
+                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
+              >
                 <div>
                   <div :class="[
                     'mx-auto flex h-12 w-12 items-center justify-center rounded-full',
@@ -472,21 +479,21 @@
                     <XCircleIcon v-else class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                    <DialogTitle as="h3" class="text-[16px] font-bold text-text">
                       {{ alertConfig.title }}
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
+                      <p class="txt">
                         {{ alertConfig.message }}
                       </p>
                     </div>
                   </div>
                 </div>
-                <div class="flex justify-center pt-4 border-t border-border">
+                <div class="flex justify-center pt-5" style="margin-top:6px;border-top:1px solid var(--line)">
                   <button
                     type="button"
                     @click="showAlertDialog = false"
-                    class="btn btn-primary"
+                    class="btn btn-primary btn-sm"
                   >
                     OK
                   </button>
@@ -510,7 +517,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
+          <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -524,40 +531,43 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="card relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md sm:p-6">
+              <DialogPanel
+                class="set-scope relative text-left transition-all sm:my-8 sm:w-full sm:max-w-md p-6"
+                style="background:var(--card);border:1px solid var(--line);border-radius:16px"
+              >
                 <div>
                   <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/20">
                     <PencilIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                    <DialogTitle as="h3" class="text-[16px] font-bold text-text">
                       Rename Certificate Authority
                     </DialogTitle>
-                    <div class="mt-4">
-                      <label for="ca-name" class="block text-sm font-medium text-text-secondary text-left mb-2">
+                    <div class="mt-4 text-left">
+                      <label for="ca-name" class="fl">
                         New Name
                       </label>
                       <input
                         id="ca-name"
                         v-model="newCAName"
                         type="text"
-                        class="input w-full"
+                        class="inp"
                         placeholder="Enter new CA name"
                         maxlength="64"
                         @keyup.enter="handleRename"
                       />
-                      <p class="mt-1 text-xs text-text-secondary text-left">
+                      <p class="fh">
                         This only changes the display name in the database. It does not affect any certificate files.
                       </p>
                     </div>
                   </div>
                 </div>
-                <div class="flex justify-end space-x-3 pt-4 border-t border-border">
+                <div class="flex justify-end gap-3 pt-5" style="margin-top:6px;border-top:1px solid var(--line)">
                   <button
                     type="button"
                     @click="closeRenameModal"
                     :disabled="renaming"
-                    class="btn btn-secondary"
+                    class="btn btn-ghost btn-sm"
                   >
                     Cancel
                   </button>
@@ -565,7 +575,7 @@
                     type="button"
                     @click="handleRename"
                     :disabled="renaming || !newCAName.trim()"
-                    class="btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn btn-primary btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {{ renaming ? 'Renaming...' : 'Rename' }}
                   </button>

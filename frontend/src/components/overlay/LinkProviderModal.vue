@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="fixed inset-0 lp-backdrop transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,163 +24,63 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="modal px-4 pb-4 pt-5 sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-              <div>
-                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-                  <LinkIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-                </div>
-                <div class="mt-3 text-center sm:mt-5">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
-                    Link Provider to Interface
-                  </DialogTitle>
-                  <div class="mt-2">
-                    <p class="text-sm text-text-secondary">
-                      Link <span class="font-semibold text-primary-600 dark:text-primary-400">{{ provider.provider_name }}</span> to a WireGuard interface and configure routing strategy.
-                    </p>
+            <DialogPanel class="set-scope lp-panel w-full max-w-lg transform transition-all">
+              <div class="lp-body">
+                <div class="kick" style="margin-bottom:6px">[ LINK PROVIDER ]</div>
+                <DialogTitle as="h3" class="ttl lp-title">
+                  Link Provider to Interface
+                </DialogTitle>
+                <p class="txt lp-sub">
+                  Link <span class="lp-name">{{ provider.provider_name }}</span> to a WireGuard interface and configure routing strategy.
+                </p>
+
+                <div class="lp-form">
+                  <!-- Interface Selection -->
+                  <div>
+                    <label class="fl">Select Interface</label>
+                    <AppListbox
+                      v-model="selectedInterface"
+                      :options="sortedInterfaces.map(iface => ({ value: iface, label: iface.interface_name }))"
+                      placeholder="Select an interface..."
+                    />
+                  </div>
+
+                  <!-- Routing Strategy -->
+                  <div>
+                    <label class="fl">Routing Strategy</label>
+                    <AppListbox
+                      v-model="routingStrategy"
+                      :options="strategies.map(s => ({ value: s.value, label: s.label }))"
+                      placeholder="Select strategy..."
+                    />
+                    <p class="fh">{{ strategies.find(s => s.value === routingStrategy)?.description }}</p>
+                  </div>
+
+                  <!-- Error Message -->
+                  <div v-if="error" class="lp-error">
+                    <ExclamationCircleIcon class="h-5 w-5 lp-error-icon" />
+                    <p class="txt lp-error-text">{{ error }}</p>
                   </div>
                 </div>
-              </div>
 
-              <div class="mt-6 space-y-4">
-                <!-- Interface Selection -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Select Interface
-                  </label>
-                  <Listbox v-model="selectedInterface">
-                    <div class="relative mt-1">
-                      <ListboxButton class="relative w-full cursor-default rounded-md border border-border bg-surface py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
-                        <span v-if="selectedInterface" class="block truncate text-text">
-                          {{ selectedInterface.interface_name }}
-                        </span>
-                        <span v-else class="block truncate text-text-tertiary">
-                          Select an interface...
-                        </span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
-                        </span>
-                      </ListboxButton>
-                      <transition
-                        leave-active-class="transition duration-100 ease-in"
-                        leave-from-class="opacity-100"
-                        leave-to-class="opacity-0"
-                      >
-                        <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <ListboxOption
-                            v-for="iface in sortedInterfaces"
-                            :key="iface.id"
-                            :value="iface"
-                            v-slot="{ active, selected }"
-                            as="template"
-                          >
-                            <li :class="[
-                              active ? 'bg-primary-600 text-white' : 'text-text',
-                              'relative cursor-default select-none py-2 pl-3 pr-9'
-                            ]">
-                              <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                {{ iface.interface_name }}
-                              </span>
-                              <span v-if="selected" :class="[
-                                active ? 'text-white' : 'text-primary-600 dark:text-primary-400',
-                                'absolute inset-y-0 right-0 flex items-center pr-4'
-                              ]">
-                                <CheckIcon class="h-5 w-5" />
-                              </span>
-                            </li>
-                          </ListboxOption>
-                        </ListboxOptions>
-                      </transition>
-                    </div>
-                  </Listbox>
+                <div class="lp-actions">
+                  <button
+                    type="button"
+                    @click="$emit('close')"
+                    class="btn btn-ghost btn-sm"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="!selectedInterface || linking"
+                    @click="handleLink"
+                    class="btn btn-primary btn-sm"
+                  >
+                    <span v-if="linking">Linking...</span>
+                    <span v-else>Link Provider</span>
+                  </button>
                 </div>
-
-                <!-- Routing Strategy -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Routing Strategy
-                  </label>
-                  <Listbox v-model="routingStrategy">
-                    <div class="relative mt-1">
-                      <ListboxButton class="relative w-full cursor-default rounded-md border border-border bg-surface py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
-                        <span class="block truncate text-text">
-                          {{ strategyLabels[routingStrategy] }}
-                        </span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
-                        </span>
-                      </ListboxButton>
-                      <transition
-                        leave-active-class="transition duration-100 ease-in"
-                        leave-from-class="opacity-100"
-                        leave-to-class="opacity-0"
-                      >
-                        <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <ListboxOption
-                            v-for="strategy in strategies"
-                            :key="strategy.value"
-                            :value="strategy.value"
-                            v-slot="{ active, selected }"
-                            as="template"
-                          >
-                            <li :class="[
-                              active ? 'bg-primary-600 text-white' : 'text-text',
-                              'relative cursor-default select-none py-2 pl-3 pr-9'
-                            ]">
-                              <div class="flex flex-col">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal']">
-                                  {{ strategy.label }}
-                                </span>
-                                <span :class="[
-                                  active ? 'text-primary-100' : 'text-text-secondary',
-                                  'text-xs mt-1'
-                                ]">
-                                  {{ strategy.description }}
-                                </span>
-                              </div>
-                              <span v-if="selected" :class="[
-                                active ? 'text-white' : 'text-primary-600 dark:text-primary-400',
-                                'absolute inset-y-0 right-0 flex items-center pr-4'
-                              ]">
-                                <CheckIcon class="h-5 w-5" />
-                              </span>
-                            </li>
-                          </ListboxOption>
-                        </ListboxOptions>
-                      </transition>
-                    </div>
-                  </Listbox>
-                </div>
-
-                <!-- Error Message -->
-                <div v-if="error" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
-                  <div class="flex">
-                    <div class="flex-shrink-0">
-                      <ExclamationCircleIcon class="h-5 w-5 text-error-400" />
-                    </div>
-                    <div class="ml-3">
-                      <p class="text-sm text-error-800 dark:text-error-200">{{ error }}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
-                <button
-                  type="button"
-                  :disabled="!selectedInterface || linking"
-                  @click="handleLink"
-                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50 disabled:cursor-not-allowed sm:col-start-2"
-                >
-                  <span v-if="linking">Linking...</span>
-                  <span v-else>Link Provider</span>
-                </button>
-                <button
-                  type="button"
-                  @click="$emit('close')"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary sm:col-start-1 sm:mt-0"
-                >
-                  Cancel
-                </button>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -192,10 +92,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue';
-import { LinkIcon, ExclamationCircleIcon, CheckIcon, ChevronUpDownIcon } from '@heroicons/vue/24/outline';
+import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue';
+import { ExclamationCircleIcon } from '@heroicons/vue/24/outline';
 import { apiRequest } from '@/config/api';
 import { linkRoutingInterfaces } from '@/services/overlayRoutingApi';
+import AppListbox from '@/components/ui/AppListbox.vue';
 
 const props = defineProps({
   show: Boolean,
@@ -270,3 +171,48 @@ onMounted(() => {
   loadInterfaces();
 });
 </script>
+
+<style scoped>
+/* Dim backdrop (per console modal spec). */
+.lp-backdrop { background: rgba(0, 0, 0, .55); }
+
+/* Panel surface — console token styling (no overflow:hidden so the
+   AppListbox dropdown is not clipped). */
+.lp-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .65);
+  max-height: 88vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.lp-panel::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.lp-body { padding: 24px; }
+.lp-title { font-size: 16px; margin-bottom: 6px; }
+.lp-sub { margin-bottom: 18px; }
+.lp-name { font-weight: 600; color: var(--teal); }
+
+.lp-form { display: flex; flex-direction: column; gap: 18px; }
+
+/* Error banner */
+.lp-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(239, 68, 68, .08);
+}
+.lp-error-icon { color: var(--danger-fg); flex: none; }
+.lp-error-text { color: var(--danger-fg); }
+
+/* Footer */
+.lp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+}
+</style>

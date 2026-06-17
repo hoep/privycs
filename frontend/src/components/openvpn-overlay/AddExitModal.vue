@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="fixed inset-0 ax-backdrop transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,31 +24,33 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 border border-border">
+            <DialogPanel class="set-scope ax-panel relative transform text-left transition-all sm:my-8 sm:w-full sm:max-w-lg">
               <div>
-                <div class="flex items-center justify-between mb-4">
-                  <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-proto-openvpn/10 flex items-center justify-center">
-                      <svg class="h-6 w-6 fill-proto-openvpn" viewBox="0 0 24 24" >
-                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                      </svg>
-                    </div>
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
+                <div class="ax-head">
+                  <div class="ax-icon">
+                    <svg class="ax-proto-openvpn" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                    </svg>
+                  </div>
+                  <div class="ax-headtext">
+                    <span class="kick">OpenVPN Overlay</span>
+                    <DialogTitle as="h3" class="ttl ax-title">
                       {{ isEditing ? 'Edit Exit Point' : 'Add OpenVPN Overlay Exit' }}
                     </DialogTitle>
                   </div>
                   <button
                     @click="$emit('close')"
-                    class="text-text-tertiary hover:text-text-secondary"
+                    type="button"
+                    class="ax-close"
                   >
-                    <XMarkIcon class="h-6 w-6" />
+                    <XMarkIcon class="h-5 w-5" />
                   </button>
                 </div>
 
                 <!-- Loading State -->
-                <div v-if="!provider && !isEditing && loadingProviders" class="py-8 text-center">
-                  <div class="inline-flex items-center gap-2 text-text-secondary">
-                    <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
+                <div v-if="!provider && !isEditing && loadingProviders" class="ax-state">
+                  <div class="inline-flex items-center gap-2">
+                    <svg class="ax-spin" viewBox="0 0 24 24" fill="none">
                       <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
                       <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
@@ -57,50 +59,26 @@
                 </div>
 
                 <!-- No Providers -->
-                <div v-else-if="!provider && !isEditing && availableProviders.length === 0 && !loadingProviders" class="py-8 text-center text-text-secondary">
+                <div v-else-if="!provider && !isEditing && availableProviders.length === 0 && !loadingProviders" class="ax-state">
                   No OpenVPN overlay providers configured. Create a provider first.
                 </div>
 
-                <form v-else-if="!loadingProviders && (provider || activeProvider)" @submit.prevent="handleSubmit" class="space-y-4">
+                <form v-else-if="!loadingProviders && (provider || activeProvider)" @submit.prevent="handleSubmit" class="ax-body">
                   <!-- Interface Selection Dropdown -->
                   <div v-if="!provider && !isEditing && overlayInterfaces.length > 0">
-                    <label class="block text-sm font-medium text-text">
-                      Provider Interface <span class="text-error-500">*</span>
+                    <label class="fl">
+                      Provider Interface <span class="ax-req">*</span>
                     </label>
-                    <div class="mt-1">
-                      <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                          <span class="block truncate">{{ selectedInterface ? `${selectedInterface.interface_name} (${selectedInterface.agent_id})` : 'Select Interface' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                          </span>
-                        </MenuButton>
-                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                            <MenuItem v-for="iface in sortedOverlayInterfaces" :key="iface.id" v-slot="{ active }">
-                              <button
-                                type="button"
-                                @click="selectInterface(iface)"
-                                :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-text',
-                                  selectedInterfaceId === iface.id ? 'font-semibold' : '',
-                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                                ]"
-                              >
-                                <span class="block truncate">{{ iface.interface_name }}</span>
-                                <span class="block truncate text-xs" :class="active ? 'text-primary-200' : 'text-text-tertiary'">
-                                  {{ iface.agent_id }}
-                                </span>
-                              </button>
-                            </MenuItem>
-                          </MenuItems>
-                        </transition>
-                      </Menu>
-                    </div>
+                    <AppListbox
+                      :model-value="selectedInterfaceId"
+                      :options="sortedOverlayInterfaces.map(i => ({ value: i.id, label: `${i.interface_name} (${i.agent_id})` }))"
+                      placeholder="Select Interface"
+                      @update:model-value="onSelectInterface"
+                    />
                   </div>
                   <!-- Exit Name -->
                   <div>
-                    <label class="block text-sm font-medium text-text">
+                    <label class="fl">
                       Exit Name
                     </label>
                     <input
@@ -108,31 +86,29 @@
                       @input="validateExitName"
                       type="text"
                       required
-                      :class="[
-                        'mt-1 block w-full rounded-md shadow-sm dark:bg-surface-secondary dark:text-white sm:text-sm',
-                        exitNameError ? 'border-error-500 focus:border-error-500 focus:ring-error-500' : 'border-border focus:border-primary-500 focus:ring-primary-500'
-                      ]"
+                      class="inp"
+                      :class="{ 'ax-inp-error': exitNameError }"
                       placeholder="e.g., US-East, Germany-Frankfurt"
                     />
-                    <p v-if="exitNameError" class="mt-1 text-xs text-error-500">{{ exitNameError }}</p>
+                    <p v-if="exitNameError" class="fh ax-error">{{ exitNameError }}</p>
                   </div>
 
                   <!-- Remote Host & Port -->
-                  <div class="grid grid-cols-2 gap-4">
+                  <div class="sgrid2">
                     <div>
-                      <label class="block text-sm font-medium text-text">
+                      <label class="fl">
                         Remote Host
                       </label>
                       <input
                         v-model="form.remote_host"
                         type="text"
                         required
-                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
+                        class="inp"
                         placeholder="vpn.example.com"
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-text">
+                      <label class="fl">
                         Remote Port
                       </label>
                       <NumberInput
@@ -141,93 +117,90 @@
                         :max="65535"
                         placeholder="1194"
                         size="md"
-                        input-class="mt-1"
                       />
                     </div>
                   </div>
 
                   <!-- Protocol -->
                   <div>
-                    <label class="block text-sm font-medium text-text">
+                    <label class="fl">
                       Protocol
                     </label>
-                    <div class="mt-1">
-                      <AppListbox
-                        v-model="form.protocol"
-                        :options="[
-                          { value: 'udp', label: 'UDP' },
-                          { value: 'tcp', label: 'TCP' },
-                        ]"
-                        placeholder="Select protocol..."
-                      />
-                    </div>
+                    <AppListbox
+                      v-model="form.protocol"
+                      :options="[
+                        { value: 'udp', label: 'UDP' },
+                        { value: 'tcp', label: 'TCP' },
+                      ]"
+                      placeholder="Select protocol..."
+                    />
                   </div>
 
                   <!-- Authentication (Optional - overrides provider auth) -->
-                  <div class="border-t border-border pt-4">
-                    <div class="flex items-center justify-between mb-3">
-                      <h4 class="text-sm font-medium text-text">Authentication</h4>
-                      <span class="text-xs text-text-tertiary">Optional - overrides provider credentials</span>
+                  <div class="ax-section">
+                    <div class="ax-section-head">
+                      <h4 class="ttl">Authentication</h4>
+                      <span class="txt-xs">Optional - overrides provider credentials</span>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="sgrid2">
                       <div>
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl">
                           Username
                         </label>
                         <input
                           v-model="form.auth_username"
                           type="text"
                           autocomplete="off"
-                          class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
+                          class="inp"
                           placeholder="VPN username"
                         />
                       </div>
                       <div>
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl">
                           Password
                         </label>
-                        <div class="relative mt-1">
+                        <div class="ax-pw">
                           <input
                             v-model="form.auth_password"
                             :type="showPassword ? 'text' : 'password'"
                             autocomplete="new-password"
-                            class="block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm pr-10"
+                            class="inp ax-pw-input"
                             :placeholder="isEditing && hasExistingPassword ? 'Enter new password to change' : 'VPN password'"
                           />
                           <button
                             v-if="form.auth_password"
                             type="button"
                             @click="showPassword = !showPassword"
-                            class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-tertiary hover:text-text-secondary"
+                            class="ax-pw-toggle"
                           >
                             <EyeSlashIcon v-if="showPassword" class="h-4 w-4" />
                             <EyeIcon v-else class="h-4 w-4" />
                           </button>
                           <span
                             v-else-if="isEditing && hasExistingPassword"
-                            class="absolute inset-y-0 right-0 flex items-center pr-3 text-success-500"
+                            class="ax-pw-set"
                             title="Password is already set"
                           >
                             <CheckIcon class="h-4 w-4" />
                           </span>
                         </div>
-                        <p v-if="isEditing && hasExistingPassword && !form.auth_password" class="mt-1 text-xs text-success-600 dark:text-success-400">
+                        <p v-if="isEditing && hasExistingPassword && !form.auth_password" class="fh ax-ok">
                           Password already set. Leave empty to keep current.
                         </p>
-                        <p v-else-if="isEditing && hasExistingPassword && form.auth_password" class="mt-1 text-xs text-warning-600 dark:text-warning-400">
+                        <p v-else-if="isEditing && hasExistingPassword && form.auth_password" class="fh ax-warn">
                           New password will replace the existing one.
                         </p>
                       </div>
                     </div>
-                    <p class="mt-2 text-xs text-text-tertiary">
+                    <p class="fh">
                       {{ isEditing ? 'Leave both empty to use provider-level authentication.' : 'Leave empty to use provider-level authentication. Required for most commercial VPN providers.' }}
                     </p>
                   </div>
 
                   <!-- Location -->
-                  <div class="grid grid-cols-3 gap-4">
+                  <div class="sgrid3">
                     <div>
-                      <label class="block text-sm font-medium text-text">
+                      <label class="fl">
                         Country Code
                       </label>
                       <input
@@ -235,29 +208,29 @@
                         type="text"
                         required
                         maxlength="2"
-                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm uppercase"
+                        class="inp ax-upper"
                         placeholder="US"
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-text">
-                        City (optional)
+                      <label class="fl">
+                        City <span class="opt">(optional)</span>
                       </label>
                       <input
                         v-model="form.city"
                         type="text"
-                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
+                        class="inp"
                         placeholder="New York"
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-text">
-                        Region (optional)
+                      <label class="fl">
+                        Region <span class="opt">(optional)</span>
                       </label>
                       <input
                         v-model="form.region"
                         type="text"
-                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
+                        class="inp"
                         placeholder="NY"
                       />
                     </div>
@@ -265,49 +238,45 @@
 
                   <!-- Extra Config -->
                   <div>
-                    <label class="block text-sm font-medium text-text">
-                      Extra Configuration (optional)
+                    <label class="fl">
+                      Extra Configuration <span class="opt">(optional)</span>
                     </label>
                     <textarea
                       v-model="form.extra_config"
                       rows="3"
-                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm font-mono text-xs"
+                      class="inp mono ax-textarea"
                       placeholder="Additional OpenVPN directives, one per line"
                     ></textarea>
                   </div>
 
                   <!-- Error Display -->
-                  <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/50 p-4">
-                    <div class="flex">
-                      <ExclamationCircleIcon class="h-5 w-5 text-error-400" />
-                      <div class="ml-3">
-                        <h3 class="text-sm font-medium text-error-800 dark:text-error-200">{{ error }}</h3>
-                      </div>
-                    </div>
+                  <div v-if="error" class="ax-note ax-note--danger">
+                    <ExclamationCircleIcon class="ax-note-icon" />
+                    <p class="txt ax-note-text">{{ error }}</p>
                   </div>
 
                   <!-- Actions -->
-                  <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+                  <div class="ax-btnbar">
+                    <button
+                      type="button"
+                      @click="$emit('close')"
+                      class="btn btn-ghost btn-sm"
+                    >
+                      Cancel
+                    </button>
                     <button
                       type="submit"
                       :disabled="submitting"
-                      class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:col-start-2 disabled:opacity-50"
+                      class="btn btn-primary btn-sm"
                     >
-                      <span v-if="submitting" class="flex items-center">
-                        <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                      <span v-if="submitting" class="ax-loading">
+                        <svg class="ax-spin-sm" fill="none" viewBox="0 0 24 24">
                           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
                         {{ isEditing ? 'Saving...' : 'Creating...' }}
                       </span>
                       <span v-else>{{ isEditing ? 'Save Changes' : 'Add Exit' }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      @click="$emit('close')"
-                      class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:col-start-1 sm:mt-0"
-                    >
-                      Cancel
                     </button>
                   </div>
                 </form>
@@ -329,8 +298,7 @@ import {
   TransitionChild,
   TransitionRoot
 } from '@headlessui/vue'
-import { XMarkIcon, ExclamationCircleIcon, EyeIcon, EyeSlashIcon, CheckIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
-import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
+import { XMarkIcon, ExclamationCircleIcon, EyeIcon, EyeSlashIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 import { getOpenVPNInterfaces } from '@/services/openvpnApi'
@@ -391,6 +359,11 @@ function selectInterface(iface) {
   if (matchingProvider) {
     selectedProviderId.value = matchingProvider.id
   }
+}
+
+function onSelectInterface(id) {
+  const iface = overlayInterfaces.value.find(i => i.id === id)
+  if (iface) selectInterface(iface)
 }
 
 async function loadProviders() {
@@ -554,3 +527,221 @@ async function handleSubmit() {
   }
 }
 </script>
+
+<style scoped>
+.ax-backdrop {
+  background: rgba(0, 0, 0, .55);
+}
+
+.ax-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.45);
+}
+
+.ax-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.ax-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgb(var(--color-proto-openvpn) / 0.10);
+  border: 1px solid rgb(var(--color-proto-openvpn) / 0.30);
+}
+
+.ax-proto-openvpn {
+  width: 22px;
+  height: 22px;
+  fill: rgb(var(--color-proto-openvpn) / 1);
+}
+
+.ax-headtext {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ax-title {
+  color: var(--fg);
+}
+
+.ax-close {
+  margin-left: auto;
+  color: var(--fg-3);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: .16s;
+}
+
+.ax-close:hover {
+  color: var(--fg);
+}
+
+.ax-state {
+  margin-top: 22px;
+  padding: 24px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--fg-2);
+}
+
+.ax-spin {
+  width: 20px;
+  height: 20px;
+  animation: ax-spin 1s linear infinite;
+}
+
+.ax-spin-sm {
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  margin-left: -2px;
+  animation: ax-spin 1s linear infinite;
+}
+
+@keyframes ax-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ax-body {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ax-req {
+  color: var(--danger-fg);
+}
+
+.ax-upper {
+  text-transform: uppercase;
+}
+
+.ax-inp-error {
+  border-color: var(--danger-fg) !important;
+}
+
+.ax-error {
+  color: var(--danger-fg);
+}
+
+.ax-ok {
+  color: var(--ok-fg);
+}
+
+.ax-warn {
+  color: var(--warn-fg);
+}
+
+.ax-section {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ax-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ax-pw {
+  position: relative;
+}
+
+.ax-pw-input {
+  padding-right: 38px;
+}
+
+.ax-pw-toggle {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding-right: 12px;
+  color: var(--fg-3);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: .16s;
+}
+
+.ax-pw-toggle:hover {
+  color: var(--fg);
+}
+
+.ax-pw-set {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding-right: 12px;
+  color: var(--ok-fg);
+}
+
+.ax-textarea {
+  resize: vertical;
+  min-height: 72px;
+  line-height: 1.55;
+}
+
+.ax-note {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.ax-note-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.ax-note-text {
+  min-width: 0;
+}
+
+.ax-note--danger {
+  border-color: rgba(244, 63, 94, 0.28);
+  background: rgba(244, 63, 94, 0.08);
+}
+
+.ax-note--danger .ax-note-icon {
+  color: var(--danger-fg);
+}
+
+.ax-btnbar {
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ax-loading {
+  display: inline-flex;
+  align-items: center;
+}
+</style>

@@ -1008,7 +1008,7 @@
                 leave-from="opacity-100"
                 leave-to="opacity-0"
               >
-                <div class="fixed inset-0 bg-overlay transition-opacity" />
+                <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
               </TransitionChild>
 
               <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -1022,13 +1022,14 @@
                     leave-from="opacity-100 translate-y-0 sm:scale-100"
                     leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
                   >
-                    <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+                    <DialogPanel class="set-scope relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
                       <div class="sm:flex sm:items-start">
-                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                          <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(244,63,94,.12)">
+                          <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--danger-fg)" aria-hidden="true" />
                         </div>
                         <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                          <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                          <div class="kick danger" style="margin-bottom:4px">[ CONFIRM DELETE ]</div>
+                          <DialogTitle as="h3" class="text-[16px] font-semibold leading-6 text-text">
                             Delete {{ selectedExitPoints.length }} exit point{{ selectedExitPoints.length !== 1 ? 's' : '' }}
                           </DialogTitle>
                           <div class="mt-2">
@@ -1039,11 +1040,11 @@
                           </div>
                         </div>
                       </div>
-                      <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
+                      <div class="mt-5 sm:mt-4 flex sm:flex-row-reverse justify-end gap-2">
                         <button
                           @click="executeBulkDeleteExitPoints"
                           type="button"
-                          class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                          class="btn btn-danger btn-sm"
                           :disabled="processingBulkDelete"
                         >
                           {{ processingBulkDelete ? 'Deleting...' : 'Delete' }}
@@ -1051,7 +1052,7 @@
                         <button
                           @click="showBulkDeleteConfirmation = false"
                           type="button"
-                          class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:mt-0 sm:w-auto"
+                          class="btn btn-ghost btn-sm"
                           :disabled="processingBulkDelete"
                         >
                           Cancel
@@ -1494,7 +1495,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+          <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 overflow-y-auto">
@@ -1508,12 +1509,15 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
-                <div class="px-6 py-4 border-b border-border">
+              <DialogPanel class="set-scope w-full max-w-2xl transform shadow-2xl transition-all max-h-[90vh] overflow-y-auto" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
+                <div class="px-6 py-4 sticky top-0 z-10" style="background:var(--card);border-bottom:1px solid var(--line)">
                   <div class="flex items-center justify-between">
-                    <DialogTitle class="text-lg font-medium text-text">
-                      Add OpenVPN Client
-                    </DialogTitle>
+                    <div>
+                      <div class="kick" style="margin-bottom:4px">[ NEW CLIENT ]</div>
+                      <DialogTitle class="text-[16px] font-semibold text-text">
+                        Add OpenVPN Client
+                      </DialogTitle>
+                    </div>
                     <button @click="closeCreateModal" class="text-text-secondary hover:text-text">
                       <XMarkIcon class="h-6 w-6" />
                     </button>
@@ -1522,26 +1526,22 @@
 
                 <form @submit.prevent="submitCreate" class="p-6 space-y-4">
                   <!-- Row 1: Client Name + Device Type (2 columns like WireGuard) -->
-                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div class="sgrid2">
                     <div>
-                      <label class="block text-sm font-medium text-text">
+                      <label class="fl">
                         Client Name <span class="text-error-500">*</span>
                       </label>
-                      <div class="mt-1">
-                        <input
-                          v-model="formData.client_name"
-                          @input="validateClientName"
-                          type="text"
-                          required
-                          placeholder="John's Laptop"
-                          :class="[
-                            'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background',
-                            clientNameError ? 'border-error-500 focus:border-error-500 focus:ring-1 focus:ring-error-500' : 'focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
-                          ]"
-                        />
-                      </div>
-                      <p v-if="clientNameError" class="mt-1 text-xs text-error-500">{{ clientNameError }}</p>
-                      <p v-else class="mt-1 text-xs text-text-tertiary">Friendly name for this client</p>
+                      <input
+                        v-model="formData.client_name"
+                        @input="validateClientName"
+                        type="text"
+                        required
+                        placeholder="John's Laptop"
+                        class="inp mono"
+                        :style="clientNameError ? 'border-color:var(--danger-fg)' : ''"
+                      />
+                      <p v-if="clientNameError" class="fh" style="color:var(--danger-fg)">{{ clientNameError }}</p>
+                      <p v-else class="fh">Friendly name for this client</p>
                     </div>
 
                     <PeerTypeSelector
@@ -1553,20 +1553,18 @@
 
                   <!-- Row 2: Template Selection (optional) -->
                   <div>
-                    <label class="block text-sm font-medium text-text">
+                    <label class="fl">
                       Select Template <span class="text-xs text-text-tertiary">(Optional)</span>
                     </label>
-                    <div class="mt-1">
+                    <div>
                       <div v-if="loadingTemplates" class="flex items-center gap-2 text-text-secondary text-sm py-2">
                         <div class="h-4 w-4 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"></div>
                         Loading templates...
                       </div>
                       <Menu v-else as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                        <MenuButton class="sel" style="display:flex;align-items:center;justify-content:space-between;text-align:left">
                           <span class="block truncate">{{ selectedTemplateId ? (availableTemplates.find(t => t.id === selectedTemplateId)?.template_name || 'Template') : 'Select a template to start' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                          </span>
+                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary flex-shrink-0" />
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                           <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
@@ -1599,21 +1597,19 @@
                         </transition>
                       </Menu>
                     </div>
-                    <p class="mt-1 text-xs text-text-tertiary">Choose a template to auto-fill configuration</p>
+                    <p class="fh">Choose a template to auto-fill configuration</p>
                   </div>
 
                   <!-- Row 3: Interface Selection -->
                   <div>
-                    <label class="block text-sm font-medium text-text">
+                    <label class="fl">
                       Interface <span class="text-error-500">*</span>
                     </label>
-                    <div class="mt-1">
+                    <div>
                       <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                        <MenuButton class="sel" style="display:flex;align-items:center;justify-content:space-between;text-align:left">
                           <span class="block truncate">{{ selectedInterfaceLabel || 'Select Interface' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                          </span>
+                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary flex-shrink-0" />
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                           <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
@@ -1646,7 +1642,7 @@
 
                     <!-- .ovpn File Upload with Drag & Drop -->
                     <div class="mb-4">
-                      <label class="block text-sm font-medium text-text mb-2">
+                      <label class="fl">
                         Import from .ovpn file <span class="text-error-500">*</span>
                       </label>
                       <input
@@ -1685,29 +1681,28 @@
                     </div>
 
                     <!-- Username & Password -->
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 mb-4">
+                    <div class="sgrid2 mb-4">
                       <div>
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl">
                           Username <span class="text-xs text-text-tertiary">(if required)</span>
                         </label>
-                        <div class="mt-1">
-                          <input
-                            v-model="providerFormData.username"
-                            type="text"
-                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                            placeholder="VPN username"
-                          />
-                        </div>
+                        <input
+                          v-model="providerFormData.username"
+                          type="text"
+                          class="inp mono"
+                          placeholder="VPN username"
+                        />
                       </div>
                       <div>
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl">
                           Password <span class="text-xs text-text-tertiary">(if required)</span>
                         </label>
-                        <div class="mt-1 relative">
+                        <div class="relative">
                           <input
                             v-model="providerFormData.password"
                             :type="showProviderPassword ? 'text' : 'password'"
-                            class="block w-full rounded-md px-3 py-2 pr-10 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                            class="inp mono"
+                            style="padding-right:38px"
                             placeholder="VPN password"
                           />
                           <button
@@ -1723,33 +1718,29 @@
                     </div>
 
                     <!-- Provider Location -->
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 mb-4">
+                    <div class="sgrid2 mb-4">
                       <div>
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl">
                           Country Code <span class="text-xs text-text-tertiary">(e.g., DE, US)</span>
                         </label>
-                        <div class="mt-1">
-                          <input
-                            v-model="providerFormData.country_code"
-                            type="text"
-                            maxlength="2"
-                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500 uppercase"
-                            placeholder="DE"
-                          />
-                        </div>
+                        <input
+                          v-model="providerFormData.country_code"
+                          type="text"
+                          maxlength="2"
+                          class="inp mono uppercase"
+                          placeholder="DE"
+                        />
                       </div>
                       <div>
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl">
                           City <span class="text-xs text-text-tertiary">(Optional)</span>
                         </label>
-                        <div class="mt-1">
-                          <input
-                            v-model="providerFormData.city"
-                            type="text"
-                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                            placeholder="Berlin"
-                          />
-                        </div>
+                        <input
+                          v-model="providerFormData.city"
+                          type="text"
+                          class="inp mono"
+                          placeholder="Berlin"
+                        />
                       </div>
                     </div>
 
@@ -1759,21 +1750,7 @@
                         <span class="text-sm font-medium text-text">Autostart on Boot</span>
                         <p class="text-xs text-text-tertiary">Start this exit point automatically when agent starts</p>
                       </div>
-                      <button
-                        type="button"
-                        @click="providerFormData.autostart = !providerFormData.autostart"
-                        :class="[
-                          providerFormData.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
-                        ]"
-                      >
-                        <span
-                          :class="[
-                            providerFormData.autostart ? 'translate-x-5' : 'translate-x-0',
-                            'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                          ]"
-                        />
-                      </button>
+                      <AppSwitch v-model="providerFormData.autostart" />
                     </div>
 
                     <p class="mt-3 text-xs text-primary-600 dark:text-primary-400">
@@ -1783,16 +1760,14 @@
 
                   <!-- Row 4: Assigned User (Optional) - hide for overlay_providers -->
                   <div v-if="!isCreatingOverlayProvider">
-                    <label class="block text-sm font-medium text-text">
+                    <label class="fl">
                       Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
                     </label>
-                    <div class="mt-1">
+                    <div>
                       <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                        <MenuButton class="sel" style="display:flex;align-items:center;justify-content:space-between;text-align:left">
                           <span class="block truncate">{{ selectedUserLabel || 'No user assigned' }}</span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                          </span>
+                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary flex-shrink-0" />
                         </MenuButton>
                         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
                           <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
@@ -1825,50 +1800,44 @@
                         </transition>
                       </Menu>
                     </div>
-                    <p class="mt-1 text-xs text-text-tertiary">Assign this client to a specific user</p>
+                    <p class="fh">Assign this client to a specific user</p>
                   </div>
 
                   <!-- IP Addresses Section (like WireGuard Keys section) - hide for overlay_providers -->
-                  <div v-if="!isCreatingOverlayProvider" class="space-y-4 rounded-lg bg-surface-secondary p-4">
+                  <div v-if="!isCreatingOverlayProvider" class="space-y-4 rounded-lg p-4" style="background:var(--surface-2);border:1px solid var(--line)">
                     <h4 class="text-sm font-semibold text-text">Client IP Address</h4>
 
                     <!-- IP Addresses Row (2 columns like WireGuard) -->
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div class="sgrid2">
                       <div>
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl">
                           IP Address (IPv4) <span class="text-error-500">*</span>
                         </label>
-                        <div class="mt-1">
-                          <input
-                            v-model="formData.static_ip"
-                            @input="validateStaticIP"
-                            type="text"
-                            required
-                            :placeholder="suggestedIP || '10.8.0.50'"
-                            :class="[
-                              'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background',
-                              staticIPError ? 'border-error-500 focus:border-error-500 focus:ring-1 focus:ring-error-500' : 'focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
-                            ]"
-                          />
-                        </div>
-                        <p v-if="staticIPError" class="mt-1 text-xs text-error-500">{{ staticIPError }}</p>
-                        <p v-else class="mt-1 text-xs text-text-tertiary">Client's IPv4 address in the VPN tunnel</p>
+                        <input
+                          v-model="formData.static_ip"
+                          @input="validateStaticIP"
+                          type="text"
+                          required
+                          :placeholder="suggestedIP || '10.8.0.50'"
+                          class="inp mono"
+                          :style="staticIPError ? 'border-color:var(--danger-fg)' : ''"
+                        />
+                        <p v-if="staticIPError" class="fh" style="color:var(--danger-fg)">{{ staticIPError }}</p>
+                        <p v-else class="fh">Client's IPv4 address in the VPN tunnel</p>
                       </div>
 
                       <div v-if="selectedInterfaceNetworkIPv6">
-                        <label class="block text-sm font-medium text-text">
+                        <label class="fl">
                           IP Address (IPv6) <span class="text-xs text-text-tertiary">(Optional)</span>
                         </label>
-                        <div class="mt-1">
-                          <input
-                            v-model="formData.static_ip_ipv6"
-                            @input="validateStaticIPv6"
-                            type="text"
-                            :placeholder="suggestedIPv6 || 'fd00::2'"
-                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                          />
-                        </div>
-                        <p class="mt-1 text-xs text-text-tertiary">Client's IPv6 address in the VPN tunnel</p>
+                        <input
+                          v-model="formData.static_ip_ipv6"
+                          @input="validateStaticIPv6"
+                          type="text"
+                          :placeholder="suggestedIPv6 || 'fd00::2'"
+                          class="inp mono"
+                        />
+                        <p class="fh">Client's IPv6 address in the VPN tunnel</p>
                       </div>
                     </div>
 
@@ -1884,18 +1853,7 @@
                       <label class="text-sm font-medium text-text">Persistent Tunnel</label>
                       <p class="text-xs text-text-tertiary">Keep connection active when device sleeps</p>
                     </div>
-                    <button
-                      type="button"
-                      @click="formData.persistent_tunnel = !formData.persistent_tunnel"
-                      :class="[
-                        formData.persistent_tunnel ? 'bg-primary-600' : 'bg-surface-tertiary',
-                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
-                      ]"
-                      role="switch"
-                      :aria-checked="formData.persistent_tunnel"
-                    >
-                      <span :class="[formData.persistent_tunnel ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
-                    </button>
+                    <AppSwitch v-model="formData.persistent_tunnel" />
                   </div>
 
                   <!-- Network Configuration (only for non-overlay_clients interfaces) -->
@@ -1926,18 +1884,18 @@
                   />
 
                   <!-- Actions -->
-                  <div class="mt-6 flex justify-end gap-3">
+                  <div class="mt-6 flex justify-end gap-2">
                     <button
                       type="button"
                       @click="closeCreateModal"
-                      class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary"
+                      class="btn btn-ghost btn-sm"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="creating || !formData.interface_id || !formData.client_name"
-                      class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="btn btn-primary btn-sm"
                     >
                       <span v-if="creating" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
                       {{ creating ? 'Adding...' : 'Add Client' }}
@@ -1963,7 +1921,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+          <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 overflow-y-auto">
@@ -1977,12 +1935,15 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
-                <div class="px-6 py-4 border-b border-border">
+              <DialogPanel class="set-scope w-full max-w-2xl transform shadow-2xl transition-all max-h-[90vh] overflow-y-auto" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
+                <div class="px-6 py-4 sticky top-0 z-10" style="background:var(--card);border-bottom:1px solid var(--line)">
                   <div class="flex items-center justify-between">
-                    <DialogTitle class="text-lg font-medium text-text">
-                      Edit Client: {{ editFormData.client_name }}
-                    </DialogTitle>
+                    <div>
+                      <div class="kick" style="margin-bottom:4px">[ EDIT CLIENT ]</div>
+                      <DialogTitle class="text-[16px] font-semibold text-text">
+                        Edit Client: {{ editFormData.client_name }}
+                      </DialogTitle>
+                    </div>
                     <button @click="closeEditModal" class="text-text-secondary hover:text-text">
                       <XMarkIcon class="h-6 w-6" />
                     </button>
@@ -1992,13 +1953,13 @@
                 <form @submit.prevent="submitEdit" class="p-6 space-y-6">
                   <!-- Client Name -->
                   <div>
-                    <label class="block text-sm font-medium text-text mb-2">
+                    <label class="fl">
                       Client Name
                     </label>
                     <input
                       v-model="editFormData.client_name"
                       type="text"
-                      class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-500 bg-background sm:text-sm"
+                      class="inp mono"
                       placeholder="e.g., Alices-Laptop"
                     />
                   </div>
@@ -2023,75 +1984,18 @@
 
                   <!-- User Assignment -->
                   <div>
-                    <label class="block text-sm font-medium text-text mb-2">
+                    <label class="fl">
                       Assign to User
                     </label>
-                    <Listbox v-model="editFormData.user_id">
-                      <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm">
-                          <span :class="[editFormData.user_id ? 'text-text' : 'text-text-secondary']">
-                            {{ editSelectedUserLabel }}
-                          </span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                          </span>
-                        </ListboxButton>
-                        <transition
-                          enter-active-class="transition ease-out duration-100"
-                          enter-from-class="transform opacity-0 scale-95"
-                          enter-to-class="transform opacity-100 scale-100"
-                          leave-active-class="transition ease-in duration-75"
-                          leave-from-class="transform opacity-100 scale-100"
-                          leave-to-class="transform opacity-0 scale-95"
-                        >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
-                            <ListboxOption
-                              :value="''"
-                              v-slot="{ active, selected }"
-                              as="template"
-                            >
-                              <li :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                              ]">
-                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
-                                  No user assigned
-                                </span>
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-info-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </li>
-                            </ListboxOption>
-                            <ListboxOption
-                              v-for="user in sortedUserOptions"
-                              :key="user.id"
-                              :value="user.id"
-                              v-slot="{ active, selected }"
-                              as="template"
-                            >
-                              <li :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                              ]">
-                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
-                                  {{ user.display_name || user.email }}
-                                  <span :class="[active ? 'text-info-200' : 'text-text-secondary']" class="ml-2 text-xs">
-                                    {{ user.email }} - {{ user.role }}
-                                  </span>
-                                </span>
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-info-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </li>
-                            </ListboxOption>
-                          </ListboxOptions>
-                        </transition>
-                      </div>
-                    </Listbox>
+                    <AppListbox
+                      v-model="editFormData.user_id"
+                      :options="[{ value: '', label: 'No user assigned' }, ...sortedUserOptions.map(u => ({ value: u.id, label: `${u.display_name || u.email} — ${u.role}` }))]"
+                      placeholder="No user assigned"
+                    />
                   </div>
 
                   <!-- Persistent Tunnel Toggle -->
-                  <div class="flex items-start justify-between p-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-200 dark:border-primary-800">
+                  <div class="flex items-start justify-between p-4 rounded-lg" style="background:var(--surface-2);border:1px solid var(--line)">
                     <div class="flex-1 mr-4">
                       <label for="edit-persistent-tunnel" class="text-sm font-medium text-text">
                         Persistent Tunnel
@@ -2100,28 +2004,12 @@
                         Keeps the VPN connection active when the device goes to sleep (recommended for mobile devices like iPhone/Android).
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      @click="editFormData.persistent_tunnel = !editFormData.persistent_tunnel"
-                      :class="[
-                        editFormData.persistent_tunnel ? 'bg-primary-600' : 'bg-surface-tertiary',
-                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface'
-                      ]"
-                      role="switch"
-                      :aria-checked="editFormData.persistent_tunnel"
-                    >
-                      <span
-                        :class="[
-                          editFormData.persistent_tunnel ? 'translate-x-5' : 'translate-x-0',
-                          'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                        ]"
-                      />
-                    </button>
+                    <AppSwitch v-model="editFormData.persistent_tunnel" />
                   </div>
 
                   <!-- Static IP Assignment -->
                   <div>
-                    <label class="block text-sm font-medium text-text mb-2">
+                    <label class="fl">
                       Static IP Address
                     </label>
                     <input
@@ -2129,13 +2017,11 @@
                       @input="validateEditStaticIP"
                       type="text"
                       placeholder="e.g. 10.8.0.10"
-                      :class="[
-                        'w-full rounded-lg border-0 py-2.5 px-3 text-text bg-surface ring-1 ring-inset placeholder:text-text-tertiary focus:ring-2 focus:ring-inset sm:text-sm font-mono',
-                        editStaticIPError ? 'ring-error-500 focus:ring-error-500' : 'ring-border focus:ring-primary-500'
-                      ]"
+                      class="inp mono"
+                      :style="editStaticIPError ? 'border-color:var(--danger-fg)' : ''"
                     />
-                    <p v-if="editStaticIPError" class="mt-1 text-xs text-error-500">{{ editStaticIPError }}</p>
-                    <p v-else class="mt-1 text-xs text-text-secondary">Optional: Leave empty for automatic IP assignment</p>
+                    <p v-if="editStaticIPError" class="fh" style="color:var(--danger-fg)">{{ editStaticIPError }}</p>
+                    <p v-else class="fh">Optional: Leave empty for automatic IP assignment</p>
                   </div>
 
                   <!-- Bypass Networks (only for overlay_clients interfaces) -->
@@ -2158,7 +2044,7 @@
                   <div>
                     <div class="flex items-center justify-between mb-2">
                       <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
-                      <label class="block text-sm font-medium text-text">
+                      <label class="fl" style="margin-bottom:0">
                         Push Routes
                       </label>
                       </AppTooltip>
@@ -2175,26 +2061,26 @@
                       v-model="editFormData.push_routes"
                       rows="3"
                       placeholder="route 192.168.1.0 255.255.255.0&#10;route 10.0.0.0 255.0.0.0"
-                      class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono text-sm"
+                      class="inp mono"
                     ></textarea>
-                    <p class="mt-1 text-xs text-text-secondary">
+                    <p class="fh">
                       Client-specific routes (one per line, format: route &lt;network&gt; &lt;netmask&gt;)
                     </p>
                   </div>
 
                   <!-- Actions -->
-                  <div class="flex justify-end space-x-3 pt-4 border-t border-border">
+                  <div class="flex justify-end gap-2 pt-4" style="border-top:1px solid var(--line)">
                     <button
                       type="button"
                       @click="closeEditModal"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
+                      class="btn btn-ghost btn-sm"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="saving"
-                      class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      class="btn btn-primary btn-sm"
                     >
                       {{ saving ? 'Saving...' : 'Save Changes' }}
                     </button>
@@ -2231,7 +2117,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+          <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 overflow-y-auto">
@@ -2245,24 +2131,25 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
+              <DialogPanel class="set-scope w-full max-w-md transform overflow-hidden shadow-2xl transition-all" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
                 <div class="p-6">
-                  <div class="flex items-center justify-center w-12 h-12 mx-auto bg-primary-100 dark:bg-primary-900/30 rounded-full">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+                  <div class="flex items-center justify-center w-12 h-12 mx-auto rounded-full" style="background:rgba(244,63,94,.12)">
+                    <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--danger-fg)" />
                   </div>
                   <div class="mt-4 text-center">
-                    <DialogTitle class="text-lg font-medium text-text">
+                    <div class="kick danger" style="margin-bottom:4px">[ CONFIRM DELETE ]</div>
+                    <DialogTitle class="text-[16px] font-semibold text-text">
                       Delete Client
                     </DialogTitle>
                     <p class="mt-2 text-sm text-text-secondary">
-                      Are you sure you want to delete <span class="font-semibold">{{ clientToDelete?.client_name }}</span>? This action cannot be undone. The certificate will be revoked and the client will lose VPN access.
+                      Are you sure you want to delete <span class="font-semibold text-text">{{ clientToDelete?.client_name }}</span>? This action cannot be undone. The certificate will be revoked and the client will lose VPN access.
                     </p>
                   </div>
-                  <div class="mt-6 flex justify-center space-x-3">
+                  <div class="mt-6 flex justify-center gap-2">
                     <button
                       type="button"
                       @click="closeDeleteModal"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
+                      class="btn btn-ghost btn-sm"
                     >
                       Cancel
                     </button>
@@ -2270,7 +2157,7 @@
                       type="button"
                       @click="confirmDelete"
                       :disabled="deleting"
-                      class="px-4 py-2 text-sm font-medium text-white bg-error-600 rounded-lg hover:bg-error-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      class="btn btn-danger btn-sm"
                     >
                       {{ deleting ? 'Deleting...' : 'Delete Client' }}
                     </button>
@@ -2295,7 +2182,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
+          <div class="fixed inset-0" style="background:rgba(0,0,0,.55)" />
         </TransitionChild>
 
         <div class="fixed inset-0 overflow-y-auto">
@@ -2309,32 +2196,33 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-4xl transform overflow-hidden rounded-2xl bg-surface shadow-2xl transition-all">
+              <DialogPanel class="set-scope w-full max-w-4xl transform overflow-hidden shadow-2xl transition-all" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
                 <!-- Header -->
-                <div class="flex items-center justify-between px-6 py-4 border-b border-border">
+                <div class="flex items-center justify-between px-6 py-4" style="border-bottom:1px solid var(--line)">
                   <div>
-                    <DialogTitle class="text-lg font-semibold text-text">
+                    <div class="kick" style="margin-bottom:4px">[ CLIENT CONFIG ]</div>
+                    <DialogTitle class="text-[16px] font-semibold text-text">
                       OpenVPN Configuration
                     </DialogTitle>
                     <p class="text-sm text-text-secondary">
                       {{ configViewClient?.client_name }}.ovpn
                     </p>
                   </div>
-                  <div class="flex items-center space-x-2">
+                  <div class="flex items-center gap-2">
                     <button
                       @click="copyConfigToClipboard"
-                      class="inline-flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors"
-                      :class="configCopied ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400' : 'bg-surface-tertiary text-text-secondary hover:bg-surface-hover'"
+                      class="btn btn-sm"
+                      :class="configCopied ? 'btn-primary' : 'btn-ghost'"
                     >
-                      <ClipboardDocumentCheckIcon v-if="configCopied" class="h-4 w-4 mr-1.5" />
-                      <ClipboardIcon v-else class="h-4 w-4 mr-1.5" />
+                      <ClipboardDocumentCheckIcon v-if="configCopied" class="h-4 w-4" />
+                      <ClipboardIcon v-else class="h-4 w-4" />
                       {{ configCopied ? 'Copied!' : 'Copy' }}
                     </button>
                     <button
                       @click="downloadConfig(configViewClient)"
-                      class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 transition-colors"
+                      class="btn btn-primary btn-sm"
                     >
-                      <ArrowDownTrayIcon class="h-4 w-4 mr-1.5" />
+                      <ArrowDownTrayIcon class="h-4 w-4" />
                       Download
                     </button>
                     <button
@@ -2347,7 +2235,7 @@
                 </div>
                 <!-- Content -->
                 <div class="p-6 max-h-[70vh] overflow-auto">
-                  <pre class="text-xs font-mono bg-surface-tertiary dark:bg-black text-text p-4 rounded-lg overflow-x-auto whitespace-pre-wrap break-all">{{ configViewContent }}</pre>
+                  <pre class="text-xs p-4 rounded-lg overflow-x-auto whitespace-pre-wrap break-all" style="font-family:var(--mono);background:var(--surface-2);color:var(--fg);border:1px solid var(--line)">{{ configViewContent }}</pre>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -2395,10 +2283,6 @@ import {
   DialogTitle,
   TransitionChild,
   TransitionRoot,
-  Listbox,
-  ListboxButton,
-  ListboxOptions,
-  ListboxOption,
   Menu,
   MenuButton,
   MenuItem,
@@ -2408,7 +2292,6 @@ import {
   UsersIcon,
   PlusIcon,
   XMarkIcon,
-  CheckIcon,
   ChevronUpDownIcon,
   ChevronUpIcon,
   ChevronDownIcon,
@@ -2455,6 +2338,8 @@ import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModa
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import AppCheckbox from '@/components/ui/AppCheckbox.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
+import AppSwitch from '@/components/ui/AppSwitch.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'

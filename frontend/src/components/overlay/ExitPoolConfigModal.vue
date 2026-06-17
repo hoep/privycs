@@ -24,7 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-3xl">
+            <DialogPanel class="set-scope relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-3xl">
               <!-- Header -->
               <div class="px-6 py-4 border-b border-border flex items-center justify-between">
                 <div class="flex items-center space-x-3">
@@ -116,7 +116,7 @@
                           </div>
                           <button
                             @click="navigateToProvider"
-                            class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-50 dark:bg-primary-900/20 px-3 py-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:bg-[rgba(0,205,171,0.12)] hover:bg-[rgba(0,205,171,0.12)] transition-colors"
+                            class="btn btn-ghost btn-sm"
                           >
                             <ArrowTopRightOnSquareIcon class="h-4 w-4" />
                             View Provider
@@ -178,7 +178,7 @@
               <div class="px-6 py-4 border-t border-border flex justify-end">
                 <button
                   type="button"
-                  class="rounded-md bg-surface-secondary px-4 py-2 text-sm font-medium text-text hover:bg-surface-tertiary transition-colors"
+                  class="btn btn-ghost btn-sm"
                   @click="$emit('close')"
                 >
                   Close

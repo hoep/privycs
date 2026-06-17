@@ -232,7 +232,7 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative w-full max-w-lg transform rounded-2xl bg-surface border border-border shadow-2xl transition-all" style="overflow:visible">
+              <DialogPanel class="set-scope relative w-full max-w-lg transform rounded-2xl bg-surface border border-border shadow-2xl transition-all" style="overflow:visible">
                 <!-- Header -->
                 <div class="px-6 py-4 border-b border-border">
                   <div class="flex items-start justify-between">
@@ -253,36 +253,36 @@
 
                 <!-- Body -->
                 <div class="px-6 py-6">
-                  <div class="lf">
-                    <label>Group Name *</label>
+                  <div style="margin-bottom:18px">
+                    <label class="fl">Group Name *</label>
                     <input
                       v-model="newGroup.group_name"
                       type="text"
-                      class="linp"
+                      class="inp"
                       placeholder="e.g., Cloud Networks"
                     />
                   </div>
 
-                  <div class="lf">
-                    <label>Description</label>
+                  <div style="margin-bottom:18px">
+                    <label class="fl">Description</label>
                     <textarea
                       v-model="newGroup.description"
                       rows="3"
-                      class="linp"
+                      class="inp"
                       placeholder="Optional description"
                     ></textarea>
                   </div>
 
-                  <div class="grid grid-cols-2 gap-4">
-                    <div class="lf" style="margin-bottom:0">
-                      <label>Color</label>
+                  <div class="sgrid2">
+                    <div>
+                      <label class="fl">Color</label>
                       <AppColorPicker v-model="newGroup.color" />
                     </div>
 
-                    <div class="lf" style="margin-bottom:0">
-                      <label>Icon</label>
+                    <div>
+                      <label class="fl">Icon</label>
                       <Menu as="div" class="relative inline-block w-full">
-                        <MenuButton class="linp flex w-full items-center justify-between cursor-pointer text-left">
+                        <MenuButton class="inp flex w-full items-center justify-between cursor-pointer text-left">
                           <span class="flex items-center">
                             <component :is="getIconComponent(newGroup.icon)" class="mr-2 h-5 w-5" style="color:var(--fg-3)" />
                             {{ getIconLabel(newGroup.icon) }}
@@ -375,7 +375,7 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative w-full max-w-3xl transform rounded-2xl bg-surface border border-border shadow-2xl transition-all">
+              <DialogPanel class="set-scope relative w-full max-w-3xl transform rounded-2xl bg-surface border border-border shadow-2xl transition-all">
                 <!-- Header -->
                 <div class="px-6 py-4 border-b border-border">
                   <div class="flex items-start justify-between">
@@ -848,13 +848,8 @@ onMounted(async () => {
 .modal-x{color:var(--fg-3);border-radius:8px;transition:color .15s}
 .modal-x:hover{color:var(--fg)}
 
-/* ===== form fields (modals) — mockup .lf / .linp ===== */
-.lf>label{display:block;font-size:12.5px;font-weight:500;color:var(--fg-2);margin-bottom:7px}
-.linp{width:100%;font-family:var(--sans);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;transition:border-color .2s,box-shadow .2s;outline:none}
-:global(body.light) .linp{background:#fff}
-.linp::placeholder{color:var(--fg-4)}
-.linp:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,205,171,.16)}
-.lf{margin-bottom:18px}
+/* ===== form fields (modals) — settings-kit .inp; textarea may grow ===== */
+.set-scope textarea.inp{resize:vertical;min-height:64px;line-height:1.5}
 
 /* ===== Headless-UI dropdown panels — console look ===== */
 .dx-menu{min-width:220px;background:var(--card);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);overflow:hidden;padding:7px}

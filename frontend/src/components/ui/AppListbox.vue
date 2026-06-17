@@ -17,12 +17,15 @@
   <Listbox v-model="model" :disabled="disabled" :multiple="multiple">
     <div class="relative">
       <ListboxButton
+        ref="btnRef"
         :class="[
           'relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left text-sm text-text border border-border',
           'focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition',
           disabled && 'opacity-50 cursor-not-allowed',
           buttonClass,
         ]"
+        @click="schedulePosition"
+        @keydown="schedulePosition"
       >
         <span :class="['block truncate', !selectedLabel && 'text-text-tertiary']">
           {{ selectedLabel || placeholder }}
@@ -31,54 +34,59 @@
           <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
         </span>
       </ListboxButton>
-      <transition
-        leave-active-class="transition ease-in duration-100"
-        leave-from-class="opacity-100"
-        leave-to-class="opacity-0"
-      >
-        <ListboxOptions
-          class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface py-1 text-sm shadow-lg ring-1 ring-border focus:outline-none"
+      <!-- Options teleported to <body> with fixed positioning so they are never
+           clipped by a parent's overflow (scrollable modals, cards, etc.). -->
+      <Teleport to="body">
+        <transition
+          leave-active-class="transition ease-in duration-100"
+          leave-from-class="opacity-100"
+          leave-to-class="opacity-0"
         >
-          <ListboxOption
-            v-for="opt in normalisedOptions"
-            :key="String(opt.value)"
-            :value="opt.value"
-            :disabled="opt.disabled"
-            as="template"
-            v-slot="{ active, selected }"
+          <ListboxOptions
+            class="fixed z-[9999] max-h-60 overflow-auto rounded-lg bg-surface py-1 text-sm shadow-lg ring-1 ring-border focus:outline-none"
+            :style="menuStyle"
           >
-            <li
-              :class="[
-                active ? 'bg-surface-hover text-text' : 'text-text',
-                opt.disabled && 'opacity-50 cursor-not-allowed',
-                'relative cursor-pointer select-none py-2 pl-10 pr-4',
-              ]"
+            <ListboxOption
+              v-for="opt in normalisedOptions"
+              :key="String(opt.value)"
+              :value="opt.value"
+              :disabled="opt.disabled"
+              as="template"
+              v-slot="{ active, selected }"
             >
-              <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">
-                {{ opt.label }}
-              </span>
-              <span
-                v-if="selected"
-                class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600"
+              <li
+                :class="[
+                  active ? 'bg-surface-hover text-text' : 'text-text',
+                  opt.disabled && 'opacity-50 cursor-not-allowed',
+                  'relative cursor-pointer select-none py-2 pl-10 pr-4',
+                ]"
               >
-                <CheckIcon class="h-5 w-5" aria-hidden="true" />
-              </span>
+                <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">
+                  {{ opt.label }}
+                </span>
+                <span
+                  v-if="selected"
+                  class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600"
+                >
+                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                </span>
+              </li>
+            </ListboxOption>
+            <li
+              v-if="normalisedOptions.length === 0"
+              class="cursor-default select-none py-2 pl-3 pr-4 text-text-tertiary italic"
+            >
+              No options
             </li>
-          </ListboxOption>
-          <li
-            v-if="normalisedOptions.length === 0"
-            class="cursor-default select-none py-2 pl-3 pr-4 text-text-tertiary italic"
-          >
-            No options
-          </li>
-        </ListboxOptions>
-      </transition>
+          </ListboxOptions>
+        </transition>
+      </Teleport>
     </div>
   </Listbox>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, reactive, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import {
   Listbox,
   ListboxButton,
@@ -86,6 +94,54 @@ import {
   ListboxOptions,
 } from '@headlessui/vue'
 import { ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/20/solid'
+
+// Teleported-dropdown positioning. The options render on <body> (fixed), so we
+// anchor them under the button via getBoundingClientRect, flip up when there's
+// no room below, and clamp horizontally to the viewport. Recomputed on open and
+// on scroll/resize so the panel tracks the trigger.
+const btnRef = ref(null)
+const menuStyle = reactive({ position: 'fixed', top: '-9999px', left: '0px', width: '0px' })
+const MAX_MENU_H = 240 // matches max-h-60
+
+function updatePosition() {
+  const el = btnRef.value?.$el || btnRef.value
+  if (!el || typeof el.getBoundingClientRect !== 'function') return
+  const r = el.getBoundingClientRect()
+  const gap = 4
+  const w = r.width
+  let left = r.left
+  if (left + w > window.innerWidth - 8) left = window.innerWidth - 8 - w
+  if (left < 8) left = 8
+  const spaceBelow = window.innerHeight - r.bottom
+  const openUp = spaceBelow < MAX_MENU_H + gap && r.top > spaceBelow
+  menuStyle.position = 'fixed'
+  menuStyle.left = `${left}px`
+  menuStyle.width = `${w}px`
+  if (openUp) {
+    menuStyle.top = 'auto'
+    menuStyle.bottom = `${window.innerHeight - r.top + gap}px`
+  } else {
+    menuStyle.bottom = 'auto'
+    menuStyle.top = `${r.bottom + gap}px`
+  }
+}
+
+// Position on the next frame after the button is toggled (Headless opens the
+// panel synchronously; nextTick ensures the rect is current).
+function schedulePosition() {
+  nextTick(updatePosition)
+  // a second pass next frame catches layout settling (e.g. inside a just-opened modal)
+  requestAnimationFrame(updatePosition)
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', updatePosition, true)
+  window.addEventListener('resize', updatePosition)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', updatePosition, true)
+  window.removeEventListener('resize', updatePosition)
+})
 
 const props = defineProps({
   // Accept any primitive or object as the model -- native <select> values

@@ -4,7 +4,30 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.9.3.222 (2026-06-17) -- Current Release
+## v0.9.3.223 (2026-06-17) -- Current Release
+
+### Remaining modal dialogs migrated to the console design system; dropdown and shielded-client fixes
+
+- All remaining modal dialogs across the app were migrated to the console design
+  system: the VPN management screens (IPSec and OpenVPN clients/interfaces/PKI/CA,
+  overlay provider import/link/exit, add-provider/exit dialogs), the shared
+  confirmation/alert host, the agent module/config modal, and the peer download/
+  connect, network-group, access-control, site-to-site, security and maintenance
+  dialogs. Native selects were replaced with Headless-UI dropdowns and switches
+  throughout.
+- Dropdowns (AppListbox) now render in a portal so they are never clipped by a
+  scrollable modal or card; they flip up when there is no room below and stay
+  within the viewport.
+- Shielded clients are now shown by their friendly name in the top-talkers view
+  (e.g. "Alice Workstation Shielded") instead of the internal routing
+  identifier, with the real shield interface.
+
+Frontend plus one gateway query change (top-talkers friendly-name resolution);
+no API or behaviour changes.
+
+---
+
+## v0.9.3.222 (2026-06-17)
 
 ### Agent detail and Configuration redesigned on the console design system
 

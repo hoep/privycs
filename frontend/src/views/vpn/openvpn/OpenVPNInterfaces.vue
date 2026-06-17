@@ -666,13 +666,14 @@
     </div>
 
     <!-- Create Interface Modal -->
-    <div v-if="showCreateModal" class="fixed inset-0 bg-overlay flex items-center justify-center z-50 p-4">
-      <div class="bg-surface rounded-lg max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+    <div v-if="showCreateModal" class="fixed inset-0 flex items-center justify-center z-50 p-4" style="background:rgba(0,0,0,.55)">
+      <div class="set-scope w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
         <!-- Modal Header -->
-        <div class="sticky top-0 bg-surface px-6 py-4 border-b border-border z-10">
+        <div class="sticky top-0 z-10 px-6 py-4" style="background:var(--card);border-bottom:1px solid var(--line)">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-lg font-medium text-text">Create OpenVPN Interface</h3>
+              <div class="kick" style="margin-bottom:4px">[ NEW OPENVPN INTERFACE ]</div>
+              <h3 class="text-[16px] font-semibold text-text">Create OpenVPN Interface</h3>
               <p class="mt-1 text-sm text-text-secondary">Step {{ wizardStep }} of 2</p>
             </div>
             <button @click="closeCreateModal" class="text-text-secondary hover:text-text">
@@ -684,22 +685,18 @@
         <!-- Step 1: Role Selection -->
         <div v-if="wizardStep === 1" class="p-6 space-y-6">
           <div>
-            <h4 class="text-sm font-medium text-text mb-4">Select Interface Role</h4>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <h4 class="fl" style="margin-bottom:14px">Select Interface Role</h4>
+            <div class="sgrid3">
               <!-- Server Role -->
               <button
                 type="button"
                 @click="selectRole('server')"
-                :class="[
-                  'p-6 rounded-lg border-2 transition-all text-left',
-                  formData.interface_role === 'server'
-                    ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-border hover:border-[var(--line-teal)]'
-                ]"
+                class="sk-card"
+                :class="formData.interface_role === 'server' ? 'on' : ''"
               >
                 <div class="flex flex-col items-start space-y-3">
-                  <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                  <div class="sk-card-ic">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z" />
                     </svg>
                   </div>
@@ -714,16 +711,12 @@
               <button
                 type="button"
                 @click="selectRole('routing')"
-                :class="[
-                  'p-6 rounded-lg border-2 transition-all text-left',
-                  formData.interface_role === 'routing'
-                    ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-border hover:border-[var(--line-teal)]'
-                ]"
+                class="sk-card"
+                :class="formData.interface_role === 'routing' ? 'on' : ''"
               >
                 <div class="flex flex-col items-start space-y-3">
-                  <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                  <div class="sk-card-ic">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
                     </svg>
                   </div>
@@ -738,16 +731,12 @@
               <button
                 type="button"
                 @click="selectRole('overlay')"
-                :class="[
-                  'p-6 rounded-lg border-2 transition-all text-left',
-                  formData.interface_role === 'overlay'
-                    ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-border hover:border-[var(--line-teal)]'
-                ]"
+                class="sk-card"
+                :class="formData.interface_role === 'overlay' ? 'on' : ''"
               >
                 <div class="flex flex-col items-start space-y-3">
-                  <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                  <div class="sk-card-ic">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3" />
                     </svg>
                   </div>
@@ -761,11 +750,11 @@
           </div>
 
           <!-- Actions Step 1 -->
-          <div class="flex justify-end space-x-3 pt-4 border-t border-border">
+          <div class="flex justify-end gap-2 pt-4" style="border-top:1px solid var(--line)">
             <button
               type="button"
               @click="closeCreateModal"
-              class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
+              class="btn btn-ghost btn-sm"
             >
               Cancel
             </button>
@@ -773,7 +762,7 @@
               type="button"
               @click="wizardStep = 2"
               :disabled="!formData.interface_role"
-              class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn btn-primary btn-sm"
             >
               Next: Configuration
             </button>
@@ -784,26 +773,29 @@
         <form v-if="wizardStep === 2" @submit.prevent="submitCreate" class="p-6 space-y-6">
           <!-- Basic Configuration -->
           <Disclosure v-slot="{ open }" defaultOpen>
-            <DisclosureButton class="flex w-full justify-between items-center rounded-lg bg-surface-tertiary/50 px-4 py-3 text-left text-sm font-medium hover:bg-surface-tertiary">
+            <DisclosureButton class="flex w-full justify-between items-center rounded-lg px-4 py-3 text-left text-sm font-medium" style="background:rgba(120,130,140,.08)">
               <span>Basic Configuration</span>
               <ChevronUpIcon :class="[open ? 'rotate-180 transform' : '', 'h-5 w-5 transition-transform duration-200']" />
             </DisclosureButton>
             <DisclosurePanel class="px-4 pt-4 pb-2 space-y-4">
               <!-- Agent Selection - DROPDOWN -->
               <div>
-                <label class="block text-sm font-medium text-text mb-2">
+                <label class="fl">
                   Agent <span class="text-error-500">*</span>
                 </label>
                 <Menu as="div" class="relative">
-                  <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                    {{ selectedAgent ? selectedAgent.name : 'Select Agent' }}
-                    <ChevronUpIcon class="-mr-1 h-5 w-5 text-text-tertiary rotate-180" aria-hidden="true" />
+                  <MenuButton class="sel" style="display:flex;align-items:center;justify-content:space-between;width:100%">
+                    <span class="flex items-center gap-x-2">
+                      <span v-if="selectedAgent" :class="[selectedAgent.status === 'connected' ? 'bg-success-500' : 'bg-text-secondary', 'inline-block w-2 h-2 rounded-full']"></span>
+                      {{ selectedAgent ? selectedAgent.name : 'Select Agent' }}
+                    </span>
+                    <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
                   </MenuButton>
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none max-h-60 overflow-auto">
+                    <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface shadow-lg ring-1 ring-border focus:outline-none max-h-60 overflow-auto">
                       <div class="py-1">
                         <MenuItem v-for="agent in sortedAgents" :key="agent.id" v-slot="{ active }">
-                          <button type="button" @click="selectAgent(agent)" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                          <button type="button" @click="selectAgent(agent)" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                             <span :class="[agent.status === 'connected' ? 'bg-success-500' : 'bg-text-secondary', 'inline-block w-2 h-2 rounded-full mr-2']"></span>
                             {{ agent.name }}
                           </button>
@@ -812,12 +804,12 @@
                     </MenuItems>
                   </transition>
                 </Menu>
-                <p v-if="!formData.agent_id" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Agent selection required</p>
+                <p v-if="!formData.agent_id" class="fh">Agent selection required</p>
               </div>
 
               <!-- Interface Name -->
               <div>
-                <label class="block text-sm font-medium text-text mb-2">
+                <label class="fl">
                   Interface Name <span class="text-error-500">*</span>
                 </label>
                 <input
@@ -825,52 +817,25 @@
                   type="text"
                   required
                   placeholder="ovpn0"
-                  class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  class="inp mono"
                 />
               </div>
 
               <!-- Protocol & Port -->
-              <div class="grid grid-cols-2 gap-4">
+              <div class="sgrid2">
                 <div>
-                  <label class="block text-sm font-medium text-text mb-2">
+                  <label class="fl">
                     Protocol <span class="text-error-500">*</span>
                   </label>
-                  <Listbox v-model="formData.protocol">
-                    <div class="relative">
-                      <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-                        <span class="block truncate text-text">{{ selectedProtocol.label }}</span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronUpIcon class="h-5 w-5 text-text-tertiary rotate-180" aria-hidden="true" />
-                        </span>
-                      </ListboxButton>
-                      <transition
-                        leave-active-class="transition duration-100 ease-in"
-                        leave-from-class="opacity-100"
-                        leave-to-class="opacity-0"
-                      >
-                        <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-                          <ListboxOption
-                            v-for="option in protocolOptions"
-                            :key="option.value"
-                            :value="option.value"
-                            v-slot="{ active, selected }"
-                            as="template"
-                          >
-                            <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
-                              <div>
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ option.label }}</span>
-                                <span :class="[active ? 'text-primary-200' : 'text-text-secondary', 'text-xs']">{{ option.description }}</span>
-                              </div>
-                            </li>
-                          </ListboxOption>
-                        </ListboxOptions>
-                      </transition>
-                    </div>
-                  </Listbox>
+                  <AppListbox
+                    v-model="formData.protocol"
+                    :options="protocolOptions.map(p => ({ value: p.value, label: p.label }))"
+                    placeholder="Select protocol"
+                  />
                 </div>
                 <!-- Port mit Tailwind Chevrons -->
                 <div>
-                  <label class="block text-sm font-medium text-text mb-2">
+                  <label class="fl">
                     Port <span class="text-error-500">*</span>
                   </label>
                   <div class="relative">
@@ -880,13 +845,8 @@
                       required
                       placeholder="1194"
                       @blur="validatePort"
-                      :class="[
-                        'w-full rounded-md border shadow-sm focus:ring-primary-500 pr-8',
-                        portConflict || !isPortValid
-                          ? 'border-error-500 focus:border-error-500'
-                          : 'border-border focus:border-primary-500',
-                        'bg-surface text-text'
-                      ]"
+                      class="inp mono pr-8"
+                      :style="portConflict || !isPortValid ? 'border-color:var(--danger-fg)' : ''"
                     />
                     <!-- Tailwind Chevron Increment/Decrement Buttons -->
                     <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
@@ -906,9 +866,9 @@
                       </button>
                     </div>
                   </div>
-                  <p v-if="portConflict" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port {{ formData.listen_port }} is already in use</p>
-                  <p v-else-if="!isPortValid" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port must be between 1-65535</p>
-                  <p v-else class="mt-1 text-xs text-text-secondary">Port 1-65535</p>
+                  <p v-if="portConflict" class="fh" style="color:var(--danger-fg)">Port {{ formData.listen_port }} is already in use</p>
+                  <p v-else-if="!isPortValid" class="fh" style="color:var(--danger-fg)">Port must be between 1-65535</p>
+                  <p v-else class="fh">Port 1-65535</p>
                 </div>
               </div>
             </DisclosurePanel>
@@ -916,14 +876,14 @@
 
           <!-- Network Configuration -->
           <Disclosure v-slot="{ open }" defaultOpen>
-            <DisclosureButton class="flex w-full justify-between items-center rounded-lg bg-surface-tertiary/50 px-4 py-3 text-left text-sm font-medium hover:bg-surface-tertiary">
+            <DisclosureButton class="flex w-full justify-between items-center rounded-lg px-4 py-3 text-left text-sm font-medium" style="background:rgba(120,130,140,.08)">
               <span>Network Configuration</span>
               <ChevronUpIcon :class="[open ? 'rotate-180 transform' : '', 'h-5 w-5 transition-transform duration-200']" />
             </DisclosureButton>
             <DisclosurePanel class="px-4 pt-4 pb-2 space-y-4">
               <!-- Gateway IP/CIDR IPv4 -->
               <div>
-                <label class="block text-sm font-medium text-text mb-2">
+                <label class="fl">
                   Gateway IP/CIDR (IPv4) <span class="text-error-500">*</span>
                 </label>
                 <input
@@ -932,108 +892,98 @@
                   required
                   placeholder="z.B. 10.8.0.254/24"
                   @blur="checkSubnetConflict"
-                  :class="[
-                    'w-full rounded-md border shadow-sm focus:ring-primary-500',
-                    !isCIDRValid(formData.subnet) || subnetConflict
-                      ? 'border-error-500 focus:border-error-500'
-                      : 'border-border focus:border-primary-500',
-                    'bg-surface text-text'
-                  ]"
+                  class="inp mono"
+                  :style="!isCIDRValid(formData.subnet) || subnetConflict ? 'border-color:var(--danger-fg)' : ''"
                 />
-                <p v-if="subnetConflict" class="mt-1 text-xs text-primary-600 dark:text-primary-400">
+                <p v-if="subnetConflict" class="fh" style="color:var(--danger-fg)">
                   Subnet {{ formData.subnet }} kollidiert mit {{ subnetConflict }}
                 </p>
-                <p v-else-if="!isCIDRValid(formData.subnet) && formData.subnet" class="mt-1 text-xs text-primary-600 dark:text-primary-400">
+                <p v-else-if="!isCIDRValid(formData.subnet) && formData.subnet" class="fh" style="color:var(--danger-fg)">
                   Ungueltige CIDR Notation. Bitte Gateway-IP mit Prefix angeben (z.B. 10.8.0.254/24)
                 </p>
-                <p v-else class="mt-1 text-xs text-text-secondary">
+                <p v-else class="fh">
                   Gateway-IP mit CIDR Prefix (z.B. 10.8.0.254/24 fuer Client-Pool 10.8.0.1-253)
                 </p>
               </div>
 
               <!-- VPN Subnet IPv6 -->
               <div>
-                <label class="block text-sm font-medium text-text mb-2">
+                <label class="fl">
                   VPN Subnet (IPv6) <span class="text-text-secondary text-xs">Optional</span>
                 </label>
                 <input
                   v-model="formData.subnet_ipv6"
                   type="text"
                   placeholder="fd00::/64"
-                  :class="[
-                    'w-full rounded-md border shadow-sm focus:ring-primary-500',
-                    !isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6
-                      ? 'border-error-500 focus:border-error-500'
-                      : 'border-border focus:border-primary-500',
-                    'bg-surface text-text'
-                  ]"
+                  class="inp mono"
+                  :style="!isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6 ? 'border-color:var(--danger-fg)' : ''"
                 />
-                <p v-if="!isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6" class="mt-1 text-xs text-primary-600 dark:text-primary-400">
+                <p v-if="!isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6" class="fh" style="color:var(--danger-fg)">
                   Invalid IPv6 CIDR notation
                 </p>
-                <p v-else class="mt-1 text-xs text-text-secondary">IPv6 CIDR notation (e.g., fd00::/64)</p>
+                <p v-else class="fh">IPv6 CIDR notation (e.g., fd00::/64)</p>
               </div>
 
               <!-- DNS Servers -->
               <div>
-                <label class="block text-sm font-medium text-text mb-2">
+                <label class="fl">
                   DNS Servers <span class="text-text-secondary text-xs">Optional</span>
                 </label>
                 <input
                   v-model="formData.dns"
                   type="text"
                   placeholder="8.8.8.8, 8.8.4.4"
-                  class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  class="inp mono"
                 />
-                <p class="mt-1 text-xs text-text-secondary">Comma-separated DNS servers</p>
+                <p class="fh">Comma-separated DNS servers</p>
               </div>
             </DisclosurePanel>
           </Disclosure>
 
           <!-- PKI Configuration -->
           <Disclosure v-slot="{ open }">
-            <DisclosureButton class="flex w-full justify-between items-center rounded-lg bg-surface-tertiary/50 px-4 py-3 text-left text-sm font-medium hover:bg-surface-tertiary">
+            <DisclosureButton class="flex w-full justify-between items-center rounded-lg px-4 py-3 text-left text-sm font-medium" style="background:rgba(120,130,140,.08)">
               <span>PKI Configuration</span>
               <ChevronUpIcon :class="[open ? 'rotate-180 transform' : '', 'h-5 w-5 transition-transform duration-200']" />
             </DisclosureButton>
             <DisclosurePanel class="px-4 pt-4 pb-2 space-y-4">
               <!-- CA Selection -->
               <div>
-                <label class="block text-sm font-medium text-text mb-2">
+                <label class="fl">
                   Certificate Authority <span class="text-text-secondary text-xs">Optional</span>
                 </label>
                 <input
                   v-model="formData.ca_id"
                   type="text"
                   placeholder="Leave empty for new CA"
-                  class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  class="inp mono"
                 />
-                <p class="mt-1 text-xs text-text-secondary">Leave empty for automatic CA creation</p>
+                <p class="fh">Leave empty for automatic CA creation</p>
               </div>
             </DisclosurePanel>
           </Disclosure>
 
           <!-- Actions Step 2 -->
-          <div class="flex justify-between space-x-3 pt-4 border-t border-border">
+          <div class="flex justify-between gap-2 pt-4" style="border-top:1px solid var(--line)">
             <button
               type="button"
               @click="wizardStep = 1"
-              class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
+              class="btn btn-ghost btn-sm"
             >
               Back
             </button>
-            <div class="flex space-x-3">
+            <div class="flex gap-2">
               <button
                 type="button"
                 @click="closeCreateModal"
-                class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
+                class="btn btn-ghost btn-sm"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 :disabled="creating || !canSubmit"
-                class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="btn btn-primary btn-sm"
               >
                 {{ creating ? 'Erstelle...' : 'Interface Erstellen' }}
               </button>
@@ -1069,7 +1019,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-text-secondary/75 transition-opacity" />
+        <div class="fixed inset-0 transition-opacity" style="background:rgba(0,0,0,.55)" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -1083,13 +1033,14 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+            <DialogPanel class="set-scope relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6" style="background:var(--card);border:1px solid var(--line);border-radius:16px">
               <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                  <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background:rgba(234,126,32,.14)">
+                  <ExclamationTriangleIcon class="h-6 w-6" style="color:var(--warn-fg)" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                  <div class="kick" style="margin-bottom:4px">[ DELETE BLOCKED ]</div>
+                  <DialogTitle as="h3" class="text-[16px] font-semibold leading-6 text-text">
                     Cannot Delete Interface
                   </DialogTitle>
                   <div class="mt-2">
@@ -1127,7 +1078,7 @@
                 <button
                   type="button"
                   @click="closeDeleteBlockedModal"
-                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 sm:w-auto"
+                  class="btn btn-primary btn-sm sm:w-auto"
                 >
                   OK
                 </button>
@@ -1179,7 +1130,8 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon, EyeIcon, SignalIcon } from '@heroicons/vue/24/outline'
 import { useRouter } from 'vue-router'
-import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItems, MenuItem, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface, setOpenVPNAutostart } from '@/services/openvpnApi'
 import { formatStatus } from '@/types/openvpn'
 import { apiRequest } from '@/config/api'
@@ -2308,3 +2260,32 @@ onMounted(() => {
   loadInterfaces()
 })
 </script>
+
+<style scoped>
+/* Role-selection cards for the Create Interface wizard (settings-kit tokens). */
+.set-scope .sk-card {
+  display: block;
+  text-align: left;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  transition: .18s;
+  cursor: pointer;
+}
+.set-scope .sk-card:hover { border-color: var(--line-teal); }
+.set-scope .sk-card.on {
+  border-color: var(--teal);
+  background: rgba(0, 205, 171, .08);
+  box-shadow: 0 0 0 3px rgba(0, 205, 171, .14);
+}
+.set-scope .sk-card-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px;
+  border-radius: 10px;
+  background: rgba(0, 205, 171, .12);
+  color: var(--teal);
+}
+</style>

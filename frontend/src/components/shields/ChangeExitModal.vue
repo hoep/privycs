@@ -24,7 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden modal text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+            <DialogPanel class="set-scope relative transform overflow-hidden modal text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
               <!-- Header -->
               <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-center space-x-3">
@@ -74,7 +74,7 @@
 
                 <!-- Exit Point Selection -->
                 <div class="space-y-3">
-                  <label class="block text-sm font-medium text-text">
+                  <label class="fl">
                     Select New Exit Point
                   </label>
 
@@ -195,7 +195,7 @@
                 <button
                   type="button"
                   @click="$emit('close')"
-                  class="px-4 py-2 text-sm font-medium text-text card hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-info-500 dark:focus:ring-info-400 transition-colors"
+                  class="btn btn-ghost btn-sm"
                 >
                   Cancel
                 </button>
@@ -203,12 +203,7 @@
                   type="button"
                   @click="handleConfirm"
                   :disabled="!selectedExitPoint || submitting"
-                  :class="[
-                    'px-4 py-2 text-sm font-medium text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-info-500 dark:focus:ring-info-400 transition-colors',
-                    !selectedExitPoint || submitting
-                      ? 'bg-surface-tertiary cursor-not-allowed'
-                      : 'bg-primary-600 hover:bg-primary-700 dark:bg-info-500 dark:hover:bg-primary-600'
-                  ]"
+                  class="btn btn-primary btn-sm"
                 >
                   <span v-if="submitting" class="flex items-center">
                     <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
